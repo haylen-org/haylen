@@ -34,8 +34,8 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Video.hpp"
@@ -151,22 +151,17 @@ int Model3DBinding::createAsync(lua_State* L) {
     engine.getJobs().run([bytes, name, options, extensions = engine.getService<haylen::gltf::GltfPlugin>().getExtensions().getSet(), capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
         const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name, {}, extensions);
         return std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, options));
-    }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<ModelData3D>> result) {
-        if (!result.isOk()) {
-            promise.reject(std::move(result.error));
-            return;
-        }
-
+    }, [promise, &engine](haylen::core::Result<std::shared_ptr<ModelData3D>> data) {
         if (promise.isSettled()) {
             return;
         }
 
-        try {
-            const Model3D model = engine.getService<haylen::graphics3d::Graphics3DPlugin>().createModel(engine.getGraphics(), **result.value);
-            promise.resolveWith([model](lua_State* state) { push(state, model); });
-        } catch (const std::exception& failure) {
-            promise.reject(haylen::core::ExceptionText::describe(failure));
+        if (!data.isOk()) {
+            promise.reject(std::move(data).getFailure());
+            return;
         }
+
+        promise.settle(haylen::core::Result<Model3D>::attempt([&] { return engine.getService<haylen::graphics3d::Graphics3DPlugin>().createModel(engine.getGraphics(), *data.getValue()); }), push);
     });
     // clang-format on
     promise.tie(L, 2, "graphics3d.newModelAsync");

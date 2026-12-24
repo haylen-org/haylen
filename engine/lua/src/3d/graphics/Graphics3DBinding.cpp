@@ -100,6 +100,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -665,8 +666,8 @@ int Graphics3DBinding::capture(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::graphics3d::Renderer3D>().capture(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
-        settleCapture(promise, std::move(drawn), error);
+    engine.getService<haylen::graphics3d::Renderer3D>().capture(world, camera, options, [promise](haylen::core::Result<haylen::graphics3d::Renderer3D::Capture> drawn) {
+        settleCapture(promise, std::move(drawn));
     }, cancellation->getLifetime());
     // clang-format on
     promise.tie(L, 3, "graphics3d.captureAsync", [cancellation] { cancellation->end(); });
@@ -690,8 +691,8 @@ int Graphics3DBinding::capturePanorama(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::graphics3d::Renderer3D>().capturePanorama(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
-        settleCapture(promise, std::move(drawn), error);
+    engine.getService<haylen::graphics3d::Renderer3D>().capturePanorama(world, camera, options, [promise](haylen::core::Result<haylen::graphics3d::Renderer3D::Capture> drawn) {
+        settleCapture(promise, std::move(drawn));
     }, cancellation->getLifetime());
     // clang-format on
     promise.tie(L, 3, "graphics3d.capturePanoramaAsync", [cancellation] { cancellation->end(); });
@@ -715,9 +716,9 @@ int Graphics3DBinding::captureSky(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::graphics3d::Renderer3D>().captureSky(world, camera, environment, options, [promise, environment](const std::string& error) {
-        if (!error.empty()) {
-            promise.reject(error);
+    engine.getService<haylen::graphics3d::Renderer3D>().captureSky(world, camera, environment, options, [promise, environment](haylen::core::Result<void> captured) {
+        if (!captured.isOk()) {
+            promise.settle(std::move(captured));
             return;
         }
 
@@ -744,13 +745,8 @@ int Graphics3DBinding::bakeImpostor(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::graphics3d::Renderer3D>().bakeImpostor(mesh, std::move(materials), options, [promise](const std::optional<haylen::graphics3d::Impostor3D::Baked>& baked, const std::string& error) {
-        if (!baked) {
-            promise.reject(error);
-            return;
-        }
-
-        promise.resolveWith([impostor = *baked](lua_State* state) {
+    engine.getService<haylen::graphics3d::Renderer3D>().bakeImpostor(mesh, std::move(materials), options, [promise](haylen::core::Result<haylen::graphics3d::Impostor3D::Baked> baked) {
+        promise.settle(std::move(baked), [](lua_State* state, const haylen::graphics3d::Impostor3D::Baked& impostor) {
             lua_createtable(state, 0, 2);
             lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(state, impostor.mesh);
             lua_setfield(state, -2, "mesh");
@@ -787,8 +783,8 @@ int Graphics3DBinding::pick(lua_State* L) {
     if (!covered) {
         const auto held = std::make_shared<lua::Reference>(L, 1);
         // clang-format off
-        engine.getService<haylen::graphics3d::Renderer3D>().pick(world, camera, options, [promise, held](const std::optional<haylen::graphics3d::Renderer3D::Pick>& found, const std::string& error) {
-            settlePick(promise, held, found, error);
+        engine.getService<haylen::graphics3d::Renderer3D>().pick(world, camera, options, [promise, held](haylen::core::Result<std::optional<haylen::graphics3d::Renderer3D::Pick>> found) {
+            settlePick(promise, held, std::move(found));
         }, cancellation->getLifetime());
         // clang-format on
     }
@@ -802,21 +798,16 @@ int Graphics3DBinding::pick(lua_State* L) {
     return 1;
 }
 
-void Graphics3DBinding::settlePick(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& world, const std::optional<haylen::graphics3d::Renderer3D::Pick>& found, const std::string& error) {
-    if (!error.empty()) {
-        promise.reject(error);
-        return;
-    }
-
-    if (!found) {
-        promise.resolve(haylen::core::Json());
-        return;
-    }
-
+void Graphics3DBinding::settlePick(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& world, haylen::core::Result<std::optional<haylen::graphics3d::Renderer3D::Pick>> found) {
     // clang-format off
-    promise.resolveWith([world, pick = *found](lua_State* state) {
+    promise.settle(std::move(found), [world](lua_State* state, const std::optional<haylen::graphics3d::Renderer3D::Pick>& pick) {
+        if (!pick) {
+            lua_pushnil(state);
+            return;
+        }
+
         world->push(state);
-        RenderWorld3DBinding::pushPick(state, pick, lua_gettop(state));
+        RenderWorld3DBinding::pushPick(state, *pick, lua_gettop(state));
         lua_remove(state, -2);
     });
     // clang-format on
@@ -831,13 +822,8 @@ int Graphics3DBinding::prepare(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::graphics3d::Renderer3D>().prepareWorld(world, camera, [promise](const std::string& error) {
-        if (!error.empty()) {
-            promise.reject(error);
-            return;
-        }
-
-        promise.resolve(haylen::core::Json());
+    engine.getService<haylen::graphics3d::Renderer3D>().prepareWorld(world, camera, [promise](haylen::core::Result<void> prepared) {
+        promise.settle(std::move(prepared));
     }, cancellation->getLifetime());
     // clang-format on
     promise.tie(L, 3, "graphics3d.prepareAsync", [cancellation] { cancellation->end(); });
@@ -845,29 +831,31 @@ int Graphics3DBinding::prepare(lua_State* L) {
     return 1;
 }
 
-void Graphics3DBinding::settleCapture(const lua::Promise& promise, std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
-    if (!drawn) {
-        promise.reject(error);
+// Every coroutine that awaits the promise reads the one image of the capture.
+void Graphics3DBinding::settleCapture(const lua::Promise& promise, haylen::core::Result<haylen::graphics3d::Renderer3D::Capture> drawn) {
+    if (!drawn.isOk()) {
+        promise.reject(std::move(drawn).getFailure());
         return;
     }
 
-    const auto shared = std::make_shared<haylen::graphics3d::Renderer3D::Capture>(std::move(*drawn));
-    promise.resolveWith([shared](lua_State* state) { pushCapture(state, shared); });
-}
+    haylen::graphics3d::Renderer3D::Capture capture = std::move(drawn).getValue();
+    const auto image = std::make_shared<haylen::graphics::Image>(std::move(capture.image));
+    // clang-format off
+    promise.resolveWith([image, tiles = capture.tiles, changes = std::move(capture.changes)](lua_State* state) {
+        lua_createtable(state, 0, 3);
+        lua::Userdata::emplace<haylen::graphics::Image>(state, image);
+        lua_setfield(state, -2, "image");
+        lua_pushinteger(state, tiles);
+        lua_setfield(state, -2, "tiles");
+        lua_createtable(state, static_cast<int>(changes.size()), 0);
+        for (std::size_t index = 0; index < changes.size(); ++index) {
+            lua::Stack::push(state, changes[index]);
+            lua_rawseti(state, -2, static_cast<lua_Integer>(index + 1));
+        }
 
-void Graphics3DBinding::pushCapture(lua_State* L, const std::shared_ptr<haylen::graphics3d::Renderer3D::Capture>& capture) {
-    lua_createtable(L, 0, 3);
-    lua::Userdata::emplace<haylen::graphics::Image>(L, std::make_shared<haylen::graphics::Image>(std::move(capture->image)));
-    lua_setfield(L, -2, "image");
-    lua_pushinteger(L, capture->tiles);
-    lua_setfield(L, -2, "tiles");
-    lua_createtable(L, static_cast<int>(capture->changes.size()), 0);
-    for (std::size_t index = 0; index < capture->changes.size(); ++index) {
-        lua::Stack::push(L, capture->changes[index]);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
-    }
-
-    lua_setfield(L, -2, "changes");
+        lua_setfield(state, -2, "changes");
+    });
+    // clang-format on
 }
 
 int Graphics3DBinding::addEffect(lua_State* L) {

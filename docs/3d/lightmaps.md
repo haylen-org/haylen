@@ -289,10 +289,14 @@ An app that computes the light in another way brings it to a material with the [
 From C++, `Renderer3D::bakeLightmap` takes the world, the instance and a `haylen::graphics3d::LightmapBake3D` of `haylen/3d/graphics/LightmapBake3D.hpp`, and hands the callback the light as a `LightmapBake3D::Result`, whose texels `MeshTools3D::encodeLightmap` takes. `Graphics3DPlugin::getInstance` and `getLightInstance` give the instances of the components of nodes:
 
 ```cpp
-renderer.bakeLightmap(world, hall, {.width = 256, .height = 256, .baked = {lamp}}, [this](std::optional<LightmapBake3D::Result> light, const std::string& error) {
-    if (light) {
-        show(MeshTools3D::encodeLightmap({.width = light->width, .height = light->height, .texels = light->texels}, 8.0F));
+renderer.bakeLightmap(world, hall, {.width = 256, .height = 256, .baked = {lamp}}, [this](const core::Result<LightmapBake3D::Result>& lightmap) {
+    if (!lightmap.isOk()) {
+        core::Log::warning("The hall keeps its lights in real time. {}", lightmap.getFailure().message);
+        return;
     }
+
+    const LightmapBake3D::Result& light = lightmap.getValue();
+    show(MeshTools3D::encodeLightmap({.width = light.width, .height = light.height, .texels = light.texels}, 8.0F));
 }, {}, getLifetime());
 ```
 

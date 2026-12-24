@@ -18,8 +18,8 @@
 #include "3d/graphics/MeshPool3DBinding.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
@@ -148,13 +148,13 @@ int Mesh3DBinding::createAsync(lua_State* L) {
         }
 
         return request;
-    }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<Request>> result) {
-        if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+    }, [promise, &engine](const haylen::core::Result<std::shared_ptr<Request>>& prepared) {
+        if (!prepared.isOk()) {
+            promise.reject(prepared.getFailure());
             return;
         }
 
-        finish(engine, promise, **result.value);
+        finish(engine, promise, *prepared.getValue());
     });
     // clang-format on
     promise.tie(L, options, "graphics3d.newMeshAsync");
@@ -184,7 +184,7 @@ void Mesh3DBinding::finish(haylen::core::Engine& engine, const lua::Promise& pro
         });
         // clang-format on
     } catch (const std::exception& failure) {
-        promise.reject(haylen::core::ExceptionText::describe(failure));
+        promise.reject(haylen::core::Failure::from(failure));
     }
 }
 

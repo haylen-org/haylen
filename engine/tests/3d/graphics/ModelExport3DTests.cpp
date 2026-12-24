@@ -42,6 +42,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Color.hpp"
@@ -96,9 +97,12 @@ class ModelExport3DTest : public ::testing::Test {
         std::string failure;
         bool done = false;
         // clang-format off
-        graphics().encodeModel(app.engine(), std::span(&source.root, 1), options, [&](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
-            file = std::move(bytes);
-            failure = error;
+        graphics().encodeModel(app.engine(), std::span(&source.root, 1), options, [&](core::Result<std::vector<std::uint8_t>> bytes) {
+            if (bytes.isOk()) {
+                file = std::move(bytes).getValue();
+            } else {
+                failure = bytes.getFailure().message;
+            }
             done = true;
         }, lifetime.getLifetime());
         // clang-format on

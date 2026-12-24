@@ -89,13 +89,10 @@ void ModelExporter3D::readImage(const std::shared_ptr<Work>& work) {
 
     const ModelPlan3D::Image& image = work->plan.images[place];
     // clang-format off
-    const auto fail = [work](const std::string& error) {
-        work->done(std::nullopt, error);
-    };
     if (work->plan.document.images[place].mimeType == "image/ktx2") {
-        graphics::TextureWriter::encode(work->device, work->jobs, image.texture, graphics::TextureWriter::Format::Ktx2, {}, [work, fail](core::Result<std::vector<std::uint8_t>> file) {
+        graphics::TextureWriter::encode(work->device, work->jobs, image.texture, graphics::TextureWriter::Format::Ktx2, {}, [work](core::Result<std::vector<std::uint8_t>> file) {
             if (!file.isOk()) {
-                fail(file.getFailure().message);
+                work->done(std::move(file));
                 return;
             }
 
@@ -104,9 +101,9 @@ void ModelExporter3D::readImage(const std::shared_ptr<Work>& work) {
         return;
     }
 
-    work->device.readTexture(image.texture, {.mipLevel = 0, .layer = image.layer}, [work, fail](core::Result<graphics::Image> pixels) {
+    work->device.readTexture(image.texture, {.mipLevel = 0, .layer = image.layer}, [work](core::Result<graphics::Image> pixels) {
         if (!pixels.isOk()) {
-            fail(pixels.getFailure().message);
+            work->done(std::move(pixels).getFailure());
             return;
         }
 
@@ -125,13 +122,13 @@ void ModelExporter3D::encodeImage(const std::shared_ptr<Work>& work, graphics::I
     // clang-format off
     work->jobs.run([pixels = std::move(image), encodes = source.encodes, options = made]() mutable {
         return encodePixels(std::move(pixels), encodes, options);
-    }, [work](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
-        if (!result.isOk()) {
-            work->done(std::nullopt, result.error);
+    }, [work](core::Result<std::vector<std::uint8_t>> file) {
+        if (!file.isOk()) {
+            work->done(std::move(file));
             return;
         }
 
-        keepImage(work, std::move(*result.value));
+        keepImage(work, std::move(file).getValue());
     }, {.owner = work->owner});
     // clang-format on
 }
@@ -156,7 +153,7 @@ void ModelExporter3D::readFace(const std::shared_ptr<Work>& work) {
     // clang-format off
     work->device.readTextureLight(faces[work->faces.size()], {.mipLevel = 0, .layer = 0}, [work](core::Result<graphics::Device::TargetLight> light) {
         if (!light.isOk()) {
-            work->done(std::nullopt, light.getFailure().message);
+            work->done(std::move(light).getFailure());
             return;
         }
 
@@ -173,13 +170,13 @@ void ModelExporter3D::encodeFaces(const std::shared_ptr<Work>& work) {
     // clang-format off
     work->jobs.run([faces = std::exchange(work->faces, {}), encoded] {
         return encodeLight(faces, encoded);
-    }, [work](core::JobSystem::Result<Faces> result) {
-        if (!result.isOk()) {
-            work->done(std::nullopt, result.error);
+    }, [work](core::Result<Faces> encodedFaces) {
+        if (!encodedFaces.isOk()) {
+            work->done(std::move(encodedFaces).getFailure());
             return;
         }
 
-        keepFaces(work, std::move(*result.value));
+        keepFaces(work, std::move(encodedFaces).getValue());
     }, {.owner = work->owner});
     // clang-format on
 }
@@ -207,9 +204,9 @@ void ModelExporter3D::finish(const std::shared_ptr<Work>& work) {
     // clang-format off
     work->jobs.run([work] {
         return write(work->plan, work->images, work->options, work->draco);
-    }, [work](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+    }, [work](core::Result<std::vector<std::uint8_t>> file) {
         logWarnings(work->plan);
-        work->done(std::move(result.value), result.error);
+        work->done(std::move(file));
     }, {.owner = work->owner});
     // clang-format on
 }

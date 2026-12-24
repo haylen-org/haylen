@@ -11,6 +11,7 @@
 #include "haylen/3d/gltf/Material.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -70,8 +71,7 @@ void ImpostorBakes3D::deliver() {
 
     found->asked = false;
     const Callback done = std::move(found->done);
-    const Impostor3D::Baked baked = finish(*found);
-    done(baked, {});
+    done(finish(*found));
 }
 
 std::vector<ImpostorBakes3D::Cell> ImpostorBakes3D::takeCells() {
@@ -102,7 +102,7 @@ std::vector<ImpostorBakes3D::Cell> ImpostorBakes3D::takeCells() {
     return cells;
 }
 
-void ImpostorBakes3D::fail(const std::string& reason) {
+void ImpostorBakes3D::fail(const core::Failure& failure) {
     const auto found = std::ranges::find_if(bakes, [](const Bake& bake) { return !bake.isDrawn(); });
     if (found == bakes.end()) {
         return;
@@ -113,9 +113,9 @@ void ImpostorBakes3D::fail(const std::string& reason) {
     const Callback done = std::move(found->done);
     bakes.erase(found);
     if (asked && heard) {
-        done(std::nullopt, reason);
+        done(failure);
     } else if (!asked) {
-        core::Log::error("An impostor cannot draw again on the graphics device that replaced a lost one. {}", reason);
+        core::Log::error("An impostor cannot draw again on the graphics device that replaced a lost one. {}", failure.message);
     }
 }
 

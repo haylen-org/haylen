@@ -97,7 +97,7 @@ void LightmapBakes3D::deliver() {
 
     Bake ended = std::move(running);
     bakes.erase(bakes.begin());
-    ended.done(std::move(ended.result), ended.error);
+    ended.done(std::move(*ended.ended));
 }
 
 LightmapBakes3D::Subject LightmapBakes3D::getSubject() const {
@@ -110,13 +110,17 @@ LightmapBakes3D::Subject LightmapBakes3D::getSubject() const {
     return {.world = bake.world, .place = held ? bake.world->getTransform(bake.instance).getTranslation() : math::Vec3{}};
 }
 
-void LightmapBakes3D::fail(std::string reason) {
+core::Failure LightmapBakes3D::explain(std::string_view step, core::Failure failure) {
+    failure.message = std::format("{} {}", step, failure.message);
+    return failure;
+}
+
+void LightmapBakes3D::fail(core::Failure failure) {
     if (bakes.empty() || bakes.front().ended) {
         return;
     }
 
-    bakes.front().ended = true;
-    bakes.front().error = std::move(reason);
+    bakes.front().ended = std::move(failure);
     dropWork();
 }
 
@@ -211,7 +215,7 @@ bool LightmapBakes3D::followScene(const Bake& bake, const Frame& frame) {
         try {
             checkInstance(*bake.world, bake.instance, bake.options);
         } catch (const std::invalid_argument& error) {
-            fail(error.what());
+            fail(core::Failure::from(error));
             return false;
         }
 
@@ -222,12 +226,12 @@ bool LightmapBakes3D::followScene(const Bake& bake, const Frame& frame) {
     run.scene.update(*bake.world, lights, false, false, frame.number);
     const TraceScene3D::State state = run.scene.getState();
     if (state == TraceScene3D::State::Unsupported) {
-        fail(run.scene.getReason());
+        fail(core::Failure{.code = "unsupported", .message = run.scene.getReason()});
         return false;
     }
 
     if (state == TraceScene3D::State::Empty) {
-        fail("The light of a lightmap needs surfaces to meet, but no still surface of this world shares a layer with the bake.");
+        fail(core::Failure{.message = "The light of a lightmap needs surfaces to meet, but no still surface of this world shares a layer with the bake."});
         return false;
     }
 
@@ -272,7 +276,7 @@ bool LightmapBakes3D::followSurface(const Bake& bake, TraceMeshes3D& meshes, con
     }
 
     if (!bake.world->contains(bake.instance)) {
-        fail("The instance of a lightmap left its world before the bake read its mesh.");
+        fail(core::Failure{.message = "The instance of a lightmap left its world before the bake read its mesh."});
         return false;
     }
 
@@ -282,17 +286,17 @@ bool LightmapBakes3D::followSurface(const Bake& bake, TraceMeshes3D& meshes, con
     }
 
     if (!found.mesh) {
-        fail("The mesh of a lightmap could not be read back from the GPU, so its light cannot be gathered.");
+        fail(core::Failure{.message = "The mesh of a lightmap could not be read back from the GPU, so its light cannot be gathered."});
         return false;
     }
 
     run.meshed = true;
     // clang-format off
-    jobs.run([mesh = found.mesh, place = run.place, width = bake.options.width, height = bake.options.height] { return makeSurface(*mesh, place, width, height); }, [this](core::JobSystem::Result<Placed> result) {
+    jobs.run([mesh = found.mesh, place = run.place, width = bake.options.width, height = bake.options.height] { return makeSurface(*mesh, place, width, height); }, [this](core::Result<Placed> result) {
         if (result.isOk()) {
-            takeSurface(std::move(*result.value));
+            takeSurface(std::move(result).getValue());
         } else {
-            fail(std::format("The texels of a lightmap could not be placed on its mesh. {}", result.error));
+            fail(explain("The texels of a lightmap could not be placed on its mesh.", std::move(result).getFailure()));
         }
     }, {.owner = run.owner.getLifetime()});
     // clang-format on
@@ -349,7 +353,7 @@ math::Vec3 LightmapBakes3D::unpackDirection(std::uint32_t packed) noexcept {
 
 void LightmapBakes3D::takeSurface(Placed placed) {
     if (placed.surface->covered.empty()) {
-        fail("No triangle of the mesh covers a texel of its lightmap. Unwrap the mesh, so its second texture coordinates run from 0 to 1.");
+        fail(core::Failure{.message = "No triangle of the mesh covers a texel of its lightmap. Unwrap the mesh, so its second texture coordinates run from 0 to 1."});
         return;
     }
 
@@ -364,11 +368,11 @@ void LightmapBakes3D::askPoints(std::size_t part) {
     }
 
     // clang-format off
-    jobs.run([surface = work->surface, part] { return makePoints(*surface, getPart(*surface, part)); }, [this](core::JobSystem::Result<Points> result) {
+    jobs.run([surface = work->surface, part] { return makePoints(*surface, getPart(*surface, part)); }, [this](core::Result<Points> result) {
         if (result.isOk()) {
-            work->points = std::move(*result.value);
+            work->points = std::move(result).getValue();
         } else {
-            fail(std::format("The points of a lightmap could not be found on its mesh. {}", result.error));
+            fail(explain("The points of a lightmap could not be found on its mesh.", std::move(result).getFailure()));
         }
     }, {.owner = work->owner.getLifetime()});
     // clang-format on
@@ -520,7 +524,7 @@ void LightmapBakes3D::readPart() {
         if (bytes.isOk()) {
             takePart(bytes.getValue());
         } else {
-            fail(std::format("The light of a lightmap could not be read back from the GPU. {}", bytes.getFailure().message));
+            fail(explain("The light of a lightmap could not be read back from the GPU.", bytes.getFailure()));
         }
     }, run.owner.getLifetime());
     // clang-format on
@@ -567,14 +571,13 @@ void LightmapBakes3D::finish() {
             });
         });
         return makeResult(region);
-    }, [this](core::JobSystem::Result<LightmapBake3D::Result> result) {
+    }, [this](core::Result<LightmapBake3D::Result> result) {
         if (!result.isOk()) {
-            fail(std::format("The noise of a lightmap could not be taken out. {}", result.error));
+            fail(explain("The noise of a lightmap could not be taken out.", std::move(result).getFailure()));
             return;
         }
 
-        bakes.front().ended = true;
-        bakes.front().result = std::move(*result.value);
+        bakes.front().ended = std::move(result);
         dropWork();
     }, {.owner = work->owner.getLifetime()});
     // clang-format on

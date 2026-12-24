@@ -1548,7 +1548,7 @@ stone.mapTexture = graphics3d.newMapTexture({graphics3d.meshTools.encodeLightmap
 stone.lightMap = {layer = 1, texCoord = 1}
 ```
 
-On a device that cannot bake, the promise rejects with the code `unsupported` and the sentence `This device lacks compute programs that read 8 storage buffers, so it bakes no lightmaps. Bake them ahead with "haylen app bake lightmaps".`. The field `features.pathTracing` of [`graphics3d.capabilities`](#graphics3dcapabilities) tells it ahead. The promise also rejects with a sentence when the instance leaves its world before the bake read its mesh, when no triangle covers a texel and when no still surface shares a layer with the bake.
+On a device that cannot bake, the promise rejects with the code `unsupported` and the sentence `This device lacks compute programs that read 8 storage buffers, so it bakes no lightmaps. Bake them ahead with "haylen app bake lightmaps".`. The field `features.pathTracing` of [`graphics3d.capabilities`](#graphics3dcapabilities) tells it ahead. A world with more surfaces, materials or textures than the rays of this device can meet rejects with the code `unsupported` too, and the sentence says which. The promise rejects with the code `failed` when the instance leaves its world before the bake read its mesh, when no triangle covers a texel and when no still surface shares a layer with the bake.
 
 An unknown option raises `Unknown option "<key>".`, and these raise their sentences:
 
@@ -2068,7 +2068,7 @@ end)
 
 #### graphics3d.prepareAsync(world, camera, options)
 
-Compiles the pipelines that the views of the `RenderWorld3D` need through a `Camera3D` with these settings, and returns a promise that resolves once they are ready, so the first view of the world shows at once, as the [performance guide](../3d/performance.md#a-world-that-is-ready-before-it-shows) explains. It covers every mesh and material of the world, also those of hidden instances and of instances out of sight, and the shadows of the lights that the camera sees. One preparation runs after another. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.prepareAsync" was cancelled.`.
+Compiles the pipelines that the views of the `RenderWorld3D` need through a `Camera3D` with these settings, and returns a promise that resolves with `true` once they are ready, so the first view of the world shows at once, as the [performance guide](../3d/performance.md#a-world-that-is-ready-before-it-shows) explains. It covers every mesh and material of the world, also those of hidden instances and of instances out of sight, and the shadows of the lights that the camera sees. One preparation runs after another. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.prepareAsync" was cancelled.`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

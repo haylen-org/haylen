@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
@@ -36,8 +37,8 @@ void PanoramaCapture3D::start(Renderer3D& renderer, core::JobSystem& jobs, std::
         const Part& part = job->parts[index];
         const Camera3D view = makeCamera(camera, part);
         // clang-format off
-        renderer.capture(world, view, {.width = part.width, .height = part.height}, [job, &jobs, index, owner](std::optional<Renderer3D::Capture> capture, const std::string& error) {
-            takePart(job, jobs, index, std::move(capture), error, owner);
+        renderer.capture(world, view, {.width = part.width, .height = part.height}, [job, &jobs, index, owner](core::Result<Renderer3D::Capture> drawn) {
+            takePart(job, jobs, index, std::move(drawn), owner);
         }, owner);
         // clang-format on
     }
@@ -159,24 +160,25 @@ void PanoramaCapture3D::fillTables(Job& job) {
     }
 }
 
-// A capture that failed ends the panorama with its sentence, and the later ones land on nothing.
-void PanoramaCapture3D::takePart(const std::shared_ptr<Job>& job, core::JobSystem& jobs, std::size_t index, std::optional<Renderer3D::Capture> capture, const std::string& error, const core::Lifetime& owner) {
+// A capture that failed ends the panorama with its failure, and the later ones land on nothing.
+void PanoramaCapture3D::takePart(const std::shared_ptr<Job>& job, core::JobSystem& jobs, std::size_t index, core::Result<Renderer3D::Capture> drawn, const core::Lifetime& owner) {
     if (job->failed) {
         return;
     }
 
-    if (!capture) {
+    if (!drawn.isOk()) {
         job->failed = true;
-        job->done(std::nullopt, error);
+        job->done(std::move(drawn));
         return;
     }
 
+    Renderer3D::Capture capture = std::move(drawn).getValue();
     if (index == 0) {
-        job->changes.insert(job->changes.begin(), std::make_move_iterator(capture->changes.begin()), std::make_move_iterator(capture->changes.end()));
+        job->changes.insert(job->changes.begin(), std::make_move_iterator(capture.changes.begin()), std::make_move_iterator(capture.changes.end()));
     }
 
-    job->tiles += capture->tiles;
-    job->parts[index].image = std::move(capture->image);
+    job->tiles += capture.tiles;
+    job->parts[index].image = std::move(capture.image);
     ++job->drawn;
     if (job->drawn < job->parts.size()) {
         return;
@@ -185,13 +187,13 @@ void PanoramaCapture3D::takePart(const std::shared_ptr<Job>& job, core::JobSyste
     // clang-format off
     jobs.run([job, &jobs] {
         return resample(*job, jobs);
-    }, [job](core::JobSystem::Result<graphics::Image> result) {
-        if (!result.value) {
-            job->done(std::nullopt, result.error);
+    }, [job](core::Result<graphics::Image> image) {
+        if (!image.isOk()) {
+            job->done(std::move(image).getFailure());
             return;
         }
 
-        job->done(Renderer3D::Capture{.image = std::move(*result.value), .tiles = job->tiles, .changes = std::move(job->changes)}, {});
+        job->done(Renderer3D::Capture{.image = std::move(image).getValue(), .tiles = job->tiles, .changes = std::move(job->changes)});
     }, {.owner = owner});
     // clang-format on
 }

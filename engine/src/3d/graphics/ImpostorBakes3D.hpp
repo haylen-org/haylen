@@ -6,7 +6,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -18,6 +17,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -33,7 +33,7 @@ class Shaders3D;
 // The impostors that the app bakes while it runs. One bake runs at a time: the views of its model draw over as many frames as they need, each as a view of the renderer in a world that holds the model alone, and the values of its surfaces go into the images of the impostor, whose smaller mip levels fill after the last view. The images live on the GPU alone, so a bake keeps its mesh and its materials while something outside holds one of its images, and draws them again once another GPU device replaced a lost one.
 class ImpostorBakes3D final {
   public:
-    using Callback = std::function<void(const std::optional<Impostor3D::Baked>& baked, const std::string& error)>;
+    using Callback = std::function<void(core::Result<Impostor3D::Baked> impostor)>;
 
     // What a bake shows, and whether levels of its mesh or of the textures of its materials load as views ask for them, which its views then wait for.
     struct Subject {
@@ -82,7 +82,7 @@ class ImpostorBakes3D final {
     [[nodiscard]] std::vector<Cell> takeCells();
 
     // Ends the bake that runs with the sentence that says why it cannot draw.
-    void fail(const std::string& reason);
+    void fail(const core::Failure& failure);
 
     // The image that a view draws one of the values of its surfaces into, which the views of a frame use one after another.
     [[nodiscard]] gpu::Device::Image getValues(std::size_t value) const noexcept {

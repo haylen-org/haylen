@@ -30,6 +30,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -218,9 +219,12 @@ TEST_P(GpuPathTracer3DTest, SumsTheReflectionsInAClosedRoom) {
     const core::LifetimeSource capturing;
     camera.pathTracing = PathTracing3D{.samples = 64, .bounces = 3};
     // clang-format off
-    fixture->engine().getService<Renderer3D>().capture(world, camera, {.width = 64, .height = 64}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
-        captured = std::move(capture);
-        failure = error;
+    fixture->engine().getService<Renderer3D>().capture(world, camera, {.width = 64, .height = 64}, [&captured, &failure](core::Result<Renderer3D::Capture> capture) {
+        if (capture.isOk()) {
+            captured = std::move(capture).getValue();
+        } else {
+            failure = capture.getFailure().message;
+        }
     }, capturing.getLifetime());
     // clang-format on
     ASSERT_TRUE(fixture->frameUntil([&captured, &failure] { return captured || !failure.empty(); }, std::chrono::minutes(2)));

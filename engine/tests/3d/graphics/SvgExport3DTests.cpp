@@ -18,6 +18,7 @@
 #include "haylen/3d/graphics/SvgExport3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -44,9 +45,12 @@ class SvgExport3DTest : public ::testing::Test {
         std::string failure;
         bool done = false;
         // clang-format off
-        app.engine().getService<Graphics3DPlugin>().encodeSvg(app.engine(), world, camera, options, [&](std::optional<std::string> text, const std::string& error) {
-            image = std::move(text);
-            failure = error;
+        app.engine().getService<Graphics3DPlugin>().encodeSvg(app.engine(), world, camera, options, [&](core::Result<std::string> text) {
+            if (text.isOk()) {
+                image = std::move(text).getValue();
+            } else {
+                failure = text.getFailure().message;
+            }
             done = true;
         }, lifetime.getLifetime());
         // clang-format on

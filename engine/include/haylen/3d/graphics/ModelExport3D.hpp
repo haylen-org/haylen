@@ -4,11 +4,11 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::graphics3d {
 
@@ -29,7 +29,7 @@ struct ModelExport3D {
     };
 
     // Receives the bytes of the file, or the reason it could not be written.
-    using Callback = std::function<void(std::optional<std::vector<std::uint8_t>> file, const std::string& error)>;
+    using Callback = std::function<void(core::Result<std::vector<std::uint8_t>> file)>;
 
     Images images = Images::Png;
 

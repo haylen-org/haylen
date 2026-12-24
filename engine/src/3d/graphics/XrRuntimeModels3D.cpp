@@ -12,6 +12,7 @@
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -85,19 +86,19 @@ void XrRuntimeModels3D::start(xr::Session& session, const xr::Session::Model& mo
     jobs.run([bytes, capabilities = device.getGpu().getCapabilities(), &decoders = imageDecoders] {
         const gltf::Document document = gltf::Reader::read(*bytes, "controller.glb");
         return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, {.contours = false}));
-    }, [this, id](core::JobSystem::Result<std::shared_ptr<const ModelData3D>> result) {
+    }, [this, id](const core::Result<std::shared_ptr<const ModelData3D>>& data) {
         Entry* loaded = find(id);
         if (loaded == nullptr) {
             return;
         }
 
-        if (!result.isOk()) {
-            core::Log::warning("The model of a controller that the XR runtime gave does not load, so the controller shows the model of Haylen. {}", result.error);
+        if (!data.isOk()) {
+            core::Log::warning("The model of a controller that the XR runtime gave does not load, so the controller shows the model of Haylen. {}", data.getFailure().message);
             loaded->load = Load::Failed;
             return;
         }
 
-        finish(id, Model3D::create(device, packages, **result.value));
+        finish(id, Model3D::create(device, packages, *data.getValue()));
     }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }

@@ -12,6 +12,7 @@
 #include "haylen/3d/spatial/BvhNodes.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
@@ -522,17 +523,17 @@ void TraceScene3D::placeInstances(const RenderWorld3D& world, const Listing& lis
     }
 
     // clang-format off
-    jobs.run([listing = std::move(listing)] { return buildTree(listing); }, [this, expected = generation](core::JobSystem::Result<Tree> result) {
+    jobs.run([listing = std::move(listing)] { return buildTree(listing); }, [this, expected = generation](core::Result<Tree> tree) {
         if (expected != generation || !draft) {
             return;
         }
 
-        if (!result.isOk()) {
-            refuse(std::format("The instances of this world could not be arranged for rays. {}", result.error));
+        if (!tree.isOk()) {
+            refuse(std::format("The instances of this world could not be arranged for rays. {}", tree.getFailure().message));
             return;
         }
 
-        draft->tree = std::move(*result.value);
+        draft->tree = std::move(tree).getValue();
     }, {.owner = owner.getLifetime()});
     // clang-format on
 }

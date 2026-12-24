@@ -17,6 +17,7 @@
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -51,15 +52,16 @@ int LightmapBake3DBinding::bakeAsync(lua_State* L) {
 
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    renderer.bakeLightmap(subject.world, subject.instance, std::move(options), [promise](std::optional<LightmapBake3D::Result> result, const std::string& error) {
-        if (!result) {
-            promise.reject(error);
+    renderer.bakeLightmap(subject.world, subject.instance, std::move(options), [promise](haylen::core::Result<LightmapBake3D::Result> lightmap) {
+        if (!lightmap.isOk()) {
+            promise.reject(std::move(lightmap).getFailure());
             return;
         }
 
-        auto light = std::make_shared<haylen::core::FloatBuffer>(result->texels.size());
-        std::ranges::copy(result->texels, light->getValues().begin());
-        promise.resolveWith([light = std::move(light), width = result->width, height = result->height](lua_State* state) {
+        const LightmapBake3D::Result& result = lightmap.getValue();
+        const auto light = std::make_shared<haylen::core::FloatBuffer>(result.texels.size());
+        std::ranges::copy(result.texels, light->getValues().begin());
+        promise.resolveWith([light, width = result.width, height = result.height](lua_State* state) {
             lua_createtable(state, 0, 3);
             lua::Stack::push(state, width);
             lua_setfield(state, -2, "width");

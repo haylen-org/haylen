@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "3d/graphics/TraceMesh3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::core {
@@ -65,13 +65,12 @@ class TraceMeshes3D final {
         std::uint64_t frame = 0;
     };
 
-    // The buffers of a mesh on their way back from the GPU, with the count of those that are missing and the reason of one that failed.
+    // The buffers of a mesh on their way back from the GPU, with the count of those that are missing and why one failed.
     struct Reading {
         Key key{};
         TraceMesh3D::Source source{};
         std::size_t missing = 0;
-        bool failed = false;
-        std::string error{};
+        std::optional<core::Failure> failure{};
     };
 
     [[nodiscard]] static Key getKey(const Mesh3D& mesh) noexcept;
@@ -79,7 +78,7 @@ class TraceMeshes3D final {
     void read(const Mesh3D& mesh, const Key& key);
     void readPart(std::uint32_t id, const std::shared_ptr<Reading>& reading, const graphics::Buffer& buffer, std::size_t offset, std::vector<std::byte>& target);
     void build(std::uint32_t id, const Key& key, TraceMesh3D::Source source);
-    void fail(std::uint32_t id, const Key& key, const std::string& error);
+    void fail(std::uint32_t id, const Key& key, const core::Failure& failure);
 
     // The entry of the mesh that still waits for the content, or null once the mesh left.
     [[nodiscard]] Entry* findWaiting(std::uint32_t id, const Key& key) noexcept;

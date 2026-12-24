@@ -457,7 +457,7 @@ Three things decide what compiles:
 The views of the app, such as the loading screen, draw on meanwhile. In C++, `Renderer3D::prepareWorld` does the same and calls a function once the world is ready.
 
 ```cpp
-renderer.prepareWorld(world, camera, [](const std::string& error) {
-    core::Log::info("{}", error.empty() ? "The level is ready." : error);
+renderer.prepareWorld(world, camera, [](const core::Result<void>& prepared) {
+    core::Log::info("{}", prepared.isOk() ? "The level is ready." : prepared.getFailure().message);
 }, getLifetime());
 ```

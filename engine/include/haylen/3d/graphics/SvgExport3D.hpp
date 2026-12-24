@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -13,7 +14,7 @@ namespace haylen::graphics3d {
 // How `Graphics3DPlugin::encodeSvg` draws a view of a world of 3D into an SVG image, whose faces and lines stay sharp at every size, such as for a diagram or a printed page.
 struct SvgExport3D {
     // Receives the text of the image, or the reason it could not be drawn.
-    using Callback = std::function<void(std::optional<std::string> image, const std::string& error)>;
+    using Callback = std::function<void(core::Result<std::string> image)>;
 
     // The most faces that an image holds, with the parts of the faces that others cut.
     static constexpr std::size_t kMaxFaces = 250'000;

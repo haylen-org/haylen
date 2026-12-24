@@ -22,6 +22,7 @@
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -71,9 +72,13 @@ class GpuLightmapBake3DTest : public test::Renderer3DFixture {
         std::size_t ended = 0;
         for (Baked& asked : bakes) {
             // clang-format off
-            fixture->engine().getService<Renderer3D>().bakeLightmap(world, instance, asked.options, [&asked, &ended](const std::optional<LightmapBake3D::Result>& result, const std::string& error) {
-                asked.result = result;
-                asked.error = error;
+            fixture->engine().getService<Renderer3D>().bakeLightmap(world, instance, asked.options, [&asked, &ended](const core::Result<LightmapBake3D::Result>& result) {
+                if (result.isOk()) {
+                    asked.result = result.getValue();
+                } else {
+                    asked.error = result.getFailure().message;
+                }
+
                 ++ended;
             }, {}, owner.getLifetime());
             // clang-format on

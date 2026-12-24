@@ -1195,15 +1195,15 @@ void MyScene::render(haylen::core::Engine& engine) {
 }
 ```
 
-The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::addEffect` adds an effect of the screen under a name with an optional `core::Lifetime` of its owner and returns its `core::Connection`, whose blocking keeps the views from running the effect. The function `Renderer3D::getStats` returns the views, passes, draw calls, effects run, instances, culled instances, instances past their draw distances, instances drawn at a coarser level of detail, lights taken and cut, shadow tiles drawn and kept, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::getLightBudget` returns the most lights of one view, which the key `lights` of the `graphics3d` section of `haylen.json` sets. The function `Renderer3D::capture` draws a capture with `Renderer3D::CaptureOptions` and hands a `Renderer3D::Capture` or the sentence of its failure to its callback on the frame thread, which a `core::Lifetime` of its owner guards.
+The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::addEffect` adds an effect of the screen under a name with an optional `core::Lifetime` of its owner and returns its `core::Connection`, whose blocking keeps the views from running the effect. The function `Renderer3D::getStats` returns the views, passes, draw calls, effects run, instances, culled instances, instances past their draw distances, instances drawn at a coarser level of detail, lights taken and cut, shadow tiles drawn and kept, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::getLightBudget` returns the most lights of one view, which the key `lights` of the `graphics3d` section of `haylen.json` sets. The function `Renderer3D::capture` draws a capture with `Renderer3D::CaptureOptions` and hands a `core::Result` with a `Renderer3D::Capture` or its failure to its callback on the frame thread, which a `core::Lifetime` of its owner guards.
 
 ```cpp
-renderer.capture(world, camera, {.width = 7680, .height = 4320}, [](std::optional<haylen::graphics3d::Renderer3D::Capture> capture, const std::string& error) {
-    if (!capture) {
-        haylen::core::Log::error("{}", error);
+renderer.capture(world, camera, {.width = 7680, .height = 4320}, [](const haylen::core::Result<haylen::graphics3d::Renderer3D::Capture>& capture) {
+    if (!capture.isOk()) {
+        haylen::core::Log::error("{}", capture.getFailure().message);
         return;
     }
 
-    haylen::core::Log::info("The capture took {} tiles.", capture->tiles);
+    haylen::core::Log::info("The capture took {} tiles.", capture.getValue().tiles);
 }, lifetimes.getLifetime());
 ```

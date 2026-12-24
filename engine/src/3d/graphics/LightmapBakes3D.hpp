@@ -7,7 +7,7 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
+#include <string_view>
 #include <vector>
 
 #include "3d/graphics/LightmapRegion3D.hpp"
@@ -21,6 +21,7 @@
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
@@ -45,7 +46,7 @@ class TraceMeshes3D;
 // The lightmaps that the app bakes while it runs. One bake runs at a time: a scene of its world for rays is made once, a worker finds the points of the mesh that the texels stand for, the paths of `lightmapbake3d.glsl` gather the light of one part of the texels after the other, a few in each frame, and a worker takes the noise out of the whole.
 class LightmapBakes3D final {
   public:
-    using Callback = std::function<void(std::optional<LightmapBake3D::Result> result, const std::string& error)>;
+    using Callback = std::function<void(core::Result<LightmapBake3D::Result> lightmap)>;
     using Progress = std::function<void(float share)>;
 
     // The light of the environment that the paths meet: its cube with the revision of what it holds, its turn, and how much of it lights.
@@ -90,8 +91,8 @@ class LightmapBakes3D final {
     // Takes the bake that runs one frame further before the passes of the frame.
     void update(const Frame& frame, TraceMeshes3D& meshes);
 
-    // Ends the bake that runs with the sentence that says why it cannot go on.
-    void fail(std::string reason);
+    // Ends the bake that runs with the failure that says why it cannot go on.
+    void fail(core::Failure failure);
 
     // Whether the frame has paths to follow, and follows them, after the last of which it asks for the light of the part.
     [[nodiscard]] bool isTracing() const noexcept {
@@ -137,10 +138,8 @@ class LightmapBakes3D final {
         core::Lifetime owner{};
         float told = -1.0F;
 
-        // What the bake ended with, the result or the sentence that says why there is none.
-        bool ended = false;
-        std::optional<LightmapBake3D::Result> result{};
-        std::string error{};
+        // What the bake ended with, or nothing while it runs.
+        std::optional<core::Result<LightmapBake3D::Result>> ended{};
     };
 
     // The mesh with the points of its texels and the places of those that a filter reads, which workers share.
@@ -243,6 +242,10 @@ class LightmapBakes3D final {
     void readPart();
     void takePart(std::span<const std::uint8_t> bytes);
     void finish();
+
+    // Puts what the bake was doing before the sentence of a failure, which keeps its code.
+    [[nodiscard]] static core::Failure explain(std::string_view step, core::Failure failure);
+
     [[nodiscard]] static LightmapBake3D::Result makeResult(const LightmapRegion3D& region);
 
     graphics::Device& device;

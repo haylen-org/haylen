@@ -770,7 +770,7 @@ struct Renderer3D::State {
         std::uint32_t submesh = 0;
     };
 
-    // The steps of a pick: it draws until every pipeline it needs is ready, then waits for the read of its texels, or ends without one, with the sentence that says why it could not draw or with none where the camera shows nothing.
+    // The steps of a pick: it draws until every pipeline it needs is ready, then waits for the read of its texels, or ends without one, with the failure that says why it could not draw or with none where the camera shows nothing.
     enum class PickStep : std::uint8_t {
         Drawing,
         Reading,
@@ -791,7 +791,7 @@ struct Renderer3D::State {
         graphics::RenderTarget texels{};
         std::vector<PickedSurface> surfaces{};
         PickStep step = PickStep::Drawing;
-        std::string error{};
+        std::optional<core::Failure> failure{};
         PickCallback done{};
         core::Lifetime owner{};
     };
@@ -13830,7 +13830,7 @@ void Renderer3D::State::takeBakeSky() {
 
     const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*environment, sight, frame);
     if (!bake) {
-        lightmapBakes.fail(std::string(deviceSupport.getReason(Degradation3D::Kind::Environment)));
+        lightmapBakes.fail(core::Failure{.code = "unsupported", .message = std::string(deviceSupport.getReason(Degradation3D::Kind::Environment))});
         return;
     }
 
@@ -14912,7 +14912,7 @@ void Renderer3D::State::readCapture(CaptureJob& job) {
         if (!read.isOk()) {
             const CaptureCallback done = std::move(running.done);
             captures.erase(captures.begin());
-            done(std::nullopt, read.getFailure().message);
+            done(read.getFailure());
             return;
         }
 
@@ -14931,7 +14931,7 @@ void Renderer3D::State::readCapture(CaptureJob& job) {
         Capture capture{.image = std::move(running.image), .tiles = static_cast<int>(running.tiles.size()), .changes = std::move(running.changes)};
         const CaptureCallback done = std::move(running.done);
         captures.erase(captures.begin());
-        done(std::move(capture), {});
+        done(std::move(capture));
     }, reading.getLifetime());
     // clang-format on
 }
@@ -15003,7 +15003,7 @@ void Renderer3D::State::prepareQuality() {
         }
 
         qualityChange->programs.push_back(programs);
-        PreparationJob job{.world = view.world, .camera = view.givenCamera, .origin = view.origin, .number = ++captureNumber, .done = [](const std::string&) {}, .forQuality = true};
+        PreparationJob job{.world = view.world, .camera = view.givenCamera, .origin = view.origin, .number = ++captureNumber, .done = [](const core::Result<void>&) {}, .forQuality = true};
         job.camera.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
         job.camera.scissor.reset();
         job.camera.stereo.reset();
@@ -15243,7 +15243,7 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
         });
         // clang-format on
     } catch (const std::invalid_argument& error) {
-        impostors.fail(error.what());
+        impostors.fail(core::Failure::from(error));
     }
 }
 
@@ -15472,7 +15472,7 @@ void Renderer3D::State::drawPreparations(graphics::FrameSource& source) {
     } catch (const std::invalid_argument& error) {
         const PrepareCallback done = std::move(preparations.front().done);
         preparations.erase(preparations.begin());
-        done(error.what());
+        done(core::Failure::from(error));
     }
 }
 
@@ -15554,7 +15554,7 @@ void Renderer3D::State::drawPicks(graphics::FrameSource& source) {
 
     std::erase_if(picks, [](const PickJob& job) { return job.step == PickStep::Ended; });
     for (const PickJob& job : ended) {
-        job.done(std::nullopt, job.error);
+        job.done(job.failure ? core::Result<std::optional<Pick>>(*job.failure) : core::Result<std::optional<Pick>>(std::nullopt));
     }
 
     if (std::ranges::none_of(picks, [](const PickJob& job) { return job.step == PickStep::Drawing; })) {
@@ -15608,7 +15608,7 @@ void Renderer3D::State::drawPick(PickJob& job, graphics::FrameSource& source) {
         };
         composer.addEntry(source, addView(job.world, sight, kPixel, samples, format), 0);
     } catch (const std::invalid_argument& error) {
-        job.error = error.what();
+        job.failure = core::Failure::from(error);
         job.step = PickStep::Ended;
     }
 }
@@ -15726,7 +15726,7 @@ void Renderer3D::State::renderPick(View& view) {
             static_cast<void>(waitsForPipeline(getMaskPipeline(view, draw, {.texel = MaskInk::Texel::Number}, 1)));
         }
     } catch (const std::invalid_argument& error) {
-        job.error = error.what();
+        job.failure = core::Failure::from(error);
         job.step = PickStep::Ended;
     }
 
@@ -15807,13 +15807,13 @@ void Renderer3D::State::answerPick(std::uint64_t number, const core::Result<grap
     picks.erase(found);
     followOrigin(job);
     if (!texels.isOk()) {
-        job.done(std::nullopt, texels.getFailure().message);
+        job.done(texels.getFailure());
         return;
     }
 
     const std::uint32_t surface = readPickTexel(texels.getValue(), 0);
     if (surface == 0 || surface > job.surfaces.size() || !job.world->contains(job.surfaces[surface - 1].instance)) {
-        job.done(std::nullopt, {});
+        job.done(std::optional<Pick>());
         return;
     }
 
@@ -15821,7 +15821,7 @@ void Renderer3D::State::answerPick(std::uint64_t number, const core::Result<grap
     const auto depthAlong = std::bit_cast<float>(readPickTexel(texels.getValue(), 1));
     const float distance = (depthAlong - math::Vec3::dot(job.ray.origin - job.camera.position, forward)) / math::Vec3::dot(job.ray.direction, forward);
     const PickedSurface& picked = job.surfaces[surface - 1];
-    job.done(Pick{.instance = picked.instance, .copy = picked.copy, .submesh = picked.submesh, .point = job.ray.at(distance), .distance = distance}, {});
+    job.done(std::optional(Pick{.instance = picked.instance, .copy = picked.copy, .submesh = picked.submesh, .point = job.ray.at(distance), .distance = distance}));
 }
 
 // A capture, a sky, a preparation or a pick whose owner ended leaves without a word, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
@@ -15872,7 +15872,7 @@ void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
     } catch (const std::invalid_argument& error) {
         const SkyCallback done = std::move(skies.front().done);
         skies.erase(skies.begin());
-        done(error.what());
+        done(core::Failure::from(error));
     }
 }
 
@@ -15886,7 +15886,7 @@ void Renderer3D::State::drawNextCapture(graphics::FrameSource& source) {
     } catch (const std::invalid_argument& error) {
         const CaptureCallback done = std::move(captures.front().done);
         captures.erase(captures.begin());
-        done(std::nullopt, error.what());
+        done(core::Failure::from(error));
     }
 }
 

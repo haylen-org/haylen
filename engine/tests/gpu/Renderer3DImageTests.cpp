@@ -3577,9 +3577,12 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
         std::optional<graphics3d::Renderer3D::Capture> captured;
         std::string failure;
         const core::LifetimeSource owner;
-        renderer.capture(world, camera, {.width = kWidth, .height = kHeight, .tileSize = tileSize}, [&captured, &failure](std::optional<graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
-            captured = std::move(drawn);
-            failure = error;
+        renderer.capture(world, camera, {.width = kWidth, .height = kHeight, .tileSize = tileSize}, [&captured, &failure](core::Result<graphics3d::Renderer3D::Capture> drawn) {
+            if (drawn.isOk()) {
+                captured = std::move(drawn).getValue();
+            } else {
+                failure = drawn.getFailure().message;
+            }
         }, owner.getLifetime());
         EXPECT_TRUE(fixture->frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); })) << "The capture never finished.";
         EXPECT_TRUE(captured.has_value()) << failure;
@@ -4874,13 +4877,13 @@ TEST_P(GpuRenderer3DTest, PicksTheSurfaceThatAPointShows) {
         renderer.pick(world, camera, {.point = {seen.x, seen.y}, .destination = destination, .pixels = destination.getSize(), .layers = layers}, std::move(done), owner.getLifetime());
     };
     for (std::size_t index = 0; index < cases.size(); ++index) {
-        pick(cases[index].target, 0xFFFFFFFFU, [&found, index](const std::optional<graphics3d::Renderer3D::Pick>& picked, const std::string& error) {
-            EXPECT_EQ(error, "");
-            found[index] = picked;
+        pick(cases[index].target, 0xFFFFFFFFU, [&found, index](const core::Result<std::optional<graphics3d::Renderer3D::Pick>>& picked) {
+            ASSERT_TRUE(picked.isOk()) << picked.getFailure().message;
+            found[index] = picked.getValue();
         });
     }
 
-    pick(cases.back().target, 2U, [&missed](const std::optional<graphics3d::Renderer3D::Pick>& picked, const std::string&) { missed = !picked.has_value(); });
+    pick(cases.back().target, 2U, [&missed](const core::Result<std::optional<graphics3d::Renderer3D::Pick>>& picked) { missed = picked.isOk() && !picked.getValue(); });
     // clang-format on
     ASSERT_TRUE(fixture->frameUntil([&renderer] { return !renderer.isCapturing(); })) << "The picks never answered.";
     for (std::size_t index = 0; index < cases.size(); ++index) {
@@ -4953,9 +4956,9 @@ TEST_P(GpuRenderer3DTest, DrawsEachCopyOfABatchAtItsLevelAndPicksItByItsNumber) 
     // clang-format off
     for (std::size_t index = 0; index < chosen.size(); ++index) {
         const math::Vec3 seen = camera.project(copies[chosen[index]].getTranslation(), destination);
-        renderer.pick(world, camera, {.point = {seen.x, seen.y}, .destination = destination, .pixels = destination.getSize()}, [&found, index](const std::optional<graphics3d::Renderer3D::Pick>& picked, const std::string& error) {
-            EXPECT_EQ(error, "");
-            found[index] = picked;
+        renderer.pick(world, camera, {.point = {seen.x, seen.y}, .destination = destination, .pixels = destination.getSize()}, [&found, index](const core::Result<std::optional<graphics3d::Renderer3D::Pick>>& picked) {
+            ASSERT_TRUE(picked.isOk()) << picked.getFailure().message;
+            found[index] = picked.getValue();
         }, owner.getLifetime());
     }
     // clang-format on
@@ -7740,9 +7743,12 @@ TEST_P(GpuRenderer3DTest, BakesTheImpostorOfAMeshThatLooksLikeTheMesh) {
     const core::LifetimeSource baking;
     auto& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
     // clang-format off
-    renderer.bakeImpostor(mesh, {paint}, {.viewSize = 64}, [&baked, &failure](const std::optional<graphics3d::Impostor3D::Baked>& made, const std::string& error) {
-        baked = made;
-        failure = error;
+    renderer.bakeImpostor(mesh, {paint}, {.viewSize = 64}, [&baked, &failure](const core::Result<graphics3d::Impostor3D::Baked>& made) {
+        if (made.isOk()) {
+            baked = made.getValue();
+        } else {
+            failure = made.getFailure().message;
+        }
     }, baking.getLifetime());
     // clang-format on
     ASSERT_TRUE(fixture->frameUntil([&baked, &failure] { return baked.has_value() || !failure.empty(); })) << "The bake never finished.";
@@ -8676,9 +8682,12 @@ TEST_P(GpuRenderer3DTest, DrawsEveryDirectionAroundTheCameraIntoAPanorama) {
         std::optional<graphics3d::Renderer3D::Capture> captured;
         std::string failure;
         const core::LifetimeSource owner;
-        renderer.capturePanorama(world, camera, options, [&captured, &failure](std::optional<graphics3d::Renderer3D::Capture> capture, const std::string& error) {
-            captured = std::move(capture);
-            failure = error;
+        renderer.capturePanorama(world, camera, options, [&captured, &failure](core::Result<graphics3d::Renderer3D::Capture> capture) {
+            if (capture.isOk()) {
+                captured = std::move(capture).getValue();
+            } else {
+                failure = capture.getFailure().message;
+            }
         }, owner.getLifetime());
         EXPECT_TRUE(fixture->frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }, std::chrono::seconds(60)));
         EXPECT_TRUE(failure.empty()) << failure;
@@ -10628,9 +10637,9 @@ TEST_P(GpuRenderer3DTest, KeepsTheSizeOfLinesAndPointsOnTheScreen) {
     const core::LifetimeSource owner;
     // clang-format off
     for (std::size_t index = 0; index < places.size(); ++index) {
-        renderer.pick(world, camera, {.point = places[index], .destination = destination, .pixels = destination.getSize()}, [this, &found, index](const std::optional<graphics3d::Renderer3D::Pick>& picked, const std::string& error) {
-            EXPECT_EQ(error, "");
-            found[index] = picked ? world->findPart(picked->instance) : nullptr;
+        renderer.pick(world, camera, {.point = places[index], .destination = destination, .pixels = destination.getSize()}, [this, &found, index](const core::Result<std::optional<graphics3d::Renderer3D::Pick>>& picked) {
+            ASSERT_TRUE(picked.isOk()) << picked.getFailure().message;
+            found[index] = picked.getValue() ? world->findPart(picked.getValue()->instance) : nullptr;
         }, owner.getLifetime());
     }
     // clang-format on

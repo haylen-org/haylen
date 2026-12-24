@@ -6,7 +6,6 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
 #include <utility>
 
@@ -14,6 +13,7 @@
 #include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 
@@ -77,9 +77,8 @@ class Graphics3DBinding final {
 
     // Compiles the pipelines that the views of the world through a camera with these settings need, such as behind a loading screen, with `prepareAsync(world, camera, {owner, cancel})`, which returns a promise that resolves once they are ready. The owner and the cancellation stop it as they stop a capture.
     static int prepare(lua_State* L);
-    static void settleCapture(const lua::Promise& promise, std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error);
-    static void settlePick(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& world, const std::optional<haylen::graphics3d::Renderer3D::Pick>& found, const std::string& error);
-    static void pushCapture(lua_State* L, const std::shared_ptr<haylen::graphics3d::Renderer3D::Capture>& capture);
+    static void settleCapture(const lua::Promise& promise, haylen::core::Result<haylen::graphics3d::Renderer3D::Capture> drawn);
+    static void settlePick(const lua::Promise& promise, const std::shared_ptr<lua::Reference>& world, haylen::core::Result<std::optional<haylen::graphics3d::Renderer3D::Pick>> found);
 
     // Offers an effect of the screen, of any of its classes, to the cameras of 3D views under a name with `addEffect(name, effect, {owner})`, which returns the connection that removes it. The effect ends with its owner, and without one it takes the default owner.
     static int addEffect(lua_State* L);

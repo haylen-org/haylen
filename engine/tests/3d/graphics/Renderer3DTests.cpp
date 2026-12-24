@@ -78,6 +78,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/ColorVision.hpp"
@@ -2121,8 +2122,8 @@ TEST_F(Renderer3DTest, BakesTheLightmapsOfAnInstanceOneAfterAnother) {
     const core::LifetimeSource staying;
     // clang-format off
     const auto bake = [this, floor, &answers, &shares](int side, core::Lifetime owner) {
-        getRenderer().bakeLightmap(world, floor, {.width = side, .height = side, .samples = 16}, [&answers, side](const std::optional<LightmapBake3D::Result>& result, const std::string& error) {
-            answers.push_back(result ? std::format("{} {} {}", side, result->width, result->texels.size()) : error);
+        getRenderer().bakeLightmap(world, floor, {.width = side, .height = side, .samples = 16}, [&answers, side](const core::Result<LightmapBake3D::Result>& result) {
+            answers.push_back(result.isOk() ? std::format("{} {} {}", side, result.getValue().width, result.getValue().texels.size()) : result.getFailure().message);
         }, [&shares](float share) { shares.push_back(share); }, std::move(owner));
     };
     bake(8, leaving->getLifetime());
@@ -2235,7 +2236,7 @@ TEST_F(Renderer3DTest, SendsTheWorkOfTheLightAgainThatAFrameThatFailedPlanned) {
                 floor = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data, {.dynamic = true}), .materials = {Material3D::create()}});
             },
             .change = [&] {
-                getRenderer().bakeLightmap(world, floor, {.width = 64, .height = 64, .samples = 16, .frameTime = 10.0F}, [](const std::optional<LightmapBake3D::Result>& result, const std::string& error) { EXPECT_TRUE(result) << error; });
+                getRenderer().bakeLightmap(world, floor, {.width = 64, .height = 64, .samples = 16, .frameTime = 10.0F}, [](const core::Result<LightmapBake3D::Result>& result) { EXPECT_TRUE(result.isOk()) << result.getFailure().message; });
                 EXPECT_TRUE(fixture.frameUntil([&] { return countDispatches() > 0; }));
             },
             .undo = [] {},
@@ -2285,7 +2286,7 @@ TEST_F(Renderer3DTest, RefusesLightmapsThatItCannotBake) {
     // clang-format off
     const auto refusal = [this](MeshInstance3D instance, LightmapBake3D options) {
         try {
-            getRenderer().bakeLightmap(world, instance, std::move(options), [](const std::optional<LightmapBake3D::Result>&, const std::string&) {});
+            getRenderer().bakeLightmap(world, instance, std::move(options), [](const core::Result<LightmapBake3D::Result>&) {});
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }
@@ -4236,9 +4237,12 @@ TEST_F(Renderer3DTest, DrawsTheShadowsTheSkyAndTheCaptureAgainAfterTheGpuIsLost)
     Camera3D measured = camera;
     measured.autoExposure = Camera3D::AutoExposure{};
     // clang-format off
-    getRenderer().capture(world, measured, {.width = 64, .height = 64}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
-        captured = std::move(capture);
-        failure = error;
+    getRenderer().capture(world, measured, {.width = 64, .height = 64}, [&captured, &failure](core::Result<Renderer3D::Capture> capture) {
+        if (capture.isOk()) {
+            captured = std::move(capture).getValue();
+        } else {
+            failure = capture.getFailure().message;
+        }
     }, owner.getLifetime());
     // clang-format on
     getGpu().loseAtCommit();
@@ -4373,7 +4377,7 @@ TEST_F(Renderer3DTest, MeasuresTheExposureOfACaptureOnceTheLightOfItsSkyArrived)
     camera.autoExposure = Camera3D::AutoExposure{};
     camera.environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio, .resolution = 16});
     const core::LifetimeSource owner;
-    getRenderer().capture(world, camera, {.width = 64, .height = 64}, [](const std::optional<Renderer3D::Capture>&, const std::string&) {}, owner.getLifetime());
+    getRenderer().capture(world, camera, {.width = 64, .height = 64}, [](const core::Result<Renderer3D::Capture>&) {}, owner.getLifetime());
 
     // The step draws in every frame until the light arrived, so the last frame that drew it is the one whose measure holds.
     int seen = 0;
@@ -4409,9 +4413,12 @@ TEST_F(Renderer3DTest, DrawsACaptureInTilesWithAGuardBandAndTellsWhatItChanged) 
     std::string failure;
     const core::LifetimeSource owner;
     // clang-format off
-    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
-        captured = std::move(capture);
-        failure = error;
+    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](core::Result<Renderer3D::Capture> capture) {
+        if (capture.isOk()) {
+            captured = std::move(capture).getValue();
+        } else {
+            failure = capture.getFailure().message;
+        }
     }, owner.getLifetime());
     // clang-format on
     EXPECT_TRUE(getRenderer().isCapturing());
@@ -4449,9 +4456,9 @@ TEST_F(Renderer3DTest, DrawsTheLevelsOfTheWholeImageInTheTilesOfACapture) {
     std::optional<Renderer3D::Capture> captured;
     const core::LifetimeSource owner;
     // clang-format off
-    getRenderer().capture(world, camera, {.width = 1024, .height = 1024, .tileSize = 256}, [&captured](std::optional<Renderer3D::Capture> capture, const std::string& error) {
-        EXPECT_EQ(error, "");
-        captured = std::move(capture);
+    getRenderer().capture(world, camera, {.width = 1024, .height = 1024, .tileSize = 256}, [&captured](core::Result<Renderer3D::Capture> capture) {
+        ASSERT_TRUE(capture.isOk()) << capture.getFailure().message;
+        captured = std::move(capture).getValue();
     }, owner.getLifetime());
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
@@ -4471,9 +4478,12 @@ TEST_F(Renderer3DTest, DrawsTheFlaresOfACaptureWhileTheScreenDrawsFlaresOfItsOwn
     std::string failure;
     const core::LifetimeSource owner;
     // clang-format off
-    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
-        captured = std::move(capture);
-        failure = error;
+    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](core::Result<Renderer3D::Capture> capture) {
+        if (capture.isOk()) {
+            captured = std::move(capture).getValue();
+        } else {
+            failure = capture.getFailure().message;
+        }
     }, owner.getLifetime());
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([this, &captured, &failure] { return captured.has_value() || !failure.empty() || fixture.engine().getError() != nullptr; }));
@@ -4491,14 +4501,17 @@ TEST_F(Renderer3DTest, EndsACaptureWhoseWorldGainsAFlareBetweenItsTiles) {
     std::string failure;
     const core::LifetimeSource owner;
     // clang-format off
-    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
-        captured = std::move(capture);
-        failure = error;
+    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](core::Result<Renderer3D::Capture> capture) {
+        if (capture.isOk()) {
+            captured = std::move(capture).getValue();
+        } else {
+            failure = capture.getFailure().message;
+        }
     }, owner.getLifetime());
     // clang-format on
     fixture.frames(1);
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 1.0F, -2.0F}, .lensFlare = true}));
-    getRenderer().prepareWorld(world, camera, [](const std::string&) {}, owner.getLifetime());
+    getRenderer().prepareWorld(world, camera, [](const core::Result<void>&) {}, owner.getLifetime());
     ASSERT_TRUE(fixture.frameUntil([this, &captured, &failure] { return captured.has_value() || !failure.empty() || fixture.engine().getError() != nullptr; }));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_TRUE(captured.has_value()) << failure;
@@ -4506,7 +4519,7 @@ TEST_F(Renderer3DTest, EndsACaptureWhoseWorldGainsAFlareBetweenItsTiles) {
 
 // A capture refuses what it cannot draw, and a capture whose owner ended draws no more and never answers.
 TEST_F(Renderer3DTest, RefusesCapturesItCannotDrawAndDropsThoseWhoseOwnerEnded) {
-    const auto ignore = [](std::optional<Renderer3D::Capture>, const std::string&) {};
+    const auto ignore = [](core::Result<Renderer3D::Capture>) {};
     // clang-format off
     const auto refusal = [this, &ignore](const std::shared_ptr<RenderWorld3D>& drawn, const Camera3D& seen, Renderer3D::CaptureOptions options) {
         try {
@@ -4528,7 +4541,7 @@ TEST_F(Renderer3DTest, RefusesCapturesItCannotDrawAndDropsThoseWhoseOwnerEnded) 
 
     core::LifetimeSource owner;
     // clang-format off
-    getRenderer().capture(world, camera, {.width = 64, .height = 64}, [](std::optional<Renderer3D::Capture>, const std::string&) {
+    getRenderer().capture(world, camera, {.width = 64, .height = 64}, [](core::Result<Renderer3D::Capture>) {
         FAIL() << "A capture answered an owner that ended.";
     }, owner.getLifetime());
     // clang-format on

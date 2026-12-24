@@ -113,16 +113,15 @@ void TraceMeshes3D::readPart(std::uint32_t id, const std::shared_ptr<Reading>& r
         if (bytes.isOk()) {
             std::memcpy(target.data(), bytes.getValue().data(), target.size());
         } else {
-            reading->failed = true;
-            reading->error = bytes.getFailure().message;
+            reading->failure = std::move(bytes).getFailure();
         }
 
         if (--reading->missing > 0) {
             return;
         }
 
-        if (reading->failed) {
-            fail(id, reading->key, reading->error);
+        if (reading->failure) {
+            fail(id, reading->key, *reading->failure);
         } else {
             build(id, reading->key, std::move(reading->source));
         }
@@ -132,14 +131,14 @@ void TraceMeshes3D::readPart(std::uint32_t id, const std::shared_ptr<Reading>& r
 
 void TraceMeshes3D::build(std::uint32_t id, const Key& key, TraceMesh3D::Source source) {
     // clang-format off
-    jobs.run([source = std::move(source)] { return TraceMesh3D::build(source); }, [this, id, key](core::JobSystem::Result<TraceMesh3D> result) {
-        if (!result.isOk()) {
-            fail(id, key, result.error);
+    jobs.run([source = std::move(source)] { return TraceMesh3D::build(source); }, [this, id, key](core::Result<TraceMesh3D> mesh) {
+        if (!mesh.isOk()) {
+            fail(id, key, mesh.getFailure());
             return;
         }
 
         if (Entry* const entry = findWaiting(id, key)) {
-            entry->found = {.mesh = std::make_shared<const TraceMesh3D>(std::move(*result.value)), .revision = ++revisions};
+            entry->found = {.mesh = std::make_shared<const TraceMesh3D>(std::move(mesh).getValue()), .revision = ++revisions};
             entry->making = false;
         }
     }, {.owner = owner.getLifetime()});
@@ -147,11 +146,11 @@ void TraceMeshes3D::build(std::uint32_t id, const Key& key, TraceMesh3D::Source 
 }
 
 // A mesh that does not come back leaves the traced image without it, which the log says once for each content.
-void TraceMeshes3D::fail(std::uint32_t id, const Key& key, const std::string& error) {
+void TraceMeshes3D::fail(std::uint32_t id, const Key& key, const core::Failure& failure) {
     if (Entry* const entry = findWaiting(id, key)) {
         entry->found = {};
         entry->making = false;
-        core::Log::error("The path tracing of 3D cannot read a mesh back from the GPU. {} The traced image leaves the mesh out.", error);
+        core::Log::error("The path tracing of 3D cannot read a mesh back from the GPU. {} The traced image leaves the mesh out.", failure.message);
     }
 }
 

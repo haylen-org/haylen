@@ -34,6 +34,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -153,9 +154,12 @@ class Renderer3DViewsTest : public ::testing::Test {
         std::string failure;
         const core::LifetimeSource owner;
         // clang-format off
-        getRenderer().capturePanorama(world, from, options, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
-            captured = std::move(capture);
-            failure = error;
+        getRenderer().capturePanorama(world, from, options, [&captured, &failure](core::Result<Renderer3D::Capture> capture) {
+            if (capture.isOk()) {
+                captured = std::move(capture).getValue();
+            } else {
+                failure = capture.getFailure().message;
+            }
         }, owner.getLifetime());
         // clang-format on
         EXPECT_TRUE(fixture.frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }, std::chrono::seconds(60)));
@@ -872,7 +876,7 @@ TEST_F(Renderer3DViewsTest, DrawsAPanoramaInTheLayoutItNames) {
 
 // A panorama refuses a size beyond the largest image, a camera with an oblique plane or a background image, and a world it cannot draw.
 TEST_F(Renderer3DViewsTest, RefusesPanoramasItCannotDraw) {
-    const auto ignore = [](std::optional<Renderer3D::Capture>, const std::string&) {};
+    const auto ignore = [](core::Result<Renderer3D::Capture>) {};
     Camera3D cut = group;
     cut.obliquePlane = math::Plane3D{{0.0F, 0.0F, 1.0F}, 0.0F};
     Camera3D backdrop = group;
@@ -891,7 +895,7 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoTheFacesOfAnEnvironment) {
     const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio, .intensity = 2.0F});
     std::optional<std::string> answer;
     const core::LifetimeSource owner;
-    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
+    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const core::Result<void>& result) { answer = result.isOk() ? std::string() : result.getFailure().message; }, owner.getLifetime());
     EXPECT_TRUE(getRenderer().isCapturing());
     std::size_t views = 0;
     // clang-format off
@@ -922,7 +926,7 @@ TEST_F(Renderer3DViewsTest, CapturesASkyOnlyOnceItsSurfacesCompiled) {
     getGpu().holdPipelines(true);
     std::optional<std::string> answer;
     const core::LifetimeSource owner;
-    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
+    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const core::Result<void>& result) { answer = result.isOk() ? std::string() : result.getFailure().message; }, owner.getLifetime());
     fixture.frames(5);
     EXPECT_FALSE(answer.has_value());
     EXPECT_TRUE(getRenderer().isCapturing());
@@ -943,7 +947,7 @@ TEST_F(Renderer3DViewsTest, CapturesASkyOnlyOnceTheLightOfItsWorldArrived) {
     group.environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio, .resolution = 16});
     bool given = false;
     const core::LifetimeSource owner;
-    getRenderer().captureSky(world, group, lighting3d::Environment3D::create({}), {.resolution = 8}, [&given](const std::string& error) { given = error.empty(); }, owner.getLifetime());
+    getRenderer().captureSky(world, group, lighting3d::Environment3D::create({}), {.resolution = 8}, [&given](const core::Result<void>& result) { given = result.isOk(); }, owner.getLifetime());
     EXPECT_TRUE(waitsForLight(given));
 }
 
@@ -966,7 +970,7 @@ TEST_F(Renderer3DViewsTest, CapturesASkyOnlyOnceTheLightOfAChangeArrived) {
         options.atmosphere.hazeDensity = 1.05F;
         environment.setOptions(options);
         bool given = false;
-        getRenderer().captureSky(world, group, lighting3d::Environment3D::create({}), {.resolution = 8}, [&given](const std::string& error) { given = error.empty(); }, owner.getLifetime());
+        getRenderer().captureSky(world, group, lighting3d::Environment3D::create({}), {.resolution = 8}, [&given](const core::Result<void>& result) { given = result.isOk(); }, owner.getLifetime());
         EXPECT_TRUE(waitsForLight(given));
     }
 }
@@ -978,7 +982,7 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoAnEnvironmentWithClouds) {
     const lighting3d::Environment3D environment = lighting3d::Environment3D::create(cloudy);
     std::optional<std::string> answer;
     const core::LifetimeSource owner;
-    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
+    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const core::Result<void>& result) { answer = result.isOk() ? std::string() : result.getFailure().message; }, owner.getLifetime());
     ASSERT_TRUE(fixture.frameUntil([&answer] { return answer.has_value(); }, std::chrono::seconds(60)));
     EXPECT_EQ(*answer, "");
     EXPECT_EQ(environment.getOptions().sky, lighting3d::Environment3D::Sky::Faces);
@@ -997,7 +1001,7 @@ TEST_F(Renderer3DViewsTest, PreparesTheWholeWorldBeforeItsFirstView) {
     getGpu().holdPipelines(true);
     std::optional<std::string> answer;
     const core::LifetimeSource owner;
-    getRenderer().prepareWorld(world, group, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
+    getRenderer().prepareWorld(world, group, [&answer](const core::Result<void>& result) { answer = result.isOk() ? std::string() : result.getFailure().message; }, owner.getLifetime());
     EXPECT_TRUE(getRenderer().isCapturing());
     fixture.frames(5);
     EXPECT_FALSE(answer.has_value());
@@ -1025,7 +1029,7 @@ TEST_F(Renderer3DViewsTest, EndsAPreparationWithItsOwnerAndRefusesWhatItCannotPr
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     getGpu().holdPipelines(true);
     bool answered = false;
-    const auto answer = [&answered](const std::string&) { answered = true; };
+    const auto answer = [&answered](const core::Result<void>&) { answered = true; };
     core::LifetimeSource owner;
     getRenderer().prepareWorld(world, group, answer, owner.getLifetime());
     fixture.frames(2);
@@ -1045,7 +1049,7 @@ TEST_F(Renderer3DViewsTest, EndsAPreparationWithItsOwnerAndRefusesWhatItCannotPr
 
 // A sky refuses a resolution beyond the largest sky, a camera with an oblique plane or a background image, and a world it cannot draw.
 TEST_F(Renderer3DViewsTest, RefusesSkiesItCannotCapture) {
-    const auto ignore = [](const std::string&) {};
+    const auto ignore = [](const core::Result<void>&) {};
     const lighting3d::Environment3D environment = lighting3d::Environment3D::create({});
     Camera3D cut = group;
     cut.obliquePlane = math::Plane3D{{0.0F, 0.0F, 1.0F}, 0.0F};

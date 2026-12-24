@@ -4,7 +4,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,8 +14,8 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -41,13 +40,8 @@ int SvgExport3DBinding::encodeAsync(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<Graphics3DPlugin>().encodeSvg(engine, *world, camera, options, [promise](std::optional<std::string> image, const std::string& error) {
-        if (!image) {
-            promise.reject(error);
-            return;
-        }
-
-        promise.resolve(std::move(*image));
+    engine.getService<Graphics3DPlugin>().encodeSvg(engine, *world, camera, options, [promise](haylen::core::Result<std::string> image) {
+        promise.settle(std::move(image), [](lua_State* state, const std::string& text) { lua::Stack::push(state, text); });
     }, cancellation->getLifetime());
     // clang-format on
     promise.tie(L, 3, "graphics3d.encodeSvgAsync", [cancellation] { cancellation->end(); });
@@ -66,13 +60,14 @@ int SvgExport3DBinding::writeAsync(lua_State* L) {
     const haylen::core::Lifetime lifetime = cancellation->getLifetime();
     // clang-format off
     const auto finish = [promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); };
-    engine.getService<Graphics3DPlugin>().encodeSvg(engine, *world, camera, options, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](std::optional<std::string> image, const std::string& error) {
-        if (!image) {
-            promise.reject(error);
+    engine.getService<Graphics3DPlugin>().encodeSvg(engine, *world, camera, options, [&files = engine.getStorage(), path = std::move(path), finish, lifetime](haylen::core::Result<std::string> image) {
+        if (!image.isOk()) {
+            finish(std::move(image).getFailure());
             return;
         }
 
-        static_cast<void>(files.writeAsync(path, std::vector<std::uint8_t>(image->begin(), image->end()), finish, lifetime));
+        const std::string& text = image.getValue();
+        static_cast<void>(files.writeAsync(path, std::vector<std::uint8_t>(text.begin(), text.end()), finish, lifetime));
     }, lifetime);
     // clang-format on
     promise.tie(L, 4, "graphics3d.writeSvgAsync", [cancellation] { cancellation->end(); });

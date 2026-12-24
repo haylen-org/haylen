@@ -22,6 +22,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -93,9 +94,12 @@ std::vector<std::uint8_t> SampleView3D::write() {
     const core::LifetimeSource writing;
     core::Engine& engine = fixture->engine();
     // clang-format off
-    engine.getService<graphics3d::Graphics3DPlugin>().encodeModel(engine, std::span(&root, 1), {}, [&](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
-        file = std::move(bytes);
-        failure = error;
+    engine.getService<graphics3d::Graphics3DPlugin>().encodeModel(engine, std::span(&root, 1), {}, [&](core::Result<std::vector<std::uint8_t>> bytes) {
+        if (bytes.isOk()) {
+            file = std::move(bytes).getValue();
+        } else {
+            failure = bytes.getFailure().message;
+        }
         done = true;
     }, writing.getLifetime());
     // clang-format on

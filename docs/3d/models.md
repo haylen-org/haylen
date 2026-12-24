@@ -766,13 +766,13 @@ The function `Graphics3DPlugin::encodeModel` writes nodes into the bytes of a GL
 ```cpp
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 
-const auto keep = [&engine](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-    if (!file) {
-        haylen::core::Log::error("{}", error);
+const auto keep = [&engine](haylen::core::Result<std::vector<std::uint8_t>> file) {
+    if (!file.isOk()) {
+        haylen::core::Log::error("{}", file.getFailure().message);
         return;
     }
 
-    engine.getStorage().writeAsync("exports/ship.glb", std::move(*file), [](const haylen::core::Result<void>& result) {
+    engine.getStorage().writeAsync("exports/ship.glb", std::move(file).getValue(), [](const haylen::core::Result<void>& result) {
         if (!result.isOk()) {
             haylen::core::Log::error("{}", result.getFailure().message);
         }

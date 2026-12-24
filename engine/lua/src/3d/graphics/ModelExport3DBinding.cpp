@@ -12,8 +12,8 @@
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -36,14 +36,8 @@ int ModelExport3DBinding::encodeAsync(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::graphics3d::Graphics3DPlugin>().encodeModel(engine, nodes, options, [promise](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-        if (!file) {
-            promise.reject(error);
-            return;
-        }
-
-        const auto bytes = std::make_shared<std::vector<std::uint8_t>>(std::move(*file));
-        promise.resolveWith([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
+    engine.getService<haylen::graphics3d::Graphics3DPlugin>().encodeModel(engine, nodes, options, [promise](haylen::core::Result<std::vector<std::uint8_t>> file) {
+        promise.settle(std::move(file), [](lua_State* state, const std::vector<std::uint8_t>& bytes) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes.data()), bytes.size()); });
     }, cancellation->getLifetime());
     // clang-format on
     promise.tie(L, 2, "graphics3d.encodeModelAsync", [cancellation] { cancellation->end(); });
@@ -61,13 +55,13 @@ int ModelExport3DBinding::writeAsync(lua_State* L) {
     const haylen::core::Lifetime lifetime = cancellation->getLifetime();
     // clang-format off
     const auto finish = [promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); };
-    engine.getService<haylen::graphics3d::Graphics3DPlugin>().encodeModel(engine, nodes, options, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-        if (!file) {
-            promise.reject(error);
+    engine.getService<haylen::graphics3d::Graphics3DPlugin>().encodeModel(engine, nodes, options, [&files = engine.getStorage(), path = std::move(path), finish, lifetime](haylen::core::Result<std::vector<std::uint8_t>> file) {
+        if (!file.isOk()) {
+            finish(std::move(file).getFailure());
             return;
         }
 
-        static_cast<void>(files.writeAsync(path, std::move(*file), finish, lifetime));
+        static_cast<void>(files.writeAsync(path, std::move(file).getValue(), finish, lifetime));
     }, lifetime);
     // clang-format on
     promise.tie(L, 3, "graphics3d.writeModelAsync", [cancellation] { cancellation->end(); });

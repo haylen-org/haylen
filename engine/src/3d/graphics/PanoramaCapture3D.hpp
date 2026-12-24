@@ -4,13 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -69,7 +69,7 @@ class PanoramaCapture3D final {
     [[nodiscard]] static Camera3D makeCamera(const Camera3D& camera, const Part& part);
     static void describe(Job& job, const Camera3D& camera);
     static void fillTables(Job& job);
-    static void takePart(const std::shared_ptr<Job>& job, core::JobSystem& jobs, std::size_t index, std::optional<Renderer3D::Capture> capture, const std::string& error, const core::Lifetime& owner);
+    static void takePart(const std::shared_ptr<Job>& job, core::JobSystem& jobs, std::size_t index, core::Result<Renderer3D::Capture> drawn, const core::Lifetime& owner);
     [[nodiscard]] static graphics::Image resample(const Job& job, core::JobSystem& jobs);
     [[nodiscard]] static math::Vec3 getDirection(const Job& job, int column, int row);
     [[nodiscard]] static Color sample(const Job& job, int eye, math::Vec3 direction);

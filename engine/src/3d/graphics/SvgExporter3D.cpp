@@ -29,9 +29,7 @@ void SvgExporter3D::encode(core::JobSystem& jobs, const MeshComponent3D& meshes,
     // clang-format off
     jobs.run([source] {
         return SvgExporter3D(*source).draw();
-    }, [done = std::move(done)](core::JobSystem::Result<std::string> result) {
-        done(std::move(result.value), result.error);
-    }, {.owner = std::move(owner)});
+    }, std::move(done), {.owner = std::move(owner)});
     // clang-format on
 }
 
