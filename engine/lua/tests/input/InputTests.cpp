@@ -679,6 +679,10 @@ TEST(InputAppTest, EditsATextFieldTheAppDrawsTheSameWithAndWithoutANativeField) 
             for _, kind in ipairs({'keyDown', 'keyUp', 'character'}) do
                 input.on(kind, function() heard[#heard + 1] = kind end)
             end
+            input.defineAction({name = 'weapon', type = 'button', bindings = {'key:digit1'}})
+            require('haylen.scene').push({update = function()
+                if input.pressed('weapon') then heard[#heard + 1] = 'weapon' end
+            end})
             show('', 0, 0)
         )");
         const bool apple = fixture.engine().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
@@ -692,24 +696,32 @@ TEST(InputAppTest, EditsATextFieldTheAppDrawsTheSameWithAndWithoutANativeField) 
             {.edit = {.text = "Z\xC3\xB3", .selectionStart = 0, .selectionEnd = 2}, .key = haylen::input::Key::Left, .modifiers = {.shift = true}},
             {.edit = {.text = "A", .selectionStart = 1, .selectionEnd = 1}, .character = U'A'},
             {.action = TextInput::Action::Undo, .key = haylen::input::Key::Z, .modifiers = primary},
+            {.edit = {.text = "1", .selectionStart = 1, .selectionEnd = 1}, .character = U'1', .key = haylen::input::Key::Digit1},
             {.action = TextInput::Action::Next, .key = haylen::input::Key::Tab},
             {.action = TextInput::Action::Previous, .key = haylen::input::Key::Tab, .modifiers = {.shift = true}},
             {.action = TextInput::Action::Cancel, .key = haylen::input::Key::Escape},
             {.action = TextInput::Action::Submit, .key = haylen::input::Key::Enter},
         };
+        // Some systems report the key that types beside the edit of the native field, as every system does beside the character where there is none.
+        fixture.frames(2);
         for (const Step& step : steps) {
-            Event event{.type = Event::Type::Character, .character = step.character};
-            if (native) {
-                event = {.type = step.action ? Event::Type::TextAction : Event::Type::TextEdited, .textEdit = step.edit, .textAction = step.action.value_or(TextInput::Action::Submit)};
-                event.textEdit.field = haylen::input::AppTextField::kField;
-            } else if (step.character == 0) {
-                event = {.type = Event::Type::KeyDown, .key = step.key, .modifiers = step.modifiers};
+            const bool typing = step.character != 0;
+            const bool pressed = step.key != haylen::input::Key::Unknown && (typing || !native);
+            if (pressed) {
+                fixture.engine().handleEvent({.type = Event::Type::KeyDown, .key = step.key, .modifiers = step.modifiers});
             }
 
-            fixture.engine().handleEvent(event);
-            if (event.type == Event::Type::KeyDown) {
-                event.type = Event::Type::KeyUp;
+            if (native) {
+                Event event{.type = step.action ? Event::Type::TextAction : Event::Type::TextEdited, .textEdit = step.edit, .textAction = step.action.value_or(TextInput::Action::Submit)};
+                event.textEdit.field = haylen::input::AppTextField::kField;
                 fixture.engine().handleEvent(event);
+            } else if (typing) {
+                fixture.engine().handleEvent({.type = Event::Type::Character, .character = step.character});
+            }
+
+            fixture.frames(1);
+            if (pressed) {
+                fixture.engine().handleEvent({.type = Event::Type::KeyUp, .key = step.key, .modifiers = step.modifiers});
             }
 
             fixture.frames(60);
@@ -718,7 +730,7 @@ TEST(InputAppTest, EditsATextFieldTheAppDrawsTheSameWithAndWithoutANativeField) 
         return fixture.lua("return table.concat(heard, ' ')");
     };
     // clang-format on
-    EXPECT_EQ(play(true), "Z|1-1 Z\xC3\xB3|2-2 Z\xC3\xB3!|3-3 Z\xC3\xB3|2-2 Z\xC3\xB3|1-2 Z\xC3\xB3|0-2 A|1-1 Z\xC3\xB3|0-2 next previous cancel submit");
+    EXPECT_EQ(play(true), "Z|1-1 Z\xC3\xB3|2-2 Z\xC3\xB3!|3-3 Z\xC3\xB3|2-2 Z\xC3\xB3|1-2 Z\xC3\xB3|0-2 A|1-1 Z\xC3\xB3|0-2 1|1-1 next previous cancel submit");
     EXPECT_EQ(play(false), play(true));
 }
 

@@ -73,6 +73,8 @@ class FieldEditor final {
     // Puts the caret and the selection where the field has them, which leaves the direction of a selection that the person extended as it is unless the owner tells one.
     void select();
 
+    [[nodiscard]] static bool types(const Press& press) noexcept;
+
     // The action of a key that leaves the text alone, such as the return key of a field of one line, or nothing.
     [[nodiscard]] std::optional<platform::TextInput::Action> findAction(const Press& press) const noexcept;
 

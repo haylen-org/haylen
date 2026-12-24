@@ -38,8 +38,11 @@ class EditingKeys final {
     // Apple platforms edit with the Command and Option keys, a page with the keys of the system its browser runs on, and the other systems with the Control key.
     [[nodiscard]] static Convention getConvention(platform::SystemInfo::Os os) noexcept;
 
-    // Returns whether a native field takes the key, as one that edits or leaves the field or a letter of a shortcut such as copy, paste and undo, so the key never reaches the app while the field edits.
+    // Returns whether a native field takes the key, as one that types, that edits or leaves the field or that is the letter of a shortcut such as copy, paste and undo, so the key never reaches the app while the field edits.
     [[nodiscard]] static bool isNativeKey(Key key) noexcept;
+
+    // Returns whether the key types a character, whose text arrives beside the key.
+    [[nodiscard]] static bool isTypingKey(Key key) noexcept;
 
     // The command of an action that a native field leaves to the editor, a move between the rows of the text, an undo or a redo, or nothing for every other action.
     [[nodiscard]] static std::optional<Binding> fromAction(platform::TextInput::Action action) noexcept;

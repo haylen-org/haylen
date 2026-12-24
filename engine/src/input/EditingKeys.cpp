@@ -164,8 +164,13 @@ bool EditingKeys::isNativeKey(Key key) noexcept {
     case Key::PageDown:
         return true;
     default:
-        return key >= Key::A && key <= Key::Z;
+        return isTypingKey(key);
     }
+}
+
+// The codes of the keys that type characters stand together, from the space to the keys beyond a layout of the United States, and those of the keypad end with its equal sign.
+bool EditingKeys::isTypingKey(Key key) noexcept {
+    return (key >= Key::Space && key <= Key::World2) || (key >= Key::Keypad0 && key <= Key::KeypadEqual);
 }
 
 // On Apple platforms `primary` is Command and `word` is Option, and elsewhere both are Control. A binding takes exactly its modifiers, besides Shift, which extends the selection of a key that moves the caret.
