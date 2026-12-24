@@ -246,7 +246,6 @@ TEST_F(AiServicesTest, ATreeTicksTheNodesThatAPluginAddsWithTheirMemoryChildrenA
     EXPECT_EQ(resultOf([&] { static_cast<void>(trees.tick(tree, 0.1F)); }), HAYLEN_RESULT_STALE);
 }
 
-// A state machine of a plugin runs the objects of its states and enters its initial state at its first update, and a utility selector scores its considerations with the shapes of the engine and of plugins.
 TEST_F(AiServicesTest, AStateThatReleasesItsMachineIsTheLastThatRuns) {
     const StateMachinesClient machines = fixture.engine().getClient<StateMachinesClient>();
     std::string journal;
@@ -261,6 +260,7 @@ TEST_F(AiServicesTest, AStateThatReleasesItsMachineIsTheLastThatRuns) {
     EXPECT_EQ(resultOf([&] { machines.update(dying.machine, 0.5F); }), HAYLEN_RESULT_STALE);
 }
 
+// A state machine of a plugin runs the objects of its states and enters its initial state at its first update, and a utility selector scores its considerations with the shapes of the engine and of plugins.
 TEST_F(AiServicesTest, MachinesRunTheStatesOfPluginsAndSelectorsScoreWithTheShapesOfPlugins) {
     const StateMachinesClient machines = fixture.engine().getClient<StateMachinesClient>();
     std::string journal;

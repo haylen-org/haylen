@@ -62,7 +62,8 @@ BehaviorStatus BehaviorTreesService::tick(HaylenHandle tree, float deltaSeconds)
 }
 
 void BehaviorTreesService::reset(HaylenHandle tree) {
-    find(tree)->reset();
+    const std::shared_ptr<BehaviorTree> found = find(tree);
+    found->reset();
 }
 
 const core::Variant& BehaviorTreesService::getValue(HaylenHandle tree, std::string_view key) {
