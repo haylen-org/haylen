@@ -1554,7 +1554,7 @@ void AnimatorComponent3D::Animator::writeFading() {
     }
 }
 
-// The clips of the trees that override take each part of a bone by their weights among the weight that the part gathered so far, which starts at the share of the clip under the trees, so the parts blend by weights that sum to one and a part that a mask leaves out keeps the clip under the trees. The clips that add go over them by their weights.
+// The clips of the trees that override take each part of a bone by their weights among the weight that the part gathered so far, which starts at the share of the clip under the trees, so the parts blend by weights that sum to one and a part that a mask leaves out keeps the clip under the trees. The clips that add go over them by their weights. A clip without weight moves nothing, since a part that no other clip moved has no weight to share.
 void AnimatorComponent3D::Animator::writeTree() {
     if (!(treeWeight > 0.0F)) {
         return;
@@ -1564,7 +1564,7 @@ void AnimatorComponent3D::Animator::writeTree() {
     treeTotals.assign(local.size() * 3, 1.0F - treeWeight);
     for (const bool additive : {false, true}) {
         for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
-            if (!leaf->shows || leaf->additive != additive) {
+            if (!leaf->shows || leaf->additive != additive || !(leaf->weight > 0.0F)) {
                 continue;
             }
 

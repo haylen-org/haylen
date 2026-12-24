@@ -567,6 +567,22 @@ TEST_F(Animator3DTest, RollsBackHowTheNextClipStarts) {
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
+// A tree that enters a fade gives its clips no weight in its first update, so the bones that no other clip moves rest.
+TEST_F(Animator3DTest, RestsTheBonesThatOnlyATreeClipWithoutWeightMoves) {
+    Animator3D animator = addAnimator(getTree()->add({.name = "Character"}));
+    animator.setSkeleton(arm());
+    animator.addClip(hold("right", {1.0F, 0.0F, 0.0F}));
+    animator.addClip(reach());
+    Animator3D::StateGraphTarget target(animator);
+    const animation::BlendTree::Mask hand{{"Hand", 1.0F}};
+    const std::array<animation::BlendTree::Leaf, 2> leaves{{{.clip = "reach", .weight = 1.0F, .mask = &hand, .key = 1}, {.clip = "right", .weight = 0.0F, .key = 2}}};
+    target.blend(leaves, 1.0F);
+    app.frames(1, 1.0 / 60.0);
+    const Pose3D* pose = animator.getPose();
+    ASSERT_NE(pose, nullptr);
+    EXPECT_EQ(pose->getModelMatrices()[0].getTranslation().x, 0.0F);
+}
+
 // A step before a clip joined the blend of a tree comes back without that clip, so the players of a game with rollback agree on the state of the step.
 TEST_F(Animator3DTest, RollsBackTheClipsThatJoinedATree) {
     Animator3D animator = addAnimator(getTree()->add({.name = "Character"}));
