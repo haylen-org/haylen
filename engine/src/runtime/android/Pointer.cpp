@@ -26,7 +26,7 @@ SystemAnswer Pointer::setMouseMode(platform::Window::MouseMode value, bool raw) 
         return {.state = SystemAnswer::State::Unsupported, .message = std::format("Android keeps no pointer inside a window, so the mouse keeps its mode instead of \"{}\". The mode \"locked\" captures the pointer and reports how far it moves.", platform::Window::mouseModeName(value))};
     }
 
-    if (!jni->call(setModeMethod, {{.i = static_cast<jint>(value)}, {.z = raw ? JNI_TRUE : JNI_FALSE}})) {
+    if (!jni->call(setModeMethod, {{.i = static_cast<jint>(value)}, {.z = Jni::toBoolean(raw)}})) {
         return {.state = SystemAnswer::State::Unsupported, .message = std::format("Android could not take the mode \"{}\" of the mouse, and the log of the app tells why.", platform::Window::mouseModeName(value))};
     }
 
