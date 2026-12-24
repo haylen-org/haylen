@@ -1,7 +1,6 @@
 #include "2d/physics/Joints2DService.hpp"
 
 #include <format>
-#include <limits>
 #include <vector>
 
 #include "2d/physics/Bodies2DService.hpp"
@@ -39,9 +38,8 @@ float Joints2DService::getValue(HaylenHandle world, HaylenHandle joint, Simulati
         case Value::AngularSeparation:
             return asked.getAngularSeparation();
         case Value::BreakForce:
-            return asked.getBreakForce().value_or(std::numeric_limits<float>::infinity());
         case Value::BreakTorque:
-            return asked.getBreakTorque().value_or(std::numeric_limits<float>::infinity());
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "The break limits of a 2D joint come from \"getBreakLimits\".");
         case Value::Angle:
             return asked.getAngle();
         case Value::Position:
@@ -71,11 +69,8 @@ void Joints2DService::setValue(HaylenHandle world, HaylenHandle joint, Simulatio
     using Value = Simulation2DClient::JointValue;
     switch (core::ContractEnums::check(which, "number of a joint")) {
     case Value::BreakForce:
-        change(world, joint, [value](Joint2D& changed) { changed.setBreakForce(toLimit(value)); });
-        return;
     case Value::BreakTorque:
-        change(world, joint, [value](Joint2D& changed) { changed.setBreakTorque(toLimit(value)); });
-        return;
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The break limits of a 2D joint change through \"setBreakLimits\".");
     case Value::RestLength:
         change(world, joint, [value](Joint2D& changed) { changed.setRestLength(value); });
         return;
@@ -83,7 +78,7 @@ void Joints2DService::setValue(HaylenHandle world, HaylenHandle joint, Simulatio
         change(world, joint, [value](Joint2D& changed) { changed.setAngularOffset(value); });
         return;
     default:
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The number \"{}\" of a 2D joint only reads. Set \"breakForce\", \"breakTorque\", \"restLength\" or \"angularOffset\", and both limits together through \"setLimits\".", core::EnumNames<Value>::name(which)));
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The number \"{}\" of a 2D joint only reads. Set \"restLength\" or \"angularOffset\", and both limits together through \"setLimits\".", core::EnumNames<Value>::name(which)));
     }
 }
 
@@ -162,24 +157,14 @@ Joint2D::Options Joints2DService::toOptions(World2D&, const Joints2DClient::Opti
         made.motor = toMotor(options.motor);
     }
 
-    if (options.breakForce != 0.0F) {
-        made.breakForce = toLimit(options.breakForce);
-    }
-
-    if (options.breakTorque != 0.0F) {
-        made.breakTorque = toLimit(options.breakTorque);
-    }
-
+    made.breakForce = toLimit(options.breakForce);
+    made.breakTorque = toLimit(options.breakTorque);
     return made;
 }
 
 Joint2D::Motor Joints2DService::toMotor(const Simulation2DClient::Motor& motor) {
     static_cast<void>(core::ContractEnums::check(motor.state, "state of a motor"));
     return ContractTypes2D::fromContract(motor);
-}
-
-std::optional<float> Joints2DService::toLimit(float value) noexcept {
-    return value == std::numeric_limits<float>::infinity() ? std::nullopt : std::optional(value);
 }
 
 } // namespace haylen::physics2d

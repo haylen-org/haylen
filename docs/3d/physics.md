@@ -1314,7 +1314,7 @@ The service `haylen.physics3d.Joints3D` joins the bodies of the app. The functio
 | Let a joint go and hold again | `disable`, `enable` and `isEnabled` |
 | Read what a joint does | `getType`, `getBodies`, `getLoad` and `getValue`, such as the angle of a hinge or the length of a rope |
 | Drive a joint | `setMotor`, `setLimits`, `setLimitSpring`, `setValue`, `setTargetRotation` and `setTargetAngularVelocity`, and `setAxis` for one axis of a joint of six degrees of freedom |
-| Choose when a joint breaks | `setBreakLimits` |
+| Choose when a joint breaks | `setBreakLimits`, where 0 is no limit |
 | Hand a joint to a script and take one from it | `getInstance` and `fromInstance`, with the registered type `Joint3D` |
 
 A joint that breaks reaches `Worlds3D.listen` as an event of the kind `jointBreak`, with its handle, its bodies and the load that it held. A number that the type of a joint lacks, such as the length of a hinge, fails with `invalid` and a sentence that names the types that have it.

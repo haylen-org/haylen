@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `8035293d8b8dfe57d3cb921a5025cdbca16c1a0f7cb2ef9c435b8f60892a6c3e`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `d861af299ee0d76a25312bf0d9428669b0ecddef3e8ea6c1697de958267bc60a`.
 #pragma once
 
 #include <cstdint>
@@ -84,6 +84,29 @@ class Joints2DClient final {
         }
     };
 
+    // What breaks a joint.
+    struct BreakLimits {
+        float force{};
+        float torque{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPhysics2DJoints2DBreakLimits toC(const BreakLimits& value) noexcept {
+            HaylenPhysics2DJoints2DBreakLimits result{};
+            result.header.type = HAYLEN_PHYSICS2D_JOINTS2D_BREAK_LIMITS_TYPE;
+            result.header.next = value.next;
+            result.force = value.force;
+            result.torque = value.torque;
+            return result;
+        }
+        [[nodiscard]] static BreakLimits fromC(const HaylenPhysics2DJoints2DBreakLimits& value) noexcept {
+            BreakLimits result;
+            result.force = value.force;
+            result.torque = value.torque;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // A joint with its world.
     struct JointOfWorld {
         HaylenHandle world{};
@@ -162,6 +185,21 @@ class Joints2DClient final {
         const HaylenResult code = table->getLoad(self, world, joint, &result, failure.getError());
         failure.check(code, kName, "getLoad");
         return Simulation2DClient::Load::fromC(result);
+    }
+
+    [[nodiscard]] Joints2DClient::BreakLimits getBreakLimits(HaylenHandle world, HaylenHandle joint) const {
+        HaylenPhysics2DJoints2DBreakLimits result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getBreakLimits(self, world, joint, &result, failure.getError());
+        failure.check(code, kName, "getBreakLimits");
+        return Joints2DClient::BreakLimits::fromC(result);
+    }
+
+    void setBreakLimits(HaylenHandle world, HaylenHandle joint, const Joints2DClient::BreakLimits& limits) const {
+        const HaylenPhysics2DJoints2DBreakLimits limitsValue = Joints2DClient::BreakLimits::toC(limits);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setBreakLimits(self, world, joint, &limitsValue, failure.getError());
+        failure.check(code, kName, "setBreakLimits");
     }
 
     [[nodiscard]] float getValue(HaylenHandle world, HaylenHandle joint, Simulation2DClient::JointValue which) const {

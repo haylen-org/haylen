@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `1b20dcd6e79a3ecf538d9885598e2525d0afce8e02caedd4fab6ea6629b641b5`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `7710b8915c8e4f9c1a596c84a99f38cd1a3207352f8d5d9644c29c2fa6dbb120`.
 #pragma once
 
 #include <functional>
@@ -19,6 +19,8 @@ class FakePhysics2DJoints2D final : public haylen::physics2d::Joints2DProvider {
         std::function<haylen::physics2d::Simulation2DClient::JointType(HaylenHandle world, HaylenHandle joint)> getType;
         std::function<haylen::physics2d::Simulation2DClient::JointBodies(HaylenHandle world, HaylenHandle joint)> getBodies;
         std::function<haylen::physics2d::Simulation2DClient::Load(HaylenHandle world, HaylenHandle joint)> getLoad;
+        std::function<haylen::physics2d::Joints2DClient::BreakLimits(HaylenHandle world, HaylenHandle joint)> getBreakLimits;
+        std::function<void(HaylenHandle world, HaylenHandle joint, const haylen::physics2d::Joints2DClient::BreakLimits& limits)> setBreakLimits;
         std::function<float(HaylenHandle world, HaylenHandle joint, haylen::physics2d::Simulation2DClient::JointValue which)> getValue;
         std::function<void(HaylenHandle world, HaylenHandle joint, haylen::physics2d::Simulation2DClient::JointValue which, float value)> setValue;
         std::function<haylen::math::Vec2(HaylenHandle world, HaylenHandle joint, haylen::physics2d::Simulation2DClient::JointVector which)> getVector;
@@ -81,6 +83,21 @@ class FakePhysics2DJoints2D final : public haylen::physics2d::Joints2DProvider {
             return answers.getLoad(world, joint);
         }
         return {};
+    }
+
+    [[nodiscard]] haylen::physics2d::Joints2DClient::BreakLimits getBreakLimits(HaylenHandle world, HaylenHandle joint) override {
+        calls.emplace_back("getBreakLimits");
+        if (answers.getBreakLimits) {
+            return answers.getBreakLimits(world, joint);
+        }
+        return {};
+    }
+
+    void setBreakLimits(HaylenHandle world, HaylenHandle joint, const haylen::physics2d::Joints2DClient::BreakLimits& limits) override {
+        calls.emplace_back("setBreakLimits");
+        if (answers.setBreakLimits) {
+            answers.setBreakLimits(world, joint, limits);
+        }
     }
 
     [[nodiscard]] float getValue(HaylenHandle world, HaylenHandle joint, haylen::physics2d::Simulation2DClient::JointValue which) override {

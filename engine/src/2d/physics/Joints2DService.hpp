@@ -35,9 +35,6 @@ class Joints2DService final : public physics::JointsService<ServiceTypes2D> {
   private:
     [[nodiscard]] Joint2D::Options toOptions(World2D& world, const Joints2DClient::Options& options) const override;
     [[nodiscard]] static Joint2D::Motor toMotor(const Simulation2DClient::Motor& motor);
-
-    // The break limit of the engine, where the infinity of the contract is no limit.
-    [[nodiscard]] static std::optional<float> toLimit(float value) noexcept;
 };
 
 } // namespace haylen::physics2d

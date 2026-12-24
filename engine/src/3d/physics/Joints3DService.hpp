@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <optional>
 
 #include "3d/physics/ServiceTypes3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
@@ -30,8 +29,6 @@ class Joints3DService final : public physics::JointsService<ServiceTypes3D> {
     void disable(HaylenHandle world, HaylenHandle joint) override;
     [[nodiscard]] std::int32_t getPriority(HaylenHandle world, HaylenHandle joint) override;
     void setPriority(HaylenHandle world, HaylenHandle joint, std::int32_t priority) override;
-    [[nodiscard]] Joints3DClient::BreakLimits getBreakLimits(HaylenHandle world, HaylenHandle joint) override;
-    void setBreakLimits(HaylenHandle world, HaylenHandle joint, const Joints3DClient::BreakLimits& limits) override;
     [[nodiscard]] float getValue(HaylenHandle world, HaylenHandle joint, Simulation3DClient::JointValue which) override;
     void setValue(HaylenHandle world, HaylenHandle joint, Simulation3DClient::JointValue which, float value) override;
     [[nodiscard]] Simulation3DClient::Spring getLimitSpring(HaylenHandle world, HaylenHandle joint) override;
@@ -53,9 +50,6 @@ class Joints3DService final : public physics::JointsService<ServiceTypes3D> {
     static void check(const Simulation3DClient::Spring& spring);
     static void check(const Simulation3DClient::Motor& motor);
     static void check(const Simulation3DClient::AxisSettings& settings);
-
-    // The break limit of the engine, where the 0 of the contract is no limit.
-    [[nodiscard]] static std::optional<float> toLimit(float value) noexcept;
 };
 
 } // namespace haylen::physics3d

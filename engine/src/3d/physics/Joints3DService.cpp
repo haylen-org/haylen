@@ -53,20 +53,6 @@ void Joints3DService::setPriority(HaylenHandle world, HaylenHandle joint, std::i
     change(world, joint, [priority](Joint& changed) { changed.setPriority(priority); });
 }
 
-Joints3DClient::BreakLimits Joints3DService::getBreakLimits(HaylenHandle world, HaylenHandle joint) {
-    const Joint asked = require(world, joint);
-    return {.force = asked.getBreakForce().value_or(0.0F), .torque = asked.getBreakTorque().value_or(0.0F)};
-}
-
-void Joints3DService::setBreakLimits(HaylenHandle world, HaylenHandle joint, const Joints3DClient::BreakLimits& limits) {
-    // clang-format off
-    change(world, joint, [&limits](Joint& changed) {
-        changed.setBreakForce(toLimit(limits.force));
-        changed.setBreakTorque(toLimit(limits.torque));
-    });
-    // clang-format on
-}
-
 float Joints3DService::getValue(HaylenHandle world, HaylenHandle joint, Simulation3DClient::JointValue which) {
     using Value = Simulation3DClient::JointValue;
     const Value checked = core::ContractEnums::check(which, "number of a joint");
@@ -233,10 +219,6 @@ void Joints3DService::check(const Simulation3DClient::AxisSettings& settings) {
     static_cast<void>(core::ContractEnums::check(settings.mode, "mode of an axis"));
     check(settings.limitSpring);
     check(settings.motor);
-}
-
-std::optional<float> Joints3DService::toLimit(float value) noexcept {
-    return value != 0.0F ? std::optional(value) : std::nullopt;
 }
 
 } // namespace haylen::physics3d

@@ -4634,6 +4634,22 @@
           ]
         },
         {
+          "name": "BreakLimits",
+          "documentation": "What breaks a joint.",
+          "fields": [
+            {
+              "name": "force",
+              "type": "f32",
+              "documentation": "The force in kilograms times units per second squared, or 0 for none."
+            },
+            {
+              "name": "torque",
+              "type": "f32",
+              "documentation": "The torque in kilograms times squared units per second squared, or 0 for none."
+            }
+          ]
+        },
+        {
           "name": "JointOfWorld",
           "documentation": "A joint with its world.",
           "fields": [
@@ -4805,8 +4821,60 @@
           }
         },
         {
+          "name": "getBreakLimits",
+          "documentation": "Returns what breaks a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<BreakLimits>",
+            "documentation": "The limits."
+          }
+        },
+        {
+          "name": "setBreakLimits",
+          "documentation": "Changes what breaks a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "limits",
+              "type": "struct<BreakLimits>",
+              "documentation": "The limits."
+            }
+          ]
+        },
+        {
           "name": "getValue",
-          "documentation": "Returns a number of a joint, such as the angle of a hinge.",
+          "documentation": "Returns a number of a joint, such as the angle of a hinge. The break limits come from `getBreakLimits`.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4837,7 +4905,7 @@
         },
         {
           "name": "setValue",
-          "documentation": "Changes a number of a joint and wakes its bodies: a break limit, where infinity takes the limit away, the rest length of a distance joint or the angular offset of a motor joint. The other numbers only read.",
+          "documentation": "Changes the rest length of a distance joint or the angular offset of a motor joint and wakes the bodies of the joint. The other numbers only read, and the break limits change through `setBreakLimits`.",
           "thread": "frame",
           "errors": [
             "invalid",

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 380 of the contract.
+The engine follows version 381 of the contract.
 
 ## The context ai
 
@@ -11239,8 +11239,10 @@ In Lua: Scripts add joints with `world:addJoint` and reach them through the `Joi
 | `getType(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `enum<Simulation2D.JointType>` | `frame` | `invalid`, `stale` | Returns what a joint keeps. |
 | `getBodies(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.JointBodies>` | `frame` | `invalid`, `stale` | Returns the bodies of a joint. |
 | `getLoad(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.Load>` | `frame` | `invalid`, `stale` | Returns the force and the torque that a joint held its bodies with in the last step. |
-| `getValue(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointValue>)` | `f32` | `frame` | `invalid`, `stale`, `unsupported` | Returns a number of a joint, such as the angle of a hinge. |
-| `setValue(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointValue>, value: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a number of a joint and wakes its bodies: a break limit, where infinity takes the limit away, the rest length of a distance joint or the angular offset of a motor joint. The other numbers only read. |
+| `getBreakLimits(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<BreakLimits>` | `frame` | `invalid`, `stale` | Returns what breaks a joint. |
+| `setBreakLimits(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, limits: struct<BreakLimits>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes what breaks a joint. |
+| `getValue(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointValue>)` | `f32` | `frame` | `invalid`, `stale`, `unsupported` | Returns a number of a joint, such as the angle of a hinge. The break limits come from `getBreakLimits`. |
+| `setValue(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointValue>, value: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the rest length of a distance joint or the angular offset of a motor joint and wakes the bodies of the joint. The other numbers only read, and the break limits change through `setBreakLimits`. |
 | `getVector(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointVector>)` | `vec2` | `frame` | `invalid`, `stale`, `unsupported` | Returns a point or a vector of a joint, such as the two points that a rope is drawn between. |
 | `setVector(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointVector>, value: vec2)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the target of a target joint or the linear offset of a motor joint and wakes the bodies. The points only read. |
 | `setLimits(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, lower: f32, upper: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes both limits of a hinge, a slider, a wheel or a distance joint, turns them on and wakes the bodies. |
@@ -11276,6 +11278,15 @@ A new joint, in which every field but the type and the first body may stay zero.
 | `collideConnected` | `bool` | Whether the bodies of the joint still touch each other. |
 | `breakForce` | `f32` | The force that breaks the joint, or 0 for a joint that no force breaks. |
 | `breakTorque` | `f32` | The torque that breaks the joint, or 0 for a joint that no torque breaks. |
+
+#### The struct `Joints2D.BreakLimits` of physics2d
+
+What breaks a joint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `force` | `f32` | The force in kilograms times units per second squared, or 0 for none. |
+| `torque` | `f32` | The torque in kilograms times squared units per second squared, or 0 for none. |
 
 #### The struct `Joints2D.JointOfWorld` of physics2d
 

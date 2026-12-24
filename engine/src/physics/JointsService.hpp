@@ -77,6 +77,19 @@ template <typename Types> class JointsService : public Types::JointsProvider {
         return Convert::toContract(require(world, joint).getLoad());
     }
 
+    [[nodiscard]] typename Client::BreakLimits getBreakLimits(HaylenHandle world, HaylenHandle joint) override {
+        return read(world, joint, [](const Joint& asked) { return typename Client::BreakLimits{.force = asked.getBreakForce().value_or(0.0F), .torque = asked.getBreakTorque().value_or(0.0F)}; });
+    }
+
+    void setBreakLimits(HaylenHandle world, HaylenHandle joint, const typename Client::BreakLimits& limits) override {
+        // clang-format off
+        change(world, joint, [&limits](Joint& changed) {
+            changed.setBreakForce(toLimit(limits.force));
+            changed.setBreakTorque(toLimit(limits.torque));
+        });
+        // clang-format on
+    }
+
     void setLimits(HaylenHandle world, HaylenHandle joint, float lower, float upper) override {
         change(world, joint, [lower, upper](Joint& changed) { changed.setLimits(lower, upper); });
     }
@@ -130,6 +143,11 @@ template <typename Types> class JointsService : public Types::JointsProvider {
     template <typename Read> [[nodiscard]] auto read(HaylenHandle world, HaylenHandle joint, Read ask) const {
         const Joint asked = require(world, joint);
         return WorldCalls::run([&] { return ask(asked); });
+    }
+
+    // The break limit of the engine, where the 0 of the contract is no limit.
+    [[nodiscard]] static std::optional<float> toLimit(float value) noexcept {
+        return value != 0.0F ? std::optional(value) : std::nullopt;
     }
 
   private:

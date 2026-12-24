@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `e75a4cd8e3254836714fae40eaf7d7ffa70b45c33da35df1e12d67abb62259ac`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c8b4add965e8a1ac9c9c1327bd8a13520b94a0964c696ccaf6e70c9e8188e1d1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -646,6 +646,16 @@ typedef struct HaylenPhysics2DJoints2DOptions {
 // The id of the type of `HaylenPhysics2DJoints2DOptions`, the hash of `haylen.physics2d.Joints2D.Options`.
 static const uint64_t HAYLEN_PHYSICS2D_JOINTS2D_OPTIONS_TYPE = 0x54CBCC42D5CB1026ULL;
 
+// What breaks a joint.
+typedef struct HaylenPhysics2DJoints2DBreakLimits {
+    HaylenStruct header;
+    float force;
+    float torque;
+} HaylenPhysics2DJoints2DBreakLimits;
+
+// The id of the type of `HaylenPhysics2DJoints2DBreakLimits`, the hash of `haylen.physics2d.Joints2D.BreakLimits`.
+static const uint64_t HAYLEN_PHYSICS2D_JOINTS2D_BREAK_LIMITS_TYPE = 0xE1306C61BD6E0CB3ULL;
+
 // A joint with its world.
 typedef struct HaylenPhysics2DJoints2DJointOfWorld {
     HaylenStruct header;
@@ -1131,9 +1141,13 @@ typedef struct HaylenPhysics2DJoints2DTable {
     HaylenResult (*getBodies)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics2DSimulation2DJointBodies* result, HaylenError* error);
     // Returns the force and the torque that a joint held its bodies with in the last step.
     HaylenResult (*getLoad)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics2DSimulation2DLoad* result, HaylenError* error);
-    // Returns a number of a joint, such as the angle of a hinge.
+    // Returns what breaks a joint.
+    HaylenResult (*getBreakLimits)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics2DJoints2DBreakLimits* result, HaylenError* error);
+    // Changes what breaks a joint.
+    HaylenResult (*setBreakLimits)(void* self, HaylenHandle world, HaylenHandle joint, const HaylenPhysics2DJoints2DBreakLimits* limits, HaylenError* error);
+    // Returns a number of a joint, such as the angle of a hinge. The break limits come from `getBreakLimits`.
     HaylenResult (*getValue)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t which, float* result, HaylenError* error);
-    // Changes a number of a joint and wakes its bodies: a break limit, where infinity takes the limit away, the rest length of a distance joint or the angular offset of a motor joint. The other numbers only read.
+    // Changes the rest length of a distance joint or the angular offset of a motor joint and wakes the bodies of the joint. The other numbers only read, and the break limits change through `setBreakLimits`.
     HaylenResult (*setValue)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t which, float value, HaylenError* error);
     // Returns a point or a vector of a joint, such as the two points that a rope is drawn between.
     HaylenResult (*getVector)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t which, HaylenVec2* result, HaylenError* error);

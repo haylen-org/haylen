@@ -127,7 +127,11 @@ TEST_F(ContractJoints3DTest, AListenerHearsWhichJointBroke) {
         }
     }), owner);
     // clang-format on
-    const HaylenHandle thread = joints.add(asked, owner, {.type = JointType::Fixed, .first = body, .point = {0.0F, 2.0F, 0.0F}, .breakForce = 1.0F});
+    const HaylenHandle thread = joints.add(asked, owner, {.type = JointType::Fixed, .first = body, .point = {0.0F, 2.0F, 0.0F}});
+    run(5);
+    EXPECT_TRUE(broken.empty());
+    EXPECT_EQ(joints.getBreakLimits(asked, thread).force, 0.0F);
+    joints.setBreakLimits(asked, thread, {.force = 1.0F});
     run(5);
     EXPECT_EQ(broken, std::vector<HaylenHandle>{thread});
     EXPECT_GT(force, 1.0F);

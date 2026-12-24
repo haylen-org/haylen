@@ -1358,6 +1358,7 @@ The service `haylen.physics2d.Joints2D` joins the bodies of the app. The functio
 | Find the joints of a body, whoever added them | `listJoints` |
 | Read what a joint does | `getType`, `getBodies`, `getLoad`, `getValue` and `getVector`, such as the angle of a hinge or the two ends of a rope |
 | Drive a joint | `setMotor`, `setLimits`, `setSpring`, and `setVector` for the target of a target joint |
+| Choose when a joint breaks | `setBreakLimits`, where 0 is no limit |
 | Hand a joint to a script and take one from it | `getInstance` and `fromInstance`, with the registered type `Joint2D` |
 
 A joint that breaks reaches `Worlds2D.listen` as an event of the kind `jointBreak`, with its handle, its bodies and the load that it held. A number that the type of a joint lacks, such as the length of a hinge, fails with `invalid` and a sentence that names the types that have it.
