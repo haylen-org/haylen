@@ -54,8 +54,11 @@ TEST(Material2DTest, LoadsShadersAndDrawsWithMaterials) {
     EXPECT_EQ(fixture.lua("local p = shader.properties return #p .. ' ' .. p[1].name .. ' ' .. tostring(p[1].color) .. ' ' .. p[1].group .. ' ' .. tostring(p[1].range)"), "4 tint true Tint look nil");
     EXPECT_EQ(fixture.lua("local p = shader.properties[2] return p.name .. ' ' .. p.range.minimum .. ' ' .. p.range.maximum .. ' ' .. p.unit .. ' ' .. tostring(p.color)"), "strength 0.0 2.5 x false");
     EXPECT_EQ(fixture.lua("local p = shader.properties return table.concat(p[3].options, ',') .. ' ' .. tostring(p[3].group) .. ' ' .. p[4].name .. ' ' .. p[4].group"), "one,two,three nil mask_texture Masks");
-    EXPECT_EQ(fixture.lua("return tint:get('strength') .. ' ' .. tint:get('offset').y .. ' ' .. tint:get('steps') .. ' ' .. string.format('%.2f', tint:get('tint').g) .. ' ' .. #tint:get('glow') .. ' ' .. #tint:get('palette') .. ' ' .. tint:get('mask_texture').width"), "0.5 2.0 1 0.25 3 12 1");
+    EXPECT_EQ(fixture.lua("return tint:get('strength') .. ' ' .. tint:get('offset').y .. ' ' .. tint:get('steps') .. ' ' .. string.format('%.2f', tint:get('tint').g) .. ' ' .. tint:get('glow').y .. ' ' .. #tint:get('palette') .. ' ' .. tint:get('mask_texture').width"), "0.5 2.0 1 0.25 0.5 12 1");
     EXPECT_EQ(fixture.lua("tint:set('offset', m.vec2(5, 6)) tint:set('tint', {1, 1, 1, 0.5}) tint:set('mask_texture', nil) return tint:get('offset').x .. ' ' .. tint:get('tint').a .. ' ' .. tostring(tint:get('mask_texture'))"), "5.0 0.5 nil");
+
+    EXPECT_EQ(fixture.lua("tint:set('glow', m.vec3(1, 2, 3)) tint:set('tint', m.vec4(0, 0.25, 0.5, 1)) tint:set('steps', 1.6) return tint:get('glow').z .. ' ' .. tint:get('tint').b .. ' ' .. tint:get('steps')"), "3.0 0.5 2");
+    EXPECT_EQ(fixture.lua("tint:set('glow', {x = 4, y = 5, z = 6}) tint:set('offset', {x = 7, y = 8}) return tint:get('glow').z .. ' ' .. tint:get('offset').y"), "6.0 8.0");
 
     // clang-format off
     fixture.runLua(R"(

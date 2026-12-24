@@ -5068,8 +5068,8 @@ Sets a uniform or a texture of the shader by name. The value fits the type of th
 | --- | --- |
 | `float`, `int` | A number. Integers round to the nearest one. |
 | `vec2`, `ivec2` | A `Vec2`, or a table `{x, y}` or `{x = 0, y = 0}`. |
-| `vec3` | A `Color`, whose red, green and blue fill it, or a list of 3 numbers. |
-| `vec4` | A `Color`, a color string or a list of 4 numbers. |
+| `vec3`, `ivec3` | A `Vec3`, a table `{x, y, z}` or `{x = 0, y = 0, z = 0}`, or a `Color`, whose red, green and blue fill a `vec3`. |
+| `vec4`, `ivec4` | A `Vec4`, a table `{x, y, z, w}` or `{x = 0, y = 0, z = 0, w = 0}`, a `Color` or a color string. |
 | `mat4` | A `Transform2D`, which moves x and y like the transform, or a list of 16 numbers in column order. |
 | arrays | A list of every number of every element, such as 12 numbers for `vec4 palette[3]`. |
 | texture | A `Texture`, or `nil` for a white texture. A texture of the sample type `depth`, which `@sample_type` names in the shader, takes the `depthTexture` of a render target, one of the sample type `unfilterable_float` takes a texture with the filter `'nearest'`, and every other texture takes a texture of colors that the device [filters](graphics.md#textures-that-the-device-does-not-filter). |
@@ -5096,6 +5096,7 @@ Returns the value of a uniform or a texture. Uniforms that were never set read a
 | --- | --- |
 | `float`, `int` | A number. |
 | `vec2`, `ivec2` | A `Vec2`. |
+| `vec3`, `ivec3` | A `Vec3`. |
 | `vec4` | A `Color`. |
 | Any other uniform, and every array | A list of numbers. |
 | texture | The `Texture`, or `nil` when none is set. |

@@ -11,6 +11,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::lua::graphics {
 
@@ -48,13 +49,20 @@ ShaderValueBinding::Value ShaderValueBinding::readNumbers(lua_State* L, int inde
         return {.numbers = std::span(fixed)};
     }
 
-    if (lua::Userdata::test<haylen::math::Vec3>(L, index) != nullptr) {
+    const int size = getVectorSize(L, index);
+    if (size == 4) {
+        const auto vector = lua::Stack::read<haylen::math::Vec4>(L, index);
+        fixed = {vector.x, vector.y, vector.z, vector.w};
+        return {.numbers = std::span(fixed).first(4)};
+    }
+
+    if (size == 3) {
         const auto vector = lua::Stack::read<haylen::math::Vec3>(L, index);
         fixed = {vector.x, vector.y, vector.z};
         return {.numbers = std::span(fixed).first(3)};
     }
 
-    if (lua::Userdata::test<haylen::math::Vec2>(L, index) != nullptr) {
+    if (size == 2) {
         const auto vector = lua::Stack::read<haylen::math::Vec2>(L, index);
         fixed = {vector.x, vector.y};
         return {.numbers = std::span(fixed).first(2)};
@@ -68,6 +76,38 @@ ShaderValueBinding::Value ShaderValueBinding::readNumbers(lua_State* L, int inde
     const auto color = lua::Stack::read<haylen::math::Color>(L, index);
     fixed = {color.r, color.g, color.b, color.a};
     return {.numbers = std::span(fixed).first(4), .color = true};
+}
+
+int ShaderValueBinding::getVectorSize(lua_State* L, int index) {
+    if (lua::Userdata::test<haylen::math::Vec4>(L, index) != nullptr) {
+        return 4;
+    }
+
+    if (lua::Userdata::test<haylen::math::Vec3>(L, index) != nullptr) {
+        return 3;
+    }
+
+    if (lua::Userdata::test<haylen::math::Vec2>(L, index) != nullptr) {
+        return 2;
+    }
+
+    const int table = lua_absindex(L, index);
+    if (lua_type(L, table) != LUA_TTABLE || lua_rawlen(L, table) > 0) {
+        return 0;
+    }
+
+    int size = 0;
+    for (const char* const field : {"x", "y", "z", "w"}) {
+        const bool holds = lua_getfield(L, table, field) != LUA_TNIL;
+        lua_pop(L, 1);
+        if (!holds) {
+            break;
+        }
+
+        ++size;
+    }
+
+    return size >= 2 ? size : 0;
 }
 
 void ShaderValueBinding::push(lua_State* L, const haylen::graphics::Shader& shader, std::string_view name, const haylen::graphics::Texture& image, std::span<const float> numbers) {
@@ -92,16 +132,16 @@ void ShaderValueBinding::push(lua_State* L, const haylen::graphics::Shader& shad
             lua::Stack::push(L, static_cast<lua_Integer>(numbers[0]));
             return;
         case Type::Vec2:
+        case Type::IVec2:
             lua::Stack::push(L, haylen::math::Vec2{numbers[0], numbers[1]});
             return;
         case Type::Vec3:
+        case Type::IVec3:
             lua::Stack::push(L, haylen::math::Vec3{numbers[0], numbers[1], numbers[2]});
             return;
         case Type::Vec4:
             lua::Stack::push(L, haylen::math::Color{numbers[0], numbers[1], numbers[2], numbers[3]});
             return;
-        case Type::IVec2:
-        case Type::IVec3:
         case Type::IVec4:
         case Type::Mat4:
             break;

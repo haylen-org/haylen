@@ -35,7 +35,7 @@ class ShaderValues final {
     // Sets a texture by name, or takes it away with an empty texture, and returns whether the texture of the name changed. Throws `std::invalid_argument` when the shader has no such texture, the texture is of another kind than the shader declares, a depth texture goes where the shader samples colors or the other way around, a texture of a format that the device samples only without filtering goes where the shader filters, or a texture that filters goes where the shader reads without filtering.
     bool setTexture(const Shader& shader, std::string_view name, Texture texture);
 
-    // The numbers of a uniform, zero until a value that fits it is set. Throws as `set` does for a name that the shader lacks.
+    // The numbers of a uniform as the shader reads them, those of an integer uniform rounded to the nearest one, and zero until a value that fits it is set. Throws as `set` does for a name that the shader lacks.
     [[nodiscard]] std::vector<float> get(const Shader& shader, std::string_view name) const;
 
     // Whether a value of the name is set, whatever the shader.
@@ -73,6 +73,7 @@ class ShaderValues final {
 
     [[nodiscard]] static const Shader::Uniform& findUniform(const Shader& shader, std::string_view name);
     [[nodiscard]] static const Shader::TextureSlot& findTexture(const Shader& shader, std::string_view name);
+    [[nodiscard]] static bool isInteger(Shader::UniformType type) noexcept;
 
     std::map<std::string, std::vector<float>, std::less<>> values;
     std::map<std::string, Texture, std::less<>> textures;

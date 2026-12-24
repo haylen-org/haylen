@@ -4455,7 +4455,7 @@ local paint = graphics3d.newMaterial({clearcoat = 1, mapTexture = layers, clearc
 
 ### material:set(name, value)
 
-Sets a uniform or a texture of the surface shader or the raw shader of the material by its name in the source. A number fills a `float` or an `int`, a `Vec2` or a `Vec3` fills a `vec2` or a `vec3`, or an `ivec2` or an `ivec3` with whole numbers, a `Color` fills a `vec3` with its red, green and blue or a `vec4` with all four, a `Mat4` fills a `mat4`, and a list of numbers fills an array or any uniform at once, a matrix by columns. A texture, or `nil` to take it away, fills a texture, and a flat texture that the material lacks reads as white. The values reach the GPU with the next frame.
+Sets a uniform or a texture of the surface shader or the raw shader of the material by its name in the source. A number fills a `float` or an `int`, a `Vec2` or a `Vec3` fills a `vec2` or a `vec3`, or an `ivec2` or an `ivec3` with whole numbers, a `Vec4` fills a `vec4` or an `ivec4`, a table with the fields of a vector fills the same as the vector, a `Color` fills a `vec3` with its red, green and blue or a `vec4` with all four, a `Mat4` fills a `mat4`, and a list of numbers fills an array or any uniform at once, a matrix by columns. A texture, or `nil` to take it away, fills a texture, and a flat texture that the material lacks reads as white. The values reach the GPU with the next frame.
 
 A material without a surface shader raises `The material has no surface shader, so it has no uniforms or textures of its own. Give it a shader with the option "shader".`, an unknown name raises `The shader "<shader>" has no uniform named "<name>".`, a value of the wrong size raises `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.`, numbers that are not finite raise `The uniform "<name>" takes finite numbers.`, and a texture of another kind than the source declares raises `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`
 
@@ -4471,7 +4471,7 @@ lava:set('lava_noise', assets.texture('textures/noise.png', {colorSpace = 'linea
 
 ### material:get(name)
 
-Returns the value of a uniform of the surface shader or the raw shader, zero until it is set: a number for a `float` or an `int`, a `Vec2` or a `Vec3` for a `vec2` or a `vec3`, a `Color` for a `vec4` and a list of numbers for an `ivec2`, an `ivec3`, an `ivec4`, an array or a `mat4`. A texture returns the texture set, or `nil`. It raises as `set` does for a material without a shader or an unknown name.
+Returns the value of a uniform of the surface shader or the raw shader, zero until it is set: a number for a `float` or an `int`, a `Vec2` for a `vec2` or an `ivec2`, a `Vec3` for a `vec3` or an `ivec3`, a `Color` for a `vec4` and a list of numbers for an `ivec4`, an array or a `mat4`. A texture returns the texture set, or `nil`. It raises as `set` does for a material without a shader or an unknown name.
 
 ```lua
 local hot = lava:get('lava_hot')

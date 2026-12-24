@@ -140,9 +140,19 @@ bool ShaderValues::setTexture(const Shader& shader, std::string_view name, Textu
 }
 
 std::vector<float> ShaderValues::get(const Shader& shader, std::string_view name) const {
-    const std::size_t expected = getCount(findUniform(shader, name));
+    const Shader::Uniform& uniform = findUniform(shader, name);
+    const std::size_t expected = getCount(uniform);
     const auto found = values.find(name);
-    return found != values.end() && found->second.size() == expected ? found->second : std::vector<float>(expected, 0.0F);
+    if (found == values.end() || found->second.size() != expected) {
+        return std::vector<float>(expected, 0.0F);
+    }
+
+    std::vector<float> numbers = found->second;
+    if (isInteger(uniform.type)) {
+        std::ranges::transform(numbers, numbers.begin(), [](float number) { return std::round(number); });
+    }
+
+    return numbers;
 }
 
 bool ShaderValues::has(std::string_view name) const noexcept {
@@ -193,12 +203,16 @@ std::size_t ShaderValues::getPackedSize(const Shader& shader) {
     return size;
 }
 
+bool ShaderValues::isInteger(Shader::UniformType type) noexcept {
+    using Type = Shader::UniformType;
+    return type == Type::Int || type == Type::IVec2 || type == Type::IVec3 || type == Type::IVec4;
+}
+
 // The elements of an array lie a stride apart, and integer uniforms hold 32-bit integers while every other uniform holds 32-bit floats.
 void ShaderValues::write(const Shader::Uniform& uniform, std::span<const float> numbers, std::span<std::byte> block) {
-    using Type = Shader::UniformType;
     const auto components = static_cast<std::size_t>(Shader::getComponentCount(uniform.type));
     const std::size_t stride = Shader::getArrayStride(uniform.type);
-    const bool integer = uniform.type == Type::Int || uniform.type == Type::IVec2 || uniform.type == Type::IVec3 || uniform.type == Type::IVec4;
+    const bool integer = isInteger(uniform.type);
     for (std::size_t index = 0; index < numbers.size(); ++index) {
         std::byte* target = block.data() + uniform.offset + (index / components) * stride + (index % components) * sizeof(float);
         const float value = numbers[index];
