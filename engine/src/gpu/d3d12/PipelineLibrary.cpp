@@ -1,5 +1,6 @@
 #include "gpu/d3d12/PipelineLibrary.hpp"
 
+#include <cstring>
 #include <format>
 #include <string>
 
@@ -41,12 +42,13 @@ void PipelineLibrary::open() {
         return;
     }
 
-    bytes = file.read();
-    if (!bytes.empty() && SUCCEEDED(libraries->CreatePipelineLibrary(bytes.data(), bytes.size(), IID_PPV_ARGS(library.GetAddressOf())))) {
+    const std::span<const std::byte> written = readFile();
+    if (!written.empty() && SUCCEEDED(libraries->CreatePipelineLibrary(written.data(), written.size(), IID_PPV_ARGS(library.GetAddressOf())))) {
         return;
     }
 
     bytes.clear();
+    keys.clear();
     library.Reset();
     const HRESULT result = libraries->CreatePipelineLibrary(nullptr, 0, IID_PPV_ARGS(library.GetAddressOf()));
     if (FAILED(result)) {
@@ -54,13 +56,37 @@ void PipelineLibrary::open() {
     }
 }
 
-// The driver compiles outside of the lock, so the pipelines of the frame thread and of the workers compile at the same time. Direct3D refuses a second pipeline under a key, which two threads that compile the same one reach, and the first one stays.
+// The file holds the bytes of the library, then the two hashes of the key of each of its pipelines and last their count, in the byte order of the processor that wrote them. A file whose count does not fit its size gives no library.
+std::span<const std::byte> PipelineLibrary::readFile() {
+    bytes = file.read();
+    std::uint64_t count = 0;
+    if (bytes.size() < sizeof(count)) {
+        return {};
+    }
+
+    const std::size_t end = bytes.size() - sizeof(count);
+    std::memcpy(&count, bytes.data() + end, sizeof(count));
+    if (count > end / sizeof(PipelineKey::Words)) {
+        return {};
+    }
+
+    const std::size_t start = end - static_cast<std::size_t>(count) * sizeof(PipelineKey::Words);
+    for (std::size_t offset = start; offset < end; offset += sizeof(PipelineKey::Words)) {
+        PipelineKey::Words words;
+        std::memcpy(&words, bytes.data() + offset, sizeof(words));
+        keys.emplace(words);
+    }
+
+    return std::span<const std::byte>(bytes).first(start);
+}
+
+// The driver compiles outside of the lock, so the pipelines of the frame thread and of the workers compile at the same time. Direct3D refuses a second pipeline under a key, so of two threads that compile the same one the first alone stores it.
 template <typename Load, typename Create> ComPtr<ID3D12PipelineState> PipelineLibrary::obtain(const PipelineKey& key, std::string_view label, Load&& load, Create&& create) {
     const std::wstring name = core::WideText::toWide(key.toText());
     ComPtr<ID3D12PipelineState> state;
     if (library != nullptr) {
         const std::scoped_lock lock(mutex);
-        if (SUCCEEDED(load(name.c_str(), IID_PPV_ARGS(state.GetAddressOf())))) {
+        if (keys.contains(key) && SUCCEEDED(load(name.c_str(), IID_PPV_ARGS(state.GetAddressOf())))) {
             tally.record(true);
             return state;
         }
@@ -71,7 +97,9 @@ template <typename Load, typename Create> ComPtr<ID3D12PipelineState> PipelineLi
     tally.record(false);
     if (library != nullptr) {
         const std::scoped_lock lock(mutex);
-        static_cast<void>(library->StorePipeline(name.c_str(), state.Get()));
+        if (!keys.contains(key) && SUCCEEDED(library->StorePipeline(name.c_str(), state.Get()))) {
+            keys.insert(key);
+        }
     }
 
     return state;
@@ -111,8 +139,19 @@ ComPtr<ID3D12PipelineState> PipelineLibrary::make(const PipelineKey& key, const 
 
 std::vector<std::byte> PipelineLibrary::serialize() {
     const std::scoped_lock lock(mutex);
-    std::vector<std::byte> written(library->GetSerializedSize());
-    HResult::check(library->Serialize(written.data(), written.size()), "keep the compiled pipelines for the next start");
+    const std::size_t size = library->GetSerializedSize();
+    const std::uint64_t count = keys.size();
+    std::vector<std::byte> written(size + keys.size() * sizeof(PipelineKey::Words) + sizeof(count));
+    HResult::check(library->Serialize(written.data(), size), "keep the compiled pipelines for the next start");
+
+    std::byte* end = written.data() + size;
+    for (const PipelineKey& key : keys) {
+        const PipelineKey::Words words = key.getWords();
+        std::memcpy(end, &words, sizeof(words));
+        end += sizeof(words);
+    }
+
+    std::memcpy(end, &count, sizeof(count));
     return written;
 }
 

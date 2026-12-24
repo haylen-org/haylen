@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <set>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -45,6 +47,7 @@ class PipelineLibrary final {
   private:
     [[nodiscard]] static PipelineFile::Driver describe(IDXGIAdapter1& adapter);
     void open();
+    [[nodiscard]] std::span<const std::byte> readFile();
     [[nodiscard]] std::vector<std::byte> serialize();
     template <typename Load, typename Create> [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12PipelineState> obtain(const PipelineKey& key, std::string_view label, Load&& load, Create&& create);
 
@@ -55,6 +58,8 @@ class PipelineLibrary final {
     std::vector<std::byte> bytes;
     std::mutex mutex;
     Microsoft::WRL::ComPtr<ID3D12PipelineLibrary1> library;
+    // The keys of the pipelines that the library holds, since Direct3D lists none and its debug layer warns of a lookup that finds none.
+    std::set<PipelineKey> keys;
     std::uint64_t kept = 0;
 };
 
