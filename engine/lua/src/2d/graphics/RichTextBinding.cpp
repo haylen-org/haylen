@@ -580,12 +580,14 @@ template <auto Option> int RichTextBinding::getOption(lua_State* L) {
     return 1;
 }
 
-// An option set as a property lays the text out again and starts its reveal over, like any change of the options.
+// An option set to another value lays the text out again and starts its reveal over, like any change of the options, and the value that it has already changes nothing.
 template <auto Option> int RichTextBinding::setOption(lua_State* L) {
     haylen::text::RichText& richText = lua::Userdata::check<haylen::text::RichText>(L, 1);
     haylen::text::RichTextOptions changed = richText.getOptions();
     changed.*Option = lua::Stack::read<std::remove_cvref_t<decltype(changed.*Option)>>(L, 3);
-    richText.setOptions(std::move(changed));
+    if (changed.*Option != richText.getOptions().*Option) {
+        richText.setOptions(std::move(changed));
+    }
     return 0;
 }
 
@@ -593,7 +595,9 @@ int RichTextBinding::setFamily(lua_State* L) {
     haylen::text::RichText& richText = lua::Userdata::check<haylen::text::RichText>(L, 1);
     haylen::text::RichTextOptions changed = richText.getOptions();
     changed.family = lua::text::FontBinding::readFamily(L, 3);
-    richText.setOptions(std::move(changed));
+    if (changed.family != richText.getOptions().family) {
+        richText.setOptions(std::move(changed));
+    }
     return 0;
 }
 

@@ -21,7 +21,7 @@ RichText::RichText(std::string markup, RichTextOptions textOptions, std::shared_
     }
 
     validate(options);
-    setMarkup(std::move(markup));
+    readMarkup(std::move(markup));
 }
 
 RichTextDocument RichText::parse(std::string_view markup) {
@@ -61,9 +61,15 @@ void RichText::requireIdle() const {
     }
 }
 
-// Unknown tags name effects, which must be registered, so a typo in a tag reads as a missing effect at the place it was written.
 void RichText::setMarkup(std::string value) {
     requireIdle();
+    if (value != source) {
+        readMarkup(std::move(value));
+    }
+}
+
+// Unknown tags name effects, which must be registered, so a typo in a tag reads as a missing effect at the place it was written.
+void RichText::readMarkup(std::string value) {
     RichTextDocument parsed = parse(value);
     std::vector<Effect::Function> functions;
     std::vector<Effect::Parameters> attributes;

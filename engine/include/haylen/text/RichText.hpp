@@ -28,7 +28,7 @@ class RichText final {
     // Reads markup into its paragraphs, runs and objects. Malformed markup throws `std::invalid_argument` naming the line and column of the problem.
     [[nodiscard]] static RichTextDocument parse(std::string_view markup);
 
-    // Replaces the markup, which starts the effects and the reveal again. Effects must be registered by then.
+    // Replaces the markup, which starts the effects and the reveal again, while the markup that the text has already changes nothing. Effects must be registered by then.
     void setMarkup(std::string value);
     [[nodiscard]] const std::string& getMarkup() const noexcept {
         return source;
@@ -103,6 +103,7 @@ class RichText final {
     static void applyReveal(Layout& revealed, std::size_t visible);
 
     void requireIdle() const;
+    void readMarkup(std::string value);
     void resetReveal() noexcept;
     [[nodiscard]] CachedLayout& getCachedLayout(float maxWidth);
 

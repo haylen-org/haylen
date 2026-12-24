@@ -507,6 +507,8 @@ TEST_F(RichTextLayoutTest, RevealsLikeATypewriter) {
     typed.update(0.1F);
     EXPECT_EQ(typed.getVisibleCharacters(), 7U);
     EXPECT_FALSE(typed.isRevealing());
+    typed.setMarkup(typed.getMarkup());
+    EXPECT_FALSE(typed.isRevealing());
 
     typed.setVisibleCharacters(1);
     EXPECT_TRUE(glyphOf(typed.getFrame(), U'a').visible);
