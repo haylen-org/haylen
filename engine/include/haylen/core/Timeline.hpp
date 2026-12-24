@@ -86,6 +86,7 @@ class Timeline final : public Tween {
     // Throws unless the tween can join this timeline.
     void requireJoinable(const std::shared_ptr<Tween>& tween) const;
     static void requireTime(float at);
+    static void requireCall(const std::function<void()>& call);
     void place(std::shared_ptr<Tween> tween, float at, int step);
     void placeCall(std::function<void()> call, float at, int step);
     void remove(const Tween& child);

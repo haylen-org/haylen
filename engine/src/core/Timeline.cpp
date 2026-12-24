@@ -79,11 +79,14 @@ void Timeline::place(std::shared_ptr<Tween> tween, float at, int step) {
     compact();
 }
 
-void Timeline::placeCall(std::function<void()> call, float at, int step) {
+void Timeline::requireCall(const std::function<void()>& call) {
     if (!call) {
         throw std::invalid_argument("A timeline callback needs a function.");
     }
+}
 
+void Timeline::placeCall(std::function<void()> call, float at, int step) {
+    requireCall(call);
     requireTime(at);
     children.push_back({.call = std::move(call), .start = std::max(at, 0.0F), .step = step});
     updateDuration();
@@ -91,6 +94,7 @@ void Timeline::placeCall(std::function<void()> call, float at, int step) {
 }
 
 Timeline& Timeline::append(std::shared_ptr<Tween> tween) {
+    requireJoinable(tween);
     lastStepStart = duration;
     stepEnds.push_back(duration);
     place(std::move(tween), lastStepStart, static_cast<int>(stepEnds.size()) - 1);
@@ -120,6 +124,7 @@ Timeline& Timeline::appendInterval(float seconds) {
 }
 
 Timeline& Timeline::appendCall(std::function<void()> call) {
+    requireCall(call);
     lastStepStart = duration;
     stepEnds.push_back(duration);
     placeCall(std::move(call), lastStepStart, static_cast<int>(stepEnds.size()) - 1);

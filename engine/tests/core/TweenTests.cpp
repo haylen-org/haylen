@@ -1159,6 +1159,22 @@ TEST(TimelineTest, PlaysTheCallsAtTimeZeroAfterARestartAtTheStart) {
     EXPECT_EQ(calls, 2);
 }
 
+// An item that the timeline refuses opens no step, so the next one joins the step before it.
+TEST(TimelineTest, ARefusedItemOpensNoStep) {
+    TweenRig rig;
+    std::vector<int> steps;
+    auto timeline = std::make_shared<Timeline>();
+    timeline->getCallbacks().step = [&](int step) { steps.push_back(step); };
+    timeline->appendInterval(0.5F);
+    EXPECT_THROW(timeline->append(timeline), std::logic_error);
+    EXPECT_THROW(timeline->appendCall({}), std::invalid_argument);
+    timeline->join(std::make_shared<PropertyTween>(1.0F));
+    EXPECT_FLOAT_EQ(timeline->getDuration(), 1.0F);
+    rig.tweens.add(timeline);
+    rig.step(2.0);
+    EXPECT_EQ(steps, std::vector<int>{0});
+}
+
 TEST(TimelineTest, JoinsIntoTheFirstStepAndPlaysCallsAtOnce) {
     TweenRig rig;
     TweenRig::Box first;
