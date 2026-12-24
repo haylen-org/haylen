@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <numbers>
@@ -39,6 +40,7 @@
 #include "haylen/3d/graphics/Afterimage3D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
+#include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/AntialiasingMaterial3D.hpp"
 #include "haylen/3d/graphics/Ascii3D.hpp"
 #include "haylen/3d/graphics/Bend3D.hpp"
@@ -103,6 +105,7 @@
 #include "haylen/3d/graphics/Smaa3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
+#include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/3d/graphics/VertexAnimation3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
 #include "haylen/3d/graphics/Volume3D.hpp"
@@ -189,6 +192,33 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     // The difference in linear light that a lit pixel may take from the light that the metallic and roughness model of glTF gives it.
     static constexpr float kLightTolerance = 0.012F;
 
+    // The temporal antialiasing with the jitter of the frame that a test names, in the place of the count of the frames of the view, which grows by the frames that waited for a program or a bake and so tells how busy the machine is.
+    class NumberedAntialiasing final : public graphics3d::Antialiasing3D {
+      public:
+        explicit NumberedAntialiasing(graphics::Device& device) : temporal(device) {}
+
+        [[nodiscard]] Support getSupport(graphics3d::Tier3D tier, const Device::Capabilities& capabilities) const override {
+            return temporal.getSupport(tier, capabilities);
+        }
+        [[nodiscard]] Needs getNeeds(graphics3d::Tier3D tier, const Device::Capabilities& capabilities) const override {
+            return temporal.getNeeds(tier, capabilities);
+        }
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t, float enlargement) const override {
+            return temporal.getJitter(number, enlargement);
+        }
+        Result render(const Frame& frame) override {
+            return temporal.render(frame);
+        }
+        [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override {
+            return temporal.getTileChanges(reach);
+        }
+
+        std::uint64_t number = 0;
+
+      private:
+        graphics3d::TemporalAntialiasing3D temporal;
+    };
+
     // A glow of an sRGB color at a strength, with the colors of the screen that the reference curves of AgX and ACES give its light, from the definitions of the curves with the exact primaries of Rec. 2020 in double precision.
     struct ReferenceGlow {
         std::uint32_t color = 0;
@@ -252,6 +282,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     // The world, the meshes and the engine with its device go before the surface they draw into.
     void TearDown() override {
         methods.clear();
+        numbered.reset();
         world.reset();
         triangle = {};
         target = {};
@@ -689,17 +720,31 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         return std::move(*image);
     }
 
-    // The light of the small bright spots that a view shows in the last of a row of frames, squared so that spots smeared over their neighbors count for less. The view of each frame takes the camera that `place` gives it for the frames that are left, and keeps its last image after them.
+    // The light of the small bright spots that a view under temporal antialiasing shows in the last of a row of frames, squared so that spots smeared over their neighbors count for less. The view of each frame takes the camera that `place` gives it for the frames that are left, and keeps its last image after them. The row starts a history of its own once the programs of the view are ready, and each of its frames has its own offset of the jitter, so every run measures the same frame.
     [[nodiscard]] float measureSparks(const std::function<graphics3d::Camera3D(float)>& place) {
-        camera.cut();
-        // A frame that the engine did not complete draws again from the same place, as the scene counts it.
+        if (numbered == nullptr) {
+            numbered = std::make_shared<NumberedAntialiasing>(fixture->engine().getGraphics());
+            methods.push_back(fixture->engine().getService<graphics3d::Renderer3D>().addAntialiasing("numbered", numbered));
+        }
+
+        camera.antialiasing = "numbered";
         // clang-format off
-        playScene([this, place, left = kSettleFrames](core::Engine& engine) mutable {
-            const bool repeats = left < kSettleFrames && !engine.isFrameComplete();
-            left -= repeats ? 0 : 1;
+        const auto draw = [this, &place](core::Engine& engine, int left) {
+            numbered->number = static_cast<std::uint64_t>(std::max(kSettleFrames - 1 - left, 0));
             engine.getFrameComposer().beginCapture(target);
             engine.getService<haylen::graphics3d::Renderer3D>().render(world, place(static_cast<float>(left)));
             engine.getFrameComposer().endCapture();
+        };
+
+        // The first frame of a history and the ones after it draw with every program of the view.
+        playScene([&draw](core::Engine& engine) { draw(engine, kSettleFrames); }, 2);
+        camera.cut();
+
+        // A frame that the engine did not complete draws again from the same place, as the scene counts it.
+        playScene([&draw, left = kSettleFrames](core::Engine& engine) mutable {
+            const bool repeats = left < kSettleFrames && !engine.isFrameComplete();
+            left -= repeats ? 0 : 1;
+            draw(engine, left);
         }, kSettleFrames);
         // clang-format on
 
@@ -742,6 +787,11 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
 
     // The least share of the light of still spots that they keep while the view moves, far above what a history that stays in its pixel leaves of them.
     static constexpr float kSharpShare = 0.4F;
+
+    static void expectSharp(float moving, float still) {
+        std::cout << "The moving view keeps " << moving / still << " of the light of the still one.\n";
+        EXPECT_GT(moving, still * kSharpShare);
+    }
 
     // Offers the ambient occlusion by each of its methods under the names `hemisphere` and `horizons`.
     void addMethods() {
@@ -999,6 +1049,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         camera.post.toneMapping = "agx";
     }
 
+    std::shared_ptr<NumberedAntialiasing> numbered;
     std::vector<core::Connection> methods;
     std::unique_ptr<test::LoggedErrors> errors;
     std::unique_ptr<test::OffscreenSurface> surface;
@@ -10403,7 +10454,6 @@ TEST_P(GpuRenderer3DTest, KeepsTheSkyOfAShaderSharpWhileItSpinsUnderTemporalAnti
     camera.fieldOfView = math::Math::radians(40.0F);
     camera.clear = graphics3d::Camera3D::Clear::Environment;
     camera.samples = 1;
-    camera.antialiasing = "temporal";
 
     // The steps of the light along the rows, squared so that a bar that smears over its neighbors counts for less.
     // clang-format off
@@ -10433,7 +10483,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheSkyOfAShaderSharpWhileItSpinsUnderTemporalAnti
     world->setTimeScale(1.0F);
     const float spinning = measureBars();
     ASSERT_GT(world->getTime(), before);
-    EXPECT_GT(spinning, still * kSharpShare);
+    expectSharp(spinning, still);
 }
 
 // The night shows stars, which turn with the rotation of the environment and which a sky without stars leaves out, while a sun over the horizon hides them.
@@ -10484,7 +10534,6 @@ TEST_P(GpuRenderer3DTest, KeepsTheStarsSharpWhileTheViewTurnsUnderTemporalAntial
     camera.fieldOfView = math::Math::radians(40.0F);
     camera.clear = graphics3d::Camera3D::Clear::Environment;
     camera.samples = 1;
-    camera.antialiasing = "temporal";
     static_cast<void>(world->addLight({.intensity = 1.0F, .direction = {0.0F, 0.5F, 1.0F}}));
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
 
@@ -10494,14 +10543,14 @@ TEST_P(GpuRenderer3DTest, KeepsTheStarsSharpWhileTheViewTurnsUnderTemporalAntial
 
     constexpr float kTurn = 0.025F;
     // clang-format off
-    EXPECT_GT(measureSparks([this](float left) {
+    expectSharp(measureSparks([this](float left) {
         camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), 0.8F + left * kTurn);
         return camera;
-    }), still * kSharpShare);
-    EXPECT_GT(measureSparks([this](float left) {
+    }), still);
+    expectSharp(measureSparks([this](float left) {
         world->setEnvironmentRotation(math::Quat::fromAxisAngle(math::Vec3::right(), left * kTurn));
         return camera;
-    }), still * kSharpShare);
+    }), still);
     // clang-format on
 }
 
@@ -10513,7 +10562,6 @@ TEST_P(GpuRenderer3DTest, KeepsTheStarsOfAMirrorSharpWhileTheEyeMovesUnderTempor
 
     camera.clear = graphics3d::Camera3D::Clear::Environment;
     camera.samples = 1;
-    camera.antialiasing = "temporal";
     static_cast<void>(world->addLight({.intensity = 1.0F, .direction = {0.0F, 0.5F, 1.0F}}));
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
 
@@ -10529,7 +10577,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheStarsOfAMirrorSharpWhileTheEyeMovesUnderTempor
 
     const float still = measureSparks([&lookInto](float) { return lookInto(0.0F); });
     ASSERT_GT(still, 0.0F);
-    EXPECT_GT(measureSparks([&lookInto](float left) { return lookInto(left * 0.12F); }), still * kSharpShare);
+    expectSharp(measureSparks([&lookInto](float left) { return lookInto(left * 0.12F); }), still);
 }
 
 // The dots of a pavement that a sky lays on the ground pass under a camera that moves aside by more than two pixels in each frame, and stay as sharp under temporal antialiasing as under one that stands still.
@@ -10555,7 +10603,6 @@ TEST_P(GpuRenderer3DTest, KeepsTheGroundOfASkySharpWhileTheCameraMovesUnderTempo
     camera.fieldOfView = math::Math::radians(40.0F);
     camera.clear = graphics3d::Camera3D::Clear::Environment;
     camera.samples = 1;
-    camera.antialiasing = "temporal";
     // clang-format off
     const auto lookDown = [this](float aside) {
         camera.position = {aside, 3.0F, 0.0F};
@@ -10566,7 +10613,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheGroundOfASkySharpWhileTheCameraMovesUnderTempo
 
     const float still = measureSparks([&lookDown](float) { return lookDown(0.0F); });
     ASSERT_GT(still, 0.0F);
-    EXPECT_GT(measureSparks([&lookDown](float left) { return lookDown(left * 0.08F); }), still * kSharpShare);
+    expectSharp(measureSparks([&lookDown](float left) { return lookDown(left * 0.08F); }), still);
 }
 
 // A sun that sank a little in each frame leaves the surfaces and their reflections in the light that a world whose sun always stood there gives them, once the bakes that follow it came to their end.
