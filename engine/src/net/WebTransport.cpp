@@ -8,11 +8,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/FailureList.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/net/Failure.hpp"
 
 namespace haylen::net {

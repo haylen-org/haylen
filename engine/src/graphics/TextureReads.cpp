@@ -9,8 +9,8 @@
 #include <variant>
 
 #include "core/EmbeddedFiles.hpp"
-#include "core/FailureList.hpp"
 #include "gpu/ImageInfo.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Rect2D.hpp"

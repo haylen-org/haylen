@@ -5,8 +5,8 @@
 #include <format>
 #include <stdexcept>
 
-#include "core/FailureList.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"

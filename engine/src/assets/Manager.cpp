@@ -12,8 +12,8 @@
 #include <string>
 #include <utility>
 
-#include "core/FailureList.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"

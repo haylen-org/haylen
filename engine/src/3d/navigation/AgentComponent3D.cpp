@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/nodes/ComponentStore.hpp"

@@ -3,7 +3,7 @@
 #include <exception>
 #include <utility>
 
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 
 namespace haylen::core {
 

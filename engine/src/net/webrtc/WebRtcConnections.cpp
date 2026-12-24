@@ -6,7 +6,7 @@
 
 #include <rtc/global.hpp>
 
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
 

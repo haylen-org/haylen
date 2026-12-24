@@ -16,13 +16,13 @@
 #include <utility>
 #include <vector>
 
-#include "core/FailureList.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "graphics/BufferResource.hpp"
 #include "graphics/DeviceState.hpp"
 #include "graphics/RenderTargetResource.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "graphics/StreamedTexture.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"

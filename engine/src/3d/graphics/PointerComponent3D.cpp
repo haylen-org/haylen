@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <exception>
 
-#include "core/FailureList.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 

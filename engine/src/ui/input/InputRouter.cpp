@@ -7,7 +7,7 @@
 #include <span>
 #include <utility>
 
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/InputClock.hpp"
 

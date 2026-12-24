@@ -16,11 +16,11 @@
 #include <vector>
 
 #include "3d/animation/PoseBlend3D.hpp"
-#include "core/FailureList.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/nodes/OriginShift3D.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"

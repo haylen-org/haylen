@@ -8,10 +8,10 @@
 #include <utility>
 
 #include "core/EmbeddedFiles.hpp"
-#include "core/FailureList.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "graphics/DeviceState.hpp"
 #include "graphics/TextureReads.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {

@@ -12,7 +12,7 @@
 #include "audio/MixerState.hpp"
 #include "audio/SoundData.hpp"
 #include "audio/StreamSource.hpp"
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/math/Math.hpp"
 

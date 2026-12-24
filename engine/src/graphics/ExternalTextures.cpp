@@ -4,7 +4,7 @@
 #include <exception>
 #include <utility>
 
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
 
 namespace haylen::graphics {

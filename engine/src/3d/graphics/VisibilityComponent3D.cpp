@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Rect2D.hpp"

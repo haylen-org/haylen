@@ -12,11 +12,11 @@
 #include <variant>
 #include <vector>
 
-#include "core/FailureList.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimesClient.hpp"

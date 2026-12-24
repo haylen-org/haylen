@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::assets {

@@ -6,8 +6,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/FailureList.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "net/LobbyMatchmaker.hpp"

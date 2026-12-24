@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-#include "core/FailureList.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SerialQueue.hpp"

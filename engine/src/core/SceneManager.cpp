@@ -10,10 +10,10 @@
 #include <string>
 #include <utility>
 
-#include "core/FailureList.hpp"
 #include "core/NameSuccession.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"

@@ -5,9 +5,9 @@
 #include <string>
 #include <utility>
 
-#include "core/FailureList.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimesClient.hpp"

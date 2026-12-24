@@ -7,8 +7,8 @@
 #include <utility>
 
 #include "3d/nodes/NodePlacer3D.hpp"
-#include "core/FailureList.hpp"
 #include "haylen/animation/Playhead.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
