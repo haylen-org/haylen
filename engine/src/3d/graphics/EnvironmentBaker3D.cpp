@@ -32,6 +32,7 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
     clouds.place(place, environment, frame);
     Entry& entry = find(environment, place, frame);
     const bool first = entry.usedFrame != frame;
+    entry.changingFrames = entry.usedFrame + 1 < frame ? 0 : entry.changingFrames;
     entry.usedFrame = frame;
     countWaiter(entry, frame);
 
@@ -71,6 +72,7 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
 
         if (ambientChanged && !follows) {
             entry.bakesHarmonics = !workOutIrradiance(entry);
+            entry.awaitsHarmonics = false;
             ++entry.harmonicsRequest;
         }
     }
@@ -113,7 +115,7 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
 
 EnvironmentBaker3D::Bake EnvironmentBaker3D::makeBake(const Entry& entry, const lighting3d::Environment3D::Options& options, std::uint64_t frame) {
     const bool follows = isFollowing(entry, frame);
-    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .steadyRevision = entry.revision - entry.timedRevisions, .number = entry.number, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0 && !follows, .follows = follows, .blends = entry.cubeBlend > 0, .pending = entry.awaitsShader};
+    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .steadyRevision = entry.revision - entry.timedRevisions, .number = entry.number, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0 && !follows, .follows = follows, .blends = entry.cubeBlend > 0, .pending = entry.awaitsShader, .changes = isChanging(entry, frame) && entry.changingFrames < kMaxChangingFrames};
     const float light = entry.holdsShares ? entry.light : 1.0F;
     const float ambientLight = options.ambientIntensity * light;
     for (std::size_t index = 0; index < bake.irradiance.size(); ++index) {
@@ -146,6 +148,7 @@ void EnvironmentBaker3D::bake(std::uint64_t frame) {
             continue;
         }
 
+        entry.changingFrames = isChanging(entry, frame) ? entry.changingFrames + 1 : 0;
         if (entry.bakesSky || entry.bakesHarmonics) {
             bakeEntry(entry, frame);
         } else if (entry.usedFrame == frame) {
@@ -342,6 +345,10 @@ bool EnvironmentBaker3D::canFollow(const Entry& entry, const lighting3d::Environ
 
 bool EnvironmentBaker3D::isFollowing(const Entry& entry, std::uint64_t frame) noexcept {
     return entry.awaitsShader || entry.skyMoved || entry.timePassed || entry.followStep > 0 || entry.cubeBlend > 0 || entry.blendFrames > 0 || entry.awaitsHarmonics || entry.changedFrame == frame;
+}
+
+bool EnvironmentBaker3D::isChanging(const Entry& entry, std::uint64_t frame) noexcept {
+    return entry.bakesHarmonics || isFollowing(entry, frame);
 }
 
 std::span<const graphics::Texture> EnvironmentBaker3D::getTextures(const Entry& entry) noexcept {
@@ -667,11 +674,11 @@ void EnvironmentBaker3D::readHarmonics(Entry& entry, bool blends) {
             return;
         }
 
-        found->awaitsHarmonics = false;
         if (found->harmonicsRequest != request) {
             return;
         }
 
+        found->awaitsHarmonics = false;
         const bool moves = blends && found->holdsShares;
         found->harmonicsKnown = true;
         found->holdsShares = true;

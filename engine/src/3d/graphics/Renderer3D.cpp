@@ -16981,9 +16981,9 @@ bool Renderer3D::State::isWaiting(const View& view, std::size_t before) const no
     return shadowsWait || stats.waitingDraws > before;
 }
 
-// The sky of a view is on its way while its shader compiles, and its ambient light until the GPU handed it back after the bake.
+// The sky of a view is on its way while its shader compiles, and its ambient light until the GPU handed it back after the bake, also after a change of the sky, whose old light the views of the app show meanwhile.
 bool Renderer3D::State::awaitsLight(const View& view) noexcept {
-    return view.awaitsSky || (view.environment && !view.environment->ambient);
+    return view.awaitsSky || (view.environment && (!view.environment->ambient || view.environment->changes));
 }
 
 void Renderer3D::State::renderView(View& view) {

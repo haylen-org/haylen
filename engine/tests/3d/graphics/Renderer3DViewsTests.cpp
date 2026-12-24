@@ -32,6 +32,7 @@
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -89,14 +90,14 @@ class Renderer3DViewsTest : public ::testing::Test {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
     }
 
-    // Draws frames until the answer came, and tells whether the light of the sky was missing in the first views and there in the last one.
+    // Draws frames until the answer came, and tells whether the light of the sky was on its way in the first views and there in the last one.
     [[nodiscard]] bool waitsForLight(const bool& answered) {
         bool waited = false;
         bool lit = false;
         // clang-format off
         const bool done = fixture.frameUntil([this, &answered, &waited, &lit] {
             if (getRenderer().getStats().views > 0) {
-                lit = !getRenderer().isBakingEnvironments();
+                lit = !getRenderer().isBakingEnvironments() && !getRenderer().isSettling();
                 waited = waited || !lit;
             }
 
@@ -944,6 +945,30 @@ TEST_F(Renderer3DViewsTest, CapturesASkyOnlyOnceTheLightOfItsWorldArrived) {
     const core::LifetimeSource owner;
     getRenderer().captureSky(world, group, lighting3d::Environment3D::create({}), {.resolution = 8}, [&given](const std::string& error) { given = error.empty(); }, owner.getLifetime());
     EXPECT_TRUE(waitsForLight(given));
+}
+
+// A sky that changes keeps its old light in the views of the app until the new one arrives, at once from one gradient to another and over some frames from one air to another, while a captured sky that follows the change takes the frame that shows the new light.
+TEST_F(Renderer3DViewsTest, CapturesASkyOnlyOnceTheLightOfAChangeArrived) {
+    using Sky = lighting3d::Environment3D::Sky;
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const core::LifetimeSource owner;
+    for (const Sky sky : {Sky::Gradient, Sky::Atmosphere}) {
+        SCOPED_TRACE(core::EnumNames<Sky>::name(sky));
+        lighting3d::Environment3D::Options options{.sky = sky, .resolution = 16};
+        lighting3d::Environment3D environment = lighting3d::Environment3D::create(options);
+        group.environment = environment;
+        drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
+        ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().views == 1 && !getRenderer().isBakingEnvironments() && !getRenderer().isSettling(); }, std::chrono::seconds(60)));
+
+        drawEachFrame([](core::Engine&) {});
+        fixture.frames(1);
+        options.gradient.zenithColor = math::Color::black();
+        options.atmosphere.hazeDensity = 1.05F;
+        environment.setOptions(options);
+        bool given = false;
+        getRenderer().captureSky(world, group, lighting3d::Environment3D::create({}), {.resolution = 8}, [&given](const std::string& error) { given = error.empty(); }, owner.getLifetime());
+        EXPECT_TRUE(waitsForLight(given));
+    }
 }
 
 // An atmosphere with clouds takes the captured faces as every environment does, and its layers of clouds leave it, since the faces hold what they showed.
