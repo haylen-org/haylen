@@ -59,7 +59,7 @@ class GpuTraceScene3DTest : public test::Renderer3DFixture {
 
     struct Stop {
         float distance = -1.0F;
-        math::Color color{};
+        math::Color color = math::Color::black();
     };
 
     static constexpr std::size_t kRays = 2048;
