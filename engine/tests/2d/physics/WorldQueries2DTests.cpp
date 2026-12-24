@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <array>
-#include <chrono>
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -32,6 +31,7 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/Physics2DHelper.hpp"
+#include "support/SchedulerPump.hpp"
 
 namespace haylen::physics2d {
 
@@ -344,11 +344,7 @@ TEST_F(WorldQueries2DTest, DropsTheAnswerOfABatchWhoseOwnerEnded) {
     core::LifetimeSource owner;
     range.world.raycastBatchAsync(batch, {}, [&answered] { answered = true; }, owner.getLifetime());
     owner.end();
-    for (int poll = 0; poll < 10000 && batch->isCasting(); ++poll) {
-        static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
-    }
-
-    EXPECT_FALSE(batch->isCasting());
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&batch] { return !batch->isCasting(); }));
     EXPECT_FALSE(answered);
     EXPECT_TRUE(batch->getHit(0));
 }
@@ -370,11 +366,7 @@ TEST_F(WorldQueries2DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsF
 
     // The first post goes only once every ray was cast, so every ray still hits it.
     range.posts[0].destroy();
-    for (int poll = 0; poll < 10000 && !done; ++poll) {
-        static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
-    }
-
-    ASSERT_TRUE(done);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&done] { return done; }));
     EXPECT_FALSE(batch->isCasting());
     for (std::size_t index = 0; index < batch->size(); ++index) {
         EXPECT_NEAR(test::Physics2DHelper::requireHit(batch->getHit(index)).hit.distance, 95.0F, kTolerance);
@@ -384,11 +376,7 @@ TEST_F(WorldQueries2DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsF
     auto empty = std::make_shared<RayBatch2D>();
     bool emptyDone = false;
     range.world.raycastBatchAsync(empty, {}, [&emptyDone] { emptyDone = true; });
-    for (int poll = 0; poll < 10000 && !emptyDone; ++poll) {
-        static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
-    }
-
-    EXPECT_TRUE(emptyDone);
+    EXPECT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&emptyDone] { return emptyDone; }));
     Range lonely;
     EXPECT_EQ(refusal<std::logic_error>([&] { lonely.world.raycastBatchAsync(batch, {}, [] {}); }), "A 2D physics world casts a ray batch in the background only with the job system of the engine.");
 }

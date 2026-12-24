@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -24,6 +23,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/PhysicsQuery3DInputs.hpp"
+#include "support/SchedulerPump.hpp"
 
 namespace haylen::physics3d {
 
@@ -70,15 +70,6 @@ class PhysicsQuery3DTest : public ::testing::Test {
         }
 
         return bytes;
-    }
-
-    // Polls the event loop of the job system until the flag turns on, and fails the test after a bounded number of polls.
-    static void pollUntil(core::JobSystem& jobs, const bool& flag) {
-        for (int poll = 0; poll < 10000 && !flag; ++poll) {
-            static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
-        }
-
-        ASSERT_TRUE(flag);
     }
 
     jolt::Backend backend;
@@ -341,11 +332,7 @@ TEST_F(PhysicsQuery3DTest, DropsTheAnswerOfABatchWhoseOwnerEnded) {
     core::LifetimeSource owner;
     world.raycastBatchAsync(batch, {}, [&answered] { answered = true; }, owner.getLifetime());
     owner.end();
-    for (int poll = 0; poll < 10000 && batch->isCasting(); ++poll) {
-        static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
-    }
-
-    EXPECT_FALSE(batch->isCasting());
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&batch] { return !batch->isCasting(); }));
     EXPECT_FALSE(answered);
     EXPECT_TRUE(batch->getHit(0));
 }
@@ -369,7 +356,7 @@ TEST_F(PhysicsQuery3DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsF
     EXPECT_EQ(refusal<std::logic_error>([&] { batch->setRay(0, down({})); }), "A 3D physics world casts the ray batch now, so it takes no change until the cast ends.");
     EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(batch->getHit(0)); }), "A 3D physics world casts the ray batch now, so its hits are ready once the cast ends.");
     box.destroy();
-    pollUntil(jobs, done);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&done] { return done; }));
 
     EXPECT_FALSE(batch->isCasting());
     for (std::size_t index = 0; index < batch->size(); ++index) {
