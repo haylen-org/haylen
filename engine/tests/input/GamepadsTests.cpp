@@ -3,6 +3,7 @@
 #include <array>
 #include <functional>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -125,6 +126,28 @@ TEST_F(GamepadsTest, ReadsAVirtualGamepadNextToTheGamepadsOfThePlatform) {
     EXPECT_EQ(input().getGamepad(2).name, "Second");
     EXPECT_EQ(virtualGamepads.getGamepad(another), 4U);
     EXPECT_EQ(resultOf([&] { static_cast<void>(virtualGamepads.getGamepad(id)); }), HAYLEN_RESULT_STALE);
+}
+
+// A gamepad whose function fails as the app loses the focus keeps no other one rumbling and no key held.
+TEST_F(GamepadsTest, StopsEveryGamepadWhenOneOfThemFails) {
+    Gamepads& gamepads = engine->getService<Gamepads>();
+    // clang-format off
+    static_cast<void>(gamepads.add({.name = "Broken", .labels = GamepadLabels::Unknown, .rumble = [](float low, float, float) {
+        if (low == 0.0F) {
+            throw std::runtime_error("The motors of the test do not stop.");
+        }
+    }}, {}));
+    // clang-format on
+    static_cast<void>(addRemote());
+    fixture.frames(1);
+    gamepads.rumble(0, 1.0F, 0.0F, 1.0F);
+    gamepads.rumble(1, 1.0F, 0.0F, 1.0F);
+    engine->handleEvent({.type = platform::Event::Type::KeyDown, .key = Key::A});
+
+    engine->handleEvent({.type = platform::Event::Type::FocusLost});
+    EXPECT_FALSE(input().isKeyDown(Key::A));
+    ASSERT_EQ(remote.rumbles.size(), 2U);
+    EXPECT_NE(gamepads.takeFailure(), nullptr);
 }
 
 // A gamepad leaves with its owner, and a state with an axis outside its range, more buttons than a gamepad has or a gamepad that left is refused.

@@ -118,6 +118,10 @@ void InputPlugin::stop(core::Engine&) {
         settings->remove();
         settings.reset();
     }
+
+    if (const std::exception_ptr failure = gamepads.takeFailure()) {
+        std::rethrow_exception(failure);
+    }
 }
 
 // The scroll speed of the app scales every scroll.
@@ -197,8 +201,12 @@ void InputPlugin::deliverInput(core::Engine& owner) {
     deliveredInput.clear();
 }
 
-// The sensors run only while the app is in the foreground. The buttons that are already down when an engine first reads the gamepads, such as the ones that ended the hold of a launched app, or reads them again after a lost GPU device, stay hidden from the app until they are released. A gamepad that a mapping of a plugin or the app names takes its labels from the mapping, before the labels that its system reports.
+// A gamepad that failed to stop its motors as the app left tells the error screen once the input goes on. The sensors run only while the app is in the foreground. The buttons that are already down when an engine first reads the gamepads, such as the ones that ended the hold of a launched app, or reads them again after a lost GPU device, stay hidden from the app until they are released. A gamepad that a mapping of a plugin or the app names takes its labels from the mapping, before the labels that its system reports.
 void InputPlugin::readGamepads(core::Engine& owner) {
+    if (const std::exception_ptr failure = gamepads.takeFailure()) {
+        owner.runReporting([&failure] { std::rethrow_exception(failure); });
+    }
+
     gamepadMotion.update(owner.getAppState() != core::Engine::AppState::Background);
     gamepads.update(gamepadStates);
     for (input::GamepadState& state : gamepadStates) {

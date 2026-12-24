@@ -75,13 +75,25 @@ void Gamepads::rumble(std::size_t index, float low, float high, float seconds) {
     rumbleHolder(index, low, high, seconds);
 }
 
-void Gamepads::stopRumbles() {
+void Gamepads::stopRumbles() noexcept {
     const std::bitset<Input::kMaxGamepads> stopping = std::exchange(rumbling, {});
     for (std::size_t index = 0; index < stopping.size(); ++index) {
-        if (stopping.test(index)) {
+        if (!stopping.test(index)) {
+            continue;
+        }
+
+        try {
             rumbleHolder(index, 0.0F, 0.0F, 0.0F);
+        } catch (...) {
+            if (!failure) {
+                failure = std::current_exception();
+            }
         }
     }
+}
+
+std::exception_ptr Gamepads::takeFailure() noexcept {
+    return std::exchange(failure, nullptr);
 }
 
 void Gamepads::clear() {
