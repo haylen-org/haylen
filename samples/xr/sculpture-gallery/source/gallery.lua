@@ -54,7 +54,7 @@ end
 
 -- Bakes the floor that a person walks on, whose voxels are fine enough for the plinths, and the reflections of the hall, inside a task that waits for both.
 function Gallery:prepare(owner)
-    self.floor = navigation3d.buildNavMeshAsync(Gallery.groundPlan(), {agentRadius = 0.3, agentHeight = 1.8, agentMaxClimb = 0.1, cellSize = 0.1, cellHeight = 0.05, regionMinArea = 1, owner = owner}):await()
+    self.floor = assert(navigation3d.buildNavMeshAsync(Gallery.groundPlan(), {agentRadius = 0.3, agentHeight = 1.8, agentMaxClimb = 0.1, cellSize = 0.1, cellHeight = 0.05, regionMinArea = 1, owner = owner}):await())
     self.teleport = Teleport(self.world, self.floor)
     self:reflectHall(owner)
 end
@@ -149,6 +149,20 @@ function Gallery:labelDistance(ray)
         end
     end
     return nearest
+end
+
+-- The corners of the way over the floor from one place to another, around the plinths, or the straight line for a place that the floor does not reach.
+function Gallery:route(from, to)
+    local path = self.floor:findPath(from, to)
+    if path.status ~= 'complete' then
+        return {from, to}
+    end
+    local corners = {from}
+    for index = 2, #path.points - 1 do
+        corners[index] = m.vec3(path.points[index].x, 0, path.points[index].z)
+    end
+    corners[#corners + 1] = to
+    return corners
 end
 
 -- Walks over the floor from one place toward another, sliding along the walls and around the plinths, and returns where the walk ends. A person who stepped off the floor in their own room walks from there freely.

@@ -36,16 +36,34 @@ function Walk:go(piece)
     self:glideTo(Gallery.standing(piece), m.quat())
 end
 
--- Glides to a place on the floor while the camera turns, or arrives at once while the system asks for less motion.
+-- Glides around the plinths to a place on the floor while the camera turns, or arrives at once while the system asks for less motion.
 function Walk:glideTo(place, rotation)
     local from = self.camera.rotation
     local limits = Walk.glide
-    local seconds = limits.least + (place - self.place):length() * limits.perMeter + from:angleTo(rotation) * limits.perRadian
-    self.motion = {from = self.place, to = place, turnFrom = from, turnTo = rotation, seconds = seconds, time = 0}
+    local corners = self.gallery:route(self.place, place)
+    local length = 0
+    for index = 2, #corners do
+        length = length + (corners[index] - corners[index - 1]):length()
+    end
+    local seconds = limits.least + length * limits.perMeter + from:angleTo(rotation) * limits.perRadian
+    self.motion = {corners = corners, length = length, to = place, turnFrom = from, turnTo = rotation, seconds = seconds, time = 0}
     if accessibility.settings().reducedMotion then
         self.motion.time = seconds
     end
     self.gallery.teleport:mark(place)
+end
+
+-- The place that lies `distance` meters along the way through the corners.
+function Walk.placeAlong(corners, distance)
+    for index = 2, #corners do
+        local from, to = corners[index - 1], corners[index]
+        local length = (to - from):length()
+        if distance < length then
+            return from:lerp(to, distance / length)
+        end
+        distance = distance - length
+    end
+    return corners[#corners]
 end
 
 function Walk:followMotion(dt)
@@ -53,7 +71,7 @@ function Walk:followMotion(dt)
     motion.time = math.min(motion.time + dt, motion.seconds)
     local share = motion.time / motion.seconds
     local eased = share * share * (3 - 2 * share)
-    self.place = motion.from:lerp(motion.to, eased)
+    self.place = share < 1 and Walk.placeAlong(motion.corners, eased * motion.length) or motion.to
     self.camera.position = self.place + m.vec3(0, Walk.eyeHeight, 0)
     self.camera.rotation = motion.turnFrom:slerp(motion.turnTo, eased)
     if share >= 1 then
