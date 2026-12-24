@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 451 of the contract.
+The engine follows version 452 of the contract.
 
 ## The context ai
 
@@ -2469,7 +2469,7 @@ In Lua: The local store holds the encrypted shards of the content, and every byt
 | `getSize(name: string)` | `u64` | `any` | `denied`, `failed` | Returns the size of a file, zero when it does not exist. |
 | `readRange(name: string, offset: u64, target: view)` | Nothing | `any` | `denied`, `failed` | Fills the whole memory of the view from an offset of a file, failing with `failed` when the file ends first. |
 | `write(name: string, data: bytes)` | Nothing | `any` | `denied`, `outOfMemory`, `failed` | Replaces a file with the bytes, durably once the call returns. |
-| `append(name: string, data: bytes)` | `u64` | `any` | `denied`, `outOfMemory`, `failed` | Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns. |
+| `append(name: string, data: bytes)` | `u64` | `any` | `denied`, `outOfMemory`, `failed` | Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns. A failure leaves the file as it was, so the bytes of the next call never follow a part of the refused ones. |
 | `sync(name: string)` | Nothing | `any` | `denied`, `failed` | Makes the bytes that `append` added to a file durable. |
 | `truncate(name: string, size: u64)` | Nothing | `any` | `denied`, `failed` | Shortens a file to the size. |
 | `remove(name: string)` | Nothing | `any` | `denied`, `failed` | Removes a file, and does nothing for a file that does not exist. |

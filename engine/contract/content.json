@@ -340,7 +340,7 @@
         },
         {
           "name": "append",
-          "documentation": "Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns.",
+          "documentation": "Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns. A failure leaves the file as it was, so the bytes of the next call never follow a part of the refused ones.",
           "thread": "any",
           "errors": [
             "denied",

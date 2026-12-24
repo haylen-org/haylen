@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `043097562cf42d5fbea76b8ecea79af94024078b4d46241d097b9df351b5ad9e`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `de1fdd5ca215aaf378270f9e13d32a0489a0944567356ec068a95f8a9cd4a7f4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -186,7 +186,7 @@ typedef struct HaylenContentStoreFilesTable {
     HaylenResult (*readRange)(void* self, HaylenString name, uint64_t offset, varn_dataview* target, HaylenError* error);
     // Replaces a file with the bytes, durably once the call returns.
     HaylenResult (*write)(void* self, HaylenString name, HaylenBytes data, HaylenError* error);
-    // Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns.
+    // Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns. A failure leaves the file as it was, so the bytes of the next call never follow a part of the refused ones.
     HaylenResult (*append)(void* self, HaylenString name, HaylenBytes data, uint64_t* result, HaylenError* error);
     // Makes the bytes that `append` added to a file durable.
     HaylenResult (*sync)(void* self, HaylenString name, HaylenError* error);

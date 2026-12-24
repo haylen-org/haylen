@@ -26,7 +26,7 @@ class StoreFiles {
     // Replaces a file with the bytes, durably once the call returns.
     virtual void write(const std::string& name, std::span<const std::uint8_t> bytes) = 0;
 
-    // Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns.
+    // Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns. A failure leaves the file as it was.
     virtual std::uint64_t append(const std::string& name, std::span<const std::uint8_t> bytes) = 0;
     virtual void sync(const std::string& name) = 0;
     virtual void truncate(const std::string& name, std::uint64_t size) = 0;

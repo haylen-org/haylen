@@ -74,7 +74,15 @@ void FolderStoreFiles::write(const std::string& name, std::span<const std::uint8
 }
 
 std::uint64_t FolderStoreFiles::append(const std::string& name, std::span<const std::uint8_t> bytes) {
-    return open(name, true)->append(bytes);
+    const std::shared_ptr<StoreFile> file = open(name, true);
+    const std::uint64_t end = file->getSize();
+    try {
+        return file->append(bytes);
+    } catch (const Error&) {
+        // A device without room may take only the start of the bytes, which the bytes of the next append must not follow.
+        file->truncate(end);
+        throw;
+    }
 }
 
 void FolderStoreFiles::sync(const std::string& name) {
