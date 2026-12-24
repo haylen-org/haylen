@@ -786,7 +786,7 @@ events.on('originShifted', function(event)
 end, {owner = self})
 ```
 
-A device without compute programs, such as WebGL2 and OpenGL ES 3.0, writes no records. The app asks `graphics.capabilities().compute` before it makes the program and the buffer, and elsewhere draws a batch of float copies, whose matrices it writes on the CPU, so it takes fewer of them:
+A device without compute programs, such as WebGL2 and OpenGL ES 3.0, writes no records. The app asks `graphics.capabilities().compute` before it makes the program and the buffer, and elsewhere draws a batch of float copies, whose matrices it writes on the CPU, so it takes fewer of them. The ring of the example above picks between the two as it starts:
 
 ```lua
 local collections = require('haylen.collections')
@@ -904,7 +904,7 @@ The property `level` is the height of the still water in the world, around which
 
 #### Caustics
 
-On the bed of a sunny pool, the waves gather the light into a net of bright lines that never rests. The property `caustics` turns it on:
+On the bed of a sunny pool, the waves gather the light into a net of bright lines that never rests. The property `caustics` turns it on, here with the material and the waves of the [lake](#water):
 
 ```lua
 local pool = world:addWater({material = surface, waves = waves, level = 1.2, caustics = true, causticsArea = 4, causticsDepth = 1.5})
@@ -975,7 +975,7 @@ The first pusher of the water starts the wake, and one that is there from the fi
 | A lake on a phone | 30 | 256 | 1 MB |
 | A bowl or a fountain | 1.6 | 128 | 256 KB |
 
-The pixels show wakes as small as a few texels, and the vertices of the grid follow them where its cells span less than about an eightieth of the `wakeArea`, which `water_grid` tells. A `wakeSize` of 0 leaves the wakes out. Wakes run on every device that draws into textures of half floats and filters them, and elsewhere `water:support()` answers `fallback` for `wake` with the reason, and the water only sinks under its pushers.
+The pixels show wakes as small as a few texels, and the vertices of the grid follow them where its cells span less than about an eightieth of the `wakeArea`, which `water_grid` tells. A `wakeSize` of 0 leaves the wakes out. Wakes run on every device that draws into textures of half floats and filters them, and elsewhere `water:support()` answers `fallback` for `wake` with the reason, and the water only sinks under its pushers. The pond below takes the material and the waves of the [lake](#water), and a duck swims in it:
 
 ```lua
 local pond = world:addWater({material = surface, waves = waves, wakeArea = 12, wakeSize = 256, wakeCenter = {4, 0, -3}})
@@ -997,6 +997,8 @@ local banks = {0, 0, 0, 0, 2, 0, 2, 0, 0, 0, 0, 0}
 local river = world:addWater({material = surface, flow = {map = banks, columns = 2, center = {0, 0, 0}, size = {40, 8}}})
 physics:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {40, 4, 8}, flowMap = banks, flowMapColumns = 2})
 ```
+
+One hook keeps the water that shows and the water that floats bodies together, here the `sea` and the `field` of the [sea of a wind](#the-sea-of-a-wind) with a hero who wades in it:
 
 ```lua
 function Scene:update(dt)

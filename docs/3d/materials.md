@@ -712,7 +712,7 @@ A cut leaves a mesh hollow, like a shell. A cap closes the cut with a flat face 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
--- The block shows its paint outside and a hatched face where the plane cuts it.
+-- The block shows its paint outside and a hatched face where the plane of the clip group `opened` cuts it.
 local section = graphics3d.newMaterial({baseColorTexture = hatching, roughness = 0.9})
 local paint = graphics3d.newMaterial({baseColor = '#2F6FB0', clipCap = section})
 world:add({mesh = block, materials = {paint}, clipGroup = opened})
@@ -736,7 +736,7 @@ On nodes, the property `cap` of the `clipGroup3d` component is the path of a [`.
 model:addComponent('clipGroup3d', {planes = {m.vec4(-1, 0, 0, 0)}, cap = 'materials/section.material3d'})
 ```
 
-A group made in code takes the place of the body in its `frame`, so the pattern of its caps turns with the body:
+A group made in code takes the place of the body in its `frame`, so the pattern of its caps turns with the body, here the painted block of the first example and its group `opened`:
 
 ```lua
 local engine = world:add({mesh = block, materials = {paint}, clipGroup = opened})

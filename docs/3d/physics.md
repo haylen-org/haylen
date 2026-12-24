@@ -1182,7 +1182,7 @@ world:addJoint('distance', anchor, weight, {point = anchor.position, secondPoint
 
 ### Characters on slopes and stairs
 
-A body pushed along as a character slides back down every slope it stops on and stalls at the first stair taller than the round bottom of its capsule. A [`Character3D`](../lua-api/physics3d.md#character3d) stands still on slopes up to its `maxSlopeAngle`, walks up them at the speed it asks for, steps onto stairs up to its `stepHeight` and sticks to the floor as it walks down, as `P3D-011` shows next to a pushed body.
+A body pushed along as a character slides back down every slope it stops on and stalls at the first stair taller than the round bottom of its capsule. A [`Character3D`](../lua-api/physics3d.md#character3d) stands still on slopes up to its `maxSlopeAngle`, walks up them at the speed it asks for, steps onto stairs up to its `stepHeight` and sticks to the floor as it walks down, as `P3D-011` shows next to a pushed body. This one takes the shape `standing` of the example of [characters](#characters):
 
 ```lua
 local hero = world:addCharacter({shape = standing, stepHeight = 0.35, maxSlopeAngle = math.rad(40)})
