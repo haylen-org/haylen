@@ -21,8 +21,8 @@ using Microsoft::WRL::ComPtr;
 // The shaders start compiling at once on the threads of the compiler, which nothing waits for, so a device that goes away before its first generation never waits for them.
 MipmapGenerator::MipmapGenerator(ID3D12Device& owner, direct3d::ShaderCompiler& shaders) : device(owner), compiler(shaders) {
     makeRootSignature();
-    compiler.prepare({.vertex = makeStage(kVertexSource, kVertexProfile), .fragment = makeStage(kLayerSource, kFragmentProfile), .label = kLabel});
-    compiler.prepare({.vertex = makeStage(kVertexSource, kVertexProfile), .fragment = makeStage(kVolumeSource, kFragmentProfile), .label = kLabel});
+    static_cast<void>(compiler.prepare({.vertex = makeStage(kVertexSource, kVertexProfile), .fragment = makeStage(kLayerSource, kFragmentProfile), .label = kLabel}));
+    static_cast<void>(compiler.prepare({.vertex = makeStage(kVertexSource, kVertexProfile), .fragment = makeStage(kVolumeSource, kFragmentProfile), .label = kLabel}));
 }
 
 gpu::Device::StageCode MipmapGenerator::makeStage(std::string_view source, std::string_view profile) noexcept {

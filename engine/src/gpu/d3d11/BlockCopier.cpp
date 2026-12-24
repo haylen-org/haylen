@@ -11,7 +11,7 @@ using direct3d::HResult;
 using Microsoft::WRL::ComPtr;
 
 BlockCopier::BlockCopier(ID3D11Device& owner, direct3d::ShaderCompiler& shaders) : device(owner), compiler(shaders) {
-    compiler.prepare({.compute = makeStage(), .label = kLabel});
+    static_cast<void>(compiler.prepare({.compute = makeStage(), .label = kLabel}));
 
     D3D11_BUFFER_DESC made{};
     made.ByteWidth = 4 * sizeof(UINT);
