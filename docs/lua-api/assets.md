@@ -241,7 +241,7 @@ end
 
 #### assets.decode(name, bytes, type, options)
 
-Makes an asset from bytes that the app holds and returns it, such as a file that the app downloaded, a file that the person picked or a file of the [storage](storage.md). The bytes are a string, a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) or a float buffer. Every asset type takes bytes as it takes a file, the types of plugins and of scripts too, with the same `type` and `options` as [`assets.load`](#assetsloadpath-type-options): an image, a font, a shader, a Tiled map or world, a color table, a sound, a video and any other.
+Makes an asset from bytes that the app holds and returns it, such as a file that the app downloaded, a file that the person picked or a file of an [app group](storage.md#storagesharedgroup). A file of the storage of the app needs no bytes, since it loads by its [address](storage.md#addresses). The bytes are a string, a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) or a float buffer. Every asset type takes bytes as it takes a file, the types of plugins and of scripts too, with the same `type` and `options` as [`assets.load`](#assetsloadpath-type-options): an image, a font, a shader, a Tiled map or world, a color table, a sound, a video and any other.
 
 The `name` stands for the path of a file. The extension of the name picks the type when `type` is `nil`, the messages name it, and the files that the asset names, such as the tilesets of a map or the pages of a bitmap font, load from the folder of the name in the package. An asset from bytes stays out of the cache and its events, so every call makes a new asset, and it is released once nothing holds it. A video from bytes plays from the bytes it holds, so a file of the package with the same path never reaches it. A failure raises the sentence of [`assets.load`](#assetsloadpath-type-options), which names the asset by its name.
 
@@ -249,9 +249,11 @@ The `name` stands for the path of a file. The extension of the name picks the ty
 local assets = require('haylen.assets')
 local storage = require('haylen.storage')
 
-local avatar = assets.decode('downloads/avatar.png', storage.readText('downloads/avatar.png'))
-local level = assets.decode('levels/custom.tmj', storage.readText('levels/custom.tmj'))
-local title = assets.decode('downloads/title', storage.readText('fonts/title.otf'), 'font', {bakeSize = 48})
+-- The files that another app of the developer shares through the app group.
+local shared = storage.shared('group.com.example.notes')
+local avatar = assets.decode('shared/avatar.png', shared:readText('avatar.png'))
+local level = assets.decode('levels/custom.tmj', shared:readText('levels/custom.tmj'))
+local title = assets.decode('shared/title', shared:readText('fonts/title.otf'), 'font', {bakeSize = 48})
 print(avatar.width, level.width, title:lineHeight(48))
 ```
 
