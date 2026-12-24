@@ -197,7 +197,7 @@ A C++ app sends its requests through `haylen::net::Http`, which runs on the even
 - The function `send(request, done, options)` answers with the whole response, whose body the client holds in memory up to `maxResponseBytes`.
 - The function `stream(request, callbacks, options)` calls `onHead` first, then `onChunk` with each piece of the body as it arrives and `onProgress` after each piece, and `onComplete` once at the end, so a large body never sits in memory whole.
 
-Every callback runs on the frame thread. Both functions answer with a [`core::Result`](../core/architecture.md#results-and-failures). A status such as `404` is a response, and a request that fails answers with an `Http::Failure`, whose code tells why: `invalid`, `unavailable`, `offline`, `interrupted`, `tls`, `timeout`, `cancelled`, `tooLarge`, `redirect` or `callback`. The `owner` of the options ends the request at its next news, and no callback runs for an owner that ended. A completion that throws becomes an error of the engine. The `Transfer` that both functions return cancels the request from any thread.
+Every callback runs on the frame thread. Both functions answer with a [`core::Result`](../core/architecture.md#results-and-failures). A status such as `404` is a response, and a request that fails answers with an `Http::Failure`, whose code tells why: `invalid`, `unavailable`, `offline`, `interrupted`, `tls`, `timeout`, `cancelled`, `tooLarge`, `redirect` or `callback`. The `owner` of the options ends the request before it leaves or at its next news, and no callback runs for an owner that ended. A completion that throws becomes an error of the engine. The `Transfer` that both functions return cancels the request from any thread.
 
 ```cpp
 #include "haylen/core/Engine.hpp"

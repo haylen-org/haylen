@@ -157,7 +157,11 @@ void Http::prepare(const std::shared_ptr<Transfer::State>& state) {
         interceptorCount = interceptors.size();
         const std::vector<Added> current = interceptors;
         for (const Added& added : current) {
-            if (isOwnerEnded(*state) || added.owner.isEnded()) {
+            if (isCancelled(*state)) {
+                break;
+            }
+
+            if (added.owner.isEnded()) {
                 continue;
             }
 
@@ -214,7 +218,7 @@ void Http::answer(const std::shared_ptr<Transfer::State>& state, Response respon
     complete(state, std::nullopt);
 }
 
-// A request that its caller cancelled before it left completes as cancelled without reaching the network.
+// A request that its caller cancelled or whose owner ended before it left completes as cancelled without reaching the network.
 void Http::start(const std::shared_ptr<Transfer::State>& state) {
     state->url = state->request.url;
     client::Request http;
@@ -279,8 +283,9 @@ void Http::start(const std::shared_ptr<Transfer::State>& state) {
     };
     // clang-format on
 
+    const bool ownerEnded = isOwnerEnded(*state);
     std::unique_lock lock(state->mutex);
-    if (state->cancelRequested) {
+    if (ownerEnded || state->cancelRequested) {
         lock.unlock();
         complete(state, Failure{Failure::Code::Cancelled, "The request to \"" + state->url + "\" was cancelled."});
         return;
@@ -311,6 +316,16 @@ bool Http::isOwnerEnded(Transfer::State& state) {
     const std::scoped_lock lock(state.mutex);
     state.handle.cancel();
     return true;
+}
+
+// Whether nobody waits for the request any longer, so it needs no interceptor and no server.
+bool Http::isCancelled(Transfer::State& state) {
+    if (isOwnerEnded(state)) {
+        return true;
+    }
+
+    const std::scoped_lock lock(state.mutex);
+    return state.cancelRequested;
 }
 
 // The completion of the app runs as a job of the frame thread, so a completion that throws becomes an error of the engine instead of a line of the log.
@@ -371,7 +386,7 @@ Http::Failure Http::describeFailure(const Transfer::State& state, int code, cons
     case client::ErrorCode::Cancelled:
         return {Failure::Code::Cancelled, "The request to \"" + url + "\" was cancelled."};
     case client::ErrorCode::TooLarge:
-        return {Failure::Code::TooLarge, "The response of \"" + url + "\" is larger than the most bytes that the request takes, so raise that limit or stream the body."};
+        return {Failure::Code::TooLarge, "The response of \"" + url + "\" is larger than the most bytes that the request takes, so raise that limit."};
     case client::ErrorCode::Redirect:
         return {Failure::Code::Redirect, "The request to \"" + url + "\" was redirected, which it refuses: " + message};
     case client::ErrorCode::Callback:

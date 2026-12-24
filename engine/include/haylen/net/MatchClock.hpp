@@ -49,7 +49,7 @@ class MatchClock final {
     // Moves the clock by the seconds of a frame and answers the steps that the simulation runs now, which a clock that just moved to the step of the authority answers as 0. Throws `std::invalid_argument` for a time that is negative or not finite.
     std::uint32_t advance(double seconds);
 
-    // Adds the answer of the authority to a ping, which the player sent at `sentTime` of its own clock, and in which the authority answered its precise step. The first sample moves the clock to the step of the authority. Throws `std::invalid_argument` for a ping sent before 0 or after the time of the clock, and for a step that is negative or not finite.
+    // Adds the answer of the authority to a ping, which the player sent at `sentTime` of its own clock, and in which the authority answered its precise step. The first sample moves the clock to the step of the authority. Throws `std::invalid_argument` for a ping sent before 0 or after the time of the clock, and for a step that is negative, not finite or above `kMaxStep`.
     void addSample(double sentTime, double authorityStep);
 
     // Adds how early a command of the player reached the authority, as the authority tells it: the steps that it still had to run before the step of the command, 0 for a command that came just in time and below 0 for one whose step ran without it. A late command raises the delay of the input at once, and further late ones count again only once a command with the raised delay can have arrived. The clock ignores it before the first sample.

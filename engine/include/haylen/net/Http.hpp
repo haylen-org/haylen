@@ -41,7 +41,7 @@ class Http final {
         Error,
     };
 
-    // One deadline covers the whole request, from the connection to the last byte of the body, and the client refuses a body larger than the maximum size.
+    // One deadline covers the whole request, from the connection to the last byte of the body, and the client refuses a body larger than the maximum size, also one that it hands over in pieces.
     struct Request {
         std::string method = "GET";
         std::string url;
@@ -113,7 +113,7 @@ class Http final {
         std::function<void(core::Result<void, Failure>)> onComplete{};
     };
 
-    // The owner of a request, whose end cancels the request at its next news and drops every callback that would reach it.
+    // The owner of a request, whose end cancels the request before it leaves or at its next news and drops every callback that would reach it.
     struct Options {
         core::Lifetime owner{};
     };
@@ -188,6 +188,7 @@ class Http final {
     void complete(const std::shared_ptr<Transfer::State>& state, std::optional<Failure> failure);
     void notifyInterceptors(const std::shared_ptr<Transfer::State>& state, const std::optional<Failure>& failure);
     [[nodiscard]] static bool isOwnerEnded(Transfer::State& state);
+    [[nodiscard]] static bool isCancelled(Transfer::State& state);
 
     std::unique_ptr<varn::http::client::HttpClient> client;
     std::string failureHint;

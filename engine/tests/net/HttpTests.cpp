@@ -311,4 +311,27 @@ TEST_F(HttpTest, FailsARequestWhoseInterceptorThrowsWithTheCodeOfACallback) {
     EXPECT_TRUE(server.getExchanges().empty());
 }
 
+// A request leaves only once its interceptors prepared it, and one that nobody waits for by then never leaves nor takes the answer of a cache.
+TEST_F(HttpTest, StopsARequestThatEndsBeforeItsInterceptorsPreparedIt) {
+    const auto cache = std::make_shared<Interceptor>(url());
+    cache->cached = "From the cache.";
+    core::LifetimeSource owner;
+    client.addInterceptor(cache, owner.getLifetime());
+
+    Outcome cancelled;
+    stream({.url = url()}, cancelled).cancel();
+    core::LifetimeSource scene;
+    Outcome ownerless;
+    const Http::Transfer transfer = stream({.url = url()}, ownerless, {.owner = scene.getLifetime()});
+    scene.end();
+
+    ASSERT_TRUE(pumpUntil([&cancelled, &transfer] { return cancelled.done && !transfer.isActive(); }));
+    ASSERT_TRUE(cancelled.failure);
+    EXPECT_EQ(cancelled.failure->code, Http::Failure::Code::Cancelled);
+    EXPECT_TRUE(cancelled.body.empty());
+    EXPECT_FALSE(ownerless.done);
+    EXPECT_TRUE(cache->numbers.empty());
+    EXPECT_TRUE(server.getExchanges().empty());
+}
+
 } // namespace haylen::net
