@@ -2440,6 +2440,52 @@
               "documentation": "The owner whose end unmounts the GUI at the start of the next update, or 0 for a GUI that stays until it unmounts."
             }
           ]
+        },
+        {
+          "name": "Event",
+          "documentation": "An event that a node of a GUI reported, valid while the listener runs.",
+          "fields": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI of the node."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node, or that of the collection for a node inside a cell."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the event, such as `click` or `change`."
+            },
+            {
+              "name": "value",
+              "type": "variant",
+              "documentation": "A map of the fields of the event by their names, such as the `checked` of a checkbox, which is empty for an event without any. An enum is the name of its value."
+            },
+            {
+              "name": "part",
+              "type": "string",
+              "documentation": "The id of the node in the template of its cell, or an empty text for a node outside the cells of a collection."
+            },
+            {
+              "name": "item",
+              "type": "string",
+              "documentation": "The id of the item that the cell shows, or an empty text."
+            },
+            {
+              "name": "index",
+              "type": "i32",
+              "documentation": "The place of that item in the collection, or -1 for a node outside the cells and for a cell without an item."
+            },
+            {
+              "name": "cellType",
+              "type": "string",
+              "documentation": "The type of the cell, or an empty text."
+            }
+          ]
         }
       ],
       "functions": [
@@ -2509,6 +2555,201 @@
               "name": "properties",
               "type": "variant",
               "documentation": "A map of the properties by their names."
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "documentation": "Returns the current value of a property of a node, with what the person changed, such as the text of a field.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node."
+            },
+            {
+              "name": "property",
+              "type": "string",
+              "documentation": "The name of the property, or an empty text for a map of all of them."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The value, which is null for a property that the node leaves unset and stays valid until the next call."
+          }
+        },
+        {
+          "name": "replaceChildren",
+          "documentation": "Replaces the children of a node with those of a list, which adds the nodes that the list holds more and removes the ones that it leaves out. A new node with the id of one that it replaces keeps its focus, the text being edited and the place of its scroll, and the listeners of that id hear it. Every node is checked before anything changes. Fails with `failed` while the GUI draws or its collections bind cells.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node."
+            },
+            {
+              "name": "children",
+              "type": "variant",
+              "documentation": "The list of nodes, each a map as `mount` takes it. An empty list removes every child."
+            }
+          ]
+        },
+        {
+          "name": "command",
+          "documentation": "Sends a node a command, such as `focus`, which moves the focus of the keyboard, the gamepads and the remotes to it, `open` of a `contextMenu` or `scrollTo` of a `scroll`. Fails with `invalid` for a command that the kind of the node does not answer.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the command."
+            },
+            {
+              "name": "arguments",
+              "type": "variant",
+              "documentation": "A map of the arguments of the command, or null for none."
+            }
+          ]
+        },
+        {
+          "name": "show",
+          "documentation": "Shows a GUI that `hide` hid, whose focus comes back unless it moved elsewhere. The property `visible` shows and hides one node.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            }
+          ]
+        },
+        {
+          "name": "hide",
+          "documentation": "Hides a GUI, which keeps its nodes and hears no input.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            }
+          ]
+        },
+        {
+          "name": "isVisible",
+          "documentation": "Returns whether a GUI shows.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the GUI shows."
+          }
+        },
+        {
+          "name": "listen",
+          "documentation": "Listens to the events of a GUI. They arrive at the next update of the UI after the GUI drew, so the listener may change or unmount any GUI and remove itself. The listener ends with its owner, with `removeListener` and once the GUI unmounted.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The GUI."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node, or an empty text for every node of the GUI."
+            },
+            {
+              "name": "event",
+              "type": "string",
+              "documentation": "The name of the event, or an empty text for every event that the node reports by itself. An event that a node reports only while somebody listens, such as `hover` or `key`, needs the id of the node and its name."
+            },
+            {
+              "name": "listener",
+              "type": "callback<Event>",
+              "documentation": "Hears each event on the frame thread."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as the GUI."
+            }
+          ],
+          "returns": {
+            "type": "handle<Listener>",
+            "documentation": "The handle of the listener, which `removeListener` takes."
+          }
+        },
+        {
+          "name": "removeListener",
+          "documentation": "Removes a listener.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "listener",
+              "type": "handle<Listener>",
+              "documentation": "The handle of the listener."
             }
           ]
         },

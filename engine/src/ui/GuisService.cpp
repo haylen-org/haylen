@@ -1,17 +1,39 @@
 #include "ui/GuisService.hpp"
 
+#include <algorithm>
+#include <cstdint>
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/KindDescriptor.hpp"
+#include "haylen/ui/NodeEvent.hpp"
+#include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Ui.hpp"
 
 namespace haylen::ui {
+
+GuisService::GuisService(Ui& owner) : ui(owner), listeners([this](const std::shared_ptr<Listener>& listener) { leave(*listener); }) {}
+
+void GuisService::start(core::LifetimesService& owners) {
+    lifetimes = &owners;
+    unmounted = core::ScopedConnection(ui.guiUnmounted.connect([this](const Gui& gui) { forget(gui); }));
+}
+
+void GuisService::clear() {
+    unmounted.disconnect();
+    listeners.clear();
+    made.clear();
+}
 
 // A tree that the UI refuses, such as a kind it does not know or a GUI of the region placement, fails as invalid with the sentence of the UI.
 HaylenHandle GuisService::mount(const core::Variant& tree, const GuisClient::Mount& options) {
@@ -46,10 +68,7 @@ void GuisService::unmount(HaylenHandle gui) {
 
 void GuisService::set(HaylenHandle gui, std::string_view node, const core::Variant& properties) {
     const std::shared_ptr<Gui> found = find(gui);
-    if (found->find(node) == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The GUI has no node with the id \"{}\".", node));
-    }
-
+    requireNode(*found, node);
     const core::Json changes = toJson(properties, "properties of a node");
     try {
         found->set(node, changes);
@@ -58,14 +77,185 @@ void GuisService::set(HaylenHandle gui, std::string_view node, const core::Varia
     }
 }
 
-math::Rect2D GuisService::getBounds(HaylenHandle gui, std::string_view node) {
+const core::Variant& GuisService::get(HaylenHandle gui, std::string_view node, std::string_view property) {
     const std::shared_ptr<Gui> found = find(gui);
-    const Component* component = found->find(node);
-    if (component == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The GUI has no node with the id \"{}\".", node));
+    requireNode(*found, node);
+    const KindDescriptor& kind = found->find(node)->getKindDescriptor();
+    if (!property.empty() && kind.findProperty(property) == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The property \"{}\" of {} does not exist.", property, PropertyReader::describeKind(kind.getName())));
     }
 
-    return component->getBounds();
+    const core::Json properties = *found->getProperties(node);
+    if (property.empty()) {
+        answer = core::VariantJson::fromJson(properties);
+        return answer;
+    }
+
+    const auto value = properties.find(property);
+    answer = value != properties.end() ? core::VariantJson::fromJson(*value) : core::Variant();
+    return answer;
+}
+
+// The new nodes report what the listeners of their ids hear, as the nodes that they replace did.
+void GuisService::replaceChildren(HaylenHandle gui, std::string_view node, const core::Variant& children) {
+    const std::shared_ptr<Gui> found = find(gui);
+    requireNode(*found, node);
+    const core::Json trees = toJson(children, "children of a node");
+    try {
+        found->replaceChildren(node, trees);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+
+    for (const std::shared_ptr<Listener>& listener : listening) {
+        if (listener->notice && listener->handle == gui && found->find(listener->node) != nullptr) {
+            found->listen(listener->node, *listener->notice, true);
+        }
+    }
+}
+
+void GuisService::command(HaylenHandle gui, std::string_view node, std::string_view name, const core::Variant& arguments) {
+    const std::shared_ptr<Gui> found = find(gui);
+    requireNode(*found, node);
+    const core::Json values = arguments.isNil() ? core::Json::object() : toJson(arguments, "arguments of a command");
+    try {
+        found->command(ui.getContext(*found), node, name, values);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+void GuisService::show(HaylenHandle gui) {
+    find(gui)->setVisible(true);
+}
+
+void GuisService::hide(HaylenHandle gui) {
+    find(gui)->setVisible(false);
+}
+
+bool GuisService::isVisible(HaylenHandle gui) {
+    return find(gui)->isVisible();
+}
+
+HaylenHandle GuisService::listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) {
+    const auto entry = std::make_shared<Listener>();
+    entry->callback = core::ContractCallback(listener);
+    entry->handle = gui;
+    entry->node = node;
+    entry->event = event;
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const std::shared_ptr<Gui> found = find(gui);
+    entry->gui = found;
+    if (!node.empty()) {
+        requireNode(*found, node);
+    }
+
+    entry->notice = core::EnumNames<Component::Notice>::fromName(event);
+    if (entry->notice && node.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A node reports the event \"{}\" only while somebody listens to it, so the listener needs the id of the node.", event));
+    }
+
+    // clang-format off
+    entry->connection = ui.events.connect([heard = std::weak_ptr<Listener>(entry)](const Gui& source, const NodeEvent& reported) {
+        // The listener may remove itself or unmount its GUI while it runs.
+        if (const std::shared_ptr<Listener> hearing = heard.lock()) {
+            hear(*hearing, source, reported);
+        }
+    });
+    // clang-format on
+
+    if (entry->notice) {
+        found->listen(node, *entry->notice, true);
+    }
+
+    listening.push_back(entry);
+    entry->id = listeners.add(entry, lifetime);
+    return entry->id;
+}
+
+void GuisService::removeListener(HaylenHandle listener) {
+    listeners.remove(listener, std::format("The listener {} to the events of a GUI", listener));
+}
+
+void GuisService::hear(const Listener& listener, const Gui& gui, const NodeEvent& event) {
+    const bool wanted = (listener.node.empty() || listener.node == event.getId()) && (listener.event.empty() || listener.event == event.getName());
+    if (!wanted || listener.gui.lock().get() != &gui) {
+        return;
+    }
+
+    GuisClient::Event heard{.gui = listener.handle, .node = event.getId(), .name = event.getName(), .value = readFields(event), .index = -1};
+    if (const NodeEvent::Cell* cell = event.getCell()) {
+        heard.part = cell->part;
+        heard.item = cell->item;
+        heard.index = cell->index ? static_cast<std::int32_t>(*cell->index) : -1;
+        heard.cellType = cell->type;
+    }
+
+    listener.callback.invoke(GuisClient::Event::toC(heard).header);
+}
+
+core::Variant GuisService::readFields(const NodeEvent& event) {
+    std::vector<std::pair<std::string, core::Variant>> fields;
+    for (const core::TypeDescriptor* level = &event.getType(); level != nullptr; level = level->getBase()) {
+        for (const core::TypeDescriptor::Property& property : level->getProperties()) {
+            core::Variant value = event.getType().read(event.getValue(), property);
+            if (value.isNil() || !value.canCross()) {
+                continue;
+            }
+
+            if (property.isEnum()) {
+                value = core::Variant::fromString(std::string(property.getEnumName(value.getInteger())));
+            }
+
+            fields.emplace_back(property.getName(), std::move(value));
+        }
+    }
+
+    return core::Variant::fromMap(std::move(fields));
+}
+
+void GuisService::requireNode(const Gui& gui, std::string_view node) {
+    if (gui.find(node) == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The GUI has no node with the id \"{}\".", node));
+    }
+}
+
+void GuisService::leave(const Listener& listener) {
+    std::erase_if(listening, [&listener](const std::shared_ptr<Listener>& entry) { return entry.get() == &listener; });
+    core::Connection connection = listener.connection;
+    connection.disconnect();
+
+    const std::shared_ptr<Gui> gui = listener.gui.lock();
+    if (!listener.notice || gui == nullptr || gui->isEnded() || gui->find(listener.node) == nullptr) {
+        return;
+    }
+
+    const bool heard = std::ranges::any_of(listening, [&listener](const std::shared_ptr<Listener>& entry) { return entry->handle == listener.handle && entry->node == listener.node && entry->notice == listener.notice; });
+    if (!heard) {
+        gui->listen(listener.node, *listener.notice, false);
+    }
+}
+
+void GuisService::forget(const Gui& gui) {
+    std::vector<HaylenHandle> ended;
+    for (const std::shared_ptr<Listener>& listener : listening) {
+        if (listener->gui.lock().get() == &gui) {
+            ended.push_back(listener->id);
+        }
+    }
+
+    // The release of one listener may remove another.
+    for (const HaylenHandle listener : ended) {
+        if (listeners.find(listener) != nullptr) {
+            removeListener(listener);
+        }
+    }
+}
+
+math::Rect2D GuisService::getBounds(HaylenHandle gui, std::string_view node) {
+    const std::shared_ptr<Gui> found = find(gui);
+    requireNode(*found, node);
+    return ui.getContext(*found).toDesign(found->find(node)->getBounds());
 }
 
 std::uint32_t GuisService::getCount() noexcept {

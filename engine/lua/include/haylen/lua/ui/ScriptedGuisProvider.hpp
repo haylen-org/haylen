@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8ceea002d2d5d8de4a00937b0f208407ce4c8cfacc647336c6bff26be7465dd5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `885c12b4d13455dd4c098cdfdb52acd09deb7ae43e351680b3e1267d571325ed`.
 #pragma once
 
 #include <exception>
@@ -60,6 +60,97 @@ class ScriptedGuisProvider final : public haylen::ui::GuisProvider, public hayle
         // clang-format on
     }
 
+    [[nodiscard]] const haylen::core::Variant& get(HaylenHandle gui, std::string_view node, std::string_view property) override {
+        // clang-format off
+        runMethod("get", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            haylen::lua::Stack::push(L, node);
+            haylen::lua::Stack::push(L, property);
+            callMethod(L, 3, 1);
+            getResult = haylen::lua::VariantConverter::read(L, -1);
+        });
+        // clang-format on
+        return getResult;
+    }
+
+    void replaceChildren(HaylenHandle gui, std::string_view node, const haylen::core::Variant& children) override {
+        // clang-format off
+        runMethod("replaceChildren", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            haylen::lua::Stack::push(L, node);
+            haylen::lua::VariantConverter::push(L, children);
+            callMethod(L, 3, 0);
+        });
+        // clang-format on
+    }
+
+    void command(HaylenHandle gui, std::string_view node, std::string_view name, const haylen::core::Variant& arguments) override {
+        // clang-format off
+        runMethod("command", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            haylen::lua::Stack::push(L, node);
+            haylen::lua::Stack::push(L, name);
+            haylen::lua::VariantConverter::push(L, arguments);
+            callMethod(L, 4, 0);
+        });
+        // clang-format on
+    }
+
+    void show(HaylenHandle gui) override {
+        // clang-format off
+        runMethod("show", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void hide(HaylenHandle gui) override {
+        // clang-format off
+        runMethod("hide", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] bool isVisible(HaylenHandle gui) override {
+        bool result{};
+        // clang-format off
+        runMethod("isVisible", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override {
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("listen", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, gui);
+            haylen::lua::Stack::push(L, node);
+            haylen::lua::Stack::push(L, event);
+            haylen::lua::ContractValues::pushCallback(L, listener, &callUiGuisEvent);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 5, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void removeListener(HaylenHandle listener) override {
+        // clang-format off
+        runMethod("removeListener", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, listener);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] haylen::math::Rect2D getBounds(HaylenHandle gui, std::string_view node) override {
         haylen::math::Rect2D result{};
         // clang-format off
@@ -89,6 +180,13 @@ class ScriptedGuisProvider final : public haylen::ui::GuisProvider, public hayle
     }
 
   private:
+    static void callUiGuisEvent(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::ui::GuisClient::Event value = readUiGuisEvent(L, index, storage);
+        const HaylenUiGuisEvent converted = haylen::ui::GuisClient::Event::toC(value);
+        callback.invoke(converted.header);
+    }
+
     static void pushUiGuisMount(lua_State* L, const haylen::ui::GuisClient::Mount& value) {
         lua_createtable(L, 0, 3);
         haylen::lua::Stack::push(L, value.placement);
@@ -98,6 +196,23 @@ class ScriptedGuisProvider final : public haylen::ui::GuisProvider, public hayle
         haylen::lua::ContractValues::pushOwner(L, value.owner);
         lua_setfield(L, -2, "owner");
     }
+
+    [[nodiscard]] static haylen::ui::GuisClient::Event readUiGuisEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::ui::GuisClient::Event result;
+        haylen::lua::ContractValues::readField(L, table, "gui", [&] { result.gui = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "node", [&] { result.node = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "value", [&] { result.value = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "part", [&] { result.part = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "item", [&] { result.item = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "index", [&] { result.index = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "cellType", [&] { result.cellType = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    haylen::core::Variant getResult;
 };
 
 } // namespace haylen::lua::ui

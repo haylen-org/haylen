@@ -1844,13 +1844,26 @@ const haylen::core::Variant styleProperties = haylen::core::Variant::fromMap({{"
 const HaylenHandle dial = kinds.add("dial", {.type = dialType, .parts = parts, .styleProperties = styleProperties, .focusable = true, .control = dialControl.getClient()}, dialKind.getClient(), owner);
 ```
 
+The functions of `haylen.ui.Guis` take the words of the [`Gui`](../lua-api/ui.md#gui) of Lua. The functions `set`, `get`, `replaceChildren` and `command` change and read a node by its id, `show` and `hide` act on the whole GUI, and the command `focus` moves the focus. The function `listen` hears the events of one node or of every node of a GUI, each as one struct with the node, the name of the event and a map of its fields. The events arrive at the next update, after the GUI drew, so a listener changes the GUI, unmounts it or removes itself while it runs. A listener ends with its owner and with its GUI. It hears the nodes that `replaceChildren` puts in the place of others under the same id.
+
 ```cpp
-#include "haylen/core/Names.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/ui/GuisClient.hpp"
 
-haylen::ui::GuisClient guis(engine.findObject(haylen::core::Names::intern(haylen::ui::GuisClient::kName)));
-const HaylenHandle hud = guis.mount(tree, {.placement = haylen::ui::Placement::Screen, .layer = 1, .owner = owner});
-guis.set(hud, "score", scoreProperties);
+using haylen::core::Variant;
+using haylen::ui::GuisClient;
+
+void SignInPanel::open(const Variant& tree, HaylenOwner owner) {
+    guis = engine.getClient<GuisClient>();
+    panel = guis.mount(tree, {.placement = haylen::ui::Placement::Screen, .layer = 1, .owner = owner});
+    static_cast<void>(guis.listen(panel, "signIn", "click", haylen::core::ContractCallback::make<GuisClient::Event>([this](const GuisClient::Event&) { signIn(); }), owner));
+}
+
+void SignInPanel::signIn() {
+    const Variant name = guis.get(panel, "name", "text");
+    guis.set(panel, "status", Variant::fromMap({{"text", Variant::fromString("Welcome, " + std::string(name.getString()))}}));
+}
 ```
 
 - GUIs: `createGui` builds a `haylen::ui::Gui` from JSON, and `mount` shows it and publishes `guiMounted` on the event bus of the engine. The method `unmount` publishes `guiUnmounted`. The plugin publishes every event of a GUI through its `events` signal as a `haylen::ui::NodeEvent`. When the UI stops, it ends every GUI, mounted or not and whoever still holds it, so each one loses its nodes, and every later call on it but `isEnded` throws `The UI has ended, so this GUI holds no nodes anymore.`.

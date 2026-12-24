@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 359 of the contract.
+The engine follows version 360 of the contract.
 
 ## The context ai
 
@@ -17279,6 +17279,14 @@ In Lua: the module `haylen.ui` reaches it.
 | `mount(tree: variant, options: struct<Mount>)` | `handle<Gui>` | `frame` | `invalid`, `stale`, `unsupported` | Builds a GUI from a tree of nodes and mounts it. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it. |
 | `unmount(gui: handle<Gui>)` | Nothing | `frame` | `stale`, `failed` | Unmounts a GUI, whose handle then goes stale. A GUI whose collections bind cells refuses to unmount. |
 | `set(gui: handle<Gui>, node: string, properties: variant)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Sets properties of a node of a GUI by the id of the node, which the GUI applies before it next lays out. |
+| `get(gui: handle<Gui>, node: string, property: string)` | `variant` | `frame` | `notFound`, `stale` | Returns the current value of a property of a node, with what the person changed, such as the text of a field. |
+| `replaceChildren(gui: handle<Gui>, node: string, children: variant)` | Nothing | `frame` | `invalid`, `notFound`, `stale`, `failed` | Replaces the children of a node with those of a list, which adds the nodes that the list holds more and removes the ones that it leaves out. A new node with the id of one that it replaces keeps its focus, the text being edited and the place of its scroll, and the listeners of that id hear it. Every node is checked before anything changes. Fails with `failed` while the GUI draws or its collections bind cells. |
+| `command(gui: handle<Gui>, node: string, name: string, arguments: variant)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Sends a node a command, such as `focus`, which moves the focus of the keyboard, the gamepads and the remotes to it, `open` of a `contextMenu` or `scrollTo` of a `scroll`. Fails with `invalid` for a command that the kind of the node does not answer. |
+| `show(gui: handle<Gui>)` | Nothing | `frame` | `stale` | Shows a GUI that `hide` hid, whose focus comes back unless it moved elsewhere. The property `visible` shows and hides one node. |
+| `hide(gui: handle<Gui>)` | Nothing | `frame` | `stale` | Hides a GUI, which keeps its nodes and hears no input. |
+| `isVisible(gui: handle<Gui>)` | `bool` | `frame` | `stale` | Returns whether a GUI shows. |
+| `listen(gui: handle<Gui>, node: string, event: string, listener: callback<Event>, owner: owner)` | `handle<Listener>` | `frame` | `invalid`, `notFound`, `stale` | Listens to the events of a GUI. They arrive at the next update of the UI after the GUI drew, so the listener may change or unmount any GUI and remove itself. The listener ends with its owner, with `removeListener` and once the GUI unmounted. |
+| `removeListener(listener: handle<Listener>)` | Nothing | `frame` | `stale` | Removes a listener. |
 | `getBounds(gui: handle<Gui>, node: string)` | `rect` | `frame` | `notFound`, `stale` | Returns the box of a node in design units, as the last layout placed it. |
 | `getCount()` | `u32` | `frame` | None | Counts the mounted GUIs, those that the app mounts in any language and those of the screens of the navigation. |
 
@@ -17291,6 +17299,21 @@ How a GUI mounts.
 | `placement` | `enum<Placement>` | Where the GUI lays out its root, which is `safe` or `screen`. |
 | `layer` | `i32` | The layer of the GUI. GUIs draw in layer order, and GUIs on the same layer in the order they mounted. |
 | `owner` | `owner` | The owner whose end unmounts the GUI at the start of the next update, or 0 for a GUI that stays until it unmounts. |
+
+#### The struct `Guis.Event` of ui
+
+An event that a node of a GUI reported, valid while the listener runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `gui` | `handle<Gui>` | The GUI of the node. |
+| `node` | `string` | The id of the node, or that of the collection for a node inside a cell. |
+| `name` | `string` | The name of the event, such as `click` or `change`. |
+| `value` | `variant` | A map of the fields of the event by their names, such as the `checked` of a checkbox, which is empty for an event without any. An enum is the name of its value. |
+| `part` | `string` | The id of the node in the template of its cell, or an empty text for a node outside the cells of a collection. |
+| `item` | `string` | The id of the item that the cell shows, or an empty text. |
+| `index` | `i32` | The place of that item in the collection, or -1 for a node outside the cells and for a cell without an item. |
+| `cellType` | `string` | The type of the cell, or an empty text. |
 
 ### `haylen.ui.Themes`
 

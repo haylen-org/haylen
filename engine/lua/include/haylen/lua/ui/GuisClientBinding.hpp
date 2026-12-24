@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8a63a1c787f78113ba26dd07d95ebbe165991cc1ea23d4f8b64fe6481fc301e2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d21bce152db0cfddc1d185cacf951722eb90b64553466e8ea54c509fd8a724e9`.
 #pragma once
 
 #include <array>
@@ -22,10 +22,18 @@ class GuisClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 6> methods{{
+        static constexpr std::array<luaL_Reg, 14> methods{{
             {"mount", &mount},
             {"unmount", &unmount},
             {"set", &set},
+            {"get", &get},
+            {"replaceChildren", &replaceChildren},
+            {"command", &command},
+            {"show", &show},
+            {"hide", &hide},
+            {"isVisible", &isVisible},
+            {"listen", &listen},
+            {"removeListener", &removeListener},
             {"getBounds", &getBounds},
             {"getCount", &getCount},
             {nullptr, nullptr},
@@ -72,6 +80,112 @@ class GuisClientBinding final {
         // clang-format on
     }
 
+    static int get(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto node = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto property = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 4));
+            const auto result = client.get(gui, node, property);
+            haylen::lua::VariantConverter::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int replaceChildren(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto node = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto children = haylen::lua::VariantConverter::read(L, 4);
+            client.replaceChildren(gui, node, children);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int command(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto node = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 4));
+            const auto arguments = haylen::lua::VariantConverter::read(L, 5);
+            client.command(gui, node, name, arguments);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int show(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.show(gui);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int hide(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.hide(gui);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int isVisible(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.isVisible(gui);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int listen(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto node = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto event = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 4));
+            const auto listener = haylen::lua::ContractValues::readCallback(L, 5, &pushCUiGuisEvent);
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 6);
+            const auto result = client.listen(gui, node, event, listener, owner);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int removeListener(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto listener = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.removeListener(listener);
+            return 0;
+        });
+        // clang-format on
+    }
+
     static int getBounds(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -95,6 +209,30 @@ class GuisClientBinding final {
             return 1;
         });
         // clang-format on
+    }
+
+    static void pushCUiGuisEvent(lua_State* L, const void* value) {
+        pushUiGuisEvent(L, haylen::ui::GuisClient::Event::fromC(*static_cast<const HaylenUiGuisEvent*>(value)));
+    }
+
+    static void pushUiGuisEvent(lua_State* L, const haylen::ui::GuisClient::Event& value) {
+        lua_createtable(L, 0, 8);
+        haylen::lua::Stack::push(L, value.gui);
+        lua_setfield(L, -2, "gui");
+        haylen::lua::Stack::push(L, value.node);
+        lua_setfield(L, -2, "node");
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::VariantConverter::push(L, value.value);
+        lua_setfield(L, -2, "value");
+        haylen::lua::Stack::push(L, value.part);
+        lua_setfield(L, -2, "part");
+        haylen::lua::Stack::push(L, value.item);
+        lua_setfield(L, -2, "item");
+        haylen::lua::Stack::push(L, value.index);
+        lua_setfield(L, -2, "index");
+        haylen::lua::Stack::push(L, value.cellType);
+        lua_setfield(L, -2, "cellType");
     }
 
     [[nodiscard]] static haylen::ui::GuisClient::Mount readUiGuisMount(lua_State* L, int index) {

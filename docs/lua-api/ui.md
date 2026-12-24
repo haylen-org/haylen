@@ -6664,7 +6664,7 @@ showItems({'Axe', 'Rope', 'Lantern'})
 
 ### gui:get(id)
 
-Returns a copy of the properties of the node `id`, as the tree created them and every `set` changed them, without `kind`, `id`, `children` and handlers. It returns `nil` for an unknown id. Changes of the player, such as typed text, are not part of it.
+Returns a copy of the current properties of the node `id`, with what every `set` and the player changed, such as typed text or a checked box, without `kind`, `id`, `children` and handlers. It returns `nil` for an unknown id.
 
 ```lua
 local ui = require('haylen.ui')

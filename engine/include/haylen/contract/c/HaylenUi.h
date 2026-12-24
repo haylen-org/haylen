@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `45851c17b3df64b55842d8ec292fa4c8542e6a772e3f04f489dc68764e91e7a8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3d63e108a96432ab7128e83d24cee0dd7faa3cde22f59251f1106fb2ba2fb3f5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -376,6 +376,22 @@ typedef struct HaylenUiGuisMount {
 // The id of the type of `HaylenUiGuisMount`, the hash of `haylen.ui.Guis.Mount`.
 static const uint64_t HAYLEN_UI_GUIS_MOUNT_TYPE = 0x98498CD1C9103F5DULL;
 
+// An event that a node of a GUI reported, valid while the listener runs.
+typedef struct HaylenUiGuisEvent {
+    HaylenStruct header;
+    HaylenHandle gui;
+    HaylenString node;
+    HaylenString name;
+    HaylenVariant value;
+    HaylenString part;
+    HaylenString item;
+    int32_t index;
+    HaylenString cellType;
+} HaylenUiGuisEvent;
+
+// The id of the type of `HaylenUiGuisEvent`, the hash of `haylen.ui.Guis.Event`.
+static const uint64_t HAYLEN_UI_GUIS_EVENT_TYPE = 0xFA33BB860E0B5A98ULL;
+
 // How a change of theme reaches the screen.
 typedef struct HaylenUiThemesChange {
     HaylenStruct header;
@@ -720,6 +736,22 @@ typedef struct HaylenUiGuisTable {
     HaylenResult (*unmount)(void* self, HaylenHandle gui, HaylenError* error);
     // Sets properties of a node of a GUI by the id of the node, which the GUI applies before it next lays out.
     HaylenResult (*set)(void* self, HaylenHandle gui, HaylenString node, HaylenVariant properties, HaylenError* error);
+    // Returns the current value of a property of a node, with what the person changed, such as the text of a field.
+    HaylenResult (*get)(void* self, HaylenHandle gui, HaylenString node, HaylenString property, HaylenVariant* result, HaylenError* error);
+    // Replaces the children of a node with those of a list, which adds the nodes that the list holds more and removes the ones that it leaves out. A new node with the id of one that it replaces keeps its focus, the text being edited and the place of its scroll, and the listeners of that id hear it. Every node is checked before anything changes. Fails with `failed` while the GUI draws or its collections bind cells.
+    HaylenResult (*replaceChildren)(void* self, HaylenHandle gui, HaylenString node, HaylenVariant children, HaylenError* error);
+    // Sends a node a command, such as `focus`, which moves the focus of the keyboard, the gamepads and the remotes to it, `open` of a `contextMenu` or `scrollTo` of a `scroll`. Fails with `invalid` for a command that the kind of the node does not answer.
+    HaylenResult (*command)(void* self, HaylenHandle gui, HaylenString node, HaylenString name, HaylenVariant arguments, HaylenError* error);
+    // Shows a GUI that `hide` hid, whose focus comes back unless it moved elsewhere. The property `visible` shows and hides one node.
+    HaylenResult (*show)(void* self, HaylenHandle gui, HaylenError* error);
+    // Hides a GUI, which keeps its nodes and hears no input.
+    HaylenResult (*hide)(void* self, HaylenHandle gui, HaylenError* error);
+    // Returns whether a GUI shows.
+    HaylenResult (*isVisible)(void* self, HaylenHandle gui, bool* result, HaylenError* error);
+    // Listens to the events of a GUI. They arrive at the next update of the UI after the GUI drew, so the listener may change or unmount any GUI and remove itself. The listener ends with its owner, with `removeListener` and once the GUI unmounted.
+    HaylenResult (*listen)(void* self, HaylenHandle gui, HaylenString node, HaylenString event, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a listener.
+    HaylenResult (*removeListener)(void* self, HaylenHandle listener, HaylenError* error);
     // Returns the box of a node in design units, as the last layout placed it.
     HaylenResult (*getBounds)(void* self, HaylenHandle gui, HaylenString node, HaylenRect* result, HaylenError* error);
     // Counts the mounted GUIs, those that the app mounts in any language and those of the screens of the navigation.

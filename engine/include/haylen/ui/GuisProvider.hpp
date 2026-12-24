@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `97ca2ad9b51519798396bfe46f1b23c7e0702c8897ea7ed9fdbc76b2b82ca20e`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d6bbea4fcb0c8ffd55abee4c73e40dee56dc67d9595e251044282d15a2951cdd`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,14 @@ class GuisProvider {
     [[nodiscard]] virtual HaylenHandle mount(const haylen::core::Variant& tree, const GuisClient::Mount& options) = 0;
     virtual void unmount(HaylenHandle gui) = 0;
     virtual void set(HaylenHandle gui, std::string_view node, const haylen::core::Variant& properties) = 0;
+    [[nodiscard]] virtual const haylen::core::Variant& get(HaylenHandle gui, std::string_view node, std::string_view property) = 0;
+    virtual void replaceChildren(HaylenHandle gui, std::string_view node, const haylen::core::Variant& children) = 0;
+    virtual void command(HaylenHandle gui, std::string_view node, std::string_view name, const haylen::core::Variant& arguments) = 0;
+    virtual void show(HaylenHandle gui) = 0;
+    virtual void hide(HaylenHandle gui) = 0;
+    [[nodiscard]] virtual bool isVisible(HaylenHandle gui) = 0;
+    [[nodiscard]] virtual HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) = 0;
+    virtual void removeListener(HaylenHandle listener) = 0;
     [[nodiscard]] virtual haylen::math::Rect2D getBounds(HaylenHandle gui, std::string_view node) = 0;
     [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;
 
@@ -70,6 +78,38 @@ class GuisProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "set", {}}, [&] { static_cast<GuisProvider*>(self)->set(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(properties)); });
     }
 
+    static HaylenResult getEntry(void* self, HaylenHandle gui, HaylenString node, HaylenString property, HaylenVariant* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "get", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<GuisProvider*>(self)->get(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(property))); });
+    }
+
+    static HaylenResult replaceChildrenEntry(void* self, HaylenHandle gui, HaylenString node, HaylenVariant children, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "replaceChildren", {}}, [&] { static_cast<GuisProvider*>(self)->replaceChildren(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(children)); });
+    }
+
+    static HaylenResult commandEntry(void* self, HaylenHandle gui, HaylenString node, HaylenString name, HaylenVariant arguments, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "command", {}}, [&] { static_cast<GuisProvider*>(self)->command(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(arguments)); });
+    }
+
+    static HaylenResult showEntry(void* self, HaylenHandle gui, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "show", {}}, [&] { static_cast<GuisProvider*>(self)->show(gui); });
+    }
+
+    static HaylenResult hideEntry(void* self, HaylenHandle gui, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "hide", {}}, [&] { static_cast<GuisProvider*>(self)->hide(gui); });
+    }
+
+    static HaylenResult isVisibleEntry(void* self, HaylenHandle gui, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "isVisible", {}}, [&] { *result = static_cast<GuisProvider*>(self)->isVisible(gui); });
+    }
+
+    static HaylenResult listenEntry(void* self, HaylenHandle gui, HaylenString node, HaylenString event, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "listen", {}}, [&] { *result = static_cast<GuisProvider*>(self)->listen(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(event), listener, owner); });
+    }
+
+    static HaylenResult removeListenerEntry(void* self, HaylenHandle listener, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "removeListener", {}}, [&] { static_cast<GuisProvider*>(self)->removeListener(listener); });
+    }
+
     static HaylenResult getBoundsEntry(void* self, HaylenHandle gui, HaylenString node, HaylenRect* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "getBounds", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<GuisProvider*>(self)->getBounds(gui, haylen::core::ContractValues::fromC(node))); });
     }
@@ -79,7 +119,7 @@ class GuisProvider {
     }
 
     [[nodiscard]] static const HaylenUiGuisTable& getTable() noexcept {
-        static constexpr HaylenUiGuisTable table{.mount = &GuisProvider::mountEntry, .unmount = &GuisProvider::unmountEntry, .set = &GuisProvider::setEntry, .getBounds = &GuisProvider::getBoundsEntry, .getCount = &GuisProvider::getCountEntry};
+        static constexpr HaylenUiGuisTable table{.mount = &GuisProvider::mountEntry, .unmount = &GuisProvider::unmountEntry, .set = &GuisProvider::setEntry, .get = &GuisProvider::getEntry, .replaceChildren = &GuisProvider::replaceChildrenEntry, .command = &GuisProvider::commandEntry, .show = &GuisProvider::showEntry, .hide = &GuisProvider::hideEntry, .isVisible = &GuisProvider::isVisibleEntry, .listen = &GuisProvider::listenEntry, .removeListener = &GuisProvider::removeListenerEntry, .getBounds = &GuisProvider::getBoundsEntry, .getCount = &GuisProvider::getCountEntry};
         return table;
     }
 };
