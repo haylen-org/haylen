@@ -58,7 +58,7 @@ vec3 haylen_view_position(vec2 pixel, float depth, vec4 size, vec4 projection, v
     return haylen_view_point(pixel, haylen_view_distance(depth, size, offsets, numbers), size, projection, offsets);
 }
 
-// The direction from a point in the space of the camera toward the camera, which runs along z for every point where the rays of the camera are parallel.
+// The direction of length 1 from a point in the space of the camera toward the eye. The rays of a camera without perspective, whose w never changes, all run along its axis.
 vec3 haylen_view_toward(vec3 point, vec4 offsets) {
     return offsets.z == 0.0 ? vec3(0.0, 0.0, 1.0) : normalize(-point);
 }
