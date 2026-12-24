@@ -58,22 +58,33 @@ void haylen_probe_light(vec4 held[7], vec3 m, out vec3 front, out vec3 back) {
 }
 @end
 
-// What a probe of a grid that follows its world sees, by which a point takes its light only as far as nothing stands between them. The distances count in the reach of the grid, half as much again as the diagonal of a cell of its probes, past which none counts.
+// What a probe of a grid that follows its world sees, by which a point takes its light only as far as nothing stands between them. The distances count in the reach of the grid, half as much again as the diagonal of a cell of its probes, past which none counts. A probe keeps the nearness of what it sees, 1 over the distance: across a flat wall it changes evenly with the direction, while the distance runs away where the wall slants, so the nearness spreads little there and the floor behind a wall stays as dark as the wall itself.
 @block haylen_probe_sight3d
 float haylen_probe_reach(vec3 cell) {
     return 1.5 * length(cell);
 }
 
-// The share of a probe that a point sees at a distance, from the mean of the distances that the probe sees along that way and the mean of their squares, by the bound of Chebyshev. A probe behind a wall keeps next to nothing, so it counts only where every other one stands behind a wall too.
+// The largest nearness that a probe keeps, whose square a half float still holds.
+const float kHaylenProbeNearest = 200.0;
+
+// The nearness of a distance, 1 at the reach of the grid and past it.
+float haylen_probe_nearness(float distance) {
+    return clamp(1.0 / max(distance, 1e-6), 1.0, kHaylenProbeNearest);
+}
+
+// The share of a probe that a point sees at a distance, from the mean of the nearness that the probe sees along that way and the mean of its squares, by the eighth power of the bound of Chebyshev. The spread is at least what the half floats of the two means may miss. A probe behind a wall keeps next to nothing, so it counts only where every other one stands behind a wall too.
 float haylen_probe_sight(vec2 seen, float distance) {
-    float beyond = distance - seen.x;
+    float beyond = seen.x - haylen_probe_nearness(distance);
     if (beyond <= 0.0) {
         return 1.0;
     }
 
-    float spread = max(seen.y - seen.x * seen.x, 1e-5);
+    float square = seen.x * seen.x;
+    float spread = max(seen.y - square, 0.002 * square);
     float share = spread / (spread + beyond * beyond);
-    return max(share * share * share, 1e-4);
+    share *= share;
+    share *= share;
+    return max(share * share, 1e-4);
 }
 
 // How much a probe counts for a surface by the side that it stands on, for the way from the probe to the surface.
