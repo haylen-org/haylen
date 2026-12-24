@@ -543,7 +543,7 @@ The tables list every registry of the contract by its context. The column `Lua` 
 | `haylen.particles2d.Modules` | Changes to the particles of an emitter. | - | [Modules of plugins](../2d/particles.md#modules-of-plugins) |
 | `haylen.physics2d.Backends2D` | Physics engines. | - | [2D physics](../2d/physics.md#backends-of-the-plugin-contract) |
 
-The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage, as the gauge of the [native plugin](#a-native-plugin) does, `haylen.lighting2d.Lighting2D` tells how much light a place gets, as [2D lighting](../2d/lighting.md#lights-from-plugins) shows, `haylen.physics2d.Worlds2D` adds hooks to the steps of a world, as [2D physics](../2d/physics.md#backends-of-the-plugin-contract) describes, and a plugin gives a spatial structure of its own through [`haylen.spatial2d.Indexes2D`](../2d/spatial.md#indexes-from-plugins).
+The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage, as the gauge of the [native plugin](#a-native-plugin) does, `haylen.lighting2d.Lighting2D` tells how much light a place gets, as [2D lighting](../2d/lighting.md#lights-from-plugins) shows, `haylen.physics2d.Worlds2D` adds hooks to the steps of a world, as [2D physics](../2d/physics.md#backends-of-the-plugin-contract) describes, and a plugin makes and asks the spatial structures of the engine through [`haylen.spatial2d.Indexes2D`](../2d/spatial.md#indexes-from-plugins). The materials of `haylen.graphics2d.Materials2D` shade its draws with [shaders of its own](../2d/graphics.md#draw-lists-of-plugins-of-any-language).
 
 ### 3D
 
@@ -562,7 +562,7 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 | `haylen.physics3d.Backends3D` | Physics engines. | - | [3D physics](../3d/physics.md#backends-of-the-plugin-contract) |
 | `haylen.procedural3d.Booleans3D` | Booleans that join, cut and intersect meshes. | - | [Procedural generation 3D](../3d/procedural.md#booleans-from-plugins) |
 
-The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials and set the numbers that they share, as the [native plugin](#a-native-plugin) does, `haylen.physics3d.Worlds3D` adds hooks to the steps of a world, and a plugin gives a spatial structure of its own through [`haylen.spatial3d.Indexes3D`](../3d/spatial.md#indexes-from-plugins).
+The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials and set the numbers that they share, as the [native plugin](#a-native-plugin) does, `haylen.physics3d.Worlds3D` adds hooks to the steps of a world, and a plugin makes and asks the spatial structures of the engine through [`haylen.spatial3d.Indexes3D`](../3d/spatial.md#indexes-from-plugins).
 
 ### Graphics, video and text
 
@@ -646,6 +646,19 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 | `haylen.platform.WindowsMessages` | Hooks of the messages of Windows. | - | [Below](#a-hook-of-the-messages-of-windows) |
 | `haylen.xr.Extensions` | Features of every XR session. | `contributes` | [XR in plugins](../xr/plugins.md#extensions) |
 | `haylen.xr.Runtimes` | Headsets and other XR systems. | `contributes` | [XR in plugins](../xr/plugins.md#runtimes-of-plugins) |
+
+### Using the engine without a script
+
+A plugin or a [language runtime](languages.md) that calls only C uses the app through services that add nothing, besides those of each subsystem in its guide:
+
+| Service | What code of any language does with it |
+| --- | --- |
+| `haylen.assets.Assets` | [Loads assets](../content/loading.md#asset-types-of-plugins) of any type. |
+| `haylen.content.Downloads` | [Brings content](../content/content.md#the-downloads-from-a-plugin) and installs its updates. |
+| `haylen.core.App` | [Quits, restarts, pauses and slows down](lifecycle.md#the-app-from-a-plugin) the app. |
+| `haylen.io.Files` | [Reads the files](architecture.md#reading-files-from-a-plugin) of the app and of its plugins. |
+| `haylen.platform.Bridge` | [Calls other plugins](../platform/platform-bridge.md#calls-from-a-plugin), opens their screens and hears their events. |
+| `haylen.storage.Files`, `SaveSlots` and `FileCodec` | [Keeps files and saves](storage.md#services-of-the-contract) and changes how they reach the disk. |
 
 A plugin also extends the tooling with [tool extensions](../tools/extensions.md) and a web editor with an [editor module](../tools/build.md#extending-the-editor).
 

@@ -612,7 +612,7 @@ A job ends once: `completed`, `failed` with the sentence that its work gave to `
 A plugin that changes a detail of a service without replacing all of it wraps the service with `wrap`. The engine writes the object that the wrapper stands in front of before the plugin starts, which is the provider or the wrapper inside it, and the wrapper forwards what it does not change. Wrappers stack in the order of the set, the latest outermost, unless their `before` and `after` name other wrappers: a wrapper that stands `before` another is inside it, and one that stands `after` another is outside it. The services of the kernel and those that each engine itself provides, such as `haylen.core.StageHooks` and `haylen.graphics.Presenter`, can be wrapped too, those of an engine by its own plugins alone.
 
 ```cpp
-// Counts every record of the log before the log writes it.
+// Counts the records that plugins write into the log before the log writes them.
 class LogCounter final : public haylen::core::Plugin, public haylen::core::LogProvider {
   public:
     void define(haylen::core::PluginDefinition& definition) override {
@@ -633,7 +633,10 @@ class LogCounter final : public haylen::core::Plugin, public haylen::core::LogPr
 
 ## Replacing a built-in
 
-An app replaces a part of the engine with a plugin of its own that provides or wraps the `haylen.` service of that part under an id of its own, since only the engine takes the prefix `haylen.` and the classes of the built-in plugins are `final`. The engine and the Lua bindings call every service of the contract through the client that the set resolves, so the provider or the wrapper of the app answers every call of the engine, of the scripts and of other plugins. A plugin that provides the service keeps the built-in in the set, and the app chooses which provider serves it.
+An app replaces a part of the engine with a plugin of its own that provides or wraps the `haylen.` service of that part under an id of its own, since only the engine takes the prefix `haylen.` and the classes of the built-in plugins are `final`. A plugin that provides the service keeps the built-in in the set, and the app chooses which provider serves it. The plugins of the app always reach the service of the provider or of the wrapper that the set resolves. Who else reaches it depends on what the service is:
+
+- **A part of the engine with one provider.** The engine and the scripts call it through the client that the set resolves too, so the provider or the wrapper of the app answers for the whole app. These are the services that the runtime of a platform provides, such as `haylen.platform.Window`, `haylen.platform.TextInput` and `haylen.localization.Formatter`, and `haylen.audio.Mixer`, `haylen.audio.Session`, `haylen.content.Transport`, `haylen.core.Executor`, `haylen.graphics.Presenter`, `haylen.localization.Catalogs`, `haylen.platform.BridgeHandlers`, `haylen.platform.ScreenOpeners`, `haylen.scenes.Scenes`, `haylen.scenes.Views`, `haylen.storage.FileCodec`, `haylen.storage.Preferences`, `haylen.storage.ResumeStore`, `haylen.timers.Timers`, `haylen.tweens.Tweens` and `haylen.viewport.Viewport`.
+- **A door for code of any language.** The other services hand plugins the objects that scripts and C++ reach through their own modules and classes, such as `haylen.graphics2d.DrawLists2D`, `haylen.nodes.Trees`, `haylen.input.ActionMaps`, `haylen.ui.Guis` and `haylen.core.Log`. The engine draws, moves and asks those objects many times in a frame, so its own code never goes through the contract, and a wrapper hears the calls of plugins alone. A plugin that changes these parts for the whole app adds to the registry of the subsystem, which [every extension point](extending.md#every-extension-point) lists, such as a kind of component, a filter of the input, a sink of the log or an asset type in the place of one of the engine. A plugin that changes what scripts see gives them its own module with the function `replace` of [`haylen.lua.Modules`](lua.md#a-module-of-a-plugin-of-any-language).
 
 ```cpp
 // The sockets of the app, which count the sockets of a network of its own.
