@@ -261,6 +261,9 @@ TEST_F(EmbeddedRuntimeTest, HearsOnlyTheLinesOfTheApp) {
     app.frames(3);
     EXPECT_NE(std::ranges::find_if(lines, [](const std::string& line) { return line.find("A line of the child.") != std::string::npos; }), lines.end());
     EXPECT_EQ(std::ranges::find_if(lines, [](const std::string& line) { return line.find("A line of the app around it.") != std::string::npos; }), lines.end());
+
+    // The app asks nothing of the screen, so its start warns of nothing.
+    EXPECT_EQ(std::ranges::find_if(lines, [](const std::string& line) { return line.find("window.keepScreenOn") != std::string::npos; }), lines.end());
 }
 
 TEST_F(EmbeddedRuntimeTest, SendsTheAppToTheBackgroundWhilePaused) {

@@ -184,7 +184,12 @@ void EmbeddedWindow::applyMouseMode(MouseMode value, MouseModeOptions, std::func
     callback({.state = SystemAnswer::State::Granted});
 }
 
-void EmbeddedWindow::applyKeepScreenOn(bool, std::function<void(SystemAnswer answer)> callback) {
+void EmbeddedWindow::applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) {
+    if (!value) {
+        callback({.state = SystemAnswer::State::Granted});
+        return;
+    }
+
     callback(refuse("The screen belongs to the app around an embedded app, so only that app keeps it on."));
 }
 
