@@ -196,7 +196,7 @@ std::optional<math::Vec2> GuiPanel3D::findPoint(const math::Ray3D& ray) const {
 
 std::optional<math::Vec2> GuiPanel3D::getScreenPoint(math::Vec2 point) const {
     const std::optional<State::Sight>& sight = state->sight;
-    if (!sight || !state->panels->isRunning() || sight->frame != state->panels->getFrame()) {
+    if (!sight || !state->panels->isRunning()) {
         return std::nullopt;
     }
 
@@ -233,6 +233,13 @@ void GuiPanel3D::see(const RenderWorld3D::View& view) {
     const std::uint64_t frame = current.panels->getFrame();
     if (!current.sight || current.sight->frame != frame || current.sight->order <= *view.screenOrder) {
         current.sight = State::Sight{.camera = camera, .destination = view.destination, .order = *view.screenOrder, .frame = frame};
+    }
+}
+
+void GuiPanel3D::endViews() noexcept {
+    std::optional<State::Sight>& sight = state->sight;
+    if (sight && sight->frame != state->panels->getFrame()) {
+        sight.reset();
     }
 }
 

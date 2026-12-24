@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <utility>
 #include <vector>
 
 #include "haylen/core/Lifetime.hpp"
@@ -66,10 +65,7 @@ class GuiPanels3D final {
     }
 
     // Tells the panels that the frame drew its views, and returns whether each panel that they show drew its GUIs in the frame, which one that no view showed in the frame before does only in the next.
-    [[nodiscard]] bool endViews() noexcept {
-        drew = true;
-        return !std::exchange(stale, false);
-    }
+    [[nodiscard]] bool endViews() noexcept;
 
     // Tells that a view shows a panel whose GUIs do not draw in the frame.
     void noticeStale() noexcept {

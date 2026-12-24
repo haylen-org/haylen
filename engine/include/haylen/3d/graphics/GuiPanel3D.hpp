@@ -95,6 +95,9 @@ class GuiPanel3D final : public RenderWorld3D::Part {
     friend class GuiPanels3D;
     struct State;
 
+    // Forgets where the panel showed on the screen once a frame drew its views and none of them on the screen showed it.
+    void endViews() noexcept;
+
     // Gives the surface the pixels that the views of the last frame showed and hides it while none did, and returns whether either changed.
     bool settle();
 

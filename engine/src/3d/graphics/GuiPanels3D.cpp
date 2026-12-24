@@ -38,6 +38,15 @@ void GuiPanels3D::focus(const ui::Surface& surface) {
     focused = &surface;
 }
 
+bool GuiPanels3D::endViews() noexcept {
+    for (GuiPanel3D* panel : panels) {
+        panel->endViews();
+    }
+
+    drew = true;
+    return !std::exchange(stale, false);
+}
+
 bool GuiPanels3D::settle() {
     const bool wasMoving = std::exchange(moving, false);
     if (!std::exchange(drew, false)) {

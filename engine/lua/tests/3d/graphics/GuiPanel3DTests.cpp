@@ -75,6 +75,17 @@ TEST_F(GuiPanel3DTest, ShowsAGuiThatRaysPress) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A script asks in its update where the last frame showed a point of the panel, and hears nothing once the view of that frame left the panel out.
+TEST_F(GuiPanel3DTest, TellsTheUpdateOfAScriptWhereItShows) {
+    fixture.runLua("panel = world:addGuiPanel() gui = mount(panel) require('haylen.scene').push({update = function() shown = panel:screenPoint(m.vec2(0, 0)) end, render = function() graphics3d.render(world, camera) end})");
+    fixture.frames(3);
+    EXPECT_EQ(lua("return tostring(shown ~= nil)"), "true");
+
+    fixture.runLua("camera.position = m.vec3(0, 0, -2)");
+    fixture.frames(2);
+    EXPECT_EQ(lua("return tostring(shown)"), "nil");
+}
+
 // The surface of a panel ends with its owner, and a panel refuses what makes no image and another world.
 TEST_F(GuiPanel3DTest, EndsWithItsOwnerAndRefusesWrongPanels) {
     fixture.runLua("owner = {} panel = world:addGuiPanel({owner = owner}) gui = mount(panel) owner = nil collectgarbage()");
