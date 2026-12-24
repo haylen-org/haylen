@@ -35,13 +35,13 @@ function Scene:update(dt)
     for _, source in ipairs(self.session.inputSources) do
         if source.handedness == 'right' and source.grip then
             self.sword.position = source.grip.position
-            self.sword.orientation = source.grip.orientation
-        end
-    end
+            self.sword.rotation = source.grip.orientation
 
-    if input.controlPressed('<xrRightHand>/trigger') then
-        self:swing()
-        input.rumbleDevice(self.session.inputSources[1].device, {high = 0.8, seconds = 0.05})
+            if input.controlPressed('<xrRightHand>/trigger') then
+                self:swing()
+                input.rumbleDevice(source.device, {high = 0.8, seconds = 0.05})
+            end
+        end
     end
 end
 ```
@@ -109,19 +109,22 @@ The turn of a joint counts from one pose for every device: the person stands upr
 An avatar takes both through its animator, as the [guide of 3D animation](../3d/animation.md#skeleton-modifiers) describes: the skeleton modifier `trackedBody` moves its bones, `trackedFace` the bones of its face, and the weights of the expressions drive the [morph targets](../3d/animation.md#face-expressions) of the same names.
 
 ```lua
+local async = require('async')
 local xr = require('haylen.xr')
 
-function Scene:start()
-    self.session = xr.requestSessionAsync({
-        mode = 'immersiveVr',
-        optional = {'bodyTracking', 'faceTracking'},
-        owner = self,
-    }):await()
-    self.avatar:addModifier('body', {
-        kind = 'trackedBody',
-        bones = {hips = 'Hips', chest = 'Spine2', head = 'Head', leftUpperArm = 'LeftArm', leftLowerArm = 'LeftForeArm', leftHand = 'LeftHand'},
-        minConfidence = 0.2,
-    }, {target = self.origin})
+function Scene:startVr()
+    async.spawn(function()
+        self.session = xr.requestSessionAsync({
+            mode = 'immersiveVr',
+            optional = {'bodyTracking', 'faceTracking'},
+            owner = self,
+        }):await()
+        self.avatar:addModifier('body', {
+            kind = 'trackedBody',
+            bones = {hips = 'Hips', chest = 'Spine2', head = 'Head', leftUpperArm = 'LeftArm', leftLowerArm = 'LeftForeArm', leftHand = 'LeftHand'},
+            minConfidence = 0.2,
+        }, {target = self.origin})
+    end)
 end
 
 function Scene:update(dt)
