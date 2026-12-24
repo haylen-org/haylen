@@ -72,8 +72,13 @@ function Conversation:exit()
 end
 
 function Conversation:begin()
-    self.state = self.talk:start('greeting', {seed = 7})
-    self.state:on('command', function(name, arguments)
+    self:walk(self.talk:start('greeting', {seed = 7}))
+end
+
+-- Follows a walk that started or that a save brought back, and tells what its commands do.
+function Conversation:walk(state)
+    self.state = state
+    state:on('command', function(name, arguments)
         local describe = Conversation.commands[name]
         self:note(describe and string.format('The command "%s" %s.', name, describe(arguments)) or string.format('The command "%s" ran.', name))
     end, {owner = self})
@@ -85,9 +90,8 @@ function Conversation:resume()
         self:note('Nothing is saved yet.')
         return
     end
-    self.state = self.talk:restore(self.saved)
+    self:walk(self.talk:restore(self.saved))
     self:note('Resumed in the node "' .. self.state.node .. '".')
-    self:show()
 end
 
 function Conversation:advance()
