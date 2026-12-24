@@ -54,7 +54,7 @@ class Pose2D final {
         return skeleton;
     }
 
-    // Each throws `std::invalid_argument` for a name the skeleton lacks.
+    // Each throws `std::invalid_argument` for a name the skeleton lacks. The attachment of a slot, or none for an empty name, is the one that the slot starts every pose with, which the clips change, so a hat that the app gives a character stays while an animator plays, until the app sets another one or a skin, which gives every slot the attachment that the skeleton names for it.
     void setSkin(std::string_view name);
     void setAttachment(std::string_view slot, std::string_view name);
     [[nodiscard]] const std::string& getSkin() const noexcept;
@@ -64,7 +64,7 @@ class Pose2D final {
     void clearIkTarget(std::string_view constraint);
     void setIkMix(std::string_view constraint, float value);
 
-    // Puts every bone, slot and constraint back at the rest pose of the skeleton.
+    // Puts every bone, slot and constraint back at the rest pose of the skeleton, with the attachments, the mixes and the rests of channels that the pose was given.
     void setRest();
 
     // Composes the world transform of every bone from its local pose, then solves the constraints.
@@ -133,6 +133,9 @@ class Pose2D final {
     [[nodiscard]] std::size_t findIkConstraint(std::string_view name) const;
     [[nodiscard]] std::size_t findChannel(std::string_view track, std::string_view target) const;
 
+    // Gives every slot the attachment that the skeleton names for it in the skin as the one it starts with.
+    void takeSkinAttachments();
+
     // Shows an attachment in a slot, whose deform belongs to the attachment it showed before.
     void showAttachment(std::size_t slot, const Skeleton2D::Attachment* attachment);
 
@@ -161,6 +164,9 @@ class Pose2D final {
     std::vector<math::Vec4> channels;
     std::vector<math::Vec4> channelRests;
     std::vector<float> ikRestMixes;
+
+    // The attachment that each slot starts every pose with.
+    std::vector<const Skeleton2D::Attachment*> restAttachments;
     std::vector<bool> ikBends;
     std::vector<std::optional<math::Vec2>> ikTargets;
 };

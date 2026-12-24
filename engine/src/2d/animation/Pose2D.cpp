@@ -21,6 +21,7 @@ Pose2D::Pose2D(std::shared_ptr<const Skeleton2D> poseSkeleton) : skeleton(std::m
     bones.resize(skeleton->getBones().size());
     worlds.resize(bones.size());
     slots.resize(skeleton->getSlots().size());
+    takeSkinAttachments();
     ikMixes.resize(skeleton->getIkConstraints().size());
 
     for (const Skeleton2D::IkConstraint& constraint : skeleton->getIkConstraints()) {
@@ -42,9 +43,17 @@ void Pose2D::setSkin(std::string_view name) {
     }
 
     skin = *found;
+    takeSkinAttachments();
+    for (std::size_t slot = 0; slot < slots.size(); ++slot) {
+        showAttachment(slot, restAttachments[slot]);
+    }
+}
+
+void Pose2D::takeSkinAttachments() {
+    restAttachments.clear();
     for (std::size_t slot = 0; slot < slots.size(); ++slot) {
         const std::string& rest = skeleton->getSlots()[slot].attachment;
-        showAttachment(slot, rest.empty() ? nullptr : skeleton->findAttachment(skin, slot, rest));
+        restAttachments.push_back(rest.empty() ? nullptr : skeleton->findAttachment(skin, slot, rest));
     }
 }
 
@@ -66,6 +75,7 @@ void Pose2D::setAttachment(std::string_view slot, std::string_view name) {
     }
 
     if (name.empty()) {
+        restAttachments[*found] = nullptr;
         showAttachment(*found, nullptr);
         return;
     }
@@ -75,6 +85,7 @@ void Pose2D::setAttachment(std::string_view slot, std::string_view name) {
         throw std::invalid_argument("The slot \"" + std::string(slot) + "\" has no attachment \"" + std::string(name) + "\" in the skin \"" + getSkin() + "\".");
     }
 
+    restAttachments[*found] = attachment;
     showAttachment(*found, attachment);
 }
 
@@ -109,7 +120,7 @@ void Pose2D::setRest() {
     for (std::size_t slot = 0; slot < slots.size(); ++slot) {
         const Skeleton2D::Slot& rest = skeleton->getSlots()[slot];
         slots[slot].color = rest.color;
-        slots[slot].attachment = rest.attachment.empty() ? nullptr : skeleton->findAttachment(skin, slot, rest.attachment);
+        slots[slot].attachment = restAttachments[slot];
         slots[slot].deform.clear();
         drawOrder[slot] = slot;
     }

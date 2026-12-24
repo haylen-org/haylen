@@ -135,6 +135,14 @@ TEST_F(Pose2DTest, SwapsSkinsAndAttachments) {
     ASSERT_NE(pose.getSlotPose(*hand).attachment, nullptr);
     EXPECT_EQ(pose.getSlotPose(*hand).attachment->frame, "blade");
     EXPECT_THROW(pose.setAttachment("hand", "shield"), std::invalid_argument);
+
+    // Every update of an animator starts from the rest, which keeps what the app put in a slot until it sets a skin.
+    pose.setAttachment("hand", "");
+    pose.setRest();
+    EXPECT_EQ(pose.getSlotPose(*hand).attachment, nullptr);
+    pose.setSkin("sword");
+    pose.setRest();
+    EXPECT_NE(pose.getSlotPose(*hand).attachment, nullptr);
     EXPECT_THROW(pose.setSkin("armor"), std::invalid_argument);
 }
 

@@ -762,7 +762,7 @@ scene.push({
 
 ### pose:setAttachment(slot, name)
 
-Shows the attachment `name` of the skin in a slot, or nothing with `nil`. A slot the skeleton lacks raises `The skeleton has no slot "<slot>".`, and an attachment the skin lacks raises `The slot "<slot>" has no attachment "<name>" in the skin "<skin>".`
+Shows the attachment `name` of the skin in a slot, or nothing with `nil`. The slot starts every pose with it, so it stays while an animator plays clips that key no attachment of the slot, until another call or a new `skin`, which gives every slot the attachment that the skeleton names for it. A slot the skeleton lacks raises `The skeleton has no slot "<slot>".`, and an attachment the skin lacks raises `The slot "<slot>" has no attachment "<name>" in the skin "<skin>".`
 
 ### pose:bone(name)
 
@@ -782,7 +782,7 @@ Sets the mix from 0 to 1 that an inverse kinematics constraint starts every pose
 
 ### pose:setRest()
 
-Puts every bone, slot and constraint back in the rest pose of the skeleton, without the world transforms.
+Puts every bone, slot and constraint back in the rest pose of the skeleton, with the attachments of `pose:setAttachment` and the mixes of `pose:setIkMix`, without the world transforms.
 
 ### pose:computeWorldTransforms()
 
