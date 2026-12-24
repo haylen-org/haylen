@@ -104,7 +104,7 @@ function ReplicatedState:enter()
             ui.slider{id = 'loss', value = self.loss * 100, min = 0, max = 60, step = 5, showValue = true, decimals = 0, onChange = function(event) self:setNetwork(self.latency, event.value / 100) end},
             ui.label{text = 'Bytes for the player in a step', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'bytes', value = self.bytes, min = 20, max = 300, step = 10, showValue = true, decimals = 0, onChange = function(event) self:setBytes(event.value) end},
-            ui.toggle{id = 'near', text = 'Only the buoys nearby', checked = self.near, onChange = function(event) self.near = event.checked end},
+            ui.toggle{id = 'near', text = 'Only the buoys nearby', checked = self.near, onChange = function(event) self:setNear(event.checked) end},
             ui.button{id = 'join', text = 'The player joins again', onClick = function() self:join() end},
         },
         view = {1640, 700},
@@ -129,6 +129,10 @@ function ReplicatedState:setBytes(bytes)
     self.bytes = bytes
     self.server:setBytesPerStep(ReplicatedState.playerId, bytes)
     self.untouched = false
+end
+
+function ReplicatedState:setNear(near)
+    self.near, self.untouched = near, false
 end
 
 -- The player enters the match in the middle of it, with nothing but the description of the types, and receives every buoy as it is now.
