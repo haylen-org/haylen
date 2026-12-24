@@ -20,6 +20,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
 
 namespace haylen::nodes3d {
 
@@ -165,6 +166,30 @@ TEST_F(Path3DTest, FindsThePathOfAFollower) {
     EXPECT_FLOAT_EQ(follower.getPath()->getLength(), path.getLength());
     expectNear(car.getPosition(), {4.0F, 0.0F, 0.0F});
     EXPECT_THROW(PathFollower3D(path.getComponent()), std::invalid_argument);
+}
+
+// The log names each missing node once, however many frames look for it.
+TEST_F(Path3DTest, WarnsOfEveryMissingNodeThatAFollowerIsGiven) {
+    std::vector<std::string> warnings;
+    // clang-format off
+    test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Warning) {
+            warnings.emplace_back(line);
+        }
+    });
+    // clang-format on
+    nodes::Component chaser = add(tree->add({.name = "Chaser"}), "follow3d", {{"target", "Nowhere"}});
+    nodes::Component traveller = add(tree->add({.name = "Traveller"}), "pathFollower3d", {{"path", "Nowhere"}});
+    app.frames(3);
+    EXPECT_EQ(warnings.size(), 2U);
+
+    chaser.set("target", core::Variant::fromString("Elsewhere"));
+    traveller.set("path", core::Variant::fromString("Elsewhere"));
+    app.frames(3);
+    listener.stop();
+    ASSERT_EQ(warnings.size(), 4U);
+    EXPECT_NE(warnings[2].find("Elsewhere"), std::string::npos);
+    EXPECT_NE(warnings[3].find("Elsewhere"), std::string::npos);
 }
 
 // The physics reads a kinematic body in its step, so a follower in the fixed steps moves by whole steps alone.

@@ -101,7 +101,9 @@ void FollowComponent3D::Pool::pushChain(const Node3D& node) {
     }
 }
 
+// Another target tells again when no node stands there.
 const Node3D& FollowComponent3D::Pool::findTarget(Entry& entry) const {
+    entry.warned = entry.warned && entry.found == entry.settings.target;
     if (!entry.target.isValid() || entry.found != entry.settings.target) {
         entry.target = NodePlacer3D::findNode(entry.node, entry.settings.target);
         entry.found = entry.settings.target;

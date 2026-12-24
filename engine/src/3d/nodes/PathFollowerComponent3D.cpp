@@ -62,9 +62,10 @@ void PathFollowerComponent3D::finishPhase(nodes::Phase, float) const {
     }
 }
 
-// A path that a text names keeps its node while that lives, and the nearest one above is looked for in every step, since the node may move under another parent.
+// A path that a text names keeps its node while that lives, and the nearest one above is looked for in every step, since the node may move under another parent. Another path tells again when it is missing.
 nodes::Component PathFollowerComponent3D::findPath(Follower& follower) const {
     const std::string& path = follower.settings.path;
+    follower.warned = follower.warned && follower.found == path;
     if (path.empty()) {
         follower.path = NodePlacer3D::findHolder(follower.node, *paths);
         follower.found.clear();
