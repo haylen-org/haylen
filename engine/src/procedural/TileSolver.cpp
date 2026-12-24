@@ -102,7 +102,7 @@ void TileSolver::reset(math::Random& random) {
     pending.assign(cellCount, 1);
 }
 
-// Bans the tiles that can never appear, then those that the app takes away from single cells.
+// Bans the tiles that can never appear, then those that no neighbor of their cell can follow and those that the app takes away from single cells. The counts of a side that no tile fits start at zero and never fall to it, so no later step finds such a tile.
 bool TileSolver::constrain() {
     for (std::size_t tile = 0; tile < tileCount; ++tile) {
         if (weights[tile] <= 0.0) {
@@ -112,17 +112,39 @@ bool TileSolver::constrain() {
         }
     }
 
-    if (options.allows) {
-        for (std::size_t cell = 0; cell < cellCount; ++cell) {
-            for (std::size_t tile = 0; tile < tileCount; ++tile) {
-                if (!options.allows(cell, tile)) {
-                    ban(cell, tile);
-                }
+    for (std::size_t cell = 0; cell < cellCount; ++cell) {
+        for (std::size_t tile = 0; tile < tileCount; ++tile) {
+            if (!canHaveNeighbors(cell, tile) || (options.allows && !options.allows(cell, tile))) {
+                ban(cell, tile);
             }
         }
     }
 
     return propagate() && !contradiction;
+}
+
+std::optional<std::size_t> TileSolver::findNeighbor(std::size_t cell, std::size_t side) const noexcept {
+    const std::size_t axis = side % axisCount;
+    const int size = options.size[axis];
+    const auto place = static_cast<int>(cell / strides[axis] % static_cast<std::size_t>(size));
+    int next = place + (side < axisCount ? 1 : -1);
+    if (options.periodic[axis]) {
+        next = (next + size) % size;
+    } else if (next < 0 || next >= size) {
+        return std::nullopt;
+    }
+
+    return cell + static_cast<std::size_t>(next) * strides[axis] - static_cast<std::size_t>(place) * strides[axis];
+}
+
+bool TileSolver::canHaveNeighbors(std::size_t cell, std::size_t tile) const noexcept {
+    for (std::size_t side = 0; side < sideCount; ++side) {
+        if (propagator[side][tile].empty() && findNeighbor(cell, side)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void TileSolver::ban(std::size_t cell, std::size_t tile) {
@@ -209,21 +231,14 @@ bool TileSolver::propagate() {
         const auto [cell, tile] = stack.back();
         stack.pop_back();
         for (std::size_t side = 0; side < sideCount; ++side) {
-            const std::size_t axis = side % axisCount;
-            const int size = options.size[axis];
-            const auto place = static_cast<int>(cell / strides[axis] % static_cast<std::size_t>(size));
-            int next = place + (side < axisCount ? 1 : -1);
-            if (options.periodic[axis]) {
-                next = (next + size) % size;
-            } else if (next < 0 || next >= size) {
+            const std::optional<std::size_t> neighbor = findNeighbor(cell, side);
+            if (!neighbor) {
                 continue;
             }
-
-            const std::size_t neighbor = cell + static_cast<std::size_t>(next) * strides[axis] - static_cast<std::size_t>(place) * strides[axis];
             for (const std::uint32_t supported : propagator[side][tile]) {
-                std::int32_t& count = compatible[(neighbor * tileCount + supported) * sideCount + side];
+                std::int32_t& count = compatible[(*neighbor * tileCount + supported) * sideCount + side];
                 if (--count == 0) {
-                    ban(neighbor, supported);
+                    ban(*neighbor, supported);
                 }
             }
         }

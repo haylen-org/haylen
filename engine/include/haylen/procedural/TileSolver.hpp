@@ -51,6 +51,12 @@ class TileSolver final {
     [[nodiscard]] std::optional<std::vector<std::int32_t>> run(math::Random& random);
     void reset(math::Random& random);
     [[nodiscard]] bool constrain();
+
+    // Returns the cell next to a cell on a side, or nothing past an edge that is not periodic.
+    [[nodiscard]] std::optional<std::size_t> findNeighbor(std::size_t cell, std::size_t side) const noexcept;
+
+    // Tells whether the rules let some tile sit on every side of the tile where the cell has a neighbor.
+    [[nodiscard]] bool canHaveNeighbors(std::size_t cell, std::size_t tile) const noexcept;
     void ban(std::size_t cell, std::size_t tile);
     [[nodiscard]] static bool isLater(const Candidate& lhs, const Candidate& rhs) noexcept;
     [[nodiscard]] std::optional<std::size_t> findLowestEntropy();

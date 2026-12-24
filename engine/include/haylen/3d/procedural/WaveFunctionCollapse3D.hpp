@@ -142,13 +142,8 @@ class WaveFunctionCollapse3D final {
     [[nodiscard]] static Direction turn(Direction direction, int turns) noexcept;
 
   private:
-    // Which tiles of the solver may touch each border of the box, by side and tile. A tile whose side no tile fits stands only at a border.
-    struct Edges {
-        std::vector<bool> open{};
-        std::vector<bool> closed{};
-    };
-
-    [[nodiscard]] static Edges findEdges(const Rules& rules, const Options& options);
+    // Tells for every side of every tile of the solver whether its name keeps it from the border of the box on that side.
+    [[nodiscard]] static std::vector<bool> findClosedSides(const Rules& rules, const Options& options);
 };
 
 } // namespace haylen::procedural3d

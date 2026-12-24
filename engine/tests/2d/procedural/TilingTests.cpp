@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <vector>
@@ -51,6 +53,20 @@ TEST(Tiling2DTest, WaveFunctionCollapseFollowsTheRules) {
     EXPECT_FALSE(WaveFunctionCollapse::generate(rules, {.width = 10, .height = 10, .fixed = fixed}, random).has_value());
     EXPECT_THROW(static_cast<void>(WaveFunctionCollapse::generate(rules, {.width = 5, .height = 10, .fixed = fixed}, random)), std::invalid_argument);
     EXPECT_THROW(rules.allow(0, 3, WaveFunctionCollapse::Direction::Right), std::out_of_range);
+}
+
+TEST(Tiling2DTest, WaveFunctionCollapseKeepsATileThatNothingFollowsAtTheEdge) {
+    // A path (0) between its left end (1), which nothing sits left of, and its right end (2), which nothing sits right of.
+    WaveFunctionCollapse::Rules rules(3);
+    rules.allow(1, 0, WaveFunctionCollapse::Direction::Right);
+    rules.allow(0, 0, WaveFunctionCollapse::Direction::Right);
+    rules.allow(0, 2, WaveFunctionCollapse::Direction::Right);
+    for (std::uint64_t seed = 0; seed < 20; ++seed) {
+        math::Random random(seed);
+        const std::optional<spatial2d::CellGrid> path = WaveFunctionCollapse::generate(rules, {.width = 12, .height = 1}, random);
+        ASSERT_TRUE(path.has_value());
+        EXPECT_TRUE(WaveFunctionCollapse::isValid(*path, rules));
+    }
 }
 
 TEST(Tiling2DTest, WaveFunctionCollapseLearnsFromASample) {

@@ -226,25 +226,21 @@ WaveFunctionCollapse3D::Direction WaveFunctionCollapse3D::turn(Direction directi
     return kRound[static_cast<std::size_t>(steps % 4)];
 }
 
-WaveFunctionCollapse3D::Edges WaveFunctionCollapse3D::findEdges(const Rules& rules, const Options& options) {
+std::vector<bool> WaveFunctionCollapse3D::findClosedSides(const Rules& rules, const Options& options) {
     const std::size_t count = rules.rules.getTileCount();
-    Edges edges{.open = std::vector<bool>(count * kSides, false), .closed = std::vector<bool>(count * kSides, false)};
+    std::vector<bool> closed(count * kSides, false);
     for (std::size_t placed = 0; placed < count; ++placed) {
         const TileGrid3D::Tile tile = rules.getPlaced(placed);
         for (std::size_t side = 0; side < kSides; ++side) {
-            for (std::size_t other = 0; other < count && !edges.open[placed * kSides + side]; ++other) {
-                edges.open[placed * kSides + side] = rules.rules.isAllowed(placed, other, side);
-            }
-
             // A name that no tile and no connection holds fits nothing.
             if (!options.border[side].empty()) {
                 const auto border = rules.names.numbers.find(options.border[side]);
-                edges.closed[placed * kSides + side] = border == rules.names.numbers.end() || !rules.names.fits(rules.names.getSide(tile, static_cast<Direction>(side)), border->second);
+                closed[placed * kSides + side] = border == rules.names.numbers.end() || !rules.names.fits(rules.names.getSide(tile, static_cast<Direction>(side)), border->second);
             }
         }
     }
 
-    return edges;
+    return closed;
 }
 
 std::optional<TileGrid3D> WaveFunctionCollapse3D::generate(const Rules& rules, const Options& options, math::Random& random) {
@@ -266,7 +262,7 @@ std::optional<TileGrid3D> WaveFunctionCollapse3D::generate(const Rules& rules, c
     }
 
     const std::array<int, 3> size{options.width, options.height, options.depth};
-    const Edges edges = findEdges(rules, options);
+    const std::vector<bool> closed = findClosedSides(rules, options);
     procedural::TileSolver::Options settings{.size = size, .periodic = options.periodic, .attempts = options.attempts};
     // clang-format off
     settings.allows = [&](std::size_t cell, std::size_t placed) {
@@ -285,7 +281,7 @@ std::optional<TileGrid3D> WaveFunctionCollapse3D::generate(const Rules& rules, c
             const bool isFirst = place == 0 && !options.periodic[axis];
             const std::size_t ahead = placed * kSides + axis;
             const std::size_t behind = ahead + size.size();
-            if ((isLast ? edges.closed[ahead] : !edges.open[ahead]) || (isFirst ? edges.closed[behind] : !edges.open[behind])) {
+            if ((isLast && closed[ahead]) || (isFirst && closed[behind])) {
                 return false;
             }
 

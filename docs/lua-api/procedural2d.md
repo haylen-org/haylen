@@ -463,7 +463,7 @@ The rules come from a sample or from a list:
 | `sample` | CellGrid | none | A small map of tile numbers from 0. The rules and the weights of the tiles come from its pairs of neighbors and how often each tile appears. |
 | `periodicSample` | boolean | `false` | Also pairs the cells of the sample across its opposite edges. |
 | `tiles` | integer | none | The number of tiles when there is no sample. |
-| `allow` | list | `{}` | Without a sample, a list of `{first, second, side}` rules. Each rule lets tile `second` sit on `side` of tile `first`, where `side` is `'right'`, `'down'`, `'left'` or `'up'`. The opposite also holds, so `{0, 1, 'right'}` also lets tile 0 sit left of tile 1. |
+| `allow` | list | `{}` | Without a sample, a list of `{first, second, side}` rules. Each rule lets tile `second` sit on `side` of tile `first`, where `side` is `'right'`, `'down'`, `'left'` or `'up'`. The opposite also holds, so `{0, 1, 'right'}` also lets tile 0 sit left of tile 1. A tile without any rule for a side stands only at that edge of the output. |
 | `weights` | list of numbers | `1` per tile, or the counts of the sample | The weight of each tile, from tile 0 on. A weight of 0 keeps a tile out. |
 
 The output takes these keys:
