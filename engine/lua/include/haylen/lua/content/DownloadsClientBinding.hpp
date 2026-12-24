@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0cb63358cd63b46fe59f46fa7a24f85bf069e81456e4b4e3d054f0513a8c5cc9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `75a3d97bdc0a9027e8241ac454bf6bf97169719d4543fc15bd637a45d9d27ff3`.
 #pragma once
 
 #include <array>
@@ -126,25 +126,29 @@ class DownloadsClientBinding final {
     }
 
     static void pushContentDownloadsChecked(lua_State* L, const haylen::content::DownloadsClient::Checked& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.available);
         lua_setfield(L, -2, "available");
         haylen::lua::Stack::push(L, value.generation);
         lua_setfield(L, -2, "generation");
         haylen::lua::Stack::push(L, value.downloadBytes);
         lua_setfield(L, -2, "downloadBytes");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushContentDownloadsFinished(lua_State* L, const haylen::content::DownloadsClient::Finished& value) {
-        lua_createtable(L, 0, 1);
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushContentDownloadsState(lua_State* L, const haylen::content::DownloadsClient::State& value) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 6);
         haylen::lua::Stack::push(L, value.status);
         lua_setfield(L, -2, "status");
         haylen::lua::Stack::push(L, value.generation);
@@ -153,6 +157,8 @@ class DownloadsClientBinding final {
         lua_setfield(L, -2, "receivedBytes");
         haylen::lua::Stack::push(L, value.totalBytes);
         lua_setfield(L, -2, "totalBytes");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }

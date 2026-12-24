@@ -9,6 +9,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
@@ -40,15 +41,16 @@ HttpTransportPlugin::HttpTransfer::HttpTransfer(HttpTransport& transport, const 
         .onBytes = [this](std::span<const std::uint8_t> bytes) {
             report({.kind = TransportClient::EventKind::Received, .data = std::as_bytes(bytes)});
         },
-        .onComplete = [this](std::optional<Error> failure) {
-            if (!failure) {
+        .onComplete = [this](const core::Result<void, Error>& result) {
+            if (result.isOk()) {
                 report({.kind = TransportClient::EventKind::Completed});
                 return;
             }
 
-            const std::string message = failure->what();
-            const std::int32_t status = failure->getDetails().httpStatus.value_or(0);
-            report({.kind = TransportClient::EventKind::Failed, .reason = toReason(failure->getCode()), .status = status, .message = message});
+            const Error& failure = result.getFailure();
+            const std::string message = failure.what();
+            const std::int32_t status = failure.getDetails().httpStatus.value_or(0);
+            report({.kind = TransportClient::EventKind::Failed, .reason = toReason(failure.getCode()), .status = status, .message = message});
         },
     }, lifetime.getLifetime());
     // clang-format on

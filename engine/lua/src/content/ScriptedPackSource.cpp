@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -17,13 +18,13 @@ namespace haylen::lua::content {
 
 ScriptedPackSource::ScriptedPackSource(lua_State* L, int functionIndex, int ownerIndex) : main(lua::Runtime::getMainThread(L)), function(std::make_shared<lua::Owners::Function>(L, functionIndex, ownerIndex)), owner(ownerIndex != 0 ? std::make_shared<lua::WeakReference>(L, ownerIndex) : nullptr) {}
 
-void ScriptedPackSource::Answer::deliver(std::optional<std::filesystem::path> folder, std::optional<haylen::content::Error> failure) {
+void ScriptedPackSource::Answer::deliver(haylen::core::Result<std::optional<std::filesystem::path>, haylen::content::Error> folder) {
     if (!done) {
         return;
     }
 
     const Delivery finish = std::exchange(done, nullptr);
-    finish(std::move(folder), std::move(failure));
+    finish(std::move(folder));
 }
 
 void ScriptedPackSource::acquire(const std::string& pack, std::function<void(const Progress&)> progress, Delivery done) {
@@ -35,7 +36,7 @@ void ScriptedPackSource::acquire(const std::string& pack, std::function<void(con
     int ownerIndex = 0;
     if (owner) {
         if (!owner->push(L)) {
-            answer->deliver(std::nullopt, std::nullopt);
+            answer->deliver(std::optional<std::filesystem::path>());
             return;
         }
 
@@ -53,7 +54,7 @@ void ScriptedPackSource::acquire(const std::string& pack, std::function<void(con
     const int runner = lua_gettop(L);
 
     if (!function->push(L)) {
-        answer->deliver(std::nullopt, std::nullopt);
+        answer->deliver(std::optional<std::filesystem::path>());
         return;
     }
 
@@ -70,7 +71,7 @@ void ScriptedPackSource::acquire(const std::string& pack, std::function<void(con
     // clang-format off
     lua::Task::start(L, runner, 3, ownerIndex, [answer, pack](const std::optional<haylen::core::AppError>& error) {
         if (error) {
-            answer->deliver(std::nullopt, haylen::content::Error(haylen::content::Error::Code::StoreAssetUnavailable, "The source of packs failed to deliver the pack \"" + pack + "\". " + error->getMessage()));
+            answer->deliver(haylen::content::Error(haylen::content::Error::Code::StoreAssetUnavailable, "The source of packs failed to deliver the pack \"" + pack + "\". " + error->getMessage()));
         }
     });
     // clang-format on
@@ -106,9 +107,9 @@ int ScriptedPackSource::continueRun(lua_State* L, int, lua_KContext context) {
 
         Answer& answer = **static_cast<std::shared_ptr<Answer>*>(lua_touserdata(L, lua_upvalueindex(1)));
         if (lua_isnil(L, -1)) {
-            answer.deliver(std::nullopt, std::nullopt);
+            answer.deliver(std::optional<std::filesystem::path>());
         } else {
-            answer.deliver(std::filesystem::path(lua_tostring(L, -1)), std::nullopt);
+            answer.deliver(std::optional(std::filesystem::path(lua_tostring(L, -1))));
         }
 
         return 0;

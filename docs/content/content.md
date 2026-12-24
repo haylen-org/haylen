@@ -717,11 +717,14 @@ The class `content::ContentManager` of `haylen/content/ContentManager.hpp` drive
 ```cpp
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
 
 haylen::content::ContentManager& content = engine.getContent();
 if (!content.isLocal("world/asia/maps/tokyo.tmj")) {
-    content.acquire({"world/asia/maps/tokyo.tmj"}, {}, [](std::optional<haylen::content::Error> error) {
-        // The map is on the device unless the error says why it is not.
+    content.acquire({"world/asia/maps/tokyo.tmj"}, {}, [](const haylen::core::Result<void, haylen::content::Error>& result) {
+        if (!result.isOk()) {
+            haylen::core::Log::warning("The map did not come down. {}", result.getFailure().what());
+        }
     });
 }
 ```
@@ -742,11 +745,11 @@ if (!content.isLocal("world/asia/maps/tokyo.tmj")) {
 | `cancel()`, `retry()` | Stops what runs, and tries the required content again after a failure while the app waits for it. |
 | `getStatistics()` | Counters for debugging, without any secret, which the Content section of the debug overlay shows. They cover the files and the store, the reads of the content with the shards open, the chunks and bytes decoded with the time they took, and the reads that run. They cover the downloads with their bytes, rate, waiting records and running transfers, and the bytes that an update reuses. A survey on a worker, at most once a second while something reads the counters, adds the shards installed as files, those that the store or the server brings, the chunks that the device lacks and the prefetched ones among them. |
 
-The calls that answer later take the `core::Lifetime` of their owner last. The end of the owner drops their callbacks, while the download, the check or the update goes on for whoever still needs it.
+The calls that answer later hand their callback one `core::Result` with the value or the `content::Error` that says why there is none. They take the `core::Lifetime` of their owner last. The end of the owner drops their callbacks, while the download, the check or the update goes on for whoever still needs it.
 
 ### The downloads from a plugin
 
-A plugin of any language reaches the downloads of the app through the service `haylen.content.Downloads` of the plugin contract, on the frame thread. The function `getState` tells what the content manager does with the bytes that it received, `isLocal` tells whether an asset is on the device, `prefetch` brings assets before a level needs them, and `check`, `download`, `apply` and `cancel` drive the [updates](#updates). An answer comes once through its callback with an empty message, or with the sentence that says why the work failed. The end of its owner drops the answer while the download goes on. An app without a content server fails `check` and `download` with `unsupported`.
+A plugin of any language reaches the downloads of the app through the service `haylen.content.Downloads` of the plugin contract, on the frame thread. The function `getState` tells what the content manager does with the bytes that it received, `isLocal` tells whether an asset is on the device, `prefetch` brings assets before a level needs them, and `check`, `download`, `apply` and `cancel` drive the [updates](#updates). An answer comes once through its callback with an empty message, or with the `code` of the failure, such as `networkOffline`, and the sentence that says why the work failed. The end of its owner drops the answer while the download goes on. An app without a content server fails `check` and `download` with `unsupported`.
 
 ```cpp
 const auto downloads = engine.getClient<haylen::content::DownloadsClient>();
@@ -955,7 +958,7 @@ Every parser treats its bytes as hostile. It checks every offset and size agains
 
 ## Errors
 
-Failures of protected content raise `content::Error` of `haylen/content/Error.hpp`, a `std::runtime_error`. Its code tells a damaged install from a missing key, a network that is down or a rejected update. Its details hold the HTTP status of a failed request and the message of the platform, each empty when it does not apply. Messages and details name files, shards and IDs, and never keys or decrypted bytes. Lua sees each code with a lowercase first letter, such as `networkOffline`, in the table of [`content.error`](../lua-api/content.md#contenterror).
+Failures of protected content raise `content::Error` of `haylen/content/Error.hpp`, a `std::runtime_error`. Its code tells a damaged install from a missing key, a network that is down or a rejected update. Its details hold the HTTP status of a failed request and the message of the platform, each empty when it does not apply. Messages and details name files, shards and IDs, and never keys or decrypted bytes. Lua sees each code with a lowercase first letter, such as `networkOffline`, in the table of [`content.error`](../lua-api/content.md#contenterror). The method `getFailure` gives the same `core::Failure` that Lua sees, with the code, the message and the details in its data.
 
 The method `isRetryable` tells whether trying again may succeed without a new build of the app. It is true for `NetworkOffline`, `NetworkTimeout`, `NetworkCancelled`, `NetworkFailed`, `UpdateInterrupted`, `DiskFull`, `QuotaExceeded`, `CacheCorrupt`, `InsufficientStorage` and `StoreAssetUnavailable`, such as a network that comes back, room that the user frees on the device, a damaged record of the store that a download replaces or a pack that its store installs later. It is also true for `UnexpectedHttpStatus` without a status, or with a server error of `500` and above, a `408` or a `429`.
 

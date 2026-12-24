@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8d69c882883935774ef2f659d337d974ea8e873a42c20e9fc37ed1c30e69a3c6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1e7afaef62bd21b4561ced18959c960175fee8e772313110db0c7ae60c6d3592`.
 #pragma once
 
 #include <cstddef>
@@ -132,6 +132,7 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
         haylen::lua::ContractValues::readField(L, table, "available", [&] { result.available = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "generation", [&] { result.generation = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "downloadBytes", [&] { result.downloadBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
@@ -140,6 +141,7 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::content::DownloadsClient::Finished result;
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
@@ -152,6 +154,7 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
         haylen::lua::ContractValues::readField(L, table, "generation", [&] { result.generation = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "receivedBytes", [&] { result.receivedBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "totalBytes", [&] { result.totalBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }

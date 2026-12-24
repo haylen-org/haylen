@@ -25,6 +25,7 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/content/Transport.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -77,8 +78,8 @@ class Downloader final {
     struct Callbacks {
         std::function<void(const Progress&)> onProgress{};
 
-        // Runs exactly once, with no error when every chunk is on the device.
-        std::function<void(std::optional<Error>)> onComplete;
+        // Runs exactly once, without an error when every chunk is on the device.
+        std::function<void(core::Result<void, Error> result)> onComplete;
     };
 
     Downloader(core::JobSystem& jobSystem, Transport& contentTransport, std::shared_ptr<LocalStore> localStore);
@@ -128,8 +129,8 @@ class Downloader final {
         Progress progress;
         bool changed = false;
 
-        // The first failure of a request, which it reports once the records that arrived before it are on the device.
-        std::optional<Error> failure;
+        // How the request goes, with its first failure, which it reports once the records that arrived before it are on the device.
+        core::Result<void, Error> result{};
     };
 
     // A record that requests wait for, with what it must be.
@@ -177,7 +178,9 @@ class Downloader final {
         std::vector<std::uint8_t> headerBytes;
         std::optional<ShardHeader> header;
         bool indexed = false;
-        std::optional<Error> failure;
+
+        // Whether every piece so far is what the signed catalog says, or the first failure.
+        core::Result<void, Error> checked{};
     };
 
     void loadHeld(std::vector<Digest> storedIds);
@@ -185,22 +188,22 @@ class Downloader final {
     void receiveIndex(const Digest& shard, std::vector<std::uint8_t> bytes);
     void failShard(const Digest& shard, const Error& error);
     // Downloads a range of the file of a shard, or keeps the whole shard when the server sends all of it, which then calls `done` with no bytes, since the shard itself brings its index.
-    void fetchRange(const Digest& shard, std::uint64_t offset, std::uint64_t size, std::function<void(std::vector<std::uint8_t>, std::optional<Error>)> done);
+    void fetchRange(const Digest& shard, std::uint64_t offset, std::uint64_t size, std::function<void(core::Result<std::vector<std::uint8_t>, Error> bytes)> done);
     void plan(Shard& shard);
     void pump();
     [[nodiscard]] bool isForeground(const Transfer& transfer) const;
     void start(std::shared_ptr<Transfer> transfer);
     void receive(Transfer& transfer, std::span<const std::uint8_t> bytes);
-    void finishTransfer(const std::shared_ptr<Transfer>& transfer, std::optional<Error> failure);
-    void finishWholeTransfer(const Transfer& transfer, std::optional<Error> failure);
+    void finishTransfer(const std::shared_ptr<Transfer>& transfer, const core::Result<void, Error>& result);
+    void finishWholeTransfer(const Transfer& transfer, const core::Result<void, Error>& result);
     void verify(const Digest& shard, const Digest& storedId, std::vector<std::uint8_t> record);
     void beginWhole(const Digest& shard);
     void receiveWhole(const Digest& shard, std::span<const std::uint8_t> bytes);
     void receiveWholePiece(const Digest& shard, WholeShard& whole);
     static void startWholePiece(WholeShard& whole);
     void keepRecord(const Digest& shard, const Digest& keyId, std::uint64_t recordOffset, std::vector<std::uint8_t> record);
-    void finishWhole(const Digest& shard, std::optional<Error> failure);
-    void stored(const Digest& storedId, std::optional<Error> failure);
+    void finishWhole(const Digest& shard, const core::Result<void, Error>& result);
+    void stored(const Digest& storedId, const core::Result<void, Error>& written);
     void rejected(const Digest& storedId, const Error& error);
     void discardPartial(const Digest& shard, std::uint64_t recordOffset);
     // The bytes of one range request and whether the server sent the whole shard in their place, which its callbacks share.
@@ -211,7 +214,7 @@ class Downloader final {
 
     void fail(const Digest& storedId, const Error& error);
     void fail(std::uint64_t request, const Digest& storedId, const Error& error);
-    void complete(std::uint64_t request, std::optional<Error> failure);
+    void complete(std::uint64_t request, core::Result<void, Error> brought);
     void dropUnwanted();
 
     core::JobSystem& jobs;

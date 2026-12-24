@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
@@ -33,28 +34,29 @@ void ContentRestorer::bring(LostChunks::Request request) {
     const std::vector<Catalog::Chunk> chunks = request.chunks;
     // clang-format off
     downloader.fetch(shards, chunks, locate, {
-        .onComplete = [this, owner = lifetime.getLifetime(), request = std::move(request)](std::optional<Error> failure) mutable {
+        .onComplete = [this, owner = lifetime.getLifetime(), request = std::move(request)](const core::Result<void, Error>& brought) mutable {
             if (!owner.isEnded()) {
-                finish(std::move(request), failure);
+                finish(std::move(request), brought);
             }
         },
     }, Downloader::Priority::Foreground, Downloader::Use::Read);
     // clang-format on
 }
 
-void ContentRestorer::finish(LostChunks::Request request, const std::optional<Error>& failure) {
-    if (!failure) {
+void ContentRestorer::finish(LostChunks::Request request, const core::Result<void, Error>& brought) {
+    if (brought.isOk()) {
         lost->finish(request);
         return;
     }
 
-    if (failure->isRetryable()) {
-        core::Log::warning("Content that left the device while the app uses it did not come back, so it comes down again once the content server is within reach. {}", failure->what());
+    const Error& failure = brought.getFailure();
+    if (failure.isRetryable()) {
+        core::Log::warning("Content that left the device while the app uses it did not come back, so it comes down again once the content server is within reach. {}", failure.what());
         failed.push_back(std::move(request));
         return;
     }
 
-    core::Log::error("Content that left the device while the app uses it cannot come back. {}", failure->what());
+    core::Log::error("Content that left the device while the app uses it cannot come back. {}", failure.what());
     lost->refuse(request);
 }
 

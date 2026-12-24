@@ -10,6 +10,7 @@
 
 #include "haylen/content/Error.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
@@ -45,8 +46,8 @@ class Transport {
         std::function<void(const Start&)> onStart{};
         std::function<void(std::span<const std::uint8_t>)> onBytes{};
 
-        // Runs exactly once, with no error when every byte arrived, and nothing runs after it.
-        std::function<void(std::optional<Error>)> onComplete;
+        // Runs exactly once, without an error when every byte arrived, and nothing runs after it.
+        std::function<void(core::Result<void, Error> result)> onComplete;
     };
 
     // A download that runs. Cancelling it ends it with `NetworkCancelled`.

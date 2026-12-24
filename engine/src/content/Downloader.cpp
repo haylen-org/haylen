@@ -10,6 +10,7 @@
 #include "content/format/ShardHeader.hpp"
 #include "haylen/content/SecureMemory.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
@@ -102,7 +103,7 @@ std::uint64_t Downloader::fetch(std::shared_ptr<const ShardSet> shardSet, std::s
     }
 
     if (request.waiting.empty()) {
-        complete(id, std::nullopt);
+        complete(id, core::Result<void, Error>());
         return id;
     }
 
@@ -136,7 +137,7 @@ void Downloader::loadHeld(std::vector<Digest> storedIds) {
                 }
 
                 if (store->contains(storedId)) {
-                    stored(storedId, std::nullopt);
+                    stored(storedId, core::Result<void, Error>());
                     continue;
                 }
 
@@ -190,28 +191,27 @@ void Downloader::indexShard(Shard& shard) {
             }
 
             // The header comes first, since it says where the index lies at the end of the shard.
-            fetchRange(reference.shardId, 0, ShardHeader::kSize, [this, reference](std::vector<std::uint8_t> header, std::optional<Error> failure) {
-                if (failure) {
-                    failShard(reference.shardId, *failure);
+            fetchRange(reference.shardId, 0, ShardHeader::kSize, [this, reference](core::Result<std::vector<std::uint8_t>, Error> header) {
+                if (!header.isOk()) {
+                    failShard(reference.shardId, header.getFailure());
                     return;
                 }
 
-                std::optional<ShardHeader> parsed;
-                try {
-                    parsed = ShardHeader::parse(std::span(header).first<ShardHeader::kSize>(), reference.fileSize);
-                } catch (const Error& error) {
-                    failShard(reference.shardId, error);
+                const auto parsed = core::Result<ShardHeader, Error>::attempt([&] { return ShardHeader::parse(std::span(header.getValue()).first<ShardHeader::kSize>(), reference.fileSize); });
+                if (!parsed.isOk()) {
+                    failShard(reference.shardId, parsed.getFailure());
                     return;
                 }
 
-                fetchRange(reference.shardId, parsed->indexOffset, parsed->indexSize, [this, reference, header = std::move(header)](std::vector<std::uint8_t> indexBytes, std::optional<Error> indexFailure) mutable {
-                    if (indexFailure) {
-                        failShard(reference.shardId, *indexFailure);
+                const ShardHeader& place = parsed.getValue();
+                fetchRange(reference.shardId, place.indexOffset, place.indexSize, [this, reference, joined = std::move(header).getValue()](const core::Result<std::vector<std::uint8_t>, Error>& index) mutable {
+                    if (!index.isOk()) {
+                        failShard(reference.shardId, index.getFailure());
                         return;
                     }
 
-                    header.insert(header.end(), indexBytes.begin(), indexBytes.end());
-                    receiveIndex(reference.shardId, std::move(header));
+                    joined.insert(joined.end(), index.getValue().begin(), index.getValue().end());
+                    receiveIndex(reference.shardId, std::move(joined));
                 });
             });
         });
@@ -223,27 +223,24 @@ void Downloader::receiveIndex(const Digest& shardId, std::vector<std::uint8_t> b
     const Shard& shard = shards.at(shardId);
     // clang-format off
     jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), localStore = store, reference = shard.reference, keys = shard.keys, bytes = std::move(bytes)]() mutable {
-        std::shared_ptr<const ShardReader> index;
-        std::optional<Error> failure;
-        try {
-            index = std::make_shared<const ShardReader>(std::make_unique<ShardIndexFile>(bytes, reference), reference, *keys);
+        const auto index = core::Result<std::shared_ptr<const ShardReader>, Error>::attempt([&] {
+            auto reader = std::make_shared<const ShardReader>(std::make_unique<ShardIndexFile>(bytes, reference), reference, *keys);
             localStore->writeShardIndex(reference.shardId, bytes);
-        } catch (const Error& error) {
-            failure = error;
-        }
+            return reader;
+        });
 
-        pool.postToFrame([this, owner, shardId = reference.shardId, index, failure] {
+        pool.postToFrame([this, owner, shardId = reference.shardId, index] {
             if (owner.isEnded()) {
                 return;
             }
 
-            if (failure) {
-                failShard(shardId, *failure);
+            if (!index.isOk()) {
+                failShard(shardId, index.getFailure());
                 return;
             }
 
             Shard& indexed = shards.at(shardId);
-            indexed.index = index;
+            indexed.index = index.getValue();
             plan(indexed);
             pump();
         });
@@ -251,7 +248,7 @@ void Downloader::receiveIndex(const Digest& shardId, std::vector<std::uint8_t> b
     // clang-format on
 }
 
-void Downloader::fetchRange(const Digest& shardId, std::uint64_t offset, std::uint64_t size, std::function<void(std::vector<std::uint8_t>, std::optional<Error>)> done) {
+void Downloader::fetchRange(const Digest& shardId, std::uint64_t offset, std::uint64_t size, std::function<void(core::Result<std::vector<std::uint8_t>, Error> bytes)> done) {
     const Shard& shard = shards.at(shardId);
     auto fetch = std::make_shared<Fetch>();
     fetch->bytes.reserve(static_cast<std::size_t>(size));
@@ -277,17 +274,18 @@ void Downloader::fetchRange(const Digest& shardId, std::uint64_t offset, std::ui
             statistics.downloadedBytes += chunk.size();
             fetch->bytes.insert(fetch->bytes.end(), chunk.begin(), chunk.end());
         },
-        .onComplete = [this, owner = lifetime.getLifetime(), shardId, fetch, done = std::move(done)](std::optional<Error> failure) {
+        .onComplete = [this, owner = lifetime.getLifetime(), shardId, fetch, done = std::move(done)](const core::Result<void, Error>& result) {
             if (owner.isEnded()) {
                 return;
             }
 
             if (fetch->whole) {
-                finishWhole(shardId, std::move(failure));
+                finishWhole(shardId, result);
                 return;
             }
 
-            done(std::move(fetch->bytes), std::move(failure));
+            using Bytes = core::Result<std::vector<std::uint8_t>, Error>;
+            done(result.isOk() ? Bytes(std::move(fetch->bytes)) : Bytes(result.getFailure()));
         },
     }, lifetime.getLifetime());
     // clang-format on
@@ -461,9 +459,9 @@ void Downloader::start(std::shared_ptr<Transfer> transfer) {
 
             receive(*transfer, bytes);
         },
-        .onComplete = [this, owner = lifetime.getLifetime(), transfer](std::optional<Error> failure) {
+        .onComplete = [this, owner = lifetime.getLifetime(), transfer](const core::Result<void, Error>& result) {
             if (!owner.isEnded()) {
-                finishTransfer(transfer, std::move(failure));
+                finishTransfer(transfer, result);
             }
         },
     }, lifetime.getLifetime());
@@ -505,14 +503,14 @@ void Downloader::receive(Transfer& transfer, std::span<const std::uint8_t> bytes
     }
 }
 
-void Downloader::finishTransfer(const std::shared_ptr<Transfer>& transfer, std::optional<Error> failure) {
+void Downloader::finishTransfer(const std::shared_ptr<Transfer>& transfer, const core::Result<void, Error>& result) {
     std::erase(activeTransfers, transfer);
     if (transfer->whole) {
-        finishWholeTransfer(*transfer, std::move(failure));
+        finishWholeTransfer(*transfer, result);
         return;
     }
 
-    if (failure && !transfer->abandoned && transfer->current < transfer->records.size()) {
+    if (!result.isOk() && !transfer->abandoned && transfer->current < transfer->records.size()) {
         // The first bytes of the record that stopped stay for a resume, as long as they are worth a request of their own.
         const auto& [storedId, entry] = transfer->records[transfer->current];
         if (transfer->buffer.size() >= kMinimumPartialSize && !transfer->validator.empty()) {
@@ -530,7 +528,7 @@ void Downloader::finishTransfer(const std::shared_ptr<Transfer>& transfer, std::
         }
 
         for (std::size_t index = transfer->current; index < transfer->records.size(); ++index) {
-            fail(transfer->records[index].first, *failure);
+            fail(transfer->records[index].first, result.getFailure());
         }
     }
 
@@ -563,9 +561,9 @@ void Downloader::finishTransfer(const std::shared_ptr<Transfer>& transfer, std::
 }
 
 // The records of the range that the whole shard did not bring fail with what stopped it, or are planned again, which a shard that lacks them reports.
-void Downloader::finishWholeTransfer(const Transfer& transfer, std::optional<Error> failure) {
-    const std::optional<Error> stopped = failure ? failure : wholes.contains(transfer.shard) ? wholes.at(transfer.shard).failure : std::nullopt;
-    finishWhole(transfer.shard, std::move(failure));
+void Downloader::finishWholeTransfer(const Transfer& transfer, const core::Result<void, Error>& result) {
+    const core::Result<void, Error> whole = !result.isOk() || !wholes.contains(transfer.shard) ? result : wholes.at(transfer.shard).checked;
+    finishWhole(transfer.shard, result);
     for (const auto& [storedId, entry] : transfer.records) {
         const auto found = wanted.find(storedId);
         if (found == wanted.end() || found->second.verifying) {
@@ -573,8 +571,8 @@ void Downloader::finishWholeTransfer(const Transfer& transfer, std::optional<Err
         }
 
         found->second.transferring = false;
-        if (stopped) {
-            fail(storedId, *stopped);
+        if (!whole.isOk()) {
+            fail(storedId, whole.getFailure());
         } else {
             shards.at(found->second.shard).queued.push_back(storedId);
         }
@@ -604,8 +602,7 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
     found->second.verifying = true;
     // clang-format off
     jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), localStore = store, chunk = found->second.chunk, entry, keys = shard.keys, keyId = shard.index->getHeader().keyId, size, record = std::move(record)]() mutable {
-        std::optional<Error> failure;
-        try {
+        const auto opened = core::Result<void, Error>::attempt([&] {
             const ChunkRecord header = ChunkRecord::parse(std::span(record).first<ChunkRecord::kHeaderSize>());
             if (!header.describes(chunk) || header.codec != entry.codec || header.profile != entry.profile || header.plainSize != entry.plainSize) {
                 throw Error(Error::Code::CorruptChunk, "The downloaded chunk \"" + chunk.storedId.toHex() + "\" is damaged or was changed on its way.");
@@ -615,32 +612,25 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
             std::vector<std::uint8_t> plain;
             header.open(*keys->get(keyId), ciphertext, plain);
             SecureMemory::wipe(plain);
-        } catch (const Error& error) {
-            failure = error;
-        }
+        });
 
-        if (failure) {
-            pool.postToFrame([this, owner, storedId = chunk.storedId, size, failure] {
+        if (!opened.isOk()) {
+            pool.postToFrame([this, owner, storedId = chunk.storedId, size, opened] {
                 if (!owner.isEnded()) {
                     verifyingBytes -= size;
-                    rejected(storedId, *failure);
+                    rejected(storedId, opened.getFailure());
                 }
             });
             return;
         }
 
         pool.schedule([this, &pool, owner, localStore, storedId = chunk.storedId, keyId, size, record = std::move(record)] {
-            std::optional<Error> writeFailure;
-            try {
-                localStore->addRecord(keyId, record);
-            } catch (const Error& error) {
-                writeFailure = error;
-            }
+            const auto written = core::Result<void, Error>::attempt([&] { localStore->addRecord(keyId, record); });
 
-            pool.postToFrame([this, owner, storedId, size, writeFailure] {
+            pool.postToFrame([this, owner, storedId, size, written] {
                 if (!owner.isEnded()) {
                     verifyingBytes -= size;
-                    stored(storedId, writeFailure);
+                    stored(storedId, written);
                 }
             });
         }, {.pool = core::JobSystem::Pool::Io});
@@ -661,7 +651,7 @@ void Downloader::receiveWhole(const Digest& shardId, std::span<const std::uint8_
     }
 
     WholeShard& whole = found->second;
-    while (!bytes.empty() && !whole.failure) {
+    while (!bytes.empty() && whole.checked.isOk()) {
         const auto taken = static_cast<std::size_t>(std::min<std::uint64_t>(whole.pieceEnd - whole.position, bytes.size()));
         whole.piece.insert(whole.piece.end(), bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(taken));
         whole.position += taken;
@@ -670,11 +660,7 @@ void Downloader::receiveWhole(const Digest& shardId, std::span<const std::uint8_
             continue;
         }
 
-        try {
-            receiveWholePiece(shardId, whole);
-        } catch (const Error& error) {
-            whole.failure = error;
-        }
+        whole.checked = core::Result<void, Error>::attempt([&] { receiveWholePiece(shardId, whole); });
     }
 }
 
@@ -747,8 +733,7 @@ void Downloader::keepRecord(const Digest& shardId, const Digest& keyId, std::uin
     verifyingBytes += size;
     // clang-format off
     jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), localStore = store, chunk, keys = shards.at(shardId).keys, keyId, header, size, record = std::move(record)]() mutable {
-        std::optional<Error> failure;
-        try {
+        const auto written = core::Result<void, Error>::attempt([&] {
             if (chunk && !header.describes(*chunk)) {
                 throw Error(Error::Code::CorruptChunk, "The downloaded chunk \"" + chunk->storedId.toHex() + "\" is damaged or was changed on its way.");
             }
@@ -758,14 +743,12 @@ void Downloader::keepRecord(const Digest& shardId, const Digest& keyId, std::uin
             header.open(*keys->get(keyId), ciphertext, plain);
             SecureMemory::wipe(plain);
             localStore->addRecord(keyId, record);
-        } catch (const Error& error) {
-            failure = error;
-        }
+        });
 
-        pool.postToFrame([this, owner, storedId = header.storedId, size, failure] {
+        pool.postToFrame([this, owner, storedId = header.storedId, size, written] {
             if (!owner.isEnded()) {
                 verifyingBytes -= size;
-                stored(storedId, failure);
+                stored(storedId, written);
             }
         });
     });
@@ -773,19 +756,19 @@ void Downloader::keepRecord(const Digest& shardId, const Digest& keyId, std::uin
 }
 
 // A whole shard that stopped keeps the records that arrived whole, and one that stopped before its index fails the records that wait for the index.
-void Downloader::finishWhole(const Digest& shardId, std::optional<Error> failure) {
+void Downloader::finishWhole(const Digest& shardId, const core::Result<void, Error>& result) {
     const auto found = wholes.find(shardId);
     if (found == wholes.end()) {
         return;
     }
 
-    const std::optional<Error> stopped = failure ? std::move(failure) : std::move(found->second.failure);
+    const core::Result<void, Error> whole = result.isOk() ? std::move(found->second.checked) : result;
     const bool indexed = found->second.indexed;
     wholes.erase(found);
 
     Shard& shard = shards.at(shardId);
-    if (stopped && !indexed && !shard.index) {
-        failShard(shardId, *stopped);
+    if (!whole.isOk() && !indexed && !shard.index) {
+        failShard(shardId, whole.getFailure());
         pump();
         return;
     }
@@ -797,9 +780,9 @@ void Downloader::finishWhole(const Digest& shardId, std::optional<Error> failure
     pump();
 }
 
-void Downloader::stored(const Digest& storedId, std::optional<Error> failure) {
-    if (failure) {
-        fail(storedId, *failure);
+void Downloader::stored(const Digest& storedId, const core::Result<void, Error>& written) {
+    if (!written.isOk()) {
+        fail(storedId, written.getFailure());
         return;
     }
 
@@ -817,7 +800,7 @@ void Downloader::stored(const Digest& storedId, std::optional<Error> failure) {
         request.waiting.erase(storedId);
 
         if (request.waiting.empty()) {
-            complete(id, request.failure);
+            complete(id, std::move(request.result));
         }
     }
 }
@@ -885,8 +868,8 @@ void Downloader::fail(std::uint64_t id, const Digest& storedId, const Error& err
     Request& request = found->second;
     request.waiting.erase(storedId);
 
-    if (!request.failure) {
-        request.failure = error;
+    if (request.result.isOk()) {
+        request.result = error;
     }
 
     // clang-format off
@@ -904,7 +887,7 @@ void Downloader::fail(std::uint64_t id, const Digest& storedId, const Error& err
     });
     // clang-format on
     if (request.waiting.empty()) {
-        complete(id, request.failure);
+        complete(id, request.result);
         return;
     }
 
@@ -919,7 +902,7 @@ void Downloader::cancel(std::uint64_t request) {
     }
 }
 
-void Downloader::complete(std::uint64_t id, std::optional<Error> failure) {
+void Downloader::complete(std::uint64_t id, core::Result<void, Error> brought) {
     const auto found = requests.find(id);
     if (found == requests.end()) {
         return;
@@ -935,24 +918,24 @@ void Downloader::complete(std::uint64_t id, std::optional<Error> failure) {
 
     // The callbacks run in a later turn of the loop, so callers never meet them inside their own call.
     // clang-format off
-    auto finish = [&pool = jobs, owner = lifetime.getLifetime(), callbacks = std::move(request.callbacks), progress = request.progress](std::optional<Error> result) mutable {
+    auto finish = [&pool = jobs, owner = lifetime.getLifetime(), callbacks = std::move(request.callbacks), progress = request.progress](core::Result<void, Error> result) mutable {
         pool.postToFrame([owner, callbacks = std::move(callbacks), progress, result = std::move(result)] {
             if (owner.isEnded()) {
                 return;
             }
 
-            if (callbacks.onProgress && !result) {
+            if (callbacks.onProgress && result.isOk()) {
                 callbacks.onProgress({.receivedBytes = progress.totalBytes, .totalBytes = progress.totalBytes});
             }
 
             callbacks.onComplete(result);
         });
     };
-    if (failure || request.records.empty()) {
-        finish(std::move(failure));
+    if (!brought.isOk() || request.records.empty()) {
+        finish(std::move(brought));
     } else {
         store->load(request.records, [finish = std::move(finish)](bool ok) mutable {
-            finish(ok ? std::nullopt : std::optional(Error(Error::Code::CacheCorrupt, "The content store could not read in the downloaded content. Try again.")));
+            finish(ok ? core::Result<void, Error>() : core::Result<void, Error>(Error(Error::Code::CacheCorrupt, "The content store could not read in the downloaded content. Try again.")));
         });
     }
     // clang-format on

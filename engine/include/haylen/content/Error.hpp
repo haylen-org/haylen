@@ -9,11 +9,13 @@
 #include <utility>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Failure.hpp"
+#include "haylen/core/FailureSource.hpp"
 
 namespace haylen::content {
 
 // A failure of protected content, named by a code so callers can tell a damaged install from a missing key, a network that is down or a rejected update, with what else is known about it. Messages and details name files the app knows, manifests, packs and IDs, and never keys or decrypted bytes.
-class Error final : public std::runtime_error {
+class Error final : public std::runtime_error, public core::FailureSource {
   public:
     enum class Code {
         UnsupportedFormat,
@@ -84,6 +86,9 @@ class Error final : public std::runtime_error {
 
     // Whether trying again may succeed without a new build of the app, such as when a network comes back or a server recovers. A damaged install, a missing key or a rejected manifest stays as it is.
     [[nodiscard]] bool isRetryable() const noexcept;
+
+    // The failure with the name of the code, whose data holds `retryable` and every detail that is known under its name, such as `httpStatus`.
+    [[nodiscard]] core::Failure getFailure() const override;
 
     // The name of a code as Lua and events read it, such as `networkOffline`.
     [[nodiscard]] static std::string_view getCodeName(Code value) noexcept;

@@ -29,6 +29,7 @@
 #include "content/format/ShardReference.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "support/BrowserStoreFiles.hpp"
@@ -50,6 +51,9 @@ namespace haylen::lua::content {
 // The update of the content of an app from the channel of a publication tree that a local server serves, as an installed app goes through it: checks, downloads that stop and resume, the switch to the new content at the next start, and the fallbacks when a download or the content on the device is damaged.
 class UpdaterTest : public ::testing::Test {
   protected:
+    using Outcome = haylen::core::Result<void, haylen::content::Error>;
+    using Checked = haylen::core::Result<std::optional<haylen::content::UpdateOffer>, haylen::content::Error>;
+
     using Files = std::map<std::string, std::vector<std::uint8_t>>;
 
     static constexpr std::size_t kMegabyte = 1024 * 1024;
@@ -154,9 +158,9 @@ class UpdaterTest : public ::testing::Test {
         return std::make_unique<Client>(*this, std::make_unique<haylen::content::FolderStoreFiles>(store.getPath()), std::move(keys), std::move(provider));
     }
 
-    std::pair<std::optional<haylen::content::UpdateOffer>, std::optional<haylen::content::Error>> check(Client& client) {
-        std::optional<std::pair<std::optional<haylen::content::UpdateOffer>, std::optional<haylen::content::Error>>> result;
-        client.updater->check([&result](std::optional<haylen::content::UpdateOffer> offer, std::optional<haylen::content::Error> error) { result.emplace(std::move(offer), std::move(error)); });
+    Checked check(Client& client) {
+        std::optional<Checked> result;
+        client.updater->check([&result](Checked offer) { result.emplace(std::move(offer)); });
         if (!pumpUntil([&result] { return result.has_value(); })) {
             throw std::runtime_error("The check for an update never answered.");
         }
@@ -167,9 +171,9 @@ class UpdaterTest : public ::testing::Test {
     haylen::content::Updater::Collection collect(Client& client) {
         std::optional<haylen::content::Updater::Collection> collection;
         // clang-format off
-        client.updater->collect([&collection](haylen::content::Updater::Collection collected, std::optional<haylen::content::Error> error) {
-            EXPECT_FALSE(error);
-            collection = collected;
+        client.updater->collect([&collection](const haylen::core::Result<haylen::content::Updater::Collection, haylen::content::Error>& collected) {
+            ASSERT_TRUE(collected.isOk()) << collected.getFailure().what();
+            collection = collected.getValue();
         });
         // clang-format on
         if (!pumpUntil([&collection] { return collection.has_value(); })) {
@@ -180,21 +184,21 @@ class UpdaterTest : public ::testing::Test {
     }
 
     haylen::content::UpdateOffer requireOffer(Client& client) {
-        auto [offer, error] = check(client);
-        if (error) {
-            throw std::runtime_error(std::string("The check for an update failed. ") + error->what());
+        Checked offer = check(client);
+        if (!offer.isOk()) {
+            throw std::runtime_error(std::string("The check for an update failed. ") + offer.getFailure().what());
         }
 
-        if (!offer) {
+        if (!offer.getValue()) {
             throw std::runtime_error("The check found no update.");
         }
 
-        return std::move(*offer);
+        return *std::move(offer).getValue();
     }
 
-    std::optional<haylen::content::Error> install(Client& client, const haylen::content::UpdateOffer& offer) {
-        std::optional<std::optional<haylen::content::Error>> result;
-        client.updater->install(offer, {}, [&result](std::optional<haylen::content::Error> error) { result.emplace(std::move(error)); });
+    Outcome install(Client& client, const haylen::content::UpdateOffer& offer) {
+        std::optional<Outcome> result;
+        client.updater->install(offer, {}, [&result](Outcome outcome) { result.emplace(std::move(outcome)); });
         if (!pumpUntil([&result] { return result.has_value(); }, std::chrono::seconds(20))) {
             throw std::runtime_error("The install of the update never ended.");
         }
@@ -206,7 +210,7 @@ class UpdaterTest : public ::testing::Test {
     std::filesystem::path stageStoppedRecord() {
         server.dropAfter(1500 * 1024, 1);
         const std::unique_ptr<Client> client = connect();
-        if (!install(*client, requireOffer(*client))) {
+        if (install(*client, requireOffer(*client)).isOk()) {
             throw std::runtime_error("The install that the server stops in the middle succeeded.");
         }
 
@@ -264,7 +268,7 @@ TEST_F(UpdaterTest, InstallsAnUpdateThatPlaysFromTheNextStart) {
         const haylen::content::UpdateOffer offer = requireOffer(*client);
         EXPECT_EQ(offer.generation, 1U);
         server.clearExchanges();
-        ASSERT_FALSE(install(*client, offer));
+        ASSERT_TRUE(install(*client, offer).isOk());
 
         // The content plays as it was until the app starts again.
         EXPECT_EQ(readText(*client->package, "content/data/config.json"), R"({"level": 1})");
@@ -277,9 +281,9 @@ TEST_F(UpdaterTest, InstallsAnUpdateThatPlaysFromTheNextStart) {
     EXPECT_EQ(client->package->read("content/music/theme.ogg"), game.at("content/music/theme.ogg"));
     EXPECT_FALSE(client->package->takeRecovery());
 
-    auto [offer, error] = check(*client);
-    EXPECT_FALSE(offer);
-    EXPECT_FALSE(error);
+    const Checked offer = check(*client);
+    ASSERT_TRUE(offer.isOk()) << offer.getFailure().what();
+    EXPECT_FALSE(offer.getValue().has_value());
 }
 
 // A server that answers every range with the whole file, as a content delivery network does with a shard that it has not cached yet, still installs an update, and each shard downloads once, since the store keeps every record of a whole shard.
@@ -290,7 +294,7 @@ TEST_F(UpdaterTest, InstallsFromAServerThatAnswersRangesWithWholeShards) {
         const std::unique_ptr<Client> client = connect();
         const haylen::content::UpdateOffer offer = requireOffer(*client);
         server.clearExchanges();
-        ASSERT_FALSE(install(*client, offer));
+        ASSERT_TRUE(install(*client, offer).isOk());
 
         std::map<std::string, int> shardRequests;
         for (const test::ContentServer::Exchange& exchange : server.getExchanges()) {
@@ -319,18 +323,17 @@ TEST_F(UpdaterTest, AsksTheKeyProviderForTheKeyOfAnUpdate) {
     {
         const auto service = std::make_shared<test::ServiceKeyProvider>();
         const std::unique_ptr<Client> client = connect(release.getKeys(), service);
-        auto [refused, error] = check(*client);
-        EXPECT_FALSE(refused);
-        ASSERT_TRUE(error);
-        EXPECT_EQ(error->getCode(), haylen::content::Error::Code::KeyUnavailable) << error->what();
-        EXPECT_EQ(error->getDetails().keyId, rotatedId.toHex());
+        const Checked outcome = check(*client);
+        ASSERT_FALSE(outcome.isOk());
+        EXPECT_EQ(outcome.getFailure().getCode(), haylen::content::Error::Code::KeyUnavailable) << outcome.getFailure().what();
+        EXPECT_EQ(outcome.getFailure().getDetails().keyId, rotatedId.toHex());
         EXPECT_EQ(service->getRequests(), 1);
         EXPECT_EQ(readText(*client->package, "content/data/config.json"), R"({"level": 1})");
 
         service->allow(rotatedKey);
         const haylen::content::UpdateOffer offer = requireOffer(*client);
         EXPECT_EQ(service->getRequests(), 2);
-        ASSERT_FALSE(install(*client, offer));
+        ASSERT_TRUE(install(*client, offer).isOk());
     }
 
     // A start at which the provider does not hold the key yet plays the content before and keeps the update for a later start.
@@ -350,14 +353,13 @@ TEST_F(UpdaterTest, KeepsTheContentWhenTheDownloadOfTheManifestStops) {
     publish(makeUpdate(2));
     const std::unique_ptr<Client> client = connect();
     server.dropAfter(256);
-    auto [offer, error] = check(*client);
-    EXPECT_FALSE(offer);
-    EXPECT_TRUE(error);
+    const Checked outcome = check(*client);
+    EXPECT_FALSE(outcome.isOk());
     EXPECT_TRUE(client->package->getStore()->getState().pending.isZero());
     EXPECT_TRUE(client->package->getStore()->getState().active.isZero());
 
     const haylen::content::UpdateOffer again = requireOffer(*client);
-    ASSERT_FALSE(install(*client, again));
+    ASSERT_TRUE(install(*client, again).isOk());
 }
 
 // An app that stops while it checks for an update leaves the store as it was, and the next start finds the update again. The server holds its answers, so the app stops in the middle of its check however fast the machine is.
@@ -366,7 +368,7 @@ TEST_F(UpdaterTest, LeavesTheStoreAsItWasWhenTheAppStopsWhileItChecks) {
     {
         std::unique_ptr<Client> client = connect();
         server.setStalls(true);
-        client->updater->check([](std::optional<haylen::content::UpdateOffer>, std::optional<haylen::content::Error>) { ADD_FAILURE() << "An updater that is gone never answers."; });
+        client->updater->check([](const Checked&) { ADD_FAILURE() << "An updater that is gone never answers."; });
         ASSERT_TRUE(pumpUntil([this] { return server.getAnswering() > 0; }));
         client.reset();
         server.setStalls(false);
@@ -390,7 +392,7 @@ TEST_F(UpdaterTest, KeepsTheContentWhenThePowerFailsAsTheUpdateBecomesActive) {
 
         // The install writes the state twice: once to mark the update pending and once to make it active.
         crashing.crashOnWrite("state-", 1);
-        EXPECT_TRUE(install(*client, offer));
+        EXPECT_FALSE(install(*client, offer).isOk());
         EXPECT_TRUE(crashing.hasCrashed());
     }
     {
@@ -400,7 +402,7 @@ TEST_F(UpdaterTest, KeepsTheContentWhenThePowerFailsAsTheUpdateBecomesActive) {
         const haylen::content::UpdateOffer offer = requireOffer(*client);
         EXPECT_EQ(offer.downloadBytes, 0U) << "The records that reached the disk before the loss of power stay.";
         server.clearExchanges();
-        ASSERT_FALSE(install(*client, offer));
+        ASSERT_TRUE(install(*client, offer).isOk());
         EXPECT_EQ(server.getSentBytes(), 0U);
     }
 
@@ -418,7 +420,7 @@ TEST_F(UpdaterTest, NeverWritesAgainTheManifestThatTheStateNames) {
         const haylen::content::UpdateOffer offer = requireOffer(*client);
 
         crashing.crashOnWrite("manifests/", 1);
-        ASSERT_FALSE(install(*client, offer));
+        ASSERT_TRUE(install(*client, offer).isOk());
         EXPECT_FALSE(crashing.hasCrashed());
     }
 
@@ -438,15 +440,15 @@ TEST_F(UpdaterTest, ReadsInTheRecordsOfADownloadThatALoadWaitsFor) {
         browser.dropAppended();
         const auto client = std::make_unique<Client>(*this, std::move(files));
         const haylen::content::UpdateOffer offer = requireOffer(*client);
-        std::optional<std::optional<haylen::content::Error>> fetched;
+        std::optional<Outcome> fetched;
         // clang-format off
         client->downloader->fetch(offer.content->shards, offer.missing, [&client](const haylen::content::ShardReference& pack) { return client->updater->locate(pack); }, {
             .onProgress = {},
-            .onComplete = [&fetched](std::optional<haylen::content::Error> error) { fetched.emplace(std::move(error)); },
+            .onComplete = [&fetched](Outcome result) { fetched.emplace(std::move(result)); },
         }, haylen::content::Downloader::Priority::Foreground, use);
         // clang-format on
         ASSERT_TRUE(pumpUntil([&fetched] { return fetched.has_value(); }));
-        ASSERT_FALSE(*fetched);
+        ASSERT_TRUE(fetched->isOk()) << fetched->getFailure().what();
 
         const bool reads = use == haylen::content::Downloader::Use::Read;
         EXPECT_EQ(browser.getLoadedCount(), reads ? offer.missing.size() : 0U);
@@ -461,9 +463,9 @@ TEST_F(UpdaterTest, ReadsInTheRecordsOfADownloadThatALoadWaitsFor) {
         }
 
         // Keeping content that the store holds already reads nothing in and downloads nothing.
-        std::optional<std::optional<haylen::content::Error>> kept;
+        std::optional<Outcome> kept;
         server.clearExchanges();
-        client->downloader->fetch(offer.content->shards, offer.missing, [&client](const haylen::content::ShardReference& pack) { return client->updater->locate(pack); }, {.onComplete = [&kept](std::optional<haylen::content::Error> error) { kept.emplace(std::move(error)); }});
+        client->downloader->fetch(offer.content->shards, offer.missing, [&client](const haylen::content::ShardReference& pack) { return client->updater->locate(pack); }, {.onComplete = [&kept](Outcome result) { kept.emplace(std::move(result)); }});
         ASSERT_TRUE(pumpUntil([&kept] { return kept.has_value(); }));
         EXPECT_EQ(server.getSentBytes(), 0U);
         EXPECT_EQ(browser.getLoadedCount(), reads ? offer.missing.size() : 0U);
@@ -480,11 +482,11 @@ TEST_F(UpdaterTest, HoldsTransfersWhileTheStoreFallsBehind) {
     browser.setUnwrittenBytes(haylen::content::Downloader::kMaximumHeldBytes + 1);
     server.clearExchanges();
 
-    std::optional<std::optional<haylen::content::Error>> fetched;
+    std::optional<Outcome> fetched;
     // clang-format off
     client->downloader->fetch(offer.content->shards, offer.missing, [&client](const haylen::content::ShardReference& pack) { return client->updater->locate(pack); }, {
         .onProgress = {},
-        .onComplete = [&fetched](std::optional<haylen::content::Error> error) { fetched.emplace(std::move(error)); },
+        .onComplete = [&fetched](Outcome result) { fetched.emplace(std::move(result)); },
     });
     static_cast<void>(pumpUntil([&client] {
         client->downloader->update();
@@ -501,7 +503,7 @@ TEST_F(UpdaterTest, HoldsTransfersWhileTheStoreFallsBehind) {
         return fetched.has_value();
     }));
     // clang-format on
-    EXPECT_FALSE(*fetched);
+    EXPECT_TRUE(fetched->isOk()) << fetched->getFailure().what();
 }
 
 TEST_F(UpdaterTest, DownloadsOnlyWhatChanged) {
@@ -512,7 +514,7 @@ TEST_F(UpdaterTest, DownloadsOnlyWhatChanged) {
     EXPECT_LT(offer.downloadBytes, 200U * 1024U) << "The unchanged music and image come from the shards that ship with the app.";
     EXPECT_GT(offer.reusedBytes, 3U * kMegabyte) << "The offer reuses the bytes of the unchanged music and image.";
     server.clearExchanges();
-    ASSERT_FALSE(install(*client, offer));
+    ASSERT_TRUE(install(*client, offer).isOk());
     EXPECT_LT(server.getSentBytes(), 300U * 1024U);
 
     EXPECT_GE(server.getSentBytes(), offer.downloadBytes);
@@ -525,7 +527,7 @@ TEST_F(UpdaterTest, LetsGoOfTheDownloadOfAnInstallWhenItGoesAway) {
     const haylen::content::UpdateOffer offer = requireOffer(*client);
 
     server.setStalls(true);
-    client->updater->install(offer, {}, [](std::optional<haylen::content::Error>) { ADD_FAILURE() << "An updater that is gone never answers."; });
+    client->updater->install(offer, {}, [](const Outcome&) { ADD_FAILURE() << "An updater that is gone never answers."; });
     ASSERT_TRUE(pumpUntil([this] { return server.getAnswering() > 0; }));
     client->updater.reset();
     server.setStalls(false);
@@ -537,11 +539,10 @@ TEST_F(UpdaterTest, AnswersACheckWhoseReleaseFilesCannotBeRead) {
     publish(makeUpdate(2));
     const auto client = std::make_unique<Client>(*this, std::make_unique<haylen::content::FolderStoreFiles>(store.getPath()), nullptr, nullptr, std::make_shared<VanishingShards>(release.getFiles()));
 
-    auto [offer, error] = check(*client);
-    EXPECT_FALSE(offer);
-    ASSERT_TRUE(error);
-    EXPECT_EQ(error->getCode(), haylen::content::Error::Code::CacheCorrupt);
-    EXPECT_NE(std::string(error->what()).find("could not be opened"), std::string::npos) << error->what();
+    const Checked outcome = check(*client);
+    ASSERT_FALSE(outcome.isOk());
+    EXPECT_EQ(outcome.getFailure().getCode(), haylen::content::Error::Code::CacheCorrupt);
+    EXPECT_NE(std::string(outcome.getFailure().what()).find("could not be opened"), std::string::npos) << outcome.getFailure().what();
 }
 
 TEST_F(UpdaterTest, RefusesAChannelThatGoesBack) {
@@ -552,39 +553,37 @@ TEST_F(UpdaterTest, RefusesAChannelThatGoesBack) {
     publish(makeUpdate(3));
 
     const std::unique_ptr<Client> client = connect();
-    ASSERT_FALSE(install(*client, requireOffer(*client)));
+    ASSERT_TRUE(install(*client, requireOffer(*client)).isOk());
     std::filesystem::copy_file(older, channel, std::filesystem::copy_options::overwrite_existing);
     std::filesystem::remove(older);
 
-    auto [offer, error] = check(*client);
-    EXPECT_FALSE(offer);
-    ASSERT_TRUE(error);
-    EXPECT_EQ(error->getCode(), haylen::content::Error::Code::ManifestRollbackRejected);
+    const Checked outcome = check(*client);
+    ASSERT_FALSE(outcome.isOk());
+    EXPECT_EQ(outcome.getFailure().getCode(), haylen::content::Error::Code::ManifestRollbackRejected);
 }
 
 TEST_F(UpdaterTest, RefusesContentForLaterBuildsOfTheApp) {
     publish(makeUpdate(2), test::ReleaseFixture::kAppBuild + 1);
     const std::unique_ptr<Client> client = connect();
 
-    auto [offer, error] = check(*client);
-    EXPECT_FALSE(offer);
-    ASSERT_TRUE(error);
-    EXPECT_EQ(error->getCode(), haylen::content::Error::Code::ManifestIncompatible);
-    EXPECT_EQ(error->getDetails().manifestId.size(), haylen::content::Digest::kSize * 2) << "The failure names the manifest it refused.";
-    EXPECT_EQ(error->getDetails().platform, test::ReleaseFixture::kProfile);
+    const Checked outcome = check(*client);
+    ASSERT_FALSE(outcome.isOk());
+    EXPECT_EQ(outcome.getFailure().getCode(), haylen::content::Error::Code::ManifestIncompatible);
+    EXPECT_EQ(outcome.getFailure().getDetails().manifestId.size(), haylen::content::Digest::kSize * 2) << "The failure names the manifest it refused.";
+    EXPECT_EQ(outcome.getFailure().getDetails().platform, test::ReleaseFixture::kProfile);
 }
 
 TEST_F(UpdaterTest, KeepsTheContentWhenTheDeviceLacksRoom) {
     publish(makeUpdate(2));
     const auto client = std::make_unique<Client>(*this, std::make_unique<test::LimitedStoreFiles>(store.getPath(), 10 * kMegabyte));
-    const std::optional<haylen::content::Error> error = install(*client, requireOffer(*client));
+    const Outcome outcome = install(*client, requireOffer(*client));
 
-    ASSERT_TRUE(error);
-    EXPECT_EQ(error->getCode(), haylen::content::Error::Code::InsufficientStorage);
-    EXPECT_TRUE(error->isRetryable());
-    EXPECT_GT(error->getDetails().requiredBytes, error->getDetails().availableBytes);
-    EXPECT_EQ(error->getDetails().availableBytes, 10 * kMegabyte);
-    EXPECT_EQ(error->getDetails().manifestId.size(), haylen::content::Digest::kSize * 2) << "The failure names the manifest of the install.";
+    ASSERT_FALSE(outcome.isOk());
+    EXPECT_EQ(outcome.getFailure().getCode(), haylen::content::Error::Code::InsufficientStorage);
+    EXPECT_TRUE(outcome.getFailure().isRetryable());
+    EXPECT_GT(outcome.getFailure().getDetails().requiredBytes, outcome.getFailure().getDetails().availableBytes);
+    EXPECT_EQ(outcome.getFailure().getDetails().availableBytes, 10 * kMegabyte);
+    EXPECT_EQ(outcome.getFailure().getDetails().manifestId.size(), haylen::content::Digest::kSize * 2) << "The failure names the manifest of the install.";
     EXPECT_TRUE(client->package->getStore()->getState().active.isZero());
 }
 
@@ -594,12 +593,12 @@ TEST_F(UpdaterTest, KeepsTheContentWhenTheBrowserRunsOutOfQuota) {
     update["content/maps/world.bin"] = test::TestFiles::randomBytes(3 * kMegabyte, 22);
     publish(update);
     const auto client = std::make_unique<Client>(*this, std::make_unique<test::QuotaStoreFiles>(store.getPath(), kMegabyte));
-    const std::optional<haylen::content::Error> error = install(*client, requireOffer(*client));
+    const Outcome outcome = install(*client, requireOffer(*client));
 
-    ASSERT_TRUE(error);
-    EXPECT_EQ(error->getCode(), haylen::content::Error::Code::QuotaExceeded);
-    EXPECT_EQ(haylen::content::Error::getCodeName(error->getCode()), "quotaExceeded");
-    EXPECT_TRUE(error->isRetryable());
+    ASSERT_FALSE(outcome.isOk());
+    EXPECT_EQ(outcome.getFailure().getCode(), haylen::content::Error::Code::QuotaExceeded);
+    EXPECT_EQ(haylen::content::Error::getCodeName(outcome.getFailure().getCode()), "quotaExceeded");
+    EXPECT_TRUE(outcome.getFailure().isRetryable());
     EXPECT_TRUE(client->package->getStore()->getState().active.isZero());
 }
 
@@ -617,9 +616,9 @@ TEST_F(UpdaterTest, ResumesAnUpdateThatStoppedAndCommitsOnlyOnceItIsWhole) {
     server.dropAfter(1500 * 1024, 1);
     {
         const std::unique_ptr<Client> client = connect();
-        const std::optional<haylen::content::Error> error = install(*client, requireOffer(*client));
-        ASSERT_TRUE(error);
-        EXPECT_TRUE(error->isRetryable()) << static_cast<int>(error->getCode()) << " " << error->what();
+        const Outcome outcome = install(*client, requireOffer(*client));
+        ASSERT_FALSE(outcome.isOk());
+        EXPECT_TRUE(outcome.getFailure().isRetryable()) << static_cast<int>(outcome.getFailure().getCode()) << " " << outcome.getFailure().what();
         EXPECT_TRUE(client->package->getStore()->getState().active.isZero());
         const std::filesystem::path staging = store.getPath() / "staging";
         EXPECT_TRUE(pumpUntil([&staging] { return std::filesystem::exists(staging) && !std::filesystem::is_empty(staging); })) << "The record that stopped keeps its first bytes.";
@@ -632,7 +631,7 @@ TEST_F(UpdaterTest, ResumesAnUpdateThatStoppedAndCommitsOnlyOnceItIsWhole) {
     EXPECT_EQ(readText(*client->package, "content/data/config.json"), R"({"level": 1})");
     const haylen::content::UpdateOffer offer = requireOffer(*client);
     EXPECT_LT(offer.downloadBytes, whole);
-    ASSERT_FALSE(install(*client, offer));
+    ASSERT_TRUE(install(*client, offer).isOk());
     EXPECT_GE(client->downloader->getStatistics().resumedRecords, 1U);
     EXPECT_LT(server.getSentBytes(), whole);
 
@@ -653,8 +652,8 @@ TEST_F(UpdaterTest, DownloadsARecordWholeWhenItsStagedBytesAreDamaged) {
 
     {
         const std::unique_ptr<Client> client = connect();
-        const std::optional<haylen::content::Error> error = install(*client, requireOffer(*client));
-        EXPECT_FALSE(error) << error->what();
+        const Outcome outcome = install(*client, requireOffer(*client));
+        EXPECT_TRUE(outcome.isOk()) << outcome.getFailure().what();
         EXPECT_GE(client->downloader->getStatistics().resumedRecords, 1U);
     }
     const std::unique_ptr<Client> restarted = connect();
@@ -676,8 +675,8 @@ TEST_F(UpdaterTest, DiscardsAStagedStartThatDoesNotMatchItsRecord) {
 
     {
         const std::unique_ptr<Client> client = connect();
-        const std::optional<haylen::content::Error> error = install(*client, requireOffer(*client));
-        EXPECT_FALSE(error) << error->what();
+        const Outcome outcome = install(*client, requireOffer(*client));
+        EXPECT_TRUE(outcome.isOk()) << outcome.getFailure().what();
         EXPECT_EQ(client->downloader->getStatistics().resumedRecords, 0U);
         EXPECT_TRUE(pumpUntil([&staged] { return !std::filesystem::exists(staged); }));
     }
@@ -700,8 +699,8 @@ TEST_F(UpdaterTest, ReportsADownloadThatStoppedOnceTheRecordsThatArrivedAreOnThe
 
         gate.close();
         server.dropAfter(1500 * 1024, 1);
-        std::optional<std::optional<haylen::content::Error>> result;
-        client->updater->install(offer, {}, [&result](std::optional<haylen::content::Error> error) { result.emplace(std::move(error)); });
+        std::optional<Outcome> result;
+        client->updater->install(offer, {}, [&result](Outcome outcome) { result.emplace(std::move(outcome)); });
         // clang-format off
         ASSERT_TRUE(pumpUntil([this, &gate] {
             const std::vector<test::ContentServer::Exchange> exchanges = server.getExchanges();
@@ -713,8 +712,8 @@ TEST_F(UpdaterTest, ReportsADownloadThatStoppedOnceTheRecordsThatArrivedAreOnThe
 
         gate.open();
         ASSERT_TRUE(pumpUntil([&result] { return result.has_value(); }));
-        ASSERT_TRUE(*result);
-        EXPECT_TRUE((*result)->isRetryable());
+        ASSERT_FALSE(result->isOk());
+        EXPECT_TRUE(result->getFailure().isRetryable());
     }
 
     const std::unique_ptr<Client> restarted = connect();
@@ -726,11 +725,11 @@ TEST_F(UpdaterTest, FallsBackToThePreviousContentWhenTheActiveOneIsDamaged) {
     haylen::content::Digest second;
     {
         const std::unique_ptr<Client> client = connect();
-        ASSERT_FALSE(install(*client, requireOffer(*client)));
+        ASSERT_TRUE(install(*client, requireOffer(*client)).isOk());
         publish(makeUpdate(3));
         const haylen::content::UpdateOffer offer = requireOffer(*client);
         second = offer.content->manifest->getId();
-        ASSERT_FALSE(install(*client, offer));
+        ASSERT_TRUE(install(*client, offer).isOk());
     }
     std::filesystem::resize_file(store.getPath() / "manifests" / (second.toHex() + ".hmanifest"), 100);
 
@@ -748,7 +747,7 @@ TEST_F(UpdaterTest, FallsBackToTheContentThatShipsWhenNoDownloadIsUsable) {
     publish(makeUpdate(2));
     {
         const std::unique_ptr<Client> client = connect();
-        ASSERT_FALSE(install(*client, requireOffer(*client)));
+        ASSERT_TRUE(install(*client, requireOffer(*client)).isOk());
     }
     std::filesystem::remove_all(store.getPath() / "manifests");
 
@@ -762,7 +761,7 @@ TEST_F(UpdaterTest, ReplacesARecordThatTheDeviceDamaged) {
     publish(makeUpdate(2));
     {
         const std::unique_ptr<Client> client = connect();
-        ASSERT_FALSE(install(*client, requireOffer(*client)));
+        ASSERT_TRUE(install(*client, requireOffer(*client)).isOk());
     }
     for (const std::filesystem::directory_entry& segment : std::filesystem::directory_iterator(store.getPath() / "segments")) {
         std::filesystem::resize_file(segment.path(), std::filesystem::file_size(segment.path()) - 1);
@@ -772,12 +771,12 @@ TEST_F(UpdaterTest, ReplacesARecordThatTheDeviceDamaged) {
     const std::unique_ptr<Client> client = connect();
     const std::shared_ptr<const haylen::content::ReleasePackage::Content> content = client->package->getContent();
     EXPECT_THROW(static_cast<void>(client->package->read("content/maps/level.tmj")), haylen::content::Error);
-    std::optional<std::optional<haylen::content::Error>> fetched;
+    std::optional<Outcome> fetched;
     const std::vector<haylen::content::Catalog::Chunk> missing = haylen::content::Downloader::findMissing(*content->shards, haylen::content::Updater::getChunks(*content->catalog, haylen::content::Delivery::Required, {}));
     EXPECT_FALSE(missing.empty());
-    client->downloader->fetch(content->shards, missing, [client = client.get()](const haylen::content::ShardReference& pack) { return client->updater->locate(pack); }, {.onComplete = [&fetched](std::optional<haylen::content::Error> error) { fetched.emplace(std::move(error)); }});
+    client->downloader->fetch(content->shards, missing, [client = client.get()](const haylen::content::ShardReference& pack) { return client->updater->locate(pack); }, {.onComplete = [&fetched](Outcome result) { fetched.emplace(std::move(result)); }});
     ASSERT_TRUE(pumpUntil([&fetched] { return fetched.has_value(); }));
-    ASSERT_FALSE(*fetched);
+    ASSERT_TRUE(fetched->isOk()) << fetched->getFailure().what();
     EXPECT_EQ(client->package->read("content/maps/level.tmj"), makeUpdate(2).at("content/maps/level.tmj"));
 }
 
@@ -785,7 +784,7 @@ TEST_F(UpdaterTest, ReadsInWhatTheStoreHoldsInsteadOfDownloadingItAgain) {
     publish(makeUpdate(2));
     {
         const auto client = std::make_unique<Client>(*this, std::make_unique<test::BrowserStoreFiles>(store.getPath()));
-        ASSERT_FALSE(install(*client, requireOffer(*client)));
+        ASSERT_TRUE(install(*client, requireOffer(*client)).isOk());
     }
 
     // A store of the web reads records in only when they are needed, so a new visit starts with none of them readable.
@@ -809,16 +808,16 @@ TEST_F(UpdaterTest, ReadsInWhatTheStoreHoldsInsteadOfDownloadingItAgain) {
     EXPECT_EQ(haylen::content::Downloader::measure(missing, *client->package->getStore()), 0U) << "Reading records in downloads nothing.";
     server.clearExchanges();
 
-    std::optional<std::optional<haylen::content::Error>> fetched;
+    std::optional<Outcome> fetched;
     std::uint64_t total = 0;
     // clang-format off
     client->downloader->fetch(content->shards, missing, [&client](const haylen::content::ShardReference& pack) { return client->updater->locate(pack); }, {
         .onProgress = [&total](const haylen::content::Downloader::Progress& progress) { total = std::max(total, progress.totalBytes); },
-        .onComplete = [&fetched](std::optional<haylen::content::Error> error) { fetched.emplace(std::move(error)); },
+        .onComplete = [&fetched](Outcome result) { fetched.emplace(std::move(result)); },
     }, haylen::content::Downloader::Priority::Foreground, haylen::content::Downloader::Use::Read);
     // clang-format on
     ASSERT_TRUE(pumpUntil([&fetched] { return fetched.has_value(); }));
-    ASSERT_FALSE(*fetched);
+    ASSERT_TRUE(fetched->isOk()) << fetched->getFailure().what();
     EXPECT_EQ(total, 0U);
     EXPECT_EQ(server.getExchanges().size(), 0U) << "Nothing downloads that the store holds.";
     EXPECT_EQ(browser.getLoadedCount(), missing.size());
@@ -848,8 +847,8 @@ TEST_F(UpdaterTest, LetsBackgroundWorkHoldOneRequestAndTheForegroundGoFirst) {
         return chunks;
     };
     const auto fetch = [&](std::string_view path, haylen::content::Downloader::Priority priority) {
-        client->downloader->fetch(offer.content->shards, chunksOf(path), locate, {.onComplete = [&finished, name = std::string(path)](std::optional<haylen::content::Error> error) {
-            EXPECT_FALSE(error) << error->what();
+        client->downloader->fetch(offer.content->shards, chunksOf(path), locate, {.onComplete = [&finished, name = std::string(path)](const Outcome& outcome) {
+            EXPECT_TRUE(outcome.isOk()) << outcome.getFailure().what();
             finished.push_back(name);
         }}, priority);
     };
@@ -875,15 +874,15 @@ TEST_F(UpdaterTest, CancelsAnInstallBeforeItsDownloadStarts) {
     const haylen::content::UpdateOffer offer = requireOffer(*client);
     server.clearExchanges();
 
-    std::optional<std::optional<haylen::content::Error>> result;
-    client->updater->install(offer, {}, [&result](std::optional<haylen::content::Error> error) { result.emplace(std::move(error)); });
+    std::optional<Outcome> result;
+    client->updater->install(offer, {}, [&result](Outcome outcome) { result.emplace(std::move(outcome)); });
     client->updater->cancel();
     ASSERT_TRUE(pumpUntil([&result] { return result.has_value(); }));
-    ASSERT_TRUE(*result);
-    EXPECT_EQ((*result)->getCode(), haylen::content::Error::Code::NetworkCancelled);
+    ASSERT_FALSE(result->isOk());
+    EXPECT_EQ(result->getFailure().getCode(), haylen::content::Error::Code::NetworkCancelled);
     EXPECT_EQ(server.getSentBytes(), 0U);
 
-    EXPECT_FALSE(install(*client, offer)) << "The next install starts afresh.";
+    EXPECT_TRUE(install(*client, offer).isOk()) << "The next install starts afresh.";
 }
 
 TEST_F(UpdaterTest, SharesOneDownloadAmongRequestsAndKeepsItForTheOnesThatStay) {
@@ -892,17 +891,17 @@ TEST_F(UpdaterTest, SharesOneDownloadAmongRequestsAndKeepsItForTheOnesThatStay) 
     const haylen::content::UpdateOffer offer = requireOffer(*client);
     server.clearExchanges();
 
-    std::optional<std::optional<haylen::content::Error>> first;
-    std::optional<std::optional<haylen::content::Error>> second;
+    std::optional<Outcome> first;
+    std::optional<Outcome> second;
     const auto locate = [&client](const haylen::content::ShardReference& pack) { return client->updater->locate(pack); };
-    const std::uint64_t cancelled = client->downloader->fetch(offer.content->shards, offer.missing, locate, {.onComplete = [&first](std::optional<haylen::content::Error> error) { first.emplace(std::move(error)); }});
-    client->downloader->fetch(offer.content->shards, offer.missing, locate, {.onComplete = [&second](std::optional<haylen::content::Error> error) { second.emplace(std::move(error)); }});
+    const std::uint64_t cancelled = client->downloader->fetch(offer.content->shards, offer.missing, locate, {.onComplete = [&first](Outcome result) { first.emplace(std::move(result)); }});
+    client->downloader->fetch(offer.content->shards, offer.missing, locate, {.onComplete = [&second](Outcome result) { second.emplace(std::move(result)); }});
     client->downloader->cancel(cancelled);
     ASSERT_TRUE(pumpUntil([&first, &second] { return first.has_value() && second.has_value(); }));
 
-    ASSERT_TRUE(*first);
-    EXPECT_EQ((*first)->getCode(), haylen::content::Error::Code::NetworkCancelled);
-    EXPECT_FALSE(*second);
+    ASSERT_FALSE(first->isOk());
+    EXPECT_EQ(first->getFailure().getCode(), haylen::content::Error::Code::NetworkCancelled);
+    EXPECT_TRUE(second->isOk()) << second->getFailure().what();
     EXPECT_LE(server.getSentBytes(), offer.downloadBytes + 64 * 1024) << "Both requests share every download.";
 }
 
@@ -930,10 +929,10 @@ TEST_F(UpdaterTest, DownloadsARecordAgainAfterItFailedItsChecks) {
     const std::unique_ptr<Client> client = connect();
     const haylen::content::UpdateOffer offer = requireOffer(*client);
     const auto locate = [&client](const haylen::content::ShardReference& reference) { return client->updater->locate(reference); };
-    std::optional<std::optional<haylen::content::Error>> first;
-    client->downloader->fetch(offer.content->shards, offer.missing, locate, {.onComplete = [&first](std::optional<haylen::content::Error> error) { first.emplace(std::move(error)); }});
+    std::optional<Outcome> first;
+    client->downloader->fetch(offer.content->shards, offer.missing, locate, {.onComplete = [&first](Outcome result) { first.emplace(std::move(result)); }});
     ASSERT_TRUE(pumpUntil([&first] { return first.has_value(); }));
-    ASSERT_TRUE(*first);
+    ASSERT_FALSE(first->isOk());
 
     // Records that the damaged pack sent before may still fail their checks, but every attempt settles, and one that the whole pack serves succeeds.
     for (const auto& [pack, bytes] : originals) {
@@ -941,18 +940,18 @@ TEST_F(UpdaterTest, DownloadsARecordAgainAfterItFailedItsChecks) {
         server.touch(pack);
     }
 
-    std::optional<haylen::content::Error> failure;
+    Outcome last;
     for (int attempt = 0; attempt < 3; ++attempt) {
-        std::optional<std::optional<haylen::content::Error>> retried;
-        client->downloader->fetch(offer.content->shards, offer.missing, locate, {.onComplete = [&retried](std::optional<haylen::content::Error> error) { retried.emplace(std::move(error)); }});
+        std::optional<Outcome> retried;
+        client->downloader->fetch(offer.content->shards, offer.missing, locate, {.onComplete = [&retried](Outcome result) { retried.emplace(std::move(result)); }});
         ASSERT_TRUE(pumpUntil([&retried] { return retried.has_value(); }));
-        failure = *retried;
-        if (!failure) {
+        last = *retried;
+        if (last.isOk()) {
             break;
         }
     }
 
-    EXPECT_FALSE(failure);
+    EXPECT_TRUE(last.isOk()) << last.getFailure().what();
 }
 
 TEST_F(UpdaterTest, CollectsWhatNoRetainedContentUses) {
@@ -963,7 +962,7 @@ TEST_F(UpdaterTest, CollectsWhatNoRetainedContentUses) {
             publish(makeUpdate(level));
         }
 
-        ASSERT_FALSE(install(*client, requireOffer(*client)));
+        ASSERT_TRUE(install(*client, requireOffer(*client)).isOk());
     }
 
     const haylen::content::LocalStore::Statistics before = client->package->getStore()->getStatistics();
@@ -980,7 +979,7 @@ TEST_F(UpdaterTest, KeepsTheRecordsOfAnInstallThatStartsWhileACollectionRuns) {
     publish(makeUpdate(2));
     {
         const std::unique_ptr<Client> client = connect();
-        ASSERT_FALSE(install(*client, requireOffer(*client)));
+        ASSERT_TRUE(install(*client, requireOffer(*client)).isOk());
     }
 
     publish(makeUpdate(3));
@@ -992,18 +991,18 @@ TEST_F(UpdaterTest, KeepsTheRecordsOfAnInstallThatStartsWhileACollectionRuns) {
 
         // The collection waits for the device while it reads the manifests of the state, and the install starts meanwhile.
         gate.close();
-        std::optional<std::optional<haylen::content::Error>> collected;
-        client->updater->collect([&collected](haylen::content::Updater::Collection, std::optional<haylen::content::Error> error) { collected.emplace(std::move(error)); });
+        std::optional<haylen::core::Result<haylen::content::Updater::Collection, haylen::content::Error>> collected;
+        client->updater->collect([&collected](haylen::core::Result<haylen::content::Updater::Collection, haylen::content::Error> result) { collected.emplace(std::move(result)); });
         ASSERT_TRUE(pumpUntil([&gate] { return gate.isHolding(); }));
-        std::optional<std::optional<haylen::content::Error>> installed;
-        client->updater->install(offer, {}, [&installed](std::optional<haylen::content::Error> error) { installed.emplace(std::move(error)); });
+        std::optional<Outcome> installed;
+        client->updater->install(offer, {}, [&installed](Outcome result) { installed.emplace(std::move(result)); });
         // The install may end or wait for the device behind the collection, so this wait gives it time without requiring either.
         static_cast<void>(pumpUntil([&installed] { return installed.has_value(); }, std::chrono::seconds(2)));
 
         gate.open();
         ASSERT_TRUE(pumpUntil([&collected, &installed] { return collected.has_value() && installed.has_value(); }, std::chrono::seconds(20)));
-        EXPECT_FALSE(*collected);
-        EXPECT_FALSE(*installed);
+        EXPECT_TRUE(collected->isOk()) << collected->getFailure().what();
+        EXPECT_TRUE(installed->isOk()) << installed->getFailure().what();
     }
 
     const std::unique_ptr<Client> restarted = connect();

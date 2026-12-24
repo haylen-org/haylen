@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,8 +26,7 @@ class ContentBinding final {
     static constexpr std::array<std::string_view, 1> kOptions{"owner"};
 
     [[nodiscard]] static haylen::content::ContentManager& getManager(lua_State* L);
-    static void pushError(lua_State* L, const haylen::content::Error& error);
-    static void reject(lua_State* L, const lua::Promise& promise, const haylen::content::Error& failure);
+    static void reject(const lua::Promise& promise, const haylen::content::Error& failure);
     static void pushProgress(lua_State* L, const haylen::content::ContentManager::Progress& progress);
 
     // Names the assets of a prefetch that failed, which hold at least one asset, in its log line: the group, the one asset, or the first asset with the count of the others.

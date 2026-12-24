@@ -29,13 +29,13 @@ void ContractPackSource::acquire(const std::string& pack, std::function<void(con
             progress({.receivedBytes = event.receivedBytes, .totalBytes = event.totalBytes});
             return;
         case PackSourceClient::EventKind::Delivered:
-            std::exchange(*answer, nullptr)(std::filesystem::path(event.folder), std::nullopt);
+            std::exchange(*answer, nullptr)(std::optional(std::filesystem::path(event.folder)));
             return;
         case PackSourceClient::EventKind::Absent:
-            std::exchange(*answer, nullptr)(std::nullopt, std::nullopt);
+            std::exchange(*answer, nullptr)(std::optional<std::filesystem::path>());
             return;
         case PackSourceClient::EventKind::Failed:
-            std::exchange(*answer, nullptr)(std::nullopt, Error(Error::Code::StoreAssetUnavailable, "The source of packs failed to deliver the pack \"" + pack + "\". " + std::string(event.message)));
+            std::exchange(*answer, nullptr)(Error(Error::Code::StoreAssetUnavailable, "The source of packs failed to deliver the pack \"" + pack + "\". " + std::string(event.message)));
             return;
         }
     };
@@ -45,7 +45,7 @@ void ContractPackSource::acquire(const std::string& pack, std::function<void(con
         client.acquire(pack, core::ContractCallback::make(std::move(listener)));
     } catch (const core::ContractError& refusal) {
         if (*answer) {
-            std::exchange(*answer, nullptr)(std::nullopt, Error(Error::Code::StoreAssetUnavailable, "The source of packs refused to deliver the pack \"" + pack + "\": " + refusal.what()));
+            std::exchange(*answer, nullptr)(Error(Error::Code::StoreAssetUnavailable, "The source of packs refused to deliver the pack \"" + pack + "\": " + refusal.what()));
         }
     }
 }

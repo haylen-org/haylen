@@ -1,6 +1,10 @@
 #include "haylen/content/Error.hpp"
 
 #include <algorithm>
+#include <utility>
+
+#include "haylen/core/Failure.hpp"
+#include "haylen/core/Json.hpp"
 
 namespace haylen::content {
 
@@ -27,6 +31,29 @@ bool Error::isRetryable() const noexcept {
     default:
         return false;
     }
+}
+
+core::Failure Error::getFailure() const {
+    core::Json data{{"retryable", isRetryable()}};
+    if (details.httpStatus) {
+        data["httpStatus"] = *details.httpStatus;
+    }
+
+    if (details.requiredBytes) {
+        data["requiredBytes"] = *details.requiredBytes;
+    }
+
+    if (details.availableBytes) {
+        data["availableBytes"] = *details.availableBytes;
+    }
+
+    for (const auto& [name, value] : {std::pair{"path", &details.path}, {"manifestId", &details.manifestId}, {"packId", &details.packId}, {"contentId", &details.contentId}, {"storedId", &details.storedId}, {"keyId", &details.keyId}, {"platform", &details.platform}, {"platformMessage", &details.platformMessage}}) {
+        if (!value->empty()) {
+            data[name] = *value;
+        }
+    }
+
+    return {.code = std::string(getCodeName(code)), .message = what(), .data = std::move(data)};
 }
 
 std::string_view Error::getCodeName(Code value) noexcept {

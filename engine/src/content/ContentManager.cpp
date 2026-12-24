@@ -19,6 +19,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/StartHolds.hpp"
 #include "haylen/io/Path.hpp"
 #include "io/MountedPackage.hpp"
@@ -233,13 +234,13 @@ void ContentManager::bringBackLost() {
     engine.getJobs().run([store = release->getStore(), content, wanted = lostWanted, chunks = Updater::getChunks(*content->catalog, Delivery::Required, settings)] {
         const std::size_t lost = store->forgetLostRecords();
         return std::pair(lost, lost > 0 || wanted ? Downloader::findMissing(*content->shards, chunks) : std::vector<Catalog::Chunk>{});
-    }, [this, owner = lifetime.getLifetime(), content, wanted = lostWanted](core::JobSystem::Result<std::pair<std::size_t, std::vector<Catalog::Chunk>>> found) {
-        if (owner.isEnded() || !found.isOk() || (found.value->first == 0 && !wanted)) {
+    }, [this, owner = lifetime.getLifetime(), content, wanted = lostWanted](core::Result<std::pair<std::size_t, std::vector<Catalog::Chunk>>> found) {
+        if (owner.isEnded() || !found.isOk() || (found.getValue().first == 0 && !wanted)) {
             return;
         }
 
-        if (found.value->first > 0) {
-            core::Log::warning("The device removed {} downloaded records of the content while the app was in the background, so the content it needs comes down again.", found.value->first);
+        if (found.getValue().first > 0) {
+            core::Log::warning("The device removed {} downloaded records of the content while the app was in the background, so the content it needs comes down again.", found.getValue().first);
 
             if (!prefetching && !inBackground) {
                 prefetchRules();
@@ -247,16 +248,16 @@ void ContentManager::bringBackLost() {
         }
 
         // The prefetch, a read or the app may have brought back what the device removed.
-        if (found.value->second.empty()) {
-            finishBringingBack(std::nullopt);
+        if (found.getValue().second.empty()) {
+            finishBringingBack({});
             return;
         }
 
-        downloader->fetch(content->shards, found.value->second, [this](const ShardReference& pack) { return locate(pack); }, {
+        downloader->fetch(content->shards, found.getValue().second, [this](const ShardReference& pack) { return locate(pack); }, {
             .onProgress = {},
-            .onComplete = [this, owner](std::optional<Error> failure) {
+            .onComplete = [this, owner](const core::Result<void, Error>& result) {
                 if (!owner.isEnded()) {
-                    finishBringingBack(failure);
+                    finishBringingBack(result);
                 }
             },
         }, Downloader::Priority::Foreground, Downloader::Use::Read);
@@ -264,10 +265,10 @@ void ContentManager::bringBackLost() {
     // clang-format on
 }
 
-void ContentManager::finishBringingBack(const std::optional<Error>& failure) {
-    const bool failedBefore = std::exchange(lostWanted, failure.has_value());
-    if (failure) {
-        fail(*failure);
+void ContentManager::finishBringingBack(const core::Result<void, Error>& brought) {
+    const bool failedBefore = std::exchange(lostWanted, !brought.isOk());
+    if (!brought.isOk()) {
+        fail(brought.getFailure());
         return;
     }
 
@@ -308,10 +309,10 @@ void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::funct
     // clang-format off
     auto hold = std::make_shared<core::LifetimeSource>();
     engine.getStartHolds().hold({.owner = hold->getLifetime(), .seconds = 0.0, .reason = "the files that the app needs to start"});
-    acquire(paths, {}, [this, hold = std::move(hold), ready = std::move(ready)](std::optional<Error> failure) mutable {
-        if (failure) {
+    acquire(paths, {}, [this, hold = std::move(hold), ready = std::move(ready)](const core::Result<void, Error>& result) mutable {
+        if (!result.isOk()) {
             const core::Engine::PhaseScope scope(engine, core::Engine::Phase::Lifecycle);
-            engine.reportError(*failure);
+            engine.reportError(result.getFailure());
             return;
         }
 
@@ -350,17 +351,17 @@ void ContentManager::bringRequired() {
     // clang-format off
     engine.getJobs().run([content, rules = settings, store = release->getStore()] {
         return std::pair(Downloader::findMissing(*content->shards, Updater::getChunks(*content->catalog, Delivery::Required, rules)), store->getAvailableSpace());
-    }, [this, owner = lifetime.getLifetime(), content](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
+    }, [this, owner = lifetime.getLifetime(), content](core::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
         if (owner.isEnded()) {
             return;
         }
 
         if (!found.isOk()) {
-            fail(Error(Error::Code::CacheCorrupt, found.error));
+            fail(Error(Error::Code::CacheCorrupt, found.getFailure().message));
             return;
         }
 
-        const std::vector<Catalog::Chunk>& missing = found.value->first;
+        const std::vector<Catalog::Chunk>& missing = found.getValue().first;
         if (missing.empty()) {
             bringStartFiles();
             return;
@@ -372,7 +373,7 @@ void ContentManager::bringRequired() {
         }
 
         const std::uint64_t downloadBytes = Downloader::measure(missing, *release->getStore());
-        if (const std::optional<Error> lacking = checkRoom(downloadBytes, missing.size(), found.value->second)) {
+        if (const std::optional<Error> lacking = checkRoom(downloadBytes, missing.size(), found.getValue().second)) {
             fail(*lacking);
             return;
         }
@@ -380,25 +381,25 @@ void ContentManager::bringRequired() {
         progress = {.totalBytes = downloadBytes};
         downloader->fetch(content->shards, missing, [this](const ShardReference& pack) { return locate(pack); }, {
             .onProgress = [this](const Downloader::Progress& received) { progress = {.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes}; },
-            .onComplete = [this, owner](std::optional<Error> failure) {
+            .onComplete = [this, owner](const core::Result<void, Error>& result) {
                 if (owner.isEnded()) {
                     return;
                 }
 
-                if (!failure) {
+                if (result.isOk()) {
                     bringStartFiles();
                     return;
                 }
 
                 // Downloaded content that cannot come back in full never keeps the app from starting while the content it ships with can play.
                 if (release->getContent() != release->getBundledContent()) {
-                    core::Log::warning("The content of the app could not be brought back, so it plays the content it ships with: {}", failure->what());
+                    core::Log::warning("The content of the app could not be brought back, so it plays the content it ships with: {}", result.getFailure().what());
                     release->mount(release->getBundledContent());
                     bringRequired();
                     return;
                 }
 
-                fail(*failure);
+                fail(result.getFailure());
             },
         }, Downloader::Priority::Foreground, Downloader::Use::Read);
     });
@@ -415,13 +416,13 @@ void ContentManager::bringGroupManifest() {
     }
 
     // clang-format off
-    bringAssets({settings.groups}, [this](const Progress& received) { progress = received; }, [this, owner = lifetime.getLifetime()](std::optional<Error> failure) {
+    bringAssets({settings.groups}, [this](const Progress& received) { progress = received; }, [this, owner = lifetime.getLifetime()](const core::Result<void, Error>& result) {
         if (owner.isEnded()) {
             return;
         }
 
-        if (failure) {
-            fail(*failure);
+        if (!result.isOk()) {
+            fail(result.getFailure());
             return;
         }
 
@@ -439,13 +440,13 @@ void ContentManager::bringStartFiles() {
 
     if (!wanted.empty()) {
         // clang-format off
-        bringAssets(wanted, [this](const Progress& received) { progress = received; }, [this, owner = lifetime.getLifetime()](std::optional<Error> failure) {
+        bringAssets(wanted, [this](const Progress& received) { progress = received; }, [this, owner = lifetime.getLifetime()](const core::Result<void, Error>& result) {
             if (owner.isEnded()) {
                 return;
             }
 
-            if (failure) {
-                fail(*failure);
+            if (!result.isOk()) {
+                fail(result.getFailure());
                 return;
             }
 
@@ -480,13 +481,13 @@ void ContentManager::finishStart() {
 
     // The store forgets what no retained content uses before anything new arrives, and the background work begins after that.
     // clang-format off
-    updater->collect([this, owner = lifetime.getLifetime()](Updater::Collection, std::optional<Error> failure) {
+    updater->collect([this, owner = lifetime.getLifetime()](const core::Result<Updater::Collection, Error>& collected) {
         if (owner.isEnded()) {
             return;
         }
 
-        if (failure) {
-            core::Log::warning("The content store could not drop what the app no longer uses: {}", failure->what());
+        if (!collected.isOk()) {
+            core::Log::warning("The content store could not drop what the app no longer uses: {}", collected.getFailure().what());
         }
 
         if (!hasServer()) {
@@ -509,14 +510,14 @@ void ContentManager::prefetchRules() {
     // clang-format off
     engine.getJobs().run([content, rules = settings, store = release->getStore()] {
         return std::pair(Downloader::findMissing(*content->shards, Updater::getChunks(*content->catalog, Delivery::Prefetch, rules)), store->getAvailableSpace());
-    }, [this, owner = lifetime.getLifetime(), content](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
+    }, [this, owner = lifetime.getLifetime(), content](core::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
         if (owner.isEnded()) {
             return;
         }
 
         prefetching = false;
 
-        if (!found.isOk() || found.value->first.empty()) {
+        if (!found.isOk() || found.getValue().first.empty()) {
             prefetchWanted = false;
             return;
         }
@@ -526,8 +527,8 @@ void ContentManager::prefetchRules() {
             return;
         }
 
-        const std::vector<Catalog::Chunk>& missing = found.value->first;
-        if (const std::optional<Error> lacking = checkRoom(Downloader::measure(missing, *release->getStore()), missing.size(), found.value->second)) {
+        const std::vector<Catalog::Chunk>& missing = found.getValue().first;
+        if (const std::optional<Error> lacking = checkRoom(Downloader::measure(missing, *release->getStore()), missing.size(), found.getValue().second)) {
             core::Log::warning("The prefetched content does not download, and it downloads when the app asks for it: {}", lacking->what());
             prefetchWanted = false;
             return;
@@ -535,7 +536,7 @@ void ContentManager::prefetchRules() {
 
         prefetching = true;
         prefetchRequest = downloader->fetch(content->shards, missing, [this](const ShardReference& pack) { return locate(pack); }, {
-            .onComplete = [this, owner](std::optional<Error> failure) {
+            .onComplete = [this, owner](const core::Result<void, Error>& result) {
                 if (owner.isEnded()) {
                     return;
                 }
@@ -543,7 +544,7 @@ void ContentManager::prefetchRules() {
                 prefetching = false;
                 prefetchRequest = 0;
 
-                if (failure && failure->getCode() == Error::Code::NetworkCancelled) {
+                if (!result.isOk() && result.getFailure().getCode() == Error::Code::NetworkCancelled) {
                     if (!inBackground) {
                         prefetchRules();
                     }
@@ -551,8 +552,8 @@ void ContentManager::prefetchRules() {
                     return;
                 }
 
-                if (failure) {
-                    core::Log::warning("The prefetched content stopped downloading, and it goes on when the network comes back or downloads when the app asks for it: {}", failure->what());
+                if (!result.isOk()) {
+                    core::Log::warning("The prefetched content stopped downloading, and it goes on when the network comes back or downloads when the app asks for it: {}", result.getFailure().what());
                     return;
                 }
 
@@ -572,13 +573,13 @@ void ContentManager::stop() {
 void ContentManager::startCheck() {
     // A check or an install that the manager starts by itself starts again when the network comes back after it failed for want of it.
     // clang-format off
-    check([this](std::optional<Update> found, std::optional<Error> failure) {
-        if (failure) {
+    check([this](const core::Result<std::optional<Update>, Error>& found) {
+        if (!found.isOk()) {
             checkAgain = true;
             return;
         }
 
-        if (!found) {
+        if (!found.getValue()) {
             return;
         }
 
@@ -588,8 +589,8 @@ void ContentManager::startCheck() {
             return;
         }
 
-        download({}, [this](std::optional<Error> installFailure) {
-            if (installFailure) {
+        download({}, [this](const core::Result<void, Error>& installed) {
+            if (!installed.isOk()) {
                 checkAgain = true;
             }
         }, lifetime.getLifetime());
@@ -631,7 +632,7 @@ void ContentManager::bringAssets(const std::vector<std::string>& paths, Progress
                 onProgress({.receivedBytes = 1, .totalBytes = 1});
             }
 
-            done(std::nullopt);
+            done({});
         });
         // clang-format on
         return;
@@ -654,16 +655,16 @@ void ContentManager::bringAssets(const std::vector<std::string>& paths, Progress
     }
 
     // clang-format off
-    deliverPacks(std::move(packs), 0, std::make_shared<const PackSources>(packSources), onProgress, [this, wanted = std::move(wanted), onProgress, done = std::move(done), readIn](std::optional<Error> failure) mutable {
-        if (failure) {
-            done(std::move(failure));
+    deliverPacks(std::move(packs), 0, std::make_shared<const PackSources>(packSources), onProgress, [this, wanted = std::move(wanted), onProgress, done = std::move(done), readIn](core::Result<void, Error> delivered) mutable {
+        if (!delivered.isOk()) {
+            done(std::move(delivered));
             return;
         }
 
         std::erase_if(wanted, [this](const std::string& path) { return isLocal(path); });
 
         if (wanted.empty()) {
-            done(std::nullopt);
+            done({});
             return;
         }
 
@@ -674,15 +675,15 @@ void ContentManager::bringAssets(const std::vector<std::string>& paths, Progress
 
 void ContentManager::deliverPacks(std::vector<std::string> packs, std::size_t index, std::shared_ptr<const PackSources> sources, ProgressCallback onProgress, Completion done) {
     if (index == packs.size()) {
-        done(std::nullopt);
+        done({});
         return;
     }
 
     std::string pack = packs[index];
     // clang-format off
-    askSource(std::move(pack), sources, 0, onProgress, [this, packs = std::move(packs), index, sources, onProgress, done = std::move(done)](std::optional<Error> failure) mutable {
-        if (failure) {
-            done(std::move(failure));
+    askSource(std::move(pack), sources, 0, onProgress, [this, packs = std::move(packs), index, sources, onProgress, done = std::move(done)](core::Result<void, Error> delivered) mutable {
+        if (!delivered.isOk()) {
+            done(std::move(delivered));
             return;
         }
 
@@ -697,7 +698,7 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
     }
 
     if (index == sources->size()) {
-        done(std::nullopt);
+        done({});
         return;
     }
 
@@ -708,8 +709,8 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
 
     // The source answers once, and a source that its connection removes first answers that it does not deliver the pack, in the next frame.
     // clang-format off
-    auto answer = std::make_shared<std::function<void(std::optional<std::filesystem::path>, std::optional<Error>)>>();
-    *answer = [this, owner = lifetime.getLifetime(), held = std::weak_ptr(link), request, pack, sources, index, onProgress, done = std::move(done)](std::optional<std::filesystem::path> folder, std::optional<Error> failure) mutable {
+    auto answer = std::make_shared<PackSource::Delivery>();
+    *answer = [this, owner = lifetime.getLifetime(), held = std::weak_ptr(link), request, pack, sources, index, onProgress, done = std::move(done)](const core::Result<std::optional<std::filesystem::path>, Error>& folder) mutable {
         const std::shared_ptr<PackSourceLink> asked = held.lock();
 
         if (owner.isEnded() || !done) {
@@ -722,29 +723,29 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
             asked->waiting.erase(request);
         }
 
-        if (failure) {
-            finish(std::move(failure));
+        if (!folder.isOk()) {
+            finish(folder.getFailure());
             return;
         }
 
-        if (!folder) {
+        if (!folder.getValue()) {
             askSource(std::move(pack), std::move(sources), index + 1, std::move(onProgress), std::move(finish));
             return;
         }
 
         try {
-            addPackFolder(*folder);
+            addPackFolder(*folder.getValue());
         } catch (const std::runtime_error&) {
-            finish(Error(Error::Code::StoreAssetUnavailable, "The source of packs delivered the pack \"" + pack + "\" into \"" + folder->generic_string() + "\", which is no folder."));
+            finish(Error(Error::Code::StoreAssetUnavailable, "The source of packs delivered the pack \"" + pack + "\" into \"" + folder.getValue()->generic_string() + "\", which is no folder."));
             return;
         }
 
-        finish(std::nullopt);
+        finish({});
     };
     link->waiting.emplace(request, [&jobs = engine.getJobs(), owner = lifetime.getLifetime(), answer] {
         jobs.postToFrame([owner, answer] {
             if (!owner.isEnded()) {
-                (*answer)(std::nullopt, std::nullopt);
+                (*answer)(std::optional<std::filesystem::path>());
             }
         });
     });
@@ -752,8 +753,8 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
         if (!owner.isEnded() && onProgress) {
             onProgress({.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes});
         }
-    }, [answer](std::optional<std::filesystem::path> folder, std::optional<Error> failure) {
-        (*answer)(std::move(folder), std::move(failure));
+    }, [answer](core::Result<std::optional<std::filesystem::path>, Error> folder) {
+        (*answer)(std::move(folder));
     });
     // clang-format on
 }
@@ -783,19 +784,19 @@ void ContentManager::fetchFromServer(std::vector<std::string> wanted, ProgressCa
     // clang-format off
     engine.getJobs().run([content, chunks = std::move(chunks), store = release->getStore()] {
         return std::pair(Downloader::findMissing(*content->shards, chunks), store->getAvailableSpace());
-    }, [this, owner = lifetime.getLifetime(), content, onProgress = std::move(onProgress), done = std::move(done), readIn](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) mutable {
+    }, [this, owner = lifetime.getLifetime(), content, onProgress = std::move(onProgress), done = std::move(done), readIn](core::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) mutable {
         if (owner.isEnded()) {
             return;
         }
 
         if (!found.isOk()) {
-            done(Error(Error::Code::CacheCorrupt, found.error));
+            done(Error(Error::Code::CacheCorrupt, found.getFailure().message));
             return;
         }
 
-        const std::vector<Catalog::Chunk>& missing = found.value->first;
-        if (std::optional<Error> lacking = missing.empty() ? std::nullopt : checkRoom(Downloader::measure(missing, *release->getStore()), missing.size(), found.value->second)) {
-            done(std::move(lacking));
+        const std::vector<Catalog::Chunk>& missing = found.getValue().first;
+        if (std::optional<Error> lacking = missing.empty() ? std::nullopt : checkRoom(Downloader::measure(missing, *release->getStore()), missing.size(), found.getValue().second)) {
+            done(std::move(*lacking));
             return;
         }
 
@@ -805,19 +806,19 @@ void ContentManager::fetchFromServer(std::vector<std::string> wanted, ProgressCa
                     onProgress({.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes});
                 }
             },
-            .onComplete = [this, owner, done = std::move(done)](std::optional<Error> failure) {
-                if (!owner.isEnded() && !failure && restorer) {
+            .onComplete = [this, owner, done = std::move(done)](core::Result<void, Error> result) {
+                if (!owner.isEnded() && result.isOk() && restorer) {
                     restorer->resume();
                 }
 
-                done(std::move(failure));
+                done(std::move(result));
             },
         }, Downloader::Priority::Foreground, readIn ? Downloader::Use::Read : Downloader::Use::Keep);
     });
     // clang-format on
 }
 
-void ContentManager::check(std::function<void(std::optional<Update>, std::optional<Error>)> done, core::Lifetime owner) {
+void ContentManager::check(std::function<void(core::Result<std::optional<Update>, Error> update)> done, core::Lifetime owner) {
     if (!release) {
         throw std::logic_error("The app plays its folder in development, which has no updates. Build it in the Release configuration to check for updates.");
     }
@@ -833,28 +834,29 @@ void ContentManager::check(std::function<void(std::optional<Update>, std::option
     status = Status::Checking;
     error.reset();
     // clang-format off
-    updater->check([this, manager = lifetime.getLifetime(), done = owner.guard(std::move(done))](std::optional<UpdateOffer> found, std::optional<Error> failure) {
+    updater->check([this, manager = lifetime.getLifetime(), done = owner.guard(std::move(done))](const core::Result<std::optional<UpdateOffer>, Error>& found) {
         if (manager.isEnded()) {
             return;
         }
 
-        if (failure) {
-            fail(*failure);
-            engine.getEvents().emit(ContentUpdateFailed{.code = failure->getCode(), .message = failure->what()});
-            done(std::nullopt, std::move(failure));
+        if (!found.isOk()) {
+            const Error& failure = found.getFailure();
+            fail(failure);
+            engine.getEvents().emit(ContentUpdateFailed{.code = failure.getCode(), .message = failure.what()});
+            done(failure);
             return;
         }
 
         status = readyUpdate ? Status::Ready : Status::Idle;
 
-        if (!found) {
-            done(std::nullopt, std::nullopt);
+        if (!found.getValue()) {
+            done(std::optional<Update>());
             return;
         }
 
-        offer = std::make_shared<const UpdateOffer>(std::move(*found));
+        offer = std::make_shared<const UpdateOffer>(*found.getValue());
         engine.getEvents().emit(ContentUpdateAvailable{.generation = offer->generation, .downloadBytes = offer->downloadBytes});
-        done(getUpdate(), std::nullopt);
+        done(getUpdate());
     });
     // clang-format on
 }
@@ -868,9 +870,9 @@ void ContentManager::download(ProgressCallback onProgress, Completion done, core
     }
 
     // clang-format off
-    check([this, onProgress = std::move(onProgress), done = std::move(done)](std::optional<Update> found, std::optional<Error> failure) mutable {
-        if (failure || !found) {
-            done(std::move(failure));
+    check([this, onProgress = std::move(onProgress), done = std::move(done)](const core::Result<std::optional<Update>, Error>& found) mutable {
+        if (!found.isOk() || !found.getValue()) {
+            done(found.isOk() ? core::Result<void, Error>() : core::Result<void, Error>(found.getFailure()));
             return;
         }
 
@@ -889,22 +891,23 @@ void ContentManager::installOffer(ProgressCallback onProgress, Completion done) 
         if (onProgress) {
             onProgress(progress);
         }
-    }, [this, owner = lifetime.getLifetime(), installing = offer, done = std::move(done)](std::optional<Error> failure) {
+    }, [this, owner = lifetime.getLifetime(), installing = offer, done = std::move(done)](const core::Result<void, Error>& installed) {
         if (owner.isEnded()) {
             return;
         }
 
-        if (failure) {
-            fail(*failure);
-            engine.getEvents().emit(ContentUpdateFailed{.code = failure->getCode(), .message = failure->what()});
-            done(std::move(failure));
+        if (!installed.isOk()) {
+            const Error& failure = installed.getFailure();
+            fail(failure);
+            engine.getEvents().emit(ContentUpdateFailed{.code = failure.getCode(), .message = failure.what()});
+            done(failure);
             return;
         }
 
         status = Status::Ready;
         readyUpdate = installing;
         engine.getEvents().emit(ContentUpdateReady{.generation = readyUpdate->generation});
-        done(std::nullopt);
+        done({});
     });
     // clang-format on
 }
@@ -971,7 +974,7 @@ void ContentManager::startSurvey() {
         }
 
         return counted;
-    }, [this, owner = lifetime.getLifetime()](core::JobSystem::Result<Survey> counted) {
+    }, [this, owner = lifetime.getLifetime()](core::Result<Survey> counted) {
         if (owner.isEnded()) {
             return;
         }
@@ -980,7 +983,7 @@ void ContentManager::startSurvey() {
         surveyed = std::chrono::steady_clock::now();
 
         if (counted.isOk()) {
-            survey = *counted.value;
+            survey = counted.getValue();
         }
     });
     // clang-format on

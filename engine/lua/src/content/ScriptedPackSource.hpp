@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "haylen/content/PackSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "runtime/Owners.hpp"
 #include "toolkit/WeakReference.hpp"
 
@@ -35,7 +36,7 @@ class ScriptedPackSource final : public haylen::content::PackSource {
     struct Answer {
         Delivery done;
 
-        void deliver(std::optional<std::filesystem::path> folder, std::optional<haylen::content::Error> failure);
+        void deliver(haylen::core::Result<std::optional<std::filesystem::path>, haylen::content::Error> folder);
     };
 
     static int run(lua_State* L);

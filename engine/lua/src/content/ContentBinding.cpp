@@ -15,6 +15,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -31,40 +32,9 @@ haylen::content::ContentManager& ContentBinding::getManager(lua_State* L) {
     return lua::Runtime::getEngine(L).getContent();
 }
 
-void ContentBinding::pushError(lua_State* L, const haylen::content::Error& failure) {
-    lua_createtable(L, 0, 8);
-    lua::Stack::push(L, haylen::content::Error::getCodeName(failure.getCode()));
-    lua_setfield(L, -2, "code");
-    lua::Stack::push(L, std::string(failure.what()));
-    lua_setfield(L, -2, "message");
-    lua_pushboolean(L, failure.isRetryable() ? 1 : 0);
-    lua_setfield(L, -2, "retryable");
-    const haylen::content::Error::Details& details = failure.getDetails();
-    if (details.httpStatus) {
-        lua_pushinteger(L, *details.httpStatus);
-        lua_setfield(L, -2, "httpStatus");
-    }
-
-    if (details.requiredBytes) {
-        setInteger(L, "requiredBytes", *details.requiredBytes);
-    }
-
-    if (details.availableBytes) {
-        setInteger(L, "availableBytes", *details.availableBytes);
-    }
-
-    for (const auto& [field, value] : {std::pair{"path", &details.path}, {"manifestId", &details.manifestId}, {"packId", &details.packId}, {"contentId", &details.contentId}, {"storedId", &details.storedId}, {"keyId", &details.keyId}, {"platform", &details.platform}, {"platformMessage", &details.platformMessage}}) {
-        if (!value->empty()) {
-            lua::Stack::push(L, *value);
-            lua_setfield(L, -2, field);
-        }
-    }
-}
-
-// The app reads the failure of a content promise like the one of `content.error`, as the third value of its await.
-void ContentBinding::reject(lua_State* L, const lua::Promise& promise, const haylen::content::Error& failure) {
-    pushError(L, failure);
-    promise.rejectHandledFailure(L);
+// The app may ask for content without awaiting it, and the manager reports its own failures, so the rejection counts as handled.
+void ContentBinding::reject(const lua::Promise& promise, const haylen::content::Error& failure) {
+    promise.rejectHandled(failure.getFailure());
 }
 
 std::string ContentBinding::describeAssets(const std::string& group, const std::vector<std::string>& paths) {
@@ -149,11 +119,13 @@ int ContentBinding::progress(lua_State* L) {
 
 int ContentBinding::error(lua_State* L) {
     const std::optional<haylen::content::Error>& failure = getManager(L).getError();
-    if (failure) {
-        pushError(L, *failure);
-    } else {
+    if (!failure) {
         lua_pushnil(L);
+        return 1;
     }
+
+    const haylen::core::Failure described = failure->getFailure();
+    lua::CodedError::push(L, described.code, described.message, described.data);
 
     return 1;
 }
@@ -213,10 +185,10 @@ int ContentBinding::prefetch(lua_State* L) {
     // An app often prefetches without awaiting, so the log tells of the failure that its promise rejects with as handled.
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getContent().prefetch(paths, std::move(onProgress), [&engine, promise, group, paths](std::optional<haylen::content::Error> failure) {
-        if (failure) {
-            haylen::core::Log::warning("{} did not reach the device ahead of time: {}", describeAssets(group, paths), failure->what());
-            reject(engine.getService<lua::ScriptPlugin>().getState(), promise, *failure);
+    engine.getContent().prefetch(paths, std::move(onProgress), [promise, group, paths](const haylen::core::Result<void, haylen::content::Error>& result) {
+        if (!result.isOk()) {
+            haylen::core::Log::warning("{} did not reach the device ahead of time: {}", describeAssets(group, paths), result.getFailure().what());
+            reject(promise, result.getFailure());
             return;
         }
 
@@ -235,12 +207,13 @@ int ContentBinding::check(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getContent().check([&engine, promise](std::optional<haylen::content::ContentManager::Update> found, std::optional<haylen::content::Error> failure) {
-        if (failure) {
-            reject(engine.getService<lua::ScriptPlugin>().getState(), promise, *failure);
+    engine.getContent().check([promise](const haylen::core::Result<std::optional<haylen::content::ContentManager::Update>, haylen::content::Error>& update) {
+        if (!update.isOk()) {
+            reject(promise, update.getFailure());
             return;
         }
 
+        const std::optional<haylen::content::ContentManager::Update>& found = update.getValue();
         promise.resolve(found ? haylen::core::Json{{"generation", found->generation}, {"downloadBytes", found->downloadBytes}, {"reusedBytes", found->reusedBytes}} : haylen::core::Json());
     });
     // clang-format on
@@ -255,9 +228,9 @@ int ContentBinding::download(lua_State* L) {
     haylen::content::ContentManager::ProgressCallback onProgress = readProgress(L, 1);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getContent().download(std::move(onProgress), [&engine, promise](std::optional<haylen::content::Error> failure) {
-        if (failure) {
-            reject(engine.getService<lua::ScriptPlugin>().getState(), promise, *failure);
+    engine.getContent().download(std::move(onProgress), [promise](const haylen::core::Result<void, haylen::content::Error>& result) {
+        if (!result.isOk()) {
+            reject(promise, result.getFailure());
             return;
         }
 

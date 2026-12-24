@@ -80,12 +80,18 @@ print(string.format('%d of %d bytes', progress.receivedBytes, progress.totalByte
 
 #### content.error()
 
-Returns the last failure as a table, or `nil`.
+Returns the last failure as a table of the shape of every failure of Haylen, or `nil`.
 
 | Field | Meaning |
 | --- | --- |
 | `code` | The kind of failure, such as `'networkOffline'`, `'networkTimeout'`, `'insufficientStorage'`, `'quotaExceeded'`, `'rangeUnsupported'`, `'manifestIncompatible'` or `'manifestRollbackRejected'`. The [content guide](../content/content.md#errors) lists every code, with a capital first letter in C++. |
 | `message` | The sentence that explains it. |
+| `data` | What the failure knows besides, as the table below. |
+
+The table `data` always holds `retryable`, and every other field only when the failure knows it:
+
+| Field of `data` | Meaning |
+| --- | --- |
 | `retryable` | Whether trying again may succeed without a new build of the app, such as once the network comes back or room is freed. |
 | `httpStatus` | The status that the server answered, when the failure was one. |
 | `requiredBytes`, `availableBytes` | The room that an update needs and the room that is free, when the device lacked it. |
@@ -102,12 +108,12 @@ local content = require('haylen.content')
 
 local failure = content.error()
 if failure and failure.code == 'insufficientStorage' then
-    print('Free ' .. (failure.requiredBytes - failure.availableBytes) .. ' bytes to update.')
+    print('Free ' .. (failure.data.requiredBytes - failure.data.availableBytes) .. ' bytes to update.')
 end
 
 async.spawn(function()
     local done, message, prefetchFailure = content.prefetchAsync({'levels/forest.json'}):await()
-    if not done and prefetchFailure.retryable then
+    if not done and prefetchFailure.data.retryable then
         print('The level downloads later: ' .. message)
     end
 end)

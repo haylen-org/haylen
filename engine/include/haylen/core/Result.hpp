@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <exception>
 #include <stdexcept>
 #include <type_traits>
@@ -16,7 +17,7 @@ template <typename T, typename Error = Failure> class [[nodiscard]] Result final
     Result(T value) : content(std::in_place_index<0>, std::move(value)) {}
     Result(Error failure) : content(std::in_place_index<1>, std::move(failure)) {}
 
-    // Runs the work and answers what it returned or the failure of the exception that it threw.
+    // Runs the work and answers what it returned or the failure of the exception that it threw. A result whose error is an exception of its own answers that exception, and every other one leaves the call.
     template <typename Work>
     static Result attempt(Work&& work)
         requires std::is_same_v<Error, Failure>
@@ -26,6 +27,17 @@ template <typename T, typename Error = Failure> class [[nodiscard]] Result final
             return value;
         } catch (...) {
             return Failure::from(std::current_exception());
+        }
+    }
+    template <typename Work>
+    static Result attempt(Work&& work)
+        requires std::derived_from<Error, std::exception>
+    {
+        try {
+            T value = std::forward<Work>(work)();
+            return value;
+        } catch (const Error& failure) {
+            return failure;
         }
     }
 
@@ -73,7 +85,8 @@ template <typename Error> class [[nodiscard]] Result<void, Error> final {
     Result() = default;
     Result(Error failure) : answer(std::move(failure)) {}
 
-    template <typename Work> static Result attempt(Work&& work)
+    template <typename Work>
+    static Result attempt(Work&& work)
         requires std::is_same_v<Error, Failure>
     {
         try {
@@ -81,6 +94,17 @@ template <typename Error> class [[nodiscard]] Result<void, Error> final {
             return {};
         } catch (...) {
             return Failure::from(std::current_exception());
+        }
+    }
+    template <typename Work>
+    static Result attempt(Work&& work)
+        requires std::derived_from<Error, std::exception>
+    {
+        try {
+            std::forward<Work>(work)();
+            return {};
+        } catch (const Error& failure) {
+            return failure;
         }
     }
 

@@ -13,6 +13,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
@@ -124,9 +125,9 @@ void ContractTransport::complete(const std::shared_ptr<Download>& download, std:
 
     download->completed = true;
     releaseLater(download);
-    const std::function<void(std::optional<Error>)> onComplete = std::move(download->callbacks.onComplete);
+    const std::function<void(core::Result<void, Error>)> onComplete = std::move(download->callbacks.onComplete);
     download->callbacks = {};
-    onComplete(std::move(failure));
+    onComplete(failure ? core::Result<void, Error>(std::move(*failure)) : core::Result<void, Error>());
 }
 
 void ContractTransport::abandon(const std::shared_ptr<Download>& download) {

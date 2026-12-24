@@ -1,13 +1,14 @@
 #pragma once
 
 #include <span>
-#include <string>
 #include <string_view>
 
 #include "core/PendingCallbacks.hpp"
 #include "haylen/content/DownloadsProvider.hpp"
+#include "haylen/content/Error.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::core {
 class LifetimesService;
@@ -32,6 +33,9 @@ class DownloadsService final : public DownloadsProvider {
     void cancel() noexcept override;
 
   private:
+    // Answers the callback of a call without a value.
+    void finish(HaylenHandle pending, const core::Result<void, Error>& result);
+
     // Runs a call of the manager and answers `unsupported` where the app has no updates and `invalid` for an asset that does not exist.
     template <typename Call> static decltype(auto) answer(const Call& call);
 
@@ -40,8 +44,8 @@ class DownloadsService final : public DownloadsProvider {
     core::PendingCallbacks callbacks;
     core::LifetimeSource alive;
 
-    // The sentence of the last state, which stays valid until the next call.
-    std::string message;
+    // The failure of the last state, whose texts stay valid until the next call.
+    core::Failure stated;
 };
 
 } // namespace haylen::content

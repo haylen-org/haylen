@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `b075744645a82abeac983b189598f7d60b22f45e50062f27ecc3957315e79304`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `5ff10e598e82ca6ac5ba33c0dbf51391470c5a515d076a3fb6ace5be9723b4ac`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,7 @@ class DownloadsClient final {
         std::uint64_t generation{};
         std::uint64_t receivedBytes{};
         std::uint64_t totalBytes{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -43,6 +44,7 @@ class DownloadsClient final {
             result.generation = value.generation;
             result.receivedBytes = value.receivedBytes;
             result.totalBytes = value.totalBytes;
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
@@ -52,6 +54,7 @@ class DownloadsClient final {
             result.generation = value.generation;
             result.receivedBytes = value.receivedBytes;
             result.totalBytes = value.totalBytes;
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -60,6 +63,7 @@ class DownloadsClient final {
 
     // The end of a download.
     struct Finished {
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -67,11 +71,13 @@ class DownloadsClient final {
             HaylenContentDownloadsFinished result{};
             result.header.type = HAYLEN_CONTENT_DOWNLOADS_FINISHED_TYPE;
             result.header.next = value.next;
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Finished fromC(const HaylenContentDownloadsFinished& value) noexcept {
             Finished result;
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -83,6 +89,7 @@ class DownloadsClient final {
         bool available{};
         std::uint64_t generation{};
         std::uint64_t downloadBytes{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -93,6 +100,7 @@ class DownloadsClient final {
             result.available = value.available;
             result.generation = value.generation;
             result.downloadBytes = value.downloadBytes;
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
@@ -101,6 +109,7 @@ class DownloadsClient final {
             result.available = value.available;
             result.generation = value.generation;
             result.downloadBytes = value.downloadBytes;
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;

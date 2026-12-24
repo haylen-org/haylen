@@ -11,6 +11,7 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
@@ -37,8 +38,8 @@ template <typename Call> decltype(auto) DownloadsService::answer(const Call& cal
 DownloadsClient::State DownloadsService::getState() {
     const std::optional<Error>& error = manager->getError();
     const ContentManager::Progress& progress = manager->getProgress();
-    message = error ? error->what() : "";
-    return {.status = core::ContractEnums::convert<DownloadsClient::Status>(manager->getStatus(), "status"), .generation = manager->getGeneration(), .receivedBytes = progress.receivedBytes, .totalBytes = progress.totalBytes, .message = message};
+    stated = error ? error->getFailure() : core::Failure{.code = {}};
+    return {.status = core::ContractEnums::convert<DownloadsClient::Status>(manager->getStatus(), "status"), .generation = manager->getGeneration(), .receivedBytes = progress.receivedBytes, .totalBytes = progress.totalBytes, .code = stated.code, .message = stated.message};
 }
 
 bool DownloadsService::isLocal(std::string_view path) {
@@ -50,7 +51,7 @@ void DownloadsService::prefetch(std::span<const HaylenString> paths, HaylenOwner
     std::ranges::transform(paths, std::back_inserter(wanted), [](HaylenString path) { return std::string(core::ContractValues::fromC(path)); });
     // clang-format off
     callbacks.begin(finished, *lifetimes, owner, [&](HaylenHandle pending) {
-        const auto done = [this, pending](const std::optional<Error>& error) { callbacks.answer(pending, DownloadsClient::Finished{.message = error ? error->what() : ""}); };
+        const auto done = [this, pending](const core::Result<void, Error>& result) { finish(pending, result); };
         answer([&] { manager->prefetch(wanted, {}, done, alive.getLifetime()); });
     });
     // clang-format on
@@ -59,9 +60,15 @@ void DownloadsService::prefetch(std::span<const HaylenString> paths, HaylenOwner
 void DownloadsService::check(HaylenOwner owner, HaylenCallback checked) {
     // clang-format off
     callbacks.begin(checked, *lifetimes, owner, [&](HaylenHandle pending) {
-        const auto done = [this, pending](const std::optional<ContentManager::Update>& found, const std::optional<Error>& error) {
-            const ContentManager::Update update = found.value_or(ContentManager::Update{});
-            callbacks.answer(pending, DownloadsClient::Checked{.available = found.has_value(), .generation = update.generation, .downloadBytes = update.downloadBytes, .message = error ? error->what() : ""});
+        const auto done = [this, pending](const core::Result<std::optional<ContentManager::Update>, Error>& found) {
+            if (!found.isOk()) {
+                const core::Failure failure = found.getFailure().getFailure();
+                callbacks.answer(pending, DownloadsClient::Checked{.code = failure.code, .message = failure.message});
+                return;
+            }
+
+            const ContentManager::Update update = found.getValue().value_or(ContentManager::Update{});
+            callbacks.answer(pending, DownloadsClient::Checked{.available = found.getValue().has_value(), .generation = update.generation, .downloadBytes = update.downloadBytes});
         };
         answer([&] { manager->check(done, alive.getLifetime()); });
     });
@@ -71,10 +78,15 @@ void DownloadsService::check(HaylenOwner owner, HaylenCallback checked) {
 void DownloadsService::download(HaylenOwner owner, HaylenCallback finished) {
     // clang-format off
     callbacks.begin(finished, *lifetimes, owner, [&](HaylenHandle pending) {
-        const auto done = [this, pending](const std::optional<Error>& error) { callbacks.answer(pending, DownloadsClient::Finished{.message = error ? error->what() : ""}); };
+        const auto done = [this, pending](const core::Result<void, Error>& result) { finish(pending, result); };
         answer([&] { manager->download({}, done, alive.getLifetime()); });
     });
     // clang-format on
+}
+
+void DownloadsService::finish(HaylenHandle pending, const core::Result<void, Error>& result) {
+    const core::Failure failure = result.isOk() ? core::Failure{.code = {}} : result.getFailure().getFailure();
+    callbacks.answer(pending, DownloadsClient::Finished{.code = failure.code, .message = failure.message});
 }
 
 void DownloadsService::apply() {

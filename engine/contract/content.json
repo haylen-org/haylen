@@ -837,6 +837,7 @@
             {"name": "generation", "type": "u64", "documentation": "The generation of the content that plays: 1 for the content that ships with a release and 0 in development."},
             {"name": "receivedBytes", "type": "u64", "documentation": "The bytes that the download received."},
             {"name": "totalBytes", "type": "u64", "documentation": "The bytes that the download needs."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that ended the last work, such as `networkOffline`, or an empty text."},
             {"name": "message", "type": "string", "documentation": "Why the last work failed, valid until the next call, or an empty text."}
           ]
         },
@@ -844,6 +845,7 @@
           "name": "Finished",
           "documentation": "The end of a download.",
           "fields": [
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `networkOffline`, which is empty when it worked."},
             {"name": "message", "type": "string", "documentation": "Empty when it worked, or the sentence that says why it failed."}
           ]
         },
@@ -854,6 +856,7 @@
             {"name": "available", "type": "bool", "documentation": "Whether the channel offers newer content."},
             {"name": "generation", "type": "u64", "documentation": "The generation of the newer content."},
             {"name": "downloadBytes", "type": "u64", "documentation": "The bytes that installing it downloads."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `networkOffline`, which is empty when it worked."},
             {"name": "message", "type": "string", "documentation": "Empty when it worked, or the sentence that says why it failed."}
           ]
         }

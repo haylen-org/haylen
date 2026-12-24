@@ -34,7 +34,6 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
@@ -42,6 +41,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/StartHolds.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -150,10 +150,10 @@ class ContentManagerTest : public test::ContentAppFixture {
         releaseGame();
         run(ship());
         ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
-        std::optional<std::optional<haylen::content::Error>> brought;
-        engine->getContent().acquire({"levels/forest.tmj"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = std::move(error); });
+        std::optional<haylen::core::Result<void, haylen::content::Error>> brought;
+        engine->getContent().acquire({"levels/forest.tmj"}, {}, [&brought](haylen::core::Result<void, haylen::content::Error> result) { brought = std::move(result); });
         ASSERT_TRUE(frameUntil([&brought] { return brought.has_value(); }));
-        ASSERT_FALSE(*brought) << (*brought)->what();
+        ASSERT_TRUE(brought->isOk()) << brought->getFailure().what();
         ASSERT_FALSE(engine->getContent().isLocal("levels/trees.tsj"));
     }
 
@@ -264,7 +264,7 @@ TEST_F(ContentManagerTest, TellsThatAnAppWithoutItsStoreHasNoUpdates) {
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
 
     try {
-        engine->getContent().check([](std::optional<haylen::content::ContentManager::Update>, std::optional<haylen::content::Error>) { ADD_FAILURE() << "A check that cannot start never answers."; });
+        engine->getContent().check([](const haylen::core::Result<std::optional<haylen::content::ContentManager::Update>, haylen::content::Error>&) { ADD_FAILURE() << "A check that cannot start never answers."; });
         FAIL() << "A check without the store raises.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The content store of the app could not be opened on this device, so it has no updates. The log of the app tells why.");
@@ -330,10 +330,10 @@ TEST_F(ContentManagerTest, ReadsAMountedFileWithoutTheDownloadOfTheOneThatItCove
     EXPECT_TRUE(engine->getContent().isLocal("levels/forest.json"));
     EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")->at("trees"), 3);
 
-    std::optional<std::optional<haylen::content::Error>> brought;
-    engine->getContent().acquire({"levels/forest.json"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = std::move(error); });
+    std::optional<haylen::core::Result<void, haylen::content::Error>> brought;
+    engine->getContent().acquire({"levels/forest.json"}, {}, [&brought](haylen::core::Result<void, haylen::content::Error> result) { brought = std::move(result); });
     ASSERT_TRUE(frameUntil([&brought] { return brought.has_value(); }));
-    EXPECT_FALSE(brought->has_value());
+    EXPECT_TRUE(brought->isOk());
 
     mounts.remove(mount);
     EXPECT_FALSE(engine->getContent().isLocal("levels/forest.json"));
@@ -552,7 +552,7 @@ TEST_F(ContentManagerTest, ForgetsTheFailureOnceTheAppBroughtTheRemovedContentBa
 
     setPacksStatus(0);
     std::optional<bool> brought;
-    engine->getContent().acquire({"data/config.json"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = !error; });
+    engine->getContent().acquire({"data/config.json"}, {}, [&brought](const haylen::core::Result<void, haylen::content::Error>& result) { brought = result.isOk(); });
     ASSERT_TRUE(frameUntil([&brought] { return brought.has_value(); }));
     EXPECT_TRUE(*brought);
 
@@ -613,7 +613,7 @@ TEST_F(ContentManagerTest, RejectsAPrefetchWithTheFailureThatDescribesIt) {
     ASSERT_EQ(luaL_dostring(L, R"lua(
         require('async').spawn(function()
             local done, message, failure = require('haylen.content').prefetchAsync({'levels/forest.json'}):await()
-            prefetched = {done = done, message = message, code = failure.code, status = failure.httpStatus, retryable = failure.retryable, pack = failure.packId, record = failure.storedId, text = failure.message}
+            prefetched = {done = done, message = message, code = failure.code, status = failure.data.httpStatus, retryable = failure.data.retryable, pack = failure.data.packId, record = failure.data.storedId, text = failure.message}
         end)
     )lua"), LUA_OK) << lua_tostring(L, -1);
     ASSERT_TRUE(frameUntil([L] {
@@ -650,10 +650,10 @@ TEST_F(ContentManagerTest, UpdatesFromTheChannelAndAppliesTheUpdateOnRestart) {
 
     std::optional<std::string> ready;
     const haylen::core::ScopedConnection listener(engine->getEvents().on<haylen::content::ContentManager::ContentUpdateReady>([&ready](const haylen::content::ContentManager::ContentUpdateReady& announced, haylen::core::EventBus::Event&) { ready = std::to_string(announced.generation); }));
-    std::optional<std::optional<haylen::content::Error>> downloaded;
-    engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
+    std::optional<haylen::core::Result<void, haylen::content::Error>> downloaded;
+    engine->getContent().download({}, [&downloaded](haylen::core::Result<void, haylen::content::Error> result) { downloaded = std::move(result); });
     ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
-    ASSERT_FALSE(*downloaded) << (*downloaded)->what();
+    ASSERT_TRUE(downloaded->isOk()) << downloaded->getFailure().what();
     engine->frame(1.0 / 60.0);
 
     EXPECT_TRUE(ready);
@@ -694,10 +694,10 @@ TEST_F(ContentManagerTest, LeavesAnUpdateToTheAppWhereTheStoreKeepsNothingForThe
     EXPECT_EQ(reasons, 1);
     EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Idle);
 
-    std::optional<std::optional<haylen::content::Error>> downloaded;
-    engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
+    std::optional<haylen::core::Result<void, haylen::content::Error>> downloaded;
+    engine->getContent().download({}, [&downloaded](haylen::core::Result<void, haylen::content::Error> result) { downloaded = std::move(result); });
     ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
-    ASSERT_FALSE(*downloaded) << (*downloaded)->what();
+    ASSERT_TRUE(downloaded->isOk()) << downloaded->getFailure().what();
     engine->getContent().apply();
     EXPECT_EQ(engine->getContent().getGeneration(), offered) << "An update that the app asks for plays in the same run.";
 }
@@ -708,15 +708,15 @@ TEST_F(ContentManagerTest, AppliesTheInstalledUpdateAlsoOnceACheckFoundNewerCont
     publish(update);
     run(ship());
     engine->frame(1.0 / 60.0);
-    std::optional<std::optional<haylen::content::Error>> downloaded;
-    engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
+    std::optional<haylen::core::Result<void, haylen::content::Error>> downloaded;
+    engine->getContent().download({}, [&downloaded](haylen::core::Result<void, haylen::content::Error> result) { downloaded = std::move(result); });
     ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
-    ASSERT_FALSE(*downloaded) << (*downloaded)->what();
+    ASSERT_TRUE(downloaded->isOk()) << downloaded->getFailure().what();
 
     update["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 3})");
     publish(update);
     std::optional<haylen::content::ContentManager::Update> found;
-    engine->getContent().check([&found](std::optional<haylen::content::ContentManager::Update> newer, std::optional<haylen::content::Error>) { found = newer; });
+    engine->getContent().check([&found](const haylen::core::Result<std::optional<haylen::content::ContentManager::Update>, haylen::content::Error>& newer) { found = newer.getValue(); });
     ASSERT_TRUE(frameUntil([&found] { return found.has_value(); }));
     EXPECT_EQ(found->generation, 3U);
     EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Ready);
@@ -731,8 +731,8 @@ TEST_F(ContentManagerTest, PlaysTheContentItShipsWhenADownloadedUpdateCannotCome
     publish(update);
     run(ship());
     engine->frame(1.0 / 60.0);
-    std::optional<std::optional<haylen::content::Error>> downloaded;
-    engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
+    std::optional<haylen::core::Result<void, haylen::content::Error>> downloaded;
+    engine->getContent().download({}, [&downloaded](haylen::core::Result<void, haylen::content::Error> result) { downloaded = std::move(result); });
     ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
     stop();
 
@@ -750,8 +750,8 @@ TEST_F(ContentManagerTest, TellsTheAppThatItPlaysEarlierContentWhenTheUpdateWasD
     publish(update);
     run(ship());
     engine->frame(1.0 / 60.0);
-    std::optional<std::optional<haylen::content::Error>> downloaded;
-    engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
+    std::optional<haylen::core::Result<void, haylen::content::Error>> downloaded;
+    engine->getContent().download({}, [&downloaded](haylen::core::Result<void, haylen::content::Error> result) { downloaded = std::move(result); });
     ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
     stop();
 
@@ -785,17 +785,17 @@ TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomething
     EXPECT_TRUE(content.isLocal("data/config.json"));
     EXPECT_FALSE(content.isLocal("levels/forest.json"));
     EXPECT_THROW(static_cast<void>(*engine.getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")), std::runtime_error);
-    EXPECT_THROW(content.check([](std::optional<haylen::content::ContentManager::Update>, std::optional<haylen::content::Error>) {}), std::logic_error);
+    EXPECT_THROW(content.check([](const haylen::core::Result<std::optional<haylen::content::ContentManager::Update>, haylen::content::Error>&) {}), std::logic_error);
 
     bool brought = false;
-    content.acquire({"levels/forest.json"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = !error; });
+    content.acquire({"levels/forest.json"}, {}, [&brought](const haylen::core::Result<void, haylen::content::Error>& result) { brought = result.isOk(); });
     engine.frame(1.0 / 60.0);
     EXPECT_TRUE(brought);
     EXPECT_EQ(engine.getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")->at("trees"), 12);
 
     // The files that an asset names follow the same rule, although the folder of the app holds them.
     brought = false;
-    content.acquire({"levels/forest.tmj"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = !error; });
+    content.acquire({"levels/forest.tmj"}, {}, [&brought](const haylen::core::Result<void, haylen::content::Error>& result) { brought = result.isOk(); });
     engine.frame(1.0 / 60.0);
     ASSERT_TRUE(brought);
     EXPECT_THROW(static_cast<void>(engine.getAssets().hold("tiled", "levels/forest.tmj")), haylen::assets::LoadError);

@@ -7,6 +7,7 @@
 #include <string>
 
 #include "haylen/content/Error.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
@@ -18,8 +19,8 @@ class PackSource {
         std::uint64_t totalBytes = 0;
     };
 
-    // Receives the folder that holds the shards of the delivered pack, nothing when the source does not deliver the pack, or the failure.
-    using Delivery = std::function<void(std::optional<std::filesystem::path> folder, std::optional<Error> failure)>;
+    // Receives the folder that holds the shards of the delivered pack, nothing when the source does not deliver the pack, or why the delivery failed.
+    using Delivery = std::function<void(core::Result<std::optional<std::filesystem::path>, Error> folder)>;
 
     virtual ~PackSource() = default;
 

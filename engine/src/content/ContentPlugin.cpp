@@ -1,7 +1,6 @@
 #include "content/ContentPlugin.hpp"
 
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -142,8 +141,8 @@ void ContentPlugin::AssetSource::acquire(std::vector<std::string> paths, Progres
         if (progress) {
             progress(brought.totalBytes == 0 ? 1.0F : static_cast<float>(brought.receivedBytes) / static_cast<float>(brought.totalBytes));
         }
-    }, [done = std::move(done)](std::optional<Error> error) {
-        done(error ? core::Result<void>(core::Failure::from(*error)) : core::Result<void>());
+    }, [done = std::move(done)](const core::Result<void, Error>& brought) {
+        done(brought.isOk() ? core::Result<void>() : core::Result<void>(brought.getFailure().getFailure()));
     });
     // clang-format on
 }

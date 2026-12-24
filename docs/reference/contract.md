@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 424 of the contract.
+The engine follows version 425 of the contract.
 
 ## The context ai
 
@@ -2560,6 +2560,7 @@ What the content manager does now.
 | `generation` | `u64` | The generation of the content that plays: 1 for the content that ships with a release and 0 in development. |
 | `receivedBytes` | `u64` | The bytes that the download received. |
 | `totalBytes` | `u64` | The bytes that the download needs. |
+| `code` | `string` | The code of the failure that ended the last work, such as `networkOffline`, or an empty text. |
 | `message` | `string` | Why the last work failed, valid until the next call, or an empty text. |
 
 #### The struct `Downloads.Finished` of content
@@ -2568,6 +2569,7 @@ The end of a download.
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `code` | `string` | The code of the failure that apps compare, such as `networkOffline`, which is empty when it worked. |
 | `message` | `string` | Empty when it worked, or the sentence that says why it failed. |
 
 #### The struct `Downloads.Checked` of content
@@ -2579,6 +2581,7 @@ The answer of a check of the channel.
 | `available` | `bool` | Whether the channel offers newer content. |
 | `generation` | `u64` | The generation of the newer content. |
 | `downloadBytes` | `u64` | The bytes that installing it downloads. |
+| `code` | `string` | The code of the failure that apps compare, such as `networkOffline`, which is empty when it worked. |
 | `message` | `string` | Empty when it worked, or the sentence that says why it failed. |
 
 ### `haylen.content.Transport`

@@ -38,6 +38,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Result.hpp"
 #include "support/EngineFixture.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -205,7 +206,7 @@ class ContentContractTest : public ::testing::Test {
     struct Report {
         std::optional<Transport::Start> start;
         std::vector<std::uint8_t> bytes;
-        std::optional<std::optional<Error>> completion;
+        std::optional<core::Result<void, Error>> completion;
     };
 
     [[nodiscard]] std::shared_ptr<Transport::Transfer> fetch(Transport& transport, Report& report, bool refusesBytes = false) {
@@ -219,7 +220,7 @@ class ContentContractTest : public ::testing::Test {
 
                 report.bytes.insert(report.bytes.end(), bytes.begin(), bytes.end());
             },
-            .onComplete = [&report](std::optional<Error> failure) { report.completion = std::move(failure); },
+            .onComplete = [&report](core::Result<void, Error> result) { report.completion = std::move(result); },
         }, lifetime.getLifetime());
         // clang-format on
     }
@@ -248,7 +249,7 @@ TEST_F(ContentContractTest, ATransportOfAPluginStreamsADownloadToTheContentManag
     EXPECT_EQ(report.start->fileSize, std::optional<std::uint64_t>(4));
     EXPECT_EQ(report.bytes, (std::vector<std::uint8_t>{1, 2, 3, 4}));
     ASSERT_TRUE(report.completion.has_value());
-    EXPECT_FALSE(report.completion->has_value());
+    EXPECT_TRUE(report.completion->isOk());
 
     EXPECT_TRUE(fixture.frameUntil([&provider] { return provider.releases == 1; }));
 }
@@ -258,7 +259,7 @@ TEST_F(ContentContractTest, ARangeOfAShardLeavesTheTimeForTheWholeShard) {
     constexpr std::uint64_t kShardSize = std::uint64_t{1} << 30;
     HeldTransport provider;
     ContractTransport transport(provider.getClient(), fixture.engine().getJobs());
-    static_cast<void>(transport.fetch({.url = "https://cdn.example.com/a.hpak", .size = 4, .fileSize = kShardSize}, {.onComplete = [](const std::optional<Error>&) {}}, lifetime.getLifetime()));
+    static_cast<void>(transport.fetch({.url = "https://cdn.example.com/a.hpak", .size = 4, .fileSize = kShardSize}, {.onComplete = [](const core::Result<void, Error>&) {}}, lifetime.getLifetime()));
     EXPECT_GE(provider.timeout, Transport::getTimeout(kShardSize));
 }
 
@@ -296,8 +297,8 @@ TEST_F(ContentContractTest, ADownloadThatTheCallerCannotTakeCancelsAndKeepsItsRe
 
     provider.report({.kind = TransportClient::EventKind::Failed, .reason = TransportClient::FailureReason::Cancelled, .message = "The download was cancelled."});
     ASSERT_TRUE(report.completion.has_value());
-    ASSERT_TRUE(report.completion->has_value());
-    EXPECT_EQ((*report.completion)->getCode(), Error::Code::DiskFull);
+    ASSERT_FALSE(report.completion->isOk());
+    EXPECT_EQ(report.completion->getFailure().getCode(), Error::Code::DiskFull);
 }
 
 TEST_F(ContentContractTest, AFailedDownloadKeepsTheReasonAndTheStatusOfTheTransport) {
@@ -308,9 +309,9 @@ TEST_F(ContentContractTest, AFailedDownloadKeepsTheReasonAndTheStatusOfTheTransp
     const std::shared_ptr<Transport::Transfer> transfer = fetch(transport, report);
 
     provider.report({.kind = TransportClient::EventKind::Failed, .reason = TransportClient::FailureReason::Status, .status = 404, .message = "The server answered with the status 404."});
-    ASSERT_TRUE(report.completion.has_value() && report.completion->has_value());
-    EXPECT_EQ((*report.completion)->getCode(), Error::Code::UnexpectedHttpStatus);
-    EXPECT_EQ((*report.completion)->getDetails().httpStatus, std::optional<int>(404));
+    ASSERT_TRUE(report.completion.has_value() && !report.completion->isOk());
+    EXPECT_EQ(report.completion->getFailure().getCode(), Error::Code::UnexpectedHttpStatus);
+    EXPECT_EQ(report.completion->getFailure().getDetails().httpStatus, std::optional<int>(404));
 }
 
 TEST_F(ContentContractTest, ARefusedDownloadFailsOnTheNextTurnOfTheEventLoop) {
@@ -324,35 +325,28 @@ TEST_F(ContentContractTest, ARefusedDownloadFailsOnTheNextTurnOfTheEventLoop) {
     EXPECT_FALSE(transfer->isActive());
 
     ASSERT_TRUE(fixture.frameUntil([&report] { return report.completion.has_value(); }));
-    ASSERT_TRUE(report.completion->has_value());
-    EXPECT_EQ((*report.completion)->getCode(), Error::Code::NetworkFailed);
+    ASSERT_FALSE(report.completion->isOk());
+    EXPECT_EQ(report.completion->getFailure().getCode(), Error::Code::NetworkFailed);
 }
 
 TEST_F(ContentContractTest, ASourceOfAPluginDeliversAPackOrSaysWhyNot) {
     AnsweringSource provider;
     std::vector<std::uint64_t> received;
-    std::optional<std::filesystem::path> folder;
-    std::optional<Error> failure;
-    // clang-format off
-    const PackSource::Delivery deliver = [&folder, &failure](std::optional<std::filesystem::path> delivered, std::optional<Error> error) {
-        folder = std::move(delivered);
-        failure = std::move(error);
-    };
-    // clang-format on
+    std::optional<core::Result<std::optional<std::filesystem::path>, Error>> folder;
+    const PackSource::Delivery deliver = [&folder](core::Result<std::optional<std::filesystem::path>, Error> delivered) { folder = std::move(delivered); };
     {
         ContractPackSource source(provider.getClient());
         provider.answers = {{.kind = PackSourceClient::EventKind::Progress, .receivedBytes = 5, .totalBytes = 10}, {.kind = PackSourceClient::EventKind::Delivered, .folder = "/packs/forest"}, {.kind = PackSourceClient::EventKind::Absent}};
         source.acquire("forest", [&received](const PackSource::Progress& progress) { received.push_back(progress.receivedBytes); }, deliver);
         EXPECT_EQ(received, std::vector<std::uint64_t>{5});
-        EXPECT_EQ(folder, std::optional(std::filesystem::path("/packs/forest")));
-        EXPECT_FALSE(failure.has_value());
+        ASSERT_TRUE(folder && folder->isOk());
+        EXPECT_EQ(folder->getValue(), std::optional(std::filesystem::path("/packs/forest")));
 
         provider.answers = {{.kind = PackSourceClient::EventKind::Failed, .message = "The store is offline."}};
         source.acquire("desert", [](const PackSource::Progress&) {}, deliver);
-        EXPECT_FALSE(folder.has_value());
-        ASSERT_TRUE(failure.has_value());
-        EXPECT_EQ(failure->getCode(), Error::Code::StoreAssetUnavailable);
-        EXPECT_NE(std::string_view(failure->what()).find("desert"), std::string_view::npos);
+        ASSERT_FALSE(folder->isOk());
+        EXPECT_EQ(folder->getFailure().getCode(), Error::Code::StoreAssetUnavailable);
+        EXPECT_NE(std::string_view(folder->getFailure().what()).find("desert"), std::string_view::npos);
     }
 
     EXPECT_EQ(provider.releases, 1);

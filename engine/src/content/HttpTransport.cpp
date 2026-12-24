@@ -1,6 +1,7 @@
 #include "content/HttpTransport.hpp"
 
 #include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Result.hpp"
 #include "varn/http/HttpClient.h"
 #include "varn/runtime/Scheduler.h"
 
@@ -211,10 +212,10 @@ void HttpTransport::complete(const std::shared_ptr<Download::State>& state, std:
         failure = Error(Error::Code::UpdateInterrupted, std::format("The download of \"{}\" ended after {} of {} bytes.", request.url, state->received, state->expected));
     }
 
-    const std::function<void(std::optional<Error>)> onComplete = std::move(state->callbacks.onComplete);
+    const std::function<void(core::Result<void, Error>)> onComplete = std::move(state->callbacks.onComplete);
     state->callbacks = {};
     state->ending.disconnect();
-    onComplete(std::move(failure));
+    onComplete(failure ? core::Result<void, Error>(std::move(*failure)) : core::Result<void, Error>());
 }
 
 Error HttpTransport::describeFailure(const Download::State& state, int code, const std::string& message) {

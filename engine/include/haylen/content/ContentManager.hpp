@@ -22,6 +22,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -94,7 +95,7 @@ class ContentManager final {
     };
 
     using ProgressCallback = std::function<void(const Progress&)>;
-    using Completion = std::function<void(std::optional<Error>)>;
+    using Completion = std::function<void(core::Result<void, Error> result)>;
 
     // The events of the updates of the content, whose texts are valid while the event is delivered.
     struct ContentUpdateAvailable {
@@ -194,8 +195,8 @@ class ContentManager final {
     // Brings the assets that the device lacks like `acquire`, without reading them in where the store keeps them elsewhere, as on the web, so a large prefetch holds no memory for what nothing reads yet.
     void prefetch(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done, core::Lifetime owner = {});
 
-    // Asks the channel for newer content. The end of the owner drops the call, and a found update still reaches `getUpdate`. Throws `std::logic_error` in an app without a content server.
-    void check(std::function<void(std::optional<Update>, std::optional<Error>)> done, core::Lifetime owner = {});
+    // Asks the channel for newer content and calls back with the update that it offers, or with nothing when the app plays the newest content. The end of the owner drops the call, and a found update still reaches `getUpdate`. Throws `std::logic_error` in an app without a content server.
+    void check(std::function<void(core::Result<std::optional<Update>, Error> update)> done, core::Lifetime owner = {});
 
     // Installs the update that the last check found, checking first when none was found, as the content of the next start. The end of the owner drops both calls, and the update still installs.
     void download(ProgressCallback onProgress, Completion done, core::Lifetime owner = {});
@@ -282,7 +283,7 @@ class ContentManager final {
 
     // Brings back the content that the device removed while the app was in the background, such as the caches that iOS and tvOS may empty, and asks for it again when the network returns after a failure.
     void bringBackLost();
-    void finishBringingBack(const std::optional<Error>& failure);
+    void finishBringingBack(const core::Result<void, Error>& brought);
 
     // The room that downloading records needs, or the error that tells how much the device lacks.
     [[nodiscard]] std::optional<Error> checkRoom(std::uint64_t downloadBytes, std::uint64_t records, std::uint64_t available) const;

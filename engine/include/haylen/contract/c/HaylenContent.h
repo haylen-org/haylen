@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `85bc0b27a6bbcca9af5e881aac19fda544b03a47dc21778957bb6672cd3b4bd4`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `9652b7feeb3057145128c38ace5471c61536aa3adcbf0031d389e1d858fb13d5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -79,6 +79,7 @@ typedef struct HaylenContentDownloadsState {
     uint64_t generation;
     uint64_t receivedBytes;
     uint64_t totalBytes;
+    HaylenString code;
     HaylenString message;
 } HaylenContentDownloadsState;
 
@@ -88,6 +89,7 @@ static const uint64_t HAYLEN_CONTENT_DOWNLOADS_STATE_TYPE = 0xB6C73C68E2CD4097UL
 // The end of a download.
 typedef struct HaylenContentDownloadsFinished {
     HaylenStruct header;
+    HaylenString code;
     HaylenString message;
 } HaylenContentDownloadsFinished;
 
@@ -100,6 +102,7 @@ typedef struct HaylenContentDownloadsChecked {
     bool available;
     uint64_t generation;
     uint64_t downloadBytes;
+    HaylenString code;
     HaylenString message;
 } HaylenContentDownloadsChecked;
 

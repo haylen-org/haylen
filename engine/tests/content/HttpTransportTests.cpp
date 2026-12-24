@@ -15,6 +15,7 @@
 #include "haylen/content/Transport.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "support/ContentServer.hpp"
 #include "support/LoopbackServer.hpp"
 #include "support/SchedulerPump.hpp"
@@ -30,8 +31,7 @@ class HttpTransportTest : public ::testing::Test {
     struct Outcome {
         std::optional<Transport::Start> start;
         std::vector<std::uint8_t> bytes;
-        std::optional<Error> error;
-        bool done = false;
+        std::optional<core::Result<void, Error>> result;
     };
 
     HttpTransportTest() {
@@ -44,10 +44,7 @@ class HttpTransportTest : public ::testing::Test {
         return transport.fetch(std::move(request), {
             .onStart = [&outcome](const Transport::Start& start) { outcome.start = start; },
             .onBytes = [&outcome](std::span<const std::uint8_t> bytes) { outcome.bytes.insert(outcome.bytes.end(), bytes.begin(), bytes.end()); },
-            .onComplete = [&outcome](std::optional<Error> error) {
-                outcome.error = std::move(error);
-                outcome.done = true;
-            },
+            .onComplete = [&outcome](core::Result<void, Error> result) { outcome.result = std::move(result); },
         }, std::move(owner));
         // clang-format on
     }
@@ -55,7 +52,7 @@ class HttpTransportTest : public ::testing::Test {
     Outcome run(Transport::Request request) {
         Outcome outcome;
         fetch(std::move(request), outcome);
-        if (!test::SchedulerPump::pumpUntil(scheduler, [&outcome] { return outcome.done; })) {
+        if (!test::SchedulerPump::pumpUntil(scheduler, [&outcome] { return outcome.result.has_value(); })) {
             throw std::runtime_error("The transfer never ended.");
         }
 
@@ -80,7 +77,7 @@ class HttpTransportTest : public ::testing::Test {
 TEST_F(HttpTransportTest, FetchesAWholeFile) {
     const Outcome outcome = run({.url = url()});
 
-    ASSERT_FALSE(outcome.error) << outcome.error->what();
+    ASSERT_TRUE(outcome.result->isOk()) << outcome.result->getFailure().what();
     EXPECT_EQ(outcome.bytes, file);
     ASSERT_TRUE(outcome.start);
     EXPECT_EQ(outcome.start->fileSize, kFileSize);
@@ -90,7 +87,7 @@ TEST_F(HttpTransportTest, FetchesAWholeFile) {
 TEST_F(HttpTransportTest, FetchesExactlyTheRangeItAsksFor) {
     const Outcome outcome = run({.url = url(), .offset = 1000, .size = 70000});
 
-    ASSERT_FALSE(outcome.error) << outcome.error->what();
+    ASSERT_TRUE(outcome.result->isOk()) << outcome.result->getFailure().what();
     EXPECT_EQ(outcome.bytes, slice(1000, 70000));
     ASSERT_TRUE(outcome.start);
     EXPECT_EQ(outcome.start->fileSize, kFileSize);
@@ -106,7 +103,7 @@ TEST_F(HttpTransportTest, ResumesARangeFromTheBytesItHolds) {
     ASSERT_TRUE(first.start);
     const Outcome outcome = run({.url = url(), .offset = 2000, .size = 50000, .held = 30000, .validator = first.start->validator});
 
-    ASSERT_FALSE(outcome.error) << outcome.error->what();
+    ASSERT_TRUE(outcome.result->isOk()) << outcome.result->getFailure().what();
     ASSERT_TRUE(outcome.start);
     EXPECT_TRUE(outcome.start->resumed);
     EXPECT_EQ(outcome.bytes, slice(32000, 20000));
@@ -124,7 +121,7 @@ TEST_F(HttpTransportTest, TakesTheWholeFileWhenTheFileChanged) {
 
     const Outcome outcome = run({.url = url(), .offset = 2000, .size = 50000, .fileSize = kFileSize, .held = 30000, .validator = first.start->validator});
 
-    ASSERT_FALSE(outcome.error) << outcome.error->what();
+    ASSERT_TRUE(outcome.result->isOk()) << outcome.result->getFailure().what();
     ASSERT_TRUE(outcome.start);
     EXPECT_FALSE(outcome.start->resumed);
     EXPECT_TRUE(outcome.start->whole);
@@ -137,7 +134,7 @@ TEST_F(HttpTransportTest, TakesTheWholeFileWhenTheFileChanged) {
 TEST_F(HttpTransportTest, NeverResumesWithoutAValidator) {
     const Outcome outcome = run({.url = url(), .offset = 2000, .size = 50000, .held = 30000});
 
-    ASSERT_FALSE(outcome.error) << outcome.error->what();
+    ASSERT_TRUE(outcome.result->isOk()) << outcome.result->getFailure().what();
     ASSERT_TRUE(outcome.start);
     EXPECT_FALSE(outcome.start->resumed);
     EXPECT_EQ(outcome.bytes, slice(2000, 50000));
@@ -148,7 +145,7 @@ TEST_F(HttpTransportTest, TakesTheWholeFileThatAServerSendsForARange) {
     server.setIgnoresRanges(true);
     const Outcome outcome = run({.url = url(), .offset = 1000, .size = 2000, .fileSize = kFileSize});
 
-    ASSERT_FALSE(outcome.error) << outcome.error->what();
+    ASSERT_TRUE(outcome.result->isOk()) << outcome.result->getFailure().what();
     ASSERT_TRUE(outcome.start);
     EXPECT_TRUE(outcome.start->whole);
     EXPECT_EQ(outcome.start->fileSize, kFileSize);
@@ -161,8 +158,8 @@ TEST_F(HttpTransportTest, RefusesAWholeFileOfAnotherSize) {
     server.setIgnoresRanges(true);
     for (const Transport::Request& request : {Transport::Request{.url = url(), .offset = 1000, .size = 2000, .fileSize = kFileSize + 1}, Transport::Request{.url = url(), .offset = kFileSize - 10, .size = 2000}}) {
         const Outcome outcome = run(request);
-        ASSERT_TRUE(outcome.error);
-        EXPECT_EQ(outcome.error->getCode(), Error::Code::RangeUnsupported);
+        ASSERT_FALSE(outcome.result->isOk());
+        EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::RangeUnsupported);
         EXPECT_TRUE(outcome.bytes.empty());
     }
 }
@@ -171,8 +168,8 @@ TEST_F(HttpTransportTest, RefusesAnotherRangeThanItAskedFor) {
     server.setShiftsRanges(true);
     const Outcome outcome = run({.url = url(), .offset = 1000, .size = 2000});
 
-    ASSERT_TRUE(outcome.error);
-    EXPECT_EQ(outcome.error->getCode(), Error::Code::RangeUnsupported);
+    ASSERT_FALSE(outcome.result->isOk());
+    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::RangeUnsupported);
     EXPECT_TRUE(outcome.bytes.empty());
 }
 
@@ -181,22 +178,22 @@ TEST_F(HttpTransportTest, ReportsTheStatusOfAFailedRequest) {
     const Outcome missing = run({.url = url("packs/ab/other.hpak"), .offset = 0, .size = 10});
     const Outcome busy = run({.url = url(), .offset = 0, .size = 10});
 
-    ASSERT_TRUE(missing.error);
-    EXPECT_EQ(missing.error->getCode(), Error::Code::UnexpectedHttpStatus);
-    EXPECT_EQ(missing.error->getDetails().httpStatus, 404);
-    EXPECT_FALSE(missing.error->isRetryable());
-    ASSERT_TRUE(busy.error);
-    EXPECT_EQ(busy.error->getDetails().httpStatus, 503);
-    EXPECT_TRUE(busy.error->isRetryable());
+    ASSERT_FALSE(missing.result->isOk());
+    EXPECT_EQ(missing.result->getFailure().getCode(), Error::Code::UnexpectedHttpStatus);
+    EXPECT_EQ(missing.result->getFailure().getDetails().httpStatus, 404);
+    EXPECT_FALSE(missing.result->getFailure().isRetryable());
+    ASSERT_FALSE(busy.result->isOk());
+    EXPECT_EQ(busy.result->getFailure().getDetails().httpStatus, 503);
+    EXPECT_TRUE(busy.result->getFailure().isRetryable());
 }
 
 TEST_F(HttpTransportTest, ReportsADownloadThatEndsEarly) {
     server.dropAfter(10000);
     const Outcome outcome = run({.url = url(), .offset = 0, .size = 100000});
 
-    ASSERT_TRUE(outcome.error);
-    EXPECT_EQ(outcome.error->getCode(), Error::Code::UpdateInterrupted);
-    EXPECT_TRUE(outcome.error->isRetryable());
+    ASSERT_FALSE(outcome.result->isOk());
+    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::UpdateInterrupted);
+    EXPECT_TRUE(outcome.result->getFailure().isRetryable());
     EXPECT_EQ(outcome.bytes, slice(0, outcome.bytes.size()));
 }
 
@@ -204,17 +201,17 @@ TEST_F(HttpTransportTest, ReportsAServerThatCannotBeReached) {
     const std::string closed = "http://127.0.0.1:" + std::to_string(test::LoopbackServer::findRefusedPort()) + "/pack.hpak";
     const Outcome outcome = run({.url = closed, .offset = 0, .size = 10});
 
-    ASSERT_TRUE(outcome.error);
-    EXPECT_EQ(outcome.error->getCode(), Error::Code::NetworkOffline);
-    EXPECT_TRUE(outcome.error->isRetryable());
+    ASSERT_FALSE(outcome.result->isOk());
+    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::NetworkOffline);
+    EXPECT_TRUE(outcome.result->getFailure().isRetryable());
 }
 
 TEST_F(HttpTransportTest, EndsARequestThatTakesTooLong) {
     server.setStalls(true);
     const Outcome outcome = run({.url = url(), .offset = 0, .size = 10, .timeout = std::chrono::milliseconds(200)});
 
-    ASSERT_TRUE(outcome.error);
-    EXPECT_EQ(outcome.error->getCode(), Error::Code::NetworkTimeout);
+    ASSERT_FALSE(outcome.result->isOk());
+    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::NetworkTimeout);
 }
 
 TEST_F(HttpTransportTest, LetsGoOfARequestThatNeverCompletesWhenItEnds) {
@@ -222,7 +219,7 @@ TEST_F(HttpTransportTest, LetsGoOfARequestThatNeverCompletesWhenItEnds) {
     const auto sentinel = std::make_shared<int>(0);
     {
         HttpTransport ending(scheduler);
-        const std::shared_ptr<Transport::Transfer> transfer = ending.fetch({.url = url()}, {.onComplete = [sentinel](std::optional<Error>) {}}, {});
+        const std::shared_ptr<Transport::Transfer> transfer = ending.fetch({.url = url()}, {.onComplete = [sentinel](const core::Result<void, Error>&) {}}, {});
         ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [this] { return server.getAnswering() > 0; }));
         transfer->cancel();
     }
@@ -237,9 +234,9 @@ TEST_F(HttpTransportTest, CancelsFromAnotherThread) {
     EXPECT_TRUE(transfer->isActive());
     std::thread([transfer] { transfer->cancel(); }).join();
 
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [&outcome] { return outcome.done; }));
-    ASSERT_TRUE(outcome.error);
-    EXPECT_EQ(outcome.error->getCode(), Error::Code::NetworkCancelled);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [&outcome] { return outcome.result.has_value(); }));
+    ASSERT_FALSE(outcome.result->isOk());
+    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::NetworkCancelled);
     EXPECT_FALSE(transfer->isActive());
 }
 
@@ -254,7 +251,7 @@ TEST_F(HttpTransportTest, StopsARequestWhoseOwnerEnds) {
     owner.end();
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [&transfer] { return !transfer->isActive(); }));
     server.setStalls(false);
-    EXPECT_FALSE(outcome.done);
+    EXPECT_FALSE(outcome.result.has_value());
     EXPECT_FALSE(outcome.start);
 }
 

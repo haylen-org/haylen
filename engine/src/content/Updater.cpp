@@ -12,6 +12,7 @@
 #include "content/format/StoreEntry.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::content {
@@ -59,15 +60,16 @@ bool Updater::isPacked(std::string_view path, const core::AppConfig::Content& ru
     return !asset.empty() && !rules.getPack(asset).empty();
 }
 
-void Updater::fetch(const std::string& url, std::uint64_t maximumSize, std::function<void(std::vector<std::uint8_t>, std::optional<Error>)> done) {
+void Updater::fetch(const std::string& url, std::uint64_t maximumSize, std::function<void(core::Result<std::vector<std::uint8_t>, Error> bytes)> done) {
     auto bytes = std::make_shared<std::vector<std::uint8_t>>();
     // clang-format off
     transfers.push_back(transport.fetch({.url = url, .maximumSize = maximumSize}, {
         .onStart = [](const Transport::Start&) {},
         .onBytes = [bytes](std::span<const std::uint8_t> chunk) { bytes->insert(bytes->end(), chunk.begin(), chunk.end()); },
-        .onComplete = [owner = lifetime.getLifetime(), bytes, done = std::move(done)](std::optional<Error> failure) {
+        .onComplete = [owner = lifetime.getLifetime(), bytes, done = std::move(done)](const core::Result<void, Error>& result) {
+            using Bytes = core::Result<std::vector<std::uint8_t>, Error>;
             if (!owner.isEnded()) {
-                done(std::move(*bytes), std::move(failure));
+                done(result.isOk() ? Bytes(std::move(*bytes)) : Bytes(result.getFailure()));
             }
         },
     }, lifetime.getLifetime()));
@@ -75,14 +77,14 @@ void Updater::fetch(const std::string& url, std::uint64_t maximumSize, std::func
     std::erase_if(transfers, [](const std::shared_ptr<Transport::Transfer>& transfer) { return !transfer->isActive(); });
 }
 
-void Updater::check(std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done) {
+void Updater::check(Found done) {
     // The pointer of a channel changes with every release, so its address changes with every check to pass any cache on the way.
     const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     const std::string url = std::format("{}{}?check={}-{}", baseUrl, PublicationLayout::getChannelPath(channel), now, ++checks);
     // clang-format off
-    fetch(url, kMaximumDescriptorSize, [this, done = std::move(done)](std::vector<std::uint8_t> bytes, std::optional<Error> failure) mutable {
-        if (failure) {
-            done(std::nullopt, std::move(failure));
+    fetch(url, kMaximumDescriptorSize, [this, done = std::move(done)](const core::Result<std::vector<std::uint8_t>, Error>& bytes) mutable {
+        if (!bytes.isOk()) {
+            done(bytes.getFailure());
             return;
         }
 
@@ -90,7 +92,7 @@ void Updater::check(std::function<void(std::optional<UpdateOffer>, std::optional
         std::optional<ChannelDescriptor> descriptor;
         bool offered = false;
         try {
-            descriptor = ChannelDescriptor::read(bytes, release->getTrustedKeys());
+            descriptor = ChannelDescriptor::read(bytes.getValue(), release->getTrustedKeys());
             if (descriptor->application != release->getCompatibility().application || descriptor->channel != channel) {
                 throw Error(Error::Code::CorruptManifest, "The pointer of the channel \"" + channel + "\" names another app or channel.");
             }
@@ -100,44 +102,44 @@ void Updater::check(std::function<void(std::optional<UpdateOffer>, std::optional
             const bool sameChannel = state.channel == channel;
             offered = descriptor->offersUpdate(sameChannel ? state.acceptedGeneration : 0, sameChannel ? state.acceptedManifest : Digest());
         } catch (const Error& error) {
-            done(std::nullopt, error);
+            done(error);
             return;
         }
 
         if (!offered || descriptor->manifest == release->getContent()->manifest->getId()) {
-            done(std::nullopt, std::nullopt);
+            done(std::optional<UpdateOffer>());
             return;
         }
 
-        fetch(baseUrl + PublicationLayout::getManifestPath(descriptor->manifest), kMaximumManifestSize, [this, generation = descriptor->generation, manifest = descriptor->manifest, done = std::move(done)](std::vector<std::uint8_t> manifestBytes, std::optional<Error> manifestFailure) mutable {
-            if (manifestFailure) {
-                done(std::nullopt, std::move(manifestFailure));
+        fetch(baseUrl + PublicationLayout::getManifestPath(descriptor->manifest), kMaximumManifestSize, [this, generation = descriptor->generation, manifest = descriptor->manifest, done = std::move(done)](core::Result<std::vector<std::uint8_t>, Error> manifestBytes) mutable {
+            if (!manifestBytes.isOk()) {
+                done(std::move(manifestBytes).getFailure());
                 return;
             }
 
-            readOffer(generation, manifest, std::move(manifestBytes), false, std::move(done));
+            readOffer(generation, manifest, std::move(manifestBytes).getValue(), false, std::move(done));
         });
     });
     // clang-format on
 }
 
-void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, bool keyRequested, std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done) {
+void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, bool keyRequested, Found done) {
     // Verifying, decrypting and measuring the offer runs on the task pool, which also opens the shard files the measure looks into.
     // clang-format off
     jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), releasePackage = release, channelName = channel, rules = settings, generation, manifest, bytes = std::move(bytes), keyRequested, started = cancels, done = std::move(done)]() mutable {
-        std::optional<UpdateOffer> offer;
-        std::optional<Error> failure;
+        // The files of the release that the measure opens can fail to read, such as a pack folder that went away.
+        core::Result<std::optional<UpdateOffer>, Error> read{std::nullopt};
         try {
             auto shared = std::make_shared<const std::vector<std::uint8_t>>(bytes);
-            offer = UpdateOffer{.generation = generation, .content = releasePackage->load(*shared), .manifest = shared};
-            const Manifest::Envelope& envelope = offer->content->manifest->getEnvelope();
-            if (offer->content->manifest->getId() != manifest || envelope.generation != generation || envelope.channel != channelName) {
+            UpdateOffer offer{.generation = generation, .content = releasePackage->load(*shared), .manifest = shared};
+            const Manifest::Envelope& envelope = offer.content->manifest->getEnvelope();
+            if (offer.content->manifest->getId() != manifest || envelope.generation != generation || envelope.channel != channelName) {
                 throw Error(Error::Code::CorruptManifest, "The manifest \"" + manifest.toHex() + "\" is not the one its channel names.");
             }
 
-            const std::vector<Catalog::Chunk> required = getChunks(*offer->content->catalog, Delivery::Required, rules);
-            offer->missing = Downloader::findMissing(*offer->content->shards, required);
-            offer->downloadBytes = Downloader::measure(offer->missing, *releasePackage->getStore());
+            const std::vector<Catalog::Chunk> required = getChunks(*offer.content->catalog, Delivery::Required, rules);
+            offer.missing = Downloader::findMissing(*offer.content->shards, required);
+            offer.downloadBytes = Downloader::measure(offer.missing, *releasePackage->getStore());
 
             // What the update shares with the content on the device, which the shard files and the store already hold, never downloads again.
             std::uint64_t requiredBytes = 0;
@@ -145,25 +147,23 @@ void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::v
                 requiredBytes += ChunkRecord::kHeaderSize + chunk.encodedSize;
             }
 
-            offer->reusedBytes = requiredBytes - offer->downloadBytes;
+            offer.reusedBytes = requiredBytes - offer.downloadBytes;
+            read = std::optional(std::move(offer));
         } catch (const Error& error) {
-            offer.reset();
-            failure = error;
+            read = error;
         } catch (const std::exception& error) {
-            // The files of the release that the measure opens can fail to read, such as a pack folder that went away.
-            offer.reset();
-            failure = Error(Error::Code::CacheCorrupt, core::ExceptionText::describe(error));
+            read = Error(Error::Code::CacheCorrupt, core::ExceptionText::describe(error));
         }
 
         // An update encrypted under a key the app does not hold yet asks the key provider for it once, and reads the offer again with it.
-        const std::optional<Digest> key = failure && failure->getCode() == Error::Code::UnknownKeyId && !keyRequested ? Digest::fromHex(failure->getDetails().keyId) : std::nullopt;
-        pool.postToFrame([this, owner, generation, manifest, bytes = std::move(bytes), key, started, offer = std::move(offer), failure = std::move(failure), done = std::move(done)]() mutable {
+        const std::optional<Digest> key = !read.isOk() && read.getFailure().getCode() == Error::Code::UnknownKeyId && !keyRequested ? Digest::fromHex(read.getFailure().getDetails().keyId) : std::nullopt;
+        pool.postToFrame([this, owner, generation, manifest, bytes = std::move(bytes), key, started, read = std::move(read), done = std::move(done)]() mutable {
             if (owner.isEnded()) {
                 return;
             }
 
             if (cancels != started) {
-                done(std::nullopt, Error(Error::Code::NetworkCancelled, "The check for an update was cancelled."));
+                done(Error(Error::Code::NetworkCancelled, "The check for an update was cancelled."));
                 return;
             }
 
@@ -172,13 +172,13 @@ void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::v
                 return;
             }
 
-            done(std::move(offer), std::move(failure));
+            done(std::move(read));
         });
     });
     // clang-format on
 }
 
-void Updater::requestKey(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, const Digest& key, std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done) {
+void Updater::requestKey(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, const Digest& key, Found done) {
     // clang-format off
     release->acquireKey(key, [this, &pool = jobs, owner = lifetime.getLifetime(), generation, manifest, bytes = std::move(bytes), key, started = cancels, done = std::move(done)](bool given) mutable {
         pool.postToFrame([this, owner, generation, manifest, bytes = std::move(bytes), key, started, given, done = std::move(done)]() mutable {
@@ -187,7 +187,7 @@ void Updater::requestKey(std::uint64_t generation, const Digest& manifest, std::
             }
 
             if (cancels != started) {
-                done(std::nullopt, Error(Error::Code::NetworkCancelled, "The check for an update was cancelled."));
+                done(Error(Error::Code::NetworkCancelled, "The check for an update was cancelled."));
                 return;
             }
 
@@ -196,7 +196,7 @@ void Updater::requestKey(std::uint64_t generation, const Digest& manifest, std::
                 return;
             }
 
-            done(std::nullopt, Error(Error::Code::KeyUnavailable, "The update \"" + manifest.toHex() + "\" needs the content key \"" + key.toHex() + "\", which the key provider of the app did not give. The app keeps playing its content, and the update installs once the provider gives the key, such as after the player signs in.", {.manifestId = manifest.toHex(), .keyId = key.toHex()}));
+            done(Error(Error::Code::KeyUnavailable, "The update \"" + manifest.toHex() + "\" needs the content key \"" + key.toHex() + "\", which the key provider of the app did not give. The app keeps playing its content, and the update installs once the provider gives the key, such as after the player signs in.", {.manifestId = manifest.toHex(), .keyId = key.toHex()}));
         });
     });
     // clang-format on
@@ -213,31 +213,31 @@ std::uint64_t Updater::getRequiredSpace(const UpdateOffer& offer) noexcept {
     return getRequiredSpace(offer.downloadBytes, records) + records * ShardIndex::kEntrySize + offer.content->manifest->getEnvelope().shards.size() * ShardHeader::kSize + offer.manifest->size();
 }
 
-void Updater::install(const UpdateOffer& offer, std::function<void(const Downloader::Progress&)> progress, std::function<void(std::optional<Error>)> installed) {
+void Updater::install(const UpdateOffer& offer, std::function<void(const Downloader::Progress&)> progress, Installed installed) {
     // Every failure of an install names the manifest it brings.
     // clang-format off
-    auto done = [manifestId = offer.content->manifest->getId().toHex(), installed = std::move(installed)](std::optional<Error> failure) {
-        if (failure && failure->getDetails().manifestId.empty()) {
-            failure->getDetails().manifestId = manifestId;
+    auto done = [manifestId = offer.content->manifest->getId().toHex(), installed = std::move(installed)](core::Result<void, Error> result) {
+        if (result.isOk() || !result.getFailure().getDetails().manifestId.empty()) {
+            installed(std::move(result));
+            return;
         }
 
+        Error failure = std::move(result).getFailure();
+        failure.getDetails().manifestId = manifestId;
         installed(std::move(failure));
     };
     jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), store = release->getStore(), offer, started = cancels, progress = std::move(progress), done = std::move(done)]() mutable {
         const std::uint64_t available = store->getAvailableSpace();
         const std::uint64_t required = getRequiredSpace(offer);
-        std::optional<Error> failure;
-        if (required > available) {
-            failure = Error(Error::Code::InsufficientStorage, std::format("The update needs {} bytes of room on the device and {} are free. Free some room and try again.", required, available), {.requiredBytes = required, .availableBytes = available});
-        } else {
-            try {
-                markPending(*store, offer);
-            } catch (const Error& error) {
-                failure = error;
+        auto prepared = core::Result<void, Error>::attempt([&] {
+            if (required > available) {
+                throw Error(Error::Code::InsufficientStorage, std::format("The update needs {} bytes of room on the device and {} are free. Free some room and try again.", required, available), {.requiredBytes = required, .availableBytes = available});
             }
-        }
 
-        pool.postToFrame([this, owner, started, failure = std::move(failure), offer = std::move(offer), progress = std::move(progress), done = std::move(done)]() mutable {
+            markPending(*store, offer);
+        });
+
+        pool.postToFrame([this, owner, started, prepared = std::move(prepared), offer = std::move(offer), progress = std::move(progress), done = std::move(done)]() mutable {
             if (owner.isEnded()) {
                 return;
             }
@@ -247,23 +247,23 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
                 return;
             }
 
-            if (failure) {
-                done(std::move(failure));
+            if (!prepared.isOk()) {
+                done(std::move(prepared));
                 return;
             }
 
             const auto request = std::make_shared<std::uint64_t>(0);
             *request = downloader.fetch(offer.content->shards, offer.missing, [this](const ShardReference& pack) { return locate(pack); }, {
                 .onProgress = std::move(progress),
-                .onComplete = [this, owner, request, offer, done = std::move(done)](std::optional<Error> downloadFailure) mutable {
+                .onComplete = [this, owner, request, offer, done = std::move(done)](core::Result<void, Error> downloaded) mutable {
                     if (owner.isEnded()) {
                         return;
                     }
 
                     downloads.erase(*request);
 
-                    if (downloadFailure) {
-                        done(std::move(downloadFailure));
+                    if (!downloaded.isOk()) {
+                        done(std::move(downloaded));
                         return;
                     }
 
@@ -288,12 +288,11 @@ void Updater::markPending(LocalStore& store, const UpdateOffer& offer) {
     // clang-format on
 }
 
-void Updater::commit(const UpdateOffer& offer, std::function<void(std::optional<Error>)> done) const {
+void Updater::commit(const UpdateOffer& offer, Installed done) const {
     // The manifest and every record go to the disk before the state that names them, so a crash leaves either the earlier content or the new one.
     // clang-format off
     jobs.schedule([&pool = jobs, owner = lifetime.getLifetime(), store = release->getStore(), channelName = channel, offer, done = std::move(done)]() mutable {
-        std::optional<Error> failure;
-        try {
+        auto committed = core::Result<void, Error>::attempt([&] {
             const Digest id = offer.content->manifest->getId();
             store->commit(id, *offer.manifest, [&id, &channelName, &offer](StoreState& state) {
                 if (state.active != id) {
@@ -306,13 +305,11 @@ void Updater::commit(const UpdateOffer& offer, std::function<void(std::optional<
                 state.acceptedGeneration = offer.generation;
                 state.acceptedManifest = id;
             });
-        } catch (const Error& error) {
-            failure = error;
-        }
+        });
 
-        pool.postToFrame([owner, failure = std::move(failure), done = std::move(done)]() mutable {
+        pool.postToFrame([owner, committed = std::move(committed), done = std::move(done)]() mutable {
             if (!owner.isEnded()) {
-                done(std::move(failure));
+                done(std::move(committed));
             }
         });
     }, {.pool = core::JobSystem::Pool::Io});
@@ -337,22 +334,18 @@ void Updater::cancelDownloads() {
     }
 }
 
-void Updater::collect(std::function<void(Collection, std::optional<Error>)> done) {
+void Updater::collect(std::function<void(core::Result<Collection, Error> collected)> done) {
     // clang-format off
     jobs.schedule([&pool = jobs, owner = lifetime.getLifetime(), releasePackage = release, stop = stopping, done = std::move(done)]() mutable {
-        Collection collection;
-        std::optional<Error> failure;
-        try {
+        auto collection = core::Result<Collection, Error>::attempt([&] {
             // The collection reads the state under the lock of the store, so an install that names its content as pending keeps its records.
             const LocalStore::Collection collected = releasePackage->getStore()->collect([&releasePackage](const StoreState& state) { return retain(*releasePackage, state); }, *stop);
-            collection = {.removedRecords = collected.removedRecords, .freedBytes = collected.freedBytes};
-        } catch (const Error& error) {
-            failure = error;
-        }
+            return Collection{.removedRecords = collected.removedRecords, .freedBytes = collected.freedBytes};
+        });
 
-        pool.postToFrame([owner, collection, failure = std::move(failure), done = std::move(done)]() mutable {
+        pool.postToFrame([owner, collection = std::move(collection), done = std::move(done)]() mutable {
             if (!owner.isEnded()) {
-                done(collection, std::move(failure));
+                done(std::move(collection));
             }
         });
     }, {.pool = core::JobSystem::Pool::Io});

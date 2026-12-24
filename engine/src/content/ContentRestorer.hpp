@@ -1,7 +1,6 @@
 #pragma once
 
 #include <memory>
-#include <optional>
 #include <vector>
 
 #include "content/Downloader.hpp"
@@ -9,6 +8,7 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
@@ -26,7 +26,7 @@ class ContentRestorer final {
 
   private:
     void bring(LostChunks::Request request);
-    void finish(LostChunks::Request request, const std::optional<Error>& failure);
+    void finish(LostChunks::Request request, const core::Result<void, Error>& brought);
 
     core::JobSystem& jobs;
     Downloader& downloader;

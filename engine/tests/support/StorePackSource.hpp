@@ -40,12 +40,12 @@ class StorePackSource final : public content::PackSource {
         // clang-format off
         auto respond = [this, pack, done = std::move(done)] {
             if (failure) {
-                done(std::nullopt, content::Error(content::Error::Code::StoreAssetUnavailable, *failure));
+                done(content::Error(content::Error::Code::StoreAssetUnavailable, *failure));
                 return;
             }
 
             const auto found = folders.find(pack);
-            done(found != folders.end() ? std::optional(found->second) : std::nullopt, std::nullopt);
+            done(found != folders.end() ? std::optional(found->second) : std::nullopt);
         };
         // clang-format on
         if (holding) {
