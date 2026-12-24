@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "gpu/ContractPreparation.hpp"
 #include "gpu/DescriptionWriter.hpp"
 #include "gpu/LentSurface.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -140,11 +141,15 @@ class ContractDevice final : public Device {
     // Reads what the device tells about itself once.
     void describe();
 
+    // Lets go of the preparations that nothing asks for any more, on the frame thread.
+    void releasePreparations() noexcept;
+
     static void collectPassTime(void* user, const void* item);
     static void collectPool(void* user, const void* item);
 
     GraphicsDeviceClient client;
     std::unordered_map<int, std::unique_ptr<LentSurface>> surfaces;
+    std::vector<std::shared_ptr<ContractPreparation>> prepared;
     Language language = Language::None;
     Api api = Api::None;
     Capabilities features{};

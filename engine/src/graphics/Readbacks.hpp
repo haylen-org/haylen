@@ -86,7 +86,7 @@ class Readbacks final {
     [[nodiscard]] static std::size_t countCopies(const PendingRead& read) noexcept;
     [[nodiscard]] static gpu::Device::ReadbackLayout getLayout(const PendingRead& read) noexcept;
     static void deliver(core::JobSystem& jobs, PendingRead read);
-    [[nodiscard]] static Device::TargetLight makeLight(const std::array<ColorCopy, kChannels>& copies, int width, int height, Pixels pixels);
+    [[nodiscard]] static Device::TargetLight makeLight(const std::array<std::vector<std::uint8_t>, kChannels>& colors, int width, int height, Pixels pixels);
 
     std::vector<PendingRead> reads;
     std::vector<PendingBufferRead> bufferReads;

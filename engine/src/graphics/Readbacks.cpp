@@ -95,7 +95,7 @@ gpu::Device::ReadbackLayout Readbacks::getLayout(const PendingRead& read) noexce
     return floats ? gpu::Device::ReadbackLayout::RgbaFloat : gpu::Device::ReadbackLayout::Rgba8;
 }
 
-// Pixels become an image of straight colors, and light keeps its floats as they are, each with its top row first.
+// Pixels become an image of straight colors, and light keeps its floats as they are, each with its top row first. The workers take the bytes alone, since a copy is an object of the device, which ends on the frame thread.
 void Readbacks::deliver(core::JobSystem& jobs, PendingRead read) {
     const int width = read.target.getWidth();
     const int height = read.target.getHeight();
@@ -110,9 +110,14 @@ void Readbacks::deliver(core::JobSystem& jobs, PendingRead read) {
         return;
     }
 
+    std::array<std::vector<std::uint8_t>, kChannels> colors;
+    for (std::size_t channel = 0; channel < countCopies(read); ++channel) {
+        colors[channel] = std::move(*read.copies[channel].bytes);
+    }
+
     // clang-format off
-    jobs.run([copies = std::move(read.copies), width, height, pixels = read.pixels] {
-        return makeLight(copies, width, height, pixels);
+    jobs.run([colors = std::move(colors), width, height, pixels = read.pixels] {
+        return makeLight(colors, width, height, pixels);
     }, [callback = std::get<Device::LightReadCallback>(std::move(read.done))](core::JobSystem::Result<Device::TargetLight> result) {
         callback(std::move(result.value), result.error);
     });
@@ -120,16 +125,16 @@ void Readbacks::deliver(core::JobSystem& jobs, PendingRead read) {
 }
 
 // The bits of a float come from its lowest byte, whatever the byte order of the machine.
-Device::TargetLight Readbacks::makeLight(const std::array<ColorCopy, kChannels>& copies, int width, int height, Pixels pixels) {
+Device::TargetLight Readbacks::makeLight(const std::array<std::vector<std::uint8_t>, kChannels>& colors, int width, int height, Pixels pixels) {
     const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
     Device::TargetLight light{.width = width, .height = height, .values = std::vector<float>(count * kChannels)};
     if (pixels != Pixels::FloatBits) {
-        std::memcpy(light.values.data(), copies.front().bytes->data(), light.values.size() * sizeof(float));
+        std::memcpy(light.values.data(), colors.front().data(), light.values.size() * sizeof(float));
         return light;
     }
 
     for (std::size_t channel = 0; channel < kChannels; ++channel) {
-        const std::vector<std::uint8_t>& bytes = *copies[channel].bytes;
+        const std::vector<std::uint8_t>& bytes = colors[channel];
         for (std::size_t pixel = 0; pixel < count; ++pixel) {
             const std::uint8_t* const lowest = bytes.data() + pixel * sizeof(std::uint32_t);
             const std::uint32_t bits = std::uint32_t{lowest[0]} | (std::uint32_t{lowest[1]} << 8U) | (std::uint32_t{lowest[2]} << 16U) | (std::uint32_t{lowest[3]} << 24U);

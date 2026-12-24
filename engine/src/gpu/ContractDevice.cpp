@@ -3,7 +3,6 @@
 #include <utility>
 
 #include "core/ContractEnums.hpp"
-#include "gpu/ContractPreparation.hpp"
 #include "gpu/ContractReadback.hpp"
 #include "gpu/DescriptionReader.hpp"
 #include "gpu/LentPacer.hpp"
@@ -24,8 +23,12 @@ ContractDevice::ContractDevice(GraphicsDeviceClient device, std::unique_ptr<Lent
     }
 }
 
-// The device lets go of its surfaces before they end.
+// The device lets go of its preparations and its surfaces before they end.
 ContractDevice::~ContractDevice() {
+    for (const std::shared_ptr<ContractPreparation>& preparation : prepared) {
+        preparation->release();
+    }
+
     client.release();
 }
 
@@ -202,7 +205,12 @@ Device::Preparation ContractDevice::prepareProgram(const ProgramDesc& desc, core
         return {};
     }
 
-    return Preparation([preparation = std::make_shared<ContractPreparation>(started)] { return preparation->isDone(); });
+    const std::shared_ptr<ContractPreparation>& kept = prepared.emplace_back(std::make_shared<ContractPreparation>(started));
+    return Preparation([preparation = kept] { return preparation->isDone(); });
+}
+
+void ContractDevice::releasePreparations() noexcept {
+    std::erase_if(prepared, [](const std::shared_ptr<ContractPreparation>& preparation) { return preparation.use_count() == 1; });
 }
 
 PipelineState ContractDevice::getPipelineState(Pipeline pipeline) const {
@@ -386,6 +394,7 @@ void ContractDevice::popDebugGroup() {
 }
 
 void ContractDevice::commit() {
+    releasePreparations();
     client.commit();
 }
 
