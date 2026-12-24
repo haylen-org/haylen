@@ -154,22 +154,30 @@ graphics::ComputeProgram::Resource GpuSimulation3D::getGround(const std::shared_
 }
 
 // The header names the samples along each axis, their spacing and the place of the first one, and two distances share each word after it.
-std::vector<std::uint32_t> GpuSimulation3D::packSolid(const procedural3d::DistanceField3D& field) {
+void GpuSimulation3D::packSolid(const procedural3d::DistanceField3D& field) {
     const procedural3d::DistanceField3D::Options& options = field.getOptions();
     const math::Vec3 lowest = field.getBounds().min;
     const std::span<const float> distances = field.getValues();
     // clang-format off
-    std::vector<std::uint32_t> words{
+    const std::array<std::uint32_t, kGroundHeader> header{
         static_cast<std::uint32_t>(options.width), static_cast<std::uint32_t>(options.height), static_cast<std::uint32_t>(options.depth), std::bit_cast<std::uint32_t>(options.spacing),
         std::bit_cast<std::uint32_t>(lowest.x), std::bit_cast<std::uint32_t>(lowest.y), std::bit_cast<std::uint32_t>(lowest.z), 0U,
     };
     // clang-format on
-    words.resize(kGroundHeader + (distances.size() + 1) / 2, 0U);
-    for (std::size_t index = 0; index < distances.size(); ++index) {
-        words[kGroundHeader + index / 2] |= std::uint32_t{math::HalfFloat::fromFloat(distances[index])} << (index % 2 * 16);
+    const std::size_t pairs = distances.size() / 2;
+    solidWords.resize(kGroundHeader + pairs + distances.size() % 2);
+    std::ranges::copy(header, solidWords.begin());
+
+    const std::span<std::uint32_t> words = std::span(solidWords).subspan(kGroundHeader);
+    for (std::size_t pair = 0; pair < pairs; ++pair) {
+        const std::uint32_t low = math::HalfFloat::fromFloat(distances[pair * 2]);
+        const std::uint32_t high = math::HalfFloat::fromFloat(distances[pair * 2 + 1]);
+        words[pair] = low | high << 16U;
     }
 
-    return words;
+    if (distances.size() % 2 != 0) {
+        words[pairs] = math::HalfFloat::fromFloat(distances.back());
+    }
 }
 
 graphics::ComputeProgram::Resource GpuSimulation3D::getSolid(const std::shared_ptr<const procedural3d::DistanceField3D>& field) {
@@ -184,7 +192,8 @@ graphics::ComputeProgram::Resource GpuSimulation3D::getSolid(const std::shared_p
     }
 
     if (solid->revision != field->getRevision()) {
-        programs.writeWords(solid->words, packSolid(*field), "haylen-particles3d-ground");
+        packSolid(*field);
+        programs.writeWords(solid->words, solidWords, "haylen-particles3d-ground");
         solid->revision = field->getRevision();
     }
 

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <bit>
+#include <cmath>
 #include <cstdint>
 
 namespace haylen::math {
@@ -21,7 +24,17 @@ class HalfFloat final {
     HalfFloat() = delete;
 
     // Converts a finite value to the bits of a half float, rounding to the nearest and keeping its size within the largest finite half.
-    [[nodiscard]] static std::uint16_t fromFloat(float value) noexcept;
+    // Both sizes are computed without a branch, so a loop over many values converts several at once.
+    [[nodiscard]] static std::uint16_t fromFloat(float value) noexcept {
+        const std::uint32_t sign = value < 0.0F ? kSign : 0U;
+        const float size = std::min(std::abs(value), kLargest);
+        const auto bits = std::bit_cast<std::uint32_t>(size);
+        const std::uint32_t normal = (bits + 0x0FFFU + ((bits >> 13U) & 1U) - 0x38000000U) >> 13U;
+
+        // The last bit of a float from one half to one is worth one step of the subnormal halves, so the sum counts the steps.
+        const std::uint32_t steps = std::bit_cast<std::uint32_t>(size + 0.5F) - std::bit_cast<std::uint32_t>(0.5F);
+        return static_cast<std::uint16_t>(sign | (size < kSmallestNormal ? steps : normal));
+    }
 
     // Converts any value to the bits of a half float the way `fromFloat` does, keeping what is infinite infinite and what is not a number not a number.
     [[nodiscard]] static std::uint16_t fromAnyFloat(float value) noexcept;

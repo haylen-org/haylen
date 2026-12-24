@@ -1,24 +1,10 @@
 #include "math/HalfFloat.hpp"
 
-#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdint>
 
 namespace haylen::math {
-
-// The size of a value takes the bits of its half, and a negative value sets the bit of the sign on top of them.
-std::uint16_t HalfFloat::fromFloat(float value) noexcept {
-    const std::uint16_t sign = value < 0.0F ? kSign : 0U;
-    const float size = std::min(std::abs(value), kLargest);
-    if (size < kSmallestNormal) {
-        return static_cast<std::uint16_t>(sign | static_cast<std::uint16_t>(std::lround(size * kSubnormalSteps)));
-    }
-
-    const auto bits = std::bit_cast<std::uint32_t>(size);
-    const std::uint32_t rounded = bits + 0x0FFFU + ((bits >> 13U) & 1U);
-    return static_cast<std::uint16_t>(sign | ((rounded - 0x38000000U) >> 13U));
-}
 
 std::uint16_t HalfFloat::fromAnyFloat(float value) noexcept {
     if (std::isnan(value)) {

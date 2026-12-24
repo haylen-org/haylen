@@ -163,7 +163,8 @@ class GpuSimulation3D final {
 
     template <typename Name> [[nodiscard]] static std::vector<std::string_view> getNames();
     [[nodiscard]] static std::array<std::uint32_t, kGroundHeader> makeGroundHeader(const physics3d::CollisionShape3D::HeightField& field) noexcept;
-    [[nodiscard]] static std::vector<std::uint32_t> packSolid(const procedural3d::DistanceField3D& field);
+    // Writes a field into `solidWords` as `particles3d_ground` reads it.
+    void packSolid(const procedural3d::DistanceField3D& field);
     [[nodiscard]] graphics::Buffer makeGround(std::span<const std::uint32_t> words);
     [[nodiscard]] graphics::Texture makeVectors(int width, int height, int depth, std::span<const math::Vec3> values);
     [[nodiscard]] graphics::ComputeProgram::Resource getNoGround();
@@ -176,6 +177,9 @@ class GpuSimulation3D final {
     graphics::ParticleKernels moduleKernels;
     std::vector<Ground> grounds;
     std::vector<Solid> solids;
+
+    // The words of the field packed last, whose room the next edit of a field uses again.
+    std::vector<std::uint32_t> solidWords;
     std::vector<Vectors> vectors;
     graphics::Buffer noGround;
     graphics::Texture noVectors;
