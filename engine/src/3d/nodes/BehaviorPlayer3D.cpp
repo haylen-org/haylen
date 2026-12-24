@@ -549,9 +549,9 @@ bool BehaviorPlayer3D::countOperation(std::uint32_t node) {
         return false;
     }
 
-    // An operation of many sockets costs more, as the work it does.
+    // An operation of many sockets or of a long configuration costs more, as the work it does.
     const BehaviorGraph3D::Node& entry = graph->getNodes()[node];
-    operations += 1 + (entry.inputCount + entry.outputCount + entry.flowCount) / 16;
+    operations += 1 + (entry.inputCount + entry.outputCount + entry.flowCount) / 16 + (entry.code ? entry.code->getExtraCost() : 0);
     if (operations <= options.maxOperations) {
         return true;
     }

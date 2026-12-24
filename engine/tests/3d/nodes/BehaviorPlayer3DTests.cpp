@@ -741,6 +741,22 @@ TEST_F(BehaviorPlayer3DTest, WritesMessagesWithTheirValues) {
     EXPECT_EQ(target.messages[0].second, "Turned by 3.141592653589793 and {kept}.");
 }
 
+// A file names the length of its message, so a loop that writes a huge one stops by its length and not by its rounds.
+TEST_F(BehaviorPlayer3DTest, CountsTheLengthOfAMessageInItsLimit) {
+    const std::size_t start = builder.add("event/onStart");
+    const std::size_t loop = builder.add("flow/while");
+    builder.set(loop, "condition", Value::fromBool(true));
+    builder.flow(start, "out", loop);
+    const std::size_t log = builder.add("debug/log");
+    builder.configure(log, "severity", 1);
+    builder.configure(log, "message", std::string(65536, 'a'));
+    builder.flow(loop, "loopBody", log);
+    BehaviorPlayer3D player = play({.maxOperations = 1000});
+    player.update(0.0);
+    EXPECT_FALSE(player.getProblem().empty());
+    EXPECT_LT(target.messages.size(), 5U);
+}
+
 TEST_F(BehaviorPlayer3DTest, StopsAGraphThatNeverEnds) {
     const std::size_t start = builder.add("event/onStart");
     const std::size_t loop = builder.add("flow/while");

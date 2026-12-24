@@ -53,7 +53,18 @@ class BehaviorEvents3D::LogOperation final : public BehaviorOperation3D {
         std::size_t input = 0;
     };
 
-    LogOperation(std::int32_t level, std::vector<Piece> parts) noexcept : severity(level), pieces(std::move(parts)) {}
+    LogOperation(std::int32_t level, std::vector<Piece> parts) noexcept : severity(level), pieces(std::move(parts)) {
+        std::size_t letters = 0;
+        for (const Piece& piece : pieces) {
+            letters += piece.text.size();
+        }
+
+        extraCost = pieces.size() / kPiecesPerOperation + letters / kLettersPerOperation;
+    }
+
+    [[nodiscard]] std::size_t getExtraCost() const noexcept override {
+        return extraCost;
+    }
 
     void activate(BehaviorCall3D& call, std::size_t, std::uint32_t) const override {
         std::string message;
@@ -98,8 +109,13 @@ class BehaviorEvents3D::LogOperation final : public BehaviorOperation3D {
     }
 
   private:
+    // A parameter costs as much as a socket of a node, and a line of text as much as a node.
+    static constexpr std::size_t kPiecesPerOperation = 16;
+    static constexpr std::size_t kLettersPerOperation = 256;
+
     std::int32_t severity = 0;
     std::vector<Piece> pieces;
+    std::size_t extraCost = 0;
 };
 
 void BehaviorEvents3D::addTo(BehaviorOperations3D& operations) {

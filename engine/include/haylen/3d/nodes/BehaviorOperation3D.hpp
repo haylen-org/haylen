@@ -15,6 +15,11 @@ class BehaviorOperation3D {
     BehaviorOperation3D& operator=(const BehaviorOperation3D&) = delete;
     virtual ~BehaviorOperation3D() = default;
 
+    // How many operations of the limit of the player a run of the node counts as on top of the one of every node, for work that grows with the configuration of the node, such as the length of a text.
+    [[nodiscard]] virtual std::size_t getExtraCost() const noexcept {
+        return 0;
+    }
+
     // Gives a node without input flows and without an event its outputs from its inputs, at most once between two activations of the graph.
     virtual void evaluate(BehaviorCall3D& call) const;
 
