@@ -13,11 +13,11 @@ in vec4 gradient_color_2;
 in vec4 gradient_color_3;
 in vec4 gradient_offsets;
 out float gradient_position;
-out vec4 gradient_stop_0;
-out vec4 gradient_stop_1;
-out vec4 gradient_stop_2;
-out vec4 gradient_stop_3;
-out vec4 gradient_stop_offsets;
+flat out vec4 gradient_stop_0;
+flat out vec4 gradient_stop_1;
+flat out vec4 gradient_stop_2;
+flat out vec4 gradient_stop_3;
+flat out vec4 gradient_stop_offsets;
 #endif
 
 void main() {
@@ -37,11 +37,11 @@ void main() {
 @include_block haylen_fragment
 #ifdef HAYLEN_TEXT_GRADIENT
 in float gradient_position;
-in vec4 gradient_stop_0;
-in vec4 gradient_stop_1;
-in vec4 gradient_stop_2;
-in vec4 gradient_stop_3;
-in vec4 gradient_stop_offsets;
+flat in vec4 gradient_stop_0;
+flat in vec4 gradient_stop_1;
+flat in vec4 gradient_stop_2;
+flat in vec4 gradient_stop_3;
+flat in vec4 gradient_stop_offsets;
 
 // Moves the color toward the next stop by how far the position lies from the stop before it, where two stops at one offset switch colors there.
 vec4 gradient_step(vec4 painted, vec4 stop, float from, float to) {
