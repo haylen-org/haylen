@@ -23,12 +23,12 @@
 #include <utility>
 #include <vector>
 
-#include "3d/graphics/AirOptics3D.hpp"
 #include "3d/graphics/AnchorProbes3D.hpp"
 #include "3d/graphics/AppliedState3D.hpp"
 #include "3d/graphics/CameraPrograms3D.hpp"
 #include "3d/graphics/ClipCap3D.hpp"
 #include "3d/graphics/ClipOwners3D.hpp"
+#include "3d/graphics/CloudDrawer3D.hpp"
 #include "3d/graphics/CloudVolumes3D.hpp"
 #include "3d/graphics/CopyCulling3D.hpp"
 #include "3d/graphics/DebugLines3D.hpp"
@@ -615,10 +615,6 @@ struct Renderer3D::State {
         AppliedState3D applied{};
     };
 
-    // The optical depth of the clouds between the eye and an instance from which it draws behind them, and the one under which it draws before them again.
-    static constexpr float kEntersClouds = 1.0F;
-    static constexpr float kLeavesClouds = 0.5F;
-
     // The pipelines of the revealage and of the outlines live with the surface shader under keys past those of the pipelines of the views.
     static constexpr std::uint64_t kRevealKey = 1ULL << 51U;
     static constexpr std::uint64_t kOutlineKey = 1ULL << 52U;
@@ -1017,15 +1013,6 @@ struct Renderer3D::State {
     // Takes the sky and the lights of the world of the lightmap that bakes, as they reach the place of its mesh.
     void takeBakeSky();
     void updateLightmapBake();
-
-    // The clouds with a body: how finely a view marches through them, its image of them and their place in its pass.
-    [[nodiscard]] CloudVolumes3D::Detail getCloudDetail(const ViewState3D& view) const noexcept;
-    void marchClouds(ViewState3D& view);
-    void layClouds(const ViewState3D& view, bool adds);
-    [[nodiscard]] CloudVolumes3D::Frame makeCloudFrame(const ViewState3D& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const;
-    [[nodiscard]] static bool blends(const ViewState3D& view, const std::vector<Material3D>& materials) noexcept;
-    [[nodiscard]] static bool isBehindClouds(ViewState3D& view, math::Vec3 point, std::uint64_t arrival);
-    [[nodiscard]] static std::size_t findCloudsCopied(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t end);
     void runEffects(ViewState3D& view);
     static void join(ViewEffect3D::Outputs& outputs, const ViewEffect3D::Outputs& added) noexcept;
     void keepLight(const ViewState3D& view);
@@ -1091,6 +1078,7 @@ struct Renderer3D::State {
     SplatLayer3D splatLayer;
     SkyDrawer3D skyDrawer;
     SkyLights3D skyLights;
+    CloudDrawer3D cloudDrawer;
 
     // The programs that list the lights of the clusters of the views on a device whose `DeviceSupport3D::listsLights` says so.
     std::optional<graphics::Shader> clustersShader;
@@ -1231,7 +1219,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -3213,7 +3201,7 @@ bool Renderer3D::State::listInstance(ViewState3D& view, const RenderWorld3D::Ins
     const bool shows = listing == Listing::Shown;
     const auto fade = static_cast<std::int8_t>(shows ? step : -step);
     bool drawn = false;
-    const bool clouded = view.marchesClouds && shows && blends(view, materials) && isBehindClouds(view, sorted, instances.arrivals[place]);
+    const bool clouded = view.marchesClouds && shows && CloudDrawer3D::blends(view, materials) && CloudDrawer3D::isBehindClouds(view, sorted, instances.arrivals[place]);
     std::optional<std::uint32_t> capped;
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
         const Material3D& material = DrawItem3D::getMaterial(materials, submeshes[submesh].material);
@@ -6941,7 +6929,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
     // The weighted surfaces draw in passes of their own after the pass of the view, and the overlays after them in the pass that lays them over the view.
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const std::size_t overlays = weighing ? findOverlays(view) : view.draws.size();
-    view.cloudsCopied = findCloudsCopied(view, instances, overlays);
+    view.cloudsCopied = CloudDrawer3D::findCloudsCopied(view, instances, overlays);
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     AppliedState3D applied;
     bool skyDrawn = !ViewState3D::showsBackground(view) && !ViewState3D::fogsBackground(view);
@@ -6987,7 +6975,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
                 beginBlendedPass(view, current, false, false, "haylen-cloudvolumes3d-lay-pass", true);
             }
 
-            layClouds(view, current == DrawPass::Added);
+            cloudDrawer.layClouds(view, current == DrawPass::Added);
             cloudsLaid = true;
             applied = {};
             if (reopens) {
@@ -7047,7 +7035,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
     }
 
     if (!cloudsLaid) {
-        layClouds(view, current == DrawPass::Added);
+        cloudDrawer.layClouds(view, current == DrawPass::Added);
     }
 
     shared.composer.endPass();
@@ -7725,133 +7713,6 @@ void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& d
     }
 
     binder.drawRange(shared.getStream(view), draw, *range, copies, joins);
-}
-
-// What a mirror or water shows takes half of the steps, since its waves and its size hide the difference, and a capture keeps the whole quality.
-CloudVolumes3D::Detail Renderer3D::State::getCloudDetail(const ViewState3D& view) const noexcept {
-    const float share = (view.feedsWorld ? 0.5F : 1.0F) * (view.capture != 0 ? 1.0F : shared.adaptation.cloudStepScale);
-    // clang-format off
-    const auto take = [share](int count) {
-        return std::max(static_cast<int>(std::lround(static_cast<float>(count) * share)), 1);
-    };
-    // clang-format on
-    return {.pixels = static_cast<int>(1.0F / shared.quality.clouds.resolution), .steps = take(shared.quality.clouds.steps), .lightSteps = take(shared.quality.clouds.lightSteps)};
-}
-
-void Renderer3D::State::marchClouds(ViewState3D& view) {
-    if (!view.marchesClouds) {
-        view.cloudImages = {};
-        return;
-    }
-
-    shared.composer.pushDebugGroup("haylen-cloudvolumes3d");
-    std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews> eyes{};
-    const CloudVolumes3D::Result result = cloudVolumes.march(view.cloudImages, makeCloudFrame(view, eyes));
-    view.settling = result.settling || view.settling;
-    shared.stats.passes += result.passes;
-    shared.stats.drawCalls += result.passes;
-    shared.composer.popDebugGroup();
-}
-
-// The clouds take the light that the sky draws with.
-void Renderer3D::State::layClouds(const ViewState3D& view, bool adds) {
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
-    std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews> eyes{};
-    const CloudVolumes3D::Target target{
-        .format = view.format,
-        .depthFormat = view.depthFormat,
-        .samples = view.samples,
-        .light = options.background.intensity * options.intensity * view.exposure * view.sky->scale,
-        .compresses = view.compresses,
-        .unsignedLight = view.unsignedLight,
-        .adds = adds,
-        .fog = ViewState3D::fogsBackground(view) ? std::optional(CloudVolumes3D::Fog{.lights = view.lightsBuffer.getGpuBuffer(), .cells = binder.getFogCells(view)}) : std::nullopt,
-    };
-    cloudVolumes.lay(view.cloudImages, makeCloudFrame(view, eyes), target);
-    ++shared.stats.drawCalls;
-    ++shared.stats.pipelineChanges;
-}
-
-CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const ViewState3D& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const {
-    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
-    const std::array<float, 4> place = ViewState3D::getSkyPlace(view);
-    for (std::size_t index = 0; index < count; ++index) {
-        const ViewState3D& eye = index == 0 ? view : shared.views[*view.partner];
-        const std::array<float, 16>& rows = eye.viewMatrix.values;
-        const std::array<float, 16> clip = (eye.projection * ViewState3D::getTurn(eye.viewMatrix)).values;
-        eyes[index] = {
-            .position = eye.camera.position,
-            .toWorld = shared.getSkyToWorld(eye.steadyProjection, eye.viewMatrix),
-            .toPrevious = eye.previousSteadyProjection * ViewState3D::getTurn(eye.previousViewMatrix),
-            .forward = {-rows[2], -rows[6], -rows[10]},
-            .pixel = std::abs(place[1] / eye.steadyProjection.values[5]),
-            .slope = {clip[2], clip[6], clip[10], clip[14]},
-            .reconstruction = shared.makeReconstruction(eye),
-        };
-    }
-
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
-    return {
-        .eyes = std::span<const CloudVolumes3D::Eye>(eyes.data(), count),
-        .width = view.width,
-        .height = view.height,
-        .corner = {view.tile.x, view.tile.y},
-        .place = place,
-        .depth = view.surfaceDepths[view.depthIndex].get(),
-        .farDepth = shared.depth.reversedDepth ? 0.0F : 1.0F,
-        .motion = view.motion.get(),
-        .continues = view.history,
-        .still = view.stillFrames > 0,
-        .drifts = CloudLayers3D::isMoving(options) && view.world->getTimeScale() > 0.0F && !skyLights.drawsCapture(view),
-        .detail = getCloudDetail(view),
-        .options = options,
-        .sight = view.sight,
-        .layers = environments.getClouds(),
-        .sky = *view.sky,
-        .horizon = static_cast<float>(AirOptics3D(options.atmosphere).getHorizon(view.sight.height)),
-    };
-}
-
-bool Renderer3D::State::blends(const ViewState3D& view, const std::vector<Material3D>& materials) noexcept {
-    return !view.passes.empty() || std::ranges::any_of(materials, [](const Material3D& material) { return DrawItem3D::getDrawQueue(material) == DrawItem3D::Queue::Blend || material.hasWireframe(); });
-}
-
-// An instance draws whole, behind the clouds once enough of them lie between the eye and the point it sorts by to hide most of it, and before them again only once they became half as many, so one at their edge never flickers.
-bool Renderer3D::State::isBehindClouds(ViewState3D& view, math::Vec3 point, std::uint64_t arrival) {
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
-    const std::size_t body = CloudVolumes3D::findVolume(options);
-    const lighting3d::Environment3D::CloudLayer& layer = *options.clouds[body];
-    const math::Vec3 away = point - ViewState3D::getSightCamera(view).position;
-    const auto base = static_cast<float>(view.sight.clouds[body].y);
-    const float lowest = std::max(std::min(away.y, 0.0F), base);
-    const float highest = std::min(std::max(away.y, 0.0F), base + layer.thickness);
-    if (highest < lowest) {
-        return false;
-    }
-
-    const float rise = std::abs(away.y);
-    const float share = rise > 0.0F ? (highest - lowest) / rise : 1.0F;
-    const float hidden = share * away.getLength() * layer.coverage * layer.density / layer.thickness;
-    const bool wasBehind = std::ranges::binary_search(view.previousClouded, arrival);
-    if (hidden < (wasBehind ? kLeavesClouds : kEntersClouds)) {
-        return false;
-    }
-
-    view.cloudedInstances.push_back(arrival);
-    return true;
-}
-
-std::size_t Renderer3D::State::findCloudsCopied(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t end) {
-    if (!view.marchesClouds || !view.transmits) {
-        return ViewState3D::kNoDraw;
-    }
-
-    const auto first = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return DrawItem3D::getDrawQueue(draw) >= DrawItem3D::Queue::Blend && (draw.key & SurfaceBits3D::kBeforeClouds) != 0; });
-    const auto index = static_cast<std::size_t>(first - view.draws.begin());
-    if (index == 0 || index >= end || DrawItem3D::getDrawQueue(view.draws[index - 1]) != DrawItem3D::Queue::Blend) {
-        return ViewState3D::kNoDraw;
-    }
-    return Material3D::isTransmissive(DrawItem3D::getDrawMaterial(view, instances, *first).getOptions()) ? index : ViewState3D::kNoDraw;
 }
 
 // The paths meet the environment of the world alone, since a lightmap serves every camera, and its lights take the mean of the clouds, which move on after the bake.
@@ -10975,7 +10836,7 @@ void Renderer3D::State::renderView(ViewState3D& view) {
 
         shared.composer.pushDebugGroup("haylen-effects3d");
         runEffects(view);
-        marchClouds(view);
+        cloudDrawer.marchClouds(view);
         view.settling = view.settling || (view.tracer && view.tracer->isGathering());
         drawScreenShadows(view);
         viewImages.measureShadingRates(view);
