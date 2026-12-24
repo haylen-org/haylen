@@ -30,7 +30,7 @@
 
 namespace haylen::navigation3d {
 
-Navigation3DPlugin::Navigation3DPlugin() : backendsService(std::make_unique<Backends3DService>(backends)), treeMeshes(std::make_shared<TreeMeshes3D>()), meshesService(std::make_unique<NavMeshes3DService>(treeMeshes)), agentsService(std::make_unique<Agents3DService>(*this)) {}
+Navigation3DPlugin::Navigation3DPlugin() : backendsService(std::make_unique<Backends3DService>(backends)), treeMeshes(std::make_shared<TreeMeshes3D>()), meshesService(std::make_unique<NavMeshes3DService>(*this, treeMeshes)), agentsService(std::make_unique<Agents3DService>(*this)) {}
 
 Navigation3DPlugin::~Navigation3DPlugin() = default;
 
@@ -196,7 +196,9 @@ void Navigation3DPlugin::track(const std::shared_ptr<const NavVolume3D>& volume)
 }
 
 void Navigation3DPlugin::track(const std::shared_ptr<Crowd3D>& crowd) {
-    crowds.add(crowd);
+    if (!crowds.any([&crowd](const Crowd3D& known) { return &known == crowd.get(); })) {
+        crowds.add(crowd);
+    }
 }
 
 void Navigation3DPlugin::draw(debug::DebugDrawClient target) {

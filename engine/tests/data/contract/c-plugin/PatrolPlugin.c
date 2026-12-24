@@ -8,9 +8,9 @@
 #include "haylen/contract/c/HaylenNavigation3D.h"
 
 // The services that the plugin requires, and the areas that a mesh may have.
-enum { PATROLS_REQUIREMENTS = 4, PATROLS_AREAS = 64 };
+enum { PATROLS_REQUIREMENTS = 5, PATROLS_AREAS = 64 };
 
-// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the owner of its listeners, the cost of every area and the arrivals that it heard.
+// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the owner of its listeners, the floor that it baked, the cost of every area and the arrivals that it heard.
 typedef struct PatrolsState {
     HaylenServiceProvision provisions[1];
     HaylenServiceRequirement requirements[PATROLS_REQUIREMENTS];
@@ -18,7 +18,9 @@ typedef struct PatrolsState {
     HaylenObject meshes2d;
     HaylenObject meshes3d;
     HaylenObject agents3d;
+    HaylenObject backends3d;
     HaylenOwner owner;
+    HaylenObject floor;
     float costs[PATROLS_AREAS];
     uint32_t arrivals;
     HaylenVec3 arrival;
@@ -184,6 +186,85 @@ static HaylenResult patrolsSend3D(void* self, uint64_t tree, uint64_t node, Hayl
     return result == HAYLEN_RESULT_OK ? patrolsAccompany3D(state, tree, start, goal, error) : result;
 }
 
+// Bakes a floor around the origin with the backend of the engine and keeps its mesh.
+static HaylenResult patrolsBake3D(PatrolsState* state, HaylenError* error) {
+    static const float vertices[] = {-20.0F, 0.0F, -10.0F, -20.0F, 0.0F, 10.0F, 20.0F, 0.0F, 10.0F, 20.0F, 0.0F, -10.0F};
+    static const uint32_t triangles[] = {0, 1, 2, 0, 2, 3};
+    static const uint32_t triangleAreas[] = {1, 1};
+    const HaylenNavigation3DBackends3DTable* backends = (const HaylenNavigation3DBackends3DTable*)state->backends3d.table;
+    const HaylenString ground = patrolsText("ground");
+    HaylenObject recast;
+    HaylenNavigation3DGeometry3D geometry;
+    HaylenNavigation3DBakeSettings3D settings;
+    HaylenResult result = backends->find(state->backends3d.self, patrolsText("recast"), &recast, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    memset(&geometry, 0, sizeof geometry);
+    geometry.header.type = HAYLEN_NAVIGATION3D_GEOMETRY3D_TYPE;
+    geometry.areas = &ground;
+    geometry.areasCount = 1;
+    geometry.vertices = vertices;
+    geometry.verticesCount = sizeof vertices / sizeof vertices[0];
+    geometry.triangles = triangles;
+    geometry.trianglesCount = sizeof triangles / sizeof triangles[0];
+    geometry.triangleAreas = triangleAreas;
+    geometry.triangleAreasCount = sizeof triangleAreas / sizeof triangleAreas[0];
+
+    memset(&settings, 0, sizeof settings);
+    settings.header.type = HAYLEN_NAVIGATION3D_BAKE_SETTINGS3D_TYPE;
+    settings.cellSize = 0.3F;
+    settings.cellHeight = 0.2F;
+    settings.agentHeight = 2.0F;
+    settings.agentRadius = 0.6F;
+    settings.agentMaxClimb = 0.9F;
+    settings.agentMaxSlope = 0.785F;
+    settings.regionMinArea = 6.0F;
+    settings.regionMergeArea = 36.0F;
+    settings.edgeMaxLength = 12.0F;
+    settings.edgeMaxError = 0.4F;
+    settings.polygonMaxVertices = 6;
+    settings.detailSampleDistance = 1.8F;
+    settings.detailSampleMaxError = 0.2F;
+    settings.partition = HAYLEN_NAVIGATION3D_PARTITION3D_WATERSHED;
+    settings.tileSize = 32.0F;
+    return ((const HaylenNavigation3DBackend3DTable*)recast.table)->bake(recast.self, &geometry, &settings, &state->floor, error);
+}
+
+// The world shares the mesh, so the plugin holds the object that it answers until `patrolsClear3D`.
+static HaylenResult patrolsRaise3D(void* self, uint64_t tree, HaylenInstance* mesh, HaylenError* error) {
+    PatrolsState* state = (PatrolsState*)self;
+    const HaylenNavigation3DNavMeshes3DTable* meshes = (const HaylenNavigation3DNavMeshes3DTable*)state->meshes3d.table;
+    const HaylenDVec3 origin = {0.0, 0.0, 0.0};
+    HaylenNavigation3DCrowd3DOptions crowd;
+    HaylenResult result = patrolsBake3D(state, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    memset(&crowd, 0, sizeof crowd);
+    crowd.header.type = HAYLEN_NAVIGATION3D_CROWD3D_OPTIONS_TYPE;
+    crowd.maxAgents = 16;
+    crowd.maxAgentRadius = 0.6F;
+    crowd.pathBudget = 100;
+    result = meshes->setMesh(state->meshes3d.self, tree, patrolsText(""), state->floor, &crowd, origin, error);
+    return result == HAYLEN_RESULT_OK ? meshes->getInstance(state->meshes3d.self, state->floor, mesh, error) : result;
+}
+
+static HaylenResult patrolsClear3D(void* self, uint64_t tree, HaylenError* error) {
+    PatrolsState* state = (PatrolsState*)self;
+    const HaylenNavigation3DNavMeshes3DTable* meshes = (const HaylenNavigation3DNavMeshes3DTable*)state->meshes3d.table;
+    const HaylenObject none = {NULL, NULL};
+    const HaylenDVec3 origin = {0.0, 0.0, 0.0};
+    HaylenNavigation3DCrowd3DOptions crowd;
+    ((const HaylenNavigation3DNavMesh3DTable*)state->floor.table)->release(state->floor.self);
+    state->floor = none;
+    memset(&crowd, 0, sizeof crowd);
+    crowd.header.type = HAYLEN_NAVIGATION3D_CROWD3D_OPTIONS_TYPE;
+    return meshes->setMesh(state->meshes3d.self, tree, patrolsText(""), none, &crowd, origin, error);
+}
+
 static uint32_t patrolsGetArrival(void* self, HaylenVec3* position) {
     const PatrolsState* state = (const PatrolsState*)self;
     *position = state->arrival;
@@ -216,7 +297,7 @@ static void patrolsRelease(void* self) {
 
 // The state of each definition holds everything that the definition points to, which `patrolsRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_patrols(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestPatrolsTable table = {patrolsJoin2D, patrolsSend3D, patrolsGetArrival};
+    static const TestPatrolsTable table = {patrolsJoin2D, patrolsSend3D, patrolsRaise3D, patrolsClear3D, patrolsGetArrival};
     PatrolsState* state = (PatrolsState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
@@ -235,6 +316,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_patrols(const HaylenKernel* ke
     state->requirements[2].resolved = &state->meshes3d;
     state->requirements[3].service = patrolsText(HAYLEN_NAVIGATION3D_AGENTS3D_SERVICE);
     state->requirements[3].resolved = &state->agents3d;
+    state->requirements[4].service = patrolsText(HAYLEN_NAVIGATION3D_BACKENDS3D_SERVICE);
+    state->requirements[4].resolved = &state->backends3d;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

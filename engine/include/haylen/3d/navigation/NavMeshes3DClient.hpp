@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `e18ab5f79342d2d73597d1cf6f04668c1fcf6bd62c8702b7a02e902c4f6f15e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `efda577f4fb40b7eacbba1d3fc3409c4b930e2b0b8515b78be07ce0838b4f357`.
 #pragma once
 
 #include <cstdint>
@@ -71,6 +71,38 @@ class NavMeshes3DClient final {
         failure.check(code, kName, "crowdFromInstance");
         failure.require(result, kName, "crowdFromInstance");
         return Crowd3DClient(result);
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(NavMesh3DClient mesh) const {
+        HaylenInstance result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getInstance(self, mesh.getObject(), &result, failure.getError());
+        failure.check(code, kName, "getInstance");
+        return result;
+    }
+
+    [[nodiscard]] HaylenInstance getCrowdInstance(Crowd3DClient crowd) const {
+        HaylenInstance result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getCrowdInstance(self, crowd.getObject(), &result, failure.getError());
+        failure.check(code, kName, "getCrowdInstance");
+        return result;
+    }
+
+    [[nodiscard]] NavMesh3DClient fromBackend(NavMesh3DClient mesh) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->fromBackend(self, mesh.getObject(), &result, failure.getError());
+        failure.check(code, kName, "fromBackend");
+        failure.require(result, kName, "fromBackend");
+        return NavMesh3DClient(result);
+    }
+
+    void setMesh(std::uint64_t tree, std::string_view name, NavMesh3DClient mesh, const Crowd3DClient::Options& options, haylen::math::DVec3 origin) const {
+        const HaylenNavigation3DCrowd3DOptions optionsValue = Crowd3DClient::Options::toC(options);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setMesh(self, tree, haylen::core::ContractValues::toC(name), mesh.getObject(), &optionsValue, haylen::core::ContractValues::toC(origin), failure.getError());
+        failure.check(code, kName, "setMesh");
     }
 
   private:

@@ -23,6 +23,11 @@ NavMesh3DClient LentNavMesh3D::lend(std::shared_ptr<NavMesh3D> lent, core::JobSy
     return holder->getClient();
 }
 
+std::shared_ptr<NavMesh3D> LentNavMesh3D::find(NavMesh3DClient object) noexcept {
+    const auto* holder = dynamic_cast<const LentNavMesh3D*>(NavMesh3DProvider::findProvider(object.getObject()));
+    return holder != nullptr ? holder->mesh : nullptr;
+}
+
 template <typename Query> auto LentNavMesh3D::ask(const NavMesh3DClient::Query& query, Query&& run) const {
     // clang-format off
     return core::ContractError::asInvalidResult([&query, &run] {

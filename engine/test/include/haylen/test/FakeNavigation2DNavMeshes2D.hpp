@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `7b147ba4a7023af912f25f0ce32f31c89b3111ce5bc144a333ea7151ffee991b`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `f414cff3e52c946b6fed56bcec789880a07947dd7b6d15093c437a049364540a`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,9 @@ class FakeNavigation2DNavMeshes2D final : public haylen::navigation2d::NavMeshes
     struct Answers {
         std::function<haylen::navigation2d::NavMesh2DClient(HaylenInstance instance)> fromInstance;
         std::function<haylen::navigation2d::Crowd2DClient(HaylenInstance instance)> crowdFromInstance;
+        std::function<HaylenInstance(haylen::navigation2d::NavMesh2DClient mesh)> getInstance;
+        std::function<HaylenInstance(haylen::navigation2d::Crowd2DClient crowd)> getCrowdInstance;
+        std::function<haylen::navigation2d::NavMesh2DClient(haylen::navigation2d::NavMesh2DClient mesh)> fromBackend;
     };
 
     Answers answers;
@@ -32,6 +35,30 @@ class FakeNavigation2DNavMeshes2D final : public haylen::navigation2d::NavMeshes
         calls.emplace_back("crowdFromInstance");
         if (answers.crowdFromInstance) {
             return answers.crowdFromInstance(instance);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(haylen::navigation2d::NavMesh2DClient mesh) override {
+        calls.emplace_back("getInstance");
+        if (answers.getInstance) {
+            return answers.getInstance(mesh);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenInstance getCrowdInstance(haylen::navigation2d::Crowd2DClient crowd) override {
+        calls.emplace_back("getCrowdInstance");
+        if (answers.getCrowdInstance) {
+            return answers.getCrowdInstance(crowd);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::navigation2d::NavMesh2DClient fromBackend(haylen::navigation2d::NavMesh2DClient mesh) override {
+        calls.emplace_back("fromBackend");
+        if (answers.fromBackend) {
+            return answers.fromBackend(mesh);
         }
         return {};
     }

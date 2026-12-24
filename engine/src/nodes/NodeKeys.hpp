@@ -39,6 +39,9 @@ class NodeKeys final {
     // Returns the tree of the key in the nodes of the dimension. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a key that no world that lives holds a tree of that dimension of, and for every key in an app without the nodes, whose plugin is null.
     [[nodiscard]] static std::shared_ptr<NodeTree> requireTree(const NodesPlugin* plugin, std::uint64_t key, Dimension dimension);
 
+    // Returns the world that holds the tree of the key in the nodes of the dimension. Throws as `requireTree` does.
+    [[nodiscard]] static std::shared_ptr<World> requireWorld(const core::Engine& engine, std::uint64_t key, Dimension dimension);
+
     // Returns the key of the tree of a dimension of a world, which the world makes the first time it is asked for. Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a number that is no dimension.
     [[nodiscard]] static std::uint64_t getTree(World& world, std::uint32_t dimension);
 };

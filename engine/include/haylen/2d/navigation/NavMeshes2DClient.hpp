@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `5c5a7794c215e109beff14f0951bbd071cf34c2b6ea257f09a573357afef0935`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `ca9877cd5829e52a0c0d783cd279b3ef546a31491b846cacc08669bdd96f5932`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,31 @@ class NavMeshes2DClient final {
         failure.check(code, kName, "crowdFromInstance");
         failure.require(result, kName, "crowdFromInstance");
         return Crowd2DClient(result);
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(NavMesh2DClient mesh) const {
+        HaylenInstance result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getInstance(self, mesh.getObject(), &result, failure.getError());
+        failure.check(code, kName, "getInstance");
+        return result;
+    }
+
+    [[nodiscard]] HaylenInstance getCrowdInstance(Crowd2DClient crowd) const {
+        HaylenInstance result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getCrowdInstance(self, crowd.getObject(), &result, failure.getError());
+        failure.check(code, kName, "getCrowdInstance");
+        return result;
+    }
+
+    [[nodiscard]] NavMesh2DClient fromBackend(NavMesh2DClient mesh) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->fromBackend(self, mesh.getObject(), &result, failure.getError());
+        failure.check(code, kName, "fromBackend");
+        failure.require(result, kName, "fromBackend");
+        return NavMesh2DClient(result);
     }
 
   private:

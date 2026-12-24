@@ -3,18 +3,16 @@
 #include <utility>
 #include <vector>
 
-#include "2d/nodes/NodeKeys2D.hpp"
 #include "2d/physics/ContractWorldHelper2D.hpp"
 #include "2d/physics/Shapes2DService.hpp"
-#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/2d/physics/QueryFilter2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/Dimension.hpp"
-#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
+#include "nodes/NodeKeys.hpp"
 
 namespace haylen::physics2d {
 
@@ -65,16 +63,7 @@ void Worlds2DService::removeHelper(HaylenHandle helper) {
 }
 
 std::shared_ptr<World2D> Worlds2DService::getWorldOfTree(std::uint64_t tree) {
-    const std::shared_ptr<nodes2d::NodeTree2D> wanted = nodes2d::NodeKeys2D::requireTree(getEngine(), tree);
-    std::shared_ptr<World2D> found;
-    // clang-format off
-    getEngine().getService<nodes::NodesPlugin>().forEachWorld([&](nodes::World& world) {
-        if (world.findTree(nodes::Dimension::TwoD) == wanted) {
-            found = plugin.getWorld(world);
-        }
-    });
-    // clang-format on
-    return found;
+    return plugin.getWorld(*nodes::NodeKeys::requireWorld(getEngine(), tree, nodes::Dimension::TwoD));
 }
 
 std::shared_ptr<const CollisionShape2D> Worlds2DService::requireShape(HaylenHandle shape) const {

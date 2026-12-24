@@ -479,6 +479,23 @@ void GuardsPlugin::investigate(std::uint64_t tree, std::uint64_t guard, haylen::
 }
 ```
 
+A plugin that makes its own world, such as a dungeon, bakes the mesh of it with a backend that `find` of `haylen.navigation3d.Backends3D` returns, and `setMesh` of `NavMeshes3D` gives it to the world, whose agents then walk it. The world shares the mesh, so the plugin releases its object once it needs it no more, and `setMesh` without a mesh takes the one of the name away:
+
+```cpp
+#include "haylen/3d/navigation/Backends3DClient.hpp"
+#include "haylen/3d/navigation/NavMeshes3DClient.hpp"
+
+void DungeonPlugin::openLevel(std::uint64_t tree, const haylen::navigation3d::Geometry3D& level, const haylen::navigation3d::BakeSettings3D& settings) {
+    const haylen::navigation3d::Backend3DClient recast = haylen::navigation3d::Backends3DClient(backendsObject).find("recast");
+    const haylen::navigation3d::NavMesh3DClient mesh = recast.bake(level, settings);
+    const haylen::navigation3d::NavMeshes3DClient meshes(meshesObject);
+    meshes.setMesh(tree, "", mesh, {.maxAgents = 64, .maxAgentRadius = 0.6F, .pathBudget = 100}, {});
+    mesh.release();
+}
+```
+
+The functions `getInstance` and `getCrowdInstance` return a mesh and a crowd as objects of the registered types `NavMesh3D` and `Crowd3D`, which a method, an event or an asset type of the plugin hands to scripts, where they are the mesh and the crowd of [`haylen.navigation3d`](../lua-api/navigation3d.md). A mesh that a backend of the plugin makes itself, without `recast` under it, first becomes a mesh of the engine through `fromBackend`, which wraps it the way the engine wraps every mesh of the backend that the app chose.
+
 Every function is listed in [the contract reference](../reference/contract.md).
 
 ## Costs

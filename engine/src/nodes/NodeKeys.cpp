@@ -66,6 +66,20 @@ std::shared_ptr<NodeTree> NodeKeys::requireTree(const NodesPlugin* plugin, std::
     return tree;
 }
 
+std::shared_ptr<World> NodeKeys::requireWorld(const core::Engine& engine, std::uint64_t key, Dimension dimension) {
+    auto* plugin = engine.findService<NodesPlugin>();
+    const std::shared_ptr<const NodeTree> wanted = requireTree(plugin, key, dimension);
+    std::shared_ptr<World> holder;
+    // clang-format off
+    plugin->forEachWorld([&wanted, &holder, dimension](World& world) {
+        if (world.findTree(dimension) == wanted) {
+            holder = world.shared_from_this();
+        }
+    });
+    // clang-format on
+    return holder;
+}
+
 std::uint64_t NodeKeys::getTree(World& world, std::uint32_t dimension) {
     for (const Dimension known : World::kDimensions) {
         if (dimension == static_cast<std::uint32_t>(known)) {

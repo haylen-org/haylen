@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -11,11 +12,16 @@
 
 namespace haylen::navigation {
 
-// What the providers of the navigation meshes of both dimensions do alike: they lend a plugin the mesh and the crowd that somebody hands it as an object of a registered type, such as an asset or the argument of a method that a script calls. The types of the dimension are its `Provider`, its `NavMesh` and its `Crowd` with their clients, and the `LentNavMesh` and `LentCrowd` that share them with a plugin.
+// What the providers of the navigation meshes of both dimensions do alike: they lend a plugin the mesh and the crowd that somebody hands it as an object of a registered type, such as an asset or the argument of a method that a script calls, and answer the object of a mesh and a crowd that the plugin made. The types of the dimension are its `Plugin`, its `Provider`, its `NavMesh` and its `Crowd` with their clients, the `LentNavMesh` and `LentCrowd` that share them with a plugin, and the `ContractNavMesh` that reaches a mesh of a backend of a plugin.
 template <typename Types> class NavMeshesService : public Types::Provider {
   public:
     using NavMesh = typename Types::NavMesh;
+    using NavMeshClient = typename Types::NavMeshClient;
     using Crowd = typename Types::Crowd;
+    using CrowdClient = typename Types::CrowdClient;
+
+    // The plugin of the dimension outlives the service, which it holds.
+    explicit NavMeshesService(typename Types::Plugin& owner) noexcept : plugin(owner) {}
 
     // Registers the types of the meshes and the crowds and takes the engine, on whose job system the lent ones work, once the plugin starts.
     void start(core::Engine& owner) {
@@ -24,22 +30,67 @@ template <typename Types> class NavMeshesService : public Types::Provider {
         crowdType = owner.getTypes().template add<Crowd>().getId();
     }
 
-    [[nodiscard]] typename Types::NavMeshClient fromInstance(HaylenInstance instance) override {
+    [[nodiscard]] NavMeshClient fromInstance(HaylenInstance instance) override {
         return lend(require<NavMesh>(instance, meshType, "navigation mesh"));
     }
 
-    [[nodiscard]] typename Types::CrowdClient crowdFromInstance(HaylenInstance instance) override {
+    [[nodiscard]] CrowdClient crowdFromInstance(HaylenInstance instance) override {
         return lend(require<Crowd>(instance, crowdType, "crowd"));
+    }
+
+    // The plugin of the dimension follows what it hands out, so the tiles of the mesh rebuild and its debug drawing shows it, whoever holds it.
+    [[nodiscard]] HaylenInstance getInstance(NavMeshClient mesh) override {
+        const std::shared_ptr<NavMesh> shared = require(mesh);
+        plugin.track(shared);
+        return {.type = meshType, .pointer = shared.get()};
+    }
+
+    [[nodiscard]] HaylenInstance getCrowdInstance(CrowdClient crowd) override {
+        const std::shared_ptr<Crowd> shared = Types::LentCrowd::find(crowd);
+        if (!shared) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The object is no crowd of the engine. Make the crowd with \"createCrowd\" of the mesh that \"fromBackend\" returns.");
+        }
+
+        plugin.track(shared);
+        return {.type = crowdType, .pointer = shared.get()};
+    }
+
+    [[nodiscard]] NavMeshClient fromBackend(NavMeshClient mesh) override {
+        if (!mesh.isPresent()) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "The backend made no navigation mesh. Pass the mesh that its bake returned.");
+        }
+        if (const std::shared_ptr<NavMesh> known = Types::LentNavMesh::find(mesh)) {
+            plugin.track(known);
+            return mesh;
+        }
+
+        const auto made = std::make_shared<NavMesh>(std::make_unique<typename Types::ContractNavMesh>(mesh));
+        plugin.track(made);
+        return lend(*made);
     }
 
   protected:
     // Shares the mesh or the crowd with a plugin until the plugin releases the object.
-    [[nodiscard]] typename Types::NavMeshClient lend(NavMesh& mesh) const {
+    [[nodiscard]] NavMeshClient lend(NavMesh& mesh) const {
         return Types::LentNavMesh::lend(mesh.shared_from_this(), &engine->getJobs());
     }
 
-    [[nodiscard]] typename Types::CrowdClient lend(Crowd& crowd) const {
+    [[nodiscard]] CrowdClient lend(Crowd& crowd) const {
         return Types::LentCrowd::lend(crowd.shared_from_this(), &engine->getJobs());
+    }
+
+    // Returns the mesh of the engine behind an object of a plugin.
+    [[nodiscard]] std::shared_ptr<NavMesh> require(NavMeshClient mesh) const {
+        std::shared_ptr<NavMesh> shared = Types::LentNavMesh::find(mesh);
+        if (!shared) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The object is no navigation mesh of the engine. Pass a mesh that a backend of a plugin made to \"fromBackend\" first.");
+        }
+
+        return shared;
+    }
+
+    [[nodiscard]] typename Types::Plugin& getPlugin() const noexcept {
+        return plugin;
     }
 
     [[nodiscard]] core::Engine& getEngine() const noexcept {
@@ -55,6 +106,7 @@ template <typename Types> class NavMeshesService : public Types::Provider {
         return *static_cast<Shared*>(instance.pointer);
     }
 
+    typename Types::Plugin& plugin;
     core::Engine* engine = nullptr;
     std::uint32_t meshType = 0;
     std::uint32_t crowdType = 0;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `b1c3c39b6c07d393a67ce14c99129e269834cf25829a11c36410ce5881db5ec2`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `143d18b8b9f29e8477b9af5120d3048d65a147b40ac0a29ef5f297f68cc04f43`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,10 @@ class FakeNavigation3DNavMeshes3D final : public haylen::navigation3d::NavMeshes
         std::function<haylen::math::DVec3(std::uint64_t tree, std::string_view name)> getOrigin;
         std::function<haylen::navigation3d::NavMesh3DClient(HaylenInstance instance)> fromInstance;
         std::function<haylen::navigation3d::Crowd3DClient(HaylenInstance instance)> crowdFromInstance;
+        std::function<HaylenInstance(haylen::navigation3d::NavMesh3DClient mesh)> getInstance;
+        std::function<HaylenInstance(haylen::navigation3d::Crowd3DClient crowd)> getCrowdInstance;
+        std::function<haylen::navigation3d::NavMesh3DClient(haylen::navigation3d::NavMesh3DClient mesh)> fromBackend;
+        std::function<void(std::uint64_t tree, std::string_view name, haylen::navigation3d::NavMesh3DClient mesh, const haylen::navigation3d::Crowd3DClient::Options& options, haylen::math::DVec3 origin)> setMesh;
     };
 
     Answers answers;
@@ -61,6 +65,37 @@ class FakeNavigation3DNavMeshes3D final : public haylen::navigation3d::NavMeshes
             return answers.crowdFromInstance(instance);
         }
         return {};
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(haylen::navigation3d::NavMesh3DClient mesh) override {
+        calls.emplace_back("getInstance");
+        if (answers.getInstance) {
+            return answers.getInstance(mesh);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenInstance getCrowdInstance(haylen::navigation3d::Crowd3DClient crowd) override {
+        calls.emplace_back("getCrowdInstance");
+        if (answers.getCrowdInstance) {
+            return answers.getCrowdInstance(crowd);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::navigation3d::NavMesh3DClient fromBackend(haylen::navigation3d::NavMesh3DClient mesh) override {
+        calls.emplace_back("fromBackend");
+        if (answers.fromBackend) {
+            return answers.fromBackend(mesh);
+        }
+        return {};
+    }
+
+    void setMesh(std::uint64_t tree, std::string_view name, haylen::navigation3d::NavMesh3DClient mesh, const haylen::navigation3d::Crowd3DClient::Options& options, haylen::math::DVec3 origin) override {
+        calls.emplace_back("setMesh");
+        if (answers.setMesh) {
+            answers.setMesh(tree, name, mesh, options, origin);
+        }
     }
 };
 

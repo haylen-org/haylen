@@ -20,6 +20,9 @@ class LentCrowd3D final : public Crowd3DProvider {
     // Lends the crowd and returns the object that its holder releases once.
     [[nodiscard]] static Crowd3DClient lend(std::shared_ptr<Crowd3D> crowd, core::JobSystem* jobs);
 
+    // Returns the crowd behind a lent object, or null for one of another implementation, such as a crowd that a backend of a plugin made itself.
+    [[nodiscard]] static std::shared_ptr<Crowd3D> find(Crowd3DClient object) noexcept;
+
     [[nodiscard]] std::uint32_t addFilter(const AreaCosts3D& filter) override;
     void setFilter(std::uint32_t index, const AreaCosts3D& filter) override;
     [[nodiscard]] std::uint32_t addAgent(const Crowd3DClient::Agent& agent) override;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `99bc934c11c8cad964f6a3820eadaae961564f1937012a1fe135f0e1389b356a`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `0cc420ba76287d03f6d34c370068587ca562358b8a2fa7ce21289d640849cd31`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -526,6 +526,14 @@ typedef struct HaylenNavigation3DNavMeshes3DTable {
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error);
     // Shares a crowd that somebody hands over as an object of the registered type `Crowd3D`, such as an argument that a script passes. The crowd stays until its holder releases it.
     HaylenResult (*crowdFromInstance)(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error);
+    // Returns a mesh of the engine as an object of the registered type `NavMesh3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh3D` of `haylen.navigation3d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first.
+    HaylenResult (*getInstance)(void* self, HaylenObject mesh, HaylenInstance* result, HaylenError* error);
+    // Returns a crowd of a mesh of the engine as an object of the registered type `Crowd3D`, which reaches scripts as the `Crowd3D` of `haylen.navigation3d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine.
+    HaylenResult (*getCrowdInstance)(void* self, HaylenObject crowd, HaylenInstance* result, HaylenError* error);
+    // Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh.
+    HaylenResult (*fromBackend)(void* self, HaylenObject mesh, HaylenObject* result, HaylenError* error);
+    // Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first.
+    HaylenResult (*setMesh)(void* self, uint64_t tree, HaylenString name, HaylenObject mesh, const HaylenNavigation3DCrowd3DOptions* options, HaylenDVec3 origin, HaylenError* error);
 } HaylenNavigation3DNavMeshes3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenNavigation3DAgents3DTable`.

@@ -801,6 +801,36 @@
             {"name": "instance", "type": "instance", "documentation": "The object, of the type `Crowd2D`."}
           ],
           "returns": {"type": "object<Crowd2D>", "documentation": "The crowd, which its holder releases once."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a mesh of the engine as an object of the registered type `NavMesh2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh2D` of `haylen.navigation2d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "mesh", "type": "object<NavMesh2D>", "documentation": "The mesh, which the call only reads."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "getCrowdInstance",
+          "documentation": "Returns a crowd of a mesh of the engine as an object of the registered type `Crowd2D`, which reaches scripts as the `Crowd2D` of `haylen.navigation2d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "crowd", "type": "object<Crowd2D>", "documentation": "The crowd, which the call only reads."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromBackend",
+          "documentation": "Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "mesh", "type": "object<NavMesh2D>", "documentation": "The mesh, which the engine releases once nothing holds the mesh that it returns."}
+          ],
+          "returns": {"type": "object<NavMesh2D>", "documentation": "The mesh of the engine, which its holder releases once."}
         }
       ]
     }

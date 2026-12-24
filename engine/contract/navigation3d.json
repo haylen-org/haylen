@@ -872,6 +872,49 @@
             {"name": "instance", "type": "instance", "documentation": "The object, of the type `Crowd3D`."}
           ],
           "returns": {"type": "object<Crowd3D>", "documentation": "The crowd, which its holder releases once."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a mesh of the engine as an object of the registered type `NavMesh3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh3D` of `haylen.navigation3d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "mesh", "type": "object<NavMesh3D>", "documentation": "The mesh, which the call only reads."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "getCrowdInstance",
+          "documentation": "Returns a crowd of a mesh of the engine as an object of the registered type `Crowd3D`, which reaches scripts as the `Crowd3D` of `haylen.navigation3d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "crowd", "type": "object<Crowd3D>", "documentation": "The crowd, which the call only reads."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromBackend",
+          "documentation": "Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "mesh", "type": "object<NavMesh3D>", "documentation": "The mesh, which the engine releases once nothing holds the mesh that it returns."}
+          ],
+          "returns": {"type": "object<NavMesh3D>", "documentation": "The mesh of the engine, which its holder releases once."}
+        },
+        {
+          "name": "setMesh",
+          "documentation": "Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first.",
+          "thread": "frame",
+          "errors": ["notFound", "invalid", "unsupported"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree of 3D of the world, as `haylen.nodes.Trees` names it."},
+            {"name": "name", "type": "string", "documentation": "The name of the mesh in the world, which is empty for the mesh of the agents that name none."},
+            {"name": "mesh", "type": "object<NavMesh3D>", "documentation": "The mesh, or none to take the mesh of the name out of the world, whatever the options and the origin are."},
+            {"name": "options", "type": "struct<Crowd3D.Options>", "documentation": "The size of the crowd of the agents."},
+            {"name": "origin", "type": "dvec3", "documentation": "The place in the world that the zero of the mesh stands for, which stays as the origin of the tree moves. `getOrigin` of `haylen.nodes.Origins3D` tells where the zero of the tree lies."}
+          ]
         }
       ]
     },

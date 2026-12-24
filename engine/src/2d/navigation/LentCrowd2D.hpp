@@ -20,6 +20,9 @@ class LentCrowd2D final : public Crowd2DProvider {
     // Lends the crowd and returns the object that its holder releases once.
     [[nodiscard]] static Crowd2DClient lend(std::shared_ptr<Crowd2D> crowd, core::JobSystem* jobs);
 
+    // Returns the crowd behind a lent object, or null for one of another implementation, such as a crowd that a backend of a plugin made itself.
+    [[nodiscard]] static std::shared_ptr<Crowd2D> find(Crowd2DClient object) noexcept;
+
     [[nodiscard]] std::uint32_t addFilter(const AreaCosts2D& filter) override;
     void setFilter(std::uint32_t index, const AreaCosts2D& filter) override;
     [[nodiscard]] std::uint32_t addAgent(const Crowd2DClient::Agent& agent) override;

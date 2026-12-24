@@ -14,6 +14,11 @@ Crowd3DClient LentCrowd3D::lend(std::shared_ptr<Crowd3D> crowd, core::JobSystem*
     return lent->getClient();
 }
 
+std::shared_ptr<Crowd3D> LentCrowd3D::find(Crowd3DClient object) noexcept {
+    const auto* holder = dynamic_cast<const LentCrowd3D*>(Crowd3DProvider::findProvider(object.getObject()));
+    return holder != nullptr ? holder->crowd : nullptr;
+}
+
 std::uint32_t LentCrowd3D::addFilter(const AreaCosts3D& filter) {
     return core::ContractError::asInvalidResult([this, &filter] { return static_cast<std::uint32_t>(crowd->addFilter(ContractTypes3D::fromContract(filter))); });
 }

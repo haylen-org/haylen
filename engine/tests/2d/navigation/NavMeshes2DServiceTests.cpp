@@ -1,15 +1,23 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "PatrolPlugin.h"
+#include "haylen/2d/navigation/Backends2DClient.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
+#include "haylen/2d/navigation/Crowd2DClient.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
+#include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshSettings2D.hpp"
+#include "haylen/2d/navigation/NavMeshes2DClient.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -73,6 +81,25 @@ TEST_F(NavMeshes2DServiceTest, APluginAsksTheMeshForAWayAndPutsAnAgentOnIt) {
     }
 
     EXPECT_LT(math::Vec2::distance(crowd->getPosition(crowd->getAgents().front()), {100.0F, 0.0F}), 10.0F);
+}
+
+// A plugin that bakes a mesh hands it to scripts and C++ as the object that they take, with the crowd that it made for it.
+TEST_F(NavMeshes2DServiceTest, HandsOutTheMeshAndTheCrowdThatAPluginMade) {
+    const std::array<float, 8> points{-200.0F, -200.0F, 200.0F, -200.0F, 200.0F, 200.0F, -200.0F, 200.0F};
+    const std::array<std::uint32_t, 1> polygons{4};
+    const std::array<std::uint32_t, 1> areas{1};
+    const std::array<HaylenString, 1> names{core::ContractValues::toC(std::string_view("ground"))};
+    const Backend2DClient backend = app.engine().getClient<Backends2DClient>().find("delaunay");
+    const NavMesh2DClient baked = backend.bake({.areas = names, .points = points, .polygons = polygons, .polygonAreas = areas}, {.tileSize = 512.0F, .maxObstacles = 16});
+    const Crowd2DClient walkers = baked.createCrowd({.maxAgents = 8, .maxAgentRadius = 16.0F, .pathBudget = 100});
+
+    const auto meshes = app.engine().getClient<NavMeshes2DClient>();
+    float length = 0.0F;
+    ASSERT_EQ(join(meshes.getInstance(baked), meshes.getCrowdInstance(walkers), length), HAYLEN_RESULT_OK) << message;
+    EXPECT_NEAR(length, 200.0F, 0.1F);
+    EXPECT_EQ(static_cast<const Crowd2D*>(meshes.getCrowdInstance(walkers).pointer)->getAgentCount(), 1U);
+    walkers.release();
+    baked.release();
 }
 
 TEST_F(NavMeshes2DServiceTest, RefusesAnObjectOfAnotherType) {

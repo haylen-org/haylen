@@ -416,6 +416,18 @@ float WayPlugin::measure(haylen::math::Vec2 start, haylen::math::Vec2 goal) {
 
 The call `preload` of `haylen.assets.Assets` loads the file in the background, which keeps a large mesh from holding a frame up. The sink `points` receives the corners of the path.
 
+A plugin that makes its own rooms hands their mesh to scripts. It bakes the mesh with a backend that `find` of `haylen.navigation2d.Backends2D` returns, and `getInstance` returns it as an object of the registered type `NavMesh2D`, which a method, an event or an asset type of the plugin gives to a script, where it is the mesh of [`haylen.navigation2d`](../lua-api/navigation2d.md). The function `getCrowdInstance` does the same for a crowd:
+
+```cpp
+HaylenInstance RoomsPlugin::makeRoom(const haylen::navigation2d::Geometry2D& room) {
+    const haylen::navigation2d::Backend2DClient delaunay = haylen::navigation2d::Backends2DClient(backendsObject).find("delaunay");
+    mesh = delaunay.bake(room, {.tileSize = 512.0F, .maxObstacles = 32});
+    return haylen::navigation2d::NavMeshes2DClient(meshesObject).getInstance(mesh);
+}
+```
+
+The object is valid while the plugin holds the mesh, and the script that receives it keeps the mesh itself. A mesh that a backend of the plugin makes itself, without `delaunay` under it, first becomes a mesh of the engine through `fromBackend`, which wraps it the way the engine wraps every mesh of the backend that the app chose.
+
 ## Steering
 
 A path is a list of points. Walking it with fixed steps looks stiff: the unit turns sharply and stops at once. A [`SteeringAgent2D`](../lua-api/navigation2d.md#steeringagent2d) moves like a body with momentum. Each behavior returns the change of velocity it wants, the app adds the behaviors it uses, and `agent:apply` turns the velocity toward the sum, no faster than `maxForce` allows.

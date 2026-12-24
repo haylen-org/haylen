@@ -10,18 +10,23 @@
 #include "haylen/3d/navigation/Agents3DClient.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/3d/navigation/NavMesh3DClient.hpp"
+#include "haylen/3d/navigation/NavMeshes3DClient.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
+#include "haylen/test/FakeNavigation3DNavMesh3D.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/NavMeshBackends3D.hpp"
 
@@ -90,6 +95,43 @@ TEST_F(NavMeshes3DServiceTest, APluginSendsAnAgentAndWalksOneOfItsOwnBesideIt) {
     for (const Crowd3D::AgentId walker : crowd->getAgents()) {
         EXPECT_NEAR(crowd->getPosition(walker).x, kGoal.x, 0.5F);
     }
+}
+
+TEST_F(NavMeshes3DServiceTest, APluginGivesTheWorldAMeshThatItBakedAndTakesItAway) {
+    static_cast<void>(guard.addComponent(navigation().getAgentType(), {{"maxSpeed", 4.0F}}));
+    HaylenInstance floor{};
+    ASSERT_EQ(getPatrols().raise3D(patrols.self, tree->getKey(), &floor, &failure), HAYLEN_RESULT_OK) << message;
+    EXPECT_EQ(floor.type, app.engine().getTypes().get<NavMesh3D>().getId());
+    EXPECT_EQ(floor.pointer, navigation().findMesh(*world).get());
+
+    float length = 0.0F;
+    ASSERT_EQ(send(guard.getKey(), length), HAYLEN_RESULT_OK) << message;
+    EXPECT_NEAR(length, 10.0F, 0.1F);
+    app.frames(300, kStep);
+    EXPECT_NEAR(guard.getWorldPosition().x, kGoal.x, 0.5F);
+
+    ASSERT_EQ(getPatrols().clear3D(patrols.self, tree->getKey(), &failure), HAYLEN_RESULT_OK) << message;
+    EXPECT_EQ(navigation().findMesh(*world), nullptr);
+    app.frames(1, kStep);
+    EXPECT_FALSE(app.engine().getClient<Agents3DClient>().getFacts(tree->getKey(), guard.getKey()).joined);
+}
+
+// The engine wraps the mesh as it wraps the meshes of a backend that the app chose, and lets it go with the last holder.
+TEST_F(NavMeshes3DServiceTest, AMeshOfABackendOfAPluginBecomesOneOfTheEngine) {
+    test::FakeNavigation3DNavMesh3D own;
+    int releases = 0;
+    own.answers.release = [&releases] { ++releases; };
+    own.answers.findPath = [](math::Vec3, math::Vec3, const NavMesh3DClient::Query&, HaylenSink) { return NavMesh3DClient::PathFacts{.length = 7.0F}; };
+
+    const auto meshes = app.engine().getClient<NavMeshes3DClient>();
+    EXPECT_THROW(static_cast<void>(meshes.getInstance(own.getClient())), core::ContractError);
+    const NavMesh3DClient mesh = meshes.fromBackend(own.getClient());
+    const HaylenInstance instance = meshes.getInstance(mesh);
+    ASSERT_NE(instance.pointer, nullptr);
+    EXPECT_FLOAT_EQ(static_cast<const NavMesh3D*>(instance.pointer)->findPath(kStart, kGoal).length, 7.0F);
+    EXPECT_EQ(releases, 0);
+    mesh.release();
+    EXPECT_EQ(releases, 1);
 }
 
 TEST_F(NavMeshes3DServiceTest, FailsInWordsForWhatTheWorldLacks) {

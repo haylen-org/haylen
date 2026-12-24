@@ -19,7 +19,7 @@
 
 namespace haylen::navigation2d {
 
-Navigation2DPlugin::Navigation2DPlugin() : backendsService(std::make_unique<Backends2DService>(backends)), meshesService(std::make_unique<NavMeshes2DService>()) {}
+Navigation2DPlugin::Navigation2DPlugin() : backendsService(std::make_unique<Backends2DService>(backends)), meshesService(std::make_unique<NavMeshes2DService>(*this)) {}
 
 Navigation2DPlugin::~Navigation2DPlugin() = default;
 
@@ -105,11 +105,15 @@ bool Navigation2DPlugin::isMoving() const {
 }
 
 void Navigation2DPlugin::track(const std::shared_ptr<NavMesh2D>& mesh) {
-    meshes.add(mesh);
+    if (!meshes.any([&mesh](const NavMesh2D& known) { return &known == mesh.get(); })) {
+        meshes.add(mesh);
+    }
 }
 
 void Navigation2DPlugin::track(const std::shared_ptr<Crowd2D>& crowd) {
-    crowds.add(crowd);
+    if (!crowds.any([&crowd](const Crowd2D& known) { return &known == crowd.get(); })) {
+        crowds.add(crowd);
+    }
 }
 
 void Navigation2DPlugin::draw(debug::DebugDrawClient target) {

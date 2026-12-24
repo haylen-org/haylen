@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 381 of the contract.
+The engine follows version 382 of the contract.
 
 ## The context ai
 
@@ -8783,6 +8783,9 @@ In Lua: Scripts hold the `NavMesh2D` and the `Crowd2D` themselves, which `haylen
 | --- | --- | --- | --- | --- |
 | `fromInstance(instance: instance)` | `object<NavMesh2D>` | `frame` | `invalid` | Shares a mesh that somebody hands over as an object of the registered type `NavMesh2D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference. |
 | `crowdFromInstance(instance: instance)` | `object<Crowd2D>` | `frame` | `invalid` | Shares a crowd that somebody hands over as an object of the registered type `Crowd2D`, such as an argument that a script passes. The crowd stays until its holder releases it. |
+| `getInstance(mesh: object<NavMesh2D>)` | `instance` | `frame` | `unsupported` | Returns a mesh of the engine as an object of the registered type `NavMesh2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh2D` of `haylen.navigation2d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first. |
+| `getCrowdInstance(crowd: object<Crowd2D>)` | `instance` | `frame` | `unsupported` | Returns a crowd of a mesh of the engine as an object of the registered type `Crowd2D`, which reaches scripts as the `Crowd2D` of `haylen.navigation2d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine. |
+| `fromBackend(mesh: object<NavMesh2D>)` | `object<NavMesh2D>` | `frame` | `invalid` | Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh. |
 
 ## The context navigation3d
 
@@ -9253,6 +9256,10 @@ In Lua: Scripts hold the `NavMesh3D` and the `Crowd3D` themselves, which `haylen
 | `getOrigin(tree: u64, name: string)` | `dvec3` | `frame` | `notFound` | Returns the place in the world that the zero of a mesh stands for. A point of the mesh or of its crowd lies there plus the point. |
 | `fromInstance(instance: instance)` | `object<NavMesh3D>` | `frame` | `invalid` | Shares a mesh that somebody hands over as an object of the registered type `NavMesh3D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference. |
 | `crowdFromInstance(instance: instance)` | `object<Crowd3D>` | `frame` | `invalid` | Shares a crowd that somebody hands over as an object of the registered type `Crowd3D`, such as an argument that a script passes. The crowd stays until its holder releases it. |
+| `getInstance(mesh: object<NavMesh3D>)` | `instance` | `frame` | `unsupported` | Returns a mesh of the engine as an object of the registered type `NavMesh3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh3D` of `haylen.navigation3d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first. |
+| `getCrowdInstance(crowd: object<Crowd3D>)` | `instance` | `frame` | `unsupported` | Returns a crowd of a mesh of the engine as an object of the registered type `Crowd3D`, which reaches scripts as the `Crowd3D` of `haylen.navigation3d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine. |
+| `fromBackend(mesh: object<NavMesh3D>)` | `object<NavMesh3D>` | `frame` | `invalid` | Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh. |
+| `setMesh(tree: u64, name: string, mesh: object<NavMesh3D>, options: struct<Crowd3D.Options>, origin: dvec3)` | Nothing | `frame` | `notFound`, `invalid`, `unsupported` | Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first. |
 
 ### `haylen.navigation3d.Agents3D`
 

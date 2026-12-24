@@ -22,6 +22,9 @@ class LentNavMesh3D final : public NavMesh3DProvider {
     // Lends the mesh and returns the object that its holder releases once.
     [[nodiscard]] static NavMesh3DClient lend(std::shared_ptr<NavMesh3D> lent, core::JobSystem* jobSystem);
 
+    // Returns the navigation mesh behind a lent object, or null for one of another implementation, such as a mesh that a backend of a plugin made itself.
+    [[nodiscard]] static std::shared_ptr<NavMesh3D> find(NavMesh3DClient object) noexcept;
+
     void encode(HaylenSink pieces) override;
     [[nodiscard]] NavMesh3DClient::Facts getFacts() noexcept override;
     void readAreas(HaylenSink areas) noexcept override;
