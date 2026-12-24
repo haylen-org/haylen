@@ -226,10 +226,10 @@ TEST_F(Procedural3DTest, MeltsBallsThatMove) {
     // clang-format on
     await("later");
 
-    // The drops build on the processor until their programs compiled in the background.
-    ASSERT_TRUE(fixture.frameUntil([this] { return lua("drops:update(balls) return tostring(drops.computed)") == "true"; }));
+    // The workers build the drops, whose range names the triangles that they made, until the programs compiled in the background.
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("drops:update(balls) return tostring(drops.mesh.drawRange == nil)") == "true"; }));
     EXPECT_EQ(lua("return tostring(melted.vertexCount > 500) .. ' ' .. tostring(same.vertexCount == melted.vertexCount) .. ' ' .. tostring(done[1].vertexCount == melted.vertexCount) .. ' ' .. tostring(melted:has('color')) .. ' ' .. tostring(procedural3d.metaballs({}))"), "true true true true nil");
-    EXPECT_EQ(lua("return tostring(drops.computed and drops.mesh.written and drops.mesh.drawRange == nil) .. ' ' .. tostring(still.computed) .. ' ' .. still.maxTriangles .. ' ' .. still.mesh.vertexCount .. ' ' .. tostring(still.mesh.drawRange.indexCount > 500)"), "true false 5000 15000 true");
+    EXPECT_EQ(lua("return tostring(drops.computed and drops.mesh.written) .. ' ' .. tostring(still.computed) .. ' ' .. still.maxTriangles .. ' ' .. still.mesh.vertexCount .. ' ' .. tostring(still.mesh.drawRange.indexCount > 500)"), "true false 5000 15000 true");
 
     fixture.runLua("still:update({})");
     EXPECT_EQ(lua("return still.mesh.drawRange.indexCount"), "0");
