@@ -156,13 +156,14 @@ TEST_F(TileMap3DTest, FindsTheFirstFullCellAlongARay) {
 
 // What bounces off a block starts on one of its sides and leaves it behind, on the borders of the chunks too, while a ray that heads into the block meets that side.
 TEST_F(TileMap3DTest, LeavesTheBlockWhoseSideARayStartsOn) {
-    map.fill({0, 0, 0}, {15, 0, 0}, {.tile = 1});
-    EXPECT_FALSE(map.raycast({{0.0F, 0.5F, 0.5F}, {-1.0F, 0.0F, 0.0F}}).has_value());
-    EXPECT_FALSE(map.raycast({{16.0F, 0.5F, 0.5F}, {1.0F, 0.0F, 0.0F}}).has_value());
-    EXPECT_FALSE(map.raycast({{4.5F, 0.5F, 1.0F}, {0.0F, 0.0F, 1.0F}}).has_value());
-    EXPECT_FALSE(map.raycast({{4.5F, 0.5F, 0.0F}, {0.5F, 0.0F, -1.0F}}).has_value());
+    TileMap3D blocks(tileset);
+    blocks.fill({0, 0, 0}, {15, 0, 0}, {.tile = 1});
+    EXPECT_FALSE(blocks.raycast({{0.0F, 0.5F, 0.5F}, {-1.0F, 0.0F, 0.0F}}).has_value());
+    EXPECT_FALSE(blocks.raycast({{16.0F, 0.5F, 0.5F}, {1.0F, 0.0F, 0.0F}}).has_value());
+    EXPECT_FALSE(blocks.raycast({{4.5F, 0.5F, 1.0F}, {0.0F, 0.0F, 1.0F}}).has_value());
+    EXPECT_FALSE(blocks.raycast({{4.5F, 0.5F, 0.0F}, {0.5F, 0.0F, -1.0F}}).has_value());
 
-    const std::optional<TileMap3D::Hit> hit = map.raycast({{16.0F, 0.5F, 0.5F}, {-0.1F, -1.0F, 0.0F}});
+    const std::optional<TileMap3D::Hit> hit = blocks.raycast({{16.0F, 0.5F, 0.5F}, {-0.1F, -1.0F, 0.0F}});
     ASSERT_TRUE(hit.has_value());
     EXPECT_EQ(hit->cell, (spatial3d::Cell{15, 0, 0}));
     EXPECT_EQ(hit->neighbor, (spatial3d::Cell{16, 0, 0}));
