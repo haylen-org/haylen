@@ -47,7 +47,6 @@
 #include "3d/graphics/LightmapBakes3D.hpp"
 #include "3d/graphics/LightsBlock3D.hpp"
 #include "3d/graphics/MaskDrawer3D.hpp"
-#include "3d/graphics/MaskInk3D.hpp"
 #include "3d/graphics/MeshState3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/PostChain3D.hpp"
@@ -57,7 +56,6 @@
 #include "3d/graphics/RadianceVolumes3D.hpp"
 #include "3d/graphics/RecordStream3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
-#include "3d/graphics/Registration3D.hpp"
 #include "3d/graphics/RenderState3D.hpp"
 #include "3d/graphics/RendererExtensions3D.hpp"
 #include "3d/graphics/RendererState3D.hpp"
@@ -76,6 +74,7 @@
 #include "3d/graphics/SplatLayer3D.hpp"
 #include "3d/graphics/SurfaceBits3D.hpp"
 #include "3d/graphics/SurfaceDrawer3D.hpp"
+#include "3d/graphics/SurfacePicks3D.hpp"
 #include "3d/graphics/SurfacePipelines3D.hpp"
 #include "3d/graphics/SurfaceVariants3D.hpp"
 #include "3d/graphics/TargetDepth3D.hpp"
@@ -113,7 +112,6 @@
 #include "haylen/3d/graphics/EyeDome3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
-#include "haylen/3d/graphics/Gizmo3D.hpp"
 #include "haylen/3d/graphics/Glitch3D.hpp"
 #include "haylen/3d/graphics/Halftone3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
@@ -145,7 +143,6 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/FrameTarget.hpp"
-#include "haylen/graphics/GizmoView.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -194,39 +191,6 @@ struct Renderer3D::State {
         core::Lifetime owner{};
         std::array<graphics::RenderTarget, 6> targets{};
         std::size_t drawn = 0;
-    };
-
-    // A surface that a pick draws: its instance, the place of the copy in its batch and its submesh.
-    struct PickedSurface {
-        MeshInstance3D instance{};
-        std::uint32_t copy = 0;
-        std::uint32_t submesh = 0;
-    };
-
-    // The steps of a pick: it draws until every pipeline it needs is ready, then waits for the read of its texels, or ends without one, with the failure that says why it could not draw or with none where the camera shows nothing.
-    enum class PickStep : std::uint8_t {
-        Drawing,
-        Reading,
-        Ended,
-    };
-
-    // A pick that waits, draws or reads: the world, the camera without what plays no part in it, the ray through the point, the place of the pixel of the point in the whole view, whose size in pixels the camera draws it at, the least alpha of a blended surface, the number that stands for its view as the tile of a capture does, the texel of the number of the nearest surface with the one of its distance, the surfaces by their numbers, its step, the callback and its owner.
-    struct PickJob {
-        std::shared_ptr<RenderWorld3D> world{};
-        Camera3D camera{};
-        math::DVec3 origin{};
-        math::Ray3D ray{};
-        math::Rect2D pixel{};
-        int width = 1;
-        int height = 1;
-        float minAlpha = 0.0F;
-        std::uint64_t number = 0;
-        graphics::RenderTarget texels{};
-        std::vector<PickedSurface> surfaces{};
-        PickStep step = PickStep::Drawing;
-        std::optional<core::Failure> failure{};
-        PickCallback done{};
-        core::Lifetime owner{};
     };
 
     // The side in pixels of the target of a preparation, whose pipelines are those of a view of any size, and the frames it draws once nothing waits, the second of which runs the steps that read the frame before.
@@ -280,30 +244,6 @@ struct Renderer3D::State {
             return blocked;
         }
         void draw(debug::DebugDrawClient target) override;
-    };
-    using PickSourceEntry = Registration3D<std::shared_ptr<const PickSource>>;
-
-    // Moves the selected instance of the pick through the source that placed it in this frame, or in its world where none did.
-    class PickMover final : public debug::Picking::Mover3D {
-      public:
-        void move(const debug::Picking::Tag& tag, const math::Mat4& transform) override {
-            const std::shared_ptr<RenderWorld3D> target = world.lock();
-            const MeshInstance3D instance = getPickInstance(tag);
-            if (!target || !target->contains(instance)) {
-                return;
-            }
-
-            const std::shared_ptr<PickSourceEntry> mover = source.lock();
-            if (!placed) {
-                target->setTransform(instance, transform);
-            } else if (mover && mover->isConnected()) {
-                mover->value->move(*target, instance, transform);
-            }
-        }
-
-        std::weak_ptr<RenderWorld3D> world;
-        std::weak_ptr<PickSourceEntry> source;
-        bool placed = false;
     };
 
     // The block of a scene transition of 3D, whose rows `transition3d.glsl` describes.
@@ -378,8 +318,6 @@ struct Renderer3D::State {
     void forgetCaptures();
     void dropEndedCaptures();
     void finishSkyFace();
-    void forgetPicks();
-    void dropEndedPicks();
     void forgetPreparations();
     void dropEndedPreparations();
     void dropQualityJobs();
@@ -419,32 +357,12 @@ struct Renderer3D::State {
     static void giveSky(const SkyJob& job);
     void drawPreparation(ViewReadiness3D::PreparationJob& job, graphics::FrameSource& source);
     void drawPreparations(graphics::FrameSource& source);
-    void drawPicks(graphics::FrameSource& source);
-    void drawPick(PickJob& job, graphics::FrameSource& source);
-    static void followPick(PickJob& job);
-    void collectPicked(ViewState3D& view);
-    // Adds the draws of one surface of an instance, one for each copy of a batch that the point may lie on, or those of a cap, which draw together for each copy. The first draw names the instance and its copies.
-    void addPicked(ViewState3D& view, PickJob& job, std::span<const DrawItem3D> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
-    void collectPickedCaps(ViewState3D& view, PickJob& job, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
-    void preparePickImages();
-    void renderPick(ViewState3D& view);
-    void drawPickPass(const ViewState3D& view, const PickJob& job, const MaskDrawer3D::MaskView& mask, std::span<const DrawItem3D> draws, std::size_t first, bool clears);
-    void answerPick(std::uint64_t number, const core::Result<graphics::Device::TargetLight>& texels);
-    [[nodiscard]] static std::uint32_t readPickTexel(const graphics::Device::TargetLight& texels, std::size_t texel) noexcept;
-    [[nodiscard]] static Camera3D makePickCamera(const Camera3D& camera, std::uint32_t layers);
     void drawNextSky(graphics::FrameSource& source);
     void drawNextCapture(graphics::FrameSource& source);
     void renderView(ViewState3D& view);
     void renderPreparation(ViewState3D& view);
     void forgetImages();
     void prepareSurfaces(ViewState3D& view);
-
-    // Offers the instances of a view on the screen to the picking: the nearest one under the point of a pick and the selected one.
-    void offerPicks(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, int order);
-    void offerPick(const std::shared_ptr<RenderWorld3D>& world, MeshInstance3D instance, const graphics::GizmoView& view, const debug::Picking::Depth& rank, std::optional<float> distance);
-
-    // The source of picks that places the instance, whose placement it writes, or null.
-    [[nodiscard]] std::shared_ptr<PickSourceEntry> findPickSource(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement);
     void prepareReflectionEnvironments(ViewState3D& view);
     [[nodiscard]] bool writeReflectionEnvironments(ViewState3D& view);
     void follow(ViewState3D& view, const ViewState3D& leader) const;
@@ -538,6 +456,7 @@ struct Renderer3D::State {
     CameraChecks3D cameraChecks;
     ViewReadiness3D readiness;
     ViewPlanner3D viewPlanner;
+    SurfacePicks3D surfacePicks;
     std::optional<graphics::Shader> transitionShader;
     std::vector<TransitionDraw> transitions;
 
@@ -574,32 +493,21 @@ struct Renderer3D::State {
 
     // The images of cells that asked for a drawing while the shader packages of 3D still read.
     std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
-    std::vector<std::uint32_t> copiesOfRecords;
     bool waitedForShaders = false;
-    PickSourceEntry::Registry pickSources;
-    std::vector<std::shared_ptr<PickSourceEntry>> pickSnapshot;
-    PickMover pickMover;
-    debug::Picking* picking = nullptr;
 
-    // The captures in the order they were asked for, the number of the last tile that drew, the skies in the order they were asked for, the preparations in the order they were asked for, the picks that wait for their frame or their read, with the depth that their passes draw through, an empty depth of a view for the shaders that declare one and the target of a texel that their entries join, and the owner of the reads, which ends with the renderer.
+    // The captures, the skies and the preparations, each in the order they were asked for.
     std::vector<CaptureJob> captures;
     std::vector<SkyJob> skies;
     std::vector<ViewReadiness3D::PreparationJob> preparations;
 
     // The number of the last arrivals.
     std::uint64_t arrivalNumber = 0;
-    std::vector<PickJob> picks;
-    graphics::GpuObject<gpu::Device::Image> pickDepth;
-    graphics::GpuObject<gpu::Device::Image> pickScene;
-    bool pickSceneCleared = false;
-    graphics::RenderTarget pickTarget;
     core::LifetimeSource reading;
     core::LifetimeSource captureReads;
-    core::LifetimeSource pickReads;
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -641,7 +549,7 @@ void Renderer3D::State::forgetImages() {
     impostors.forget();
     sessions.forget();
     forgetCaptures();
-    forgetPicks();
+    surfacePicks.forgetPicks();
     forgetPreparations();
 }
 
@@ -669,20 +577,6 @@ void Renderer3D::State::finishSkyFace() {
     if (!skies.empty()) {
         ++skies.front().drawn;
     }
-}
-
-void Renderer3D::State::forgetPicks() {
-    pickSceneCleared = false;
-    for (PickJob& job : picks) {
-        if (job.step == PickStep::Reading) {
-            job.step = PickStep::Drawing;
-            job.number = ++shared.captureNumber;
-        }
-    }
-}
-
-void Renderer3D::State::dropEndedPicks() {
-    std::erase_if(picks, [](const PickJob& job) { return job.owner.isEnded(); });
 }
 
 void Renderer3D::State::forgetPreparations() {
@@ -2405,340 +2299,7 @@ void Renderer3D::State::drawPreparations(graphics::FrameSource& source) {
 
 void Renderer3D::pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PickOptions& options, PickCallback done, core::Lifetime owner) {
     requireRunning();
-    State& current = *state;
-    if (!world) {
-        throw std::invalid_argument("A pick needs a render world to look into.");
-    }
-
-    if (camera.stereo) {
-        throw std::invalid_argument("A pick looks through one view, so it takes a camera without stereo.");
-    }
-
-    if (!(options.pixels.x >= 1.0F) || !(options.pixels.y >= 1.0F) || !std::isfinite(options.pixels.x) || !std::isfinite(options.pixels.y)) {
-        throw std::invalid_argument("The view that a pick looks through must be at least a pixel on each side.");
-    }
-
-    if (!(options.minAlpha >= 0.0F && options.minAlpha <= 1.0F)) {
-        throw std::invalid_argument("The least alpha of a pick must be a number from 0 to 1.");
-    }
-
-    if (!current.shared.deviceSupport.samplesDepth()) {
-        throw std::invalid_argument("This device samples no depth image of 3D views, which the surfaces of a pick draw with. Cast a ray into the render world instead.");
-    }
-
-    Camera3D drawn = State::makePickCamera(camera, options.layers);
-    static_cast<void>(current.cameraChecks.checkCamera(drawn));
-    const math::Rect2D area = camera.getViewArea(options.destination);
-    const bool seen = area.contains(options.point) && (!camera.scissor || ViewState3D::placePart(*camera.scissor, options.destination).contains(options.point));
-    const math::DVec3 origin = world->getOrigin();
-    State::PickJob job{.world = std::move(world), .camera = std::move(drawn), .origin = origin, .minAlpha = options.minAlpha, .number = ++current.shared.captureNumber, .step = seen ? State::PickStep::Drawing : State::PickStep::Ended, .done = owner.guard(std::move(done)), .owner = owner};
-    if (seen) {
-        job.ray = camera.getRay(options.point, options.destination);
-        job.width = static_cast<int>(std::lround(options.pixels.x));
-        job.height = static_cast<int>(std::lround(options.pixels.y));
-        const math::Vec2 middle{(options.point.x - area.x) / area.width * static_cast<float>(job.width), (options.point.y - area.y) / area.height * static_cast<float>(job.height)};
-        job.pixel = {middle.x - 0.5F, middle.y - 0.5F, 1.0F, 1.0F};
-    }
-
-    current.picks.push_back(std::move(job));
-    current.shared.shaders.preload();
-}
-
-// A pick sees the surfaces alone, so its camera keeps where it looks and what it sees, without the light, the effects and the images of a view.
-Camera3D Renderer3D::State::makePickCamera(const Camera3D& camera, std::uint32_t layers) {
-    Camera3D view = camera;
-    view.layers = camera.layers & layers;
-    view.exposure = 1.0F;
-    view.autoExposure.reset();
-    view.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};
-    view.scissor.reset();
-    view.clear = Camera3D::Clear::Color;
-    view.background = {};
-    view.environment.reset();
-    view.fog.reset();
-    view.occlusionCulling = false;
-    view.depthPrepass = false;
-    view.transparency = Camera3D::Transparency::Sorted;
-    view.jitter = {};
-    view.antialiasing.clear();
-    view.samples = 1;
-    view.resolutionScale = 1.0F;
-    view.renderHeight.reset();
-    view.colorFormat.reset();
-    view.effects.clear();
-    view.post = {};
-    return view;
-}
-
-// The picks that ended answer before the others draw, since an answer may ask for a pick. Every pick that draws takes a view of its own in the same frame, and the entries of the views join a target of one texel that nobody reads.
-void Renderer3D::State::drawPicks(graphics::FrameSource& source) {
-    std::vector<PickJob> ended;
-    for (PickJob& job : picks) {
-        if (job.step == PickStep::Ended) {
-            ended.push_back(std::move(job));
-        }
-    }
-
-    std::erase_if(picks, [](const PickJob& job) { return job.step == PickStep::Ended; });
-    for (const PickJob& job : ended) {
-        job.done(job.failure ? core::Result<std::optional<Pick>>(*job.failure) : core::Result<std::optional<Pick>>(std::nullopt));
-    }
-
-    if (std::ranges::none_of(picks, [](const PickJob& job) { return job.step == PickStep::Drawing; })) {
-        return;
-    }
-
-    preparePickImages();
-    // clang-format off
-    shared.captureInto(pickTarget, math::Color::transparent(), [&] {
-        for (PickJob& job : picks) {
-            if (job.step == PickStep::Drawing) {
-                drawPick(job, source);
-            }
-        }
-    });
-    // clang-format on
-}
-
-void Renderer3D::State::followPick(PickJob& job) {
-    const math::DVec3 offset = ViewState3D::followCamera(*job.world, job.origin, job.camera);
-    job.ray.origin = offset.rebase(job.ray.origin);
-}
-
-// A pick adds a view of the one pixel around its point, whose projection is that of the whole view cut to the pixel, so the surfaces keep the levels of detail and the sizes on the screen that the whole view shows. A camera that cannot draw anymore ends the pick with the sentence that says why.
-void Renderer3D::State::drawPick(PickJob& job, graphics::FrameSource& source) {
-    constexpr math::Rect2D kPixel{0.0F, 0.0F, 1.0F, 1.0F};
-    followPick(job);
-    try {
-        const auto [format, samples] = cameraChecks.checkCamera(job.camera);
-        const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, shared.depth.depthRange, shared.depth.reversedDepth);
-        const ViewSight3D sight{
-            .camera = &job.camera,
-            .position = job.camera.position,
-            .viewMatrix = job.camera.getViewMatrix(),
-            .projection = ViewState3D::cropProjection(wholeProjection, job.pixel, job.width, job.height),
-            .area = kPixel,
-            .tile = {.x = static_cast<int>(job.pixel.x), .y = static_cast<int>(job.pixel.y), .width = job.width, .height = job.height, .capture = job.number},
-            .wholeProjection = wholeProjection,
-            .capture = job.number,
-            .picks = true,
-        };
-        shared.composer.addEntry(source, viewPlanner.addView(job.world, sight, kPixel, samples, format), 0);
-    } catch (const std::invalid_argument& error) {
-        job.failure = core::Failure::from(error);
-        job.step = PickStep::Ended;
-    }
-}
-
-// The passes of picks draw through one depth of two texels, one for the number of the nearest surface and one for its distance, and the shaders of the masks declare the depth of their view, which stays empty.
-void Renderer3D::State::preparePickImages() {
-    if (pickDepth.isValid()) {
-        return;
-    }
-
-    pickTarget = shared.device.createRenderTarget(1, 1, {}, {.announcesLoss = false});
-    pickDepth = shared.device.makeImage({.width = 2, .height = 1, .format = shared.deviceSupport.getStencilDepthFormat().value_or(shared.deviceSupport.getDepthFormat()), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"});
-    pickScene = shared.device.makeImage({.width = 1, .height = 1, .format = shared.deviceSupport.getDepthFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-scene"});
-}
-
-// Every surface that the pixel may see takes a number of its own, the surfaces of the overlays after the others, as the view orders them.
-void Renderer3D::State::collectPicked(ViewState3D& view) {
-    PickJob& job = *std::ranges::find(picks, view.capture, &PickJob::number);
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.viewProjection, shared.depth.depthRange);
-    view.pickDraws.clear();
-    job.surfaces.clear();
-    collectPickedCaps(view, job, instances, frustum);
-    for (const DrawItem3D& draw : view.draws) {
-        if (!DrawItem3D::coversMask(view, instances, draw) || DrawItem3D::isCloud(instances, draw)) {
-            continue;
-        }
-
-        for (std::uint32_t member = 0; member < draw.copies; ++member) {
-            const std::uint32_t place = draw.copies > 1 ? view.stream.runPlaces[draw.first + member] : draw.place;
-            const DrawItem3D taken = DrawItem3D::takeCopy(draw, instances, member, place);
-            addPicked(view, job, std::span(&taken, 1), instances, frustum);
-        }
-    }
-}
-
-// The draws of a cap mark the body once for each range of its copies, then draw its face.
-void Renderer3D::State::collectPickedCaps(ViewState3D& view, PickJob& job, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
-    std::vector<DrawItem3D> group;
-    std::size_t begin = 0;
-    while (begin < view.capDraws.size()) {
-        const std::span<const DrawItem3D> rest = std::span<const DrawItem3D>(view.capDraws).subspan(begin);
-        const auto end = std::ranges::find_if(rest, [cap = rest.front().cap](const DrawItem3D& draw) { return draw.cap != cap; });
-        const std::span<const DrawItem3D> draws = rest.first(static_cast<std::size_t>(end - rest.begin()));
-        const auto face = std::ranges::find(draws, DrawItem3D::Part::CapFace, &DrawItem3D::part);
-        const std::span<const DrawItem3D> marks = draws.first(static_cast<std::size_t>(face - draws.begin()));
-        const std::span<const DrawItem3D> faces = draws.subspan(marks.size());
-        for (auto mark = marks.begin(); mark != marks.end();) {
-            const auto next = std::ranges::find_if(mark, marks.end(), [range = mark->range](const DrawItem3D& draw) { return draw.range != range; });
-            group.assign(mark, next);
-            group.insert(group.end(), faces.begin(), faces.end());
-            addPicked(view, job, group, instances, frustum);
-            mark = next;
-        }
-
-        begin += draws.size();
-    }
-}
-
-// Each copy of a batch whose sphere in the pose of its instance reaches the pixel draws alone, from its own record. The records leave out the hidden copies and follow the order that `assignRecords` gives them, while the pick answers with the number that the app gave the copy. A blended surface whose color is fainter than the least alpha draws nothing.
-void Renderer3D::State::addPicked(ViewState3D& view, PickJob& job, std::span<const DrawItem3D> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum) {
-    const DrawItem3D& draw = draws.front();
-    const std::uint32_t place = draw.place;
-    const RenderWorld3D::Batch& batch = instances.batches[place];
-    const std::uint32_t submesh = DrawItem3D::isCap(draw) ? view.caps[draw.cap].submesh : draw.submesh;
-    const Material3D& material = DrawItem3D::getMaterial(instances.materials[place], instances.meshes[place].getSubmeshes(draw.level)[submesh].material);
-    const bool fades = !DrawItem3D::isCap(draw) && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
-    const float alpha = fades ? material.getOptions().baseColor.a * instances.tints[place].a : 1.0F;
-    const PickedSurface surface{.instance = {.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]}, .submesh = submesh};
-    if (!batch.batched) {
-        if (alpha >= job.minAlpha) {
-            view.pickDraws.insert(view.pickDraws.end(), draws.begin(), draws.end());
-            job.surfaces.insert(job.surfaces.end(), draws.size(), surface);
-        }
-
-        return;
-    }
-
-    const bool culled = instances.culled[place] != 0;
-    const math::Sphere3D sphere = view.world->getMeshSphere(place);
-    const std::uint32_t first = DrawItem3D::getFirstCopy(draw, instances);
-    const std::span<const std::uint32_t> recordsOfCopies = worldRecords.assignRecords(instances, place);
-    copiesOfRecords.resize(batch.shown);
-    for (std::uint32_t copy = 0; copy < recordsOfCopies.size(); ++copy) {
-        if (batch.copies.isVisible(copy)) {
-            copiesOfRecords[recordsOfCopies[copy]] = copy;
-        }
-    }
-
-    for (std::uint32_t taken = 0; taken < DrawItem3D::getDrawnCopies(draw, instances); ++taken) {
-        const std::uint32_t record = draw.range.listed ? view.stream.runPlaces[first + taken] : first + taken;
-        const std::uint32_t copy = copiesOfRecords[record];
-        const math::Mat4& transform = batch.copies.transforms[copy];
-        const float shown = batch.copies.tints.empty() || !fades ? alpha : alpha * batch.copies.tints[copy].a;
-        const math::Sphere3D bounds = RenderWorld3D::placeBounds(sphere, instances.transforms[place] * transform);
-        if (shown < job.minAlpha || (culled && frustum.classify(bounds) == math::Frustum3D::Containment::Outside)) {
-            continue;
-        }
-
-        for (DrawItem3D single : draws) {
-            single.range = {.first = record, .count = 1};
-            single.firstShell += taken * single.shells;
-            view.pickDraws.push_back(single);
-            job.surfaces.push_back({.instance = surface.instance, .copy = copy, .submesh = surface.submesh});
-        }
-    }
-}
-
-// A pick whose pipelines still compile draws again in the next frame and keeps its waits from the views of the app. The surfaces of the overlays draw in a pass of their own over the others, with a depth of their own, and the read of the texels answers in a later frame.
-void Renderer3D::State::renderPick(ViewState3D& view) {
-    PickJob& job = *std::ranges::find(picks, view.capture, &PickJob::number);
-    const std::size_t waited = shared.pipelineWaits.getCount();
-    try {
-        for (const DrawItem3D& draw : view.pickDraws) {
-            static_cast<void>(shared.waitsForPipeline(maskDrawer.getMaskPipeline(view, draw, {.texel = MaskInk3D::Texel::Number}, 1)));
-        }
-    } catch (const std::invalid_argument& error) {
-        job.failure = core::Failure::from(error);
-        job.step = PickStep::Ended;
-    }
-
-    const bool waits = shared.pipelineWaits.getCount() > waited;
-    shared.pipelineWaits.restore(waited);
-    if (waits || job.step == PickStep::Ended) {
-        return;
-    }
-
-    if (!job.texels.isValid()) {
-        job.texels = shared.device.createRenderTarget(2, 1, {}, {.announcesLoss = false});
-    }
-
-    if (!pickSceneCleared) {
-        const gpu::Device::DepthStencilAttachment scene{.image = pickScene.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
-        shared.composer.beginPass({.depthStencil = scene, .label = "haylen-pick3d-scene"});
-        shared.composer.endPass();
-        ++shared.stats.passes;
-        pickSceneCleared = true;
-    }
-
-    MaskDrawer3D::MaskView mask = maskDrawer.makeMaskView(view, false);
-    mask.depth = pickScene.get();
-    const std::span<const DrawItem3D> draws = view.pickDraws;
-    const auto overlay = std::ranges::find(draws, DrawItem3D::Queue::Overlay, [](const DrawItem3D& draw) { return DrawItem3D::getDrawQueue(draw); });
-    const auto split = static_cast<std::size_t>(overlay - draws.begin());
-    drawPickPass(view, job, mask, draws.first(split), 0, true);
-    if (split < draws.size()) {
-        drawPickPass(view, job, mask, draws.subspan(split), split, false);
-    }
-
-    job.step = PickStep::Reading;
-    // clang-format off
-    shared.device.readTargetLight(job.texels, [this, number = job.number](const core::Result<graphics::Device::TargetLight>& texels) {
-        answerPick(number, texels);
-    }, pickReads.getLifetime());
-    // clang-format on
-}
-
-// The surfaces draw twice, their numbers into the first texel and their distances into the second, each through the projection of the one pixel.
-void Renderer3D::State::drawPickPass(const ViewState3D& view, const PickJob& job, const MaskDrawer3D::MaskView& mask, std::span<const DrawItem3D> draws, std::size_t first, bool clears) {
-    gpu::Device& gpu = shared.device.getGpu();
-    const gpu::Device::ColorAttachment color{.image = job.texels.getTexture().getResource()->getImage(), .load = clears ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = math::Color::transparent()};
-    const gpu::Device::DepthStencilAttachment depthAttachment{.image = pickDepth.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Discard, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
-    shared.composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-pick3d-pass"});
-    ++shared.stats.passes;
-    for (const MaskInk3D::Texel texel : {MaskInk3D::Texel::Number, MaskInk3D::Texel::Distance}) {
-        const math::Rect2D place{texel == MaskInk3D::Texel::Number ? 0.0F : 1.0F, 0.0F, 1.0F, 1.0F};
-        gpu.applyViewport(place);
-        gpu.applyScissor(place);
-        AppliedState3D applied;
-        for (std::size_t index = 0; index < draws.size(); ++index) {
-            maskDrawer.drawMaskSurface(view, mask, draws[index], {.value = static_cast<float>(first + index + 1), .minAlpha = job.minAlpha, .texel = texel}, 1, applied);
-        }
-    }
-
-    shared.composer.endPass();
-}
-
-// The four bytes of a texel, from its lowest channel.
-std::uint32_t Renderer3D::State::readPickTexel(const graphics::Device::TargetLight& texels, std::size_t texel) noexcept {
-    std::uint32_t value = 0;
-    for (std::size_t channel = 0; channel < 4; ++channel) {
-        value |= static_cast<std::uint32_t>(std::lround(texels.values[texel * 4 + channel] * 255.0F)) << (channel * 8);
-    }
-
-    return value;
-}
-
-// The distance along the camera gives the distance along the ray, whose origin lies on the near plane. An instance that left the world since the frame of the pick answers as nothing does.
-void Renderer3D::State::answerPick(std::uint64_t number, const core::Result<graphics::Device::TargetLight>& texels) {
-    const auto found = std::ranges::find(picks, number, &PickJob::number);
-    if (found == picks.end()) {
-        return;
-    }
-
-    PickJob job = std::move(*found);
-    picks.erase(found);
-    followPick(job);
-    if (!texels.isOk()) {
-        job.done(texels.getFailure());
-        return;
-    }
-
-    const std::uint32_t surface = readPickTexel(texels.getValue(), 0);
-    if (surface == 0 || surface > job.surfaces.size() || !job.world->contains(job.surfaces[surface - 1].instance)) {
-        job.done(std::optional<Pick>());
-        return;
-    }
-
-    const math::Vec3 forward = job.camera.getForward();
-    const auto depthAlong = std::bit_cast<float>(readPickTexel(texels.getValue(), 1));
-    const float distance = (depthAlong - math::Vec3::dot(job.ray.origin - job.camera.position, forward)) / math::Vec3::dot(job.ray.direction, forward);
-    const PickedSurface& picked = job.surfaces[surface - 1];
-    job.done(std::optional(Pick{.instance = picked.instance, .copy = picked.copy, .submesh = picked.submesh, .point = job.ray.at(distance), .distance = distance}));
+    state->surfacePicks.pick(std::move(world), camera, options, std::move(done), owner);
 }
 
 // A capture, a sky, a preparation or a pick whose owner ended leaves without a word, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
@@ -2751,7 +2312,7 @@ void Renderer3D::drawCaptures(bool appShown) {
     current.worldLight.showApp(appShown);
     current.dropEndedCaptures();
     current.dropEndedPreparations();
-    current.dropEndedPicks();
+    current.surfacePicks.dropEndedPicks();
     current.lightmapBakes.collect();
     current.lightmapBakes.deliver();
     const bool captures = isCapturing() || isCapturingProbes() || isBakingImpostors() || isBakingLightmaps();
@@ -2762,7 +2323,7 @@ void Renderer3D::drawCaptures(bool appShown) {
     current.drawNextSky(*this);
     current.drawNextCapture(*this);
     current.drawPreparations(*this);
-    current.drawPicks(*this);
+    current.surfacePicks.drawPicks(*this);
 
     // The faces of probes and the views of impostors keep nothing between frames, so they draw after every other view.
     current.drawProbes(*this, !appShown);
@@ -2806,7 +2367,7 @@ void Renderer3D::State::drawNextCapture(graphics::FrameSource& source) {
 }
 
 bool Renderer3D::isCapturing() const noexcept {
-    return !state->captures.empty() || !state->skies.empty() || !state->preparations.empty() || !state->picks.empty();
+    return !state->captures.empty() || !state->skies.empty() || !state->preparations.empty() || !state->surfacePicks.getPicks().empty();
 }
 
 bool Renderer3D::isReadingShaders() const noexcept {
@@ -2910,7 +2471,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         };
         current.shared.composer.addEntry(*this, current.viewPlanner.addView(world, sight, destination, samples, format), options.order);
         if (onScreen) {
-            current.offerPicks(world, camera, options.order);
+            current.surfacePicks.offerPicks(world, camera, options.order);
         }
 
         return;
@@ -3315,15 +2876,15 @@ int Renderer3D::getDefaultSamples() const noexcept {
 }
 
 void Renderer3D::setPicking(debug::Picking* value) noexcept {
-    state->picking = value;
+    state->surfacePicks.setPicking(value);
 }
 
 bool Renderer3D::isPicking() const noexcept {
-    return state->picking != nullptr && state->picking->isActive();
+    return state->surfacePicks.isPicking();
 }
 
 bool Renderer3D::isPickSearching() const noexcept {
-    return state->picking != nullptr && state->picking->isSearching();
+    return state->surfacePicks.isPickSearching();
 }
 
 debug::Picking::Tag Renderer3D::getPickTag(const RenderWorld3D& world, MeshInstance3D instance) noexcept {
@@ -3341,83 +2902,7 @@ core::Connection Renderer3D::addPass(std::string name, PassOptions options, core
 
 core::Connection Renderer3D::addPickSource(std::string name, std::shared_ptr<const PickSource> source, core::Lifetime owner) {
     requireRunning();
-    if (name.empty()) {
-        throw std::invalid_argument("A source of picks of 3D views needs a name.");
-    }
-
-    if (!source) {
-        throw std::invalid_argument(std::format("The source of picks of 3D views \"{}\" needs the object that places the instances.", name));
-    }
-
-    return State::PickSourceEntry::connect(state->pickSources, std::move(name), std::move(source), std::move(owner), "source of picks");
-}
-
-// A view looks for the hit of a pick along the ray through its point, and the selected instance offers its placement in every view of its world.
-void Renderer3D::State::offerPicks(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, int order) {
-    if (picking == nullptr || !picking->isActive()) {
-        return;
-    }
-
-    const graphics::GizmoView view = Gizmo3D::getView(camera, shared.composer.getViewport().getVisibleRect());
-    const debug::Picking::Depth rank{.canvasOrder = order};
-    const std::optional<math::Vec2>& point = picking->getSearchPoint();
-    if (point && view.getArea().contains(*point)) {
-        const std::optional<RenderWorld3D::Hit> hit = world->raycast(view.getRay(*point), {});
-        if (hit) {
-            offerPick(world, hit->instance, view, rank, hit->distance);
-        }
-    }
-
-    const std::optional<debug::Picking::Tag>& selected = picking->getSelected();
-    if (!selected || selected->owner != debug::Picking::ownerOf(world.get())) {
-        return;
-    }
-
-    const MeshInstance3D instance = getPickInstance(*selected);
-    if (world->contains(instance)) {
-        offerPick(world, instance, view, rank, std::nullopt);
-    }
-}
-
-// A source of picks that moves the instance places it, and any other instance takes its matrix in the world, which only an affine matrix that keeps every axis splits into the parts that the gizmo moves.
-void Renderer3D::State::offerPick(const std::shared_ptr<RenderWorld3D>& world, MeshInstance3D instance, const graphics::GizmoView& view, const debug::Picking::Depth& rank, std::optional<float> distance) {
-    debug::Picking::Placement3D placement{.bounds = world->getMesh(instance).getBox(), .viewProjection = view.getViewProjection(), .area = view.getArea()};
-    const std::shared_ptr<PickSourceEntry> source = findPickSource(*world, instance, placement);
-    if (!source) {
-        const math::Mat4& matrix = world->getTransform(instance);
-        if (!matrix.isAffine() || !matrix.isInvertible()) {
-            return;
-        }
-
-        placement.transform = matrix;
-    }
-
-    const debug::Picking::Tag tag = getPickTag(*world, instance);
-    if (picking->getSelected() == tag) {
-        pickMover.world = world;
-        pickMover.source = source;
-        pickMover.placed = source != nullptr;
-    }
-
-    picking->offer(tag, placement, rank, distance, pickMover);
-}
-
-// A source runs code of a plugin or of the app, which may add or remove sources or draw a view of its own, so the search holds a snapshot of the sources in storage that the next search reuses.
-std::shared_ptr<Renderer3D::State::PickSourceEntry> Renderer3D::State::findPickSource(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement) {
-    std::vector<std::shared_ptr<PickSourceEntry>> snapshot = std::move(pickSnapshot);
-    for (const auto& [name, entry] : pickSources) {
-        snapshot.push_back(entry);
-    }
-
-    const auto found = std::ranges::find_if(snapshot, [&](const std::shared_ptr<PickSourceEntry>& entry) { return entry->isConnected() && !entry->blocked && entry->value->place(world, instance, placement); });
-    std::shared_ptr<PickSourceEntry> source = found != snapshot.end() ? *found : nullptr;
-    snapshot.clear();
-    pickSnapshot = std::move(snapshot);
-    if (source && !(placement.transform.isAffine() && placement.parent.isAffine())) {
-        throw std::invalid_argument(std::format("The source of picks \"{}\" must place an instance by affine matrices, whose last row is 0, 0, 0 and 1. Give the identity matrix as the parent of an instance in the space of the world.", source->name));
-    }
-
-    return source;
+    return state->surfacePicks.addPickSource(std::move(name), std::move(source), std::move(owner));
 }
 
 const Renderer3D::ActiveView* Renderer3D::findActiveView(const RenderWorld3D& world) const noexcept {
@@ -3637,7 +3122,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     // The image of a view and its G-buffer follow what its draws need, such as soft surfaces and outlines, so they come after the draws of the frame are known.
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
         if (current.shared.views[index].picks) {
-            current.collectPicked(current.shared.views[index]);
+            current.surfacePicks.collectPicked(current.shared.views[index]);
             continue;
         }
 
@@ -3858,7 +3343,7 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
     if (view.picks) {
         state->shared.pipelineWaits.setPatient(true);
         composer.pushDebugGroup("haylen-pick3d");
-        state->renderPick(view);
+        state->surfacePicks.renderPick(view);
         composer.popDebugGroup();
         return;
     }
