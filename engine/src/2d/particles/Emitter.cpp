@@ -238,7 +238,7 @@ void Emitter::setConfig(EmitterConfig value) {
     prepare();
 
     // The firings up to the time of the cycle are over, while a cycle that has not run yet still has those of its first moment to come.
-    const auto coming = time > 0.0F ? std::ranges::upper_bound(firings, time, {}, &Firing::time) : firings.begin();
+    const auto coming = time > 0.0 ? std::ranges::upper_bound(firings, time, {}, &Firing::time) : firings.begin();
     nextBurst = static_cast<std::size_t>(coming - firings.begin());
 }
 
@@ -366,7 +366,7 @@ void Emitter::writeGpuInputs() {
 }
 
 void Emitter::placeOnGpu() const {
-    gpuParticles->setPlace({.position = position, .scale = scale, .rotation = rotation, .mirrored = mirrored, .clock = clock, .center = getCenter(), .origin = getOrigin()});
+    gpuParticles->setPlace({.position = position, .scale = scale, .rotation = rotation, .mirrored = mirrored, .clock = static_cast<float>(clock), .center = getCenter(), .origin = getOrigin()});
 }
 
 EmitterConfig::Simulation Emitter::getSimulation() const noexcept {
@@ -478,9 +478,9 @@ void Emitter::prepareSubEmitters(const std::vector<EmitterConfig::SubEmitter>& p
 
 void Emitter::restart() {
     clear();
-    time = 0.0F;
+    time = 0.0;
     delayLeft = config.delay;
-    clock = 0.0F;
+    clock = 0.0;
     trailClock = 0.0F;
     nextBurst = 0;
     spawned = 0;
@@ -751,7 +751,7 @@ math::Color Emitter::pickTint(std::size_t pixel) {
 }
 
 float Emitter::getCycleProgress() const noexcept {
-    return config.cycle != EmitterConfig::Cycle::Endless ? time / config.duration : time - std::floor(time);
+    return static_cast<float>(config.cycle != EmitterConfig::Cycle::Endless ? time / config.duration : time - std::floor(time));
 }
 
 void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color tint) {
@@ -974,7 +974,10 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
     const math::Vec2 center = getCenter();
     const math::Vec2 gravity = (config.localSpace ? mirror(config.gravity) : config.gravity) * scale;
     const EmitterConfig::Turbulence& turbulence = config.turbulence;
-    const float flow = clock * turbulence.speed;
+    // The noise slides to the right for the push along x and down for the push along y.
+    const double flow = clock * turbulence.speed;
+    const math::Noise2D::Slide along = math::Noise2D::slide(flow, 0.0);
+    const math::Noise2D::Slide down = math::Noise2D::slide(0.0, flow);
     const bool sticks = usesHits;
     const EmitterConfig::Collision& collision = config.collision;
     const graphics2d::DistanceField2D* field = collision.type == EmitterConfig::Collision::Type::Field ? collisionField.get() : nullptr;
@@ -1001,7 +1004,7 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
 
         if (turbulence.strength != 0.0F) {
             const math::Vec2 sample = (config.localSpace ? point + position : point) * turbulence.frequency;
-            acceleration += math::Vec2{noise.simplex(sample.x + flow, sample.y), noise.simplex(sample.x - 37.1F, sample.y + 11.3F + flow)} * (turbulence.strength * scale);
+            acceleration += math::Vec2{noise.simplex(sample.x, sample.y, along), noise.simplex(sample.x - 37.1F, sample.y + 11.3F, down)} * (turbulence.strength * scale);
         }
 
         for (const EmitterConfig::Attractor& attractor : config.attractors) {
@@ -1294,7 +1297,7 @@ Emitter::Emission Emitter::planEmission(float deltaSeconds) {
     double due = 0.0;
 
     if (!endless && time >= duration) {
-        time = 0.0F;
+        time = 0.0;
         nextBurst = 0;
     }
 
@@ -1302,7 +1305,7 @@ Emitter::Emission Emitter::planEmission(float deltaSeconds) {
         time += deltaSeconds;
         due += takeBursts();
     } else {
-        const float left = duration - time;
+        const auto left = static_cast<float>(duration - time);
         time = duration;
         due += takeBursts();
         if (config.cycle == EmitterConfig::Cycle::Once) {

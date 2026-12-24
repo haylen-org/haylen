@@ -40,10 +40,38 @@ float Noise2D::perlin(float x, float y) const noexcept {
     return Math::lerp(Math::lerp(n00, n10, u), Math::lerp(n01, n11, u), v) * 1.41421356F;
 }
 
+// The triangles of the noise are the cells of a skewed grid, so a way skews into the whole cells it crossed, which the hash of the corners takes, and a share of one cell, which goes back into the plane.
+Noise2D::Slide Noise2D::slide(double x, double y) noexcept {
+    constexpr double kPeriod = 256.0;
+    constexpr double kSkew = 0.36602540378443864676;
+    constexpr double kUnskew = 0.21132486540518711775;
+
+    const double skew = (x + y) * kSkew;
+    const double column = std::floor(x + skew);
+    const double row = std::floor(y + skew);
+    const double shareX = x + skew - column;
+    const double shareY = y + skew - row;
+    const double unskew = (shareX + shareY) * kUnskew;
+    const Vec2 rest{static_cast<float>(shareX - unskew), static_cast<float>(shareY - unskew)};
+
+    // A way that is not finite leaves a rest that is not a number, and so is its noise.
+    if (!std::isfinite(column) || !std::isfinite(row)) {
+        return {.rest = rest};
+    }
+
+    return {.rest = rest, .column = static_cast<int>(std::fmod(column, kPeriod)), .row = static_cast<int>(std::fmod(row, kPeriod))};
+}
+
 float Noise2D::simplex(float x, float y) const noexcept {
+    return simplex(x, y, Slide{});
+}
+
+float Noise2D::simplex(float pointX, float pointY, const Slide& way) const noexcept {
     constexpr float kSkew = 0.36602540378F;
     constexpr float kUnskew = 0.21132486540F;
 
+    const float x = pointX + way.rest.x;
+    const float y = pointY + way.rest.y;
     const float skew = (x + y) * kSkew;
     const float floorI = std::floor(x + skew);
     const float floorJ = std::floor(y + skew);
@@ -72,24 +100,35 @@ float Noise2D::simplex(float x, float y) const noexcept {
     };
     // clang-format on
 
-    const float total = corner(hash(i, j), x0, y0) + corner(hash(i + i1, j + j1), x1, y1) + corner(hash(i + 1, j + 1), x2, y2);
+    const int column = i + way.column;
+    const int row = j + way.row;
+    const float total = corner(hash(column, row), x0, y0) + corner(hash(column + i1, row + j1), x1, y1) + corner(hash(column + 1, row + 1), x2, y2);
     return std::clamp(total * 70.0F, -1.0F, 1.0F);
 }
 
-float Noise2D::fractal(float x, float y, int octaves, float lacunarity, float gain) const noexcept {
+template <typename Octave> float Noise2D::sumOctaves(int octaves, float lacunarity, float gain, Octave&& octaveAt) noexcept {
     float sum = 0.0F;
     float amplitude = 1.0F;
     float frequency = 1.0F;
     float normalization = 0.0F;
 
     for (int octave = 0; octave < octaves; ++octave) {
-        sum += simplex(x * frequency, y * frequency) * amplitude;
+        sum += octaveAt(frequency) * amplitude;
         normalization += amplitude;
         amplitude *= gain;
         frequency *= lacunarity;
     }
 
     return normalization > 0.0F ? sum / normalization : 0.0F;
+}
+
+float Noise2D::fractal(float x, float y, int octaves, float lacunarity, float gain) const noexcept {
+    return sumOctaves(octaves, lacunarity, gain, [this, x, y](float frequency) { return simplex(x * frequency, y * frequency); });
+}
+
+// Every octave slides over the way at its own frequency.
+float Noise2D::slidingFractal(float x, float y, double wayX, double wayY, int octaves, float lacunarity, float gain) const noexcept {
+    return sumOctaves(octaves, lacunarity, gain, [this, x, y, wayX, wayY](float frequency) { return simplex(x * frequency, y * frequency, slide(wayX * frequency, wayY * frequency)); });
 }
 
 Noise2D::Cellular Noise2D::worley(float x, float y) const noexcept {

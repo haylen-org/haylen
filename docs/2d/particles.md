@@ -75,7 +75,7 @@ An emitter spawns particles in three ways, which add up:
 - The `rateOverDistance` spawns particles for each unit the emitter moves, so a fast trail leaves no gaps.
 - The `bursts` spawn many particles at once at given moments, such as the sparks of a hit.
 
-The emission cycle sets when the emitter is active. The `delay` waits before the cycle starts. The `cycle` says how long it lasts: an `endless` emitter emits until you stop it, a `once` emitter stops at the end of its `duration`, and a `loop` emitter starts the cycle of its `duration` again when it ends. The `prewarm` simulates some seconds on the first update, so smoke starts fully grown.
+The emission cycle sets when the emitter is active. The `delay` waits before the cycle starts. The `cycle` says how long it lasts: an `endless` emitter emits until you stop it, a `once` emitter stops at the end of its `duration`, and a `loop` emitter starts the cycle of its `duration` again when it ends. An endless emitter may run for months, such as the torch of a sign: its turbulence and the flicker of its light keep their pace. The `prewarm` simulates some seconds on the first update, so smoke starts fully grown.
 
 The `maxParticles` limit keeps an emitter from growing without end. New particles are skipped while the emitter is full. The `seed` makes an emitter repeatable: the same seed and options always give the same particles. The `particles2d` components of a node tree take a seed each, so two torches of one effect never burn alike.
 

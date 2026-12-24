@@ -94,7 +94,7 @@ class Emitter final {
 
     // An emitter is alive while it emits, while it waits for its delay, or while it or its sub-emitters have particles.
     [[nodiscard]] bool isAlive() const noexcept;
-    [[nodiscard]] float getCycleTime() const noexcept {
+    [[nodiscard]] double getCycleTime() const noexcept {
         return time;
     }
     [[nodiscard]] const EmitterConfig& getConfig() const noexcept {
@@ -339,9 +339,10 @@ class Emitter final {
     bool inheritsColor = false;
     float emitDebt = 0.0F;
     float distanceDebt = 0.0F;
-    float time = 0.0F;
+    // An endless emitter runs for days, so its clocks keep the precision of their first second.
+    double time = 0.0;
+    double clock = 0.0;
     float delayLeft = 0.0F;
-    float clock = 0.0F;
     float trailClock = 0.0F;
     std::size_t nextBurst = 0;
     std::size_t spawned = 0;

@@ -14,7 +14,7 @@ namespace haylen::lua::lighting2d {
 
 // Returns a flame-like intensity multiplier between `1 - amount` and 1 with `flicker(time, {speed = 8, amount = 0.15, seed = 0})`.
 int Lighting2DBinding::flicker(lua_State* L) {
-    const auto time = lua::Stack::read<float>(L, 1);
+    const auto time = lua::Stack::read<double>(L, 1);
     float speed = 8.0F;
     float amount = 0.15F;
     lua_Integer seed = 0;

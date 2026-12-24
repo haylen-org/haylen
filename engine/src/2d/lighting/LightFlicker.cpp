@@ -21,8 +21,8 @@ const math::Noise2D& LightFlicker::noiseFor(std::uint64_t seed) noexcept {
     return replaced.noise;
 }
 
-float LightFlicker::intensity(float time, float speed, float amount, std::uint64_t seed) noexcept {
-    const float wave = 0.5F + 0.5F * noiseFor(seed).fractal(time * speed, static_cast<float>(seed % 97U), 3);
+float LightFlicker::intensity(double time, float speed, float amount, std::uint64_t seed) noexcept {
+    const float wave = 0.5F + 0.5F * noiseFor(seed).slidingFractal(0.0F, static_cast<float>(seed % 97U), time * speed, 0.0, 3);
     return 1.0F - amount * std::clamp(wave, 0.0F, 1.0F);
 }
 

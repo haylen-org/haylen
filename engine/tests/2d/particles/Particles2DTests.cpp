@@ -19,6 +19,7 @@
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/lighting/LightFlicker.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
@@ -1050,6 +1051,51 @@ TEST_F(Particles2DTest, LivingParticlesFireNoMoreThanTheirSubEmitterHolds) {
     living.update(0.1F);
 
     EXPECT_EQ(drawFrame({&living}).sprites, 5U);
+}
+
+// The noise that pushes the particles and the flame of a light move as far in ten seconds after a month as on the first day, and no frame jumps.
+TEST_F(Particles2DTest, TheNoiseOfAnEndlessEmitterKeepsItsPaceAfterAMonth) {
+    constexpr float kFrame = 1.0F / 60.0F;
+    constexpr float kMonth = 2592000.0F;
+    struct Pace {
+        float turbulence = 0.0F;
+        float flame = 0.0F;
+        float largestPush = 0.0F;
+        float largestFlame = 0.0F;
+    };
+
+    // clang-format off
+    const auto measure = [this](float age) {
+        Emitter emitter({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .turbulence = {.strength = 1000.0F}});
+        emitter.update(age);
+        Pace pace;
+        std::optional<math::Vec2> push;
+        float flame = lighting2d::LightFlicker::intensity(age, 8.0F, 0.5F, 3);
+        for (int frame = 1; frame <= 600; ++frame) {
+            emitter.clear();
+            emitter.burst(1);
+            emitter.update(kFrame);
+            const math::Vec2 pushed = emitter.getParticle(0).velocity;
+            const float moved = push ? math::Vec2::distance(pushed, *push) : 0.0F;
+            push = pushed;
+            const float lit = lighting2d::LightFlicker::intensity(static_cast<double>(age) + frame / 60.0, 8.0F, 0.5F, 3);
+            const float wavered = std::fabs(lit - std::exchange(flame, lit));
+            pace.turbulence += moved;
+            pace.flame += wavered;
+            pace.largestPush = std::max(pace.largestPush, moved);
+            pace.largestFlame = std::max(pace.largestFlame, wavered);
+        }
+
+        return pace;
+    };
+    // clang-format on
+    const Pace first = measure(0.0F);
+    const Pace later = measure(kMonth);
+    ASSERT_GT(first.turbulence, 0.0F);
+    EXPECT_NEAR(later.turbulence / first.turbulence, 1.0F, 0.3F);
+    EXPECT_NEAR(later.flame / first.flame, 1.0F, 0.3F);
+    EXPECT_LT(later.largestPush, first.largestPush * 1.5F);
+    EXPECT_LT(later.largestFlame, first.largestFlame * 1.5F);
 }
 
 // The particle of the sub-emitter is born 20 units from its parent, inside the bounds only where they lie around the parent with its scale.
