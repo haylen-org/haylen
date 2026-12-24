@@ -29,7 +29,7 @@ class HaylenLoader {
 
         HaylenLoader.step("The page loads the configuration of the app.");
         try {
-            this.config = await (await fetch("config.json")).json();
+            this.config = await HaylenLoader.readConfig();
         } catch (error) {
             this.splash.fail("The app configuration could not be loaded.", String(error.message || error));
             return;
@@ -63,6 +63,38 @@ class HaylenLoader {
         }
     }
 
+    // Many servers answer the address of a file that they lack with a page of theirs, and some with the status of a success.
+    static async readConfig() {
+        const response = await HaylenLoader.request("config.json");
+        const text = await response.text();
+        try {
+            return JSON.parse(text);
+        } catch {
+            throw new Error("The server answered the file \"config.json\" with something else, so the site is not whole there. Upload every file of the site again.");
+        }
+    }
+
+    // Asks for a file of the site and names it when the server has none or never answers.
+    static async request(url) {
+        let response;
+        try {
+            response = await fetch(url);
+        } catch (error) {
+            throw HaylenLoader.interrupted(url, error);
+        }
+
+        if (!response.ok) {
+            throw new Error("The file \"" + url + "\" could not be downloaded: The server answered " + (response.status + " " + response.statusText).trim() + ".");
+        }
+
+        return response;
+    }
+
+    // The browser tells only that a request failed, so the page adds which file it was and what the person can do.
+    static interrupted(url, error) {
+        return new Error("The file \"" + url + "\" could not be downloaded: " + error.message + ". Check the connection to the internet and load the page again.");
+    }
+
     // A transparent app lets the page behind its canvas show through, so only the splash keeps the background of `haylen.json`, which has a dark variant while the system uses dark colors.
     followTheme() {
         const splash = this.config.splash;
@@ -90,11 +122,7 @@ class HaylenLoader {
             return;
         }
 
-        const response = await fetch(address);
-        if (!response.ok) {
-            throw new Error("The file \"" + address + "\" could not be downloaded: " + response.status + " " + response.statusText + ".");
-        }
-
+        const response = await HaylenLoader.request(address);
         const source = URL.createObjectURL(await response.blob());
         logo.alt = this.config.name;
         logo.src = source;
@@ -118,11 +146,7 @@ class HaylenLoader {
 
     // Downloads one file into memory, counting what arrived into `received` at its place, and takes the length of the actual bytes as its total when the server tells it.
     async download(file, index, received, totals) {
-        const response = await fetch(file.url);
-        if (!response.ok) {
-            throw new Error("The file \"" + file.url + "\" could not be downloaded: " + response.status + " " + response.statusText + ".");
-        }
-
+        const response = await HaylenLoader.request(file.url);
         const length = Number(response.headers.get("Content-Length"));
         if (!response.headers.get("Content-Encoding") && length > 0) {
             totals[index] = length;
@@ -131,8 +155,9 @@ class HaylenLoader {
         const reader = response.body.getReader();
         const chunks = [];
         for (;;) {
-            const { done, value } = await reader.read();
-
+            const { done, value } = await reader.read().catch((error) => {
+                throw HaylenLoader.interrupted(file.url, error);
+            });
             if (done) {
                 break;
             }
