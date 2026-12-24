@@ -512,7 +512,7 @@ bool AccessibilityElement::hasPattern(const platform::AccessibilityElement& elem
     case UIA_RangeValuePatternId:
         return hasRange(element);
     case UIA_ValuePatternId:
-        return element.role == Role::TextField || hasRange(element) || (!element.value.empty() && element.role != Role::ComboBox);
+        return element.role == Role::TextField || hasRange(element) || !element.value.empty();
     case UIA_SelectionItemPatternId:
         return element.role == Role::Tab || element.role == Role::RadioButton;
     case UIA_ExpandCollapsePatternId:

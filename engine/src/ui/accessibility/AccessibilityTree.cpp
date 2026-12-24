@@ -244,6 +244,27 @@ void AccessibilityTree::addButton(const Context& context, ItemStack::Id item, co
     buttons[count - 1] = item;
 }
 
+void AccessibilityTree::addOption(const Context& context, ItemStack::Id item, ItemStack::Id focusTarget, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::uint8_t states) {
+    const std::size_t before = count;
+    addElement(context, item, bounds, role, label);
+    if (count == before) {
+        return;
+    }
+
+    Element& element = elements[count - 1];
+    element.states = states;
+    if ((states & Element::Disabled) != 0) {
+        return;
+    }
+
+    element.actions = Element::Activate;
+    buttons[count - 1] = item;
+    if (focusTarget != 0) {
+        element.actions |= Element::Focus;
+        targets[count - 1] = focusTarget;
+    }
+}
+
 bool AccessibilityTree::press(std::uint64_t element) noexcept {
     for (std::size_t index = 0; index < count; ++index) {
         if (elements[index].id == element && buttons[index] != 0) {

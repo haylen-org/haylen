@@ -112,6 +112,7 @@ TEST_F(AccessibilityTreeTest, DescribesEveryKindWithItsRoleLabelValueAndState) {
             ui.textField{value = 'Ana', placeholder = 'Name'},
             ui.secretField{value = 'abc', placeholder = 'Password'},
             ui.radioGroup{items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, selected = 'hard', accessibilityLabel = 'Difficulty'},
+            ui.segmentedControl{id = 'quality', items = {{id = 'low', text = 'Low'}, {id = 'medium', text = 'Medium'}, {id = 'high', text = 'High', enabled = false}}, selected = 'medium', accessibilityLabel = 'Quality'},
             ui.progress{value = 0.5, text = 'Download'},
             ui.image{image = 'map.svg'},
             ui.image{image = 'map.svg', accessibilityLabel = 'Map'},
@@ -152,6 +153,17 @@ TEST_F(AccessibilityTreeTest, DescribesEveryKindWithItsRoleLabelValueAndState) {
     EXPECT_EQ(get("Hard").parent, group.id);
     EXPECT_TRUE(get("Hard").has(Element::Checked));
     EXPECT_FALSE(get("Easy").has(Element::Checked));
+
+    // The segments of a segmented control are too, and the picked one stands for the focus of the control.
+    const Element& segments = get("Quality");
+    EXPECT_EQ(segments.role, Element::Role::RadioGroup);
+    EXPECT_EQ(get("Medium").parent, segments.id);
+    EXPECT_EQ(get("Medium").role, Element::Role::RadioButton);
+    EXPECT_TRUE(get("Medium").has(Element::Checked));
+    EXPECT_EQ(get("Medium").actions, Element::Focus | Element::Activate);
+    EXPECT_FALSE(get("Low").has(Element::Checked));
+    EXPECT_EQ(get("Low").actions, Element::Activate);
+    EXPECT_EQ(get("High").states, Element::Disabled);
     EXPECT_EQ(get("Download").value, "50%");
 
     // Images are decorative until they have a label, hidden nodes leave their children out and the app names roles and hints of its own.
@@ -231,6 +243,7 @@ TEST_F(AccessibilityTreeTest, PerformsTheActionsOfScreenReadersAndFollowsTheFocu
             ui.button{id = 'play', text = 'Play', onClick = function() heard[#heard + 1] = 'play' end},
             ui.slider{id = 'volume', value = 0.5, step = 0.1, accessibilityLabel = 'Volume', onChange = function(event) heard[#heard + 1] = string.format('%.1f', event.value) end},
             ui.radioGroup{id = 'mode', items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, selected = 'easy', onChange = function(event) heard[#heard + 1] = event.value end},
+            ui.segmentedControl{id = 'quality', items = {{id = 'low', text = 'Low'}, {id = 'high', text = 'High'}}, selected = 'low', onChange = function(event) heard[#heard + 1] = event.value end},
         }, {placement = 'screen'})
     )");
     // clang-format on
@@ -250,6 +263,16 @@ TEST_F(AccessibilityTreeTest, PerformsTheActionsOfScreenReadersAndFollowsTheFocu
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "0.6");
     EXPECT_EQ(get("Volume").value, "0.60");
     EXPECT_EQ(fixture.lua("return ui.focused().id"), "volume");
+
+    // A press on a segment picks it, though the control takes the focus as a whole.
+    fixture.runLua("heard = {}");
+    haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = get("High").id, .action = Element::Activate});
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "high");
+    EXPECT_TRUE(get("High").has(Element::Checked));
+    fixture.runLua("gui:command('quality', 'focus')");
+    fixture.frames(3);
+    EXPECT_EQ(getLastTree().focused, get("High").id);
 
     // Lua asks the way a screen reader does, and the focus of the UI moves the focus of the tree.
     fixture.runLua("heard = {} for _, element in ipairs(accessibility.elements()) do if element.label == 'Hard' then accessibility.perform(element.id, 'activate') end end");

@@ -1788,7 +1788,9 @@ class HaylenAccessibilityMirror {
         set(node, "aria-live", element.live);
         set(node, "aria-atomic", live ? "true" : null);
         set(node, "aria-label", named && !live ? element.label : null);
-        let text = named ? (element.role === "textField" ? element.value : "") : element.label;
+        // The value of a combo box that is no field of the page is the text that it holds.
+        const holdsValue = element.role === "textField" || element.role === "comboBox";
+        let text = named ? (holdsValue ? element.value : "") : element.label;
         if (live) {
             text = [element.label, element.value].filter((part) => part !== "").join(", ");
         } else if (editable) {

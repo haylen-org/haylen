@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -168,6 +169,8 @@ void SegmentedControl::render(Context& context, const math::Rect2D& bounds) {
     const float radius = Surfaces::getInnerRadius(outer, std::max(padding.left, padding.top));
     labelPadding = layOut(context, inner.width);
     const Widgets::Interaction body = Widgets::interact(context, getBounds(), outer, "##segments");
+    // A screen reader finds the focus of the control on the picked segment, or on the first one that can be picked.
+    const int focused = current >= 0 ? current : findNext(current, 1, false);
     std::optional<int> clicked;
     float offset = 0.0F;
     for (std::size_t index = 0; index < items.size(); ++index) {
@@ -178,10 +181,14 @@ void SegmentedControl::render(Context& context, const math::Rect2D& bounds) {
         context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, segment, radius, "##segment", false);
         segmentStates[index] = state.state;
+
+        const bool chosen = static_cast<int>(index) == current;
+        const std::uint8_t states = (chosen ? platform::AccessibilityElement::Checked : 0) | (context.isDisabled() ? platform::AccessibilityElement::Disabled : 0);
+        context.getAccessibility().addOption(context, state.id, static_cast<int>(index) == focused ? body.id : 0, segment, platform::AccessibilityElement::Role::RadioButton, context.getText(item.text), states);
         context.endDisabled();
         context.popId();
 
-        if (state.clicked) {
+        if (state.clicked || context.getAccessibility().takePress(state.id)) {
             clicked = static_cast<int>(index);
         }
     }
@@ -318,13 +325,8 @@ void SegmentedControl::select(Context& context, int index) {
     context.emit(*this, Changed{.value = selected});
 }
 
-bool SegmentedControl::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
+bool SegmentedControl::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::RadioGroup;
-    if (const int index = ChoiceItem::indexOf(items, selected); index >= 0) {
-        element.value.assign(context.getText(items[static_cast<std::size_t>(index)].text));
-    }
-
-    element.actions = platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;
     return true;
 }
 

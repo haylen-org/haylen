@@ -82,10 +82,13 @@ class AccessibilityTree final {
     // Adds a button of the component being drawn that takes no focus, such as the grabber of a sheet or the action of a message, while the tree is enabled. A screen reader presses it through `press`, and the code that draws it hears the press from `takePress` in the next frame.
     void addButton(const Context& context, ItemStack::Id item, const math::Rect2D& bounds, std::string_view label);
 
-    // Presses the button of `addButton` that an element of the last frame is, and returns whether the element is one.
+    // Adds an option of the component being drawn, which takes the focus as a whole while each option takes its own press, such as a segment of a segmented control, while the tree is enabled. The option that stands for the component names the focus target of the component, so the focus of the keys shows on it, and the others name 0. A screen reader presses an option through `press`, and the code that draws it hears the press from `takePress` in the next frame.
+    void addOption(const Context& context, ItemStack::Id item, ItemStack::Id focusTarget, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
+
+    // Presses the button of `addButton` or the option of `addOption` that an element of the last frame is, and returns whether the element is one.
     bool press(std::uint64_t element) noexcept;
 
-    // Returns whether a screen reader pressed the button of `addButton` with this item since the last frame, once.
+    // Returns whether a screen reader pressed the button or the option with this item since the last frame, once.
     [[nodiscard]] bool takePress(ItemStack::Id item) noexcept;
 
     // Adds an element that another tree built, such as an element of a GUI on a surface that a panel of a 3D world shows, at the box and the bounds where it shows in the UI coordinates of this tree, while the tree is enabled. Its box already lies where it shows, so it keeps no scroll offset, and the actions of screen readers on it reach the tree that built it. An element that holds the focus there holds it in this tree.
