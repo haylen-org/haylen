@@ -35,7 +35,7 @@ class ScrollArbiter final {
         bool lifted = false;
     };
 
-    // The press that the areas follow, in UI units: where it started, how far it travelled since then and in this frame, how fast it moves in UI units per second from the times of its samples, whether it started in this frame, whether it is down, whether it lifted in this frame, when it keeps the travel and the motion of its last frame and its speed as it lifted, and whether a finger makes it.
+    // The press that the areas follow, in UI units: where it started, how far it travelled since then and in this frame, how fast it moves in UI units per second from the times of its samples, whether it started in this frame, whether it is down, whether it lifted in this frame, when it keeps the travel and the motion of its last frame and its speed as it lifted, and whether a finger makes it. A press that the system cancelled or that the lost focus ended is no longer down and never lifted.
     struct Press {
         math::Vec2 start;
         math::Vec2 travel;
@@ -132,8 +132,8 @@ class ScrollArbiter final {
 
     void moveFinger(math::Vec2 point, double seconds) noexcept;
 
-    // Lets the held finger go as the system took its lift at `seconds`, and returns whether it never travelled the slop, which makes it a tap.
-    [[nodiscard]] bool releaseFinger(double seconds) noexcept;
+    // Lets the held finger go as the system took its end at `seconds`, and returns whether it `lifted` and never travelled the slop, which makes it a tap.
+    [[nodiscard]] bool releaseFinger(double seconds, bool lifted) noexcept;
 
     [[nodiscard]] bool isHoldingFinger() const noexcept {
         return held.has_value();
@@ -275,6 +275,7 @@ class ScrollArbiter final {
     std::vector<Offer> wheelOffers;
     Press press;
     std::optional<HeldFinger> held;
+    bool pendingHeldLift = false;
     bool pendingHeldTap = false;
     bool heldTap = false;
     VelocityTracker heldTracker;

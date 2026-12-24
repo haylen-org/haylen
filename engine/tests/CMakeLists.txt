@@ -810,6 +810,7 @@ set(HAYLEN_TEST_SOURCES
   ui/DatePickerTests.cpp
   ui/DirectionalInsetsTests.cpp
   ui/DisplayListTests.cpp
+  ui/DragSessionTests.cpp
   ui/editing/CodeTypingTests.cpp
   ui/editing/EditableTextTests.cpp
   ui/editing/TextFieldLayoutTests.cpp

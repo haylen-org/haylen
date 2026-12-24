@@ -216,10 +216,12 @@ float PresentationView::getDragDistance(PresentationStyle::Drag drag, math::Vec2
     return context.isRightToLeft() ? dragged.x : -dragged.x;
 }
 
-// The gesture arena gives a press on the surface or the grabber to the drag once it travels past the slop along the axis the surface closes on, and the drag moves the surface from where it showed, with a speed that follows the last moments of the motion. The drag ends when the press lets go, which the next update settles.
+// The gesture arena gives a press on the surface or the grabber to the drag once it travels past the slop along the axis the surface closes on, and the drag moves the surface from where it showed, with a speed that follows the last moments of the motion. The drag ends when the press lets go, which the next update settles, and a press that the system cancelled lets the surface glide back.
 void PresentationView::followDrag(Presentation& presentation, PresentationStyle::Drag drag) {
+    bool cancelled = false;
     for (const std::shared_ptr<PointerRegion>& region : {presentation.surfaceRegion, presentation.grabberRegion}) {
         const std::optional<PointerState::Press>& press = region->getState().getPress();
+        cancelled = cancelled || (press && press->cancelled);
         const bool panning = press && press->isHeld() && (press->won == GestureArena::Gesture::PanVertical || press->won == GestureArena::Gesture::PanHorizontal);
         if (!panning) {
             continue;
@@ -237,7 +239,9 @@ void PresentationView::followDrag(Presentation& presentation, PresentationStyle:
         return;
     }
 
-    if (presentation.dragging) {
+    if (cancelled) {
+        presentation.dragging = false;
+    } else if (presentation.dragging) {
         requests.released = presentation.weak_from_this();
     }
 }

@@ -1609,10 +1609,15 @@ bool Collection::takeLift(Context& context) {
     return true;
 }
 
+// An item whose press the system cancelled goes back to its place.
 void Collection::finishLift(Context& context) {
+    const Lift lifted = *std::exchange(lift, std::nullopt);
+    if (!context.getBackend().getScrollArbiter().getPress().lifted) {
+        return;
+    }
+
     const math::Vec2 pointer = context.getBackend().getPointer().getLastPosition();
     const std::optional<std::size_t> target = findItemAt(pointer);
-    const Lift lifted = *std::exchange(lift, std::nullopt);
     if (target && *target != lifted.index) {
         context.emit(*this, Reordered{.item = lifted.item, .from = lifted.index + 1, .to = *target + 1});
     }
@@ -1731,8 +1736,9 @@ void Collection::paintCarryMarks(Painter& painter, Context& context, const Colle
 // A pull past the refresh distance at the start of a refreshable list asks the app to refresh it.
 void Collection::finishDrag(Context& context) {
     const bool pulled = pullToRefresh->getPull() > 0.0;
-    const bool reached = pullToRefresh->release();
-    const double velocity = context.getBackend().getScrollArbiter().takeReleaseVelocity(context.getId(this));
+    const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
+    const bool reached = pullToRefresh->release() && arbiter.getPress().lifted;
+    const double velocity = arbiter.takeReleaseVelocity(context.getId(this));
     scroller->release(pulled ? 0.0 : toOffset(velocity), 0.0F);
     dragging = false;
 

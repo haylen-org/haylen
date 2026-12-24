@@ -137,13 +137,14 @@ void ScrollArbiter::moveFinger(math::Vec2 point, double seconds) noexcept {
     heldTracker.add(seconds, point);
 }
 
-bool ScrollArbiter::releaseFinger(double seconds) noexcept {
+bool ScrollArbiter::releaseFinger(double seconds, bool fingerLifted) noexcept {
     const std::optional<HeldFinger> finger = std::exchange(held, std::nullopt);
-    if (finger) {
+    if (finger && fingerLifted) {
         liftVelocity = heldTracker.getVelocity(seconds);
     }
 
-    pendingHeldTap = finger && !finger->travelled;
+    pendingHeldLift = finger && fingerLifted;
+    pendingHeldTap = pendingHeldLift && !finger->travelled;
     return pendingHeldTap;
 }
 
@@ -384,7 +385,8 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
     }
 
     const bool down = frame.isDown();
-    if (!down && previous.down) {
+    const bool let = std::exchange(pendingHeldLift, false) || frame.hasLifted();
+    if (!down && previous.down && let) {
         press = previous;
         press.velocity = liftVelocity.value_or(frame.getVelocity());
         press.began = false;

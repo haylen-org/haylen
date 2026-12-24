@@ -92,7 +92,8 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
         dragged = press->position.x - press->start.x;
         waited = 0.0F;
     } else if (dragged != 0.0F) {
-        if (std::fabs(dragged) > area.width * kSwipeShare) {
+        const bool cancelled = press && press->cancelled;
+        if (!cancelled && std::fabs(dragged) > area.width * kSwipeShare) {
             target = page + ((dragged < 0.0F) != context.isRightToLeft() ? 1 : -1);
         }
 

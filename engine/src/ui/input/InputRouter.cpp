@@ -35,10 +35,17 @@ void InputRouter::queue(const platform::Event& event) {
 void InputRouter::handleQueued() {
     liftedTouches.clear();
     std::swap(queued, handling);
+    const std::optional<std::size_t> cancelled = std::exchange(cancelPlace, std::nullopt);
     core::FailureList failures;
-    for (const platform::Event& event : handling) {
+    for (std::size_t index = 0; index <= handling.size(); ++index) {
         try {
-            static_cast<void>(handle(event));
+            if (cancelled == index) {
+                cancelPointers();
+            }
+
+            if (index < handling.size()) {
+                static_cast<void>(handle(handling[index]));
+            }
         } catch (...) {
             failures.add(std::current_exception());
         }
@@ -46,6 +53,23 @@ void InputRouter::handleQueued() {
 
     handling.clear();
     failures.raise();
+}
+
+// A layer may take another input while it handles its cancel, so the loop reaches the presses by index. The mouse hovers again from there, whose release may never come once another window has the focus, and a finger keeps its answer until it lifts.
+void InputRouter::cancelPointers() {
+    for (std::size_t index = 0; index < pointers.size(); ++index) {
+        const std::uint64_t holder = std::exchange(pointers[index].holder, 0);
+        if (holder == 0) {
+            continue;
+        }
+
+        PointerEvent cancel = pointers[index].latest;
+        cancel.kind = PointerEvent::Kind::Cancel;
+        cancel.button = pointers[index].button;
+        static_cast<void>(routeHeld(holder, cancel));
+    }
+
+    std::erase_if(pointers, [](const PointerPress& press) { return !press.latest.isOnScreen(); });
 }
 
 math::Vec2 InputRouter::toUi(math::Vec2 framebufferPoint) const noexcept {
@@ -191,12 +215,13 @@ bool InputRouter::handle(const PointerEvent& event) {
         const std::uint64_t holder = routePress(event, cancel);
         const Layer* taker = holder != 0 ? layers.find(holder) : nullptr;
         const bool used = event.isOnScreen() && taker != nullptr && taker->isUsingPress(event);
-        pointers.push_back({.device = event.device, .id = event.id, .button = event.button, .holder = holder, .used = used});
+        pointers.push_back({.device = event.device, .id = event.id, .button = event.button, .holder = holder, .used = used, .latest = event});
         return holder != 0;
     }
 
     if (pressed != pointers.end()) {
         const std::uint64_t holder = pressed->holder;
+        pressed->latest = event;
         if (event.kind == Kind::Up || event.kind == Kind::Cancel) {
             if (event.isOnScreen()) {
                 liftedTouches.push_back(*pressed);
@@ -442,6 +467,7 @@ bool InputRouter::isUsingKeyboard() const {
 
 void InputRouter::reset() noexcept {
     queued.clear();
+    cancelPlace.reset();
     handling.clear();
     walking.clear();
     pointers.clear();

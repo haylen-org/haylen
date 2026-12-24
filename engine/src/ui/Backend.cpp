@@ -210,7 +210,7 @@ void Backend::handleMouse(const PointerEvent& event) {
 
         pointerPosition = event.framebufferPosition;
         pushPointer(place);
-        pushPointer({.kind = PointerFrame::Input::Kind::Button, .device = event.device, .button = button, .down = down, .modifiers = event.modifiers, .pen = event.pen, .precise = event.precise, .time = event.inputTime});
+        pushPointer({.kind = PointerFrame::Input::Kind::Button, .device = event.device, .button = button, .down = down, .cancelled = event.kind == Kind::Cancel, .modifiers = event.modifiers, .pen = event.pen, .precise = event.precise, .time = event.inputTime});
         if (!down && event.device == PointerEvent::Device::Pen) {
             pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = event.device});
             pointerPosition.reset();
@@ -294,7 +294,7 @@ void Backend::handleTouch(const PointerEvent& event) {
 
         const bool lifted = event.kind == PointerEvent::Kind::Up;
         const bool held = scrollArbiter->isHoldingFinger();
-        const bool tapped = scrollArbiter->releaseFinger(event.inputTime) && !touchShared && lifted;
+        const bool tapped = scrollArbiter->releaseFinger(event.inputTime, lifted) && !touchShared;
 
         // A lift repeats the last place of the finger, which would read as a finger that slowed down, so its place is no sample of the speed.
         PointerFrame::Input lift = place;
@@ -308,6 +308,7 @@ void Backend::handleTouch(const PointerEvent& event) {
         if (!held || tapped) {
             PointerFrame::Input release = press;
             release.down = false;
+            release.cancelled = !lifted;
             pushPointer(release);
         }
 

@@ -443,7 +443,7 @@ bool MessageView::isPointerOver(const Message& message) noexcept {
     return message.bodyRegion->getState().isOver() || message.actionRegion->getState().isOver() || message.closeRegion->getState().isOver();
 }
 
-// A press on the message that the gesture arena gives to the swipe once it moves sideways past the slop drags it along, and the message leaves once it went far enough when the press lets go, flying out the way it went, or springs back to its place.
+// A press on the message that the gesture arena gives to the swipe once it moves sideways past the slop drags it along, and the message leaves once it went far enough when the press lets go, flying out the way it went, or springs back to its place, as it does once the system cancels the press.
 bool MessageView::isPressed(const Message& message) noexcept {
     return message.bodyRegion->getState().isPressed() || message.actionRegion->getState().isPressed() || message.closeRegion->getState().isPressed();
 }
@@ -461,7 +461,8 @@ void MessageView::followSwipe(Message& message, float width) {
 
     if (message.swiping) {
         message.swiping = false;
-        if (std::fabs(message.swipe) > width * kSwipeShare) {
+        const bool cancelled = press && press->cancelled;
+        if (!cancelled && std::fabs(message.swipe) > width * kSwipeShare) {
             message.leave(Message::Reason::Swiped);
         }
     }

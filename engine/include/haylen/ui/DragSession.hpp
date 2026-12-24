@@ -11,7 +11,9 @@
 
 namespace haylen::ui {
 
-// The one drag and drop of the UI, which every GUI shares, so a payload moves between the nodes of one GUI or of several. The pointer drags a payload while the press of its source holds it and drops it where the press ends, in the next frame, so every target hears the drop whether it draws before or after the source. The keyboard, gamepads, remotes and screen readers carry a payload through the focus until accept drops it on a target, cancel puts it back or its source stops drawing.
+class Backend;
+
+// The one drag and drop of the UI, which every GUI shares, so a payload moves between the nodes of one GUI or of several. The pointer drags a payload while the press of its source holds it and drops it where the press lets go, in the next frame, so every target hears the drop whether it draws before or after the source, while a press that the system cancels, that the lost focus ends or whose source leaves drops nothing. The keyboard, gamepads, remotes and screen readers carry a payload through the focus until accept drops it on a target, cancel puts it back or its source stops drawing.
 class DragSession final {
   public:
     // How the payload moves: the pointer drags it, or the focus carries it.
@@ -46,8 +48,8 @@ class DragSession final {
     // Ends the drag without a drop, such as when cancel puts a carried payload back or its source stops drawing.
     void cancel() noexcept;
 
-    // Starts a frame of the UI: a drag of the pointer whose source no longer holds it ends, and one whose pointer lifted lets go where it lifted.
-    void advance(bool pointerDown, math::Vec2 lastPosition) noexcept;
+    // Starts a frame of the UI: a drag of the pointer whose source no longer holds it or whose press was cancelled ends, and one whose pointer lifted lets go where it lifted.
+    void advance(const Backend& backend) noexcept;
 
     [[nodiscard]] bool isActive() const noexcept {
         return active;

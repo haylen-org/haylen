@@ -130,7 +130,13 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     core::EventBus& bus = engine.getEvents();
     const core::EventBus::Options first{.priority = core::EventBus::kBeforeApp};
     listeners.add(bus.on<core::Engine::WindowFocusGained>([this](const core::Engine::WindowFocusGained&, core::EventBus::Event&) { backend->setFocused(true); }, first));
-    listeners.add(bus.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { backend->setFocused(false); }, first));
+    // clang-format off
+    const auto loseFocus = [this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) {
+        router.queueCancel();
+        backend->setFocused(false);
+    };
+    // clang-format on
+    listeners.add(bus.on<core::Engine::WindowFocusLost>(loseFocus, first));
     engine.getGraphics().follow({.released = [this](gpu::Device&) { backend->loseInput(); }}, pluginLifetime);
     listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { backend->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
     listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { backend->setKeyboardArea({}); }, first));

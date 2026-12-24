@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+#include "haylen/ui/Backend.hpp"
+#include "ui/ScrollArbiter.hpp"
+
 namespace haylen::ui {
 
 void DragSession::hold(const PayloadView& value, math::Vec2 pressStart, math::Vec2 pressPosition) {
@@ -47,20 +50,21 @@ void DragSession::cancel() noexcept {
     active = false;
 }
 
-// A drag of the pointer lives while its source holds it in every frame. A drag whose pointer lifted before the frame lets go where it lifted, so every target takes it in this frame whether it draws before or after the source, and a drag that its source let go of later is dropped through the next frame. Either way it ends after that, taken or not.
-void DragSession::advance(bool pointerDown, math::Vec2 lastPosition) noexcept {
+// A drag of the pointer lives while its source holds it in every frame. A drag whose pointer lifted before the frame lets go where it lifted, so every target takes it in this frame whether it draws before or after the source, and a drag that its source let go of later is dropped through the next frame. Either way it ends after that, taken or not. The press of the areas tells both, since it also follows a finger that the UI holds from its pointer while a field edits.
+void DragSession::advance(const Backend& backend) noexcept {
     if (!isDragged()) {
         return;
     }
 
-    const bool lifted = !released && !pointerDown;
+    const ScrollArbiter::Press& press = backend.getScrollArbiter().getPress();
+    const bool lifted = !released && press.lifted;
     if (lifted && !releasing) {
-        position = lastPosition;
+        position = backend.getPointer().getLastPosition();
     }
 
     if (releasing || lifted) {
         released = true;
-    } else if (!held) {
+    } else if (!held || !press.down) {
         active = false;
     }
 

@@ -559,8 +559,7 @@ void Context::requestFrameAfter(double seconds) noexcept {
 
 void Context::beginFrame(double now, float delta) noexcept {
     ++frame;
-    const PointerFrame& pointer = backend.getPointer();
-    drag.advance(pointer.isDown(), pointer.getLastPosition());
+    drag.advance(backend);
     ignoringPointer = 0;
     frameTextCount = 0;
     frameCodePointCount = 0;

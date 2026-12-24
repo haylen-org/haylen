@@ -324,6 +324,12 @@ bool GridCollection::followTitle(Context& context, std::size_t column, bool resi
         return false;
     }
 
+    // A press that the system cancelled moves and resizes nothing.
+    if (press && press->cancelled) {
+        titleDrag.reset();
+        return false;
+    }
+
     const bool dragged = titleDrag->moving || (titleDrag->resizing && titleDrag->current != titleDrag->start);
     if (!dragged) {
         titleDrag.reset();

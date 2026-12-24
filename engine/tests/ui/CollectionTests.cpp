@@ -654,6 +654,23 @@ TEST_F(CollectionTest, ReordersWhereAFingerLifts) {
     EXPECT_EQ(findLastEvent("reorder").value, (core::Json{{"item", "i2"}, {"from", 2}, {"to", 5}}));
 }
 
+// The finger that lifted an item leaves for a gesture of the system, so the list keeps its order.
+TEST_F(CollectionTest, KeepsItsOrderWhenTheSystemTakesTheFinger) {
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "reorderable": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(20));
+    touch(platform::Event::Type::TouchBegan, 1, getItemBounds(list, 1).getCenter());
+    frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    ASSERT_EQ(countEvents("dragStart"), 1U);
+
+    const math::Vec2 place = getItemBounds(list, 4).getCenter();
+    touch(platform::Event::Type::TouchMoved, 1, place);
+    frames(2);
+    touch(platform::Event::Type::TouchCancelled, 1, place);
+    frames(3);
+    EXPECT_EQ(countEvents("reorder"), 0U);
+}
+
 TEST_F(CollectionTest, SelectsItemsAsItsSelectionModeSays) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "selection": "single", "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
     Collection& list = gui->getCollection("list");

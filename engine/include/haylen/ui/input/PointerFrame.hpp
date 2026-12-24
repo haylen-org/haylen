@@ -33,6 +33,9 @@ class PointerFrame final {
         input::MouseButton button = input::MouseButton::Left;
         bool down = false;
 
+        // Whether a button goes up because the system took its press away, such as for a gesture of its own, so nothing that held it lets go.
+        bool cancelled = false;
+
         // The modifier keys that were held as a button changed.
         input::KeyModifiers modifiers{};
 
@@ -45,7 +48,7 @@ class PointerFrame final {
         double time = 0.0;
     };
 
-    // A button in the frame: whether it is down, went down or let go in this frame, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames, how many quick presses the last press ended, which stays while it is down and after it lets go, and the modifier keys that were held as it went down, which a quick press keeps when they went up in the same frame.
+    // A button in the frame: whether it is down, went down or let go in this frame, which a press that the system cancelled never does, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames, how many quick presses the last press ended, which stays while it is down and after it lets go, and the modifier keys that were held as it went down, which a quick press keeps when they went up in the same frame.
     struct Button {
         bool down = false;
         bool began = false;
@@ -125,6 +128,9 @@ class PointerFrame final {
     void advance(float seconds) noexcept;
 
   private:
+    // Ends the press of a button without letting it go.
+    static void cancel(Button& button) noexcept;
+
     std::optional<math::Vec2> position;
     std::optional<math::Vec2> previous;
     math::Vec2 lastPosition{};
