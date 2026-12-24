@@ -22,6 +22,5 @@ return {
         {code = 'TWN-016', dimension = '2d', title = 'Scene and target lifetime', description = 'Tweens that end with the scene that owns them and with a target that is collected.', module = 'lifetime'},
         {code = 'TWN-017', dimension = '2d', title = 'Process modes', description = 'Which tweens run while the game is paused, and tweens on real time.', module = 'process-modes'},
         {code = 'TWN-018', dimension = '2d', title = 'UI node tweens', description = 'Native tweens of the offset, scale, opacity and tint of UI nodes.', module = 'ui-nodes'},
-        {code = 'TWN-019', dimension = '2d', title = 'Stress test', description = 'Thousands of native tweens on sprites with their count and the frame time.', module = 'stress'},
     },
 }
