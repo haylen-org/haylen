@@ -439,7 +439,10 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, overturned)); }), "The \"maxBrakeTorque\" and \"maxHandBrakeTorque\" of the wheels of a 3D vehicle must be finite numbers of zero or more, and their \"maxSteerAngle\" an angle from 0 to a quarter turn, in radians.");
     WheeledVehicle3D::Options rigid = car();
     rigid.wheels.front().suspensionFrequency = 0.0F;
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, rigid)); }), "The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius and a \"suspensionFrequency\" above zero, a \"suspensionMaxLength\" of at least the \"suspensionMinLength\" and sizes and a \"suspensionDamping\" of zero or more.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, rigid)); }), "The wheels of a 3D vehicle need finite positions, directions that are not zero, an \"up\" and a \"forward\" that do not lie along one line, a radius and a \"suspensionFrequency\" above zero, a \"suspensionMaxLength\" of at least the \"suspensionMinLength\" and sizes and a \"suspensionDamping\" of zero or more.");
+    WheeledVehicle3D::Options flat = car();
+    flat.up = {0.0F, 0.0F, 1.0F};
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, flat)); }), "The \"up\" and \"forward\" directions of a 3D vehicle must be vectors of length one that do not lie along one line.");
     WheeledVehicle3D::Options slipping = car();
     slipping.gearbox.clutchStrength = 0.0F;
     EXPECT_FALSE(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, slipping)); }).empty());

@@ -12,20 +12,21 @@ void VehicleHelper3D::checkChassis(const std::shared_ptr<const CollisionShape3D>
         throw std::invalid_argument("The chassis of a 3D vehicle needs a shape with a volume, such as a box.");
     }
 
-    if (!isUnit(up) || !isUnit(forward)) {
-        throw std::invalid_argument("The \"up\" and \"forward\" directions of a 3D vehicle must be vectors of length one.");
+    if (!isUnit(up) || !isUnit(forward) || !isApart(up, forward)) {
+        throw std::invalid_argument("The \"up\" and \"forward\" directions of a 3D vehicle must be vectors of length one that do not lie along one line.");
     }
 }
 
 void VehicleHelper3D::checkWheel(std::span<const math::Vec3, 4> directions, std::span<const float, 6> sizes) {
     const math::Vec3 position = directions[0];
     const bool directed = std::ranges::all_of(directions.subspan<1>(), [](math::Vec3 each) { return each.isFinite() && !each.isZero(); });
+    const bool facing = directed && isApart(directions[2], directions[3]);
     const float suspensionMinLength = sizes[0];
     const float suspensionMaxLength = sizes[1];
     const float suspensionFrequency = sizes[2];
     const float radius = sizes[4];
-    if (!position.isFinite() || !directed || !isNonNegative(sizes) || radius <= 0.0F || suspensionFrequency <= 0.0F || suspensionMaxLength < suspensionMinLength) {
-        throw std::invalid_argument("The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius and a \"suspensionFrequency\" above zero, a \"suspensionMaxLength\" of at least the \"suspensionMinLength\" and sizes and a \"suspensionDamping\" of zero or more.");
+    if (!position.isFinite() || !facing || !isNonNegative(sizes) || radius <= 0.0F || suspensionFrequency <= 0.0F || suspensionMaxLength < suspensionMinLength) {
+        throw std::invalid_argument("The wheels of a 3D vehicle need finite positions, directions that are not zero, an \"up\" and a \"forward\" that do not lie along one line, a radius and a \"suspensionFrequency\" above zero, a \"suspensionMaxLength\" of at least the \"suspensionMinLength\" and sizes and a \"suspensionDamping\" of zero or more.");
     }
 }
 
@@ -82,6 +83,11 @@ bool VehicleHelper3D::isNonNegative(std::span<const float> values) {
 bool VehicleHelper3D::isUnit(math::Vec3 direction) {
     const float length = direction.getLength();
     return std::isfinite(length) && std::abs(length - 1.0F) <= 1.0e-3F;
+}
+
+// Two directions along one line give the wheels no side to roll across.
+bool VehicleHelper3D::isApart(math::Vec3 first, math::Vec3 second) {
+    return math::Vec3::cross(first.getNormalized(), second.getNormalized()).getLength() > 1.0e-3F;
 }
 
 void VehicleHelper3D::findGround(World& world, VehicleWheelState3D& state) {

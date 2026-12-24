@@ -67,6 +67,7 @@ class VehicleHelper3D final {
 
   private:
     [[nodiscard]] static bool isWithin(float value, float low) noexcept;
+    [[nodiscard]] static bool isApart(math::Vec3 first, math::Vec3 second);
 
     static void checkChassis(const std::shared_ptr<const CollisionShape3D>& shape, math::Vec3 up, math::Vec3 forward);
 
