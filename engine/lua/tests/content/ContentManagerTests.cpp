@@ -651,15 +651,23 @@ TEST_F(ContentManagerTest, UpdatesFromTheChannelAndAppliesTheUpdateOnRestart) {
     run(ship());
     engine->frame(1.0 / 60.0);
 
-    std::optional<std::string> ready;
-    const haylen::core::ScopedConnection listener(engine->getEvents().on<haylen::content::ContentManager::ContentUpdateReady>([&ready](const haylen::content::ContentManager::ContentUpdateReady& announced, haylen::core::EventBus::Event&) { ready = std::to_string(announced.generation); }));
-    std::optional<haylen::core::Result<void, haylen::content::Error>> downloaded;
-    engine->getContent().download({}, [&downloaded](haylen::core::Result<void, haylen::content::Error> result) { downloaded = std::move(result); });
-    ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
-    ASSERT_TRUE(downloaded->isOk()) << downloaded->getFailure().what();
+    std::vector<std::uint64_t> ready;
+    const haylen::core::ScopedConnection listener(engine->getEvents().on<haylen::content::ContentManager::ContentUpdateReady>([&ready](const haylen::content::ContentManager::ContentUpdateReady& announced, haylen::core::EventBus::Event&) { ready.push_back(announced.generation); }));
+
+    // Whoever asks for an update that installs already waits for that install, so the app hears of it once.
+    std::vector<haylen::core::Result<void, haylen::content::Error>> downloaded;
+    for (int call = 0; call < 2; ++call) {
+        engine->getContent().download({}, [&downloaded](haylen::core::Result<void, haylen::content::Error> result) { downloaded.push_back(std::move(result)); });
+    }
+
+    ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.size() == 2; }));
+    for (const haylen::core::Result<void, haylen::content::Error>& result : downloaded) {
+        ASSERT_TRUE(result.isOk()) << result.getFailure().what();
+    }
+
     engine->frame(1.0 / 60.0);
 
-    EXPECT_TRUE(ready);
+    EXPECT_EQ(ready, std::vector<std::uint64_t>{2});
     EXPECT_FALSE(engine->getContent().getUpdate()) << "An installed update is no update to install.";
     EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Ready);
     EXPECT_EQ(engine->getAssets().text("data/config.json"), R"({"level": 1})");

@@ -16,6 +16,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
@@ -145,7 +146,7 @@ void ContentManager::fail(const Error& failure) {
 
 // The download of an update goes on after a check that ran beside it ended.
 void ContentManager::settle() {
-    if (installs > 0) {
+    if (!installs.empty()) {
         status = Status::Downloading;
         return;
     }
@@ -854,7 +855,7 @@ void ContentManager::check(std::function<void(core::Result<std::optional<Update>
     }
 
     // The status tells of the content that the start waits for, which the person sees and tries again, and of an update that comes down before a check beside them.
-    if (!holdingStart && installs == 0) {
+    if (!holdingStart && installs.empty()) {
         status = Status::Checking;
         error.reset();
     }
@@ -867,7 +868,7 @@ void ContentManager::check(std::function<void(core::Result<std::optional<Update>
 
         if (!found.isOk()) {
             const Error& failure = found.getFailure();
-            if (!holdingStart && installs == 0) {
+            if (!holdingStart && installs.empty()) {
                 fail(failure);
             }
 
@@ -880,7 +881,9 @@ void ContentManager::check(std::function<void(core::Result<std::optional<Update>
             settle();
         }
 
-        if (!found.getValue()) {
+        // A check that read the channel before an install ended may still find the update that is ready by now.
+        const bool ready = readyUpdate && found.getValue() && found.getValue()->generation <= readyUpdate->generation;
+        if (!found.getValue() || ready) {
             offer.reset();
             done(std::optional<Update>());
             return;
@@ -914,7 +917,15 @@ void ContentManager::download(ProgressCallback onProgress, Completion done, core
 }
 
 void ContentManager::installOffer(ProgressCallback onProgress, Completion done) {
-    ++installs;
+    const Digest update = offer->content->manifest->getId();
+    const auto running = std::ranges::find_if(installs, [&update](const std::shared_ptr<Install>& install) { return !install->cancelled && install->offer->content->manifest->getId() == update; });
+    if (running != installs.end()) {
+        (*running)->progress.push_back(std::move(onProgress));
+        (*running)->done.push_back(std::move(done));
+        return;
+    }
+
+    const std::shared_ptr<Install>& install = installs.emplace_back(std::make_shared<Install>(Install{.offer = offer, .progress = {std::move(onProgress)}, .done = {std::move(done)}}));
     if (!holdingStart) {
         status = Status::Downloading;
         error.reset();
@@ -922,34 +933,39 @@ void ContentManager::installOffer(ProgressCallback onProgress, Completion done) 
     }
 
     // clang-format off
-    updater->install(*offer, [this, onProgress](const Downloader::Progress& downloaded) {
+    updater->install(*offer, [this, install](const Downloader::Progress& downloaded) {
         const Progress received{.receivedBytes = downloaded.receivedBytes, .totalBytes = downloaded.totalBytes};
         if (!holdingStart) {
             progress = received;
         }
 
-        if (onProgress) {
-            onProgress(received);
-        }
-    }, [this, owner = lifetime.getLifetime(), installing = offer, done = std::move(done)](const core::Result<void, Error>& installed) {
-        if (owner.isEnded()) {
-            return;
-        }
-
-        --installs;
-
-        if (!installed.isOk()) {
-            const Error& failure = installed.getFailure();
-            if (!holdingStart) {
-                fail(failure);
+        // A callback may ask for the same update again, whose callback then hears the next progress.
+        const std::vector<ProgressCallback> reports = install->progress;
+        for (const ProgressCallback& report : reports) {
+            if (report) {
+                report(received);
             }
+        }
+    }, [this, owner = lifetime.getLifetime(), install](const core::Result<void, Error>& installed) {
+        if (!owner.isEnded()) {
+            finishInstall(*install, installed);
+        }
+    });
+    // clang-format on
+}
 
-            engine.getEvents().emit(ContentUpdateFailed{.code = failure.getCode(), .message = failure.what()});
-            done(failure);
-            return;
+void ContentManager::finishInstall(Install& install, const core::Result<void, Error>& installed) {
+    std::erase_if(installs, [&install](const std::shared_ptr<Install>& running) { return running.get() == &install; });
+    const std::vector<Completion> waiting = std::exchange(install.done, {});
+    if (!installed.isOk()) {
+        const Error& failure = installed.getFailure();
+        if (!holdingStart) {
+            fail(failure);
         }
 
-        readyUpdate = installing;
+        engine.getEvents().emit(ContentUpdateFailed{.code = failure.getCode(), .message = failure.what()});
+    } else {
+        readyUpdate = install.offer;
         if (!holdingStart) {
             status = Status::Ready;
         }
@@ -960,9 +976,14 @@ void ContentManager::installOffer(ProgressCallback onProgress, Completion done) 
         }
 
         engine.getEvents().emit(ContentUpdateReady{.generation = readyUpdate->generation});
-        done({});
-    });
-    // clang-format on
+    }
+
+    core::FailureList failures;
+    for (const Completion& done : waiting) {
+        failures.attempt([&] { done(installed); });
+    }
+
+    failures.raise();
 }
 
 void ContentManager::apply() {
@@ -975,6 +996,10 @@ void ContentManager::apply() {
 }
 
 void ContentManager::cancel() {
+    for (const std::shared_ptr<Install>& install : installs) {
+        install->cancelled = true;
+    }
+
     if (updater) {
         updater->cancel();
     }

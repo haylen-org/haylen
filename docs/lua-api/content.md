@@ -306,7 +306,7 @@ end)
 
 #### content.downloadAsync(progress, options)
 
-Installs the update that the last check found, checking first when none was found, and returns a promise. The promise resolves to `true` once the update is on the device, and it plays from the next start. When the channel offers nothing newer, the promise also resolves to `true` and nothing is installed, so `content.status()` reads `'ready'` only when an update waits.
+Installs the update that the last check found, checking first when none was found, and returns a promise. The promise resolves to `true` once the update is on the device, and it plays from the next start. When the channel offers nothing newer, the promise also resolves to `true` and nothing is installed, so `content.status()` reads `'ready'` only when an update waits. A call for an update that installs already, such as one that the engine started by itself, waits for that install, so the event `contentUpdateReady` arrives once for each update.
 
 The device must first have room for the download and a margin, or the promise rejects with `insufficientStorage`. The `progress` function and the `options` work as in [`content.prefetchAsync`](#contentprefetchasyncgrouporpaths-progress-options), and a call that its owner or its cancellation gives up rejects with the message `The call "content.downloadAsync" was cancelled.` while the download goes on, since [`content.cancel`](#contentcancel) is what stops it. A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.checkAsync`.
 

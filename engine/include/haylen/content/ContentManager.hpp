@@ -198,7 +198,7 @@ class ContentManager final {
     // Asks the channel for newer content and calls back with the update that it offers, or with nothing when the app plays the newest content. The end of the owner drops the call, and a found update still reaches `getUpdate`. Throws `std::logic_error` in an app without a content server.
     void check(std::function<void(core::Result<std::optional<Update>, Error> update)> done, core::Lifetime owner = {});
 
-    // Installs the update that the last check found, checking first when none was found, as the content of the next start. The end of the owner drops both calls, and the update still installs.
+    // Installs the update that the last check found, checking first when none was found, as the content of the next start. The end of the owner drops both calls, and the update still installs. A call for an update that installs already waits for that install.
     void download(ProgressCallback onProgress, Completion done, core::Lifetime owner = {});
 
     // Starts the app again on the installed update, which a check and a download made ready. Throws `std::logic_error` when no update is ready.
@@ -250,6 +250,14 @@ class ContentManager final {
 
     using PackSources = std::vector<std::shared_ptr<PackSourceLink>>;
 
+    // An update that installs, with everyone who asked for it. Nobody joins one that was cancelled.
+    struct Install {
+        std::shared_ptr<const UpdateOffer> offer;
+        std::vector<ProgressCallback> progress;
+        std::vector<Completion> done;
+        bool cancelled = false;
+    };
+
     // Files that the engine reads before the app starts, and what reads them once they are on the device.
     struct StartFiles {
         std::vector<std::string> paths;
@@ -264,7 +272,10 @@ class ContentManager final {
     void fetchFromServer(std::vector<std::string> wanted, ProgressCallback onProgress, Completion done, bool readIn);
 
     void startCheck();
+
+    // Installs the offer, or joins the install of the same update that runs already, such as the one that the engine started by itself, so the app hears once that the update is ready.
     void installOffer(ProgressCallback onProgress, Completion done);
+    void finishInstall(Install& install, const core::Result<void, Error>& installed);
     void bringRequired();
     void bringGroupManifest();
     void bringStartFiles();
@@ -308,7 +319,7 @@ class ContentManager final {
 
     // The update that was installed last, which a restart plays, also once a check found newer content.
     std::shared_ptr<const UpdateOffer> readyUpdate;
-    std::size_t installs = 0;
+    std::vector<std::shared_ptr<Install>> installs;
     std::shared_ptr<core::LifetimeSource> startHold;
     core::ScopedConnection recoveryReport;
     std::vector<core::ScopedConnection> listeners;
