@@ -136,8 +136,8 @@ TEST_F(NativePartServicesTest, AnswersACallWithAHandlerOfTheContractBeforeThePla
     ASSERT_EQ(handler.calls, std::vector<std::uint64_t>{id});
     EXPECT_TRUE(fixture.device().getPlatformCalls().empty());
     ASSERT_TRUE(result);
-    ASSERT_TRUE(result->ok);
-    EXPECT_EQ(result->value.json.at("code"), "ABC");
+    ASSERT_TRUE(result->isOk());
+    EXPECT_EQ(result->getValue().json.at("code"), "ABC");
 
     const std::uint64_t given = fixture.engine().getPlatform().call("camera.scan", {.json = core::Json::object()}, {});
     EXPECT_TRUE(fixture.engine().getPlatform().cancel(given));
@@ -270,8 +270,8 @@ TEST_F(NativePartServicesTest, OpensAScreenWithAnOpenerOfTheContract) {
     fixture.frames(2);
 
     ASSERT_TRUE(result);
-    ASSERT_TRUE(result->ok);
-    EXPECT_EQ(result->value.json.at("bought"), true);
+    ASSERT_TRUE(result->isOk());
+    EXPECT_EQ(result->getValue().json.at("bought"), true);
     EXPECT_TRUE(openers.find("shop", "paywall").isPresent());
     EXPECT_FALSE(openers.find("shop", "receipt").isPresent());
     openers.remove(added);
@@ -290,8 +290,8 @@ TEST_F(NativePartServicesTest, EndsAScreenWhoseOpenerFails) {
     fixture.frames(3);
 
     ASSERT_TRUE(result);
-    EXPECT_FALSE(result->ok);
-    EXPECT_NE(result->error.message.find("The shop is closed."), std::string::npos) << result->error.message;
+    EXPECT_FALSE(result->isOk());
+    EXPECT_NE(result->getFailure().message.find("The shop is closed."), std::string::npos) << result->getFailure().message;
     EXPECT_FALSE(fixture.engine().getScreens().isShowing());
 }
 

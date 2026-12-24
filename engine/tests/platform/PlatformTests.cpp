@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/platform/Bridge.hpp"
@@ -88,8 +89,8 @@ TEST(BridgeRelayTest, ForwardsNativeRepliesToTheAttachedBridge) {
     relay.detach(bridge);
     bridge.pump();
     ASSERT_EQ(results.size(), 1U);
-    EXPECT_EQ(results.front().value.json.at("value"), 3);
-    EXPECT_EQ(results.front().value.buffers, (std::vector<std::vector<std::byte>>{{std::byte{9}, std::byte{0}}}));
+    EXPECT_EQ(results.front().getValue().json.at("value"), 3);
+    EXPECT_EQ(results.front().getValue().buffers, (std::vector<std::vector<std::byte>>{{std::byte{9}, std::byte{0}}}));
     ASSERT_EQ(events.size(), 1U);
     EXPECT_EQ(events.front(), 4);
     EXPECT_EQ(calls, (std::vector<std::string>{"native.method"}));
@@ -257,18 +258,18 @@ TEST(BridgeTest, KeepsTheMessageCodeAndDataOfEveryFailure) {
     ASSERT_EQ(results.size(), payloads.size());
 
     for (std::size_t index = 0; index < 6; ++index) {
-        EXPECT_FALSE(results[index].ok);
-        EXPECT_EQ(results[index].error.message, "The native platform call failed without a message.") << payloads[index];
+        EXPECT_FALSE(results[index].isOk());
+        EXPECT_EQ(results[index].getFailure().message, "The native platform call failed without a message.") << payloads[index];
     }
 
-    EXPECT_EQ(results[3].error.code, 3);
-    EXPECT_EQ(results[6].error.message, "denied");
-    EXPECT_TRUE(results[6].error.code.is_null());
-    EXPECT_EQ(results[7].error.message, "no network");
-    EXPECT_EQ(results[7].error.code, "offline");
-    EXPECT_EQ(results[7].error.data.at("retry"), 5);
-    EXPECT_EQ(results[8].error.message, "The platform returned invalid JSON.");
-    EXPECT_EQ(results[8].error.code, "invalidJson");
+    EXPECT_EQ(results[3].getFailure().code, "3");
+    EXPECT_EQ(results[6].getFailure().message, "denied");
+    EXPECT_EQ(results[6].getFailure().code, core::Failure::kFailed);
+    EXPECT_EQ(results[7].getFailure().message, "no network");
+    EXPECT_EQ(results[7].getFailure().code, "offline");
+    EXPECT_EQ(results[7].getFailure().data.at("retry"), 5);
+    EXPECT_EQ(results[8].getFailure().message, "The platform returned invalid JSON.");
+    EXPECT_EQ(results[8].getFailure().code, "invalidJson");
 }
 
 TEST(BridgeTest, TimesOutAndCancelsCallsAndTellsNativeCode) {
@@ -279,7 +280,7 @@ TEST(BridgeTest, TimesOutAndCancelsCallsAndTellsNativeCode) {
     bridge.addHandler("engine.slow", [&late](const Bridge::Payload&, Bridge::Reply reply) { late = std::move(reply); });
 
     std::vector<std::string> codes;
-    const auto record = [&codes](Bridge::Result result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); };
+    const auto record = [&codes](Bridge::Result result) { codes.push_back(result.isOk() ? "ok" : result.getFailure().code); };
     const std::uint64_t quick = bridge.call("native.quick", {}, record, std::chrono::milliseconds(1));
     const std::uint64_t answered = bridge.call("native.answered", {}, record, std::chrono::hours(1));
     const std::uint64_t dropped = bridge.call("native.dropped", {}, record);
@@ -292,7 +293,7 @@ TEST(BridgeTest, TimesOutAndCancelsCallsAndTellsNativeCode) {
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
     bridge.resolve(dropped, true, "2");
     bridge.pump();
-    late({.ok = true});
+    late(Bridge::Payload{});
     bridge.pump();
 
     // Engine handlers have nothing native to tell, and answers that come after the call gave up are dropped.
@@ -391,9 +392,9 @@ TEST(BridgeTest, KeepsLateRepliesAwayFromOtherBridges) {
     }
 
     // The reply of a destroyed bridge goes nowhere, and a restarted app never shares call ids with the old one.
-    late({.ok = true});
+    late(Bridge::Payload{});
     Bridge restarted(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
-    const std::uint64_t newCall = restarted.call("native.method", {.json = core::Json::object()}, [&answers](Bridge::Result result) { answers.push_back(result.value.json.get<std::string>()); });
+    const std::uint64_t newCall = restarted.call("native.method", {.json = core::Json::object()}, [&answers](Bridge::Result result) { answers.push_back(result.getValue().json.get<std::string>()); });
     EXPECT_NE(newCall, oldCall);
     restarted.resolve(oldCall, true, R"("stale")");
     restarted.pump();
@@ -411,7 +412,7 @@ TEST(BridgeTest, RoutesCallsToHandlersAndNativeCode) {
     Bridge& bridge = fixture.engine().getPlatform();
 
     std::vector<Bridge::Result> results;
-    bridge.addHandler("echo", [](const Bridge::Payload& params, Bridge::Reply reply) { reply({.ok = true, .value = params}); });
+    bridge.addHandler("echo", [](const Bridge::Payload& params, Bridge::Reply reply) { reply(params); });
     bridge.call("echo", {.json = {{"value", 7}}}, [&](Bridge::Result result) { results.push_back(result); });
     EXPECT_TRUE(bridge.hasHandler("echo"));
     EXPECT_FALSE(bridge.hasHandler("shop.catalog"));
@@ -434,11 +435,11 @@ TEST(BridgeTest, RoutesCallsToHandlersAndNativeCode) {
     fixture.frames(1);
 
     ASSERT_EQ(results.size(), 5U);
-    EXPECT_EQ(results[0].value.json.at("value"), 7);
-    EXPECT_EQ(results[1].value.json.at("model"), "test");
-    EXPECT_EQ(results[2].error.message, "cancelled");
-    EXPECT_EQ(results[3].error.message, "no session");
-    EXPECT_FALSE(results[4].ok);
+    EXPECT_EQ(results[0].getValue().json.at("value"), 7);
+    EXPECT_EQ(results[1].getValue().json.at("model"), "test");
+    EXPECT_EQ(results[2].getFailure().message, "cancelled");
+    EXPECT_EQ(results[3].getFailure().message, "no session");
+    EXPECT_FALSE(results[4].isOk());
     EXPECT_EQ(bridge.getPendingCallCount(), 1U) << "A call without a callback waits for its answer too.";
 
     EXPECT_THROW(bridge.call("", {}, {}), std::invalid_argument);
@@ -495,7 +496,7 @@ TEST(BridgeTest, SendsCallsWhoseAnswerNobodyNeeds) {
     // clang-format off
     bridge.addHandler("engine.count", [&counted](const Bridge::Payload& params, Bridge::Reply reply) {
         counted += params.json.at("by").get<int>();
-        reply({.ok = true});
+        reply(Bridge::Payload{});
     });
     // clang-format on
 
@@ -565,13 +566,12 @@ TEST(BridgeTest, CarriesByteBuffersBothWays) {
     bridge.pump();
 
     ASSERT_EQ(results.size(), 3U);
-    ASSERT_TRUE(results[0].ok);
-    EXPECT_EQ(core::JsonBytes::findReference(results[0].value.json.at("thumbnail")), 1U);
-    EXPECT_EQ(results[0].value.buffers, (std::vector<std::vector<std::byte>>{photo, {std::byte{7}}}));
-    EXPECT_EQ(results[1].error.code, "invalidBytes");
-    EXPECT_EQ(results[1].error.message, "The JSON refers to byte buffer 2, but only 1 came with it.");
-    EXPECT_EQ(results[2].error.message, "no camera");
-    EXPECT_TRUE(results[2].value.buffers.empty());
+    ASSERT_TRUE(results[0].isOk());
+    EXPECT_EQ(core::JsonBytes::findReference(results[0].getValue().json.at("thumbnail")), 1U);
+    EXPECT_EQ(results[0].getValue().buffers, (std::vector<std::vector<std::byte>>{photo, {std::byte{7}}}));
+    EXPECT_EQ(results[1].getFailure().code, "invalidBytes");
+    EXPECT_EQ(results[1].getFailure().message, "The JSON refers to byte buffer 2, but only 1 came with it.");
+    EXPECT_EQ(results[2].getFailure().message, "no camera");
 
     // Parameters that refer to a buffer they lack never leave the engine, and neither does an event.
     EXPECT_THROW(bridge.call("camera.filter", {.json = core::JsonBytes::makeReference(0)}, {}), std::invalid_argument);
@@ -612,11 +612,11 @@ TEST(BridgeTest, CarriesDataViewsWithoutCopyingTheirBytes) {
     bridge.resolve(bridge.call("camera.show", {}, record), true, core::Json{{"thumbnail", gone}}.dump());
     bridge.pump();
     ASSERT_EQ(results.size(), 2U);
-    ASSERT_TRUE(results[0].ok);
-    ASSERT_EQ(results[0].value.views.size(), 1U);
-    EXPECT_EQ(std::string_view(reinterpret_cast<const char*>(results[0].value.views[0].data()), 4), "ok!!");
-    EXPECT_EQ(results[1].error.code, "invalidView");
-    EXPECT_NE(results[1].error.message.find("which is no longer alive"), std::string::npos);
+    ASSERT_TRUE(results[0].isOk());
+    ASSERT_EQ(results[0].getValue().views.size(), 1U);
+    EXPECT_EQ(std::string_view(reinterpret_cast<const char*>(results[0].getValue().views[0].data()), 4), "ok!!");
+    EXPECT_EQ(results[1].getFailure().code, "invalidView");
+    EXPECT_NE(results[1].getFailure().message.find("which is no longer alive"), std::string::npos);
 
     // An event keeps its views from the emit on, and parameters that name a view that is gone never leave the engine.
     std::vector<Bridge::Payload> frames;

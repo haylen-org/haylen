@@ -14,6 +14,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/io/PackageWatcher.hpp"
@@ -127,7 +128,7 @@ void DevelopmentConnection::saveSource(std::string path, std::string text, Devel
 // A handler may save again, which starts a save of its own.
 void DevelopmentConnection::failSaves() {
     for (const auto& [id, done] : std::exchange(saves, {})) {
-        done(core::AppError("The development server is out of reach, so the source was not saved. Check that \"haylen app run\" still runs."));
+        done(core::Failure{.message = "The development server is out of reach, so the source was not saved. Check that \"haylen app run\" still runs."});
     }
 }
 
@@ -135,9 +136,10 @@ void DevelopmentConnection::failSaves() {
 DevelopmentConnection::SaveAnswer DevelopmentConnection::readSaveAnswer(const core::JsonReader& reader) {
     SaveAnswer answer{.id = reader.at("id").readInteger()};
     if (const std::optional<core::JsonReader> refused = reader.find("refused")) {
-        answer.failure.emplace(refused->readText());
+        answer.saved = core::Failure{.message = refused->readText()};
     } else if (const std::optional<core::JsonReader> broken = reader.find("failure")) {
-        answer.failure = readShaderError(*broken);
+        const core::AppError error = readShaderError(*broken);
+        answer.saved = core::Failure{.code = "shaderFailed", .message = error.getMessage(), .data = {{"path", error.getFile()}, {"line", error.getLine()}}};
     }
 
     return answer;
@@ -203,7 +205,7 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     if (type == "sourceSaved") {
         const std::optional<SaveAnswer> answer = readMessage([&] { return readSaveAnswer(reader); });
         if (auto save = answer ? saves.extract(answer->id) : decltype(saves)::node_type{}) {
-            save.mapped()(answer->failure);
+            save.mapped()(answer->saved);
         }
 
         return;

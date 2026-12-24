@@ -13,6 +13,7 @@
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -182,21 +183,7 @@ int MaterialGraph3DBinding::saveAsync(lua_State* L) {
     }
 
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
-    // clang-format off
-    graph.save(engine, path, [promise](const std::optional<haylen::core::AppError>& failure) {
-        if (!failure) {
-            promise.resolve(true);
-            return;
-        }
-
-        if (failure->getCode() != haylen::core::AppError::Code::Syntax) {
-            promise.reject(failure->getMessage());
-            return;
-        }
-
-        promise.reject(haylen::core::Failure{.code = "shaderFailed", .message = failure->getMessage(), .data = {{"path", failure->getFile()}, {"line", failure->getLine()}}});
-    }, cancellation->getLifetime());
-    // clang-format on
+    graph.save(engine, path, [promise](haylen::core::Result<void> saved) { promise.settle(std::move(saved)); }, cancellation->getLifetime());
     promise.tie(L, 3, "graph:saveAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;

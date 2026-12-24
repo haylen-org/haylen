@@ -132,7 +132,7 @@ MaterialGraph3D graph;
 graph.addParameter("tint", {.type = MaterialGraph3D::ValueType::Vec3, .color = true});
 graph.addNode("surface", {.id = "out", .inputs = {{"baseColor", MaterialGraph3D::Link{.parameter = "tint"}}, {"roughness", 0.6F}}});
 if (MaterialGraph3D::canSave(engine)) {
-    graph.save(engine, "shaders/tinted.materialgraph", [](const std::optional<haylen::core::AppError>& failure) { report(failure); }, owner);
+    graph.save(engine, "shaders/tinted.materialgraph", [](const haylen::core::Result<void>& saved) { report(saved); }, owner);
 }
 ```
 

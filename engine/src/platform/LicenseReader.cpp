@@ -10,10 +10,10 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::platform {
 
@@ -34,10 +34,9 @@ class LicenseReader::Reading final : public std::enable_shared_from_this<Reading
     // Hands the licenses over once the read is done, when no callback of its files changes them any more.
     void finish() {
         std::unique_lock lock(mutex);
-        std::vector<License> found = failure ? std::vector<License>() : std::move(licenses);
-        std::optional<core::ContractError> reason = failure;
+        core::Result<std::vector<License>> found = failure ? core::Result<std::vector<License>>(*failure) : core::Result<std::vector<License>>(std::move(licenses));
         lock.unlock();
-        callback(std::move(found), std::move(reason));
+        callback(std::move(found));
     }
 
   private:
@@ -48,7 +47,7 @@ class LicenseReader::Reading final : public std::enable_shared_from_this<Reading
             files.read(file, core::ContractCallback::make<NoticesClient::Contents>([self = shared_from_this(), take = std::move(take)](const NoticesClient::Contents& contents) {
                 self->run([&] {
                     if (!contents.message.empty()) {
-                        throw core::ContractError(HAYLEN_RESULT_FAILED, std::string(contents.message));
+                        throw std::runtime_error(std::string(contents.message));
                     }
 
                     take(contents.text);
@@ -94,17 +93,15 @@ class LicenseReader::Reading final : public std::enable_shared_from_this<Reading
     void run(const std::function<void()>& step) {
         try {
             step();
-        } catch (const core::ContractError& error) {
-            fail(error);
         } catch (const std::exception& error) {
-            fail(core::ContractError(HAYLEN_RESULT_FAILED, core::ExceptionText::describe(error)));
+            fail(core::Failure::from(error));
         }
     }
 
-    void fail(core::ContractError error) {
+    void fail(core::Failure error) {
         const std::scoped_lock lock(mutex);
         if (!failure && remaining != 0) {
-            failure.emplace(std::move(error));
+            failure = std::move(error);
         }
     }
 
@@ -114,7 +111,7 @@ class LicenseReader::Reading final : public std::enable_shared_from_this<Reading
     std::vector<License> licenses;
     // The texts still to arrive, or one for the index until it did.
     std::size_t remaining = 1;
-    std::optional<core::ContractError> failure;
+    std::optional<core::Failure> failure;
 };
 
 LicenseReader::LicenseReader(core::JobSystem& owningJobs, NoticesClient platformNotices) : jobs(owningJobs), notices(platformNotices) {}

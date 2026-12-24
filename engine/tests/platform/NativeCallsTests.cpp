@@ -46,11 +46,11 @@ TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) 
     fixture.frames(3);
 
     ASSERT_TRUE(call);
-    EXPECT_EQ(call->error.code, "noHandler");
-    EXPECT_EQ(call->error.message, "No native handler is registered for \"store.purchase\".");
+    EXPECT_EQ(call->getFailure().code, "noHandler");
+    EXPECT_EQ(call->getFailure().message, "No native handler is registered for \"store.purchase\".");
     ASSERT_TRUE(screen);
-    EXPECT_EQ(screen->error.code, "noHandler");
-    EXPECT_EQ(screen->error.message, "No native screen is registered for \"shop.paywall\".");
+    EXPECT_EQ(screen->getFailure().code, "noHandler");
+    EXPECT_EQ(screen->getFailure().message, "No native screen is registered for \"shop.paywall\".");
     EXPECT_TRUE(fixture.engine().getNativeParts().empty());
 }
 
@@ -142,9 +142,9 @@ TEST_F(NativeCallsTest, CarriesTheAnswersOfNativePartsOfAnyLanguage) {
     fixture.frames(1);
 
     ASSERT_TRUE(result);
-    ASSERT_TRUE(result->ok);
-    ASSERT_EQ(result->value.buffers.size(), 1U);
-    EXPECT_EQ(result->value.buffers.front(), std::vector<std::byte>(code.begin(), code.end()));
+    ASSERT_TRUE(result->isOk());
+    ASSERT_EQ(result->getValue().buffers.size(), 1U);
+    EXPECT_EQ(result->getValue().buffers.front(), std::vector<std::byte>(code.begin(), code.end()));
     ASSERT_EQ(events.size(), 1U);
     EXPECT_EQ(events.front().at("lens"), "back");
 

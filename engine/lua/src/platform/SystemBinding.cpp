@@ -14,6 +14,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -117,16 +118,7 @@ int SystemBinding::licenses(lua_State* L) {
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
-    // clang-format off
-    engine.getSystem().readLicenses([promise](std::vector<haylen::platform::License> found, const std::optional<haylen::core::ContractError>& failure) {
-        if (failure) {
-            promise.reject({.code = std::string(haylen::core::ContractError::getResultName(failure->getResult())), .message = failure->what()});
-            return;
-        }
-
-        promise.resolveWith([found = std::move(found)](lua_State* state) { pushLicenses(state, found); });
-    });
-    // clang-format on
+    engine.getSystem().readLicenses([promise](haylen::core::Result<std::vector<haylen::platform::License>> found) { promise.settle(std::move(found), &pushLicenses); });
     promise.tie(L, 1, "system.licensesAsync");
     promise.push(L);
     return 1;

@@ -1083,13 +1083,13 @@ end)
 ```
 
 ```cpp
-engine.getSystem().readLicenses([](std::vector<haylen::platform::License> licenses, std::optional<haylen::core::ContractError> failure) {
-    if (failure) {
-        haylen::core::Log::warning("{}", failure->what());
+engine.getSystem().readLicenses([](const haylen::core::Result<std::vector<haylen::platform::License>>& licenses) {
+    if (!licenses.isOk()) {
+        haylen::core::Log::warning("{}", licenses.getFailure().message);
         return;
     }
 
-    for (const haylen::platform::License& entry : licenses) {
+    for (const haylen::platform::License& entry : licenses.getValue()) {
         haylen::core::Log::info("{} comes under the license {}.", entry.name, entry.license);
     }
 });

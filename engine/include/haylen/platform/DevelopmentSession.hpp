@@ -16,6 +16,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/platform/WindowClient.hpp"
 
@@ -42,8 +43,8 @@ class DevelopmentSession final {
     // Takes a message of the debugger to its client in the process, such as the editor of a page.
     using DebugClient = std::function<void(const core::Json& message)>;
 
-    // Hears on the frame thread how the save of a source ended: without a failure once the app holds what the development server built from it, with a syntax error of the source or of another one for a source that was written and does not compile, and with a runtime error for one that was not written.
-    using SaveHandler = std::function<void(const std::optional<core::AppError>& failure)>;
+    // Hears on the frame thread how the save of a source ended: without a failure once the app holds what the development server built from it, with the code `shaderFailed` and the `path` and the `line` of the mistake in the data for a source that was written while it or another one does not compile, and with the code `failed` for one that was not written.
+    using SaveHandler = std::function<void(core::Result<void> saved)>;
 
     // The part of development that the runtime of the scripts of the app brings, such as the debugger of Lua with the execution budget of its code, which the session keeps for every app that restarts under it. The application of the scripts gives it the extension in `core::Application::prepareDevelopment`, and otherwise the first app that runs scripts in the session does.
     class Extension {

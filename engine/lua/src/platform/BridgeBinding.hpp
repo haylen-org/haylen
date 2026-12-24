@@ -52,9 +52,6 @@ class BridgeBinding final {
     static void pushMethodCall(lua_State* L, const std::string& method, int payloadIndex, int optionsIndex);
     static void pushPayloadCall(lua_State* L, const std::string& method, const haylen::platform::Bridge::Payload& payload, int optionsIndex);
 
-    // Rejects the promise with the failure of a call: the table `{message, code, data}`, whose `data` native code sent. A cancelled call never stops the app.
-    static void reject(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::platform::Bridge::Error& error);
-
     // Connects the listener at the given stack index to the native event, with the owner of the options at the next index or the default owner, and pushes the connection.
     static void pushConnection(lua_State* L, const std::string& event, int listenerIndex);
 

@@ -11,6 +11,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/BridgeProvider.hpp"
@@ -54,7 +55,7 @@ class BridgeService final : public BridgeProvider {
     };
 
     [[nodiscard]] static Timeout readTimeout(double seconds);
-    [[nodiscard]] static std::string describe(const Bridge::Error& error);
+    [[nodiscard]] static std::string describe(const core::Failure& failure);
     static void send(const core::ContractCallback& answer, const Bridge::Result& result);
 
     // Adds an entry for the callback under the owner and starts the call with it, and takes the entry out again when the start throws.

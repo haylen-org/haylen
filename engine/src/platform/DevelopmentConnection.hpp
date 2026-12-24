@@ -15,6 +15,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -67,10 +68,10 @@ class DevelopmentConnection final {
     // The failure of a shader that the server could not compile, as a syntax error of the source file of the package at the line of its first error.
     [[nodiscard]] static core::AppError readShaderError(const core::JsonReader& reader);
 
-    // The number of a save that the server answered, with its failure.
+    // The number of a save that the server answered, with how it ended.
     struct SaveAnswer {
         std::int64_t id = 0;
-        std::optional<core::AppError> failure{};
+        core::Result<void> saved{};
     };
 
     [[nodiscard]] static SaveAnswer readSaveAnswer(const core::JsonReader& reader);

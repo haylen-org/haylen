@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/Log.hpp"
@@ -99,8 +100,8 @@ std::uint64_t Bridge::call(std::string_view method, const Payload& params, Callb
     // clang-format off
     try {
         start(id, method, params, views, [shared = std::weak_ptr<Inbox>(inbox), id](Result result) {
-            if (std::optional<Error> error = result.ok ? attach(result.value) : std::nullopt) {
-                result = {.error = std::move(*error)};
+            if (result.isOk()) {
+                result = attach(std::move(result).getValue());
             }
 
             if (const std::shared_ptr<Inbox> alive = shared.lock()) {
@@ -155,7 +156,7 @@ bool Bridge::cancel(std::uint64_t id) {
         canceller(id, entry.method);
     }
 
-    cancelled.emplace_back(std::move(entry.callback), Result{.error = {.message = std::format("The platform call \"{}\" was cancelled.", entry.method), .code = "cancelled"}});
+    cancelled.emplace_back(std::move(entry.callback), core::Failure{.code = "cancelled", .message = std::format("The platform call \"{}\" was cancelled.", entry.method)});
     return true;
 }
 
@@ -188,14 +189,14 @@ void Bridge::emit(std::string_view event, std::string_view payloadJson, std::vec
         return;
     }
 
-    Payload arrived{.json = std::move(payload), .buffers = std::move(buffers)};
-    if (const std::optional<Error> error = attach(arrived)) {
-        core::Log::error("The platform event \"{}\" was dropped. {}", event, error->message);
+    Result arrived = attach({.json = std::move(payload), .buffers = std::move(buffers)});
+    if (!arrived.isOk()) {
+        core::Log::error("The platform event \"{}\" was dropped. {}", event, arrived.getFailure().message);
         return;
     }
 
     const std::scoped_lock lock(inbox->mutex);
-    inbox->arrivals.emplace_back(NativeEvent{.name = std::string(event), .payload = std::move(arrived), .options = options});
+    inbox->arrivals.emplace_back(NativeEvent{.name = std::string(event), .payload = std::move(arrived).getValue(), .options = options});
 }
 
 Bridge::Mailbox Bridge::getMailbox() const {
@@ -361,7 +362,7 @@ bool Bridge::expireCalls(core::FailureList& failures) {
         }
 
         if (entry.callback) {
-            failures.attempt([&entry] { entry.callback({.error = {.message = std::format("The platform call \"{}\" timed out.", entry.method), .code = "timeout"}}); });
+            failures.attempt([&entry] { entry.callback(core::Failure{.code = "timeout", .message = std::format("The platform call \"{}\" timed out.", entry.method)}); });
         }
     }
 
@@ -369,12 +370,12 @@ bool Bridge::expireCalls(core::FailureList& failures) {
 }
 
 // A failed call carries a plain message or an object with `message`, `code` and `data`, and any other payload still fails with a message.
-Bridge::Error Bridge::readFailure(core::Json payload) {
+core::Failure Bridge::readFailure(core::Json payload) {
     if (payload.is_string()) {
         return {.message = payload.get<std::string>()};
     }
 
-    Error error{.message = "The native platform call failed without a message."};
+    core::Failure error{.message = "The native platform call failed without a message."};
     if (!payload.is_object()) {
         return error;
     }
@@ -383,8 +384,8 @@ Bridge::Error Bridge::readFailure(core::Json payload) {
         error.message = message->get<std::string>();
     }
 
-    if (const auto code = payload.find("code"); code != payload.end()) {
-        error.code = std::move(*code);
+    if (const auto code = payload.find("code"); code != payload.end() && (code->is_string() || code->is_number())) {
+        error.code = code->is_string() ? code->get<std::string>() : code->dump();
     }
 
     if (const auto data = payload.find("data"); data != payload.end()) {
@@ -406,35 +407,30 @@ std::chrono::steady_clock::duration Bridge::makeTimeout(double seconds, std::str
 Bridge::Result Bridge::parseResult(bool ok, std::string_view json, std::vector<std::vector<std::byte>> buffers) {
     core::Json parsed = json.empty() ? core::Json(nullptr) : core::Json::parse(json, nullptr, false);
     if (parsed.is_discarded()) {
-        return {.error = {.message = "The platform returned invalid JSON.", .code = "invalidJson"}};
+        return core::Failure{.code = "invalidJson", .message = "The platform returned invalid JSON."};
     }
 
     if (!ok) {
-        return {.error = readFailure(std::move(parsed))};
+        return readFailure(std::move(parsed));
     }
 
     try {
         core::JsonBytes::validate(parsed, buffers.size());
     } catch (const std::invalid_argument& error) {
-        return {.error = {.message = error.what(), .code = "invalidBytes"}};
+        return core::Failure{.code = "invalidBytes", .message = error.what()};
     }
 
-    Result result{.ok = true, .value = {.json = std::move(parsed), .buffers = std::move(buffers)}};
-    if (std::optional<Error> error = attach(result.value)) {
-        return {.error = std::move(*error)};
-    }
-
-    return result;
+    return attach({.json = std::move(parsed), .buffers = std::move(buffers)});
 }
 
-std::optional<Bridge::Error> Bridge::attach(Payload& payload) {
+Bridge::Result Bridge::attach(Payload payload) {
     try {
         payload.views = varn::dataview::DataViewJson::acquire(payload.json);
     } catch (const std::invalid_argument& error) {
-        return Error{.message = error.what(), .code = "invalidView"};
+        return core::Failure{.code = "invalidView", .message = error.what()};
     }
 
-    return std::nullopt;
+    return payload;
 }
 
 } // namespace haylen::platform

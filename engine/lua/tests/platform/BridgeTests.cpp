@@ -10,6 +10,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "support/LuaFixture.hpp"
@@ -23,7 +24,7 @@ TEST(BridgeTest, CallsNativeMethodsAndAwaitsTheirPromises) {
     test::LuaFixture fixture;
     // clang-format off
     const haylen::core::Connection doubling = fixture.engine().getPlatform().addHandler("math.double", [](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
-        reply({.ok = true, .value = {.json = {{"value", params.json.at("value").get<int>() * 2}}}});
+        reply(haylen::platform::Bridge::Payload{.json = {{"value", params.json.at("value").get<int>() * 2}}});
     });
     fixture.runLua(R"(
         bridge = require('haylen.bridge')
@@ -114,10 +115,10 @@ TEST(BridgeTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
     test::LuaFixture fixture;
     // clang-format off
     const haylen::core::Connection name = fixture.engine().getPlatform().addHandler("app.name", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
-        reply({.ok = true, .value = {.json = "Island"}});
+        reply(haylen::platform::Bridge::Payload{.json = "Island"});
     });
     const haylen::core::Connection build = fixture.engine().getPlatform().addHandler("app.build", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
-        reply({.ok = true, .value = {.json = 7}});
+        reply(haylen::platform::Bridge::Payload{.json = 7});
     });
     fixture.runLua(R"(
         bridge = require('haylen.bridge')
@@ -181,7 +182,7 @@ TEST(BridgeTest, SendsCallsWithoutPromises) {
     // clang-format off
     const haylen::core::Connection tracking = fixture.engine().getPlatform().addHandler("analytics.track", [&tracked](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
         tracked.push_back(params.json.at("name").get<std::string>());
-        reply({.error = {.message = "Nothing reads the answer of a send."}});
+        reply(haylen::core::Failure{.message = "Nothing reads the answer of a send."});
     });
     // clang-format on
     fixture.runLua("bridge = require('haylen.bridge') returned = select('#', bridge.send('analytics.track', {name = 'start'})) bridge.send('store.restore')");
@@ -212,7 +213,7 @@ TEST(BridgeTest, SendsAndReceivesBytesNextToJson) {
     // clang-format off
     const haylen::core::Connection echo = fixture.engine().getPlatform().addHandler("image.echo", [&echoed](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
         echoed = params;
-        reply({.ok = true, .value = params});
+        reply(params);
     });
     fixture.runLua(R"(
         bridge = require('haylen.bridge')
@@ -265,7 +266,7 @@ TEST(BridgeTest, SharesDataViewsWithNativeCodeWithoutCopies) {
     test::LuaFixture fixture;
     // clang-format off
     const haylen::core::Connection echo = fixture.engine().getPlatform().addHandler("view.echo", [](const haylen::platform::Bridge::Payload& params, const haylen::platform::Bridge::Reply& reply) {
-        reply({.ok = true, .value = params});
+        reply(params);
     });
     fixture.runLua(R"(
         bridge = require('haylen.bridge')

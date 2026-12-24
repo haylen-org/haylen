@@ -16,6 +16,7 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -127,7 +128,7 @@ class System final {
     void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
     // Reads the licenses of what the app ships, the ones of its plugins included, for a screen that shows its credits, and calls back at a later pump with the whole list in the order of the notices, or with no license and the reason: `HAYLEN_RESULT_UNSUPPORTED` where the platform hands the app no file of its notices, and `HAYLEN_RESULT_FAILED` when a file is missing or did not download. The end of the owner drops the answer.
-    void readLicenses(std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)> callback, core::Lifetime owner = {});
+    void readLicenses(std::function<void(core::Result<std::vector<License>> licenses)> callback, core::Lifetime owner = {});
 
     // Keeps the callback of a call that a platform may gate until its answer, and returns what the platform calls with the answer from any thread, which reaches the callback at the next pump, such as the answers of the fullscreen of the window. The end of the owner drops the answer.
     [[nodiscard]] std::function<void(SystemAnswer)> awaitAnswer(std::function<void(SystemAnswer)> callback, core::Lifetime owner = {});

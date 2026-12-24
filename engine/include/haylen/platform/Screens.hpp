@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/platform/Bridge.hpp"
@@ -67,7 +68,7 @@ class Screens final {
         std::optional<std::chrono::steady_clock::time_point> deadline{};
     };
 
-    [[nodiscard]] static Bridge::Result backgroundFailure(const std::string& plugin, const std::string& screen);
+    [[nodiscard]] static core::Failure backgroundFailure(const std::string& plugin, const std::string& screen);
 
     // Covers the app with the screen, which the platform receives at the start of the next frame.
     void show(ScreenRequest request);
@@ -87,7 +88,7 @@ class Screens final {
     Bridge& bridge;
     std::function<core::Engine::AppState()> appState;
     std::unordered_map<std::uint64_t, Pending> pending;
-    std::vector<std::pair<Callback, Bridge::Result>> failed;
+    std::vector<std::pair<Callback, core::Failure>> failed;
     std::optional<ScreenRequest> waiting;
     std::optional<ScreenRequest> requested;
 };

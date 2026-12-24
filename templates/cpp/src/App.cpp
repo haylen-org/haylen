@@ -78,7 +78,7 @@ class App final : public haylen::core::Application {
             }, getLifetime());
             bridge.call("app.echo", {.json = {{"message", "Hello from C++."}}}, [target = std::weak_ptr(echo)](Bridge::Result result) {
                 if (const std::shared_ptr<Echo> current = target.lock()) {
-                    current->answer = result.ok ? std::format("The native code answered \"{}\"", result.value.json.value("message", std::string())) : std::format("The native code did not answer: {}", result.error.message);
+                    current->answer = result.isOk() ? std::format("The native code answered \"{}\"", result.getValue().json.value("message", std::string())) : std::format("The native code did not answer: {}", result.getFailure().message);
                     current->show();
                 }
             });

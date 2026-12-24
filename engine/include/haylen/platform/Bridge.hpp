@@ -18,6 +18,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Signal.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -47,18 +48,8 @@ class Bridge final {
         std::vector<varn::dataview::DataView> views{};
     };
 
-    // Why a call failed. The code and the data are whatever native code sent, and `null` when it sent none. The bridge fails calls itself with the codes `timeout` and `cancelled`.
-    struct Error {
-        std::string message;
-        core::Json code{};
-        core::Json data{};
-    };
-
-    struct Result {
-        bool ok = false;
-        Payload value{};
-        Error error{};
-    };
+    // The answer of a call. The failure holds the code, the sentence and the data that native code sent, a code that is a number as its digits, and the code `failed` when it sent none. The bridge fails calls itself with the codes `timeout` and `cancelled`.
+    using Result = core::Result<Payload>;
 
     // How a native event reaches the listeners of its name. A retained event that nothing listens to waits for the first listener. The batched events of a name that arrive in one frame reach the listeners once, as one event whose JSON lists theirs in order, such as the readings of a sensor.
     struct EmitOptions {
@@ -177,10 +168,10 @@ class Bridge final {
 
     static const EmitOptions kDefaultEmitOptions;
 
-    [[nodiscard]] static Error readFailure(core::Json payload);
+    [[nodiscard]] static core::Failure readFailure(core::Json payload);
 
-    // Fills the views of a payload from the tokens of its JSON, or answers why the payload is not valid.
-    [[nodiscard]] static std::optional<Error> attach(Payload& payload);
+    // The payload with its views filled from the tokens of its JSON, or why the payload is not valid.
+    [[nodiscard]] static Result attach(Payload payload);
 
     // Gathers the batched events of each name into one event at the place of the first of them, whose JSON lists theirs in order.
     [[nodiscard]] static std::vector<Arrival> gather(std::vector<Arrival> arrivals);

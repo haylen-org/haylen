@@ -10,6 +10,7 @@
 
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "localization/LocalTime.hpp"
 #include "platform/ContractAnswers.hpp"
@@ -80,7 +81,7 @@ void System::setClipboard(std::string_view text, std::function<void(SystemAnswer
     clipboard.setText(text, ContractAnswers::make(std::move(reply)));
 }
 
-void System::readLicenses(std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)> callback, core::Lifetime owner) {
+void System::readLicenses(std::function<void(core::Result<std::vector<License>> licenses)> callback, core::Lifetime owner) {
     licenses->read(owner.guard(std::move(callback)));
 }
 

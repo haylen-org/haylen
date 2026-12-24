@@ -225,7 +225,7 @@ The engine covers the app before the platform shows the screen, and keeps it cov
 
 - Parameters are a JSON value with its byte buffers. When Lua passes none, they are an empty object. The [reference](../lua-api/bridge.md#values-that-cross-the-bridge) lists how Lua values become JSON.
 - A successful result is any JSON value with its byte buffers. A JSON `null` reaches Lua as `nil`.
-- A failure carries a JSON string, which becomes the error message, or an object with a `message` string and optional `code` and `data` values, which Lua receives as the `message`, `code` and `data` of the failure.
+- A failure carries a JSON string, which becomes the error message, or an object with a `message` string and optional `code` and `data` values, which Lua receives as the `message`, `code` and `data` of the failure. The `code` is a string, a number becomes the string of its digits, and a failure without one has the code `failed`.
 - Any other failure payload, such as `null`, a number or an object without a string `message`, fails with `The native platform call failed without a message.`. It keeps the code and the data of an object.
 - An answer that is not JSON at all fails with the code `invalidJson` and `The platform returned invalid JSON.`.
 - The bridge and the platforms fail calls with codes of their own. The bridge gives `timeout` and `cancelled`, and `noHandler` comes when nothing answers the method. The codes `invalidJson`, `invalidBytes` and `invalidView` come for broken answers. The code `exception` comes when a Java, Kotlin, Swift or JavaScript handler threw an error without a code of its own. The [reference](../lua-api/bridge.md#failures) describes each one.
@@ -540,10 +540,10 @@ class CloudSavePlugin final : public haylen::core::Plugin {
     void start(haylen::core::Engine& engine) override {
         engine.getPlatform().addHandler("save.cloudSync", [](const haylen::platform::Bridge::Payload& params, haylen::platform::Bridge::Reply reply) {
             if (!params.json.contains("slot")) {
-                reply({.error = {.message = "The method save.cloudSync needs a slot.", .code = "missingSlot"}});
+                reply(haylen::core::Failure{.code = "missingSlot", .message = "The method save.cloudSync needs a slot."});
                 return;
             }
-            reply({.ok = true, .value = {.json = {{"synced", params.json.at("slot")}}}});
+            reply(haylen::platform::Bridge::Payload{.json = {{"synced", params.json.at("slot")}}});
         });
     }
 };
@@ -555,11 +555,11 @@ A C++ application adds it to its plugin set with `set.add(std::make_unique<Cloud
 engine.getPlatform().emit("app.link", R"({"url": "island://beach"})");
 engine.getPlatform().emit("motion-sensors.reading", R"({"x": 1, "y": 2})", {}, {.batched = true});
 engine.getPlatform().call("profile.load", {.json = {{"id", "me"}}}, [](haylen::platform::Bridge::Result result) {
-    if (!result.ok) {
-        haylen::core::Log::warning("The method profile.load failed: {}", result.error.message);
+    if (!result.isOk()) {
+        haylen::core::Log::warning("The method profile.load failed: {}", result.getFailure().message);
         return;
     }
-    haylen::core::Log::info("Playing as {}", result.value.json.value("name", std::string("a guest")));
+    haylen::core::Log::info("Playing as {}", result.getValue().json.value("name", std::string("a guest")));
 });
 ```
 
@@ -571,9 +571,9 @@ Bytes travel next to the JSON, which refers to each buffer with `haylen::core::J
 const std::vector<std::uint8_t> png = engine.getPackage().readAsset("photos/beach.png");
 std::vector<std::byte> photo(reinterpret_cast<const std::byte*>(png.data()), reinterpret_cast<const std::byte*>(png.data()) + png.size());
 engine.getPlatform().call("gallery.save", {.json = {{"image", haylen::core::JsonBytes::makeReference(0)}, {"album", "Island"}}, .buffers = {std::move(photo)}}, [](haylen::platform::Bridge::Result result) {
-    if (result.ok) {
-        const std::size_t thumbnail = *haylen::core::JsonBytes::findReference(result.value.json.at("thumbnail"));
-        haylen::core::Log::info("The thumbnail takes {} bytes", result.value.buffers[thumbnail].size());
+    if (result.isOk()) {
+        const std::size_t thumbnail = *haylen::core::JsonBytes::findReference(result.getValue().json.at("thumbnail"));
+        haylen::core::Log::info("The thumbnail takes {} bytes", result.getValue().buffers[thumbnail].size());
     }
 });
 ```

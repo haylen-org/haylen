@@ -7,6 +7,7 @@
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/platform/Screens.hpp"
@@ -98,15 +99,22 @@ BridgeService::Timeout BridgeService::readTimeout(double seconds) {
     }
 }
 
-std::string BridgeService::describe(const Bridge::Error& error) {
-    return core::Json{{"message", error.message}, {"code", error.code}, {"data", error.data}}.dump();
+std::string BridgeService::describe(const core::Failure& failure) {
+    return core::Json{{"message", failure.message}, {"code", failure.code}, {"data", failure.data}}.dump();
 }
 
 void BridgeService::send(const core::ContractCallback& answer, const Bridge::Result& result) {
-    const std::string value = result.ok ? result.value.json.dump() : describe(result.error);
-    const std::vector<HaylenBytes> buffers = ContractBuffers::toC(result.value.buffers);
-    const std::vector<varn_dataview*> views = ContractBuffers::toC(result.value.views);
-    answer.invoke(BridgeClient::Answer::toC({.ok = result.ok, .value = value, .buffers = buffers, .views = views}).header);
+    if (!result.isOk()) {
+        const std::string failure = describe(result.getFailure());
+        answer.invoke(BridgeClient::Answer::toC({.ok = false, .value = failure}).header);
+        return;
+    }
+
+    const Bridge::Payload& payload = result.getValue();
+    const std::string value = payload.json.dump();
+    const std::vector<HaylenBytes> buffers = ContractBuffers::toC(payload.buffers);
+    const std::vector<varn_dataview*> views = ContractBuffers::toC(payload.views);
+    answer.invoke(BridgeClient::Answer::toC({.ok = true, .value = value, .buffers = buffers, .views = views}).header);
 }
 
 // The answer comes in a later pump of the bridge or of the screens, never while the call starts, so the entry knows its number by then.

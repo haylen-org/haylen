@@ -17,7 +17,6 @@
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -58,14 +57,9 @@ void BridgeBinding::pushCall(lua_State* L, int optionsIndex, const std::function
     auto call = std::make_shared<lua::Cancellation::Call>([giveUp = std::move(giveUp), id] { giveUp(*id); });
 
     // clang-format off
-    *id = start([&engine, promise, call](haylen::platform::Bridge::Result result) {
+    *id = start([promise, call](haylen::platform::Bridge::Result result) {
         call->finish();
-        if (!result.ok) {
-            reject(engine, promise, result.error);
-            return;
-        }
-
-        promise.resolveWith([value = std::move(result.value)](lua_State* state) { pushPayload(state, value); });
+        promise.settle(std::move(result), &pushPayload);
     });
     // clang-format on
 
@@ -107,24 +101,6 @@ void BridgeBinding::pushPayloadCall(lua_State* L, const std::string& method, con
         static_cast<void>(engine.getPlatform().cancel(id));
     });
     // clang-format on
-}
-
-void BridgeBinding::reject(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::platform::Bridge::Error& error) {
-    lua_State* main = engine.getService<lua::ScriptPlugin>().getState();
-    lua_createtable(main, 0, 3);
-    lua::Stack::push(main, error.message);
-    lua_setfield(main, -2, "message");
-    lua::JsonConverter::push(main, error.code);
-    lua_setfield(main, -2, "code");
-    lua::JsonConverter::push(main, error.data);
-    lua_setfield(main, -2, "data");
-
-    if (error.code == "cancelled") {
-        promise.rejectHandledFailure(main);
-        return;
-    }
-
-    promise.rejectFailure(main);
 }
 
 // A listener without an owner belongs to the default owner, so a module that listens at its top level stops listening when it reloads.

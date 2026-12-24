@@ -86,9 +86,9 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, false, R"("again")");
     fixture.frames(1);
     ASSERT_TRUE(answer);
-    EXPECT_TRUE(answer->ok);
-    EXPECT_EQ(answer->value.json.dump(), R"({"bought":true,"receipt":{"$bytes":0}})");
-    EXPECT_EQ(answer->value.buffers, (std::vector<std::vector<std::byte>>{{std::byte{7}}}));
+    EXPECT_TRUE(answer->isOk());
+    EXPECT_EQ(answer->getValue().json.dump(), R"({"bought":true,"receipt":{"$bytes":0}})");
+    EXPECT_EQ(answer->getValue().buffers, (std::vector<std::vector<std::byte>>{{std::byte{7}}}));
     EXPECT_FALSE(engine.isAppCovered());
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
     EXPECT_FALSE(engine.getService<haylen::audio::Audio>().getMixer().isOutputMuted());
@@ -102,8 +102,8 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(closed, false, R"({"message": "The user closed the paywall.", "code": "cancelled"})");
     fixture.frames(1);
     ASSERT_TRUE(answer);
-    EXPECT_EQ(answer->error.message, "The user closed the paywall.");
-    EXPECT_EQ(answer->error.code, "cancelled");
+    EXPECT_EQ(answer->getFailure().message, "The user closed the paywall.");
+    EXPECT_EQ(answer->getFailure().code, "cancelled");
 
     // A screen that nobody waits for ends all the same, and so does one that could not open.
     const std::uint64_t unheard = screens.open("shop", "paywall", {}, {}, nullptr);
@@ -144,7 +144,7 @@ TEST_F(ScreensTest, OpensOneScreenAtATime) {
     test::LuaFixture fixture;
     haylen::platform::Screens& screens = fixture.engine().getScreens();
     std::vector<std::string> codes;
-    const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); };
+    const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.isOk() ? "ok" : result.getFailure().code); };
 
     // A second screen fails while the first shows, whichever app opened it, and never reaches the platform.
     const std::uint64_t first = screens.open("shop", "paywall", {}, {}, record);
@@ -174,7 +174,7 @@ TEST_F(ScreensTest, WaitsUntilTheInactiveAppIsActiveAndThenOpens) {
     haylen::platform::Screens& screens = engine.getScreens();
     const std::vector<haylen::platform::ScreenRequest>& requests = fixture.device().getScreenRequests();
     std::vector<std::string> codes;
-    const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); };
+    const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.isOk() ? "ok" : result.getFailure().code); };
 
     // The screen waits while the window has no focus, without covering the app, and a second screen fails with busy meanwhile.
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
@@ -223,7 +223,7 @@ TEST_F(ScreensTest, GivesUpAScreenThatWaitsBeforeItReachesThePlatform) {
     haylen::core::Engine& engine = fixture.engine();
     haylen::platform::Screens& screens = engine.getScreens();
     std::vector<std::string> codes;
-    const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); };
+    const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.isOk() ? "ok" : result.getFailure().code); };
 
     // The timeout counts while the screen waits, and a cancel ends a waiting screen at once.
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
@@ -267,10 +267,10 @@ TEST_F(ScreensTest, FailsInTheBackground) {
     fixture.frames(2);
 
     ASSERT_EQ(answers.size(), 2U);
-    EXPECT_EQ(answers[0].error.code, "notActive");
-    EXPECT_EQ(answers[0].error.message, "The screen \"paywall\" of \"shop\" cannot open while the app is in the background.");
-    EXPECT_EQ(answers[1].error.code, "notActive");
-    EXPECT_EQ(answers[1].error.message, "The screen \"offer\" of \"shop\" cannot open while the app is in the background.");
+    EXPECT_EQ(answers[0].getFailure().code, "notActive");
+    EXPECT_EQ(answers[0].getFailure().message, "The screen \"paywall\" of \"shop\" cannot open while the app is in the background.");
+    EXPECT_EQ(answers[1].getFailure().code, "notActive");
+    EXPECT_EQ(answers[1].getFailure().message, "The screen \"offer\" of \"shop\" cannot open while the app is in the background.");
     EXPECT_TRUE(fixture.device().getScreenRequests().empty());
     EXPECT_FALSE(screens.isShowing());
     EXPECT_EQ(screens.getPendingCount(), 0U);
@@ -281,7 +281,7 @@ TEST_F(ScreensTest, KeepsTheAppCoveredUntilACancelledScreenIsGone) {
     haylen::core::Engine& engine = fixture.engine();
     haylen::platform::Screens& screens = engine.getScreens();
     std::vector<std::string> codes;
-    const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); };
+    const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.isOk() ? "ok" : result.getFailure().code); };
 
     // The call fails at once, while the platform dismisses the screen and the cover lasts until it reports the screen gone.
     const std::uint64_t id = screens.open("shop", "paywall", {}, {}, record);
@@ -315,8 +315,8 @@ TEST_F(ScreensTest, GivesUpAScreenWhoseTimeoutPassed) {
     std::optional<haylen::platform::Bridge::Result> answer;
     const std::uint64_t id = screens.open("shop", "paywall", {}, {.timeout = std::chrono::milliseconds(20)}, [&answer](haylen::platform::Bridge::Result result) { answer = std::move(result); });
     ASSERT_TRUE(fixture.frameUntil([&answer] { return answer.has_value(); }));
-    EXPECT_EQ(answer->error.code, "timeout");
-    EXPECT_EQ(answer->error.message, "The screen \"paywall\" of \"shop\" timed out.");
+    EXPECT_EQ(answer->getFailure().code, "timeout");
+    EXPECT_EQ(answer->getFailure().message, "The screen \"paywall\" of \"shop\" timed out.");
     EXPECT_EQ(fixture.device().getCancelledScreens(), (std::vector<std::uint64_t>{id}));
     EXPECT_TRUE(screens.isShowing());
     haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, false, R"({"message": "Dismissed.", "code": "cancelled"})");
@@ -398,7 +398,7 @@ TEST_F(ScreensTest, TakesTheEndsOfScreensFromOtherThreads) {
     haylen::platform::Screens& screens = fixture.engine().getScreens();
     int answers = 0;
     for (int round = 0; round < 20; ++round) {
-        const std::uint64_t id = screens.open("shop", "paywall", {}, {}, [&answers](const haylen::platform::Bridge::Result& result) { answers += result.ok ? 1 : 0; });
+        const std::uint64_t id = screens.open("shop", "paywall", {}, {}, [&answers](const haylen::platform::Bridge::Result& result) { answers += result.isOk() ? 1 : 0; });
         fixture.frames(1);
         std::atomic<bool> done = false;
         // clang-format off
@@ -427,7 +427,7 @@ TEST_F(ScreensTest, DropsTheEndThatArrivedBeforeTheAppGaveTheScreenUp) {
     engine.getPlatform().on("shop.screenRestored", [&restored](const haylen::platform::Bridge::Payload& payload) { restored.push_back(payload.json.dump()); });
 
     // The platform ends the screen between two frames, and a timer of the app gives the screen up in the next frame, before the pump takes the end.
-    const std::uint64_t id = screens.open("shop", "paywall", {}, {}, [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); });
+    const std::uint64_t id = screens.open("shop", "paywall", {}, {}, [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.isOk() ? "ok" : result.getFailure().code); });
     fixture.frames(1);
     haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(id, true, R"({"bought": true})");
     EXPECT_TRUE(screens.cancel(id));

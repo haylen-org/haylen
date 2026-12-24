@@ -99,7 +99,7 @@ The failure of a call is a table with three fields, which `promise:await()` retu
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `message` | string | What went wrong, for people. It is the message that `await` returns too. |
-| `code` | any JSON value or `nil` | What went wrong, for code: the code that the native handler gave, or one of the codes below. |
+| `code` | string | What went wrong, for code: the code that the native handler gave, a number as its digits, or one of the codes below, and `failed` for a handler that gave none. |
 | `data` | any JSON value or `nil` | Details that the native handler added, such as a retry delay. |
 
 The engine and the platforms fail calls with these codes:

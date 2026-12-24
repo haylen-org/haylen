@@ -2,11 +2,11 @@
 
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/platform/License.hpp"
 #include "haylen/platform/NoticesClient.hpp"
 
@@ -21,7 +21,7 @@ class LicenseReader final {
   public:
     static constexpr std::string_view kIndex = "haylen-licenses.json";
 
-    using Callback = std::function<void(std::vector<License> licenses, std::optional<core::ContractError> failure)>;
+    using Callback = std::function<void(core::Result<std::vector<License>> licenses)>;
 
     LicenseReader(core::JobSystem& owningJobs, NoticesClient platformNotices);
 

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/platform/ScreenOpenerClient.hpp"
 #include "haylen/platform/ScreenOpenersClient.hpp"
@@ -38,7 +39,7 @@ std::uint64_t Screens::open(std::string plugin, std::string screen, Bridge::Payl
     // A screen that cannot open fails at the next pump, like every other answer.
     const std::uint64_t id = relay.takeId();
     if (relay.getShowing() || waiting) {
-        failed.emplace_back(std::move(callback), Bridge::Result{.error = {.message = std::format("The screen \"{}\" of \"{}\" cannot open while another screen shows or waits to show.", screen, plugin), .code = "busy"}});
+        failed.emplace_back(std::move(callback), core::Failure{.code = "busy", .message = std::format("The screen \"{}\" of \"{}\" cannot open while another screen shows or waits to show.", screen, plugin)});
         return id;
     }
 
@@ -66,8 +67,8 @@ std::uint64_t Screens::open(std::string plugin, std::string screen, Bridge::Payl
     return id;
 }
 
-Bridge::Result Screens::backgroundFailure(const std::string& plugin, const std::string& screen) {
-    return {.error = {.message = std::format("The screen \"{}\" of \"{}\" cannot open while the app is in the background.", screen, plugin), .code = "notActive"}};
+core::Failure Screens::backgroundFailure(const std::string& plugin, const std::string& screen) {
+    return {.code = "notActive", .message = std::format("The screen \"{}\" of \"{}\" cannot open while the app is in the background.", screen, plugin)};
 }
 
 void Screens::show(ScreenRequest request) {
@@ -142,7 +143,7 @@ bool Screens::cancel(std::uint64_t id) {
     pending.erase(found);
 
     giveUp(id, entry);
-    failed.emplace_back(std::move(entry.callback), Bridge::Result{.error = {.message = std::format("The screen \"{}\" of \"{}\" was cancelled.", entry.screen, entry.plugin), .code = "cancelled"}});
+    failed.emplace_back(std::move(entry.callback), core::Failure{.code = "cancelled", .message = std::format("The screen \"{}\" of \"{}\" was cancelled.", entry.screen, entry.plugin)});
     return true;
 }
 
@@ -198,15 +199,18 @@ bool Screens::pump() {
 
         // The call of the screen is gone with the app that opened it, so the end waits for the first listener of the next app, with the state that app gave.
         const ScreenRelay::Screen& screen = ending.screen;
-        Bridge::Result& result = ending.result;
         core::Json payload{{"screen", screen.name}, {"state", screen.state}};
-        if (result.ok) {
-            payload["result"] = std::move(result.value.json);
+        std::vector<std::vector<std::byte>> buffers;
+        if (ending.result.isOk()) {
+            Bridge::Payload value = std::move(ending.result).getValue();
+            payload["result"] = std::move(value.json);
+            buffers = std::move(value.buffers);
         } else {
-            payload["error"] = {{"message", result.error.message}, {"code", result.error.code}, {"data", result.error.data}};
+            const core::Failure& failure = ending.result.getFailure();
+            payload["error"] = {{"message", failure.message}, {"code", failure.code}, {"data", failure.data}};
         }
 
-        bridge.emit(screen.plugin + ".screenRestored", payload.dump(), std::move(result.value.buffers), {.retain = true});
+        bridge.emit(screen.plugin + ".screenRestored", payload.dump(), std::move(buffers), {.retain = true});
     }
 
     openWaiting();
@@ -244,7 +248,7 @@ bool Screens::expire() {
         giveUp(id, entry);
 
         if (entry.callback) {
-            entry.callback({.error = {.message = std::format("The screen \"{}\" of \"{}\" timed out.", entry.screen, entry.plugin), .code = "timeout"}});
+            entry.callback(core::Failure{.code = "timeout", .message = std::format("The screen \"{}\" of \"{}\" timed out.", entry.screen, entry.plugin)});
         }
     }
 
