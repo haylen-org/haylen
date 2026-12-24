@@ -60,7 +60,7 @@ local bridge = require('haylen.bridge')
 
 async.spawn(function()
     -- Both calls travel in the same frame, so the answers arrive together.
-    local both = async.all({bridge.callAsync('profile.load', {id = 'me'}).promise, bridge.callAsync('store.products').promise}):await()
+    local both = async.all({bridge.callAsync('profile.load', {id = 'me'}), bridge.callAsync('store.products')}):await()
     print(both[1].name, #both[2])
 end)
 ```
@@ -154,7 +154,7 @@ The pointer is hexadecimal text, because an address of 64 bits does not survive 
 ### Ownership and lifetime
 
 - **Each holder owns one reference.** A Lua value, a C++ `varn::dataview::DataView`, a `varn_dataview*` of C, an Objective-C or Swift `VarnDataView`, a Java or Kotlin `com.varn.VarnDataView` and a JavaScript `VarnDataView` each hold one, from any thread. The memory goes away when the last reference ends, whoever holds it.
-- **A token owns nothing.** The sender keeps its view alive until the call that carries the token returns. Every boundary of the bridge takes its own reference before it returns: `Bridge::call`, `send`, `resolve` and `emit`, and the dispatch to native code. So native code may release its view as soon as its reply or its emit returns, and Lua may drop its value once `platform.call` returns.
+- **A token owns nothing.** The sender keeps its view alive until the call that carries the token returns. Every boundary of the bridge takes its own reference before it returns: `Bridge::call`, `send`, `resolve` and `emit`, and the dispatch to native code. So native code may release its view as soon as its reply or its emit returns, and Lua may drop its value once `bridge.callAsync` returns.
 - **A payload keeps its views.** The `views` of a `Bridge::Payload` hold the views that its tokens name, so an answer that waits for the next frame, a retained event and a batch keep their memory alive for as long as they wait.
 - **Received views belong to their call.** A handler receives the views of its parameters with a reference that its call owns. That reference ends when the handler answers, even after the app gave the call up, and when the opener of a screen returns. A handler that keeps a view longer takes a reference of its own, with `retain` in Java and JavaScript, by keeping the object in Swift and Objective-C, and with `retain` of `haylen.platform.DataViews` in an engine part.
 - **The bytes are not synchronized.** Both sides see the same memory, so a writer finishes before it hands a view over. A producer that writes a view again, such as a ring of camera frames, waits until every consumer released it.
@@ -335,7 +335,7 @@ class ProfilePlugin : HaylenPlugin() {
 
 ## Apple platforms
 
-The file `engine/include/haylen/platform/apple/HaylenHandler.h` declares the blocks of a handler for macOS, iOS and tvOS, and `engine/include/haylen/platform/apple/HaylenPluginContext.h` the context through which the Apple part of a plugin adds its handlers and sends its events. The runtime keeps the handlers in `apple::Bridge`, the table of handlers of `engine/src/runtime/apple/Bridge.mm`. These are the blocks and the members of the context that the bridge uses, without their annotations for Swift:
+The file `engine/include/haylen/platform/apple/HaylenHandler.h` declares the blocks of a handler for every Apple platform, and `engine/include/haylen/platform/apple/HaylenPluginContext.h` the context through which the Apple part of a plugin adds its handlers and sends its events. The runtime keeps the handlers in `apple::Bridge`, the table of handlers of `engine/src/runtime/apple/Bridge.mm`. These are the blocks and the members of the context that the bridge uses, without their annotations for Swift:
 
 ```objc
 typedef void (^HaylenReply)(BOOL ok, id _Nullable result);
@@ -449,7 +449,7 @@ The handler returns the result or a promise of it. `ArrayBuffer` and `Uint8Array
 
 The web build has one thread, so handlers run on the main thread of the browser between frames. An asynchronous handler, such as one that waits for `fetch` or for a sign-in popup, never blocks the app while it waits.
 
-The page starts every web module before the app starts, so a plugin adds its handlers in `start(context)`. The native code of an app on the web is the web module of its local plugin `app`, `plugins/app/web/app.js`, which adds the handler of `app.echo`. One such module is the sign-in of Haylen Island, which answers `sign-in.signIn`. It loads the script of the identity service only when the player first signs in and reads the client id from the parameters of the plugin. It resolves with `idToken`, `email`, `name` and `picture`, decoded from the credential that comes back. The development server sends no embedder policy, so the script loads. A site that serves the page with `Cross-Origin-Embedder-Policy: require-corp` blocks it, as the [distribution guide](../tools/distribution.md) explains.
+The page starts every web module before the app starts, so a plugin adds its handlers in `start(context)`. The native code of an app on the web is the web module of its local plugin `app`, `plugins/app/web/app.js`, which adds the handler of `app.echo`. A module that needs the script of a service, such as a sign-in, loads it when the player first uses it, so the page starts without it, and reads what the service asks for, such as a client id, from the parameters of the plugin. A page that a plugin or the app isolates with `Cross-Origin-Embedder-Policy: require-corp` blocks a script of another origin that does not allow it.
 
 This web module of the plugin `store` answers `store.buy` and sends `store.purchaseUpdated` retained:
 
@@ -476,7 +476,7 @@ export default class StorePlugin {
 
 ## Desktop
 
-macOS runs the Apple parts of plugins, as above. Windows and Linux run no native part of a plugin in the language of the platform. So their services fail every call that reaches them with the code `noHandler`, at once on the frame thread, and the failure still reaches the app at the start of the next frame. Apps add methods on these platforms with the handlers of [engine parts](#engine-part-handlers), which a Lua app links in without compiling the engine, or with C++ or Lua handlers.
+macOS runs the Apple parts of plugins, as above. Windows and Linux run no native part of a plugin in the language of the platform. So the engine fails every call that no handler of its own or of an engine part answers with the code `noHandler`, at once on the frame thread, and the failure still reaches the app at the start of the next frame. Apps add methods on these platforms with the handlers of [engine parts](#engine-part-handlers), which a Lua app links in without compiling the engine, or with [C++ handlers](#c-handlers-and-calls).
 
 ## Engine part handlers
 
@@ -496,12 +496,12 @@ The class `haylen::platform::Bridge` in `engine/include/haylen/platform/Bridge.h
 
 | Member | Meaning |
 | --- | --- |
-| `registerHandler(std::string method, Bridge::Handler handler)` | Answers a method inside the engine. The handler receives the `const Bridge::Payload& params`, JSON with its `std::vector<std::byte>` buffers and the tokens of its data views, and a `Bridge::Reply`. The reply takes a `Bridge::Result{ok, value, error}`, whose `value` is a `Bridge::Payload` and whose `Bridge::Error` has a `message`, a `code` and `data`. An empty method name throws `A platform handler needs a method name and a function.`. |
+| `registerHandler(std::string method, Bridge::Handler handler, core::Lifetime owner = {})` | Answers a method inside the engine until the `core::Connection` that it returns or the owner ends, or a later handler of the method replaces it. The handler receives the `const Bridge::Payload& params`, JSON with its `std::vector<std::byte>` buffers and the tokens of its data views, and a `Bridge::Reply`. The reply takes a `Bridge::Result{ok, value, error}`, whose `value` is a `Bridge::Payload` and whose `Bridge::Error` has a `message`, a `code` and `data`. An empty method name throws `A platform handler needs a method name and a function.`. |
 | `hasHandler(std::string_view method)` | Whether an engine handler answers the method. |
 | `call(std::string_view method, const Bridge::Payload& params, Bridge::Callback callback, timeout)` | Calls a method and returns the id of the call. The callback receives the `Bridge::Result` on the frame thread. An optional `std::chrono::steady_clock::duration` fails the call with the code `timeout` once it passes. |
 | `cancel(std::uint64_t id)` | Fails a pending call with the code `cancelled` at the next pump, tells native code, and returns whether the call was pending. |
 | `getMailbox()` | A `Bridge::Mailbox`, whose `post` queues work for the frame thread from any thread until the bridge is gone. Native callbacks deliver their calls through it. |
-| `on(const std::string& event, std::function<void(const Bridge::Payload&)> listener)` | Listens to native events and returns a `Connection`. |
+| `on(const std::string& event, std::function<void(const Bridge::Payload&)> listener, core::Lifetime owner = {})` | Listens to native events and returns a `core::Connection`. The listener ends with the connection or with the owner. |
 | `send(std::string_view method, const Bridge::Payload& params)` | Calls a method whose answer nobody needs, without a pending call. |
 | `resolve(std::uint64_t id, bool ok, std::string_view resultJson, buffers = {})` | Answers a call with the byte buffers of its JSON. It is safe from any thread. |
 | `emit(std::string_view event, std::string_view payloadJson, buffers = {}, const Bridge::EmitOptions& options = {})` | Sends an event with the byte buffers of its JSON, from any thread. With `options.retain` it waits for the first listener of its name, and with `options.batched` it arrives in the list of its frame. |
@@ -530,7 +530,7 @@ class CloudSavePlugin final : public haylen::core::Plugin {
 };
 ```
 
-A C++ application adds it to its plugin set with `set.add(std::make_unique<CloudSavePlugin>())` in `Application::configurePlugins`, as the [plugins guide](../core/plugins.md#the-plugin-set) describes, and Lua then calls `bridge.callAsync('save.cloudSync', {slot = 2})`. A handler may keep the reply and answer later from another thread. It must answer before the engine stops, because the reply belongs to the bridge of that engine. C++ code sends events and calls methods the same way Lua does:
+A C++ application adds it to its plugin set with `set.add(std::make_unique<CloudSavePlugin>())` in `Application::configurePlugins`, as the [plugins guide](../core/plugins.md#the-plugin-set) describes, and Lua then calls `bridge.callAsync('save.cloudSync', {slot = 2})`. A handler may keep the reply and answer later from another thread. An answer that comes after the engine stopped is dropped. C++ code sends events and calls methods the same way Lua does:
 
 ```cpp
 engine.getPlatform().emit("app.link", R"({"url": "island://beach"})");

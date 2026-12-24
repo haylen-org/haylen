@@ -114,9 +114,13 @@ A car plugin adds the display of the car to `haylen.platform.Displays`, so the a
 
 Widgets, notification service extensions, share extensions, keyboards and the other app extensions of Apple platforms run in a process of their own with a small memory budget, which `apple.appExtension` contributions declare with their sources. An extension never runs the engine: it is written with the frameworks of the system, such as WidgetKit and SwiftUI, and shares data with the app through an App Group, which `apple.entitlements` declares for the app and the extension. The widgets of Android draw with the remote views of the system, which a plugin declares in its module, and never draw with the engine either.
 
+### Watch apps and App Clips
+
+A plugin brings the watch app of an app through a [`companionApp`](../reference/plugin-json.md#types-of-the-core) contribution, a watchOS app in SwiftUI that the iPhone app embeds or a Wear OS module of Android. The watch app is written with the frameworks of its system and exchanges messages with the app of the phone through the native parts of the plugin. An [`appVariant`](../reference/plugin-json.md#app-variants) contribution brings the App Clip of an iPhone app, which runs the engine with part of the content of the app.
+
 ### Content delivery
 
-A plugin of a store delivers packs of the content that the store installs apart from the app, Background Assets on Apple platforms through `apple.assetPacks` and Play Asset Delivery on Android through `android.assetPacks`, and hands them to the content manager as a pack source, so the code that loads an asset never knows where it came from, as [Delivery](../content/content.md#delivery) explains. Google Play stopped serving instant apps in December 2025, so no plugin delivers a part of an app to Android before the app is installed.
+A plugin of a store delivers packs of the content that the store installs apart from the app, Background Assets on Apple platforms through `apple.assetPacks` and Play Asset Delivery on Android through `android.assetPacks`, and hands them to the content manager as a pack source, so the code that loads an asset never knows where it came from, as [Delivery](../content/content.md#delivery) explains. Google Play serves no instant apps, so no plugin delivers a part of an app to Android before the app is installed.
 
 ## Kinds that extend the engine
 
@@ -124,11 +128,13 @@ The engine part of a plugin reaches every subsystem through the services and reg
 
 | Kind | What it adds | Services |
 | --- | --- | --- |
-| Renderer passes and effects | Passes, materials with the parameters they share, post effects and tone mappings of 3D, canvases and draw lists of 2D and sources of the frame. | `haylen.graphics3d.Passes3D`, `Materials3D`, `Parameters3D`, `PostEffects3D`, `ToneMappings3D`, `haylen.graphics2d.Canvases2D`, `haylen.graphics.FrameSources` |
-| Physics backends | A physics engine of its own in place of the built-in one, with its shapes. | `haylen.physics2d.Backends2D`, `Shapes2D` |
+| Renderer passes and effects | Passes, materials with the parameters they share, post effects and tone mappings of 3D, canvases and draw lists of 2D and sources of the frame. | `haylen.graphics3d.Passes3D`, `Materials3D`, `Parameters3D`, `PostEffects3D`, `ToneMappings3D`, `haylen.graphics2d.Canvases2D`, `DrawLists2D`, `haylen.graphics.FrameSources` |
+| Physics and navigation backends | A physics engine or a navigation mesh of its own in place of the built-in one, in 2D and in 3D. | `haylen.physics2d.Backends2D`, `Shapes2D`, `haylen.physics3d.Backends3D`, `haylen.navigation2d.Backends2D`, `haylen.navigation3d.Backends3D` |
+| Text and images | Font formats, shapers of text, language segmenters, families of fonts, and decoders of image and video files. | `haylen.text.FontFormats`, `Shapers`, `LanguageSegmenters`, `FontFamilies`, `haylen.graphics.ImageDecoders`, `VideoDecoders` |
 | Audio | Decoders of sound formats, effects and spatializers on the mixer. | `haylen.audio.Decoders`, `haylen.audio.Mixer` |
 | Asset types and files | Types of assets with their decoders, mounts over the package, such as a mod, and file systems by scheme. A plugin that loads models of another format than glTF names their files in an [`assetFormat`](../reference/plugin-json.md#types-of-the-core) contribution, so the tooling keeps them as they are. | `haylen.assets.Types`, `haylen.io.Mounts`, `haylen.io.FileSystems` |
 | Input | Devices, filters, gesture recognizers, glyph sets and virtual gamepads. | `haylen.input.Devices`, `Filters`, `Recognizers`, `GlyphSets`, `VirtualGamepads` |
+| XR | Runtimes of headsets and extensions of their sessions. | `haylen.xr.Runtimes`, `Extensions` |
 | Network | Transports, matchmakers and authenticators of the multiplayer layer, and interceptors of the HTTP requests of the engine, such as a sign-in, a cache or a log. | `haylen.net.Transports`, `Matchmakers`, `Authenticators`, `HttpInterceptors` |
 | Tools of development | Windows of the debug overlay, console commands, monitors, roots of the inspector, debug drawings and handlers of hot reload. | `haylen.debug.Windows`, `ConsoleCommands`, `Monitors`, `InspectorRoots`, `Drawings`, `haylen.platform.ReloadHandlers` |
 | Lua | Modules of the plugin, replacements of modules of the engine, searchers of modules and autoloads. | `haylen.lua.Modules`, `Searchers`, `Autoloads` |

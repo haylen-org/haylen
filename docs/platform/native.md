@@ -190,7 +190,7 @@ The backend of each target places every library where the app loads it:
 | `linux` | The folder `lib/` next to the executable. The `RUNPATH` of `$ORIGIN:$ORIGIN/lib` lets the libraries find each other. |
 | `player` | The folder `build/native` of the product, in the build folder of the app, which the run hands the player with `--native`. |
 
-A CMake library builds for every architecture of the product. On Apple targets the backend joins the architectures with `lipo`, and on Android each ABI builds on its own. The embed phase of an Apple app runs without the script sandbox of Xcode, because the sandbox would need every file of a bundle and the temporary files of `codesign` listed one by one. Other files that a Windows or Linux app ships next to its executable come from the `files` key of the section of its platform in `haylen.json`.
+A CMake library builds for every architecture of the product. On Apple targets the backend joins the architectures with `lipo`, and on Android each ABI builds on its own. The embed phase of an Apple app runs without the script sandbox of Xcode, because the sandbox would need every file of a bundle and the temporary files of `codesign` listed one by one. Other files that a Windows or Linux app ships next to its executable come from a plugin of the app, through the [product contributions](../reference/plugin-json.md#product-contributions) of its `plugin.json`.
 
 ### Static libraries on iOS, Mac Catalyst, tvOS and visionOS
 
@@ -262,7 +262,7 @@ class GamePlatformModule final : public haylen::lua::Module {
 
 SDKs with a C API work through FFI without glue code. The SDKs themselves never enter the Haylen repository: each app ships the files that the license of the SDK allows, through its `native` section. The steps are the same for every SDK:
 
-1. Declare the functions, structs, enums and constants that the app uses with `ffi.cdef`. Copy them from the headers of the SDK version that the app ships. The constants of enums are fields of `ffi.C`, and handles become `void*` or pointers to opaque structs.
+1. Declare the functions, structs, enums and constants that the app uses with `ffi.cdef`. Copy them from the headers of the SDK version that the app ships. The constants of enums are fields of `ffi.C`, and handles become `void*`.
 2. List the files of each platform in the `native` section, and load them with `native.load` and the file name of each platform.
 3. Pump the SDK once per frame from the frame thread, in the `update` of an autoload or of the scene that owns the connection.
 4. Receive its callbacks on the frame thread. Use engine callbacks with `thread = 'frame'` for SDKs that call back while they are pumped, engine callbacks with the default thread for SDKs that call back from their own threads, or polling for SDKs that queue their events.
@@ -309,7 +309,7 @@ local function pump()
 end
 ```
 
-Read the parameter struct of a callback with `ffi.cast('const some_callback*', message.data)` before the message is freed. Declare the struct first, with the packing that its header uses. Some SDKs read files next to the executable during development, such as a text file with the id of the app. The generated projects of Windows and Linux install the executable, the package and the native libraries alone, so they have no place for such a file yet.
+Read the parameter struct of a callback with `ffi.cast('const some_callback*', message.data)` before the message is freed. Declare the struct first, with the packing that its header uses. Some SDKs read files next to the executable during development, such as a text file with the id of the app. A plugin of the app puts such a file next to the executable of a Windows or Linux app with a [`productFile`](../reference/plugin-json.md#product-contributions) contribution.
 
 ### An online services SDK with peer-to-peer connections
 

@@ -266,7 +266,11 @@ end)
 
 ## C++
 
-C++ code reads the displays through `platform::Displays` of `haylen/platform/Displays.hpp`, which `core::Engine::getDisplays()` returns, and a plugin adds its displays through its static `add`, `update`, `remove`, `setForeground` and `postInput`, or through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), and opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into. Its `getAll()` returns the `platform::Display` values of `haylen/platform/Display.hpp`, `find(id)` returns the display with an id or null, and `getWindowDisplay()` returns the display of the window. Its `requestEveryScreen(callback)` asks to list every display, as `display.requestEveryScreenAsync()` does. The platform reports its displays through the service `haylen.platform.SystemDisplays` of the plugin contract.
+C++ code reads the displays through `platform::Displays` of `haylen/platform/Displays.hpp`, which `core::Engine::getDisplays()` returns. Its `getAll()` returns the `platform::Display` values of `haylen/platform/Display.hpp`, `find(id)` returns the display with an id or null, and `getWindowDisplay()` returns the display of the window. Its `requestEveryScreen(callback)` asks to list every display, as `display.requestEveryScreenAsync()` does.
+
+C++ code opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into.
+
+A plugin adds its displays through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), with its functions `add`, `update`, `setPresence`, `postInput` and `remove`. The platform reports its own displays through the service `haylen.platform.SystemDisplays`.
 
 ```cpp
 #include "haylen/core/Application.hpp"

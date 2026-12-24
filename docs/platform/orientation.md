@@ -13,7 +13,7 @@ The key `orientation` of `haylen.json` is `"landscape"`, `"portrait"` or `"any"`
 }
 ```
 
-A phone keeps the window in the orientation of the app. The `Info.plist` of an iPhone app lists the orientations of `orientation`, and the manifest of an Android app asks for them, so the system turns the screen for the app and opens it in its orientation.
+A phone keeps the window in the orientation of the app. The `Info.plist` of an iPhone app lists the orientations of `orientation`, and the manifest of an Android app asks for them, so the system turns the screen for the app and opens it in its orientation. The inner screen of the foldable iPhone shows an app that lists fewer orientations than all of them in a box.
 
 ## Tablets turn and resize every window
 
@@ -54,7 +54,7 @@ end)
 | Android phone | The activity takes the orientation, and the promise resolves. An activity that the system creates again while the app runs takes it too. |
 | Android large screen | Android ignores it for an app that is no game, so the promise rejects. The lock holds once a foldable device closes and shows the app on its small screen. |
 | Android TV | The screen stays in landscape, so the promise rejects. |
-| Web | The Screen Orientation API locks a fullscreen page on a phone or a tablet, and the promise rejects where the browser refuses it. |
+| Web | The Screen Orientation API locks a fullscreen page on a phone or a tablet, and the promise rejects where the browser refuses it. A phone or a tablet that holds the page the other way shows the turn screen of the page until the person turns it, while the app runs under it. |
 | Desktops, Mac Catalyst, Apple TV and Apple Vision Pro | The window does not turn, so the promise rejects. |
 
 The lock `'any'` lets the window turn freely again, and resolves at once on iPhones, iPads and Android. A rejection logs its reason once and never stops the app.
