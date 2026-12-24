@@ -82,6 +82,7 @@
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "3d/graphics/SurfaceNeeds3D.hpp"
+#include "3d/graphics/SurfaceSlots3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "core/NameSuccession.hpp"
@@ -1992,25 +1993,8 @@ struct Renderer3D::State {
     static_assert(kLightsBlockSize <= kLeastUniformBlock);
     static_assert(sizeof(LightRecord) == kLightRecordSize);
 
-    // The slots of the uniform blocks of the surface program and of the output program. The material blocks of a surface shader take the other slots, and the standard surface takes `kMaterialBlock`.
-    static constexpr int kViewBlock = 0;
-    static constexpr int kDrawBlock = 2;
-    static constexpr int kMaterialBlock = 6;
-    static constexpr int kExtensionsBlock = 7;
-    static constexpr int kLightsBlock = 3;
-    static constexpr int kShadowsBlock = 4;
-    static constexpr int kTransmissionBlock = 5;
-
     // The uniforms of the time of the world in the view block and the draw block, which a surface shader or a raw shader reads only when its hooks move with the time.
     static constexpr std::array<std::string_view, 3> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time"};
-    static constexpr std::size_t kCopySamplerSlot = 11;
-
-    // The texture array of the maps of a material and its sampler, which repeats, since the standard surface wraps each map by its own wrap.
-    static constexpr std::size_t kMapTextureSlot = 9;
-    static constexpr std::size_t kMapSamplerSlot = 7;
-
-    // The slot of the map texture in the vertex stage of a displaced surface, which reads it through the sampler of single texels of the deformations.
-    static constexpr std::size_t kDisplacementSlot = 10;
     static constexpr std::size_t kNoMask = std::numeric_limits<std::size_t>::max();
 
     // The entries of the frame in the upper half of their range name the transitions of the frame, in their order, and the ones below it name views.
@@ -2025,14 +2009,6 @@ struct Renderer3D::State {
     // The angle in radians that the strongest blur of a background spreads the disks of the sun and the moon over, and the darkest share of their light that the air lets through.
     static constexpr float kBlurredDisk = 0.35F;
     static constexpr float kDarkestShare = 1e-20F;
-    static constexpr std::size_t kCopySlot = 13;
-
-    // The texture array of the decals, which a lit surface that transmits no light reads from the slot of the copy.
-    static constexpr std::size_t kDecalLayersSlot = 13;
-    static constexpr std::size_t kShadowSlot = 5;
-    static constexpr std::size_t kLightDataSlot = 6;
-    static constexpr std::size_t kLightSamplerSlot = 6;
-    static constexpr std::size_t kLightLayersSlot = 7;
 
     // The table of the linearly transformed cosines of rectangle lights: cells across the roughness and down the angle of the view, each of eight half floats that split into a vector of each of its two layers, which take the first rows of the data image of the lights on the portable tier.
     static constexpr int kLtcSide = 64;
@@ -2040,12 +2016,7 @@ struct Renderer3D::State {
 
     // The pages that the light of the reflection probes and of the grids of light probes takes at most.
     static constexpr int kMaxProbePages = 8;
-
-    // The storage slots of the records of the lights and of the words of their clusters on the modern tier, the records that a decal, a reflection probe and a grid of light probes take after those of the lights, before the records of the details of the lights that have any, and the records of a row of the data image of the lights on the portable tier, four texels each, whose rows the lighting of the shader library reads the words of the clusters under.
-    static constexpr std::size_t kLightRecordsStorage = 0;
-    static constexpr std::size_t kClusterWordsStorage = 1;
-    static constexpr std::size_t kLtcStorage = 3;
-    static constexpr std::size_t kFogStorage = 5;
+    // The records of a row of the data image of the lights on the portable tier, four texels each, and the records that a decal, a reflection probe and a grid of light probes take after those of the lights, before the records of the details of the lights that have any. The lighting of the shader library reads the words of the clusters under those rows.
     static constexpr std::size_t kLightRecordsPerRow = LightClusters3D::kWidth / 4;
     static constexpr std::size_t kLightRowFloats = static_cast<std::size_t>(LightClusters3D::kWidth) * 4;
     static constexpr std::size_t kDecalRecords = 2;
@@ -2077,21 +2048,6 @@ struct Renderer3D::State {
     static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * (RenderSettings3D::kMaxLights + kMaxBoxes) + 1) / 2;
     static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
     static_assert(kLtcRows + kProfileRows + kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
-
-    static constexpr std::size_t kOcclusionSlot = 8;
-    static constexpr std::size_t kReflectionsSlot = 11;
-    static constexpr std::size_t kIndirectSlot = 12;
-
-    // The slot of the atlas again, whose depths the percentage-closer soft shadows read one by one, past the depth of the view that soft surfaces read. The sampler of single texels serves the light of the screen, those depths and the transmittance map, and the sampler that blends texels serves the moments.
-    static constexpr std::size_t kShadowDepthsSlot = 15;
-
-    // The slot of the reflection cube of the environment of the view, which the lit surfaces read through the sampler that blends texels and levels.
-    static constexpr std::size_t kEnvironmentSlot = 16;
-
-    // The slot of the moments of a tile of a variance filter, whose first moment the caustics of its transparent casters read as the depth behind them, which no caster reads beside the environment.
-    static constexpr std::size_t kCausticsMomentsSlot = 16;
-    static constexpr std::size_t kNearestSamplerSlot = 8;
-    static constexpr std::size_t kLinearSamplerSlot = 9;
 
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
@@ -2153,8 +2109,6 @@ struct Renderer3D::State {
 
     // The bits that pick the program of the color of a surface.
     static constexpr std::uint64_t kMeshVariantBits = kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit | kDisplacedBit | kSimpleBit | kDisplayBit;
-    static constexpr std::size_t kMatcapSlot = 1;
-    static constexpr std::size_t kNormalTextureSlot = 2;
 
     // A caster of a variance filter writes the moments of its depth through programs of their own, at the bit of the keys of the render states, which name no variant.
     static constexpr std::uint64_t kDepthMomentsBit = 1ULL << 63U;
@@ -2322,7 +2276,6 @@ struct Renderer3D::State {
 
     // On the modern tier the records of the instances lie in a storage buffer, and the vertex stream of the instances holds the index of the record of each, in 32 bits.
     static constexpr std::string_view kInstanceIndexInput = "haylen_instance_index";
-    static constexpr std::size_t kInstanceRecordsStorage = 2;
     static constexpr std::size_t kInstanceIndexSize = sizeof(std::uint32_t);
 
     // The feature of the extensions of a lit material, and the feature of the casters whose positions a compute program bent.
@@ -2339,9 +2292,6 @@ struct Renderer3D::State {
     static constexpr std::string_view kCoverageFeature = "coverage";
     static constexpr std::string_view kMaskFeature = "mask";
     static constexpr std::string_view kLightingFeature = "lighting";
-    static constexpr std::size_t kViewDepthSlot = 14;
-    static constexpr std::size_t kViewDepthSamplerSlot = 11;
-    static constexpr std::size_t kViewNormalsSlot = 9;
 
     // The vertex buffers and attributes of a pipeline of a mesh: those of the mesh, and the stream of the records of the instances after them.
     struct VertexInputs {
@@ -3917,7 +3867,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     if (draw.part == Part::CapFace || draw.part == Part::CapWipe) {
         const bool modern = deviceSupport.getTier() == Tier3D::Modern;
         if (modern) {
-            bindings.storageBuffers[kInstanceRecordsStorage] = stream.caps.buffer.getGpuBuffer();
+            bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = stream.caps.buffer.getGpuBuffer();
         }
 
         bindings.vertexBuffers[records] = (modern ? instanceIndices : stream.caps.buffer).getGpuBuffer();
@@ -3933,7 +3883,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     // A draw whose copies the GPU culls reads the places that its task keeps, whose count the arguments of the task hold.
     if (joins && draw.culling > 0) {
         const std::uint32_t task = draw.culling - 1;
-        bindings.storageBuffers[kInstanceRecordsStorage] = stream.culling.getTasks()[task].records;
+        bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = stream.culling.getTasks()[task].records;
         bindings.vertexBuffers[records] = stream.culling.getKept().getGpuBuffer();
         bindings.vertexOffsets[records] = static_cast<int>(stream.culling.getTarget(task) * kInstanceIndexSize);
         return static_cast<int>(getCullingCopies(draw, instances));
@@ -3941,7 +3891,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
 
     // The joined draws of a pool find their instances from the first instance of their arguments, which count from the start of the stream.
     if (joins && draw.joined > 0) {
-        bindings.storageBuffers[kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
         bindings.vertexBuffers[records] = stream.buffer.getGpuBuffer();
         return 0;
     }
@@ -4023,7 +3973,7 @@ void Renderer3D::State::countDraw(std::size_t triangles) noexcept {
 // On the modern tier a draw reads the records of its world, or of its batch, from their storage buffer, by the indices of the stream of its runs, or by the indices from 0 up at the place of a single instance or at the start of a batch.
 int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const {
     if (draw.copies > 1) {
-        bindings.storageBuffers[kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
         bindings.vertexBuffers[slot] = stream.buffer.getGpuBuffer();
         bindings.vertexOffsets[slot] = static_cast<int>(draw.first * kInstanceIndexSize);
         return static_cast<int>(draw.copies);
@@ -4031,12 +3981,12 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
 
     bindings.vertexBuffers[slot] = instanceIndices.getGpuBuffer();
     if (!instances.batches[draw.place].batched) {
-        bindings.storageBuffers[kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
         bindings.vertexOffsets[slot] = static_cast<int>(draw.place * kInstanceIndexSize);
         return 1;
     }
 
-    bindings.storageBuffers[kInstanceRecordsStorage] = buffer.batches[draw.place].buffer.getGpuBuffer();
+    bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = buffer.batches[draw.place].buffer.getGpuBuffer();
     if (draw.range.listed) {
         bindings.vertexBuffers[slot] = stream.buffer.getGpuBuffer();
     }
@@ -4098,7 +4048,7 @@ void Renderer3D::State::bindShells(gpu::Device::Bindings& bindings, std::size_t 
     }
 
     const bool batched = instances.batches[draw.place].batched;
-    bindings.storageBuffers[kInstanceRecordsStorage] = (batched ? buffer.batches[draw.place].buffer : buffer.buffer).getGpuBuffer();
+    bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = (batched ? buffer.batches[draw.place].buffer : buffer.buffer).getGpuBuffer();
     bindings.vertexOffsets[slot] = static_cast<int>(draw.firstShell * kInstanceIndexSize);
 }
 
@@ -4297,7 +4247,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
     const auto declared = programBlocks.find(pipeline.id);
     const ProgramBlocks blocks = declared != programBlocks.end() ? declared->second : ProgramBlocks{};
     const auto declares = [blocks](int slot) { return (blocks.slots & (1U << static_cast<unsigned>(slot))) != 0; };
-    if (declares(kDrawBlock)) {
+    if (declares(SurfaceSlots3D::kDrawBlock)) {
         const std::array<float, 4> clipW{viewProjection[3], viewProjection[7], viewProjection[11], viewProjection[15]};
         std::array<float, 4> clipDepth{viewProjection[2], viewProjection[6], viewProjection[10], viewProjection[14]};
         if (depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne) {
@@ -4330,18 +4280,18 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         }
 
         block.clipSets = {static_cast<float>(planes.size()), static_cast<float>(clip.getSetEnds()), 0.0F, 0.0F};
-        gpu.applyUniforms(kDrawBlock, std::as_bytes(std::span(&block, 1)).first(blocks.drawSize));
+        gpu.applyUniforms(SurfaceSlots3D::kDrawBlock, std::as_bytes(std::span(&block, 1)).first(blocks.drawSize));
     }
 
     if (!material.hasShader()) {
-        if (declares(kMaterialBlock)) {
+        if (declares(SurfaceSlots3D::kMaterialBlock)) {
             const MaterialBlocks3D::Surface block = MaterialBlocks3D::makeSurface(options, static_cast<float>(alpha), noise);
-            gpu.applyUniforms(kMaterialBlock, std::as_bytes(std::span(&block, 1)));
+            gpu.applyUniforms(SurfaceSlots3D::kMaterialBlock, std::as_bytes(std::span(&block, 1)));
         }
 
-        if (declares(kExtensionsBlock)) {
+        if (declares(SurfaceSlots3D::kExtensionsBlock)) {
             const MaterialBlocks3D::Extensions block = MaterialBlocks3D::makeExtensions(options);
-            gpu.applyUniforms(kExtensionsBlock, std::as_bytes(std::span(&block, 1)));
+            gpu.applyUniforms(SurfaceSlots3D::kExtensionsBlock, std::as_bytes(std::span(&block, 1)));
         }
 
         return;
@@ -4415,7 +4365,7 @@ void Renderer3D::State::bindMaterialTextures(gpu::Device::Bindings& bindings, co
 
 // The pipelines of a surface shader live with it, and the renderer keeps the blocks that the program of each one declares.
 gpu::Device::Pipeline Renderer3D::State::keepPipeline(const graphics::Shader& shader, std::uint64_t key, const graphics::Shader::Program& program, graphics::GpuObject<gpu::Device::Pipeline> made) {
-    ProgramBlocks blocks{.drawSize = program.blockSizes[kDrawBlock]};
+    ProgramBlocks blocks{.drawSize = program.blockSizes[SurfaceSlots3D::kDrawBlock]};
     for (const int slot : program.blocks) {
         blocks.slots |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(slot));
     }
@@ -4694,10 +4644,10 @@ void Renderer3D::State::bindMaps(gpu::Device::Bindings& bindings, const Material
     const graphics::Texture& mapTexture = options.mapTexture.isValid() ? options.mapTexture : device.getWhiteTexture(gpu::Device::TextureType::Array);
     graphics::Texture::Options sampling = mapTexture.getOptions();
     sampling.setWrap(graphics::Texture::Wrap::Repeat);
-    bindings.textures[kMapTextureSlot] = mapTexture.getResource()->getImage();
-    bindings.samplers[kMapSamplerSlot] = device.getSampler(sampling);
+    bindings.textures[SurfaceSlots3D::kMapTextureSlot] = mapTexture.getResource()->getImage();
+    bindings.samplers[SurfaceSlots3D::kMapSamplerSlot] = device.getSampler(sampling);
     if (material.isDisplaced()) {
-        bindings.textures[kDisplacementSlot] = mapTexture.getResource()->getImage();
+        bindings.textures[SurfaceSlots3D::kDisplacementSlot] = mapTexture.getResource()->getImage();
         bindings.samplers[Deformations3D::kSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     }
 }
@@ -5851,17 +5801,17 @@ void Renderer3D::State::drawEyeLight(View& view) {
     const std::array<float, 4> lens{middle.x / middle.w, middle.y / middle.w, middle.z / middle.w, 0.0F};
 
     gpu::Device::Bindings bindings;
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    bindings.uniformBuffers[SurfaceSlots3D::kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     if (deviceSupport.getTier() == Tier3D::Modern) {
-        bindings.storageBuffers[kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
-        bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
     } else {
-        bindings.textures[kLightDataSlot] = view.lightImage.get();
-        bindings.samplers[kLightSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+        bindings.textures[SurfaceSlots3D::kLightDataSlot] = view.lightImage.get();
+        bindings.samplers[SurfaceSlots3D::kLightSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     }
 
-    bindings.textures[kLightLayersSlot] = lightLayers.getImage();
-    bindings.samplers[kLinearSamplerSlot] = linearSampler;
+    bindings.textures[SurfaceSlots3D::kLightLayersSlot] = lightLayers.getImage();
+    bindings.samplers[SurfaceSlots3D::kLinearSamplerSlot] = linearSampler;
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *eyeLightShader, "eyelight3d", kFormat, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment color{.image = view.eyeLight.getColorAttachment(0), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, 1, 1, pipeline, bindings, std::as_bytes(std::span(lens)), "haylen-eyelight3d-pass");
@@ -8586,8 +8536,8 @@ void Renderer3D::State::fillFog(const View& view) {
 
 // Every program that knows the fog declares the block of the lights and, on the modern tier, the cells of its grid.
 void Renderer3D::State::bindLights(gpu::Device::Bindings& bindings, const View& view, const graphics::Buffer& lights) const {
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = lights.getGpuBuffer()};
-    bindings.storageBuffers[kFogStorage] = getFogCells(view);
+    bindings.uniformBuffers[SurfaceSlots3D::kLightsBlock] = {.buffer = lights.getGpuBuffer()};
+    bindings.storageBuffers[SurfaceSlots3D::kFogStorage] = getFogCells(view);
 }
 
 gpu::Device::Buffer Renderer3D::State::getFogCells(const View& view) const noexcept {
@@ -10289,9 +10239,9 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
         gpu.applyPipeline(pipeline);
         if (pass.stereoBlock) {
-            gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&*pass.stereoBlock, 1)));
+            gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&*pass.stereoBlock, 1)));
         } else {
-            gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&pass.viewBlock, 1)));
+            gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&pass.viewBlock, 1)));
         }
 
         if (pass.moments) {
@@ -10323,9 +10273,9 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     }
 
     if (focuses) {
-        bindings.textures[kShadowDepthsSlot] = shadowAtlas.getResource()->getImage();
-        bindings.textures[kCausticsMomentsSlot] = pass.causticsMoments;
-        bindings.samplers[kNearestSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+        bindings.textures[SurfaceSlots3D::kShadowDepthsSlot] = shadowAtlas.getResource()->getImage();
+        bindings.textures[SurfaceSlots3D::kCausticsMomentsSlot] = pass.causticsMoments;
+        bindings.samplers[SurfaceSlots3D::kNearestSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     }
 
     if (bindings != pass.applied.bindings) {
@@ -10950,7 +10900,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         }
 
         gpu.applyPipeline(pipeline);
-        gpu.applyUniforms(kViewBlock, mask.getBytes());
+        gpu.applyUniforms(SurfaceSlots3D::kViewBlock, mask.getBytes());
         applied = {.pipeline = pipeline};
         ++stats.pipelineChanges;
     }
@@ -10966,8 +10916,8 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     }
 
     bindLights(bindings, view, view.lightsBuffer);
-    bindings.textures[kViewDepthSlot] = mask.depth;
-    bindings.samplers[kViewDepthSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    bindings.textures[SurfaceSlots3D::kViewDepthSlot] = mask.depth;
+    bindings.samplers[SurfaceSlots3D::kViewDepthSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
     } else if (readsBaseColor(bits)) {
@@ -11228,10 +11178,10 @@ void Renderer3D::State::drawDebugView(View& view) {
     bindings.samplers[0] = nearest;
     bindLights(bindings, view, view.lightsBuffer);
     if (deviceSupport.getTier() == Tier3D::Modern) {
-        bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
     } else {
-        bindings.textures[kLightDataSlot] = view.lightImage.get();
-        bindings.samplers[kLightSamplerSlot] = nearest;
+        bindings.textures[SurfaceSlots3D::kLightDataSlot] = view.lightImage.get();
+        bindings.samplers[SurfaceSlots3D::kLightSamplerSlot] = nearest;
     }
 
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *debugViewShader, "inspect3d", view.format, gpu::Device::ColorMask::All);
@@ -12333,11 +12283,11 @@ void Renderer3D::State::writeStereoBlock(View& view, const View& second) {
 void Renderer3D::State::applyViewBlock(const View& view) {
     gpu::Device& gpu = device.getGpu();
     if (view.eyeLayer == 0) {
-        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.stereoBlock, 1)));
+        gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&view.stereoBlock, 1)));
         return;
     }
 
-    gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
+    gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&view.block, 1)));
 }
 
 // The bits of the variants that every surface of a view takes: logarithmic depth, and the two eyes of a pass of two views.
@@ -12653,12 +12603,12 @@ void Renderer3D::State::applyTransmissionBlock(const View& view) {
     if (view.eyeLayer == 0) {
         const View& second = views[*view.partner];
         const StereoTransmissionBlock block{.viewProjection = {view.viewProjection.values, second.viewProjection.values}, .depthRow = {view.block.depthRow, second.block.depthRow}, .pixels = pixels};
-        gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(SurfaceSlots3D::kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
         return;
     }
 
     const TransmissionBlock block{.viewProjection = view.viewProjection.values, .depthRow = view.block.depthRow, .pixels = pixels};
-    gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.applyUniforms(SurfaceSlots3D::kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
 }
 
 // Draws the alpha of a blended surface into the revealage or the reactive mask with the variant of the revealage of its surface program.
@@ -12909,7 +12859,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
 
         gpu.applyPipeline(pipeline);
         if (meshState.steady) {
-            gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.steadyBlock, 1)));
+            gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&view.steadyBlock, 1)));
         } else {
             applyViewBlock(view);
         }
@@ -12929,30 +12879,30 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
     bindLights(bindings, view, reflection != nullptr ? reflection->buffer : view.lightsBuffer);
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if ((bits & kLitBit) != 0 && deviceSupport.getTier() == Tier3D::Modern) {
-        bindings.storageBuffers[kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
-        bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
-        bindings.storageBuffers[kLtcStorage] = ltcBuffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
+        bindings.storageBuffers[SurfaceSlots3D::kLtcStorage] = ltcBuffer.getGpuBuffer();
     } else if ((bits & kLitBit) != 0) {
-        bindings.textures[kLightDataSlot] = view.lightImage.get();
-        bindings.samplers[kLightSamplerSlot] = clusterSampler;
+        bindings.textures[SurfaceSlots3D::kLightDataSlot] = view.lightImage.get();
+        bindings.samplers[SurfaceSlots3D::kLightSamplerSlot] = clusterSampler;
     }
 
     if ((bits & (kLitBit | kDisplayBit)) != 0) {
-        bindings.samplers[kLinearSamplerSlot] = linearSampler;
+        bindings.samplers[SurfaceSlots3D::kLinearSamplerSlot] = linearSampler;
         if (reflection != nullptr) {
-            bindings.textures[kEnvironmentSlot] = reflection->bake->cube;
+            bindings.textures[SurfaceSlots3D::kEnvironmentSlot] = reflection->bake->cube;
         } else {
-            bindings.textures[kEnvironmentSlot] = view.environment ? view.environment->cube : device.getWhiteTexture(gpu::Device::TextureType::Cube).getResource()->getImage();
+            bindings.textures[SurfaceSlots3D::kEnvironmentSlot] = view.environment ? view.environment->cube : device.getWhiteTexture(gpu::Device::TextureType::Cube).getResource()->getImage();
         }
     }
 
     if ((bits & kLitBit) != 0) {
-        bindings.textures[kLightLayersSlot] = lightLayers.getImage();
+        bindings.textures[SurfaceSlots3D::kLightLayersSlot] = lightLayers.getImage();
     }
 
     if ((bits & kLitBit) != 0 && !transmits) {
         const gpu::Device::Image layers = decalAtlas.getImage();
-        bindings.textures[kDecalLayersSlot] = layers.isValid() ? layers : device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage();
+        bindings.textures[SurfaceSlots3D::kDecalLayersSlot] = layers.isValid() ? layers : device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage();
     }
 
     const Material3D::Options& options = material.getOptions();
@@ -12963,9 +12913,9 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
     }
 
     if ((bits & kDisplayBit) != 0) {
-        bindTexture(bindings, kMatcapSlot, options.matcapTexture);
+        bindTexture(bindings, SurfaceSlots3D::kMatcapSlot, options.matcapTexture);
         if ((bits & kMapsBit) != 0) {
-            bindTexture(bindings, kNormalTextureSlot, options.normalTexture);
+            bindTexture(bindings, SurfaceSlots3D::kNormalTextureSlot, options.normalTexture);
         }
     } else if (readsSurfaceTextures(bits)) {
         const std::array<const graphics::Texture*, kSurfaceTextures> surfaceTextures{&options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
@@ -12981,11 +12931,11 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
     // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
     if ((bits & kShadowBit) != 0) {
         const gpu::Device::Image atlas = shadowAtlas.isValid() ? shadowAtlas.getResource()->getImage() : shadowStandIn.get();
-        bindings.uniformBuffers[kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
-        bindings.textures[kShadowSlot] = atlas;
-        bindings.samplers[kShadowSlot] = shadowSampler.get();
-        bindings.textures[kShadowDepthsSlot] = atlas;
-        bindings.samplers[kNearestSamplerSlot] = clusterSampler;
+        bindings.uniformBuffers[SurfaceSlots3D::kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
+        bindings.textures[SurfaceSlots3D::kShadowSlot] = atlas;
+        bindings.samplers[SurfaceSlots3D::kShadowSlot] = shadowSampler.get();
+        bindings.textures[SurfaceSlots3D::kShadowDepthsSlot] = atlas;
+        bindings.samplers[SurfaceSlots3D::kNearestSamplerSlot] = clusterSampler;
     }
 
     // The images of the light of the screen read through the sampler of single texels, and one that no effect of the view writes is a texel, or an array of a texel for each eye in a pass of two views. The images tell the surfaces of the G-buffer, so a surface that stays out of it, such as a blended one, takes its whole light instead of the shadows and the reflections of the surface behind it.
@@ -12994,24 +12944,24 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         const bool measured = getDrawQueue(draw) <= Queue::Mask;
         const gpu::Device::Image black = stereo ? blackLayers.get() : blackTexel.get();
         const gpu::Device::Image white = stereo ? whiteLayers.get() : whiteTexel.get();
-        bindings.textures[kOcclusionSlot] = measured && view.occlusion.isValid() ? view.occlusion.get() : white;
-        bindings.samplers[kNearestSamplerSlot] = clusterSampler;
-        bindings.textures[kReflectionsSlot] = measured && view.reflections.isValid() ? view.reflections.get() : black;
-        bindings.textures[kIndirectSlot] = measured && view.indirect.isValid() ? view.indirect.get() : black;
+        bindings.textures[SurfaceSlots3D::kOcclusionSlot] = measured && view.occlusion.isValid() ? view.occlusion.get() : white;
+        bindings.samplers[SurfaceSlots3D::kNearestSamplerSlot] = clusterSampler;
+        bindings.textures[SurfaceSlots3D::kReflectionsSlot] = measured && view.reflections.isValid() ? view.reflections.get() : black;
+        bindings.textures[SurfaceSlots3D::kIndirectSlot] = measured && view.indirect.isValid() ? view.indirect.get() : black;
     }
 
     // A soft surface reads the depth and the normals of the G-buffer through the sampler of single texels.
     if ((bits & kSoftBit) != 0) {
-        bindings.textures[kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
-        bindings.textures[kViewNormalsSlot] = view.surfaceNormals.get();
-        bindings.samplers[kViewDepthSamplerSlot] = clusterSampler;
+        bindings.textures[SurfaceSlots3D::kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
+        bindings.textures[SurfaceSlots3D::kViewNormalsSlot] = view.surfaceNormals.get();
+        bindings.samplers[SurfaceSlots3D::kViewDepthSamplerSlot] = clusterSampler;
     }
 
     // A transmissive surface reads the depth of the G-buffer through the sampler of single texels, and the copy of the light of the view with its mip levels.
     if (transmits) {
-        bindings.textures[kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
-        bindings.textures[kCopySlot] = view.lightCopy.get();
-        bindings.samplers[kCopySamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
+        bindings.textures[SurfaceSlots3D::kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
+        bindings.textures[SurfaceSlots3D::kCopySlot] = view.lightCopy.get();
+        bindings.samplers[SurfaceSlots3D::kCopySamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
     }
 
     if (bindings != applied.bindings) {
