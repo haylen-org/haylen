@@ -140,7 +140,7 @@ function BlendTrees:currentSpeed(dt)
         self.tourTime = self.tourTime - step.seconds
         self.tourStep = self.tourStep % #BlendTrees.tour + 1
         if self.tourStep == 3 then
-            self.player:trigger('wave')
+            self:act()
         end
     end
     return BlendTrees.tour[self.tourStep].speed
