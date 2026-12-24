@@ -376,6 +376,29 @@ TEST_F(NavigationTest, KeepsTheTabThatShowsWhenTheRootOfAnotherFails) {
     EXPECT_EQ(home->getState(), haylen::ui::Screen::State::Shown);
 }
 
+// A tab whose root asks for a login first leaves the login selected, and one whose root closes the tabs opens nothing.
+TEST_F(NavigationTest, KeepsTheSelectionThatTheRootOfATabMakes) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        local function build() return ui.column{ui.label{text = 'Screen'}} end
+        local function open() return {build = build} end
+        frame = ui.mount(ui.column{ui.column{id = 'side', grow = 1, align = 'stretch'}}, {placement = 'screen'})
+        changes = {}
+        tabs = ui.newNavigationTabs{gui = frame, id = 'side', tabs = {
+            {id = 'home', root = open},
+            {id = 'account', root = function() tabs:select('login') return open() end},
+            {id = 'login', root = open},
+            {id = 'leave', root = function() tabs:close() return open() end},
+        }, onChange = function(event) changes[#changes + 1] = event.previous .. ' to ' .. event.selected end}
+        tabs:select('account')
+        selected = tabs.selected
+        tabs:select('leave')
+    )");
+    // clang-format on
+    EXPECT_EQ(getFixture().lua("return selected .. ', ' .. table.concat(changes, ', ') .. ', ' .. tostring(tabs.closed)"), "login, home to login, true");
+}
+
 // A split whose placeholder fails closes the stacks it opened, so its root leaves.
 TEST_F(NavigationTest, ClosesTheStacksOfASplitWhosePlaceholderFails) {
     const auto inbox = make("inbox");

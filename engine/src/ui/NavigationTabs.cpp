@@ -59,7 +59,13 @@ const std::shared_ptr<NavigationStack>& NavigationTabs::open(Entry& entry) {
         return entry.stack;
     }
 
-    std::shared_ptr<Screen> root = entry.tab.root();
+    // The function that makes the root may close the tabs, which let go of it, and then no stack opens.
+    const Factory make = entry.tab.root;
+    std::shared_ptr<Screen> root = make();
+    if (closed) {
+        return entry.stack;
+    }
+
     if (!root) {
         throw std::invalid_argument(std::format("The root of the navigation tab \"{}\" made no screen.", entry.tab.id));
     }
@@ -85,9 +91,14 @@ void NavigationTabs::select(std::string_view id) {
         return;
     }
 
-    // A hook of a screen may select another tab, such as one that needs a login first, and then that selection stands and told its handlers already.
+    // The function that makes the root of the tab and the hooks of the screens may select another tab, such as one that needs a login first, and then that selection stands and told its handlers already.
+    const std::string previous = selected;
     const std::shared_ptr<NavigationStack>& next = open(entry);
-    const std::string previous = std::exchange(selected, entry.tab.id);
+    if (closed || selected != previous) {
+        return;
+    }
+
+    selected = entry.tab.id;
     find(previous).stack->setShown(false);
     if (closed || selected != entry.tab.id) {
         return;
@@ -103,7 +114,9 @@ void NavigationTabs::select(std::string_view id) {
 
 const std::shared_ptr<NavigationStack>& NavigationTabs::getStack(std::string_view id) {
     checkOpen();
-    return open(find(id));
+    const std::shared_ptr<NavigationStack>& stack = open(find(id));
+    checkOpen();
+    return stack;
 }
 
 const std::shared_ptr<NavigationStack>& NavigationTabs::getCurrent() {
