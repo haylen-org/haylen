@@ -10,6 +10,7 @@ from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.development.development_address import DevelopmentAddress
 from haylen.development.development_reach import DevelopmentReach
+from haylen.development.run_ports import RunPorts
 from haylen.development.site_server import SiteServer
 
 
@@ -33,7 +34,9 @@ class ServeCommand(Command):
             raise DevelopmentError(f"The folder `{Repository.shown(folder)}` does not exist. Name the folder of a web page.")
 
         address = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, arguments.host)
-        with SiteServer(folder, address.listen, arguments.port, arguments.coep, arguments.coop) as server:
+        with RunPorts(session.terminal) as ports:
+            port = ports.take("the web server", "--port", arguments.port, ServerArguments.PORT)
+        with SiteServer(folder, address.listen, port, arguments.coep, arguments.coop) as server:
             session.terminal.success(f"Serving `{Repository.shown(folder)}` at `{server.url}`")
             session.terminal.info("Press Ctrl+C to stop the server.")
             if arguments.open:

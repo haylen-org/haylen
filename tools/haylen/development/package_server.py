@@ -1,5 +1,6 @@
 import contextlib
 import functools
+from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.content.content_tool import ContentTool
@@ -16,6 +17,7 @@ from haylen.development.package_handler import PackageHandler
 from haylen.development.run_session import RunSession
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.launch_request import LaunchRequest
 from haylen.model.product_folders import ProductFolders
 from haylen.resolution.app_package import AppPackage
 
@@ -32,8 +34,16 @@ class PackageServer:
         self.content_tool = content_tool
         self.model_tool = model_tool
 
-    def serve(self) -> dict[str, str]:
-        """Packages the app, prints the address of its zip with the keys of the run, and serves until the key "q" or Ctrl+C stops it. It returns the address of the zip."""
+    @dataclass(frozen=True)
+    class Package:
+        """The zipped package of an app, with the development server that knows its files."""
+
+        app: AppManifest
+        archive: Path
+        development: DevelopmentServer
+
+    def package(self) -> PackageServer.Package:
+        """Zips the package of the app, before the server takes its port."""
         app = AppManifest.load(self.folder, self.profile)
         if app.kind is AppKind.CPP:
             shown = Repository.shown(self.folder)
@@ -44,15 +54,19 @@ class PackageServer:
         archive = ProductFolders.app_folder(app.folder) / "served" / "app.zip"
         layout.zip(archive)
         development = DevelopmentServer(self.context, layout, DevelopmentServer.archive_manifest(archive), self.content_tool, self.model_tool)
+        return PackageServer.Package(app, archive, development)
 
+    def serve(self, package: PackageServer.Package) -> dict[str, str]:
+        """Prints the address of the zip with the keys of the run, and serves until the key "q" or Ctrl+C stops it. It returns the address of the zip."""
+        app, development = package.app, package.development
         address = DevelopmentAddress.of(DevelopmentReach.NETWORK, self.host)
-        handler = functools.partial(PackageHandler, development=development, archive=archive, development_address=address.websocket(self.port, development.token))
+        handler = functools.partial(PackageHandler, development=development, archive=package.archive, development_address=address.websocket(self.port, development.token))
         try:
             server = LocalServer((address.listen, self.port), handler)
         except OSError as error:
             raise DevelopmentError(f'The server cannot listen on port {self.port} of "{address.listen}": {error.strerror}. Stop what uses the port, or pick another one with "--port".') from error
 
-        served = f"http://{address.reached}:{self.port}/haylen/{development.token}/app.zip"
+        served = f"http://{LaunchRequest.authority(address.reached, self.port)}/haylen/{development.token}/app.zip"
         rows = [("App", f'{app.name} ("{app.identifier}")'), ("Address", f"`{served}`"), ("Hot reload", "Every file saved in the app reloads in the players that play it")]
         # The session follows no process, so it only gives the terminal back when it ends.
         session = RunSession(self.context, development)

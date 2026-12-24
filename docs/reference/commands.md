@@ -107,10 +107,10 @@ haylen app run samples/games/raft-rumble --target web --open --with-server
 | `--device` | The simulator, emulator or device, by an identifier that `haylen devices` lists. The default device of the target otherwise. |
 | `--watch` | The watch that the watch app of a [companion](../tools/distribution.md#companion-apps) installs on, by an identifier that `haylen devices` lists. The watch paired with the simulator or the iPhone otherwise, or on Android the only Wear OS watch that adb reaches. |
 | `--host` | The address that the development server, and the server of a web page, listen on, `127.0.0.1` by default. For an Apple device, the development server listens on the address of this machine on the CoreDevice tunnel of the device unless `--host` names one. |
-| `--port` | The port of the development server and of a web page, `8000` by default. Two runs at the same time on one machine take a port each, and a `--debugger-port` each. |
-| `--debugger-port` | The port that an editor attaches its debugger to in Debug, `4711` by default. |
+| `--port` | The port of the development server and of a web page, `8000` by default, or the next free one of the ten after it, which the command says. The command takes its ports before it builds and keeps them for the builds that a native change makes, so a port that `--port` names and something else uses fails the command at once. |
+| `--debugger-port` | The port that an editor attaches its debugger to in Debug, `4711` by default, or the next free one, by the same rule. The summary of the run names it. |
 | `--with-server` | Builds the [dedicated server](../network/dedicated-server.md#running-the-server-in-development) of the app too, starts it first, waits until it takes players and ends it with the app, in Debug alone. The server gets `--port <port>` and the app `--server <host>:<port>` in front of their launch arguments, and the words after `--` reach both. A saved file reloads in both, and a server that ends first stops the app and fails the command. |
-| `--server-port` | The port of the match of the server of `--with-server`, `7400` by default. A port that something else uses fails the command before it builds. |
+| `--server-port` | The port of the match of the server of `--with-server`, `7400` by default, or the next free one, by the same rule, over TCP and UDP. |
 | `--open` | Opens a web page in the default browser, which the server sends the headers of the `headers.json` of its site with. |
 
 The keys that act on a running app are listed in [while the app runs](../tools/distribution.md#while-the-app-runs).
@@ -364,7 +364,7 @@ Result: `source`, `format` and `output`, the file it wrote.
 haylen app serve [app] [--profile <name>] [--host <address>] [--port <port>]
 ```
 
-Serves the zipped package of a Lua app and its development server on the local network, until the key `q` or Ctrl+C. A player on another device downloads the package from the address that the command prints and plays it with hot reload. The server listens on every address of this machine unless `--host` names one, on the port `8000` unless `--port` names another.
+Serves the zipped package of a Lua app and its development server on the local network, until the key `q` or Ctrl+C. A player on another device downloads the package from the address that the command prints and plays it with hot reload. The server listens on every address of this machine unless `--host` names one, on the port `8000`, or the next free one, unless `--port` names another.
 
 Result: `address`, the address of the zip.
 

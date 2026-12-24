@@ -24,7 +24,7 @@ Start the app with `haylen app run`. The summary of the run names the port that 
 Debugger        Attach an editor to port 4711 of this machine
 ```
 
-The option `--debugger-port` picks another port, such as when two apps run at once:
+A second run at the same time takes the next free port, such as 4712, and its summary names it, so give the editor that port. The option `--debugger-port` picks a port yourself, and fails when something else uses it:
 
 ```bash
 haylen app run samples/games/tiny-island --target ios --debugger-port 4712

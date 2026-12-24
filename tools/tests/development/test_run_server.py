@@ -1,5 +1,4 @@
 import re
-import socket
 import sys
 import threading
 from pathlib import Path
@@ -8,7 +7,6 @@ from types import SimpleNamespace
 import pytest
 
 from haylen.core.errors.build_error import BuildError
-from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.development.development_reach import DevelopmentReach
 from haylen.development.run_server import RunServer
 from haylen.development.running_app import RunningApp
@@ -81,19 +79,6 @@ class RunServerTest:
             server.follow_app(watch, stop.set, threading.Event())
             assert stop.wait(DevelopmentFixture.WAIT_SECONDS)
         assert FakeServer.LAST_WORDS in failure.value.details
-
-    def test_a_port_that_something_else_uses_fails_with_the_option_that_picks_another(self):
-        for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
-            with socket.socket(type=kind) as taken:
-                taken.bind(("0.0.0.0", 0))
-                if kind == socket.SOCK_STREAM:
-                    taken.listen()
-                port = taken.getsockname()[1]
-                with pytest.raises(InvalidOptionError, match=rf'cannot listen on port {port}, .* pick another port with "--server-port"\.'):
-                    RunServer.check_port(port)
-        with pytest.raises(InvalidOptionError, match=re.escape('"--server-port" takes a port from 1 to 65535, not 70000')):
-            RunServer.check_port(70000)
-        RunServer.check_port(DevelopmentFixture.free_port())
 
     def test_the_app_stops_at_once_when_the_server_ended_before_it_started(self, tmp_path, monkeypatch):
         server, _ = RunServerTest.server(tmp_path, monkeypatch, FakeServer.ENDS)

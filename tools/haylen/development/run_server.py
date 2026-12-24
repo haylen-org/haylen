@@ -1,12 +1,9 @@
 import dataclasses
-import socket
 import threading
 from collections.abc import Callable, Sequence
 
 from haylen.core.errors.haylen_error import HaylenError
-from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.labeled_terminal import LabeledTerminal
-from haylen.development.development_address import DevelopmentAddress
 from haylen.development.run_builds import RunBuilds
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
@@ -21,7 +18,6 @@ class RunServer(CompanionServer):
 
     TARGET = "server"
     LABEL = "server"
-    LAST_PORT = 65535
 
     def __init__(self, pipeline: AppPipeline, request: ProductRequest, port: int, debugger_port: int, arguments: tuple[str, ...]) -> None:
         """Takes the request of the app, whose server builds from the same folder, profile and engine, the port of the match, the port of the debugger of the server and the launch arguments that the server gets as the app does."""
@@ -41,22 +37,6 @@ class RunServer(CompanionServer):
         self.ending = False
         self.failure = ""
         self.lock = threading.Lock()
-
-    @staticmethod
-    def check_port(port: int) -> None:
-        """Fails for a number that is no port and when something on this machine uses the port of the match already, over TCP or over UDP, before anything builds."""
-        if not 1 <= port <= RunServer.LAST_PORT:
-            raise InvalidOptionError(f'The option "--server-port" takes a port from 1 to {RunServer.LAST_PORT}, not {port}.')
-        taken = InvalidOptionError(f'The server cannot listen on port {port}, which something else on this machine uses. Stop it, or pick another port with "--server-port".')
-        with socket.socket() as probe:
-            if probe.connect_ex((DevelopmentAddress.LOOPBACK, port)) == 0:
-                raise taken
-        try:
-            socket.create_server((DevelopmentAddress.EVERY_ADDRESS, port)).close()
-            with socket.socket(type=socket.SOCK_DGRAM) as probe:
-                probe.bind((DevelopmentAddress.EVERY_ADDRESS, port))
-        except OSError as error:
-            raise taken from error
 
     def build(self) -> BuildProduct:
         """Builds the server, before the command builds the app that plays with it."""

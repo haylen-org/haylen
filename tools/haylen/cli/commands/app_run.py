@@ -9,7 +9,9 @@ from haylen.cli.command_session import CommandSession
 from haylen.cli.server_arguments import ServerArguments
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.development.run_builds import RunBuilds
+from haylen.development.run_ports import RunPorts
 from haylen.development.run_server import RunServer
+from haylen.model.app_manifest import AppManifest
 from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.product_request import ProductRequest
@@ -34,17 +36,36 @@ class AppRunCommand(Command):
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         pipeline = session.pipeline
         request = pipeline.run_request(Arguments.request(arguments, session, arguments.previous_release), arguments.device)
-        server = AppRunCommand.server(arguments, pipeline, request)
-        if server is None:
-            return AppRunCommand.play(arguments, RunBuilds(pipeline, request), None)
+        with RunPorts(session.terminal, request.app_folder) as ports:
+            debugged = request.configuration is Configuration.DEBUG and AppManifest.load(request.app_folder, request.profile).serves_debugger
+            launch = AppRunCommand.launch(arguments, request, ports, debugged)
+            server = AppRunCommand.server(arguments, pipeline, request, launch, ports, debugged)
+            if server is None:
+                return AppRunCommand.play(launch, RunBuilds(pipeline, request), None, ports)
 
-        built = server.build()
-        with server:
-            return {**AppRunCommand.play(arguments, RunBuilds(pipeline, request), server), "server": built.describe()}
+            built = server.build()
+            with server:
+                return {**AppRunCommand.play(launch, RunBuilds(pipeline, request), server, ports), "server": built.describe()}
 
     @staticmethod
-    def server(arguments: argparse.Namespace, pipeline: AppPipeline, request: ProductRequest) -> RunServer | None:
-        """The dedicated server that the command plays beside the app, or nothing without `--with-server`, whose options and port are checked before anything builds."""
+    def launch(arguments: argparse.Namespace, request: ProductRequest, ports: RunPorts, debugged: bool) -> LaunchRequest:
+        """The launch of the app on the ports that it takes, with one for the debugger when the run has a debugger."""
+        port = ports.take("the run", "--port", arguments.port, ServerArguments.PORT)
+        debugger_port = ports.take("the debugger", "--debugger-port", arguments.debugger_port, ServerArguments.DEBUGGER_PORT) if debugged else 0
+        return LaunchRequest(
+            arguments.device,
+            request.configuration is Configuration.DEBUG,
+            arguments.host,
+            port,
+            debugger_port,
+            ServerArguments.page_options(arguments),
+            arguments.launch_arguments,
+            arguments.watch,
+        )
+
+    @staticmethod
+    def server(arguments: argparse.Namespace, pipeline: AppPipeline, request: ProductRequest, launch: LaunchRequest, ports: RunPorts, debugged: bool) -> RunServer | None:
+        """The dedicated server that the command plays beside the app, or nothing without `--with-server`, whose options and ports are checked before anything builds."""
         if not arguments.with_server:
             if arguments.server_port is not None:
                 raise InvalidOptionError('The option "--server-port" names the port of the server that "--with-server" plays beside the app. Add "--with-server" to the command.')
@@ -56,28 +77,18 @@ class AppRunCommand(Command):
         if request.target == RunServer.TARGET:
             raise InvalidOptionError('The target "server" is the server itself, so "--with-server" has no app to play it beside. Name the target of a client, or leave out "--with-server".')
 
-        port = ServerArguments.SERVER_PORT if arguments.server_port is None else arguments.server_port
-        RunServer.check_port(port)
-        # The debugger of the server listens on the port after the one of the app, and on any free port when the app does.
-        debugger_port = arguments.debugger_port + 1 if arguments.debugger_port else 0
+        port = ports.take("the server", "--server-port", arguments.server_port, ServerArguments.SERVER_PORT, datagrams=True)
+        # The debugger of the server listens after the one of the app.
+        debugger_port = ports.take("the debugger of the server", "--debugger-port", None, launch.debugger_port + 1) if debugged else 0
         return RunServer(pipeline, request, port, debugger_port, arguments.launch_arguments)
 
     @staticmethod
-    def play(arguments: argparse.Namespace, builds: RunBuilds, server: RunServer | None) -> Mapping[str, object]:
+    def play(launch: LaunchRequest, builds: RunBuilds, server: RunServer | None, ports: RunPorts) -> Mapping[str, object]:
         """Builds the app, starts the server that plays beside it once the build passed, and launches the app until it ends."""
-        development = builds.request.configuration is Configuration.DEBUG
-        launch = LaunchRequest(
-            arguments.device,
-            development,
-            arguments.host,
-            arguments.port,
-            arguments.debugger_port,
-            ServerArguments.page_options(arguments),
-            arguments.launch_arguments,
-            arguments.watch,
-            builds.follow if development else None,
-        )
         built = builds.build(builds.request)
+        ports.release()
+        if launch.development:
+            launch = dataclasses.replace(launch, follow_native=builds.follow)
         if server is not None:
             server.play()
             launch = dataclasses.replace(launch, server_port=server.port, follow_native=functools.partial(server.follow_app, builds))

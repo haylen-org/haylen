@@ -6,6 +6,7 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.server_arguments import ServerArguments
 from haylen.development.package_server import PackageServer
+from haylen.development.run_ports import RunPorts
 
 
 class AppServeCommand(Command):
@@ -23,4 +24,8 @@ class AppServeCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
-        return PackageServer(session.context, folder, arguments.profile, arguments.host, arguments.port, session.pipeline.content_tool(), session.pipeline.model_tool()).serve()
+        with RunPorts(session.terminal, folder) as ports:
+            port = ports.take("the server", "--port", arguments.port, ServerArguments.PORT)
+            server = PackageServer(session.context, folder, arguments.profile, arguments.host, port, session.pipeline.content_tool(), session.pipeline.model_tool())
+            package = server.package()
+        return server.serve(package)

@@ -59,4 +59,4 @@ class PackageServerTest:
         (cpp / "src").mkdir()
 
         with pytest.raises(DevelopmentError, match=r"is a C\+\+ app, which has no package to serve"):
-            PackageServer(fixture.context, cpp, None, "127.0.0.1", 0, RecordingContentTool(fixture.context), ModelTool(fixture.context, Path("haylen-model"))).serve()
+            PackageServer(fixture.context, cpp, None, "127.0.0.1", 0, RecordingContentTool(fixture.context), ModelTool(fixture.context, Path("haylen-model"))).package()

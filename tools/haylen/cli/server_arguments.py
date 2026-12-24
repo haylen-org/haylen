@@ -17,17 +17,16 @@ class ServerArguments:
 
     @staticmethod
     def add_address(parser: argparse.ArgumentParser, host_help: str = RUN_HOST_HELP, port_help: str = RUN_PORT_HELP) -> None:
-        """Adds `--host` and `--port`, with the help of `app run` unless a command describes them its own way. The host stays `None` until the person names one, so `DevelopmentAddress` picks the address for how the app reaches this machine. The help of the port ends with its default."""
+        """Adds `--host` and `--port`, with the help of `app run` unless a command describes them its own way. The host stays `None` until the person names one, so `DevelopmentAddress` picks the address for how the app reaches this machine, and so does every port, which `RunPorts` picks. The help of the port ends with its default."""
         parser.add_argument("--host", help=host_help)
-        parser.add_argument("--port", type=int, default=ServerArguments.PORT, help=f"{port_help} {ServerArguments.PORT} by default.")
+        parser.add_argument("--port", type=int, help=f"{port_help} {ServerArguments.PORT} by default, or the next free one.")
 
     @staticmethod
     def add_debugger(parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "--debugger-port",
             type=int,
-            default=ServerArguments.DEBUGGER_PORT,
-            help=f"Port of this machine that an editor attaches its debugger to with the Debug Adapter Protocol, in the Debug configuration, {ServerArguments.DEBUGGER_PORT} by default. The development server carries the messages of the editor to the app.",
+            help=f"Port of this machine that an editor attaches its debugger to with the Debug Adapter Protocol, in the Debug configuration, {ServerArguments.DEBUGGER_PORT} by default, or the next free one, which the summary of the run names. The development server carries the messages of the editor to the app.",
         )
 
     @staticmethod
@@ -41,7 +40,7 @@ class ServerArguments:
         parser.add_argument(
             "--server-port",
             type=int,
-            help=f'Port of the match of the server of "--with-server", {ServerArguments.SERVER_PORT} by default.',
+            help=f'Port of the match of the server of "--with-server", {ServerArguments.SERVER_PORT} by default, or the next free one.',
         )
 
     @staticmethod

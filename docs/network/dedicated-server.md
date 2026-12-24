@@ -126,7 +126,7 @@ The server and the client are the same app, so both read their side of the match
 
 | Launch argument | Who gets it | Meaning |
 | --- | --- | --- |
-| `--port <port>` | The server | The port of the match, `7400` or the one that `--server-port` names. An app that needs more ports takes the ones after it. |
+| `--port <port>` | The server | The port of the match, `7400`, the next free one when something else uses it, or the one that `--server-port` names. An app that needs more ports takes the ones after it. |
 | `--server <host>:<port>` | The client | The address of the server as the device of the client reaches it, with an IPv6 address in brackets. |
 
 The words after `--` reach both, after these. A deployed server takes the same `--port`, so the app reads one argument everywhere:
