@@ -13,7 +13,7 @@ function Prediction.new(peer, profile)
     return self
 end
 
--- A command leaves so early that it reaches the server before the server runs its step, with a margin for the frame that it waits for on both sides.
+-- A command leaves so early that it reaches the server before the server runs its step, with a margin for the frame that it waits for on both sides. A step that the newest state of the server already holds moves nothing here, as in the first moments of a match.
 function Prediction:play(dt, command)
     local target = self.time.clock.inputStep + self.margin
     self:show()
@@ -25,7 +25,7 @@ function Prediction:play(dt, command)
     while self.step < target do
         self.step = self.step + 1
         self.commands[self.step] = command
-        if self.own then
+        if self.own and self.step > self.confirmed then
             self:move(command)
         end
     end
