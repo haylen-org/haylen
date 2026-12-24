@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/3d/animation/BoneChain3D.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -72,7 +73,7 @@ void TwoBoneIk3D::apply(ModifierPose3D& pose) {
     const math::Vec3 reached = pose.getModel(end).position - root;
     pose.rotateModel(upper, math::Quat::between(reached, line));
     if (!settings.pole.isZero()) {
-        turnToPole(pose, line);
+        BoneChain3D::turnAround(pose, upper, line, pose.getModel(middle).position - root, settings.pole);
     }
 
     if (settings.matchRotation) {
@@ -80,18 +81,6 @@ void TwoBoneIk3D::apply(ModifierPose3D& pose) {
         held.rotation = goal.rotation;
         pose.setModel(end, held);
     }
-}
-
-void TwoBoneIk3D::turnToPole(ModifierPose3D& pose, math::Vec3 line) const {
-    const math::Vec3 axis = line.getNormalized();
-    const math::Vec3 joint = pose.getModel(middle).position - pose.getModel(upper).position;
-    const math::Vec3 bent = joint - axis * math::Vec3::dot(joint, axis);
-    const math::Vec3 wanted = settings.pole - axis * math::Vec3::dot(settings.pole, axis);
-    if (bent.getLength() <= 1e-6F || wanted.getLength() <= 1e-6F) {
-        return;
-    }
-
-    pose.rotateModel(upper, math::Quat::between(bent, wanted));
 }
 
 std::shared_ptr<TwoBoneIk3D> TwoBoneIk3D::read(const core::JsonReader& description) {

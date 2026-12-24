@@ -202,6 +202,15 @@ TEST_F(SkeletonModifier3DTest, BendsTwoBonesToReachATargetWithTheKneeTowardThePo
     posed.run(ik, {0.0F, -1.0F, 0.0F});
     expectNear(posed.positionOf(2), {0.0F, 0.0F, 0.0F}, 1e-3F);
     expectNear(posed.positionOf(1), {0.0F, 0.5F, 0.0F}, 0.01F);
+
+    // An arm that bends to the side opposite to the pole turns half a turn around its line, which leaves the hand on the target.
+    Posed bent(arm());
+    TwoBoneIk3D back({.upper = "Shoulder", .middle = "Elbow", .end = "Wrist", .pole = {0.0F, 0.0F, 1.0F}});
+    bent.run(back, {1.5F, 0.0F, 0.0F});
+    TwoBoneIk3D front({.upper = "Shoulder", .middle = "Elbow", .end = "Wrist", .pole = {0.0F, 0.0F, -1.0F}});
+    bent.run(front, {1.5F, 0.0F, 0.0F});
+    expectNear(bent.positionOf(2), {1.5F, 0.0F, 0.0F}, 1e-3F);
+    EXPECT_LT(bent.positionOf(1).z, -0.5F);
 }
 
 TEST_F(SkeletonModifier3DTest, ReachesWithCyclicCoordinateDescentWithinTheLimitsOfItsJoints) {

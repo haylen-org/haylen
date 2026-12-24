@@ -45,9 +45,6 @@ class TwoBoneIk3D final : public SkeletonModifier3D {
     [[nodiscard]] static Settings readSettings(const core::JsonReader& description);
 
   private:
-    // Turns the limb around the line from its root to the target, so its middle joint lies toward the pole.
-    void turnToPole(ModifierPose3D& pose, math::Vec3 line) const;
-
     Settings settings;
     std::size_t upper = 0;
     std::size_t middle = 0;

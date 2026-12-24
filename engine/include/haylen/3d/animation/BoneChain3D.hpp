@@ -43,6 +43,9 @@ class BoneChain3D final {
     // Turns each bone of the chain from the root down so its next joint lies toward the point of the same place of the chain, which keeps the lengths of the bones. The points hold one place for each bone of the chain.
     void aim(ModifierPose3D& pose, std::span<const math::Vec3> points) const;
 
+    // Turns the bone around the axis so what lies toward one direction comes to lie on the side of another, as a limb turns until its knee points forward, while what lies on the axis stays. A direction along the axis turns nothing.
+    static void turnAround(ModifierPose3D& pose, std::size_t bone, math::Vec3 axis, math::Vec3 from, math::Vec3 toward);
+
     // Reads the names of the keys `root` and `tip` of a description.
     [[nodiscard]] static BoneChain3D read(const core::JsonReader& description);
 
