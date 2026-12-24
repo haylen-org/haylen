@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <optional>
@@ -18,6 +19,12 @@ bool VisibilityPolygon::isFinite(math::Vec2 point) noexcept {
     return std::isfinite(point.x) && std::isfinite(point.y);
 }
 
+bool VisibilityPolygon::holds(const math::Segment2D& wall, math::Vec2 point) noexcept {
+    const math::Vec2 toStart = wall.start - point;
+    const math::Vec2 toEnd = wall.end - point;
+    return math::Vec2::cross(toStart, wall.end - wall.start) == 0.0F && math::Vec2::dot(toStart, toEnd) <= 0.0F;
+}
+
 const std::vector<math::Vec2>& VisibilityPolygon::compute(math::Vec2 origin, std::span<const math::Segment2D> walls, const math::Rect2D& bounds) {
     const bool finite = isFinite(bounds.getMin()) && isFinite(bounds.getMax()) && std::ranges::all_of(walls, [](const math::Segment2D& wall) { return isFinite(wall.start) && isFinite(wall.end); });
     if (!finite) {
@@ -30,7 +37,8 @@ const std::vector<math::Vec2>& VisibilityPolygon::compute(math::Vec2 origin, std
 
     // The bounds close the view, so every ray from the origin ends on some segment.
     const std::array<math::Vec2, 4> corners{bounds.getMin(), math::Vec2{bounds.getRight(), bounds.getTop()}, bounds.getMax(), math::Vec2{bounds.getLeft(), bounds.getBottom()}};
-    segments.assign(walls.begin(), walls.end());
+    segments.clear();
+    std::ranges::copy_if(walls, std::back_inserter(segments), [origin](const math::Segment2D& wall) { return !holds(wall, origin); });
     for (std::size_t corner = 0; corner < corners.size(); ++corner) {
         segments.push_back({corners[corner], corners[(corner + 1) % corners.size()]});
     }

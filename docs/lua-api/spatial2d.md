@@ -324,7 +324,7 @@ print(#ring)
 
 #### spatial2d.fieldOfView(grid, x, y, radius)
 
-Returns the cells of the grid that the cell `x`, `y` sees within `radius` cells, measured between cell centers, as a list of `{x, y}` tables. It uses the symmetric shadowcasting of Albert Ford: solid cells block sight and are visible themselves, and cells outside the grid count as solid. Sight is symmetric, so when an open cell sees another, the other sees it back, which keeps stealth fair.
+Returns the cells of the grid that the cell `x`, `y` sees within `radius` cells, measured between cell centers, as a list of `{x, y}` tables. It uses the symmetric shadowcasting of Albert Ford: solid cells block sight and are visible themselves, and cells outside the grid count as solid. Sight is symmetric, so when an open cell sees another, the other sees it back, which keeps stealth fair. A negative radius raises `A field of view needs a radius of zero or more cells.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -340,7 +340,7 @@ print(seen[10 * 30 + 11], seen[10 * 30 + 14]) -- true nil
 
 #### spatial2d.visibilityPolygon(origin, walls, bounds)
 
-Returns the outline of the area that the point `origin` sees among the wall segments, clipped to the rectangle `bounds`. The outline is a list of `Vec2` in order of increasing angle. It is the shape of a 2D light or of what a guard sees. Walls are segments such as `{{x1, y1}, {x2, y2}}`. Walls or bounds that are not finite raise `A visibility polygon needs finite walls and bounds.`, and an origin outside the bounds, or one that is not a number, raises `A visibility polygon needs an origin inside its bounds.`
+Returns the outline of the area that the point `origin` sees among the wall segments, clipped to the rectangle `bounds`. The outline is a list of `Vec2` in order of increasing angle. It is the shape of a 2D light or of what a guard sees. Walls are segments such as `{{x1, y1}, {x2, y2}}`. A wall that the origin lies on hides nothing, so a light that crosses a wall never goes out. Walls or bounds that are not finite raise `A visibility polygon needs finite walls and bounds.`, and an origin outside the bounds, or one that is not a number, raises `A visibility polygon needs an origin inside its bounds.`
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -928,6 +928,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `A k-d tree entry needs a finite point and a finite radius of zero or more.` | The point or the radius of `kdTree:set` is out of range. |
 | `The k-d tree changed since it was last built, so it needs "build" before a query.` | A `KdTree2D` was queried after a change and before `kdTree:build`. |
 | `bad argument #1 to 'set' (a value to store is required)` | The value of `structure:set` is `nil`. |
+| `A field of view needs a radius of zero or more cells.` | The radius of `spatial2d.fieldOfView` is negative. |
 | `Spatial bounds must be finite and have a non-negative size.` | A rectangle of a structure has a negative size or a component that is not finite. |
 | `A spatial query point must be finite.` | The point of a query is not finite. |
 | `A spatial query radius must not be negative.` | The `maxDistance` of a nearest query is negative. |

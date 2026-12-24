@@ -232,6 +232,19 @@ TEST(VisibilityPolygon2DTest, OutlinesWhatAPointSeesAmongWalls) {
     EXPECT_THROW(static_cast<void>(visibility.compute({50.0F, 50.0F}, pillar, {0.0F, 0.0F, std::numeric_limits<float>::infinity(), 100.0F})), std::invalid_argument);
 }
 
+TEST(VisibilityPolygon2DTest, SeesBothSidesOfAWallThatHoldsTheOrigin) {
+    VisibilityPolygon visibility;
+    const haylen::math::Rect2D room{0.0F, 0.0F, 100.0F, 100.0F};
+    const std::vector<haylen::math::Segment2D> walls{{{50.0F, 20.0F}, {50.0F, 80.0F}}, {{70.0F, 40.0F}, {70.0F, 60.0F}}};
+    for (const haylen::math::Vec2 origin : {haylen::math::Vec2{50.0F, 50.0F}, haylen::math::Vec2{50.0F, 20.0F}}) {
+        const std::vector<haylen::math::Vec2>& seen = visibility.compute(origin, walls, room);
+        EXPECT_TRUE(haylen::math::Geometry2D::contains(seen, {10.0F, 50.0F}));
+        EXPECT_TRUE(haylen::math::Geometry2D::contains(seen, {60.0F, 50.0F}));
+    }
+
+    EXPECT_FALSE(haylen::math::Geometry2D::contains(visibility.compute({50.0F, 50.0F}, walls, room), {90.0F, 50.0F}));
+}
+
 TEST(FloodFill2DTest, FillsConnectedCellsOfTheSameValue) {
     CellGrid grid(5, 5);
     for (int x = 0; x < 5; ++x) {
