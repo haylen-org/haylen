@@ -654,6 +654,43 @@ TEST_F(CollectionTest, ReordersWhereAFingerLifts) {
     EXPECT_EQ(findLastEvent("reorder").value, (core::Json{{"item", "i2"}, {"from", 2}, {"to", 5}}));
 }
 
+// The items open the place under the one in the hand, and stay where they are once the app moved the item there.
+TEST_F(CollectionTest, OpensThePlaceWhereTheLiftedItemLands) {
+    for (const std::string layout : {"", R"("layout": "grid", "lanes": 3, )"}) {
+        auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "reorderable": true, )" + layout + R"("types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
+        Collection& list = gui->getCollection("list");
+        const auto source = show(list, makeItems(20));
+        std::vector<math::Vec2> places;
+        for (std::size_t index = 0; index < 5; ++index) {
+            places.push_back(getItemBounds(list, index).getMin());
+        }
+
+        const math::Vec2 drop = getItemBounds(list, 4).getCenter() - math::Vec2{0.0F, 10.0F};
+        touch(platform::Event::Type::TouchBegan, 1, getItemBounds(list, 1).getCenter());
+        frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        touch(platform::Event::Type::TouchMoved, 1, drop);
+        frames(60);
+        for (std::size_t index = 2; index < 5; ++index) {
+            EXPECT_EQ(getItemBounds(list, index).getMin(), places[index - 1]) << layout << index;
+        }
+
+        touch(platform::Event::Type::TouchEnded, 1, drop);
+        frames(2);
+        EXPECT_EQ(findLastEvent("reorder").value, (core::Json{{"item", "i2"}, {"from", 2}, {"to", 5}}));
+        source->move(1, 4);
+        for (int frame = 0; frame < 30; ++frame) {
+            frames();
+            for (std::size_t index = 1; index < 4; ++index) {
+                ASSERT_LT((getItemBounds(list, index).getMin() - places[index]).getLength(), 1.0F) << layout << index << " in the frame " << frame;
+            }
+        }
+
+        EXPECT_EQ(getItemBounds(list, 4).getMin(), places[4]);
+        getUi().unmount(*gui);
+        clearEvents();
+    }
+}
+
 // The finger that lifted an item leaves for a gesture of the system, so the list keeps its order.
 TEST_F(CollectionTest, KeepsItsOrderWhenTheSystemTakesTheFinger) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "reorderable": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");

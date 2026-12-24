@@ -83,7 +83,8 @@ void DragAndDrop::drawMark(Context& context, const math::Rect2D& bounds, float r
 
 std::string_view DragAndDrop::findLeaving(Context& context, const Component& component) {
     const DragSession& drag = context.getDrag();
-    return drag.isFrom(component.getId()) ? std::string_view(drag.getPayload().item) : std::string_view();
+    const bool away = (drag.isActive() || drag.isReturning()) && drag.getPayload().source == component.getId();
+    return away ? std::string_view(drag.getPayload().item) : std::string_view();
 }
 
 void DragAndDrop::paintLifted(Painter& painter, Context& context, const math::Rect2D& bounds, float radius) {

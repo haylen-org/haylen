@@ -559,7 +559,11 @@ void Context::requestFrameAfter(double seconds) noexcept {
 
 void Context::beginFrame(double now, float delta) noexcept {
     ++frame;
-    drag.advance(backend);
+    drag.advance(backend, delta, getConditions().has(StyleKey::Condition::ReducedMotion));
+    if (drag.isReturning()) {
+        requestFrame();
+    }
+
     ignoringPointer = 0;
     frameTextCount = 0;
     frameCodePointCount = 0;

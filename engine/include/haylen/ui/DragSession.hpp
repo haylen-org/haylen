@@ -15,7 +15,7 @@ namespace haylen::ui {
 class Backend;
 class Component;
 
-// The one drag and drop of the UI, which every GUI shares, so a payload moves between the nodes of one GUI or of several. The pointer drags a payload while the press of its source holds it and drops it where the press lets go, in the next frame, so every target hears the drop whether it draws before or after the source, while a press that the system cancels, that the lost focus ends or whose source leaves drops nothing. The keyboard, gamepads, remotes and screen readers carry a payload through the focus until accept drops it on a target, cancel puts it back or its source stops drawing.
+// The one drag and drop of the UI, which every GUI shares, so a payload moves between the nodes of one GUI or of several. The pointer drags a payload while the press of its source holds it and drops it where the press lets go, in the next frame, so every target hears the drop whether it draws before or after the source, while a press that the system cancels, that the lost focus ends or whose source leaves drops nothing. A payload of the pointer that nothing takes glides back to the place it left. The keyboard, gamepads, remotes and screen readers carry a payload through the focus until accept drops it on a target, cancel puts it back or its source stops drawing.
 class DragSession final {
   public:
     // How the payload moves: the pointer drags it, or the focus carries it.
@@ -61,8 +61,8 @@ class DragSession final {
     // Ends the drag that the pointer of a backend makes, such as once its surface stops drawing.
     void leave(const Backend& backend) noexcept;
 
-    // Starts a frame of a backend, which follows the drag of its own pointer alone: a drag whose source no longer holds it or whose press was cancelled ends, and one whose pointer lifted lets go where it lifted.
-    void advance(const Backend& backend) noexcept;
+    // Starts a frame of a backend, which follows the drag of its own pointer alone: a drag whose source no longer holds it or whose press was cancelled ends, and one whose pointer lifted lets go where it lifted. A payload that glides back moves by the time since the frame before in seconds, or is back at once with reduced motion.
+    void advance(const Backend& backend, float delta, bool reducedMotion) noexcept;
 
     [[nodiscard]] bool isActive() const noexcept {
         return active;
@@ -72,6 +72,11 @@ class DragSession final {
     }
     [[nodiscard]] bool isCarried() const noexcept {
         return active && device == Device::Focus;
+    }
+
+    // Whether a payload that nothing took glides back to its place, when it is active no longer.
+    [[nodiscard]] bool isReturning() const noexcept {
+        return returning;
     }
     [[nodiscard]] Device getDevice() const noexcept {
         return device;
@@ -88,7 +93,7 @@ class DragSession final {
         return position;
     }
 
-    // How far the pointer took an entry of a source from the place it left, by the point that the press went down on, or nothing for any other entry.
+    // How far an entry of a source lies from the place it left while the pointer drags it, by the point that the press went down on, and while it glides back, or nothing for any other entry.
     [[nodiscard]] std::optional<math::Vec2> findOffset(const Component& source, std::string_view item) const noexcept;
 
     // Whether the payload left a node, or one entry of a node.
@@ -111,6 +116,16 @@ class DragSession final {
     void takeDrop() noexcept;
 
   private:
+    // Whether the pointer drags an entry of a source.
+    [[nodiscard]] bool isPulling(const Component& source, std::string_view item) const noexcept;
+
+    // Ends the drag of the pointer, whose payload glides back unless a target took it.
+    void finish() noexcept;
+
+    // How fast a payload glides back, as the share of the way that is left it covers in a second, and the distance in UI units within which it is back.
+    static constexpr float kReturnSpeed = 14.0F;
+    static constexpr float kReturnedDistance = 0.5F;
+
     Payload payload;
     math::Vec2 start;
     math::Vec2 position;
@@ -124,6 +139,7 @@ class DragSession final {
     bool releasing = false;
     bool released = false;
     bool delivered = false;
+    bool returning = false;
 };
 
 } // namespace haylen::ui

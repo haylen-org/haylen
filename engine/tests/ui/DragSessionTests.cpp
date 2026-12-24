@@ -99,6 +99,26 @@ TEST_F(DragSessionTest, LiftsTheRowThatTheFingerHolds) {
     EXPECT_EQ(places, (std::vector<math::Vec2>{resting, lifted}));
 }
 
+// Nothing takes a row between the lists, so it goes back the way it came, at once for a person who asked the system for less motion.
+TEST_F(DragSessionTest, GlidesBackWhatNothingTakes) {
+    for (const bool reduced : {false, true}) {
+        getFixture().device().setAccessibilitySettings({.reducedMotion = reduced});
+        const math::Vec2 between = getFirstRow("basket") + math::Vec2{0.0F, 400.0F};
+        touch(platform::Event::Type::TouchBegan, 1, getFirstRow("stall"));
+        frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        touch(platform::Event::Type::TouchMoved, 1, between);
+        frames(2);
+        touch(platform::Event::Type::TouchEnded, 1, between);
+        frames(4);
+        EXPECT_FALSE(getUi().getDrag().isActive());
+        EXPECT_EQ(getUi().getDrag().isReturning(), !reduced);
+
+        frames(60);
+        EXPECT_FALSE(getUi().getDrag().isReturning());
+        EXPECT_EQ(countDrops(), 0U);
+    }
+}
+
 // A node that waits near the end of an area scrolls it, and the finger keeps holding the node by the same point.
 TEST_F(DragSessionTest, KeepsTheNodeInTheHandWhileTheAreaScrolls) {
     getUi().unmount(*gui);

@@ -406,11 +406,18 @@ class Collection : public Component {
         std::size_t last = 0;
     };
 
-    // An item the pointer lifted to reorder it, with where the pointer holds it.
+    // An item the pointer lifted to reorder it, with where the press went down.
     struct Lift {
         std::size_t index = 0;
         std::string item;
-        math::Vec2 grab;
+        math::Vec2 start;
+    };
+
+    // The place that the items open for one that moves from an index to another, and the frames that it stays open for the app to move the item once it dropped there.
+    struct Opening {
+        std::size_t from = 0;
+        std::size_t to = 0;
+        int frames = kOpeningFrames;
     };
 
     class FlagScope;
@@ -423,6 +430,7 @@ class Collection : public Component {
     static constexpr float kSettleDistance = 0.5F;
     static constexpr float kScrollbarFadeDelay = 0.8F;
     static constexpr float kSlideSpeed = 14.0F;
+    static constexpr int kOpeningFrames = 4;
     static constexpr float kFadeSpeed = 6.0F;
     static constexpr float kScrollbarFade = 0.4F;
 
@@ -492,7 +500,7 @@ class Collection : public Component {
     void recycle(const std::shared_ptr<CollectionCell>& cell);
     [[nodiscard]] bool isAnimating(const CollectionCell& cell) const noexcept;
     void noteEntering(std::size_t first, std::size_t count);
-    void animate();
+    void animate(const Context& context);
     [[nodiscard]] bool isMoving() const;
     [[nodiscard]] bool isCovered(const CollectionCell& cell) const;
     void releaseOutside(const Range& window, std::optional<std::size_t> sticky);
@@ -520,12 +528,21 @@ class Collection : public Component {
 
     // Lifts the pressed item once the mouse drags it or a finger holds it, and reports where it lands.
     [[nodiscard]] bool takeLift(Context& context);
+    void holdLift(Context& context);
     void finishLift(Context& context);
+
+    // Whether the items open a place under a lifted one: along the axis of a list and in a grid whose items all take one lane.
+    [[nodiscard]] bool opensPlaces() const noexcept;
+
+    // How far an item lies from its place while the items open one, which its slide heads to.
+    [[nodiscard]] math::Vec2 getOpenedOffset(std::size_t index) const;
     [[nodiscard]] std::optional<std::size_t> findItemAt(math::Vec2 point) const;
 
     // Picks the focused item up or drops the carried one when accept presses an interactive cell of a reorderable collection, and returns whether it did.
     [[nodiscard]] bool takeCarry(Context& context, const CollectionCell& cell);
     bool drawLifted(Context& context, ItemStack::Id reveal);
+    bool drawSettling(Context& context, ItemStack::Id reveal);
+    bool drawRaised(Context& context, CollectionCell& cell, const math::Rect2D& rect, ItemStack::Id reveal);
     void paintDropMark(Painter& painter, Context& context, const math::Rect2D& target, bool before) const;
     void paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ItemStack::Id item) const;
     void takePaging(Context& context);
@@ -657,6 +674,10 @@ class Collection : public Component {
     std::string pressCandidate;
     std::string lastPressed;
     std::optional<Lift> lift;
+    std::optional<Opening> opening;
+
+    // The item that the pointer let go of, which draws over the others until it lies in its place.
+    std::string settling;
     float idle = 0.0F;
     bool moving = false;
 

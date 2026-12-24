@@ -586,6 +586,7 @@ void Collection::remapIndices(const CollectionSource::Change& change, std::size_
         pendingFocus = mapIndex(*pendingFocus, change);
     }
 
+    opening.reset();
     if (lift) {
         const std::optional<std::size_t> index = isExchanged(lift->index) ? std::nullopt : mapIndex(lift->index, change);
         if (index) {
@@ -992,16 +993,21 @@ void Collection::noteEntering(std::size_t first, std::size_t count) {
 
 // The content that glides, a scroll that aims at an item, a snap that waits for the content to rest and cells that slide or fade keep the frames coming.
 bool Collection::isMoving() const {
-    if (scroller->isMoving() || pullToRefresh->isMoving() || pendingScroll || !leavingCells.empty() || (snap != Snap::None && !dragging && idle < kSnapDelay)) {
+    if (scroller->isMoving() || pullToRefresh->isMoving() || pendingScroll || !leavingCells.empty() || (opening && !lift) || (snap != Snap::None && !dragging && idle < kSnapDelay)) {
         return true;
     }
 
-    return std::ranges::any_of(cells, [](const std::shared_ptr<CollectionCell>& cell) { return !cell->slide.isZero() || cell->opacity < 1.0F; });
+    return std::ranges::any_of(cells, [this](const std::shared_ptr<CollectionCell>& cell) { return cell->slide != getOpenedOffset(cell->index) || cell->opacity < 1.0F; });
 }
 
-// Moved cells slide from where they drew before the change to their new place, new cells fade in, and the cells of removed items fade out and go back to their pools. A new cell never shows under a cell that moves: it takes the slide of the cell before it, so a block of cells that moves carries it along, such as a feed whose rows move up as a row arrives at its end, and it fades in only once no moving cell covers its place.
-void Collection::animate() {
-    const float decay = std::exp(-kSlideSpeed * delta);
+// Moved cells slide from where they drew before the change to their new place, or beside the place that opens for a lifted item, new cells fade in, and the cells of removed items fade out and go back to their pools. A new cell never shows under a cell that moves: it takes the slide of the cell before it, so a block of cells that moves carries it along, such as a feed whose rows move up as a row arrives at its end, and it fades in only once no moving cell covers its place.
+void Collection::animate(const Context& context) {
+    if (opening && !lift && --opening->frames < 0) {
+        opening.reset();
+    }
+
+    const bool still = !animateChanges || context.getConditions().has(StyleKey::Condition::ReducedMotion);
+    const float decay = still ? 0.0F : std::exp(-kSlideSpeed * delta);
     const double far = getMainLength() * 2.0;
     for (const std::shared_ptr<CollectionCell>& cell : cells) {
         if (cell->origin) {
@@ -1009,10 +1015,10 @@ void Collection::animate() {
             cell->slide = std::fabs(offset.x) < far && std::fabs(offset.y) < far ? offset : math::Vec2{};
             cell->origin.reset();
         } else {
-            cell->slide = cell->slide * decay;
-            if (std::fabs(cell->slide.x) < kSettleDistance && std::fabs(cell->slide.y) < kSettleDistance) {
-                cell->slide = {};
-            }
+            const math::Vec2 rest = getOpenedOffset(cell->index);
+            const math::Vec2 left = (cell->slide - rest) * decay;
+            const bool settled = std::fabs(left.x) < kSettleDistance && std::fabs(left.y) < kSettleDistance;
+            cell->slide = settled ? rest : rest + left;
         }
     }
 
@@ -1084,7 +1090,7 @@ void Collection::bindCell(const std::shared_ptr<CollectionCell>& cell, std::size
     cell->type.bind(*cell, *source, index, selection != Selection::None && selected[index] != 0);
 
     if (!rebinding) {
-        cell->slide = {};
+        cell->slide = getOpenedOffset(index);
         cell->origin.reset();
         cell->opacity = std::ranges::find(entering, cell->item) != entering.end() ? 0.0F : 1.0F;
     }
@@ -1289,7 +1295,7 @@ void Collection::render(Context& context, const math::Rect2D& bounds) {
             takeInput(context);
         }
 
-        animate();
+        animate(context);
         if (isMoving()) {
             context.requestFrame();
         }
@@ -1317,7 +1323,7 @@ void Collection::render(Context& context, const math::Rect2D& bounds) {
     bindWindow(context);
     types->trim(static_cast<std::size_t>(poolSize));
     settle();
-    animate();
+    animate(context);
     if (isMoving()) {
         context.requestFrame();
     }
@@ -1490,7 +1496,7 @@ void Collection::followPress(Context& context, bool underPointer) {
     }
 
     if (lift) {
-        context.carryItem();
+        holdLift(context);
         return;
     }
 
@@ -1602,25 +1608,83 @@ bool Collection::takeLift(Context& context) {
     }
 
     const CollectionCell& cell = *findCell(*index);
-    lift = Lift{.index = *index, .item = cell.item, .grab = press->start - cell.placed.getMin()};
+    lift = Lift{.index = *index, .item = cell.item, .start = press->start};
+    settling.clear();
     pressCandidate.clear();
     pendingScroll.reset();
+    holdLift(context);
     context.emit(*this, DragStarted{.item = lift->item, .index = lift->index + 1});
     return true;
 }
 
-// An item whose press the system cancelled goes back to its place.
+// The drag of the UI keeps the item in the hand while the content scrolls under it. A list moves its item along its axis alone.
+void Collection::holdLift(Context& context) {
+    const math::Vec2 pointer = context.getBackend().getPointer().getLastPosition();
+    math::Vec2 position = pointer;
+    if (arrangement == Arrangement::Linear) {
+        (isVertical() ? position.x : position.y) = isVertical() ? lift->start.x : lift->start.y;
+    }
+
+    const math::Vec2 home = getItemRect(lift->index).getMin();
+    context.getDrag().hold(*this, {.source = getId(), .item = lift->item}, {.backend = context.getBackend(), .start = lift->start, .position = position, .home = home});
+    context.carryItem();
+
+    opening.reset();
+    if (const std::optional<std::size_t> target = findItemAt(pointer); target && *target != lift->index) {
+        opening = Opening{.from = lift->index, .to = *target};
+    }
+}
+
+// The item slides from the hand into the place that opened for it, which stays open until the app moved the item. An item over its own place, or whose press the system cancelled, slides back.
 void Collection::finishLift(Context& context) {
+    DragSession& drag = context.getDrag();
     const Lift lifted = *std::exchange(lift, std::nullopt);
-    if (!context.getBackend().getScrollArbiter().getPress().lifted) {
+    if (CollectionCell* cell = findCell(lifted.index)) {
+        cell->slide = drag.findOffset(*this, lifted.item).value_or(math::Vec2{});
+        settling = lifted.item;
+    }
+
+    if (!opening || !drag.isDropping()) {
+        opening.reset();
         return;
     }
 
-    const math::Vec2 pointer = context.getBackend().getPointer().getLastPosition();
-    const std::optional<std::size_t> target = findItemAt(pointer);
-    if (target && *target != lifted.index) {
-        context.emit(*this, Reordered{.item = lifted.item, .from = lifted.index + 1, .to = *target + 1});
+    context.emit(*this, Reordered{.item = lifted.item, .from = opening->from + 1, .to = opening->to + 1});
+    drag.takeDrop();
+}
+
+bool Collection::opensPlaces() const noexcept {
+    return arrangement == Arrangement::Linear || (arrangement == Arrangement::Grid && spans.empty());
+}
+
+// The items between the two places move by the room of the item that leaves in a list, and to the place of their neighbor in a grid. The item that dropped lies in the place that they left. A sticky item at the start of the view stays there.
+math::Vec2 Collection::getOpenedOffset(std::size_t index) const {
+    if (!opening || !opensPlaces()) {
+        return {};
     }
+
+    const auto [from, to, frames] = *opening;
+    const bool forward = from < to;
+    const bool between = forward ? index > from && index <= to : index >= to && index < from;
+    if ((!between && index != from) || (index == from && lift) || index == findSticky()) {
+        return {};
+    }
+
+    const math::Rect2D home = getItemRect(index);
+    if (arrangement == Arrangement::Grid) {
+        const std::size_t taken = index == from ? to : (forward ? index - 1 : index + 1);
+        return getItemRect(taken).getMin() - home.getMin();
+    }
+
+    if (index != from) {
+        const float room = placement->getExtent(from) + gapLength;
+        const float moved = forward != isMirrored() ? -room : room;
+        return isVertical() ? math::Vec2{0.0F, moved} : math::Vec2{moved, 0.0F};
+    }
+
+    const math::Rect2D place = getItemRect(to);
+    const bool atEnd = forward != isMirrored();
+    return isVertical() ? math::Vec2{0.0F, (atEnd ? place.getBottom() - home.height : place.y) - home.y} : math::Vec2{(atEnd ? place.getRight() - home.width : place.x) - home.x, 0.0F};
 }
 
 // Returns the item under a point, or the item nearest to it along its line or its lane, where the point lies across the axis from the start of the cells in the reading direction.
@@ -1640,12 +1704,13 @@ bool Collection::takeCarry(Context& context, const CollectionCell& cell) {
     DragSession& drag = context.getDrag();
     if (drag.isCarried() && drag.isFrom(getId())) {
         const std::string& carried = drag.getPayload().item;
-        if (carried != cell.item) {
-            if (const std::optional<std::size_t> from = findItem(carried)) {
-                context.emit(*this, Reordered{.item = carried, .from = *from + 1, .to = cell.index + 1});
-            }
+        const std::optional<std::size_t> from = carried != cell.item ? findItem(carried) : std::nullopt;
+        if (!from) {
+            drag.cancel();
+            return true;
         }
 
+        context.emit(*this, Reordered{.item = carried, .from = *from + 1, .to = cell.index + 1});
         drag.takeDrop();
         return true;
     }
@@ -1664,39 +1729,50 @@ std::optional<std::size_t> Collection::findCellIndex(std::string_view item) cons
     return found != cells.end() ? std::optional<std::size_t>((*found)->index) : std::nullopt;
 }
 
-// The lifted item follows the pointer above the other cells, along the axis of a list and freely in a grid, with a mark where it would land.
+// The lifted item follows the pointer above the other cells, along the axis of a list and freely in a grid, while the others open the place where it would land, or a mark shows it where the items take different lanes.
 bool Collection::drawLifted(Context& context, ItemStack::Id reveal) {
     CollectionCell* cell = findCell(lift->index);
     if (cell == nullptr || cell->waiting) {
         return false;
     }
 
-    DrawList& under = context.getFrameDrawList();
-    Painter underPainter(under);
-    const math::Vec2 pointer = context.getBackend().getPointer().getLastPosition();
-    if (const std::optional<std::size_t> target = findItemAt(pointer); target && *target != lift->index) {
-        paintDropMark(underPainter, context, getItemRect(*target), *target < lift->index);
+    if (opening && !opensPlaces()) {
+        DrawList& marks = context.getFrameDrawList();
+        Painter painter(marks);
+        paintDropMark(painter, context, getItemRect(opening->to), opening->to < opening->from);
+        context.play(marks);
     }
 
-    math::Rect2D rect = getItemRect(lift->index);
-    if (arrangement != Arrangement::Linear || !isVertical()) {
-        rect.x = pointer.x - lift->grab.x;
-    }
-
-    if (arrangement != Arrangement::Linear || isVertical()) {
-        rect.y = pointer.y - lift->grab.y;
-    }
-
-    const float radius = context.getMetric(Theme::Metric::CellRadius);
-    Surfaces::fill(underPainter, rect, context.getColor(Theme::Color::Raised), radius);
-    context.play(under);
-    const bool focused = drawCell(context, *cell, rect.translated(math::Vec2{} - cell->slide), reveal);
+    const math::Vec2 offset = context.getDrag().findOffset(*this, lift->item).value_or(math::Vec2{});
+    const math::Rect2D rect = getItemRect(lift->index).translated(offset);
+    const bool focused = drawRaised(context, *cell, rect.translated(math::Vec2{} - cell->slide), reveal);
 
     DrawList& over = context.getFrameDrawList();
-    Painter overPainter(over);
-    Surfaces::outline(overPainter, rect, context.getColor(Theme::Color::Accent), radius, context.getMetric(Theme::Metric::FocusWidth));
+    Painter painter(over);
+    Surfaces::outline(painter, rect, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::CellRadius), context.getMetric(Theme::Metric::FocusWidth));
     context.play(over);
     return focused;
+}
+
+bool Collection::drawSettling(Context& context, ItemStack::Id reveal) {
+    const std::optional<std::size_t> index = findCellIndex(settling);
+    CollectionCell* cell = index ? findCell(*index) : nullptr;
+    const bool drawn = cell != nullptr && !cell->waiting && *index != findSticky();
+    if (!drawn || cell->slide == getOpenedOffset(*index)) {
+        settling.clear();
+        return drawn && drawCell(context, *cell, getItemRect(*index), reveal);
+    }
+
+    return drawRaised(context, *cell, getItemRect(*index), reveal);
+}
+
+// A cell over the others lies on the raised color, so none of them shows through it.
+bool Collection::drawRaised(Context& context, CollectionCell& cell, const math::Rect2D& rect, ItemStack::Id reveal) {
+    DrawList& under = context.getFrameDrawList();
+    Painter painter(under);
+    Surfaces::fill(painter, rect.translated(cell.slide), context.getColor(Theme::Color::Raised), context.getMetric(Theme::Metric::CellRadius));
+    context.play(under);
+    return drawCell(context, cell, rect, reveal);
 }
 
 // The mark is a bar in the gap on the side of the target the item lands on: across the axis of a list and of the lane of a staggered grid, and along it between the lanes of a grid.
@@ -1894,7 +1970,7 @@ void Collection::drawCells(Context& context, const Range& window, std::optional<
     const ItemStack::Id reveal = context.getFocus().getReveal();
     bool focusDrawn = false;
     for (const std::shared_ptr<CollectionCell>& cell : cells) {
-        if (cell->index >= window.first && cell->index <= window.last && cell->index != sticky && !cell->waiting && (!lift || cell->index != lift->index)) {
+        if (cell->index >= window.first && cell->index <= window.last && cell->index != sticky && !cell->waiting && (!lift || cell->index != lift->index) && (settling.empty() || cell->item != settling)) {
             focusDrawn = drawCell(context, *cell, getItemRect(cell->index), reveal) || focusDrawn;
         }
     }
@@ -1912,6 +1988,8 @@ void Collection::drawCells(Context& context, const Range& window, std::optional<
 
     if (lift) {
         focusDrawn = drawLifted(context, reveal) || focusDrawn;
+    } else if (!settling.empty()) {
+        focusDrawn = drawSettling(context, reveal) || focusDrawn;
     }
 
     drawProxy(context, focusDrawn, reveal);
@@ -2265,6 +2343,8 @@ void Collection::noticeHiddenCells(Context& context) {
 // Changes that arrive while the collection does not draw apply at once once it shows again, so no item fades in for them.
 void Collection::drawingStopped(Context& context) {
     lift.reset();
+    opening.reset();
+    settling.clear();
 
     for (const std::shared_ptr<CollectionCell>& cell : leavingCells) {
         recycle(cell);
