@@ -2104,7 +2104,6 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/TreeWorlds3D.cpp
     src/3d/physics/Vehicle3D.cpp
     src/3d/physics/VehicleComponent3D.cpp
-    src/3d/physics/VehicleGearbox3D.cpp
     src/3d/physics/VehicleHelper3D.cpp
     src/3d/physics/VehicleWheelComponent3D.cpp
     src/3d/physics/WheeledVehicle3D.cpp

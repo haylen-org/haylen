@@ -228,7 +228,7 @@ SoftBodyShape3D::Settings SoftBodyShape3D::Settings::box(const Box& box) {
     return settings;
 }
 
-// The first vertex is the top pole, the last one the bottom pole, and the rings go from the top down, each turning counter-clockwise as seen from above.
+// The first vertex is the top pole, the last one the bottom pole, and the rings go from the top down, each turning clockwise as seen from above.
 SoftBodyShape3D::Settings SoftBodyShape3D::Settings::sphere(const Sphere& sphere) {
     requireSide("rings of a sphere", sphere.rings, 1);
     requireSide("segments of a sphere", sphere.segments, 3);
