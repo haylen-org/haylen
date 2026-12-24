@@ -281,7 +281,11 @@ class Context final {
     void popStyle();
 
     [[nodiscard]] math::Color getColor(Theme::Color role) const noexcept;
+    // The value of a metric for the node being measured or drawn. The heights of the controls, the rows and the bars that hold a line of text grow with the text scale by as much as that line, so the text keeps its room inside them.
     [[nodiscard]] float getMetric(Theme::Metric role) const noexcept;
+
+    // Returns the value of a metric as it grows with the text scale, for a value that comes from elsewhere, such as the theme itself.
+    [[nodiscard]] float growWithText(Theme::Metric role, float value) const noexcept;
 
     // The tokens of the theme around the node: a length such as `space.medium`, a color of the palette by its name without the prefix, which throws for a name the palette does not hold, a level of elevation, which takes a level between two levels from the line between them, and a step of the type scale.
     [[nodiscard]] float getLength(Theme::Length token) const noexcept;
@@ -789,6 +793,9 @@ class Context final {
     [[nodiscard]] float alignHorizontally(Alignment alignment, float start, float available, float size) const noexcept;
 
   private:
+    // The height of a line of most fonts, as a share of the size of its em square.
+    static constexpr float kLineShare = 1.25F;
+
     // Fills the translation of a value with a key from the catalog.
     void translate(const TextValue& value) const;
 

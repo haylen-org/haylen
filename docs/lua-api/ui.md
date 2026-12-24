@@ -3659,7 +3659,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 
 #### ui.themeMetric(name)
 
-Returns a [metric](#theme-metrics) of the active theme. An unknown metric raises `The theme has no metric named "<name>".`.
+Returns a [metric](#theme-metrics) of the active theme. The heights that hold a line of text come as the UI draws them, grown with the [text scale](#uisettextscalescale). An unknown metric raises `The theme has no metric named "<name>".`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4280,7 +4280,7 @@ ui.setForcedColors('system')
 
 #### ui.setTextScale(scale)
 
-Sets how much larger the text of every GUI draws than the font sizes of its theme and styles. The `scale` is a number from 0.5 to 4, or `'system'`. The value `'system'` follows the text size of the system, as [`accessibility.settings().textScale`](accessibility.md#accessibilitysettings) reports it, and it is how the UI starts. Controls grow with their text, so a layout made for the normal size keeps its text inside its controls. Any other value raises `The text scale of the UI is a number from 0.5 to 4, or "system" to follow the text size of the system.`.
+Sets how much larger the text of every GUI draws than the font sizes of its theme and styles. The `scale` is a number from 0.5 to 4, or `'system'`. The value `'system'` follows the text size of the system, as [`accessibility.settings().textScale`](accessibility.md#accessibilitysettings) reports it, and it is how the UI starts. Controls grow with their text: the metrics `controlHeight`, `listRowHeight`, `chipHeight` and `windowTitleHeight` grow by as much as the line of text that they hold. So a layout made for the normal size keeps its text inside its controls. Any other value raises `The text scale of the UI is a number from 0.5 to 4, or "system" to follow the text size of the system.`.
 
 ```lua
 local preferences = require('haylen.preferences')

@@ -1154,7 +1154,8 @@ int UiBinding::themeMetric(lua_State* L) {
         throw std::runtime_error(std::format("The theme has no metric named \"{}\".", name));
     }
 
-    lua::Stack::push(L, getUi(L).getTheme().getMetric(*role));
+    haylen::ui::Ui& ui = getUi(L);
+    lua::Stack::push(L, ui.getContext().growWithText(*role, ui.getTheme().getMetric(*role)));
     return 1;
 }
 

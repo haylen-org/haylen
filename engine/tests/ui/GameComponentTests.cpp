@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -86,6 +87,36 @@ TEST_F(GameComponentTest, GrowsARingToHoldItsTextAtALargeTextSize) {
     const math::Vec2 grown = getBounds(*gui, "level").getSize();
     EXPECT_GT(grown.x, 72.0F);
     EXPECT_EQ(grown.x, grown.y);
+}
+
+// The heights that hold a line of text grow with it, so neither a control nor a row cuts its text at a large text size, and a node that bounds its text keeps its height.
+TEST_F(GameComponentTest, GrowsControlsAndRowsWithTheirText) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "button", "id": "play", "text": "Play"},
+        {"kind": "textField", "id": "name", "value": "Ana"},
+        {"kind": "chip", "id": "wood", "text": "Wood"},
+        {"kind": "list", "id": "list", "items": [{"id": "one", "text": "One"}]},
+        {"kind": "label", "id": "line", "text": "Line"},
+        {"kind": "button", "id": "bounded", "text": "Bounded", "maxTextScale": 1}
+    ]})");
+    // clang-format on
+    frames(2);
+    const float line = getBounds(*gui, "line").height;
+    std::map<std::string, float> heights;
+    for (const std::string id : {"play", "name", "list", "bounded"}) {
+        heights[id] = getBounds(*gui, id).height;
+    }
+
+    getUi().setTextScale(3.0F);
+    frames(2);
+    const float grown = getBounds(*gui, "line").height - line;
+    for (const std::string id : {"play", "name", "list"}) {
+        EXPECT_GE(getBounds(*gui, id).height, heights[id] + grown - 1.0F) << id;
+    }
+
+    EXPECT_GT(getBounds(*gui, "wood").height, getMetric(Theme::Metric::ChipHeight));
+    EXPECT_EQ(getBounds(*gui, "bounded").height, heights["bounded"]);
 }
 
 TEST_F(GameComponentTest, StepsNumbersAndOptions) {

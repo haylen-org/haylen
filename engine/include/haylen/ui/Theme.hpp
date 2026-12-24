@@ -537,6 +537,8 @@ class Theme final {
     [[nodiscard]] static std::optional<Metric> metricFromName(std::string_view value) noexcept;
 
     // The family of text whose curve the text scale of the system grows a font role or a step of the type scale by.
+    // The font whose line a metric holds, such as the body text of `listRowHeight`, or nothing for a metric that holds no text.
+    [[nodiscard]] static std::optional<Font> findLineFont(Metric role) noexcept;
     [[nodiscard]] static platform::TextCurve::Family getFamily(Font role) noexcept;
     [[nodiscard]] static platform::TextCurve::Family getFamily(TypeRole role) noexcept;
 

@@ -31,6 +31,9 @@ class Avatar final : public Component {
     void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // The share of the circle that the initials take across at most.
+    static constexpr float kInitialsShare = 0.8F;
+
     // Takes the first letter of the first two words.
     [[nodiscard]] static std::string getInitials(std::string_view fullName);
 

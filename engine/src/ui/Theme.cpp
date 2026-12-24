@@ -522,6 +522,20 @@ const std::bitset<Theme::kMetricCount> Theme::kDensityMetrics = makeDensityMetri
 
 const std::array<Theme::ForcedColor, Theme::kColorCount> Theme::kForcedColors = makeForcedColors();
 
+std::optional<Theme::Font> Theme::findLineFont(Metric role) noexcept {
+    switch (role) {
+    case Metric::ControlHeight:
+    case Metric::WindowTitleHeight:
+        return Font::Button;
+    case Metric::ListRowHeight:
+        return Font::Body;
+    case Metric::ChipHeight:
+        return Font::Caption;
+    default:
+        return std::nullopt;
+    }
+}
+
 std::bitset<Theme::kMetricCount> Theme::makeDensityMetrics() {
     std::bitset<kMetricCount> scaled;
     for (const Metric metric : {Metric::ControlHeight, Metric::ControlPaddingY, Metric::ItemSpacing, Metric::ListRowHeight, Metric::ChipHeight, Metric::ContentSpacing, Metric::RowPadding}) {

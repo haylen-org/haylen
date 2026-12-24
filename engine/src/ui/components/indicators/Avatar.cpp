@@ -37,7 +37,19 @@ void Avatar::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     Surfaces::fill(painter, circle, context.getColor(Theme::Color::AccentBackground), side * 0.5F);
-    Typography::drawAligned(painter, context, Theme::Font::Button, circle, context.getColor(Theme::Color::AccentText), getInitials(context.getText(name)), Alignment::Center);
+
+    // The initials keep the size of their font while they fit the circle, and shrink to it in a small avatar or at a large text size, so none of them is cut.
+    const std::string initials = getInitials(context.getText(name));
+    text::Style style = Typography::getStyle(context, Theme::Font::Button);
+    style.color = context.getColor(Theme::Color::AccentText);
+    math::Vec2 taken = Typography::layout(context, Theme::Font::Button, initials, style)->size;
+    const float fit = std::min(side * kInitialsShare / std::max(taken.x, 1.0F), side / std::max(taken.y, 1.0F));
+    if (fit < 1.0F) {
+        style.size *= fit;
+        taken = Typography::layout(context, Theme::Font::Button, initials, style)->size;
+    }
+
+    Typography::drawLayout(painter, context, Theme::Font::Button, initials, style, circle.getCenter() - taken * 0.5F);
 }
 
 std::string Avatar::getInitials(std::string_view fullName) {
