@@ -1,4 +1,4 @@
--- Comfort in XR: the rig that carries the space of a session through a world larger than the room, with the five ways that spare a person the sickness of a world that moves while the body stays still. The person teleports along an arc, turns in steps or smoothly, walks with a stick while a vignette darkens the edges of the view, stands or sits, and comes back to the start. The stage shows the person and the room of the session from outside, and a picture beside it what the person sees. A session of the runtime "inline" drives it in every window, and an immersive one in a headset.
+-- Comfort in XR: the rig that carries the space of a session through a world larger than the room, with the five ways that spare a person the sickness of a world that moves while the body stays still. The person teleports along an arc, turns in steps or smoothly, walks with a stick while a vignette darkens the edges of the view, stands or sits, and comes back to the start. The stage shows the person, the way they look and the room of the session from outside, and a picture beside it what the person sees. A session of the runtime "inline" drives it in every window, and an immersive one in a headset.
 local animation3d = require('haylen.animation3d')
 local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
@@ -26,18 +26,22 @@ Comfort.bounds = m.box3d({-3.1, 0, -2.1}, {3.1, 1.9, 2.1})
 -- The floor that the person stands on, the pool and the column on it, in meters, and the height of the top of the floor.
 Comfort.floor = m.vec3(6.2, 0.04, 4.2)
 Comfort.floorTop = 0.02
-Comfort.pool = {at = m.vec3(1.35, 0, 0.35), radius = 0.6, height = 0.36}
-Comfort.column = {at = m.vec3(-0.3, 0, -1.2), radius = 0.24, height = 1.7}
+Comfort.pool = {at = m.vec3(1.9, 0, -0.1), radius = 0.6, height = 0.36}
+Comfort.column = {at = m.vec3(0.9, 0, -1.35), radius = 0.24, height = 1.7}
 
--- Where the person starts, looking along the negative axis `z`, and the places that the tour teleports to.
-Comfort.start = m.vec3(-1.9, Comfort.floorTop, 0.9)
-Comfort.goals = {m.vec3(0.2, Comfort.floorTop, 1.5), m.vec3(2.4, Comfort.floorTop, -1.3), m.vec3(-2.1, Comfort.floorTop, -1.2)}
+-- Where the person starts and looks, and the places that the tour teleports to. From each of them the person sees the pool and the column, before and after the turn of the tour.
+Comfort.start = m.vec3(-2.1, Comfort.floorTop, 1.1)
+Comfort.startFacing = math.rad(-72)
+Comfort.goals = {m.vec3(-0.7, Comfort.floorTop, 1.5), m.vec3(-2.3, Comfort.floorTop, 0.3)}
 Comfort.goalBox = m.box3d({-2.8, Comfort.floorTop, -1.8}, {2.8, Comfort.floorTop, 1.8})
 
 -- The room of the session that the rig carries, in meters, and the height of the eyes of the wooden puppet that stands for the person.
 Comfort.room = m.vec2(2.2, 1.7)
 Comfort.roomLine = 0.045
 Comfort.puppetEyes = 1.73
+
+-- The wedge on the floor before the person that shows where they look, from its near edge to its far one in meters, and half of its angle.
+Comfort.wedge = {near = 0.36, far = 0.8, half = math.rad(26)}
 
 -- The layer of what only the stage shows: the person and their room, which their own eyes do not see.
 Comfort.outsideLayer = 2
@@ -53,13 +57,14 @@ Comfort.turnPush = 0.7
 Comfort.walkPush = 1.2
 
 -- What the test does by itself until the person takes over, and the seconds between two steps.
-Comfort.tour = {'aim', 'teleport', 'turn', 'walk'}
+Comfort.tour = {'aim', 'teleport', 'left', 'walk', 'aim', 'teleport', 'right', 'walk', 'recenter'}
 Comfort.tourTime = 1.7
 
--- The picture of what the person sees, in pixels.
-Comfort.pictureSize = m.vec2(480, 300)
+-- The picture of what the person sees, in pixels, and the shares of the play area that it takes, of the width on any screen and of the height at most. A wide screen, such as that of a phone, crops the picture at its top and bottom.
+Comfort.pictureSize = m.vec2(800, 500)
+Comfort.pictureShare = m.vec2(0.35, 0.66)
 
-Comfort.colors = {good = '#FF3BB88F', bad = '#FFF0473E', room = '#FFFFC93C'}
+Comfort.colors = {good = '#FF3BB88F', bad = '#FFF0473E', room = '#FFFFC93C', look = '#FF9B6FE0'}
 Comfort.turnItems = {{id = 'snap', text = 'In steps'}, {id = 'smooth', text = 'Smooth'}}
 Comfort.postureItems = {{id = 'standing', text = 'Standing'}, {id = 'seated', text = 'Seated'}}
 
@@ -74,8 +79,8 @@ function Comfort:enter()
     self.results = Results(self.entry.code)
     self.carrier = xr.newRig({eyeHeight = 1.6, moveSpeed = 1.2, vignetteStrength = 0.7})
     self.posture = 'standing'
-    self.feet, self.facing = Comfort.start, 0
-    self.goal, self.goalIndex = Comfort.goals[1], 2
+    self.feet, self.facing = Comfort.start, Comfort.startFacing
+    self.goal, self.goalIndex = Comfort.goals[1], 1
     self.touring, self.tourStep, self.tourLeft = true, 1, 0.6
     self.turnPush, self.turnLeft, self.walkLeft = 0, 0, 0
 
@@ -90,13 +95,13 @@ function Comfort:enter()
     local handle = self:addHandle({id = 'landing', text = 'Aim', box = Comfort.goalBox, color = Comfort.colors.good, get = function() return self.goal end, set = function(point) self.touring = false self.goal = point end})
     handle.marker.layers = Comfort.outsideLayer
     self:label({text = 'Person', node = self.person, box = m.box3d({-0.3, 0, -0.3}, {0.3, 1.9, 0.3}), side = 'above'})
-    self:legend({{Comfort.colors.room, 'Room of the session'}, {Comfort.colors.good, 'Lands there'}, {Comfort.colors.bad, 'No place to stand'}})
+    self:legend({{Comfort.colors.look, 'Where the person looks'}, {Comfort.colors.room, 'Room of the session'}, {Comfort.colors.good, 'Lands there'}, {Comfort.colors.bad, 'No place to stand'}})
     self:frame({
         hint = 'The rig carries the room of the session through the world, always around the head. Teleport to where the arc lands, give the stick the same push with turns in steps and with smooth ones, and walk to see the edges of the view darken while the world moves. In a headset, the trigger of the right controller aims and steps, and the sticks turn and walk.',
         act = 'Step to where you point',
         actions = Comfort.actions,
         code = self:source(),
-        overlay = {ui.panel{id = 'seenPanel', anchor = 'bottomRight', anchorTo = 'parent', margin = 16, padding = 10, gap = 6, ui.label{text = 'What the person sees', font = 'caption'}, ui.image{image = '@comfort-view', width = Comfort.pictureSize.x * 0.75, height = Comfort.pictureSize.y * 0.75, radius = 10}}},
+        overlay = {ui.panel{id = 'seenPanel', anchor = 'bottomRight', anchorTo = 'parent', margin = 16, padding = 10, gap = 6, ui.label{text = 'What the person sees', font = 'caption'}, ui.image{id = 'seen', image = '@comfort-view', width = Comfort.pictureSize.x * 0.65, height = Comfort.pictureSize.y * 0.65, fit = 'cover', radius = 10}}},
         controls = {
             ui.button{id = 'teleport', text = 'Teleport to the landing', variant = 'primary', onClick = function() self.touring = false self:teleport() end},
             ui.formField{label = 'Turns', ui.stepper{id = 'turning', items = Comfort.turnItems, selected = self.carrier.turning, wrap = true, onChange = function(event) self.carrier.turning = event.value self:setCode(self:source()) end}},
@@ -106,7 +111,7 @@ function Comfort:enter()
             ui.formField{label = 'Vignette while moving', ui.slider{id = 'vignette', min = 0, max = 1, step = 0.05, value = self.carrier.vignetteStrength, showValue = true, decimals = 2, onChange = function(event) self.carrier.vignetteStrength = event.value self:setCode(self:source()) end}},
             ui.formField{label = 'Posture', ui.stepper{id = 'posture', items = Comfort.postureItems, selected = self.posture, wrap = true, onChange = function(event) self.posture = event.value self:recenter(self.feet, self.facing) self:setCode(self:source()) end}},
             ui.formField{label = 'Height of the eyes', ui.slider{id = 'eyes', min = 1, max = 2, step = 0.05, value = self.carrier.eyeHeight, showValue = true, decimals = 2, onChange = function(event) self.carrier.eyeHeight = event.value self:recenter(self.feet, self.facing) self:setCode(self:source()) end}},
-            ui.button{id = 'recenter', text = 'Recenter at the start', onClick = function() self.touring = false self:recenter(Comfort.start, 0) end},
+            ui.button{id = 'recenter', text = 'Recenter at the start', onClick = function() self.touring = false self:recenter(Comfort.start, Comfort.startFacing) end},
             ui.sectionTitle{text = 'Headset'},
             ui.button{id = 'open', text = 'Open an immersive session', onClick = function() self:open() end},
             ui.button{id = 'close', text = 'Close the session', onClick = function() self:close() end},
@@ -128,7 +133,7 @@ function Comfort:makePlace(world)
     world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = pool.radius, bottomRadius = pool.radius, height = pool.height, radialSegments = 64}), {pickable = true}), materials = {self:material('stone')}, transform = m.compose(pool.at + m.vec3(0, pool.height / 2, 0))})
     world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = pool.radius - 0.08, bottomRadius = pool.radius - 0.08, height = 0.02, radialSegments = 64})), materials = {self:material('body')}, transform = m.compose(pool.at + m.vec3(0, pool.height, 0)), castsShadows = false})
     world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = column.radius * 0.85, bottomRadius = column.radius, height = column.height, radialSegments = 48}), {pickable = true}), materials = {self:material('stone')}, transform = m.compose(column.at + m.vec3(0, column.height / 2, 0))})
-    world:add({mesh = graphics3d.newMesh(primitives.sphere({radius = column.radius, widthSegments = 48, heightSegments = 24})), materials = {self:material('soft')}, transform = m.compose(column.at + m.vec3(0, column.height + 0.12, 0))})
+    world:add({mesh = graphics3d.newMesh(primitives.sphere({radius = column.radius, widthSegments = 48, heightSegments = 24})), materials = {self:material('body')}, transform = m.compose(column.at + m.vec3(0, column.height + 0.12, 0))})
 
     local plan = navigation3d.newSourceGeometry()
     plan:addBox(m.obb3d(m.vec3(0, 0, 0), nil, floor / 2))
@@ -138,7 +143,7 @@ function Comfort:makePlace(world)
     self.walkable = navigation3d.buildNavMesh(plan, {agentRadius = 0.25, agentHeight = 1.8, agentMaxClimb = 0.1, cellSize = 0.08, cellHeight = 0.04})
 end
 
--- The person and the lines of the room, with a wedge at its front, all on a layer of their own that the eyes of the person leave out.
+-- The person, the wedge where they look and the lines of the room with an arrow at its front, all on a layer of their own that the eyes of the person leave out.
 function Comfort:makePerson(world)
     local skeleton = Puppet.skeleton()
     self.person = nodes3d.tree(scene.world(self)):add({name = 'Person', position = self.feet})
@@ -162,6 +167,9 @@ function Comfort:makePerson(world)
     for _, part in ipairs(self.roomParts) do
         part.instance = world:add({mesh = part.mesh, materials = {self:material('accent', {emissive = 1})}, castsShadows = false, layers = Comfort.outsideLayer})
     end
+    local wedge = Comfort.wedge
+    local sector = graphics3d.primitives.ring({innerRadius = wedge.near, outerRadius = wedge.far, thetaStart = -wedge.half, thetaLength = wedge.half * 2, thetaSegments = 32})
+    self.wedge = world:add({mesh = graphics3d.newMesh(sector), materials = {self:material('soft', {emissive = 1})}, castsShadows = false, layers = Comfort.outsideLayer})
     for _, piece in ipairs(self.meshes.pieces) do
         piece.instance.layers = Comfort.outsideLayer
     end
@@ -342,7 +350,7 @@ function Comfort:aim()
     end
 end
 
--- Aims, teleports, turns and walks by itself until the person takes over.
+-- Aims, teleports, turns, walks and recenters by itself until the person takes over.
 function Comfort:followTour(dt)
     if not self.touring then
         return
@@ -359,8 +367,10 @@ function Comfort:followTour(dt)
         self.goalIndex = self.goalIndex % #Comfort.goals + 1
     elseif step == 'teleport' then
         self:teleport()
-    elseif step == 'turn' then
-        self:pushTurn(-1)
+    elseif step == 'left' or step == 'right' then
+        self:pushTurn(step == 'left' and -1 or 1)
+    elseif step == 'recenter' then
+        self:recenter(Comfort.start, Comfort.startFacing)
     else
         self.walkLeft = Comfort.walkPush
     end
@@ -370,23 +380,23 @@ end
 function Comfort:checkRig()
     local rig, session = self.carrier, self.session
     self.checked = true
-    self:recenter(Comfort.start, 0)
+    self:recenter(Comfort.start, Comfort.startFacing)
     local eyes = self.head.position
-    local centered = (eyes - Comfort.start - m.vec3(0, rig.eyeHeight, 0)):length() < 0.001 and math.abs(self.facing) < 0.001
+    local centered = (eyes - Comfort.start - m.vec3(0, rig.eyeHeight, 0)):length() < 0.001 and math.abs(self.facing - Comfort.startFacing) < 0.001
     self.results:set('recenter', centered and 'pass' or 'fail', 'Recentering puts the feet on the point and the eyes at their height', string.format('The eyes are at (%.2f, %.2f, %.2f) and look along %.1f degrees.', eyes.x, eyes.y, eyes.z, math.deg(self.facing)))
 
     rig:turn(session, rig.snapAngle)
     self:readPerson()
     local moved = (self.head.position - eyes):length()
-    local turned = math.abs(self.facing - rig.snapAngle) < 0.001 and moved < 0.001
-    self.results:set('turn', turned and 'pass' or 'fail', 'A turn keeps the head where it is', string.format('A step turned the head by %.1f degrees and moved it by %.1f mm.', math.deg(self.facing), moved * 1000))
+    local turned = math.abs(self.facing - Comfort.startFacing - rig.snapAngle) < 0.001 and moved < 0.001
+    self.results:set('turn', turned and 'pass' or 'fail', 'A turn keeps the head where it is', string.format('A step turned the head by %.1f degrees and moved it by %.1f mm.', math.deg(self.facing - Comfort.startFacing), moved * 1000))
 
     local goal = Comfort.goals[1]
     rig:teleport(session, goal)
     self:readPerson()
     local missed = (self.feet - goal):length()
     self.results:set('teleport', missed < 0.001 and 'pass' or 'fail', 'A teleport puts the feet on the landing', string.format('The feet stand %.1f mm from the point.', missed * 1000))
-    self:recenter(Comfort.start, 0)
+    self:recenter(Comfort.start, Comfort.startFacing)
 end
 
 -- The calls of the rig with the choices of the controls.
@@ -394,7 +404,7 @@ function Comfort:source()
     local rig = self.carrier
     local lines = {
         string.format("local rig = xr.newRig({turning = '%s', eyeHeight = %.2f, vignetteStrength = %.2f})", rig.turning, rig.eyeHeight, rig.vignetteStrength),
-        string.format("rig:recenter(session, start, 0, '%s')", self.posture),
+        string.format("rig:recenter(session, start, math.rad(%.0f), '%s')", math.deg(Comfort.startFacing), self.posture),
         'if arc:trace(ray, world, {navMesh = mesh}) then rig:teleport(session, arc.landing) end',
         'rig:updateTurn(session, turnStick, dt)',
         'rig:move(session, walkStick, dt)',
@@ -412,6 +422,7 @@ function Comfort:showPerson()
     self.person.position = self.feet
     self.person.rotation = m.fromAxisAngle(m.up(), self.facing + math.pi)
     self.person.scale = m.vec3(size, size, size)
+    self.wedge.transform = m.compose(self.feet + m.vec3(0, 0.01, 0), self.person.rotation)
     local room = m.compose(m.vec3(rig.position.x, Comfort.floorTop + 0.008, rig.position.z), rig.rotation)
     for _, part in ipairs(self.roomParts) do
         part.instance.transform = room * part.place
@@ -427,7 +438,21 @@ function Comfort:showPerson()
     end
 end
 
+-- Keeps the picture of what the person sees at its share of the play area on every screen.
+function Comfort:fitPicture()
+    local area = self.gui:bounds('stage')
+    if not area or self.areaWidth == area.width and self.areaHeight == area.height then
+        return
+    end
+    self.areaWidth, self.areaHeight = area.width, area.height
+    local _, unit = ui.scale()
+    local width = area.width * Comfort.pictureShare.x
+    local height = math.min(width * Comfort.pictureSize.y / Comfort.pictureSize.x, area.height * Comfort.pictureShare.y)
+    self:set('seen', {width = math.floor(width / unit), height = math.floor(height / unit)})
+end
+
 function Comfort:update(dt)
+    self:fitPicture()
     Comfort.super.update(self, dt)
     local session = self:findSession()
     if not session then
