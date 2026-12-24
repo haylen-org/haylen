@@ -863,7 +863,7 @@ class OneWayPlatforms final : public haylen::physics3d::ContactListener3D {
         return !dropping.contains(first.getId()) && !dropping.contains(second.getId());
     }
 
-    std::unordered_set<std::uint32_t> dropping;
+    std::unordered_set<std::uint64_t> dropping;
 };
 ```
 

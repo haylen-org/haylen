@@ -49,7 +49,7 @@ The module has these functions. Each one is described in the section of what it 
 
 ### Units
 
-Every distance and position is in meters, every speed in meters per second, every time in seconds, every mass in kilograms, every density in kilograms per cubic meter and gravity in meters per second squared, with `y` up, as the [units of 3D](../3d/coordinates.md#units) list. The memory of a step is in megabytes. Vertices, triangles and samples count from one, like a Lua array.
+Every distance and position is in meters, every speed in meters per second, every time in seconds, every mass in kilograms, every density in kilograms per cubic meter and gravity in meters per second squared, with `y` up, as the [units of 3D](../3d/coordinates.md#units) list. Vertices, triangles and samples count from one, like a Lua array.
 
 ### The body component
 
@@ -153,7 +153,9 @@ Called in every step while two solid bodies keep touching, once for the pair wha
 
 ```lua
 world:on('contactPersist', function(first, second, contact)
-    if second == conveyor then
+    if first == conveyor then
+        second:applyForce({8, 0, 0})
+    elseif second == conveyor then
         first:applyForce({8, 0, 0})
     end
 end)
@@ -199,7 +201,9 @@ Called when a body stops overlapping a sensor, with the same arguments as `senso
 
 ```lua
 world:on('sensorEnd', function(sensor, visitor)
-    visitor.gravityScale = 1
+    if visitor ~= nil then
+        visitor.gravityScale = 1
+    end
 end)
 ```
 
@@ -438,7 +442,7 @@ Returns a table that tells what the world holds and what its last step cost.
 
 ### world:stateHash()
 
-Returns an integer that hashes the whole state that the steps advance, bit for bit. Two worlds that receive the same bodies and the same steps on the same platform and build give the same hash, which checks that a replay or a lockstep game stays in step.
+Returns an integer that hashes the whole state that the steps advance, bit for bit. Two worlds that receive the same bodies and the same steps give the same hash on every platform, which checks that a replay or a lockstep game stays in step.
 
 ```lua
 local hash = world:stateHash()
@@ -1074,7 +1078,7 @@ pool:destroy()
 | `kind`, `position`, `rotation`, `radius`, `size`, `strength`, `direction`, `falloff`, `minDistance`, `acceleration`, `replaceGravity`, `linearDrag`, `angularDrag`, `airDrag`, `density`, `flow`, `mask` and `enabled` | | read and write | The options of the same names. A value that the options refuse raises the same sentence. |
 | `waves` | GerstnerWaves3D | read and write | The waves of water. Writing takes a `GerstnerWaves3D` or a list of waves. |
 | `time` | number | read and write | The time of the waves in seconds, which every step of the world advances while the field is enabled, so a renderer that draws the same waves reads it. |
-| `bounds` | Box | read | The box that holds the area in the world, with the highest crest of its waves. |
+| `bounds` | Box3D | read | The box that holds the area in the world, with the highest crest of its waves. |
 | `bodyCount` | integer | read | The bodies that the last step acted on. |
 | `valid` | boolean | read | Whether the field and its world live. |
 
@@ -1712,7 +1716,7 @@ The properties of the `vehicle3d` component, which `node:addComponent('vehicle3d
 | `maxTorque` | number | `500` | The most torque of the engine in newton meters. |
 | `gearbox` | string | `'automatic'` | The mode of the gearbox, `'automatic'` or `'manual'`. |
 | `lean` | boolean | `false` | Whether the vehicle leans into its turns as a motorcycle. |
-| `antiRollStiffness` | number | `20000` | The stiffness of the anti-roll bar of each axle in newton meters per radian, or `0` for none. |
+| `antiRollStiffness` | number | `20000` | The stiffness of the anti-roll bar of each axle in newtons per meter, or `0` for none. |
 | `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering, in radians per second. |
 | `maxPitchRollAngle` | number | `math.pi` | How far the chassis pitches or rolls before the vehicle holds it, in radians. |
 
@@ -2021,7 +2025,7 @@ Takes the soft body out of its world. Destroying a destroyed soft body does noth
 | --- | --- | --- | --- |
 | `shape` | SoftBodyShape3D | read | The template. |
 | `vertexCount` | integer | read | The vertices. |
-| `bounds` | Box | read | The box that holds every vertex in the world. |
+| `bounds` | Box3D | read | The box that holds every vertex in the world. |
 | `awake` | boolean | read and write | Whether it moves in the next step. |
 | `iterations` | integer | read and write | The passes of the solver. |
 | `pressure`, `linearDamping`, `maxLinearSpeed`, `gravityScale`, `friction`, `restitution`, `vertexRadius` | number | read and write | The options of the same names. A value below zero, or a gravity scale that is not finite, raises a sentence that names it. |
@@ -2609,7 +2613,7 @@ Destroys the body with its joints, and lets its `data` go at once. Its senses en
 | `group` | integer | read and write | The option `group`. |
 | `contactEvents`, `persistEvents`, `hitEvents`, `sensorEvents`, `sleepEvents` | boolean | read and write | The options of the same names. |
 | `shape` | CollisionShape3D | read and write | The shape, or the own copy of a mutable compound. A new shape gives the body its mass unless the mass was set. |
-| `bounds` | Box | read | The box that holds the body in the world. |
+| `bounds` | Box3D | read | The box that holds the body in the world. |
 | `childCount` | integer | read | The children of the own mutable compound of the body. |
 | `data` | any | read and write | A value of the app that the body keeps, such as the entity it belongs to. |
 
@@ -2807,7 +2811,7 @@ end)
 | --- | --- | --- | --- |
 | `kind` | string | read | `sphere`, `box`, `capsule`, `taperedCapsule`, `cylinder`, `taperedCylinder`, `convexHull`, `mesh`, `heightField`, `plane`, `staticCompound`, `mutableCompound`, `scaled` or `offsetCenterOfMass`. |
 | `backend` | string | read | The name of the backend that made the shape. |
-| `bounds` | Box | read | The box that holds the shape in its own space. |
+| `bounds` | Box3D | read | The box that holds the shape in its own space. |
 | `centerOfMass` | Vec3 | read | The center of mass in the space of the shape. |
 | `volume` | number | read | The volume in cubic meters, 0 for a mesh, a heightfield and a plane. |
 | `mass` | number | read | The mass in kilograms that the density gives the shape, 0 for a mesh, a heightfield and a plane. |
@@ -3150,7 +3154,6 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The tetrahedra of a 3D soft body hold a volume, and one of them lies flat.` | Raised by `physics3d.newSoftBodyShape`, as its section explains. |
 | `The 3D soft body was destroyed.` | Raised by [SoftBody3D](#softbody3d), as its section explains. |
 | `The 3D soft body has <count> vertices, and the call names a vertex past the last one.` | Raised by [SoftBody3D](#softbody3d), as its section explains. |
-| `maxBodies` | Raised by `world:addSoftBody`, as its section explains. |
 | `A 3D soft body needs a template, the option "shape".` | Raised by `world:addSoftBody`, as its section explains. |
 | `The vertices of the 3D soft body take <count> floats, three for each vertex, and the values hold <count>.` | Raised by `softBody:readPositions`, as its section explains. |
 | `Only a pinned vertex of a 3D soft body moves to a target. Pin each vertex before it moves.` | Raised by `softBody:moveVertices`, as its section explains. |
