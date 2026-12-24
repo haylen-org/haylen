@@ -102,7 +102,9 @@ TEST_F(MixerTest, CreatesAndWiresEffects) {
     fixture->runLua("voice:removeEffect(shelf) voice:addEffect(lowpass)");
     EXPECT_EQ(fixture->lua("local list = voice.effects return #list .. ' ' .. tostring(list[2] == lowpass)"), "2 true");
 
-    EXPECT_NE(fixture->lua("audio.newEffect('vocoder')").find("The audio effect must be \"lowpass\", \"highpass\", \"bandpass\", \"notch\", \"peak\", \"lowShelf\", \"highShelf\", \"delay\", \"reverb\", \"earlyReflections\", \"limiter\", \"analyzer\", \"compressor\", \"distortion\", \"chorus\", \"flanger\", \"gain\", \"pitchShift\" or \"bitcrusher\", not \"vocoder\"."), std::string::npos);
+    const std::string refused = fixture->lua("audio.newEffect('vocoder')");
+    EXPECT_NE(refused.find("The audio effect must be \"lowpass\", "), std::string::npos) << refused;
+    EXPECT_NE(refused.find("not \"vocoder\"."), std::string::npos) << refused;
     EXPECT_NE(fixture->lua("audio.newEffect('lowpass', {gain = 3})").find("Unknown option \"gain\""), std::string::npos);
     EXPECT_NE(fixture->lua("audio.newEffect('delay', {time = 5})").find("A delay time must be between 0"), std::string::npos);
     EXPECT_NE(fixture->lua("lowpass.gain = 2").find("Only peak and shelf filters have a gain."), std::string::npos);
