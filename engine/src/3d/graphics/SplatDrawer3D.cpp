@@ -43,7 +43,8 @@ bool SplatDrawer3D::draw(const SplatOrders3D::Entry& entry, const math::Mat4& mo
         return false;
     }
 
-    if (entry.seen == 0) {
+    // A transform that squashes the cloud flat has no inverse that takes the eye into the space of the cloud, whose splats then cover nothing.
+    if (entry.seen == 0 || !model.isInvertible()) {
         return true;
     }
 

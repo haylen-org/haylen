@@ -127,6 +127,18 @@ TEST_F(Splats3DTest, BlendsTheCloudsOfAColorSpaceInOneLayer) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
+// A cloud that grows from a scale of 0, along one axis or all of them, shows once its transform holds some space, and the frames before it draw the rest of the world.
+TEST_F(Splats3DTest, DrawsAroundACloudThatIsSquashedFlat) {
+    renderWorldEachFrame();
+    const MeshInstance3D instance = add(create(getData()));
+    for (const math::Vec3 scale : {math::Vec3{1.0F, 0.0F, 1.0F}, math::Vec3{}, math::Vec3{1.0F, 1.0F, 1.0F}}) {
+        world->setTransform(instance, math::Mat4::compose({0.0F, 0.0F, -3.0F}, math::Quat::identity(), scale));
+        fixture.frames(1);
+        ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete(); }));
+        ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    }
+}
+
 // A cloud orders its splats again only once the camera or its instance moves, with the compute programs of a device that has them, whose cloud keeps no centers on the CPU, and on the CPU elsewhere, whose order writes its image.
 TEST(Splats3DDeviceTest, OrdersACloudOnlyWhenItsViewMoves) {
     for (const bool computes : {true, false}) {
