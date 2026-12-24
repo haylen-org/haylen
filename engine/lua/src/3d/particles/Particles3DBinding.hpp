@@ -15,7 +15,7 @@ class Particles3DPlugin;
 
 namespace haylen::lua::particles3d {
 
-// Installs `haylen.particles3d` with the `ParticleEmitter3D`, `ParticleEffect3D`, `ParticleSystem3D`, `Trail3D`, `MeshShape3D` and `HeightField3D` classes. The options of emitters and the effect files share the same fields.
+// Installs `haylen.particles3d` with the classes of the bindings of its folder, from the emitters and their effects to the liquids and the cloths. The options of emitters and the effect files share the same fields.
 class Particles3DBinding final {
   public:
     static void install(lua_State* L);
