@@ -65,8 +65,11 @@ float TerrainTiles3D::getDistance(Key key, math::Vec3 viewer) const noexcept {
 }
 
 const TerrainTiles3D::Changes& TerrainTiles3D::update(math::Vec3 viewer) {
-    if (!viewer.isFinite()) {
-        throw std::invalid_argument("The viewer of terrain tiles must be a finite point.");
+    const float size = options.tile.size;
+    const math::Vec3 origin = options.tile.position;
+    const auto reach = static_cast<float>(kMaxPlace);
+    if (!viewer.isFinite() || std::fabs((viewer.x - origin.x) / size) > reach || std::fabs((viewer.z - origin.z) / size) > reach) {
+        throw std::invalid_argument(std::format("The viewer of terrain tiles must be a finite point within {} tiles of their position.", kMaxPlace));
     }
 
     changes.wanted.clear();
@@ -84,8 +87,6 @@ const TerrainTiles3D::Changes& TerrainTiles3D::update(math::Vec3 viewer) {
         }
     }
 
-    const float size = options.tile.size;
-    const math::Vec3 origin = options.tile.position;
     const auto firstColumn = static_cast<int>(std::floor((viewer.x - options.loadRadius - origin.x) / size));
     const auto lastColumn = static_cast<int>(std::floor((viewer.x + options.loadRadius - origin.x) / size));
     const auto firstRow = static_cast<int>(std::floor((viewer.z - options.loadRadius - origin.z) / size));
@@ -115,7 +116,7 @@ bool TerrainTiles3D::isWanted(Key key) const noexcept {
     return std::ranges::find(waiting, key, &Waiting::key) != waiting.end();
 }
 
-// Copies onto the edges of the new tile the samples of the edges that its placed neighbors share with it.
+// Copies onto the edges of the new tile the samples that its placed neighbors share with it, and onto its corners those of the tiles that touch it there alone.
 void TerrainTiles3D::shareEdges(Key key, Terrain3D& terrain) const {
     const int last = options.tile.resolution - 1;
     std::vector<float> heights(terrain.getHeights().begin(), terrain.getHeights().end());
@@ -138,6 +139,17 @@ void TerrainTiles3D::shareEdges(Key key, Terrain3D& terrain) const {
             heights[end * side + along] = neighbors[3]->getHeights()[along];
         }
         shared = shared || neighbors[0] != nullptr || neighbors[1] != nullptr || neighbors[2] != nullptr || neighbors[3] != nullptr;
+    }
+
+    for (const int columnStep : {-1, 1}) {
+        for (const int rowStep : {-1, 1}) {
+            if (const Terrain3D* corner = find({key.column + columnStep, key.row + rowStep})) {
+                const auto column = static_cast<std::size_t>(columnStep > 0 ? last : 0);
+                const auto row = static_cast<std::size_t>(rowStep > 0 ? last : 0);
+                heights[row * side + column] = corner->getHeights()[(static_cast<std::size_t>(last) - row) * side + static_cast<std::size_t>(last) - column];
+                shared = true;
+            }
+        }
     }
 
     if (shared) {
@@ -205,8 +217,14 @@ void TerrainTiles3D::refreshTiles() {
 
 const Terrain3D* TerrainTiles3D::findAt(float x, float z) const noexcept {
     const math::Vec3 origin = options.tile.position;
-    const Key key{.column = static_cast<int>(std::floor((x - origin.x) / options.tile.size)), .row = static_cast<int>(std::floor((z - origin.z) / options.tile.size))};
-    return find(key);
+    const float column = std::floor((x - origin.x) / options.tile.size);
+    const float row = std::floor((z - origin.z) / options.tile.size);
+    const auto reach = static_cast<float>(kMaxPlace);
+    if (!(std::fabs(column) <= reach && std::fabs(row) <= reach)) {
+        return nullptr;
+    }
+
+    return find({.column = static_cast<int>(column), .row = static_cast<int>(row)});
 }
 
 std::optional<float> TerrainTiles3D::getHeight(float x, float z) const noexcept {

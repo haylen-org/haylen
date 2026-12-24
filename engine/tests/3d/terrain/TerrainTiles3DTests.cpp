@@ -70,6 +70,28 @@ TEST_F(TerrainTiles3DTest, SharesTheEdgesOfTilesSoTheyMeet) {
     EXPECT_NEAR(hit->point.y, 1.0F, 1e-4F);
 }
 
+// Two tiles that touch at one corner alone load before the tiles between them, which then meet both.
+TEST_F(TerrainTiles3DTest, SharesTheCornerOfTilesThatTouchThereAlone) {
+    TerrainTiles3D tiles({.tile = makeOptions().tile, .loadRadius = 14.0F, .unloadRadius = 20.0F});
+    tiles.update({16.0F, 0.0F, 16.0F});
+    float height = 1.0F;
+    for (const TerrainTiles3D::Key key : {TerrainTiles3D::Key{0, 0}, TerrainTiles3D::Key{1, 1}, TerrainTiles3D::Key{1, 0}, TerrainTiles3D::Key{0, 1}}) {
+        auto terrain = std::make_shared<Terrain3D>(tiles.makeTileOptions(key));
+        terrain->setHeights(std::vector<float>(17 * 17, height++));
+        tiles.place(key, std::move(terrain));
+    }
+
+    for (const TerrainTiles3D::Key key : {TerrainTiles3D::Key{0, 0}, TerrainTiles3D::Key{1, 0}, TerrainTiles3D::Key{0, 1}, TerrainTiles3D::Key{1, 1}}) {
+        EXPECT_FLOAT_EQ(tiles.find(key)->getSample(key.column == 0 ? 16 : 0, key.row == 0 ? 16 : 0), 1.0F) << "Column " << key.column << " and row " << key.row;
+    }
+}
+
+TEST_F(TerrainTiles3DTest, RefusesAViewerFartherThanItsTilesReach) {
+    TerrainTiles3D tiles(makeOptions());
+    EXPECT_THROW(tiles.update({1e12F, 0.0F, 0.0F}), std::invalid_argument);
+    EXPECT_FALSE(tiles.getHeight(1e30F, 0.0F).has_value());
+}
+
 // The grid moves with its tiles, and a tile that loads while it moves stands at its place.
 TEST_F(TerrainTiles3DTest, MovesWithItsTilesAsItsPositionChanges) {
     TerrainTiles3D tiles(makeOptions());

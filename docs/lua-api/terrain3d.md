@@ -894,7 +894,7 @@ A `.tilemap3d` file is a JSON object that loads as the asset type `tileMap3d`. T
 | `The "region" of a scatter must be a finite box.` | Raised by `terrain:scatter`. |
 | `The scatter placed more instances than a float buffer holds. Scatter a smaller region.` | Raised by `terrain:scatter` over a very large region with a small `spacing`. |
 | `Terrain tiles keep at most <limit> tiles around the viewer, so the "unloadRadius" of tiles of <size> meters reaches too far.` | Raised by `terrain3d.newTiles`. |
-| `The viewer of terrain tiles must be a finite point.` | Raised by `tiles:update`. |
+| `The viewer of terrain tiles must be a finite point within 16777216 tiles of their position.` | Raised by `tiles:update`. |
 | `The terrain of a tile takes the options that the tiles give it.` | Raised when a tile gets a terrain of another size, resolution or place than the one that `tiles:newTile` makes for its column and row. |
 | `A tile of a tileset needs a name.` | Raised by `tileset:addTile` and `tileset:setTile` for a tile without a name. |
 | `The tileset already has a tile named "<name>".` | Raised by `tileset:addTile`, `tileset:setTile` and `tileset:addModel`. |

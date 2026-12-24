@@ -14,7 +14,7 @@
 
 namespace haylen::terrain3d {
 
-// A large world of terrain tiles on a grid, which streams the tiles around a viewer. Each tile is a terrain with the options of `tile`, placed `size` meters from its neighbors, and the tile at column 0 and row 0 lies at the position of those options. The streaming says which tiles to load, nearest first, and which it let go, and the app reads each tile wherever it keeps it, such as a file that it reads asynchronously, and places it. A tile takes the heights of the edges that it shares with the tiles already placed, so the tiles always meet.
+// A large world of terrain tiles on a grid, which streams the tiles around a viewer. Each tile is a terrain with the options of `tile`, placed `size` meters from its neighbors, and the tile at column 0 and row 0 lies at the position of those options. The streaming says which tiles to load, nearest first, and which it let go, and the app reads each tile wherever it keeps it, such as a file that it reads asynchronously, and places it. A tile takes the heights of the edges and corners that it shares with the tiles already placed, so the tiles always meet.
 class TerrainTiles3D final {
   public:
     // A tile loads once its square lies within `loadRadius` meters of the viewer on x and z and goes once it lies past `unloadRadius`.
@@ -39,6 +39,9 @@ class TerrainTiles3D final {
 
     static constexpr std::size_t kMaxTiles = 4096;
 
+    // The farthest column and row from the tile at column 0 and row 0 that a viewer reaches, up to which a float tells every tile from the next.
+    static constexpr int kMaxPlace = 1 << 24;
+
     // Throws `std::invalid_argument` for tile options that a terrain refuses, radii that are not finite or an unload radius below the load radius, or radii that reach more than `kMaxTiles` tiles.
     explicit TerrainTiles3D(const Options& value);
 
@@ -52,7 +55,7 @@ class TerrainTiles3D final {
     // Moves the grid with its placed tiles so the tile at column 0 and row 0 lies at the point, such as with the origin of a large world. Throws `std::invalid_argument` for a point that is not finite.
     void setPosition(math::Vec3 value);
 
-    // Brings the tiles up to date with the viewer and returns what changed, which the next update replaces.
+    // Brings the tiles up to date with the viewer and returns what changed, which the next update replaces. Throws `std::invalid_argument` for a viewer that is not finite or lies farther than `kMaxPlace` tiles from the position of the tiles.
     const Changes& update(math::Vec3 viewer);
 
     // The options of the terrain of a tile, with the position of its place now, which a tile that the streaming waits for keeps, so `place` takes the terrain that they make wherever the grid moved since.
