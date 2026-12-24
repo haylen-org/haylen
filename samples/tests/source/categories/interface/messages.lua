@@ -161,10 +161,11 @@ function Messages:releaseSticky()
     end
 end
 
--- One message follows an upload that fills its ring in ten steps and then turns into a success that leaves after a while.
+-- One message follows an upload that fills its ring in ten steps and then turns into a success that leaves after a while. A new upload takes the place of the one that still shows.
 function Messages:upload()
-    if self.uploadTimer then
+    if self.uploading then
         self.uploadTimer:cancel()
+        self.uploading:dismiss()
     end
     local message = self:show({text = 'Uploading the save', variant = 'outline', indicator = 'progress', progress = 0, duration = 0, position = 'bottomStart'})
     local step = 0
