@@ -337,7 +337,7 @@ class Manager final {
     void readIds();
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const;
 
-    // Groups name a set of assets that load together and are released together. A path ending with a slash includes every file under that folder.
+    // Groups name a set of assets that load together and are released together. A path ending with a slash includes every file under that folder. A group that is defined again with the same entries stays as it is. With other entries a loaded group counts as not loaded, keeps what it holds and loads the new entries at its next preload, and a group that loads goes on with the new entries, which the preloads that wait for it receive.
     void defineGroup(std::string name, std::vector<GroupManifest::Entry> entries);
     void defineGroups(const core::JsonReader& manifest);
 
@@ -639,6 +639,9 @@ class Manager final {
     struct Group {
         std::vector<GroupManifest::Entry> entries;
         std::vector<std::shared_ptr<void>> held;
+
+        // What the group held before the load that runs, which leaves once the load ends.
+        std::vector<std::shared_ptr<void>> leaving;
         std::vector<std::string> errors;
         std::vector<GroupProgress> progressListeners;
         std::vector<GroupCompletion> completionListeners;
@@ -959,6 +962,8 @@ class Manager final {
     // The source that answers now, or nothing when every asset is on the device.
     [[nodiscard]] Source* findSource() const;
     void acquire(std::vector<std::string> paths, Source::Progress progress, Source::Completion done) const;
+    [[nodiscard]] std::vector<Request> makeGroupRequests(const std::vector<GroupManifest::Entry>& entries) const;
+    void startGroup(const std::string& groupName, std::vector<Request> requests);
     void loadGroup(const std::string& groupName, std::uint64_t generation, std::vector<Request> requests);
     [[nodiscard]] static float getProgress(const Group& group) noexcept;
     void reportGroupProgress(Group& group) const;

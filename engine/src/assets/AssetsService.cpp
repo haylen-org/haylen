@@ -137,7 +137,12 @@ void AssetsService::defineGroup(std::string_view group, std::span<const HaylenAs
         read.push_back({.path = std::string(entry.path), .type = std::string(entry.type), .options = readOptions(entry.path, entry.options)});
     }
 
-    assets.defineGroup(std::string(group), std::move(read));
+    // A group that loads checks its new entries at once.
+    try {
+        assets.defineGroup(std::string(group), std::move(read));
+    } catch (const LoadError& refusal) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, refusal.what());
+    }
 }
 
 void AssetsService::preloadGroup(std::string_view group, HaylenOwner owner, HaylenCallback events) {

@@ -368,6 +368,29 @@ TEST_F(AssetsTest, TheOwnerOrTheCancellationGivesUpLoadsPreloadsAndReads) {
     EXPECT_EQ(lua("return select(2, pcall(assets.bytesAsync, 'data/notes.txt', {timeout = 2}))"), "Unknown option \"timeout\".");
 }
 
+// A scene that defines its groups each time it loads keeps what is loaded, and a group whose entries change loads the new ones, for the preload that waits for it too.
+TEST_F(AssetsTest, LoadsTheNewEntriesOfAGroupThatIsDefinedAgain) {
+    // clang-format off
+    lua(R"(
+        assets.defineGroup('level', {'data/level.json'})
+        async.spawn(function()
+            assets.preloadAsync('level'):await()
+            assets.defineGroup('level', {'data/level.json'})
+            same = assets.groupLoaded('level')
+
+            assets.defineGroup('level', {'data/level.json', 'images/hero.png'})
+            changed = assets.groupLoaded('level') or assets.groupProgress('level') ~= 0
+            local pending = assets.preloadAsync('level')
+            assets.defineGroup('level', {'data/level.json', 'images/tree.png'})
+            failures = pending:await()
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(waitFor("failures ~= nil"));
+    EXPECT_EQ(lua("return tostring(same) .. ' ' .. tostring(changed) .. ' ' .. #failures"), "true false 0");
+    EXPECT_EQ(lua("return tostring(assets.groupLoaded('level')) .. ' ' .. tostring(assets.loaded('images/tree.png'))"), "true true");
+}
+
 TEST_F(AssetsTest, SettlesPreloadsOfAGroupThatUnloads) {
     // clang-format off
     lua(R"(

@@ -709,7 +709,7 @@ A group manifest is a table or a JSON file with a `groups` object. Each group is
 
 #### assets.defineGroups(manifest)
 
-Defines every group of a manifest, given as a table or as the path of a JSON file in the content folder. A group that already exists gets the new entries. An empty table counts as an empty list. A manifest that breaks the format raises one sentence that names the file, or the table of `assets.defineGroups`, with the key that is wrong and what it needs:
+Defines every group of a manifest, given as a table or as the path of a JSON file in the content folder. A group that already exists gets the new entries, as [`assets.defineGroup`](#assetsdefinegroupname-entries) describes. An empty table counts as an empty list. A manifest that breaks the format raises one sentence that names the file, or the table of `assets.defineGroups`, with the key that is wrong and what it needs:
 
 - A manifest without a `groups` table raises `The table of "assets.defineGroups" lacks the key "groups".`, or `The file "<path>" lacks the key "groups".` for a file.
 - A key that the manifest or an entry does not take raises `The key "groups.level[0]" of the table of "assets.defineGroups" has the unknown key "kind". It takes "path", "type" or "options".`.
@@ -728,6 +728,11 @@ assets.defineGroups({groups = {
 #### assets.defineGroup(name, entries)
 
 Defines one group from a list of entries in the manifest format. A list that breaks the format raises the sentences of `assets.defineGroups` for the table of `assets.defineGroup`, such as `The table of "assets.defineGroup" lacks the key "[0].path".`.
+
+Defining a group again with the same entries changes nothing, so a scene defines its groups each time it loads. Other entries change the group:
+
+- A loaded group counts as not loaded. It keeps what it holds until the next preload loaded the new entries, so an asset that both lists name never loads twice.
+- A group that loads goes on with the new entries, and the preloads that wait for it resolve once those loaded. It checks the new entries at once, with the errors of [`assets.preloadAsync`](#assetspreloadasyncname-progress-options).
 
 ```lua
 local assets = require('haylen.assets')

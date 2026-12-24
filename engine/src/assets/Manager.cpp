@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <exception>
+#include <iterator>
 #include <mutex>
 #include <new>
 #include <optional>
@@ -1565,8 +1566,25 @@ std::vector<std::string> Manager::list(std::string_view directory) const {
 }
 
 void Manager::defineGroup(std::string name, std::vector<GroupManifest::Entry> entries) {
-    Group& group = groups[std::move(name)];
+    Group& group = groups[name];
+    if (group.entries == entries) {
+        return;
+    }
+
+    // The preloads that wait for the group get the assets of its new entries, which are checked before anything changes.
+    std::vector<Request> requests;
+    if (group.loading) {
+        requests = makeGroupRequests(entries);
+    }
+
     group.entries = std::move(entries);
+    group.loaded = false;
+    group.completed = 0;
+    group.downloaded = 0.0F;
+
+    if (group.loading) {
+        startGroup(name, std::move(requests));
+    }
 }
 
 void Manager::defineGroups(const core::JsonReader& manifest) {
@@ -1636,9 +1654,7 @@ void Manager::preload(std::string_view name, GroupProgress progress, GroupComple
     // A group that starts to load turns every entry into a request before it changes, so entries that are not valid leave no listener behind and never leave the group loading.
     std::vector<Request> requests;
     if (!group.loading) {
-        for (const GroupManifest::Entry& entry : expand(group.entries)) {
-            requests.push_back(makeRequest(entry.type, entry.path, entry.options));
-        }
+        requests = makeGroupRequests(group.entries);
     }
 
     if (progress) {
@@ -1649,11 +1665,25 @@ void Manager::preload(std::string_view name, GroupProgress progress, GroupComple
         group.completionListeners.push_back(std::move(completion));
     }
 
-    if (group.loading) {
-        return;
+    if (!group.loading) {
+        startGroup(std::string(name), std::move(requests));
+    }
+}
+
+std::vector<Manager::Request> Manager::makeGroupRequests(const std::vector<GroupManifest::Entry>& entries) const {
+    std::vector<Request> requests;
+    for (const GroupManifest::Entry& entry : expand(entries)) {
+        requests.push_back(makeRequest(entry.type, entry.path, entry.options));
     }
 
-    group.held.clear();
+    return requests;
+}
+
+void Manager::startGroup(const std::string& groupName, std::vector<Request> requests) {
+    Group& group = groups.at(groupName);
+
+    // What the group holds stays until the load ends, so an asset that its earlier entries name too never loads again.
+    std::ranges::move(std::exchange(group.held, {}), std::back_inserter(group.leaving));
     group.errors.clear();
     group.completed = 0;
     group.downloadShare = 0.0F;
@@ -1661,7 +1691,6 @@ void Manager::preload(std::string_view name, GroupProgress progress, GroupComple
     group.total = requests.size();
     group.loading = true;
     const std::uint64_t generation = ++group.generation;
-    const std::string groupName(name);
 
     if (requests.empty()) {
         jobs.postToFrame([this, groupName, generation] { completeGroup(groupName, generation); });
@@ -1787,6 +1816,7 @@ void Manager::completeGroup(const std::string& name, std::uint64_t generation) {
 
     group.loading = false;
     group.loaded = true;
+    group.leaving.clear();
     group.progressListeners.clear();
     const std::vector<GroupCompletion> listeners = std::exchange(group.completionListeners, {});
     const std::vector<std::string> errors = group.errors;
@@ -1807,6 +1837,7 @@ void Manager::unloadGroup(std::string_view name) {
     Group& group = found->second;
     std::vector<GroupCompletion> waiting = std::exchange(group.completionListeners, {});
     group.held.clear();
+    group.leaving.clear();
     group.errors.clear();
     group.progressListeners.clear();
     group.completed = 0;

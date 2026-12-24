@@ -621,7 +621,7 @@
         },
         {
           "name": "defineGroup",
-          "documentation": "Names a set of assets that load and leave together, such as those of a level, as the groups of scripts do, which share the names. A group of the same name takes the new entries, and one that is loaded keeps what it holds until it unloads.",
+          "documentation": "Names a set of assets that load and leave together, such as those of a level, as the groups of scripts do, which share the names. A group that is defined again with the same entries stays as it is. With other entries, a loaded group counts as not loaded and keeps what it holds until a preload loads the new entries or it unloads, and a group that loads goes on with the new entries, whose assets the preloads that wait for it receive.",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [

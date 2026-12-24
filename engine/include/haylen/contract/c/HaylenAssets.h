@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `481142388a7193ec1757339ef348ac1d002f341c5388da62a1f86c218426edae`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `4ba45f0ae5a03275176173df76219c92423c6f3f76ef74fea45af3ba06b41189`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -190,7 +190,7 @@ typedef struct HaylenAssetsAssetsTable {
     HaylenResult (*release)(void* self, HaylenHandle asset, HaylenError* error);
     // Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, or the sound of one of `sound`, which `haylen.audio.Sounds` hands the mixer, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`.
     HaylenResult (*getValue)(void* self, HaylenHandle asset, HaylenInstance* result, HaylenError* error);
-    // Names a set of assets that load and leave together, such as those of a level, as the groups of scripts do, which share the names. A group of the same name takes the new entries, and one that is loaded keeps what it holds until it unloads.
+    // Names a set of assets that load and leave together, such as those of a level, as the groups of scripts do, which share the names. A group that is defined again with the same entries stays as it is. With other entries, a loaded group counts as not loaded and keeps what it holds until a preload loads the new entries or it unloads, and a group that loads goes on with the new entries, whose assets the preloads that wait for it receive.
     HaylenResult (*defineGroup)(void* self, HaylenString group, const HaylenAssetsAssetsGroupEntry* entries, size_t entriesCount, HaylenError* error);
     // Loads a group in the background, after the content that is not on the device came down, and calls the callback on the frame thread as the group moves on and once it finished. The group holds its assets until `unloadGroup`, so later loads of them answer at once. The end of the owner drops the callback, and the group loads on for whoever else waits for it. A group that is loaded already answers `loaded` in a later frame.
     HaylenResult (*preloadGroup)(void* self, HaylenString group, HaylenOwner owner, HaylenCallback events, HaylenError* error);

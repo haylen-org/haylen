@@ -16,6 +16,8 @@ class GroupManifest final {
         std::string path;
         std::string type{};
         core::Json options = core::Json::object();
+
+        friend bool operator==(const Entry& left, const Entry& right) = default;
     };
 
     // Reads every group of a manifest by its name. Throws `std::invalid_argument` with the sentence of `core::JsonReader` for a manifest that does not follow the format.
