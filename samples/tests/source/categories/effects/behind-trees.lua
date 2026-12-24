@@ -57,7 +57,7 @@ function BehindTrees:init(entry)
     for index = 1, #BehindTrees.techniques do
         self.cameras[index] = graphics2d.newCamera()
     end
-    self.hero = {x = -420, y = 40, facingLeft = false, moving = false, time = 0, loop = 0}
+    self.hero = {x = 420, y = 110, facingLeft = false, moving = false, time = 0, loop = 0}
     self.auto = true
     self.dither = 6
     self.shown = 'dither'
@@ -81,12 +81,14 @@ function BehindTrees:enter()
     }
 end
 
--- The loop of the character passes behind both trees and in front of them, on an ellipse around the middle of the meadow.
+-- The loop of the character passes behind both trees and in front of them, on an ellipse around the middle of the meadow, to which it walks back from where the player left it.
 function BehindTrees:walkOnItsOwn(dt)
     local hero = self.hero
     hero.loop = hero.loop + dt * 0.45
     local x, y = math.cos(hero.loop) * 380 + 40, math.sin(hero.loop) * 170 + 110
-    return x - hero.x, y - hero.y
+    local dx, dy = x - hero.x, y - hero.y
+    local share = math.min(1, BehindTrees.speed * dt / math.max(1, math.sqrt(dx * dx + dy * dy)))
+    return dx * share, dy * share
 end
 
 function BehindTrees:steer(dt)
