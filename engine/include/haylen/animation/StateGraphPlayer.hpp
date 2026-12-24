@@ -41,7 +41,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
         // The seconds of one pass of a clip of the target.
         [[nodiscard]] virtual float getDuration(std::string_view clip) const = 0;
 
-        // The time in the clip playing, whose share of one pass a blend space carries to the clip of the point it changes to.
+        // The time in the clip playing, whose share of one pass a blend space carries to the clip of the point it changes to, which a target that counts it past the end of a pass, such as a sprite animator, lets grow.
         [[nodiscard]] virtual float getTime() const = 0;
 
         // The seconds of the clip playing that played since it started, which keep growing past the ends of a clip that loops, and which exit times measure.

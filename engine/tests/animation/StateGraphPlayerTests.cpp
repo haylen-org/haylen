@@ -167,6 +167,20 @@ TEST_F(StateGraphPlayerTest, HandsTheTargetTheCurveOfAFadeAndEntersAtTheShareOfA
     EXPECT_FALSE(target->plays.back().fade.sync);
 }
 
+// A sprite animator counts its time past the end of a pass, whose share alone reaches the next clip, so the exit time of the next state starts over.
+TEST_F(StateGraphPlayerTest, AFadeThatSyncsHandsOverTheShareOfOnePass) {
+    const std::shared_ptr<const StateGraph> graph = parse(R"({"parameters": {"run": false}, "states": {"walk": {"clip": "walk"}, "run": {"clip": "run"}}, "initial": "walk", "transitions": [{"from": "walk", "to": "run", "when": "run", "sync": true}]})");
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+
+    target->advance(3.25F);
+    target->time = target->elapsed;
+    player.setBoolean("run", true);
+    player.update(3.25F);
+    EXPECT_EQ(target->plays.back().clip, "run");
+    EXPECT_FLOAT_EQ(target->plays.back().share, 0.25F);
+}
+
 TEST_F(StateGraphPlayerTest, ExplainsBadGraphsAndTargets) {
     // clang-format off
     const auto error = [](const char* description) {

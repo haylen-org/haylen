@@ -206,7 +206,7 @@ float StateGraphPlayer::getShare(const StateGraph::State& state) const {
         return 0.0F;
     }
 
-    return state.tree ? std::fmod(getPlayed(state), cycle) / cycle : target->getTime() / cycle;
+    return std::fmod(state.tree ? getPlayed(state) : target->getTime(), cycle) / cycle;
 }
 
 bool StateGraphPlayer::hasPlayed(const StateGraph::Transition& transition) const {
