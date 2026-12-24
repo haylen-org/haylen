@@ -83,13 +83,13 @@ function Explosions:explode(x, y)
     local hits = self.world:explode({center = {x, y}, radius = Explosions.radius, impulse = self.impulse, falloff = self.falloff, occlusion = self.occlusion})
     self.blast:fire(x, y, 0.6 + self.impulse / 2000)
     self.camera:addTrauma(0.35 + self.impulse / 4000)
-    self.arrows, self.arrowTime = {}, 0
+    self.arrows = {}
     self.center = {x = x, y = y}
     for _, hit in ipairs(hits) do
         self.arrows[#self.arrows + 1] = {x = hit.point.x, y = hit.point.y, dx = hit.impulse.x / hit.body.mass, dy = hit.impulse.y / hit.body.mass}
     end
     self.arrowTime = Explosions.arrowLife
-    self.lastHits = #hits
+    self.last = {hits = #hits, falloff = self.falloff, occlusion = self.occlusion}
 end
 
 function Explosions:update(dt)
@@ -103,8 +103,9 @@ function Explosions:update(dt)
     end
     self.blast:update(dt)
     self.arrowTime = math.max(0, self.arrowTime - dt)
-    if self.lastHits then
-        self:status(string.format('The last blast pushed %d bodies with a %s falloff%s.', self.lastHits, self.falloff == 'none' and 'flat' or self.falloff, self.occlusion and ', and the wall shielded what hides behind it' or ''))
+    local last = self.last
+    if last then
+        self:status(string.format('The last blast pushed %d bodies with a %s falloff%s.', last.hits, last.falloff == 'none' and 'flat' or last.falloff, last.occlusion and ', and the wall shielded what hides behind it' or ''))
     else
         self:status('Tap or click to set off a blast.')
     end
