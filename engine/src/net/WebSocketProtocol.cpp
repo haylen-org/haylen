@@ -226,8 +226,10 @@ std::string WebSocketProtocol::makeFrame(Opcode opcode, std::string_view payload
 
     const std::string mask = varn::crypto::CryptoPrimitives::randomBytes(kMaskSize);
     frame += mask;
+    frame += payload;
+    char* bytes = frame.data() + frame.size() - size;
     for (std::size_t index = 0; index < size; ++index) {
-        frame.push_back(static_cast<char>(payload[index] ^ mask[index % kMaskSize]));
+        bytes[index] = static_cast<char>(bytes[index] ^ mask[index % kMaskSize]);
     }
 
     return frame;
