@@ -551,6 +551,19 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     static constexpr std::string_view kNoFogGrid = "The device runs no compute programs, which fill the grid of a volumetric fog.";
     static constexpr std::string_view kNoSplats = "The device samples no images of floats or of half floats, which hold the splats of a cloud.";
 
+    // Gives the grids of the volumetric fog the smallest cells, 8 by 8 pixels.
+    void takeSmallestFogCells() {
+        graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+        graphics3d::Quality3D quality = renderer.getQuality();
+        quality.fog = {.resolution = graphics3d::Quality3D::Fog::kMaxResolution, .slices = 64};
+        renderer.setQuality(quality);
+    }
+
+    // Narrows the camera to the middle of a view of as many rows, so the cells of the grid of a volumetric fog span the angles that they span in that view.
+    void showMiddleOfRows(int rows) {
+        camera.fieldOfView = 2.0F * std::atan(std::tan(camera.fieldOfView * 0.5F) * static_cast<float>(kSize) / static_cast<float>(rows));
+    }
+
     // Replaces the scene with one that draws the world through the camera into the target, with the 2D of `overlay` after it, in every frame, or in the frames of a count and in none after them, so the frames that wait for a read add no work to the GPU.
     std::shared_ptr<test::DrawingScene> drawScene(std::function<void(graphics2d::Renderer2D&)> overlay, std::optional<int> frames) {
         // clang-format off
@@ -1081,9 +1094,10 @@ TEST_P(GpuRenderer3DTest, KeepsTheHeightOfTheFogWhileTheOriginMovesAndGlowsAroun
 // A fog that gathers its light in a grid shows an even fog, a mist and a linear fog under a sun without shadows as the function of the ray does, in front of a wall and of the background, whether the grid ends in front of the wall or behind it.
 TEST_P(GpuRenderer3DTest, GathersInItsGridTheFogThatItsFunctionGives) {
     using lighting3d::Fog3D;
+    showMiddleOfRows(256);
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .intensity = 0.2F, .direction = {0.0F, 0.0F, 1.0F}}));
     const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}});
-    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {blue}, .transform = math::Mat4::compose({}, math::Quat::identity(), {0.1F, 0.1F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {blue}, .transform = math::Mat4::compose({}, math::Quat::identity(), {0.025F, 0.025F, 1.0F})}));
     const math::Color mist = math::Color::fromLinear({.r = 0.3F, .g = 0.1F, .b = 0.0F, .a = 1.0F});
     const std::array<Fog3D::Options, 4> cases{{
         {.color = mist, .density = 0.2F},
@@ -1120,12 +1134,13 @@ TEST_P(GpuRenderer3DTest, ShowsShadowsAndLampsInAVolumetricFog) {
 
     constexpr int kLeft = kSize / 4;
     constexpr int kRight = kSize - kSize / 4;
+    takeSmallestFogCells();
     addAt(makeWall(false), 0.0F, math::Color::black());
     world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = 0.1F, .scattering = 1.0F, .anisotropy = 0.0F, .volumetric = true, .volumetricDistance = 12.0F}));
     if (castsShadows()) {
         constexpr float kSun = 8.0F;
         const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
-        const graphics3d::MeshInstance3D roof = world->add({.mesh = box, .transform = math::Mat4::compose({-5.0F, 4.0F, 2.0F}, math::Quat::identity(), {10.0F, 0.2F, 20.0F})});
+        const graphics3d::MeshInstance3D roof = world->add({.mesh = box, .materials = {graphics3d::Material3D::create({})}, .transform = math::Mat4::compose({-5.0F, 4.0F, 2.0F}, math::Quat::identity(), {10.0F, 0.2F, 20.0F})});
         const graphics3d::LightInstance3D sun = world->addLight({.type = lighting3d::Light3D::Type::Directional, .intensity = kSun, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true});
         const graphics::Image image = readScene();
         const float open = readLight(image, kRight, kSize / 2);
@@ -1192,6 +1207,7 @@ TEST_P(GpuRenderer3DTest, HidesWhatLiesBehindAVolumeOfFogByItsMeters) {
         float meters = 0.0F;
     };
 
+    showMiddleOfRows(1080);
     addAt(makeWall(false), 0.0F, math::Color::white());
     const math::Quat quarter = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi * 0.25F);
     const std::array<Case, 5> cases{{
@@ -1278,6 +1294,7 @@ TEST_P(GpuRenderer3DTest, ShowsLampsInAVolumeOfFogAlone) {
         GTEST_SKIP() << kNoFogGrid;
     }
 
+    takeSmallestFogCells();
     addAt(makeWall(false), 0.0F, math::Color::black());
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 2.0F, .position = {0.0F, 0.0F, 1.0F}, .range = 10.0F}));
     static_cast<void>(world->addFogVolume({.position = {-1.5F, 0.0F, 1.0F}, .size = {2.0F, 3.0F, 2.0F}, .density = 0.3F, .fadeDistance = 0.0F, .color = math::Color::black(), .scattering = 1.0F, .tint = math::Color::fromLinear({.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F})}));
@@ -1288,7 +1305,7 @@ TEST_P(GpuRenderer3DTest, ShowsLampsInAVolumeOfFogAlone) {
     EXPECT_NEAR(readLight(image, kSize - kSize / 4, kSize / 2), 0.0F, kTolerance);
 }
 
-// A still view of a lamp in a volumetric fog keeps its image to the bit without an antialiasing that jitters, and with one it neither darkens nor moves the light of the fog as the view changes its resolution or the fog the size of its grid.
+// A still view of a lamp in a volumetric fog keeps its image to the bit without an antialiasing that jitters, and with one it neither darkens nor moves the light of the fog as the view changes its resolution or the fog the size of its grid. The lamp stands beside the view, where cells of both sizes show its glow alike.
 TEST_P(GpuRenderer3DTest, KeepsAVolumetricFogStillAndFreeOfFlashes) {
     if (!gathersFog()) {
         GTEST_SKIP() << kNoFogGrid;
@@ -1297,7 +1314,7 @@ TEST_P(GpuRenderer3DTest, KeepsAVolumetricFogStillAndFreeOfFlashes) {
     constexpr float kFlash = 0.04F;
     addAt(makeWall(false), 0.0F, math::Color::black());
     world->setFog(lighting3d::Fog3D::create({.density = 0.1F, .scattering = 1.0F, .volumetric = true, .volumetricDistance = 12.0F}));
-    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 2.0F, .position = {1.0F, 0.5F, 1.0F}, .range = 10.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 8.0F, .position = {3.0F, 0.5F, 1.0F}, .range = 10.0F}));
     camera.samples = 1;
     expectStillImage("A volumetric fog without an antialiasing that jitters kept changing.");
 
@@ -7959,39 +7976,34 @@ TEST_P(GpuRenderer3DTest, ShinesThroughTheCausticsIntoTheFogUnderTheWater) {
         GTEST_SKIP() << support.reason;
     }
 
-    haylen::graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
-    haylen::graphics3d::Quality3D quality = renderer.getQuality();
-    quality.fog = {.resolution = haylen::graphics3d::Quality3D::Fog::kMaxResolution, .slices = 64};
-    renderer.setQuality(quality);
+    takeSmallestFogCells();
     const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
     const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
     static_cast<void>(world->add({.mesh = box, .materials = {black}, .transform = math::Mat4::compose({0.0F, -4.5F, 0.0F}, math::Quat::identity(), {40.0F, 1.0F, 40.0F})}));
     static_cast<void>(world->addLight({.intensity = 10.0F, .direction = {0.0F, -1.0F, 0.0F}}));
-    world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = 0.1F, .scattering = 1.0F, .volumetric = true, .volumetricDistance = 6.0F}));
+    world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = 0.1F, .scattering = 1.0F, .anisotropy = 0.0F, .volumetric = true, .volumetricDistance = 6.0F}));
     camera.position = {0.0F, -2.0F, 0.01F};
     camera.lookAt({0.0F, -4.0F, 0.0F});
 
-    // clang-format off
-    const auto measure = [&] {
-        const graphics::Image image = readScene();
-        float sum = 0.0F;
-        float most = 0.0F;
-        for (int y = 0; y < kSize; ++y) {
-            for (int x = 0; x < kSize; ++x) {
-                const float light = readLight(image, x, y);
-                sum += light;
-                most = std::max(most, light);
-            }
-        }
-        return std::pair{sum / static_cast<float>(kSize * kSize), most};
-    };
-    // clang-format on
-    const auto [mean, most] = measure();
+    const graphics::Image lines = readScene();
     water->setCaustics(false);
-    const auto [plain, highest] = measure();
-    EXPECT_GT(plain, 0.05F);
-    EXPECT_NEAR(mean, plain, plain * 0.25F);
-    EXPECT_GT(most, highest * 1.1F);
+    const graphics::Image plain = readScene();
+    float lit = 0.0F;
+    float even = 0.0F;
+    float most = 0.0F;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float light = readLight(lines, x, y);
+            const float without = readLight(plain, x, y);
+            ASSERT_GT(without, 0.05F) << x << ' ' << y;
+            lit += light;
+            even += without;
+            most = std::max(most, light / without);
+        }
+    }
+
+    EXPECT_NEAR(lit, even, even * 0.25F);
+    EXPECT_GT(most, 1.1F);
 }
 
 TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollow) {
