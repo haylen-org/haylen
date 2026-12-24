@@ -552,6 +552,22 @@ TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 
+TEST_F(PhysicsVehicle3DTest, MovesThePointsWhereItsWheelsMeetTheGroundWithTheOrigin) {
+    World world({}, backend);
+    addFloor(world);
+    const WheeledVehicle3D vehicle(world, car());
+    for (int step = 0; step < 120; ++step) {
+        world.step(kStep);
+    }
+
+    ASSERT_TRUE(vehicle.getWheel(0).contact);
+    const math::Vec3 before = vehicle.getWheel(0).contactPoint;
+    world.shiftOrigin({200.0F, 0.0F, 100.0F});
+    const math::Vec3 after = vehicle.getWheel(0).contactPoint;
+    EXPECT_NEAR(after.x, before.x - 200.0F, 1.0e-3F);
+    EXPECT_NEAR(after.z, before.z - 100.0F, 1.0e-3F);
+}
+
 // The vehicles and characters of a world let go of their part of the simulation when the world ends, so a helper that outlives the end of its world turns invalid instead of reaching into a simulation that is gone.
 TEST_F(PhysicsVehicle3DTest, LetsGoOfItsVehiclesAndCharactersWhenTheWorldEnds) {
     World world({}, backend);

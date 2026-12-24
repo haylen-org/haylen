@@ -994,6 +994,10 @@ An anti-roll bar of a Jolt vehicle turns the difference between the lengths of t
 
 A pulley of Jolt runs over two fixed points in world space, which it keeps in fields of its own with no way to read or change them, while every other joint keeps its points in the space of its bodies, where the joints that hold a body to the world move with the origin through the fixed body of the world. The patch adds the getters of the two points and a setter of both, so `world:shiftOrigin` moves the fixed points of every pulley with the rest of the world.
 
+#### jolt-wheel-contact-position.patch
+
+A wheel of a Jolt vehicle keeps the point of the world where it met the ground in the last step, which the app reads and Jolt gives no way to change. The patch adds its setter, so `world:shiftOrigin` moves that point with the rest of the world, and tire marks and dust that follow it stay where the wheel is.
+
 #### clipper2-iterator.patch
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.

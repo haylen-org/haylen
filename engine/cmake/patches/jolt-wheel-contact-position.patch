@@ -1,0 +1,12 @@
+--- a/Jolt/Physics/Vehicle/Wheel.h
++++ b/Jolt/Physics/Vehicle/Wheel.h
+@@ -84,6 +84,9 @@
+ 	/// Returns the current contact position in world space (note by the time you call this the vehicle has moved)
+ 	RVec3					GetContactPosition() const					{ JPH_ASSERT(HasContact()); return mContactPosition; }
+ 
++	/// Set the contact position in world space, which moves with the origin of a world that shifts it.
++	void					SetContactPosition(RVec3Arg inPosition)		{ mContactPosition = inPosition; }
++
+ 	/// Velocity of the contact point (m / s, not relative to the wheel but in world space)
+ 	Vec3					GetContactPointVelocity() const				{ JPH_ASSERT(HasContact()); return mContactPointVelocity; }
+ 
