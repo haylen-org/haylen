@@ -149,7 +149,6 @@ TEST_F(TimelinePlayer3DTest, ShowsTheSequenceAtItsTimeAndReportsWhatItPasses) {
     EXPECT_THROW(player->update(-1.0F), std::invalid_argument);
 }
 
-// The time of a clip wraps around its ends and shows its end on an end, and the clip holds the start of the first segment before it and the end of the last segment after it.
 // A listener that stops the player at the first event still leaves the others of the update and its end to report.
 TEST_F(TimelinePlayer3DTest, ReportsAnUpdateWholeWhenAListenerMovesThePlayer) {
     const std::shared_ptr<TimelinePlayer3D> player = play(read(kScene), {.loop = animation::Loop::Once});
@@ -163,6 +162,7 @@ TEST_F(TimelinePlayer3DTest, ReportsAnUpdateWholeWhenAListenerMovesThePlayer) {
     EXPECT_FLOAT_EQ(player->getTime(), 0.0F);
 }
 
+// The time of a clip wraps around its ends and shows its end on an end, and the clip holds the start of the first segment before it and the end of the last segment after it.
 TEST_F(TimelinePlayer3DTest, WrapsTheClipOfASegmentAroundItsEnds) {
     const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 5, "clips": [{"node": "Door", "segments": [{"start": 1, "duration": 3, "clip": "open", "offset": 0.25}]}]})"), {.loop = animation::Loop::Loop});
     EXPECT_FLOAT_EQ(animator.getTime(), 0.25F);
