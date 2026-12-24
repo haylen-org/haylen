@@ -1960,7 +1960,7 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
         ImageRules::checkWrite(native->requireImage(write.image).description, write);
     }
 
-    ImageRules::checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return native->requireImage(image).description; });
+    native->rules.checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return native->requireImage(image).description; });
     if (writes.empty()) {
         return;
     }

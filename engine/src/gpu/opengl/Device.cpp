@@ -1381,7 +1381,7 @@ std::size_t Device::checkImageWrites(std::span<const ImageWrite> writes) {
         total += UploadRing::align(write.pixels.size());
     }
 
-    ImageRules::checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
+    rules.checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
     return total;
 }
 

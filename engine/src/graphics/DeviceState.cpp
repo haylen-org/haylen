@@ -152,7 +152,7 @@ void DeviceState::restoreTextures() {
             continue;
         }
 
-        const bool waiting = TextureUploads::isWaitingWhole(*resource);
+        const bool waiting = uploads.isWaitingWhole(*resource);
         const bool drawn = resource->target || resource->storage || resource->simulated || resource->blocks;
         resource->emptied = !waiting && (resource->dynamic || drawn || !resource->options.keepContent);
         if (resource->emptied && (drawn || resource->frame)) {

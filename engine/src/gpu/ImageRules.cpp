@@ -1,6 +1,5 @@
 #include "gpu/ImageRules.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <string>
 
@@ -171,22 +170,6 @@ void ImageRules::checkWrite(const Description& image, const Device::ImageWrite& 
     if (write.pixels.size() != ImageInfo::getRegionBytes(image.format, region.width, region.height)) {
         throw ContractError(ContractError::Rule::ImageWrite);
     }
-}
-
-std::span<const Device::ImageWrite>::iterator ImageRules::findRepeatedWrite(std::span<const Device::ImageWrite> writes) noexcept {
-    for (auto write = writes.begin(); write != writes.end(); ++write) {
-        // clang-format off
-        const auto overlaps = [&write](const Device::ImageWrite& earlier) {
-            const bool sameLayer = earlier.image == write->image && earlier.mipLevel == write->mipLevel && earlier.layer == write->layer;
-            return sameLayer && !earlier.region.intersected(write->region).isEmpty();
-        };
-        // clang-format on
-        if (std::any_of(writes.begin(), write, overlaps)) {
-            return write;
-        }
-    }
-
-    return writes.end();
 }
 
 void ImageRules::checkBlocks(const BufferRules::Description& source, std::size_t offset, const Description& image, int mipLevel, int layer, const Device::Capabilities& capabilities) {

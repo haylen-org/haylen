@@ -164,11 +164,18 @@ class TextureResource final {
         std::size_t offset = 0;
     };
 
-    // The pixels of the first mip level of one layer that changed since the last upload, in patches that share no pixel, and the smallest region that holds them all, while the layer waits for it.
+    // The pixels of the first mip level of one layer that changed since the last upload, in patches from the oldest to the newest, whose pixels win where two of them share some, and the smallest region that holds them all, while the layer waits for it.
     struct StagedLayer {
         gpu::Device::Region region{};
         std::vector<StagedPatch> patches;
         std::vector<std::uint8_t> pixels;
+
+        // The pixels that the patches hold, those that several of them share counted for each, and whether any two may share one.
+        std::size_t area = 0;
+        bool layered = false;
+
+        // The patches that stayed when the shared pixels left last.
+        std::size_t settled = 0;
         bool pending = false;
     };
 

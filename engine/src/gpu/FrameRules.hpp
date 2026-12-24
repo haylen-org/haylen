@@ -16,6 +16,7 @@
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/QueryResults.hpp"
+#include "gpu/RegionSweep.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -354,6 +355,20 @@ class FrameRules final {
     // Throws `ContractError` of the rule `ImageWrite` for a write of images after a pass of the frame, after mipmaps of the frame or a second time in a frame.
     void writeImages();
 
+    // Throws `ContractError` of the rule `ImageWrite` with the hazard of a write after a write and the label of the image when two writes of one call reach the same pixel of a mip level and layer of an image, whose description `findImage` returns.
+    template <typename FindImage> void checkDistinctWrites(std::span<const Device::ImageWrite> writes, const FindImage& findImage) {
+        sweep.clear();
+        for (const Device::ImageWrite& write : writes) {
+            sweep.add(write.region, {.image = write.image.id, .mipLevel = write.mipLevel, .layer = write.layer});
+        }
+
+        const std::optional<std::size_t> repeated = sweep.findOverlap();
+        if (repeated) {
+            const ImageRules::Description& image = findImage(writes[*repeated].image);
+            throw ContractError(ContractError::Rule::ImageWrite, ContractError::Hazard::WriteAfterWrite, {}, image.label);
+        }
+    }
+
     // Throws `ContractError` of the rule `Mipmaps` inside a pass.
     void generateMipmaps();
 
@@ -519,6 +534,9 @@ class FrameRules final {
     // The ids of the buffers and the images that the frame that records wrote, which no readback reads before the commit of the frame.
     std::vector<std::uint64_t> frameBuffers;
     std::vector<std::uint64_t> frameImages;
+
+    // The regions of the writes of images, in storage that the check of the next frame reuses.
+    RegionSweep sweep;
 
     // Whether each open debug group was pushed inside a pass or a compute pass, from the oldest.
     std::vector<bool> debugGroups;

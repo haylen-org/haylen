@@ -1471,7 +1471,7 @@ void Device::updateTextureRegion(const Texture& texture, int layer, std::span<co
     }
 
     state->uploads.stageRegion(resource, layer, pixels, row, region);
-    resource->emptied = resource->emptied && !TextureUploads::isWaitingWhole(*resource);
+    resource->emptied = resource->emptied && !state->uploads.isWaitingWhole(*resource);
     ++resource->revision;
 }
 

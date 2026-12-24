@@ -1,14 +1,11 @@
 #include "graphics/TextureUploads.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
-#include <iterator>
-#include <numeric>
+#include <ranges>
 #include <utility>
 
 #include "gpu/ImageInfo.hpp"
-#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
 
@@ -24,6 +21,9 @@ void TextureUploads::stage(const std::shared_ptr<TextureResource>& resource, int
     const gpu::Device::PixelFormat format = resource->format;
     staged.region = region;
     staged.patches.assign(1, {.region = region, .offset = 0});
+    staged.area = getArea(region);
+    staged.layered = false;
+    staged.settled = 1;
     staged.pixels.resize(gpu::ImageInfo::getRegionBytes(format, region.width, region.height));
     const Rows<const std::uint8_t> whole{pixels, gpu::ImageInfo::getRowBytes(format, resource->width), {0, 0, resource->width, resource->height}};
     copy(format, region, whole, getRows(format, staged.pixels, region, 0));
@@ -31,33 +31,78 @@ void TextureUploads::stage(const std::shared_ptr<TextureResource>& resource, int
 
 void TextureUploads::stageRegion(const std::shared_ptr<TextureResource>& resource, int layer, std::span<const std::uint8_t> pixels, std::size_t rowBytes, gpu::Device::Region region) {
     TextureResource::StagedLayer& staged = resource->staged[static_cast<std::size_t>(layer)];
+    const gpu::Device::PixelFormat format = resource->format;
     if (!staged.pending) {
+        clear(staged);
         staged.region = region;
-        staged.patches.clear();
-        staged.pixels.clear();
+        staged.pending = true;
+        add(resource);
     }
 
-    staged.pending = true;
-    staged.region = region.merged(staged.region);
-    add(resource);
+    // Regions that change the same pixels again and again in one frame hold no more than twice the memory of the layer.
+    const std::size_t mostBytes = 2 * gpu::ImageInfo::getRegionBytes(format, resource->width, resource->height);
+    const std::size_t mostPatches = 2 * std::max(staged.settled, kSettledPatches);
+    if (staged.pixels.size() >= mostBytes || staged.patches.size() >= mostPatches) {
+        settle(staged, format);
+        staged.settled = staged.patches.size();
+    }
 
-    const gpu::Device::PixelFormat format = resource->format;
-    const Rows<const std::uint8_t> rows{pixels, rowBytes, region};
-    parts.assign(1, region);
+    staged.region = region.merged(staged.region);
+    staged.layered = !staged.patches.empty();
+    append(staged, format, region, {pixels, rowBytes, region});
+}
+
+void TextureUploads::clear(TextureResource::StagedLayer& staged) noexcept {
+    staged.patches.clear();
+    staged.pixels.clear();
+    staged.area = 0;
+    staged.layered = false;
+    staged.settled = 0;
+}
+
+void TextureUploads::append(TextureResource::StagedLayer& staged, gpu::Device::PixelFormat format, gpu::Device::Region region, const Rows<const std::uint8_t>& rows) {
+    const std::size_t offset = staged.pixels.size();
+    staged.pixels.resize(offset + gpu::ImageInfo::getRegionBytes(format, region.width, region.height));
+    staged.patches.push_back({.region = region, .offset = offset});
+    staged.area += getArea(region);
+    copy(format, region, rows, getRows(format, staged.pixels, region, offset));
+}
+
+void TextureUploads::settle(TextureResource::StagedLayer& staged, gpu::Device::PixelFormat format) {
+    if (!staged.layered) {
+        return;
+    }
+
+    staged.layered = false;
+    settledAt = uploads;
+    sweep.clear();
     for (const TextureResource::StagedPatch& patch : staged.patches) {
-        const gpu::Device::Region shared = patch.region.intersected(region);
-        if (!shared.isEmpty()) {
-            copy(format, shared, rows, getRows(format, staged.pixels, patch.region, patch.offset));
-            cut(shared);
+        sweep.add(patch.region);
+    }
+
+    clear(settling);
+    if (!sweep.findOverlap()) {
+        // The device sweeps the writes again, which costs less in the order of their rows.
+        for (const gpu::RegionSweep::Entry& entry : sweep.getEntries()) {
+            settling.patches.push_back(staged.patches[entry.index]);
+        }
+
+        std::swap(staged.patches, settling.patches);
+        return;
+    }
+
+    taken.assign(getArea(staged.region), false);
+    for (const TextureResource::StagedPatch& patch : staged.patches | std::views::reverse) {
+        take(patch.region, staged.region);
+        const Rows<std::uint8_t> rows = getRows(format, staged.pixels, patch.region, patch.offset);
+        for (const gpu::Device::Region part : parts) {
+            append(settling, format, part, {rows.bytes, rows.rowBytes, rows.region});
         }
     }
 
-    for (const gpu::Device::Region part : parts) {
-        const std::size_t offset = staged.pixels.size();
-        staged.pixels.resize(offset + gpu::ImageInfo::getRegionBytes(format, part.width, part.height));
-        staged.patches.push_back({.region = part, .offset = offset});
-        copy(format, part, rows, getRows(format, staged.pixels, part, offset));
-    }
+    std::swap(staged.patches, settling.patches);
+    std::swap(staged.pixels, settling.pixels);
+    staged.area = settling.area;
 }
 
 void TextureUploads::copy(gpu::Device::PixelFormat format, gpu::Device::Region region, const Rows<const std::uint8_t>& from, const Rows<std::uint8_t>& to) {
@@ -80,27 +125,39 @@ TextureUploads::Rows<std::uint8_t> TextureUploads::getRows(gpu::Device::PixelFor
     return {std::span(pixels).subspan(offset), gpu::ImageInfo::getRowBytes(format, region.width), region};
 }
 
-void TextureUploads::cut(gpu::Device::Region region) {
-    leftParts.clear();
-    for (const gpu::Device::Region part : parts) {
-        const gpu::Device::Region shared = part.intersected(region);
-        if (shared.isEmpty()) {
-            leftParts.push_back(part);
-            continue;
+void TextureUploads::take(gpu::Device::Region region, gpu::Device::Region bounds) {
+    parts.clear();
+    above.clear();
+    for (int y = region.y; y < region.y + region.height; ++y) {
+        const auto line = taken.begin() + static_cast<std::ptrdiff_t>(y - bounds.y) * bounds.width;
+        const auto first = line + (region.x - bounds.x);
+        const auto last = first + region.width;
+        auto waiting = above.begin();
+        current.clear();
+        for (auto start = std::find(first, last, false); start != last;) {
+            const auto stop = std::find(start, last, true);
+            gpu::Device::Region run{bounds.x + static_cast<int>(start - line), y, static_cast<int>(stop - start), 1};
+
+            // A run under a part of the same columns makes the part one row longer, and a part without one ends.
+            for (; waiting != above.end() && waiting->x < run.x; ++waiting) {
+                parts.push_back(*waiting);
+            }
+
+            if (waiting != above.end() && waiting->x == run.x && waiting->width == run.width) {
+                run = {waiting->x, waiting->y, waiting->width, waiting->height + 1};
+                ++waiting;
+            }
+
+            current.push_back(run);
+            start = std::find(stop, last, false);
         }
 
-        const int sharedRight = shared.x + shared.width;
-        const int sharedBottom = shared.y + shared.height;
-        const std::array<gpu::Device::Region, 4> around{{
-            {part.x, part.y, part.width, shared.y - part.y},
-            {part.x, sharedBottom, part.width, part.y + part.height - sharedBottom},
-            {part.x, shared.y, shared.x - part.x, shared.height},
-            {sharedRight, shared.y, part.x + part.width - sharedRight, shared.height},
-        }};
-        std::ranges::copy_if(around, std::back_inserter(leftParts), [](gpu::Device::Region left) { return !left.isEmpty(); });
+        parts.insert(parts.end(), waiting, above.end());
+        std::fill(first, last, true);
+        std::swap(above, current);
     }
 
-    std::swap(parts, leftParts);
+    parts.insert(parts.end(), above.begin(), above.end());
 }
 
 void TextureUploads::add(const std::shared_ptr<TextureResource>& resource) {
@@ -127,13 +184,17 @@ void TextureUploads::restage(const std::shared_ptr<TextureResource>& resource, s
     }
 }
 
-bool TextureUploads::isWaitingWhole(const TextureResource& resource) noexcept {
+bool TextureUploads::isWaitingWhole(TextureResource& resource) {
     const gpu::Device::Region whole{0, 0, resource.width, resource.height};
-    const std::size_t pixels = static_cast<std::size_t>(resource.width) * static_cast<std::size_t>(resource.height);
+    const std::size_t pixels = getArea(whole);
     // clang-format off
-    const auto waitsWhole = [&](const TextureResource::StagedLayer& staged) {
-        const auto add = [](std::size_t sum, const TextureResource::StagedPatch& patch) { return sum + static_cast<std::size_t>(patch.region.width) * static_cast<std::size_t>(patch.region.height); };
-        return staged.pending && staged.region == whole && std::accumulate(staged.patches.begin(), staged.patches.end(), std::size_t{0}, add) == pixels;
+    const auto waitsWhole = [&](TextureResource::StagedLayer& staged) {
+        if (!staged.pending || staged.region != whole || staged.area < pixels) {
+            return false;
+        }
+
+        settle(staged, resource.format);
+        return staged.area == pixels;
     };
     // clang-format on
     return !resource.staged.empty() && std::ranges::all_of(resource.staged, waitsWhole);
@@ -167,6 +228,7 @@ std::size_t TextureUploads::gather(std::vector<gpu::Device::ImageWrite>& writes)
                 continue;
             }
 
+            settle(staged, resource->format);
             for (const TextureResource::StagedPatch& patch : staged.patches) {
                 const std::size_t size = gpu::ImageInfo::getRegionBytes(resource->format, patch.region.width, patch.region.height);
                 writes.push_back({.image = resource->image.get(), .layer = static_cast<int>(layer), .region = patch.region, .pixels = std::as_bytes(std::span(staged.pixels)).subspan(patch.offset, size)});
@@ -200,6 +262,10 @@ void TextureUploads::finish(gpu::Device& gpu) {
                 staged.patches = std::vector<TextureResource::StagedPatch>();
             }
         }
+    }
+
+    if (settledAt + 1 < uploads) {
+        settling = {};
     }
 
     std::swap(uploaded, walking);

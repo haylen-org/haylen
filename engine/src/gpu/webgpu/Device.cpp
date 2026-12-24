@@ -1278,7 +1278,7 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
         ImageRules::checkWrite(images.get(write.image.id).description, write);
     }
 
-    ImageRules::checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
+    rules.checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
 
     for (const ImageWrite& write : writes) {
         const ImageRecord& image = images.get(write.image.id);
