@@ -809,8 +809,9 @@ float haylen_filter_soft(vec2 point, float depth, vec2 slope, vec4 info, vec4 mo
     return wide < 1.0 ? mix(haylen_filter_contact(point, depth, slope, info, mode, rect), lit, wide) : lit;
 }
 
-// The smallest variance of the moments, which keeps flat surfaces from shadowing themselves.
-const float kHaylenMinVariance = 0.00002;
+// The smallest variance of the moments of the variance filter, just above what their half floats miss, so a caster close to a surface still keeps the light from it, and the smallest deviation of the depths of the exponential one.
+const float kHaylenMinVariance = 0.000001;
+const float kHaylenMinDeviation = 0.00002;
 
 // The upper bound of Chebyshev on the share of light past a depth, from the mean and the mean square of the depths around it, without the share of light that leaks around stacked casters.
 float haylen_chebyshev(vec2 moments, float depth, float least, float leak) {
@@ -824,18 +825,31 @@ float haylen_chebyshev(vec2 moments, float depth, float least, float leak) {
     return clamp((share - leak) / (1.0 - leak), 0.0, 1.0);
 }
 
-// The variance filter reads the blurred moments of the depths at the point, each kept in two parts that add up, and the exponential one compares the depth warped up and down, whose sharper falls keep less light from leaking.
+// The blurred moments of the variance filter at the point, blended from the four texels around it here instead of in the sampler. The variance is the small difference of two close moments, which a GPU that rounds what its sampler blends to half floats would lose.
+vec2 haylen_read_moments(vec2 place) {
+    vec2 texel = place / (haylen_shadow_atlas_texel.xy * haylen_shadow_atlas_texel.w) - 0.5;
+    vec2 blend = fract(texel);
+    ivec3 corner = ivec3(floor(texel), 1);
+    vec4 near_left = texelFetch(sampler2DArray(haylen_light_layers, haylen_linear_sampler), corner, 0);
+    vec4 near_right = texelFetch(sampler2DArray(haylen_light_layers, haylen_linear_sampler), corner + ivec3(1, 0, 0), 0);
+    vec4 far_left = texelFetch(sampler2DArray(haylen_light_layers, haylen_linear_sampler), corner + ivec3(0, 1, 0), 0);
+    vec4 far_right = texelFetch(sampler2DArray(haylen_light_layers, haylen_linear_sampler), corner + ivec3(1, 1, 0), 0);
+    vec4 moments = mix(mix(near_left, near_right, blend.x), mix(far_left, far_right, blend.x), blend.y);
+    return moments.xy + moments.zw;
+}
+
+// The variance filter compares the depth with the blurred moments of the depths at the point, each kept in two parts that add up, and the exponential one compares the depth warped up and down, whose sharper falls keep less light from leaking.
 float haylen_filter_moments(vec2 place, float depth, bool exponential, float leak) {
-    vec4 moments = textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(place, 1.0), 0.0);
     if (!exponential) {
-        return haylen_chebyshev(moments.xy + moments.zw, depth, kHaylenMinVariance, leak);
+        return haylen_chebyshev(haylen_read_moments(place), depth, kHaylenMinVariance, leak);
     }
 
+    vec4 moments = textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(place, 1.0), 0.0);
     float warped = depth * 2.0 - 1.0;
     float positive = exp(kHaylenMomentsExponent * warped);
     float negative = -exp(-kHaylenMomentsExponent * warped);
-    float positive_least = kHaylenMinVariance * kHaylenMomentsExponent * positive;
-    float negative_least = kHaylenMinVariance * kHaylenMomentsExponent * negative;
+    float positive_least = kHaylenMinDeviation * kHaylenMomentsExponent * positive;
+    float negative_least = kHaylenMinDeviation * kHaylenMomentsExponent * negative;
     float lit = haylen_chebyshev(moments.xy, positive, positive_least * positive_least, leak);
     return min(lit, haylen_chebyshev(moments.zw, negative, negative_least * negative_least, leak));
 }
