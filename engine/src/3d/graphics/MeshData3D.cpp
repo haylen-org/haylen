@@ -634,7 +634,7 @@ void MeshData3D::checkFinite() const {
     // clang-format off
     const auto check = [](const auto& values, std::string_view name) {
         for (std::size_t vertex = 0; vertex < values.size(); ++vertex) {
-            if (!isFinite(values[vertex])) {
+            if (!values[vertex].isFinite()) {
                 throw std::invalid_argument(std::format("The attribute \"{}\" of a mesh holds a number that is not finite at vertex {}.", name, vertex + 1));
             }
         }
@@ -648,22 +648,6 @@ void MeshData3D::checkFinite() const {
     check(colors, "color");
     check(weights, "weights");
     check(barycentrics, "barycentric");
-}
-
-bool MeshData3D::isFinite(math::Vec2 value) noexcept {
-    return std::isfinite(value.x) && std::isfinite(value.y);
-}
-
-bool MeshData3D::isFinite(math::Vec3 value) noexcept {
-    return value.isFinite();
-}
-
-bool MeshData3D::isFinite(math::Vec4 value) noexcept {
-    return value.isFinite();
-}
-
-bool MeshData3D::isFinite(math::Color value) noexcept {
-    return std::isfinite(value.r) && std::isfinite(value.g) && std::isfinite(value.b) && std::isfinite(value.a);
 }
 
 void MeshData3D::checkSubmeshes(std::span<const Submesh> ranges, std::string_view owner) const {

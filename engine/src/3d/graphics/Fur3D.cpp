@@ -4,6 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::graphics3d {
 
 void Fur3D::writeTo(Material3D& material) const {
@@ -27,7 +29,9 @@ void Fur3D::writeTo(Material3D& material) const {
 }
 
 void Fur3D::check() const {
-    const bool finite = std::isfinite(length) && std::isfinite(droop) && std::isfinite(windInfluence) && std::isfinite(density.x) && std::isfinite(density.y) && std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
+    math::ColorCheck::check(color, "color", "a coat of fur");
+
+    const bool finite = std::isfinite(length) && std::isfinite(droop) && std::isfinite(windInfluence) && std::isfinite(density.x) && std::isfinite(density.y);
     if (!finite || length < 0.0F || droop < 0.0F || windInfluence < 0.0F || density.x < 1.0F || density.y < 1.0F) {
         throw std::invalid_argument("A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.");
     }

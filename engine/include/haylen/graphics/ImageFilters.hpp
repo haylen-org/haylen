@@ -50,7 +50,6 @@ class ImageFilters final {
   private:
     using Pixels = std::vector<std::array<float, 4>>;
 
-    [[nodiscard]] static bool isFinite(const math::Color& color) noexcept;
     [[nodiscard]] static std::uint8_t toByte(float value) noexcept;
     [[nodiscard]] static Pixels premultiplied(const Image& image);
     static void store(Image& image, const Pixels& pixels) noexcept;

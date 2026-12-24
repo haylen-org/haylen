@@ -202,7 +202,6 @@ class DistanceField3D final {
     static void check(const Options& value);
     void check(const Edit& edit) const;
     static void checkPositive(float value, const char* name);
-    [[nodiscard]] static bool isFinite(const math::Color& color) noexcept;
 
     // The cells of a copy keep the numbers of the field it came from, so the first sample of a copy counts from `first`.
     [[nodiscard]] std::size_t getIndex(int x, int y, int z) const noexcept {

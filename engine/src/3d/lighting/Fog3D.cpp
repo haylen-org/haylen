@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::lighting3d {
 
 // The options of a fog, its number and the version of its last change.
@@ -74,9 +76,9 @@ void Fog3D::check(const Options& options) {
         }
     }
 
-    const math::Color& color = options.color;
-    if (!std::isfinite(color.r) || !std::isfinite(color.g) || !std::isfinite(color.b) || !std::isfinite(options.intensity) || options.intensity < 0.0F) {
-        throw std::invalid_argument("The color of a fog must hold finite numbers, and its intensity must be a finite number of 0 or more.");
+    math::ColorCheck::check(options.color, "color", "a fog");
+    if (!std::isfinite(options.intensity) || options.intensity < 0.0F) {
+        throw std::invalid_argument("The intensity of a fog must be a finite number of 0 or more.");
     }
 
     if (!std::isfinite(options.height)) {

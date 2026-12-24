@@ -14,6 +14,7 @@
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/graphics/ShaderValues.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -617,13 +618,8 @@ graphics::Texture Material3D::getTextureAt(int slot) const {
 }
 
 void Material3D::check(const Options& options) {
-    if (!isFinite(options.baseColor)) {
-        throw std::invalid_argument("The base color of a material must hold finite numbers.");
-    }
-
-    if (!isFinite(options.emissiveColor)) {
-        throw std::invalid_argument("The emissive color of a material must hold finite numbers.");
-    }
+    math::ColorCheck::check(options.baseColor, "baseColor", "a material");
+    math::ColorCheck::check(options.emissiveColor, "emissiveColor", "a material");
 
     if (!(std::isfinite(options.alphaCutoff) && options.alphaCutoff >= 0.0F)) {
         throw std::invalid_argument("The alpha cutoff of a material must be a finite number of 0 or more.");
@@ -661,9 +657,7 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("The thickness of a material must be a finite number of 0 or more.");
     }
 
-    if (!isFinite(options.attenuationColor)) {
-        throw std::invalid_argument("The attenuation color of a material must hold finite numbers.");
-    }
+    math::ColorCheck::check(options.attenuationColor, "attenuationColor", "a material");
 
     if (!(options.attenuationDistance > 0.0F)) {
         throw std::invalid_argument("The attenuation distance of a material must be above 0, or infinite for light that keeps its color.");
@@ -772,9 +766,7 @@ void Material3D::checkContour(const Options& options) {
         throw std::invalid_argument("The contour width of a material must be a finite number of 0 or more.");
     }
 
-    if (!isFinite(options.contourColor)) {
-        throw std::invalid_argument("The contour color of a material must hold finite numbers.");
-    }
+    math::ColorCheck::check(options.contourColor, "contourColor", "a material");
 
     if (options.contourWidth == 0.0F) {
         return;
@@ -804,9 +796,7 @@ void Material3D::checkWireframe(const Options& options) {
         throw std::invalid_argument("The wireframe width of a material must be a finite number of 0 or more.");
     }
 
-    if (!isFinite(options.wireframeColor)) {
-        throw std::invalid_argument("The wireframe color of a material must hold finite numbers.");
-    }
+    math::ColorCheck::check(options.wireframeColor, "wireframeColor", "a material");
 
     if (options.wireframeOnly && options.contourWidth > 0.0F) {
         throw std::invalid_argument("A material that draws its wireframe alone has no surface for a contour to surround. Set its contour width to 0, or draw the wireframe over the surface.");
@@ -890,10 +880,21 @@ void Material3D::checkExtensions(const Options& options) {
     checkShare(options.flakeRoughness, "flake roughness");
     checkShare(options.subsurface, "subsurface");
     checkShare(options.retroreflection, "retroreflection");
-    const std::array<math::Color, 7> colors{options.specularColor, options.sheenColor, options.diffuseTransmissionColor, options.transmissionScatterColor, options.flakeColor, options.subsurfaceColor, options.subsurfaceRadiusScale};
-    const bool finite = std::isfinite(options.clearcoatNormalScale) && std::isfinite(options.anisotropyRotation) && std::ranges::all_of(colors, &Material3D::isFinite);
-    if (!finite) {
-        throw std::invalid_argument("The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.");
+    const std::array<std::pair<const math::Color&, std::string_view>, 7> colors{{
+        {options.specularColor, "specularColor"},
+        {options.sheenColor, "sheenColor"},
+        {options.diffuseTransmissionColor, "diffuseTransmissionColor"},
+        {options.transmissionScatterColor, "transmissionScatterColor"},
+        {options.flakeColor, "flakeColor"},
+        {options.subsurfaceColor, "subsurfaceColor"},
+        {options.subsurfaceRadiusScale, "subsurfaceRadiusScale"},
+    }};
+    for (const auto& [color, property] : colors) {
+        math::ColorCheck::check(color, property, "a material");
+    }
+
+    if (!std::isfinite(options.clearcoatNormalScale) || !std::isfinite(options.anisotropyRotation)) {
+        throw std::invalid_argument("The clear coat normal scale and the anisotropy rotation of a material must be finite numbers.");
     }
 
     if (!(std::isfinite(options.iridescenceIor) && options.iridescenceIor >= 1.0F)) {
@@ -1070,10 +1071,6 @@ void Material3D::checkTexture(const graphics::Texture& texture, std::string_view
     if (texture.isValid() && !texture.getResource()->isFilterable()) {
         texture.getResource()->requireFilterable(std::format("The {} texture of a material", role));
     }
-}
-
-bool Material3D::isFinite(math::Color color) noexcept {
-    return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
 }
 
 } // namespace haylen::graphics3d

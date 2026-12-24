@@ -12,6 +12,7 @@
 #include "3d/particles/ParticleLook3D.hpp"
 #include "3d/particles/RibbonMesh3D.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::particles3d {
 
@@ -31,13 +32,12 @@ void Trail3D::check(const Options& settings) {
     // clang-format off
     const auto isAtLeastZero = [](float value) { return value >= 0.0F && std::isfinite(value); };
     const auto isAboveZero = [](float value) { return value > 0.0F && std::isfinite(value); };
-    const bool finite = std::ranges::all_of(settings.colors, [](math::Color color) {
-        return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
-    });
     // clang-format on
-    if (!isAboveZero(settings.lifetime) || !isAtLeastZero(settings.minDistance) || !isAtLeastZero(settings.widthStart) || !isAtLeastZero(settings.widthEnd) || settings.colors.empty() || !finite) {
-        throw std::invalid_argument("A trail of 3D needs a positive lifetime, a minimum distance and widths of at least 0 and at least one color of finite numbers.");
+    if (!isAboveZero(settings.lifetime) || !isAtLeastZero(settings.minDistance) || !isAtLeastZero(settings.widthStart) || !isAtLeastZero(settings.widthEnd) || settings.colors.empty()) {
+        throw std::invalid_argument("A trail of 3D needs a positive lifetime, a minimum distance and widths of at least 0 and at least one color.");
     }
+
+    math::ColorCheck::check(settings.colors, "colors", "a trail of 3D");
 
     ParticleLook3D::checkTimes(settings.colorTimes, settings.colors.size());
     if (!isAboveZero(settings.tileLength) || !settings.alignment.isFinite() || settings.alignment.isZero()) {

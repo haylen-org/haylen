@@ -11,6 +11,7 @@
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Triangle3D.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::procedural3d {
 
@@ -225,8 +226,8 @@ void DistanceField3D::check(const Edit& edit) const {
         throw std::invalid_argument("An edit that paints a distance field needs a color.");
     }
 
-    if (edit.color && !isFinite(*edit.color)) {
-        throw std::invalid_argument("The color of an edit of a distance field must be finite.");
+    if (edit.color) {
+        math::ColorCheck::check(*edit.color, "color", "an edit of a distance field");
     }
 
     switch (shape.kind) {
@@ -500,16 +501,9 @@ void DistanceField3D::setColors(std::span<const math::Color> value) {
         throw std::invalid_argument(std::format("The distance field has {} samples, but the list holds {} colors.", values.size(), value.size()));
     }
 
-    if (!std::ranges::all_of(value, &DistanceField3D::isFinite)) {
-        throw std::invalid_argument("The colors of a distance field must be finite.");
-    }
-
+    math::ColorCheck::check(value, "colors", "a distance field");
     colors.assign(value.begin(), value.end());
     ++revision;
-}
-
-bool DistanceField3D::isFinite(const math::Color& color) noexcept {
-    return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
 }
 
 std::optional<float> DistanceField3D::getDistance(math::Vec3 point) const noexcept {

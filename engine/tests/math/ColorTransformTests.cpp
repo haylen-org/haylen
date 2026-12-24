@@ -74,6 +74,18 @@ TEST(ColorTest, MeasuresLuminanceAndContrast) {
     EXPECT_EQ(Color::fromHex(0xFFD54FFFU).getContrastingColor(), Color::black());
 }
 
+// A color of light above 1 is finite, and a channel alone that is not, the alpha too, keeps the color from it.
+TEST(ColorTest, TellsWhetherEveryChannelIsFinite) {
+    EXPECT_TRUE((Color{4.0F, -1.0F, 0.0F, 1.0F}.isFinite()));
+    for (float Color::* channel : {&Color::r, &Color::g, &Color::b, &Color::a}) {
+        for (const float value : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
+            Color color = Color::white();
+            color.*channel = value;
+            EXPECT_FALSE(color.isFinite());
+        }
+    }
+}
+
 TEST(Transform2DTest, ComposesAndInverts) {
     const Transform2D transform = Transform2D::compose(Vec2(10.0F, 20.0F), Math::kHalfPi, Vec2(2.0F, 2.0F));
     const Vec2 point = transform.apply(Vec2(1.0F, 0.0F));

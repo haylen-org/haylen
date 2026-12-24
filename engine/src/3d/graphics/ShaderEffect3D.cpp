@@ -1,10 +1,7 @@
 #include "haylen/3d/graphics/ShaderEffect3D.hpp"
 
-#include <cmath>
 #include <cstddef>
-#include <format>
 #include <optional>
-#include <stdexcept>
 #include <utility>
 
 #include "haylen/graphics/Device.hpp"
@@ -73,12 +70,6 @@ std::array<float, 4> ShaderEffect3D::encodeLight(const Frame& frame, const math:
     }
 
     return light;
-}
-
-void ShaderEffect3D::checkColor(const math::Color& color, std::string_view name) {
-    if (!(std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a))) {
-        throw std::invalid_argument(std::format("The {} must be a color of finite numbers.", name));
-    }
 }
 
 } // namespace haylen::graphics3d

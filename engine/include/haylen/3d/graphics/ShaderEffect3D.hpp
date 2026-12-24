@@ -46,9 +46,6 @@ class ShaderEffect3D : public PostEffect3D {
     [[nodiscard]] static std::array<float, 4> encodeOutput(const Frame& frame, const math::Color& color) noexcept;
     [[nodiscard]] static std::array<float, 4> encodeLight(const Frame& frame, const math::Color& color) noexcept;
 
-    // Throws `std::invalid_argument` for a color that holds a number that is not finite, which the message names, such as `ink of a halftone`.
-    static void checkColor(const math::Color& color, std::string_view name);
-
   private:
     struct State;
     std::unique_ptr<State> state;

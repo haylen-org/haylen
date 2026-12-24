@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "math/AngleLimit.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -24,8 +25,8 @@ void EdgeLines3D::Options::check() const {
         throw std::invalid_argument("The steps of depth and brightness and the farthest distance of the edge lines must be finite numbers from 0.");
     }
 
-    ShaderEffect3D::checkColor(color, "color of the edge lines");
-    ShaderEffect3D::checkColor(background, "background of the edge lines");
+    math::ColorCheck::check(color, "color", "the edge lines");
+    math::ColorCheck::check(background, "background", "the edge lines");
 }
 
 EdgeLines3D::EdgeLines3D(graphics::Device& device) : EdgeLines3D(device, Options{}) {}

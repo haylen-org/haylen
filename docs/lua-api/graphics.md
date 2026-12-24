@@ -2613,8 +2613,9 @@ These messages come from the functions and methods of the module.
 | `A sharpening has an amount of 0 or more.` | The amount of `image:sharpen` is negative or not finite. |
 | `An adjustment of the colors has a finite brightness, contrast, saturation and hue.` | An option of `image:adjust` is not finite. |
 | `A grayscale has a finite amount.` | The amount of `image:grayscale` is not finite. |
-| `A tint has a finite amount and a color of finite channels.` | The amount or the color of `image:tint` is not finite. |
-| `An outline has a color of finite channels.` | The color of `image:outline` is not finite. |
+| `The amount of a tint must be a finite number.` | The amount of `image:tint` is not finite. |
+| `The "color" of a tint must be a color of finite numbers.` | The color of `image:tint` is not finite. |
+| `The "color" of an outline must be a color of finite numbers.` | The color of `image:outline` is not finite. |
 | `A pixelation has squares of 1 pixel or more.` | The size of `image:pixelate` is below 1. |
 | `An outline has a thickness from 0 to 32 pixels.` | The thickness of `image:outline` is out of range. |
 | `The option "effect" of "applyAsync" is invalid: unknown value '<name>'.` | The method `image:applyAsync` got another effect. |

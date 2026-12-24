@@ -5,6 +5,8 @@
 #include <format>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::graphics3d {
 
 void Halftone3D::Options::check() const {
@@ -20,8 +22,8 @@ void Halftone3D::Options::check() const {
         throw std::invalid_argument("The strength of a halftone must be a share from 0 to 1.");
     }
 
-    ShaderEffect3D::checkColor(ink, "ink of a halftone");
-    ShaderEffect3D::checkColor(paper, "paper of a halftone");
+    math::ColorCheck::check(ink, "ink", "a halftone");
+    math::ColorCheck::check(paper, "paper", "a halftone");
 }
 
 Halftone3D::Halftone3D(graphics::Device& device) : Halftone3D(device, Options{}) {}

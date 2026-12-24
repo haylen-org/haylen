@@ -28,7 +28,7 @@ TEST(ImageFiltersTest, AppliesEffectsInPlaceAndOnTheTaskPool) {
     EXPECT_NE(fixture.lua("image:blur(-1)").find("A blur has a radius from 0 to 64 pixels."), std::string::npos);
     EXPECT_NE(fixture.lua("image:adjust({contrast = 0 / 0})").find("An adjustment of the colors has a finite brightness, contrast, saturation and hue."), std::string::npos);
     EXPECT_NE(fixture.lua("image:grayscale(math.huge)").find("A grayscale has a finite amount."), std::string::npos);
-    EXPECT_NE(fixture.lua("image:tint('#FF000000', 0 / 0)").find("A tint has a finite amount and a color of finite channels."), std::string::npos);
+    EXPECT_NE(fixture.lua("image:tint('#FF000000', 0 / 0)").find("The amount of a tint must be a finite number."), std::string::npos);
 }
 
 TEST(ImageFiltersTest, ComparesAnImageWithAReferenceAtOnceAndOnTheTaskPool) {

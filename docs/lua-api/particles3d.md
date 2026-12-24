@@ -1006,7 +1006,9 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `A particle frame grid needs at least one column and one row, at most 65536 cells and a count of at most its cells.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `The frames of a particle emitter must lie inside its texture and have a size above 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle frame rate must be positive and finite.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
-| `A particle emitter needs at least one color, and colors and tints of finite numbers.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `A particle emitter needs at least one color.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
+| `The "<option>" of a particle emitter must be colors of finite numbers.` | Raised for the `colors`, the `tints` and the `trail.colors` of the [emitter options](#emitter-options). |
+| `The "light.color" of a particle emitter must be a color of finite numbers.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `Particle color times need one time from 0 to 1 for each color, in growing order.` | Raised by the `colorTimes` of the [emitter options](#emitter-options) and of a [`Trail3D`](#trail3d). |
 | `A particle trail holds at most 64 points, 131072 points with the particles themselves across the whole emitter, and needs a positive lifetime, widths of at least 0 and at least one color.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle light needs a positive radius, an intensity and a flicker speed of at least 0 and a flicker amount from 0 to 1.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
@@ -1061,7 +1063,8 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The particle effect "<path>" refers to the composite effect "<path>", where it needs an effect of one emitter.` | Raised by an effect file. |
 | `This call needs a component of the type "particles3d".` | Raised by [Particles of nodes](#particles-of-nodes). |
 | `A trail of 3D holds from 2 to 16384 points.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
-| `A trail of 3D needs a positive lifetime, a minimum distance and widths of at least 0 and at least one color of finite numbers.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `A trail of 3D needs a positive lifetime, a minimum distance and widths of at least 0 and at least one color.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
+| `The "colors" of a trail of 3D must be colors of finite numbers.` | Raised by the options of a [`Trail3D`](#trail3d). |
 | `The texture "<path>" does not repeat, so a trail of 3D cannot tile it. Load the texture with the option "wrap" set to "repeat" or "mirror".` | Raised by the `textureMode` `'tile'` of a [`Trail3D`](#trail3d) with a texture whose `wrap` is `'clamp'`, the default, or `'border'`. |
 | `A trail of 3D needs a positive tile length and an alignment that is a finite vector with a length above 0.` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |
 | `A trail of 3D needs a soft distance of at least 0 meters and one of the blends "normal", "additive", "subtractive", "multiply" and "premultiplied".` | Raised by the options, the time or the position of a [`Trail3D`](#trail3d). |

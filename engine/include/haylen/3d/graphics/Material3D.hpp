@@ -629,7 +629,6 @@ class Material3D final {
     static void checkExtensions(const Options& options);
     static void checkTransform(const TextureTransform& transform);
     static void checkShare(float value, std::string_view name);
-    [[nodiscard]] static bool isFinite(math::Color color) noexcept;
 
     std::shared_ptr<State> state;
 };

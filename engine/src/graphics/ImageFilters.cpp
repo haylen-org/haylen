@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::graphics {
 
 // Three box blurs whose widths add up to the variance of the Gaussian come within a few percent of it, at a cost that does not grow with the radius.
@@ -96,8 +98,9 @@ void ImageFilters::invert(Image& image) noexcept {
 }
 
 void ImageFilters::tint(Image& image, math::Color color, float amount) {
-    if (!std::isfinite(amount) || !isFinite(color)) {
-        throw std::invalid_argument("A tint has a finite amount and a color of finite channels.");
+    math::ColorCheck::check(color, "color", "a tint");
+    if (!std::isfinite(amount)) {
+        throw std::invalid_argument("The amount of a tint must be a finite number.");
     }
 
     const float share = std::clamp(amount, 0.0F, 1.0F) * std::clamp(color.a, 0.0F, 1.0F);
@@ -158,9 +161,7 @@ void ImageFilters::outline(Image& image, math::Color color, float thickness) {
         throw std::invalid_argument("An outline has a thickness from 0 to " + std::to_string(static_cast<int>(kMaxThickness)) + " pixels.");
     }
 
-    if (!isFinite(color)) {
-        throw std::invalid_argument("An outline has a color of finite channels.");
-    }
+    math::ColorCheck::check(color, "color", "an outline");
 
     if (thickness == 0.0F || image.isEmpty()) {
         return;
@@ -224,10 +225,6 @@ void ImageFilters::outline(Image& image, math::Color color, float thickness) {
 
         pixel[3] = toByte(total);
     }
-}
-
-bool ImageFilters::isFinite(const math::Color& color) noexcept {
-    return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
 }
 
 std::uint8_t ImageFilters::toByte(float value) noexcept {

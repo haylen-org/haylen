@@ -42,7 +42,7 @@ void TransformBinding::checkOpacity(float value) {
 }
 
 void TransformBinding::checkTint(const haylen::math::Color& value) {
-    if (!std::isfinite(value.r) || !std::isfinite(value.g) || !std::isfinite(value.b) || !std::isfinite(value.a)) {
+    if (!value.isFinite()) {
         throw std::invalid_argument("The tint of a UI transform needs finite channels.");
     }
 }

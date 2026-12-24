@@ -17,7 +17,7 @@ void Copies3D::check() const {
     checkAttributeCount(attributes.size(), count);
 
     const bool finiteMatrices = std::ranges::all_of(transforms, [](const math::Mat4& matrix) { return isFinite(std::span<const float>(matrix.values)); });
-    const bool finiteTints = std::ranges::all_of(tints, [](math::Color tint) { return isFinite(math::Vec4{tint.r, tint.g, tint.b, tint.a}); });
+    const bool finiteTints = std::ranges::all_of(tints, &math::Color::isFinite);
     const bool finiteVectors = std::ranges::all_of(customData, [](math::Vec4 value) { return isFinite(value); }) && std::ranges::all_of(attributes, [](math::Vec4 value) { return isFinite(value); });
     if (!finiteMatrices || !finiteTints || !finiteVectors) {
         throw std::invalid_argument("The copies of a batch must hold finite numbers.");

@@ -351,7 +351,7 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.` | Raised for a `texture` or `faces` of a sky in the colors of Display P3. |
 | `The texture of the sky of an environment is filtered, and this device samples the format "<format>" only without filtering. ...` | Raised for a `texture` or `faces` of a sky in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter). |
 | `The <option> of an environment must be a finite number of at least 0.` | Raised for an `intensity`, `starIntensity`, `ambientIntensity`, `reflectionIntensity` or background `intensity` below 0 or not finite. |
-| `The colors of an environment must hold finite numbers.` | Raised for a `color`, an `ambientColor`, a `groundColor` or a color of the `gradient` or the `atmosphere` that is not finite. |
+| `The "<option>" of an environment must be a color of finite numbers.` | Raised for a `color`, an `ambientColor`, a `groundColor` or a color of the `gradient` or the `atmosphere` that is not finite. |
 | `The ambient harmonics of an environment need a list of nine vectors, one for each harmonic of the first three bands.` | Raised for `ambientHarmonics` that are not a list of nine `Vec3` values. |
 | `The ambient harmonics of an environment must be nine vectors of finite numbers.` | Raised for `ambientHarmonics` with a number that is not finite. |
 | `The rotation of an environment and the rotation of its background must be quaternions of length one.` | Raised for a `rotation` of the sky or of the background that is no quaternion of length one. |
@@ -368,7 +368,7 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `The sea level of an atmosphere must be a finite height in meters.` | Raised for a `seaLevel` that is not finite. |
 | `The clouds of an environment need a list of one or two layers, each a table of its options.` | Raised for `clouds` that are an empty or a longer list, or no list. |
 | `The layers of clouds of an environment need a sky of the kind "atmosphere", whose air, sun and moon light them.` | Raised for `clouds` with another `sky`. |
-| `The color of a layer of clouds must hold finite numbers.` | Raised for a `color` of a layer that is not finite. |
+| `The "color" of a layer of clouds must be a color of finite numbers.` | Raised for a `color` of a layer that is not finite. |
 | `The <option> of a layer of clouds must be a number from 0 to 1.` | Raised for a `coverage`, a `shadow` or an `erosion` outside its range. |
 | `The density of a layer of clouds must be a finite number of at least 0.` | Raised for a `density` below 0 or not finite. |
 | `The height of a layer of clouds must be a number of meters above 0 and under the thickness of its atmosphere.` | Raised for a `height` outside its range. |
@@ -392,7 +392,8 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `A time of day takes finite numbers.` | Raised by the same for a number that is not finite. |
 | `The IES file "<name>" <reason>.` | Raised by `lighting3d.newLightProfile` and a load of a `lightProfile3d` asset for a text that is no IES file that Haylen reads, as [LightProfile3D](#lightprofile3d) explains. |
 | `The <option> of a fog must be a number from <least> to <most>.` | Raised for a number of a fog outside its range. |
-| `The color of a fog must hold finite numbers, and its intensity must be a finite number of 0 or more.` | Raised for a `color` that is not finite or an `intensity` below 0 or not finite. |
+| `The "color" of a fog must be a color of finite numbers.` | Raised for a `color` that is not finite. |
+| `The intensity of a fog must be a finite number of 0 or more.` | Raised for an `intensity` below 0 or not finite. |
 | `The height of a fog must be a finite number of meters.` | Raised for a `height` that is not finite. |
 | `The start of a fog must be a finite number of meters of 0 or more, and its end a finite number of meters.` | Raised for a `startDistance` below 0 or not finite, or an `endDistance` that is not finite. |
 | `The distance of a volumetric fog must be a finite number of meters above 0.` | Raised for a `volumetricDistance` of 0 or less, or one that is not finite. |

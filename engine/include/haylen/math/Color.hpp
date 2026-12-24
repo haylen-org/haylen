@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -68,6 +69,11 @@ struct Color {
 
     // The ratio of the luminances of two colors, from 1 to 21, which the contrast rules of accessibility ask to be at least 4.5 for text on its background and 3 for large text.
     [[nodiscard]] static float contrast(const Color& first, const Color& second) noexcept;
+
+    // Whether every channel is a finite number, one above 1 too.
+    [[nodiscard]] bool isFinite() const noexcept {
+        return std::isfinite(r) && std::isfinite(g) && std::isfinite(b) && std::isfinite(a);
+    }
 
     // Whether white reads better on the color than black, the color then being dark.
     [[nodiscard]] bool isDark() const noexcept;

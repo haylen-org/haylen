@@ -6,6 +6,8 @@
 #include <format>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::lighting3d {
 
 LightProbeGrid3D LightProbeGrid3D::check(const LightProbeGrid3D& value) {
@@ -69,10 +71,7 @@ LightProbeGrid3D LightProbeGrid3D::check(const LightProbeGrid3D& value) {
         throw std::invalid_argument("The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.");
     }
 
-    const math::Color& color = value.clearColor;
-    if (!(std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a))) {
-        throw std::invalid_argument("The clear color of a grid of light probes must hold finite numbers.");
-    }
+    math::ColorCheck::check(value.clearColor, "clearColor", "a grid of light probes");
 
     LightProbeGrid3D checked = value;
     checked.rotation = {rotation.x / length, rotation.y / length, rotation.z / length, rotation.w / length};

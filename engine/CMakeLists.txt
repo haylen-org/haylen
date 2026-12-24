@@ -796,6 +796,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/localization/PluralRulesService.cpp
   src/math/Box3D.cpp
   src/math/Color.cpp
+  src/math/ColorCheck.cpp
   src/math/CurveFlattener.cpp
   src/math/CurvePath3D.cpp
   src/math/ColorSpace.cpp

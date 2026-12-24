@@ -4515,6 +4515,16 @@ local m = require('haylen.math')
 print(m.color('#FF777777'):luminance()) -- about 0.18
 ```
 
+### color:isFinite()
+
+Returns `true` when no channel is infinite or not a number, as the parts of 3D ask of the colors they take. A channel above `1`, as in the color of a bright light, is finite.
+
+```lua
+local m = require('haylen.math')
+
+print(m.color(4, 1, 0):isFinite(), m.color(0 / 0, 1, 1):isFinite()) -- true false
+```
+
 ### color:dark()
 
 Returns `true` when white reads better on the color than black, which makes the color dark. A header of a dark color takes light text and light icons.

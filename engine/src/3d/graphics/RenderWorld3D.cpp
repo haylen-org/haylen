@@ -19,6 +19,7 @@
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "math/AngleLimit.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -2634,10 +2635,11 @@ RenderWorld3D::DecalOptions RenderWorld3D::checkDecal(const DecalOptions& value)
         throw std::invalid_argument("The size of a decal must be a finite width, height and depth in meters above 0.");
     }
 
+    math::ColorCheck::check(value.color, "color", "a decal");
+    math::ColorCheck::check(value.emissiveColor, "emissiveColor", "a decal");
     for (const math::Color& color : {value.color, value.emissiveColor}) {
-        const bool known = std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
-        if (!known || color.r < 0.0F || color.g < 0.0F || color.b < 0.0F || color.a < 0.0F) {
-            throw std::invalid_argument("The colors of a decal must hold finite numbers of 0 or more.");
+        if (color.r < 0.0F || color.g < 0.0F || color.b < 0.0F || color.a < 0.0F) {
+            throw std::invalid_argument("The colors of a decal must hold numbers of 0 or more.");
         }
     }
 

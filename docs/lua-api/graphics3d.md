@@ -1433,7 +1433,7 @@ Writes a coat into a material of the fur surface, whose option `shells` counts t
 | `roughness` | number | `0.45` | The roughness of the strands, from 0 to 1. |
 | `shadeVariation` | number | `0.25` | How much the strands differ in their shade, from 0 to 1. |
 
-A key that the table leaves out takes its default. A material of another shader raises `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.`, one of another alpha mode raises `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".`, values out of range raise `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.` or `The length variation, the thickness, the root shade, the roughness and the shade variation of a coat of fur must lie from 0 to 1.`, and an unknown key raises `Unknown option "<key>".`
+A key that the table leaves out takes its default. A material of another shader raises `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.`, one of another alpha mode raises `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".`, values out of range raise `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.`, `The "color" of a coat of fur must be a color of finite numbers.` or `The length variation, the thickness, the root shade, the roughness and the shade variation of a coat of fur must lie from 0 to 1.`, and an unknown key raises `Unknown option "<key>".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -2002,7 +2002,7 @@ An unknown option raises `Unknown option "<key>".`, and a camera whose fields ca
 - `The option "shading" of an SVG image of a 3D view must be a number from 0 to 1.`
 - `The option "edgeWidth" of an SVG image of a 3D view must be a finite number that is not negative.`
 - `The option "edgeAngle" of an SVG image of a 3D view must be an angle from 0 to pi radians.`
-- `The colors of an SVG image of a 3D view must hold finite numbers.`, for `background` and `edgeColor`.
+- `The "<option>" of an SVG image of a 3D view must be a color of finite numbers.`, for `background` and `edgeColor`.
 - `The mesh of the node "<path>" keeps no triangles in memory, which an SVG image of the view draws. Make the mesh with the option "keepData", load its model with it, or hide the mesh from the layers of the camera.`
 
 A view with too many faces rejects the promise with `The view shows more than 250000 faces, the most that an SVG image of a 3D view holds, counting the parts of faces that pass through each other. Hide meshes from the layers of the camera, or give them fewer triangles.`.
@@ -4362,7 +4362,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `normalScale` | number | `1` | How far the normal texture tilts the surface, any finite number. Another value raises `The normal scale of a material must be a finite number.` |
 | `occlusionTexture` | `Texture` or `nil` | `nil` | The linear texture whose red channel darkens the light of the ambient and hemisphere lights. |
 | `occlusionStrength` | number | `1` | How much the occlusion texture darkens, from 0 to 1. Another value raises `The occlusion strength of a material must lie from 0 to 1.` |
-| `emissiveColor` | `Color` | black | The color the surface gives off in sRGB, whatever lights it. A color that is not finite raises `The emissive color of a material must hold finite numbers.` |
+| `emissiveColor` | `Color` | black | The color the surface gives off in sRGB, whatever lights it. A color that is not finite raises `The "emissiveColor" of a material must be a color of finite numbers.` |
 | `emissiveTexture` | `Texture` or `nil` | `nil` | The sRGB texture that multiplies `emissiveColor`. |
 | `emissiveStrength` | number | `1` | The light the surface gives off for a white emissive color, in candela per square meter, 0 or more. Another value raises `The emissive strength of a material must be a finite number of 0 or more.` |
 | `baseColorTransform`, `metallicRoughnessTransform`, `normalTransform`, `occlusionTransform`, `emissiveTransform` | table | `{}` | How each texture reads the texture coordinates of the mesh, `{texCoord, offset, rotation, scale}`: the set of texture coordinates `0` or `1`, `0` by default, the `offset` and the `scale` as `Vec2` values with the `rotation` in radians that the texture transform of glTF gives, as the [materials guide](../3d/materials.md#how-surfaces-reflect-light) explains. Other texture coordinates raise `A texture or a map of a material reads the texture coordinates 0 or 1.`, a transform that is not finite raises `The offset, rotation and scale of a texture or a map of a material must be finite numbers.`, and a texture that reads the coordinates `1` on a mesh without `uv1` fails at its first draw with `A texture or a map of a material reads the second texture coordinates, which the mesh it draws lacks. Give the mesh second texture coordinates, or set the "texCoord" of its transform to 0.` |
@@ -4375,7 +4375,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `ior` | number | `1.5` | The index of refraction, which bends the light that passes through and sets how much a dielectric reflects. A value below 1 raises `The index of refraction of a material must be a finite number of 1 or more.` |
 | `refraction` | string | `'thin'` | The shape of the volume that the light crosses behind a transmissive surface: `'thin'` for a wall with no depth, which lets the light through straight, `'sphere'` for a round body as wide as `thickness`, which turns what lies behind over like a lens, and `'planar'` for a slab as deep as `thickness`, which shifts it to the side, as the [materials guide](../3d/materials.md#transmission-and-refraction) explains. |
 | `thickness` | number | `0` | The depth in meters of the volume behind each point of a transmissive surface, along the scale of its instance, which a `'sphere'` or `'planar'` refraction crosses, and 0 for a thin wall whatever the refraction. The light behind a surface with `subsurface` crosses at least this thickness. A value below 0 raises `The thickness of a material must be a finite number of 0 or more.` |
-| `attenuationColor` | `Color` | white | The color that light takes after it crosses `attenuationDistance` meters of the volume. A color that is not finite raises `The attenuation color of a material must hold finite numbers.` |
+| `attenuationColor` | `Color` | white | The color that light takes after it crosses `attenuationDistance` meters of the volume. A color that is not finite raises `The "attenuationColor" of a material must be a color of finite numbers.` |
 | `attenuationDistance` | number | `math.huge` | The meters after which light inside the volume takes the attenuation color. A value that is not above 0 raises `The attenuation distance of a material must be above 0, or infinite for light that keeps its color.` |
 | `dispersion` | number | `0` | How far the index of refraction of a transmissive volume spreads over the colors, 20 over the Abbe number of the glass, so the view behind the edges of a gem splits into colors, as the [materials guide](../3d/materials.md#layers-of-materials) explains. A value below 0 raises `The dispersion of a material must be a finite number of 0 or more.` |
 | `caustics` | boolean | `false` | Whether a transmissive volume focuses the light it lets through into caustics on what lies behind it, as a glass ball or a lens does, on the modern tier, as the [lighting guide](../3d/lighting.md#caustics) explains. A volume of the refraction `'thin'` or a `thickness` of 0 focuses nothing. |
@@ -4454,7 +4454,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `wireframeOnly` | boolean | `false` | Whether the lines draw alone, from both sides, without the surface and its shadow. |
 | `softDistance` | number | `0` | The meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, as soft particles do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer. A value below 0 raises `The soft distance of a material must be a finite number of meters of 0 or more.`, and one on a material without a surface shader or with transmission raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.` |
 
-A base color that is not finite raises `The base color of a material must hold finite numbers.`, a share of a layer outside 0 to 1 raises a sentence such as `The clear coat of a material must lie from 0 to 1.`, and a color of a layer, the clear coat normal scale or the anisotropy rotation that is not finite raises `The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.`
+A base color that is not finite raises a sentence that names its option, such as `The "baseColor" of a material must be a color of finite numbers.`, a share of a layer outside 0 to 1 raises a sentence such as `The clear coat of a material must lie from 0 to 1.`, and a clear coat normal scale or an anisotropy rotation that is not finite raises `The clear coat normal scale and the anisotropy rotation of a material must be finite numbers.`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -5513,7 +5513,7 @@ Gives the lines the points of the table `data` in place of all that they hold. T
 A float buffer holds 3 numbers for each point, 4 for each color and 1 for each width. These raise their sentences, and the lines stay as they were:
 
 - `The positions of the lines of 3D must be finite.`
-- `The colors of the lines of 3D must be finite.`
+- `The "colors" of the lines of 3D must be colors of finite numbers.`
 - `The widths of the lines of 3D must be finite numbers of 0 or more.`
 - `The lines of 3D hold <count> positions and <count> <list>. Give one for each point, or none.`
 - `The "starts" of the lines of 3D count the points from 1.`
@@ -5580,7 +5580,7 @@ Gives the points the data of the table `data` in place of all that they hold. Th
 A float buffer holds 3 numbers for each point, 4 for each color and 1 for each size and each turn. These raise their sentences, and the points stay as they were:
 
 - `The positions of the points of 3D must be finite.`
-- `The colors of the points of 3D must be finite.`
+- `The "colors" of the points of 3D must be colors of finite numbers.`
 - `The sizes of the points of 3D must be finite numbers of 0 or more.`
 - `The rotations of the points of 3D must be finite numbers.`
 - `The points of 3D hold <count> positions and <count> <list>. Give one for each point, or none.`
@@ -5886,7 +5886,7 @@ An unknown key raises `Unknown option "<key>".`, and points that make no cloud r
 - `A point cloud holds at most 134217728 points, and this one has <count>.`
 - `The points of a point cloud must be finite numbers.`
 - `The points of this cloud split into more than <count> parts, the most that one point cloud holds. Split the cloud into several clouds with fewer points.`
-- `The colors of the point clouds of 3D must be finite.`
+- `The "colors" of the point clouds of 3D must be colors of finite numbers.`
 - `The point clouds of 3D hold <count> positions and <count> colors. Give one for each point, or none.`
 - `The point clouds of 3D hold <count> positions and <count> normals. Give one for each point, or none.`
 
@@ -6143,7 +6143,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `visible` | boolean | `true` | Whether it lights its world. |
 | `valid` | boolean | | Whether it is still in its world. |
 
-A color that is not finite raises `The colors of a light must hold finite numbers.` Two handles of one light of one world are `==`.
+A color that is not finite raises a sentence that names it, such as `The "color" of a light must be a color of finite numbers.` Two handles of one light of one world are `==`.
 
 ```lua
 local m = require('haylen.math')
@@ -6174,7 +6174,7 @@ A decal of a render world, which keeps its world alive and lies on every lit sur
 | `ormTexture` | `Texture` or `nil` | `nil` | The occlusion in the red channel, the roughness in the green one and the metallic share in the blue one, loaded with `colorSpace = 'linear'`, which `roughness` and `metallic` multiply. |
 | `metallic` | number or `nil` | `nil` | The metallic share, from 0 to 1. The value `nil` keeps the one of the surface, or takes that of the `ormTexture` as it is. |
 | `roughness` | number or `nil` | `nil` | The roughness, from 0 to 1, with `nil` as in `metallic`. A share outside 0 to 1 raises `The metallic share and the roughness of a decal must run from 0 to 1.` |
-| `emissiveColor` | `Color` | black | The color of the light that the decal gives off in sRGB, which multiplies its emissive texture. A color of a decal that is below 0 or not finite raises `The colors of a decal must hold finite numbers of 0 or more.` |
+| `emissiveColor` | `Color` | black | The color of the light that the decal gives off in sRGB, which multiplies its emissive texture. A color of a decal that is not finite raises a sentence that names it, such as `The "color" of a decal must be a color of finite numbers.`, and one below 0 raises `The colors of a decal must hold numbers of 0 or more.` |
 | `emissiveStrength` | number | `1` | The factor of the emission, 0 or more. Another value raises `The emissive strength of a decal must be a finite number of 0 or more.` |
 | `emissiveTexture` | `Texture` or `nil` | `nil` | The colors of the emission in sRGB. |
 | `region` | `Rect2D` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the textures that the box shows, in shares of their size from the top-left. A region without a width and a height above 0 raises `The region of a decal must have a finite place and a finite width and height above 0, in shares of its textures.` |
@@ -6217,7 +6217,7 @@ A reflection probe of a render world, which keeps its world alive and lets the s
 | `captureLayers` | integer | every layer | The layers of the instances that its captures draw, as bits. |
 | `nearPlane` | number | `0.1` | The nearest distance in meters that a capture draws, above 0. |
 | `farPlane` | number | `100` | The farthest distance in meters that a capture draws. Planes out of order raise `The near plane of a reflection probe must be above 0 meters and its far plane a finite distance beyond it.` |
-| `clearColor` | `Color` | black | The color in sRGB behind the surfaces of a capture in a world without an environment. A color that is not finite raises `The clear color of a reflection probe must hold finite numbers.` |
+| `clearColor` | `Color` | black | The color in sRGB behind the surfaces of a capture in a world without an environment. A color that is not finite raises `The "clearColor" of a reflection probe must be a color of finite numbers.` |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | `nil` | The sky that the probe shows instead of a capture of the world. |
 | `turnsEnvironment` | boolean | `false` | Whether that sky turns with the box, as [baked reflections](../3d/reflection-probes.md#baked-reflections) do. |
 | `visible` | boolean | `true` | Whether the probe gives its light. |
@@ -6265,7 +6265,7 @@ A grid of light probes of a render world, which keeps its world alive and gives 
 | `captureLayers` | integer | every layer | The layers of the instances that its captures draw and its rays meet, as bits. |
 | `nearPlane` | number | `0.05` | The nearest distance in meters that a capture draws, above 0. |
 | `farPlane` | number | `100` | The farthest distance in meters that a capture draws or a ray reaches. Planes out of order raise `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` |
-| `clearColor` | `Color` | black | The color in sRGB behind the surfaces of a capture in a world without an environment. A color that is not finite raises `The clear color of a grid of light probes must hold finite numbers.` |
+| `clearColor` | `Color` | black | The color in sRGB behind the surfaces of a capture in a world without an environment. A color that is not finite raises `The "clearColor" of a grid of light probes must be a color of finite numbers.` |
 | `probes` | [`LightProbes3D`](lighting3d.md#lightprobes3d) or `nil` | `nil` | The light that the grid shows instead of captures of the world. |
 | `visible` | boolean | `true` | Whether the grid gives its light. |
 | `valid` | boolean | | Whether it is still in its world. |
@@ -6299,10 +6299,10 @@ A volume of fog of a render world, such as smoke, steam or dust, which keeps its
 | `density` | number | `0.2` | The share of the light that each meter takes away where the volume is whole, from 0 to 100. |
 | `fadeDistance` | number | `1` | The meters from the faces inward over which the volume grows whole, 0 or more, at most to its middle. At 0 it ends at its faces. Another value raises `The fade distance of a volume of fog must be a finite number of meters of 0 or more.` |
 | `color` | `Color` | `'#B8C4CF'` | The color in sRGB of the light that the volume gives by itself. |
-| `intensity` | number | `1` | The scale of that light, 0 or more. A wrong value of either raises `The color of a volume of fog must hold finite numbers, and its intensity must be a finite number of 0 or more.` |
+| `intensity` | number | `1` | The scale of that light, 0 or more. Another number raises `The intensity of a volume of fog must be a finite number of 0 or more.`, and a color that is not finite raises `The "color" of a volume of fog must be a color of finite numbers.` |
 | `environment` | number | `0` | The share of that light that comes from the environment around the volume, from 0 to 1. |
 | `scattering` | number | `0` | The share of the light of the lights that shines through the volume, from 0 to 1. |
-| `tint` | `Color` | white | The color in sRGB that it gives the light that it scatters. A color that is not finite raises `The tint of a volume of fog must hold finite numbers.` |
+| `tint` | `Color` | white | The color in sRGB that it gives the light that it scatters. A color that is not finite raises `The "tint" of a volume of fog must be a color of finite numbers.` |
 | `anisotropy` | number | `0` | Where that light goes: above 0 on along its way, below 0 back to the light, from -0.95 to 0.95. |
 | `noise` | number | `0` | How much the density changes from place to place, from 0 for an even volume to 1 for one with holes. |
 | `noiseSize` | number | `1` | The size of its puffs in meters, above 0. |
@@ -7309,8 +7309,8 @@ A value it cannot draw with raises an error, from its constructor, from its prop
 - `The width of the edge lines must be above 0 and at most 16 points.`
 - `The turn of the normals that draws an edge line must be an angle from 0 to half a turn, in radians.`
 - `The steps of depth and brightness and the farthest distance of the edge lines must be finite numbers from 0.`
-- `The color of the edge lines must be a color of finite numbers.`
-- `The background of the edge lines must be a color of finite numbers.`
+- `The "color" of the edge lines must be a color of finite numbers.`
+- `The "background" of the edge lines must be a color of finite numbers.`
 
 ### graphics3d.newEdgeLines(options)
 
@@ -7421,8 +7421,8 @@ A value it cannot draw with raises an error, from its constructor, from its prop
 - `The size of the cells of a halftone must be from 2 to 64 points.`
 - `The angle of the grid of a halftone must be a finite number of radians.`
 - `The strength of a halftone must be a share from 0 to 1.`
-- `The ink of a halftone must be a color of finite numbers.`
-- `The paper of a halftone must be a color of finite numbers.`
+- `The "ink" of a halftone must be a color of finite numbers.`
+- `The "paper" of a halftone must be a color of finite numbers.`
 
 ### graphics3d.newHalftone(options)
 
@@ -7479,8 +7479,8 @@ The color look of 3D views, the colors of an old or a treated film and a color t
 A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
 
 - `The strength of a color look must be a share from 0 to 1.`
-- `The color of a color look must be a color of finite numbers.`
-- `The fade of a color look must be a color of finite numbers.`
+- `The "color" of a color look must be a color of finite numbers.`
+- `The "fade" of a color look must be a color of finite numbers.`
 
 ### graphics3d.newColorLook(options)
 
@@ -7542,8 +7542,8 @@ A value it cannot draw with raises an error, from its constructor, from its prop
 - `The size of the characters of a view must be from 8 to 64 points.`
 - `The strength of the characters of a view must be a share from 0 to 1.`
 - `The count of the glyphs in the texture of the characters of a view must be from 2 to 256.`
-- `The ink of the characters of a view must be a color of finite numbers.`
-- `The paper of the characters of a view must be a color of finite numbers.`
+- `The "ink" of the characters of a view must be a color of finite numbers.`
+- `The "paper" of the characters of a view must be a color of finite numbers.`
 
 ### graphics3d.newAscii(options)
 
@@ -8121,7 +8121,6 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The metallic and roughness texture of a material holds values, not colors, so it takes a texture of the color space "linear", such as one loaded with the option colorSpace = "linear", not one of "<space>".` | Raised by [Material3D](#material3d), as its section explains. |
 | `The normal scale of a material must be a finite number.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The occlusion strength of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
-| `The emissive color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The emissive strength of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The alpha cutoff of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The transmission of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
@@ -8140,7 +8139,6 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A material without tone mapping draws after the light of its view, so no light passes through it. Turn on its tone mapping, or set its transmission to 0.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The index of refraction of a material must be a finite number of 1 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The thickness of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
-| `The attenuation color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The attenuation distance of a material must be above 0, or infinite for light that keeps its color.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The shader "<name>" is neither a surface shader nor a raw shader of 3D. Compile it from a source that includes "haylen/3d/surface3d.glsl" and declares no program of its own, or that includes "haylen/3d/raw3d.glsl" and declares the program "raw3d".` | Raised by [Material3D](#material3d), as its section explains. |
 | `The raw shader "<name>" draws its color as it is, without the lights of its world. Set the "model" of its material to "unlit".` | Raised by [Material3D](#material3d), as its section explains. |
@@ -8151,23 +8149,21 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Only a material whose surface shader draws in shells, such as the fur of "graphics3d.surfaceShader", takes more than one shell. Give it such a shader, or set its shells to 1.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The contour width of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The contour of a material moves the vertices of the mesh it draws out along their normals, which the mesh lacks. Give the mesh normals, or set the contour width of the material to 0.` | Raised at the first draw of a mesh without normals that is dynamic or was made with `contour = false`. |
-| `The contour color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The contour of a material shows its back faces behind the surface that hides them, so only a solid material takes one. Give it the alpha mode "opaque", "mask" or "hashed", no transmission and no overlay, or set its contour width to 0.` | Raised by [Material3D](#material3d), as its section explains. |
 | `Only the standard surface draws a contour, since a shader of its own may move the vertices or cut the surface away from the line. Set the contour width of the material to 0, or leave out its shader.` | Raised by [Material3D](#material3d), as its section explains. |
 | `A displacement map moves the surface away from its contour, so a material with a contour takes none. Raise the mesh itself with "displace" of its data, or set the contour width to 0.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The contour of a masked or a hashed material is cut by the alpha of its base color texture along the texture coordinates, so the material takes no alpha map, height map, projection, stochastic tiling or stereo image. Leave them out, or set its contour width to 0.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The wireframe width of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
-| `The wireframe color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
 | `A material that draws its wireframe alone has no surface for a contour to surround. Set its contour width to 0, or draw the wireframe over the surface.` | Raised by [Material3D](#material3d), as its section explains. |
 | `Only the standard surface draws a wireframe, since a shader of its own may move the vertices away from the lines. Set the wireframe width of the material to 0, or draw the lines in its shader, which reads the coordinates of the triangles with the feature "barycentric".` | Raised by [Material3D](#material3d), as its section explains. |
 | `A displacement map moves the surface away from its wireframe, so a material with a wireframe takes none. Raise the mesh itself with "displace" of its data, or set the wireframe width to 0.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The wireframe of a material finds the edges of the triangles by the barycentric coordinates of the mesh it draws, which the mesh lacks. Give them to the data of the mesh with "meshTools.addBarycentrics", load its model with the option "barycentrics", or set the wireframe width of the material to 0.` | Raised at the first draw of a mesh without barycentric coordinates by a material with a wireframe. |
 | `The shader "<name>" reads the barycentric coordinates of its mesh, which the mesh lacks. Give them to the data of the mesh with "meshTools.addBarycentrics", or load its model with the option "barycentrics".` | Raised at the first draw of a mesh without barycentric coordinates by a shader that takes the feature `barycentric`. |
 | `The shader "<name>" reads the attribute "barycentric" without the feature that binds it. Write "(barycentric)" in each of its "@variants" lines.` | Raised at the first draw of a shader that reads the coordinates without the feature. |
-| `The base color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The "<option>" of a material must be a color of finite numbers.` | Raised by [Material3D](#material3d) for each of its colors. |
 | `The dispersion of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The <layer> of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
-| `The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The clear coat normal scale and the anisotropy rotation of a material must be finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The index of refraction of the thin film of a material must be a finite number of 1 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The thicknesses of the thin film of a material must be finite numbers of nanometers of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The flake density of a material must be a finite number of cells above 0 for each unit of its texture coordinates.` | Raised by [Material3D](#material3d), as its section explains. |
@@ -8241,7 +8237,8 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The position of a decal must hold finite numbers.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The rotation of a decal must be a finite quaternion longer than 0.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The size of a decal must be a finite width, height and depth in meters above 0.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
-| `The colors of a decal must hold finite numbers of 0 or more.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
+| `The "<option>" of a decal must be a color of finite numbers.` | Raised by [DecalInstance3D](#decalinstance3d) for its `color` and its `emissiveColor`. |
+| `The colors of a decal must hold numbers of 0 or more.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The alpha of the color of a decal is the share by which it covers a surface, so it must run from 0 to 1.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The emissive strength of a decal must be a finite number of 0 or more.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The normal scale of a decal must be a finite number.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
@@ -8263,7 +8260,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The update interval of a reflection probe must be a finite number of seconds of 0 or more.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
 | `A reflection probe draws from 1 to 6 faces of its capture in a frame.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
 | `The near plane of a reflection probe must be above 0 meters and its far plane a finite distance beyond it.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
-| `The clear color of a reflection probe must hold finite numbers.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The "clearColor" of a reflection probe must be a color of finite numbers.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
 | `The grid of light probes is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [LightProbeGridInstance3D](#lightprobegridinstance3d) that left its world. |
 | `This grid of light probes belongs to another render world.` | Raised by `world:removeLightProbeGrid`, as its section explains. |
 | `A grid of light probes of a node needs a component of the type "lightProbeGrid3d".` | Raised by `graphics3d.setLightProbeGrid` and `graphics3d.refreshLightProbeGrid`, as their sections explain. |
@@ -8280,7 +8277,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Each probe of a grid of light probes sends from 16 to 256 rays.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The hysteresis of a grid of light probes must be a number from 0 to 0.99.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
-| `The clear color of a grid of light probes must hold finite numbers.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The "clearColor" of a grid of light probes must be a color of finite numbers.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The volume of fog is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [FogVolumeInstance3D](#fogvolumeinstance3d) that left its world. |
 | `This volume of fog belongs to another render world.` | Raised by `world:removeFogVolume`, as its section explains. |
 | `A volume of fog of a node needs a component of the type "fogVolume3d".` | Raised by `graphics3d.setFogVolume`, as its section explains. |
@@ -8289,8 +8286,9 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The rotation of a volume of fog must be a finite quaternion longer than 0.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
 | `The size of a volume of fog must be a finite width, height and depth in meters above 0.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
 | `The fade distance of a volume of fog must be a finite number of meters of 0 or more.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
-| `The color of a volume of fog must hold finite numbers, and its intensity must be a finite number of 0 or more.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
-| `The tint of a volume of fog must hold finite numbers.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The "color" of a volume of fog must be a color of finite numbers.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The intensity of a volume of fog must be a finite number of 0 or more.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The "tint" of a volume of fog must be a color of finite numbers.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
 | `The noise size of a volume of fog must be a finite number of meters above 0, and its noise velocity must hold finite numbers.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
@@ -8347,7 +8345,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The cookie of a light must be a flat image.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The width axis of a light with a cookie must be a finite vector that does not lie along its direction.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The lights of a world shine by at most 8 different profiles.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
-| `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The "<option>" of a light must be a color of finite numbers.` | Raised by [LightInstance3D](#lightinstance3d) for its `color` and its `groundColor`. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The screen sizes of a group of levels of detail must run from below 1 to above 0, each below the one before it.` | Raised by [LodGroup3D](#lodgroup3d), as its section explains. |
@@ -8397,6 +8395,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.` | Raised by `graphics3d.setFur`, as its section explains. |
 | `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".` | Raised by `graphics3d.setFur`, as its section explains. |
 | `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.` | Raised by `graphics3d.setFur`, as its section explains. |
+| `The "color" of a coat of fur must be a color of finite numbers.` | Raised by `graphics3d.setFur`, as its section explains. |
 | `The length variation, the thickness, the root shade, the roughness and the shade variation of a coat of fur must lie from 0 to 1.` | Raised by `graphics3d.setFur`, as its section explains. |
 | `The water of a world needs its "material", whose surfaces it moves.` | Raised by `world:addWater`, as its section explains. |
 | `The water of a world needs a material with the water surface shader of "graphics3d.surfaceShader", such as the one that "graphics3d.newMaterial" makes with the preset "water".` | Raised by `world:addWater`, as its section explains. |
@@ -8467,7 +8466,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The dash offset of the lines of 3D must be a finite number.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The render order of lines or points of 3D must be from <least> to <most>.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The positions of the lines of 3D must be finite.` | Raised by [Lines3D](#lines3d), as its section explains. |
-| `The colors of the lines of 3D must be finite.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The "colors" of the lines of 3D must be colors of finite numbers.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The widths of the lines of 3D must be finite numbers of 0 or more.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The lines of 3D hold <count> positions and <count> <list>. Give one for each point, or none.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The "starts" of the lines of 3D count the points from 1.` | Raised by [Lines3D](#lines3d), as its section explains. |
@@ -8479,7 +8478,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The rotation of the points of 3D must be a finite number.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The points of 3D take a flat texture.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The positions of the points of 3D must be finite.` | Raised by [Points3D](#points3d), as its section explains. |
-| `The colors of the points of 3D must be finite.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The "colors" of the points of 3D must be colors of finite numbers.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The sizes of the points of 3D must be finite numbers of 0 or more.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The rotations of the points of 3D must be finite numbers.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The points of 3D hold <count> positions and <count> <list>. Give one for each point, or none.` | Raised by [Points3D](#points3d), as its section explains. |
@@ -8521,7 +8520,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A point cloud holds at most 134217728 points, and this one has <count>.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The points of a point cloud must be finite numbers.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The points of this cloud split into more than <count> parts, the most that one point cloud holds. Split the cloud into several clouds with fewer points.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
-| `The colors of the point clouds of 3D must be finite.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The "colors" of the point clouds of 3D must be colors of finite numbers.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The point clouds of 3D hold <count> positions and <count> colors. Give one for each point, or none.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The point clouds of 3D hold <count> positions and <count> normals. Give one for each point, or none.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The strength of the eye-dome lighting must be a number from 0 to 10.` | Raised by [EyeDome3D](#eyedome3d), as its section explains. |

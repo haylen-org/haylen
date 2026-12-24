@@ -4,6 +4,8 @@
 #include <format>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::graphics3d {
 
 void Ascii3D::Options::check() const {
@@ -19,8 +21,8 @@ void Ascii3D::Options::check() const {
         throw std::invalid_argument(std::format("The count of the glyphs in the texture of the characters of a view must be from 2 to {}.", kMaxGlyphs));
     }
 
-    ShaderEffect3D::checkColor(ink, "ink of the characters of a view");
-    ShaderEffect3D::checkColor(paper, "paper of the characters of a view");
+    math::ColorCheck::check(ink, "ink", "the characters of a view");
+    math::ColorCheck::check(paper, "paper", "the characters of a view");
 }
 
 Ascii3D::Ascii3D(graphics::Device& device) : Ascii3D(device, Options{}) {}

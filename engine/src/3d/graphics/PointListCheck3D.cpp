@@ -5,6 +5,8 @@
 #include <format>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::graphics3d {
 
 void PointListCheck3D::checkPoints(std::string_view owner, std::span<const math::Vec3> points) {
@@ -21,15 +23,7 @@ void PointListCheck3D::checkCount(std::string_view owner, std::string_view list,
 
 void PointListCheck3D::checkColors(std::string_view owner, std::span<const math::Color> colors, std::size_t points) {
     checkCount(owner, "colors", colors.size(), points);
-
-    // clang-format off
-    const auto isFinite = [](const math::Color& color) {
-        return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
-    };
-    // clang-format on
-    if (!std::ranges::all_of(colors, isFinite)) {
-        throw std::invalid_argument(std::format("The colors of the {} of 3D must be finite.", owner));
-    }
+    math::ColorCheck::check(colors, "colors", std::format("the {} of 3D", owner));
 }
 
 void PointListCheck3D::checkNumbers(std::string_view owner, std::string_view list, std::span<const float> numbers, std::size_t points, bool lengths) {

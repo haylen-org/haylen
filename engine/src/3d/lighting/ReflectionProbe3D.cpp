@@ -5,6 +5,8 @@
 #include <format>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::lighting3d {
 
 ReflectionProbe3D ReflectionProbe3D::check(const ReflectionProbe3D& value) {
@@ -46,10 +48,7 @@ ReflectionProbe3D ReflectionProbe3D::check(const ReflectionProbe3D& value) {
         throw std::invalid_argument("The near plane of a reflection probe must be above 0 meters and its far plane a finite distance beyond it.");
     }
 
-    const math::Color& color = value.clearColor;
-    if (!(std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a))) {
-        throw std::invalid_argument("The clear color of a reflection probe must hold finite numbers.");
-    }
+    math::ColorCheck::check(value.clearColor, "clearColor", "a reflection probe");
 
     ReflectionProbe3D checked = value;
     checked.rotation = {rotation.x / length, rotation.y / length, rotation.z / length, rotation.w / length};

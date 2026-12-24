@@ -3,6 +3,8 @@
 #include <array>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::graphics3d {
 
 void ColorLook3D::Options::check() const {
@@ -10,8 +12,8 @@ void ColorLook3D::Options::check() const {
         throw std::invalid_argument("The strength of a color look must be a share from 0 to 1.");
     }
 
-    ShaderEffect3D::checkColor(color, "color of a color look");
-    ShaderEffect3D::checkColor(fade, "fade of a color look");
+    math::ColorCheck::check(color, "color", "a color look");
+    math::ColorCheck::check(fade, "fade", "a color look");
 }
 
 ColorLook3D::ColorLook3D(graphics::Device& device) : ColorLook3D(device, Options{}) {}

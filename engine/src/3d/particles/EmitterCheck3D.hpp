@@ -62,8 +62,6 @@ class EmitterCheck3D final {
     static void requireSizes(std::string_view what, math::FloatRange range);
     [[nodiscard]] static bool isAtLeastZero(float value) noexcept;
     [[nodiscard]] static bool isShare(float value) noexcept;
-    [[nodiscard]] static bool isFinite(math::Color color) noexcept;
-    [[nodiscard]] static bool isFinite(const std::vector<math::Color>& colors) noexcept;
     [[nodiscard]] static bool isSpace(const math::Box3D& box) noexcept;
     [[nodiscard]] static bool isTurbulence(const EmitterConfig3D::Turbulence& turbulence) noexcept;
 };

@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/3d/lighting/Fog3D.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::lighting3d {
 
@@ -49,14 +50,10 @@ FogVolume3D FogVolume3D::check(const FogVolume3D& value) {
         throw std::invalid_argument("The fade distance of a volume of fog must be a finite number of meters of 0 or more.");
     }
 
-    const math::Color& color = value.color;
-    if (!std::isfinite(color.r) || !std::isfinite(color.g) || !std::isfinite(color.b) || !std::isfinite(value.intensity) || value.intensity < 0.0F) {
-        throw std::invalid_argument("The color of a volume of fog must hold finite numbers, and its intensity must be a finite number of 0 or more.");
-    }
-
-    const math::Color& tint = value.tint;
-    if (!std::isfinite(tint.r) || !std::isfinite(tint.g) || !std::isfinite(tint.b)) {
-        throw std::invalid_argument("The tint of a volume of fog must hold finite numbers.");
+    math::ColorCheck::check(value.color, "color", "a volume of fog");
+    math::ColorCheck::check(value.tint, "tint", "a volume of fog");
+    if (!std::isfinite(value.intensity) || value.intensity < 0.0F) {
+        throw std::invalid_argument("The intensity of a volume of fog must be a finite number of 0 or more.");
     }
 
     if (!std::isfinite(value.noiseSize) || value.noiseSize <= 0.0F || !value.noiseVelocity.isFinite()) {

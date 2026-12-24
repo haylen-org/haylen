@@ -8,16 +8,14 @@
 
 #include "haylen/graphics/TextureResource.hpp"
 #include "math/AngleLimit.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::lighting3d {
 
 // The direction keeps its way at a length of 1, and the width axis of a rectangle or disk light turns to cross it at a length of 1. The angles of a cone matter only to a spot light and the size and the width axis only to a rectangle or disk light, though every light keeps them.
 Light3D Light3D::check(const Light3D& value) {
-    const auto finite = [](math::Color color) { return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a); };
-    if (!finite(value.color) || !finite(value.groundColor)) {
-        throw std::invalid_argument("The colors of a light must hold finite numbers.");
-    }
-
+    math::ColorCheck::check(value.color, "color", "a light");
+    math::ColorCheck::check(value.groundColor, "groundColor", "a light");
     if (!std::isfinite(value.intensity)) {
         throw std::invalid_argument("The intensity of a light must be a finite number.");
     }

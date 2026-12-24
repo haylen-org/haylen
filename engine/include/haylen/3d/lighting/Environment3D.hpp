@@ -214,7 +214,6 @@ class Environment3D final {
     explicit Environment3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     static void check(const Options& options);
-    [[nodiscard]] static bool isFinite(const math::Color& color) noexcept;
     static void checkColors(const Options& options);
     static void checkAtmosphere(const Atmosphere& atmosphere);
     static void checkClouds(const Options& options);

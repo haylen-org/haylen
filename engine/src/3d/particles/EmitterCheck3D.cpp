@@ -10,6 +10,7 @@
 #include "haylen/3d/particles/MeshShape3D.hpp"
 #include "haylen/graphics/ParticleKernels.hpp"
 #include "math/AngleLimit.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::particles3d {
 
@@ -51,14 +52,6 @@ bool EmitterCheck3D::isAtLeastZero(float value) noexcept {
 
 bool EmitterCheck3D::isShare(float value) noexcept {
     return value >= 0.0F && value <= 1.0F;
-}
-
-bool EmitterCheck3D::isFinite(math::Color color) noexcept {
-    return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
-}
-
-bool EmitterCheck3D::isFinite(const std::vector<math::Color>& colors) noexcept {
-    return std::ranges::all_of(colors, [](math::Color color) { return isFinite(color); });
 }
 
 bool EmitterCheck3D::isSpace(const math::Box3D& box) noexcept {
@@ -244,25 +237,30 @@ void EmitterCheck3D::checkFrames(const EmitterConfig3D& config) {
 }
 
 void EmitterCheck3D::checkColors(const EmitterConfig3D& config) {
-    if (config.colors.empty() || !isFinite(config.colors) || !isFinite(config.tints)) {
-        throw std::invalid_argument("A particle emitter needs at least one color, and colors and tints of finite numbers.");
+    if (config.colors.empty()) {
+        throw std::invalid_argument("A particle emitter needs at least one color.");
     }
 
+    math::ColorCheck::check(config.colors, "colors", "a particle emitter");
+    math::ColorCheck::check(config.tints, "tints", "a particle emitter");
     ParticleLook3D::checkTimes(config.colorTimes, config.colors.size());
 }
 
 void EmitterCheck3D::checkTrail(const EmitterConfig3D& config) {
     const EmitterConfig3D::ParticleTrail& trail = config.trail;
     const bool holds = trail.length <= kMaxTrailLength && (trail.length == 0 || (trail.length + 1) * config.maxParticles <= kMaxTrailPoints);
-    if (!holds || !(trail.lifetime > 0.0F && std::isfinite(trail.lifetime)) || !isAtLeastZero(trail.widthStart) || !isAtLeastZero(trail.widthEnd) || trail.colors.empty() || !isFinite(trail.colors)) {
+    if (!holds || !(trail.lifetime > 0.0F && std::isfinite(trail.lifetime)) || !isAtLeastZero(trail.widthStart) || !isAtLeastZero(trail.widthEnd) || trail.colors.empty()) {
         throw std::invalid_argument("A particle trail holds at most 64 points, 131072 points with the particles themselves across the whole emitter, and needs a positive lifetime, widths of at least 0 and at least one color.");
     }
+
+    math::ColorCheck::check(trail.colors, "trail.colors", "a particle emitter");
 }
 
 void EmitterCheck3D::checkLights(const EmitterConfig3D& config) {
     if (config.light) {
         const EmitterConfig3D::Light& light = *config.light;
-        if (!light.offset.isFinite() || !isFinite(light.color) || !(light.radius > 0.0F && std::isfinite(light.radius)) || !isAtLeastZero(light.intensity) || !isAtLeastZero(light.flicker.speed) || !isShare(light.flicker.amount)) {
+        math::ColorCheck::check(light.color, "light.color", "a particle emitter");
+        if (!light.offset.isFinite() || !(light.radius > 0.0F && std::isfinite(light.radius)) || !isAtLeastZero(light.intensity) || !isAtLeastZero(light.flicker.speed) || !isShare(light.flicker.amount)) {
             throw std::invalid_argument("A particle light needs a positive radius, an intensity and a flicker speed of at least 0 and a flicker amount from 0 to 1.");
         }
     }

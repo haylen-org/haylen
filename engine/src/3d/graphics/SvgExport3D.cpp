@@ -6,6 +6,7 @@
 
 #include "haylen/graphics/Image.hpp"
 #include "math/AngleLimit.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics3d {
 
@@ -26,11 +27,8 @@ void SvgExport3D::check() const {
         throw std::invalid_argument("The option \"edgeAngle\" of an SVG image of a 3D view must be an angle from 0 to pi radians.");
     }
 
-    for (const math::Color& color : {background.value_or(math::Color::black()), edgeColor}) {
-        if (!std::isfinite(color.r) || !std::isfinite(color.g) || !std::isfinite(color.b) || !std::isfinite(color.a)) {
-            throw std::invalid_argument("The colors of an SVG image of a 3D view must hold finite numbers.");
-        }
-    }
+    math::ColorCheck::check(background.value_or(math::Color::black()), "background", "an SVG image of a 3D view");
+    math::ColorCheck::check(edgeColor, "edgeColor", "an SVG image of a 3D view");
 }
 
 void SvgExport3D::checkFaces(std::size_t count) {

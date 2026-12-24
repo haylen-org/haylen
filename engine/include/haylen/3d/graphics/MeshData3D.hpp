@@ -213,10 +213,6 @@ class MeshData3D final {
     [[nodiscard]] static int wrapPixel(float value, int size) noexcept;
     void resizeAttribute(Semantic semantic, std::size_t count);
     void checkFinite() const;
-    [[nodiscard]] static bool isFinite(math::Vec2 value) noexcept;
-    [[nodiscard]] static bool isFinite(math::Vec3 value) noexcept;
-    [[nodiscard]] static bool isFinite(math::Vec4 value) noexcept;
-    [[nodiscard]] static bool isFinite(math::Color value) noexcept;
     void checkSubmeshes(std::span<const Submesh> ranges, std::string_view owner) const;
 
     // Gives each corner its value of an attribute, which goes into the normals, or into the tangents for `tangentsOnly`. The first value of a vertex takes its place, each other one takes a new vertex after the others, which the corners of the vertex with the same value share, and a vertex without corners stays as it is. Returns the vertex that each vertex came from.

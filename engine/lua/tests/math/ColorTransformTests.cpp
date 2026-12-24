@@ -11,6 +11,7 @@ TEST(ColorTest, ReadsLuminanceContrastAndTheContrastingColor) {
     fixture.runLua("m = require('haylen.math') night = m.color('#FF1E2A44')");
     EXPECT_EQ(fixture.lua("return tostring(night:dark()) .. ' ' .. night:contrastingColor():toHex() .. ' ' .. string.format('%.1f', m.contrast(m.black(), m.white()))"), "true #FFFFFFFF 21.0");
     EXPECT_EQ(fixture.lua("return string.format('%.3f', m.white():luminance())"), "1.000");
+    EXPECT_EQ(fixture.lua("return tostring(m.color(4, 1, 0):isFinite()) .. ' ' .. tostring(m.color(1, 1, 1, 0 / 0):isFinite())"), "true false");
 }
 
 TEST(ColorTest, ConvertsToHsvAndBlendsAroundTheHueCircle) {
