@@ -238,6 +238,26 @@ TEST_F(Emitter3DTest, BringsAParticleBackPastAWallBetweenTheSidesOfItsBounds) {
     EXPECT_NEAR(emitter.getParticle(0).position.x, -0.5F, kNear);
 }
 
+TEST_F(Emitter3DTest, SlowParticlesStickAndDieAndOnlyABounceComesToRest) {
+    using Collision = EmitterConfig3D::Collision;
+    // clang-format off
+    const auto land = [](Collision::Result result) {
+        Emitter3D snow({.rate = 0.0F, .lifetime = {60.0F, 60.0F}, .speed = {0.4F, 0.4F}, .direction = {1.0F, -1.0F, 0.0F}, .spread = 0.0F, .collision = {.type = Collision::Type::Floor, .y = -0.1F, .result = result}, .startSize = {0.0F, 0.0F}, .endSize = {0.0F, 0.0F}});
+        snow.burst(1);
+        for (int step = 0; step < 32; ++step) {
+            snow.update(kStep);
+        }
+
+        return snow.getCount() == 0 ? math::Vec3{-1.0F, -1.0F, -1.0F} : snow.getParticle(0).velocity;
+    };
+    // clang-format on
+    const math::Vec3 rested = land(Collision::Result::Bounce);
+    EXPECT_NEAR(rested.x, 0.2828F, kNear);
+    EXPECT_NEAR(rested.y, 0.0F, kNear);
+    EXPECT_EQ(land(Collision::Result::Stick), math::Vec3{});
+    EXPECT_EQ(land(Collision::Result::Die), (math::Vec3{-1.0F, -1.0F, -1.0F}));
+}
+
 TEST_F(Emitter3DTest, ObserversActOnceTheirConditionComesTrue) {
     const EmitterConfig3D config{
         .rate = 0.0F,

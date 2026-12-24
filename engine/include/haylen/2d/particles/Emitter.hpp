@@ -175,7 +175,7 @@ class Emitter final {
     // A particle that left the bounds came back on the other side in this step, so nothing lies on the way between where it was and where it is.
     static constexpr std::uint8_t kWrapped = 8;
 
-    // Hits slower than this only stop a particle against the surface, so particles that rest on a floor neither bounce nor report hits.
+    // Hits slower than this only stop a particle that bounces against the surface, so particles that rest on a floor neither bounce nor report hits, while particles that stick or die do so at any speed.
     static constexpr float kRestingSpeed = 30.0F;
     static constexpr float kPrewarmStep = 1.0F / 30.0F;
     static constexpr float kMaxPrewarm = 60.0F;

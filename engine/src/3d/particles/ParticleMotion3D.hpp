@@ -71,7 +71,7 @@ class ParticleMotion3D final {
         float killReach = 0.0F;
     };
 
-    // Hits slower than this, in meters per second, only stop a particle against the surface, so particles that rest on a floor neither bounce nor report hits.
+    // Hits slower than this, in meters per second, only stop a particle that bounces against the surface, so particles that rest on a floor neither bounce nor report hits, while particles that stick or die do so at any speed.
     static constexpr float kRestingSpeed = 0.5F;
 
     // How far from the surface a particle rests that a ray stopped, in meters, so the next ray starts outside of it.

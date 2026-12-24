@@ -1074,14 +1074,15 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
     }
 }
 
-// Places a particle against the surface it hit and bounces, sticks or kills it. Slow hits only stop it against the surface.
+// Places a particle against the surface it hit and bounces, sticks or kills it. A slow hit only stops a particle that bounces.
 void Emitter::collide(std::size_t index, math::Vec2 contact, math::Vec2 normal) noexcept {
     using Result = EmitterConfig::Collision::Result;
     const EmitterConfig::Collision& collision = config.collision;
     math::Vec2& motion = particles.velocities[index];
     particles.positions[index] = contact;
     const float into = math::Vec2::dot(motion, normal);
-    if (into >= -kRestingSpeed * scale) {
+    const float resting = collision.result == Result::Bounce ? kRestingSpeed * scale : 0.0F;
+    if (into >= -resting) {
         motion -= normal * std::min(into, 0.0F);
         return;
     }

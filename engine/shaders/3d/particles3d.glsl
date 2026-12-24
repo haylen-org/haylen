@@ -146,7 +146,7 @@ const uint kResultStick = 1u;
 const uint kFacingVelocity = 1u;
 const uint kFacingHorizontal = 2u;
 
-// Hits slower than this only stop a particle against the surface, as on the CPU.
+// Hits slower than this only stop a particle that bounces against the surface, as on the CPU.
 const float kRestingSpeed = 0.5;
 const int kTriggerWords = 9;
 const int kAttractorWords = 7;
@@ -346,18 +346,19 @@ void settle(inout Particle3D particle, vec3 position, vec3 velocity) {
     particle.velocity = velocity;
 }
 
-// Places a particle against the surface it hit and bounces, sticks or ends it, as `ParticleMotion3D::collide` does. Slow hits only stop it against the surface.
+// Places a particle against the surface it hit and bounces, sticks or ends it, as `ParticleMotion3D::collide` does. A slow hit only stops a particle that bounces.
 void collide(inout Particle3D particle, vec3 contact, vec3 normal) {
     vec3 motion = particle.velocity;
     float into = dot(motion, normal);
-    if (into >= -kRestingSpeed * step_place.w) {
+    uint result = setting_word(kCollisionResult);
+    float resting = result == kResultBounce ? kRestingSpeed * step_place.w : 0.0;
+    if (into >= -resting) {
         settle(particle, contact, motion - normal * min(into, 0.0));
         return;
     }
 
     particle.flags |= kHit;
     particle.age += setting(kLifeLoss) * particle.lifetime;
-    uint result = setting_word(kCollisionResult);
     if (result == kResultBounce) {
         vec3 along = motion - normal * into;
         settle(particle, contact, along * (1.0 - setting(kFriction)) - normal * (into * setting(kBounce)));

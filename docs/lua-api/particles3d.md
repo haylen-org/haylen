@@ -132,7 +132,7 @@ The `collision` table takes these keys:
 | `area` | Box3D | empty | A box around the emitter whose walls the `'bounds'` type uses. |
 | `bounce` | number | `0.5` | The share of the speed into the surface that a bouncing particle keeps. |
 | `friction` | number | `0` | The share of the speed along the surface that a hit takes, from 0 to 1. |
-| `result` | string | `'bounce'` | Particles that hit bounce with `'bounce'`, stop where they hit with `'stick'`, or die with `'die'`. |
+| `result` | string | `'bounce'` | Particles that hit bounce with `'bounce'`, stop where they hit with `'stick'`, or die with `'die'`. A particle that hits slower than half a meter per second comes to rest instead of bouncing and reports no hit, while particles stick and die at any speed. |
 | `lifeLoss` | number | `0` | The share of the lifetime each hit takes, from 0 to 1. |
 | `sizeScale` | number | `1` | A particle stops at half its size times this scale from what it hits, so `1` rests it on its edge and `0` collides at its center. |
 | `thickness` | number | `0.5` | How far behind a surface that the view shows a particle of the `'depth'` type still comes out of it, in meters, above 0. |

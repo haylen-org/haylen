@@ -117,7 +117,7 @@ The `grip` decides what the vectors mean. Without one, they are accelerations th
 | `'depth'` | The surfaces that a view shows, for emitters on the GPU. | Rain, sparks or snow over any scene, without a setup. |
 | `'world'` | The bodies of a world of 3D physics, terrains among them. | Debris in a scene of physics. |
 
-Particles then bounce, stick or die. The types `'floor'`, `'bounds'`, `'heights'`, `'field'` and `'depth'` cost a few numbers for each particle. The type `'world'` casts a ray for each particle that moves, all of them in one batch on the worker threads, so it suits hundreds or a few thousand particles. The particles never push the bodies.
+Particles then bounce, stick or die. A slow bounce comes to rest, while particles stick and die at any speed, such as snow that settles. The types `'floor'`, `'bounds'`, `'heights'`, `'field'` and `'depth'` cost a few numbers for each particle. The type `'world'` casts a ray for each particle that moves, all of them in one batch on the worker threads, so it suits hundreds or a few thousand particles. The particles never push the bodies.
 
 ### Heights
 

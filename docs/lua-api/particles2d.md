@@ -122,7 +122,7 @@ The `collision` table takes these keys:
 | `lifeLoss` | number | `0` | The share of the lifetime each hit takes, from 0 to 1. |
 | `sizeScale` | number | `1` | The share of the size of a particle that touches surfaces. A particle stops at half its size times this scale from what it hits, so `1` rests it on its edge and `0` collides at its center. |
 
-Hits slower than 30 units per second only stop a particle against the surface, so particles that rest on a floor neither bounce nor report hits.
+A particle that hits slower than 30 units per second comes to rest instead of bouncing and reports no hit, while particles stick and die at any speed.
 
 #### Sub-emitters
 

@@ -148,7 +148,7 @@ const uint kResultBounce = 0u;
 const uint kResultStick = 1u;
 const uint kResultDie = 2u;
 
-// Hits slower than this only stop a particle against the surface, as on the CPU.
+// Hits slower than this only stop a particle that bounces against the surface, as on the CPU.
 const float kRestingSpeed = 30.0;
 const int kTriggerWords = 8;
 @end
@@ -292,18 +292,19 @@ vec2 field_normal(vec2 point) {
 @end
 
 @block particles2d_motion
-// Places a particle against the surface it hit and bounces, sticks or kills it, as `Emitter::collide` does. Slow hits only stop it against the surface.
+// Places a particle against the surface it hit and bounces, sticks or kills it, as `Emitter::collide` does. A slow hit only stops a particle that bounces.
 void collide(inout Particle2D particle, vec2 contact, vec2 normal) {
     particle.position = contact;
     float into = dot(particle.velocity, normal);
-    if (into >= -kRestingSpeed * step_place.z) {
+    uint result = setting_word(kCollisionResult);
+    float resting = result == kResultBounce ? kRestingSpeed * step_place.z : 0.0;
+    if (into >= -resting) {
         particle.velocity -= normal * min(into, 0.0);
         return;
     }
 
     particle.flags |= kHit;
     particle.age += setting(kLifeLoss) * particle.lifetime;
-    uint result = setting_word(kCollisionResult);
     if (result == kResultBounce) {
         vec2 along = particle.velocity - normal * into;
         particle.velocity = along * (1.0 - setting(kFriction)) - normal * (into * setting(kBounce));

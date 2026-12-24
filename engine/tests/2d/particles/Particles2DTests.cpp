@@ -555,6 +555,20 @@ TEST_F(Particles2DTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
     dying.update(0.2F);
     EXPECT_EQ(dying.getCount(), 0U);
 
+    // A slow particle that bounces comes to rest on the floor and slides on, while one that sticks stops and one that dies is gone.
+    // clang-format off
+    const auto land = [&](Collision::Result result) {
+        Emitter snow({.texture = texture(), .rate = 0.0F, .lifetime = {60.0F, 60.0F}, .speed = {20.0F, 20.0F}, .direction = 0.7853982F, .spread = 0.0F, .collision = {.type = Collision::Type::Floor, .y = 10.0F, .result = result}});
+        snow.burst(1);
+        snow.update(0.5F);
+        snow.update(0.5F);
+        return snow.getCount() == 0 ? math::Vec2{-1.0F, -1.0F} : snow.getParticle(0).velocity;
+    };
+    // clang-format on
+    EXPECT_NEAR(land(Collision::Result::Bounce).x, 14.142F, 1e-2F);
+    EXPECT_TRUE(land(Collision::Result::Stick).isZero());
+    EXPECT_EQ(land(Collision::Result::Die), (math::Vec2{-1.0F, -1.0F}));
+
     // World collision casts each move through the shapes of a physics world.
     auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
     static_cast<void>(world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}}));

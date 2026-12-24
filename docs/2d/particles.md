@@ -168,7 +168,7 @@ Particles can hit things. The `collision` option picks what:
 - The `world` casts the move of each particle through the shapes of a physics world of [`haylen.physics2d`](physics.md), which `emitter:setCollisionWorld` gives the emitter with an optional mask of the categories that particles hit.
 - The `field` moves a particle that ends a step too near a shape out along a distance field of [`haylen.graphics2d`](graphics.md#distance-fields), which `emitter:setCollisionField` gives the emitter, for particles that hit the shapes of a scene without a physics world. It checks where each particle ends its step, so a fast particle passes through a shape thinner than its move.
 
-A particle that hits can bounce, stick where it hit or die. Particles touch a surface at their edge, half their size away from their center, so a ball rests on a floor and stays inside a box. The `sizeScale` of the collision changes that distance for a texture whose shape fills less of it. A scale of 0 collides at the center, for sparks and drops.
+A particle that hits can bounce, stick where it hit or die. A slow bounce comes to rest, while particles stick and die at any speed, such as snow that settles. Particles touch a surface at their edge, half their size away from their center, so a ball rests on a floor and stays inside a box. The `sizeScale` of the collision changes that distance for a texture whose shape fills less of it. A scale of 0 collides at the center, for sparks and drops.
 
 The separate option `bounds` is a box that particles stay in without hitting it: they die when they leave it, or come back on the other side with `boundsMode = 'wrap'`. A trail starts again where its particle comes back, so no ribbon crosses the box.
 

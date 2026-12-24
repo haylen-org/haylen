@@ -304,7 +304,8 @@ void ParticleMotion3D::collide(std::size_t index, math::Vec3 contact, math::Vec3
     const EmitterConfig3D::Collision& collision = config.collision;
     const math::Vec3 motion = store.velocities[index];
     const float into = math::Vec3::dot(motion, normal);
-    if (into >= -kRestingSpeed * place.scale) {
+    const float resting = collision.result == Result::Bounce ? kRestingSpeed * place.scale : 0.0F;
+    if (into >= -resting) {
         settle(index, contact, motion - normal * std::min(into, 0.0F));
         return;
     }
