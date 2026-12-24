@@ -194,6 +194,8 @@ end, {owner = self})
 | The [clip planes](materials.md#cutting-surfaces-with-planes) of a material | The app sets the list again with `event.offset:rebase(plane)` for each plane. |
 | A camera, a camera control and a transition of cameras | The app calls `camera:shiftOrigin`, `control:shiftOrigin`, which moves the camera of the control too, or `transition:shiftOrigin`. |
 | Emitters, trails and particle systems of a render world, and those of a [`particles3d`](../lua-api/particles3d.md) component | With the origin, with the particles that fly, the attractors of the space `'world'` and the places of the distance fields and vector fields that they were given. The ground of [`particles3d.newHeightField`](../lua-api/particles3d.md#heightfield3d) stays, so the app sets its `offset` to `event.offset:rebase(offset)`. |
+| A curve of [`math.spline3d`](../lua-api/math.md#splineshiftoriginoffset) that the app keeps, such as a rail | The app calls `spline:shiftOrigin`. |
+| A [perception](../lua-api/ai.md#perceptionshiftoriginoffset) of `haylen.ai` that the app feeds with positions | The app calls `perception:shiftOrigin`. The perceptions of the senses of a physics world move with the origin. |
 | The lines of `graphics3d.debugDraw` that stay for a while | The app calls [`draw:shiftOrigin`](../lua-api/graphics3d.md). |
 | The [water](surfaces.md#water) of a render world | With the origin, with its crests, its foam, its pushers and its boxes. Water that the app adds after the origin moved takes the `origin` of the tree in its options. |
 | The wind | The app calls [`graphics3d.shiftWind`](../lua-api/graphics3d.md#graphics3dshiftwindwind-offset), so the gusts stay where they are. |

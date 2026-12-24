@@ -85,7 +85,9 @@ print(behavior:property('/nodes.length'))
 | `/extensions/KHR_audio_graph/graphs/0/nodes/1/params/gain` | A property of a node of an [audio graph](models.md#sounds-of-gltf), also its `delayTime`, `frequency`, `qualityFactor` and `detune`, and in `/nodes/1/bypass` whether the node lets its sound through unchanged. |
 | `/extensions/KHR_audio_emitter/sources/0/extensions/KHR_audio_graph/playbackRate` | How a source of a sound plays, also its `loopStart`, `loopEnd`, `offset`, `when` and `duration`. A duration without an end reads as 0. |
 | `/cameras/0/...`, `/extensions/KHR_lights_punctual/lights/0/...` | The lens of a camera, and the color, intensity, range and cone of a light. |
-| `/animations/0/extensions/KHR_interactivity/isPlaying` | Whether an animation plays, with its `playhead`, `minTime` and `maxTime`. They only read. |
+| `/extensions/EXT_lights_image_based/lights/0/intensity` | How bright an image-based light of the file is, and its `rotation`. |
+| `/nodes/3/extensions/EXT_lights_ies/multiplier` | How bright the light with a [light profile](lighting.md#light-profiles) on a node is, and its `color`. |
+| `/animations/0/extensions/KHR_interactivity/isPlaying` | Whether an animation plays, with its `playhead`, its `virtualPlayhead`, `minTime` and `maxTime`. They only read. |
 | `/extensions/KHR_interactivity/activeCamera/position` | Where the camera of the last view of the world stands, with its `rotation` and its lens. They only read. |
 | `/nodes.length`, `/nodes/3/children/0`, `/nodes/3/parent` | How the objects of the file hold each other. They only read. |
 

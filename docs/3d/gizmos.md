@@ -109,7 +109,7 @@ A controller or a hand of XR points with a ray of the world. The table that `giz
 controllers:update(session, camera)
 local aim = controllers.rays[1]
 if aim then
-    gizmo:update(camera, dt, {ray = aim.ray, down = input.controlPressed('<xrRightHand>/trigger')})
+    gizmo:update(camera, dt, {ray = aim.ray, down = input.controlDown('<xrRightHand>/trigger')})
 end
 ```
 
