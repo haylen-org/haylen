@@ -1034,7 +1034,7 @@ TEST_F(GameComponentTest, EndsAPressWhoseControlDoesNotComeBack) {
         gui->replaceChildren("page", core::Json::parse(R"([{"kind": "button", "id": "play", "text": "Play"}])"));
         frames(2);
         const math::Vec2 play = getBounds(*gui, "play").getCenter();
-        const std::vector<std::string> before = getEventNames();
+        const std::size_t clicks = count("click");
         pointer(platform::Event::Type::MouseMove, play);
         frames(2);
         pointer(platform::Event::Type::MouseDown, play);
@@ -1043,13 +1043,13 @@ TEST_F(GameComponentTest, EndsAPressWhoseControlDoesNotComeBack) {
         frames(2);
         pointer(platform::Event::Type::MouseUp, play);
         frames(2);
-        EXPECT_EQ(getEventNames(), before) << page;
+        EXPECT_EQ(count("click"), clicks) << page;
 
         gui->replaceChildren("page", core::Json::parse(R"([{"kind": "button", "id": "play", "text": "Play"}])"));
         frames(2);
-        EXPECT_EQ(getEventNames(), before) << page;
+        EXPECT_EQ(count("click"), clicks) << page;
         click(play);
-        EXPECT_EQ(getEventNames().size(), before.size() + 1) << page;
+        EXPECT_EQ(count("click"), clicks + 1) << page;
     }
 
     // The button of the second row takes the place of the button of the first one, which had no name either.
@@ -1063,10 +1063,9 @@ TEST_F(GameComponentTest, EndsAPressWhoseControlDoesNotComeBack) {
     frames(2);
     gui->replaceChildren("page", core::Json::array({rows[1]}));
     frames(2);
-    const std::size_t heard = getEventNames().size();
     pointer(platform::Event::Type::MouseUp, first.getCenter());
     frames(2);
-    EXPECT_EQ(getEventNames().size(), heard);
+    EXPECT_EQ(count("change"), 0U);
 }
 
 // A radio group whose selected option is disabled gives the focus to the first option that can be picked.

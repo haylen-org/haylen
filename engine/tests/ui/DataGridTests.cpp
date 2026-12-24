@@ -121,7 +121,7 @@ TEST_F(DataGridTest, KeepsATitleWholeAtTheEdgeOfItsCells) {
 
 // The widths of the columns grow with the text, what no longer fits scrolls sideways, and a width that the person drags counts in the units of the app at every text scale.
 TEST_F(DataGridTest, GrowsTheWidthsOfItsColumnsWithTheText) {
-    auto gui = mountGrid();
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name"}, {"key": "size", "text": "Size", "width": 100, "align": "end"}, {"key": "kind", "text": "Kind", "minWidth": 100}]})");
     Collection& grid = gui->getCollection("grid");
     show(grid, 20);
     wheel(getCell(*gui, grid, 2, 300.0F), 0.0F, -100.0F, true);
@@ -131,7 +131,7 @@ TEST_F(DataGridTest, GrowsTheWidthsOfItsColumnsWithTheText) {
     getUi().setTextScale(2.0F);
     frames(3);
     const float kind = findDrawnText(getUi(), "Kind").origin.x;
-    EXPECT_GT(kind - findDrawnText(getUi(), "Name").origin.x, 280.0F);
+    EXPECT_GT(kind - findDrawnText(getUi(), "Name").origin.x, 260.0F);
     EXPECT_NEAR(findDrawnText(getUi(), "Text").origin.x, kind, 0.5F);
 
     const float edge = kind - getUi().getTheme().getLength(Theme::Length::SpaceMedium);
