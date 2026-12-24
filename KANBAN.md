@@ -8622,7 +8622,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011. Estão lidas por inteiro, com as correções na `main`: `ui`, `runtime`, `platform`, `engine/platform`, `audio`, `net`, `core`, `math`, `assets`, `content`, `gpu`, `graphics`, `debug`, `text`, `ai`, `scenes`, `input`, `tweens`, `timers`, `viewport`, `conversation`, `localization`, `storage`, `io`, `port`, `xr`, todos os contextos do 2D, do 3D `nodes`, `particles`, `terrain` com os mapas de blocos, `navigation`, `gltf`, `procedural`, `animation` e `spatial`, a camada Lua, as ferramentas de `tools/haylen`, a ferramenta de conteúdo e os módulos do CMake. A ferramenta de modelos está lida, com as correções em um ramo local. Em leitura: `physics` do 3D, com as primeiras correções na `main`, `graphics` do 3D em seis partes, das quais a terceira e a quarta já foram lidas, os shaders e `engine/bench`. Faltam `lighting` do 3D e os arquivos de `graphics` que esperam a entrada dos últimos ramos.
+- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011. Estão lidas por inteiro, com as correções na `main`: `ui`, `runtime`, `platform`, `engine/platform`, `audio`, `net`, `core`, `math`, `assets`, `content`, `gpu`, `graphics`, `debug`, `text`, `ai`, `scenes`, `input`, `tweens`, `timers`, `viewport`, `conversation`, `localization`, `storage`, `io`, `port`, `xr`, todos os contextos do 2D, do 3D `nodes`, `particles`, `terrain` com os mapas de blocos, `navigation`, `gltf`, `procedural`, `animation`, `spatial` e `physics`, a camada Lua, as ferramentas de `tools/haylen`, a ferramenta de conteúdo, a ferramenta de modelos, `engine/bench` e os módulos do CMake. Do `graphics` do 3D, quatro das seis partes estão lidas e corrigidas na `main`, e a primeira e a quinta estão em leitura, assim como os shaders. Faltam `lighting` do 3D e os arquivos de `graphics` que esperam a entrada dos últimos ramos.
 
 #### Description
 
@@ -9230,7 +9230,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** low
 - **Complexity:** 3
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** As páginas de `docs/lua-api/` estão conferidas contra os bindings, as de `docs/reference/` contra o código, e os guias de `docs/core/`, `docs/graphics/` e `docs/2d/` por inteiro, com os exemplos em Lua rodados no player, na `main`. Em trabalho: `docs/ui/`, e depois `audio`, `input`, `platform`, `content`, `network`, `3d`, `xr` e `tools`. As páginas da entrada de texto, dos mapas de luz e das sondas de luz ficam para o fim, porque o código delas ainda muda.
+- **Progress:** As páginas de `docs/lua-api/` estão conferidas contra os bindings, as de `docs/reference/` contra o código, e os guias de `docs/core/`, `docs/graphics/` e `docs/2d/` por inteiro, com os exemplos em Lua rodados no player, na `main`. Em trabalho, cada bloco com uma linha: `docs/ui/`, com a primeira parte na `main`, `audio`, `network`, `content`, `input`, `platform`, `xr`, `3d` e `tools`. As páginas do 3D sobre ambiente, luzes, neblina, mapas de luz e sondas ficam para o fim, porque o código delas ainda muda.
 
 #### Description
 
