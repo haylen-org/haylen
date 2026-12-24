@@ -166,7 +166,6 @@ TEST(Renderer2DTest, DrawsPrimitivesMeshesTextAndNineSlices) {
     EXPECT_GT(stats.uploadedBytes, 0U);
 }
 
-// The canvas of the screen that the parts of the engine without a dimension draw on opens screen canvases of the 2D renderer at their order and draws into them.
 // Runs of colors that overlap or go back in the text have no one color for a character, so the draw refuses them before it records anything.
 TEST(Renderer2DTest, RefusesColorsOfATextThatOverlapOrGoBack) {
     test::EngineFixture fixture;
@@ -184,6 +183,7 @@ TEST(Renderer2DTest, RefusesColorsOfATextThatOverlapOrGoBack) {
     EXPECT_NO_THROW(renderer.drawText(*layout, {}, style, ordered));
 }
 
+// The canvas of the screen that the parts of the engine without a dimension draw on opens screen canvases of the 2D renderer at their order and draws into them.
 TEST(Renderer2DTest, DrawsTheScreenCanvasOfTheEngine) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));

@@ -138,7 +138,6 @@ TEST_F(PaintTest, RecordsAndAllocatesNothingInARepeatedFrame) {
     EXPECT_EQ(countRecords(*gui), records);
 }
 
-// The pointer over a default button records its highlight alone, so the label of the button never records its text again.
 // A GUI that arranges, records or moves more than plain controls allocates nothing more than a frame without it once it rests.
 TEST_F(PaintTest, AllocatesNothingForAnyKindOfGuiAtRest) {
     // clang-format off
@@ -160,6 +159,7 @@ TEST_F(PaintTest, AllocatesNothingForAnyKindOfGuiAtRest) {
     }
 }
 
+// The pointer over a default button records its highlight alone, so the label of the button never records its text again.
 TEST_F(PaintTest, RecordsOnlyTheHighlightOfAHoveredButton) {
     auto gui = mountControls();
     frames(2);

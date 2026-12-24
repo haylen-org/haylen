@@ -98,7 +98,6 @@ TEST_F(TextMesher3DTest, ColorsTheCharactersOfEachRun) {
     EXPECT_EQ(data.colors[8], kBlue.getLinear());
 }
 
-// A gradient splits every glyph along itself, from the color at the top of the line to the color at its bottom, and the pieces cover the glyph and nothing more.
 // A person who asked for more contrast reads every letter inside an outline of black or white that stands out from its color, which the tint of the text leaves as it is, while an outline that already stands out keeps its color.
 TEST_F(TextMesher3DTest, OutlinesTheLettersThatAskForContrast) {
     const std::array<text::ColorRun, 1> runs{{{.begin = 1, .end = 2, .color = kBlue}}};
@@ -122,6 +121,7 @@ TEST_F(TextMesher3DTest, OutlinesTheLettersThatAskForContrast) {
     EXPECT_EQ(mesher.getData().colors[4], math::Color::black());
 }
 
+// A gradient splits every glyph along itself, from the color at the top of the line to the color at its bottom, and the pieces cover the glyph and nothing more.
 TEST_F(TextMesher3DTest, SplitsGlyphsAlongTheirGradient) {
     const std::array<math::Color, 2> colors{kRed, kBlue};
     build("H", {.size = 64.0F}, {});

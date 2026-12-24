@@ -7976,7 +7976,6 @@ TEST_P(GpuRenderer3DTest, ShowsTheSkyFromBelowTheWaterOnlyThroughItsWindow) {
     }
 }
 
-// The water fades out each wave that its grid has too few cells along to follow, and each ripple whose phase turns by a radian or more from one pixel to the next, so they draw the flat water instead of false lines and specks, while the waves and ripples that its cells and pixels follow still shade it.
 // A lens half under water sees a white wall as it is over the line and in the color of the water under it, and a camera that looks away from the wall sees the light of the sky that the deep water gives off, fainter the deeper it dives. In a cave whose light probes hold no light, neither the water around the lens nor the surface over it shines with the sky outside.
 TEST_P(GpuRenderer3DTest, SeesThroughTheWaterFromUnderItsLineAlone) {
     graphics3d::Material3D sea = addSea(4, 80.0F);
@@ -8127,6 +8126,7 @@ TEST_P(GpuRenderer3DTest, ShinesThroughTheCausticsIntoTheFogUnderTheWater) {
     EXPECT_GT(most, 1.1F);
 }
 
+// The water fades out each wave that its grid has too few cells along to follow, and each ripple whose phase turns by a radian or more from one pixel to the next, so they draw the flat water instead of false lines and specks, while the waves and ripples that its cells and pixels follow still shade it.
 TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollow) {
     constexpr int kCells = 20;
     constexpr float kSide = 40.0F;

@@ -127,7 +127,6 @@ TEST(TweenPropertyTest, ResolvesModesWhenItBegins) {
     EXPECT_THROW(wrong.begin(Variant::of(1.0)), std::invalid_argument);
 }
 
-// A `Vec3` travels in a straight line, a rotation turns by slerp along the shorter way at an even speed, and HDR colors keep their light above 1.
 // A list or a map has no value between two of its own, so a tween of one fails with a sentence that names its kind.
 TEST(VariantMathTest, RefusesListsAndMaps) {
     const Variant list = Variant::fromList({Variant::fromNumber(1.0)});
@@ -143,6 +142,7 @@ TEST(VariantMathTest, RefusesListsAndMaps) {
     EXPECT_FALSE(VariantMath::isAnimatable(Variant::Kind::Map));
 }
 
+// A `Vec3` travels in a straight line, a rotation turns by slerp along the shorter way at an even speed, and HDR colors keep their light above 1.
 TEST(VariantMathTest, MixesVectorsRotationsAndHdrColorsOf3D) {
     using Interpolation = VariantMath::Interpolation;
     const math::Vec3 middle = VariantMath::mix(Variant::of(math::Vec3{0.0F, 2.0F, -4.0F}), Variant::of(math::Vec3{2.0F, 4.0F, 0.0F}), 0.5F, Interpolation::Linear).getVec3();

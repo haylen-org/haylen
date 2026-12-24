@@ -102,7 +102,6 @@ TEST_F(RoundedPolygon2DTest, PlacesEveryKindInItsArea) {
     EXPECT_NEAR(getArea(flatten(trace({.kind = Kind::Rectangle}, {100.0F, 40.0F}))), 4000.0F, 0.01F);
 }
 
-// Roundings that do not fit a side share it, so two corners of a rectangle never reach past each other.
 // The arcs of a triangle that is almost a line are smaller than the steps between the numbers around them.
 TEST_F(RoundedPolygon2DTest, TracesFiniteCurvesInAnAreaWithoutRoom) {
     for (const float width : {0.0F, 0.0001F, 0.01F, 1.0F}) {
@@ -116,6 +115,7 @@ TEST_F(RoundedPolygon2DTest, TracesFiniteCurvesInAnAreaWithoutRoom) {
     }
 }
 
+// Roundings that do not fit a side share it, so two corners of a rectangle never reach past each other.
 TEST_F(RoundedPolygon2DTest, FitsTheRoundingToTheSides) {
     const Outline wide = trace({.kind = Kind::Rectangle, .rounding = 5.0F}, {100.0F, 40.0F});
     const std::vector<Vec2> pill = flatten(trace({.kind = Kind::Pill}, {100.0F, 40.0F}));

@@ -221,7 +221,6 @@ TEST_F(ShadowMap2DTest, ShadowsWhatLiesBehindOccludersOfPointLights) {
     EXPECT_THROW(static_cast<void>(light.isShadowedAt({400.0F, 100.0F}, empty)), std::invalid_argument);
 }
 
-// A light on a corner or on an edge of an occluder sees the edges through it from the side, so they shadow no direction, while the other edges still cast.
 // After the map, every smaller copy keeps in each texel the nearest occluder of the two texels it covers, so the soft filter reads wide windows from few texels and never misses an occluder, even one a texel thin.
 TEST_F(ShadowMap2DTest, KeepsTheNearestOccluderInEverySmallerCopy) {
     const Light light{.position = {500.0F, 500.0F}, .radius = 400.0F, .castsShadows = true};
@@ -245,6 +244,7 @@ TEST_F(ShadowMap2DTest, KeepsTheNearestOccluderInEverySmallerCopy) {
     EXPECT_NEAR(row[above], 300.0F / 400.0F, 0.01F);
 }
 
+// A light on a corner or on an edge of an occluder sees the edges through it from the side, so they shadow no direction, while the other edges still cast.
 TEST_F(ShadowMap2DTest, LightsAroundTheEdgesThatPassThroughTheLight) {
     const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .castsShadows = true};
     const std::vector<Occluder> corner{box({80.0F, 120.0F})};
