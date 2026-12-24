@@ -75,6 +75,7 @@
 #include "3d/graphics/SessionViews3D.hpp"
 #include "3d/graphics/ShadingRates3D.hpp"
 #include "3d/graphics/ShadowCache3D.hpp"
+#include "3d/graphics/ShadowImages3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "3d/graphics/SkyBodies3D.hpp"
 #include "3d/graphics/SkyShader3D.hpp"
@@ -1451,6 +1452,7 @@ struct Renderer3D::State {
     [[nodiscard]] static gpu::Device::ColorTarget makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept;
 
     RendererState3D shared;
+    ShadowImages3D shadowImages;
 
     // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view.
     ShadowPlanner3D planner;
@@ -1510,8 +1512,6 @@ struct Renderer3D::State {
     std::vector<std::vector<DrawItem3D>> localTransparent;
     std::vector<std::size_t> localViews;
     std::vector<std::uint8_t> localComplete;
-    graphics::Texture shadowAtlas;
-    graphics::GpuObject<gpu::Device::Sampler> shadowSampler;
     std::array<MomentsScratch, 5> momentsScratch;
     std::array<graphics::GpuObject<gpu::Device::Image>, 2> shadowPyramids;
     std::vector<const ShadowPlanner3D::Tile*> shadowPyramidTiles;
@@ -1545,7 +1545,6 @@ struct Renderer3D::State {
     std::vector<TargetDepth> targetDepthRecords;
     std::optional<graphics::Shader> weightedShader;
     std::optional<SplatDrawer3D> splatDrawer;
-    graphics::GpuObject<gpu::Device::Image> shadowStandIn;
     QualityController3D qualityController;
     QualityController3D::Uses qualityUses;
     bool untimedNoted = false;
@@ -5579,8 +5578,8 @@ void Renderer3D::State::fillFog(const ViewState3D& view) {
                           .shadows = leader.shadowsBuffer.getGpuBuffer(),
                           .records = view.lightRecordsBuffer.getGpuBuffer(),
                           .clusters = view.clusterBuffer.getGpuBuffer(),
-                          .atlas = shadowAtlas.isValid() ? shadowAtlas.getResource()->getImage() : gpu::Device::Image{},
-                          .atlasSampler = shadowSampler.get(),
+                          .atlas = shadowImages.shadowAtlas.isValid() ? shadowImages.shadowAtlas.getResource()->getImage() : gpu::Device::Image{},
+                          .atlasSampler = shadowImages.shadowSampler.get(),
                           .layers = lightLayers.getImage(),
                           .cookies = cookies.isValid() ? cookies : shared.device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage(),
                           .linearSampler = shared.linearSampler,
@@ -6089,15 +6088,15 @@ void Renderer3D::State::resizeShadows() {
     const int before = planner.getAtlasWidth();
     planner.resize(size);
     if (planner.getAtlasWidth() != before) {
-        shadowAtlas = {};
+        shadowImages.shadowAtlas = {};
     }
 }
 
 // The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows. A device that samples no depth format draws its views without shadows, one without half floats that it filters softens the shadows of its lights by the percentage-closer filter alone, and one without the transmittance map casts the shadows of transmissive surfaces into the atlas and none of blended ones.
 void Renderer3D::State::prepareShadows() {
     const bool planned = std::ranges::any_of(std::span(shared.views).first(shared.viewCount), [](const ViewState3D& view) { return view.shadows.hasTiles(); });
-    if (planned && !shadowAtlas.isValid()) {
-        shadowAtlas = shared.device.createAttachment({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *shared.deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}, "3D shadow maps");
+    if (planned && !shadowImages.shadowAtlas.isValid()) {
+        shadowImages.shadowAtlas = shared.device.createAttachment({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *shared.deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}, "3D shadow maps");
         prepareShadowSampler();
     }
 
@@ -6194,7 +6193,7 @@ void Renderer3D::State::prepareScaleShader() {
 
 // The comparison sampler of the shadows, which filters the comparisons of the nearest texels where the format of the atlas lets it.
 void Renderer3D::State::prepareShadowSampler() {
-    if (shadowSampler.isValid()) {
+    if (shadowImages.shadowSampler.isValid()) {
         return;
     }
 
@@ -6202,7 +6201,7 @@ void Renderer3D::State::prepareShadowSampler() {
     const bool filters = gpu.getCapabilities().getFormat(*shared.deviceSupport.getShadowFormat()).compareFilter;
     const gpu::Device::Filter filter = filters ? gpu::Device::Filter::Linear : gpu::Device::Filter::Nearest;
     const gpu::Device::CompareFunction compare = shared.depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual;
-    shadowSampler = shared.device.makeSampler({.minification = filter, .magnification = filter, .compare = compare, .label = "haylen-shadows3d"});
+    shadowImages.shadowSampler = shared.device.makeSampler({.minification = filter, .magnification = filter, .compare = compare, .label = "haylen-shadows3d"});
 }
 
 // The tasks take the storage buffers of their records and their places once the frame wrote them.
@@ -6320,7 +6319,7 @@ void Renderer3D::State::drawCascades(const ViewState3D& leader) {
     }
 
     const bool keeps = !shadowCache.getEntries().empty();
-    const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.getResource()->getImage(), .depthLoad = keeps ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
+    const gpu::Device::DepthStencilAttachment atlas{.image = shadowImages.shadowAtlas.getResource()->getImage(), .depthLoad = keeps ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
     shared.composer.beginPass({.depthStencil = atlas, .label = "haylen-shadows3d-pass"});
     ++shared.stats.passes;
     for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
@@ -6476,7 +6475,7 @@ void Renderer3D::State::drawLocalShadows() {
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !DrawItem3D::isMoments(entry.tile.filter); });
     if (depths) {
-        const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.getResource()->getImage(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
+        const gpu::Device::DepthStencilAttachment atlas{.image = shadowImages.shadowAtlas.getResource()->getImage(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
         shared.composer.beginPass({.depthStencil = atlas, .label = "haylen-shadows3d-tiles-pass"});
         ++shared.stats.passes;
         for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -6825,7 +6824,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
     }
 
     if (focuses) {
-        bindings.textures[SurfaceSlots3D::kShadowDepthsSlot] = shadowAtlas.getResource()->getImage();
+        bindings.textures[SurfaceSlots3D::kShadowDepthsSlot] = shadowImages.shadowAtlas.getResource()->getImage();
         bindings.textures[SurfaceSlots3D::kCausticsMomentsSlot] = pass.causticsMoments;
         bindings.samplers[SurfaceSlots3D::kNearestSamplerSlot] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     }
@@ -6948,7 +6947,7 @@ void Renderer3D::State::drawShadowPyramids(std::span<const ShadowPlanner3D::Tile
     // clang-format on
 
     beginShadowPyramids(even, gpu::Device::Load::DontCare);
-    const gpu::Device::Image atlas = shadowAtlas.getResource()->getImage();
+    const gpu::Device::Image atlas = shadowImages.shadowAtlas.getResource()->getImage();
     for (const ShadowPlanner3D::Tile* tile : tiles) {
         const math::Rect2D first = place(planner.getLayerPixels(tile->pixels));
         const ShadowPyramidBlock block{.source = {tile->pixels.x, tile->pixels.y, texels, 0.0F}, .origin = {first.x, first.y, 0.0F, 0.0F}, .reach = tile->reach};
@@ -8794,8 +8793,8 @@ void Renderer3D::State::prepareTransparency(ViewState3D& view) {
             view.copyFormat = view.format;
         }
 
-        if (!shadowAtlas.isValid() && !shadowStandIn.isValid()) {
-            shadowStandIn = shared.device.makeImage({.width = 1, .height = 1, .format = *shared.deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d-stand-in"});
+        if (!shadowImages.shadowAtlas.isValid() && !shadowImages.shadowStandIn.isValid()) {
+            shadowImages.shadowStandIn = shared.device.makeImage({.width = 1, .height = 1, .format = *shared.deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d-stand-in"});
         }
 
         prepareShadowSampler();
@@ -9171,10 +9170,10 @@ void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& d
 
     // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
     if ((bits & SurfaceBits3D::kShadowBit) != 0) {
-        const gpu::Device::Image atlas = shadowAtlas.isValid() ? shadowAtlas.getResource()->getImage() : shadowStandIn.get();
+        const gpu::Device::Image atlas = shadowImages.shadowAtlas.isValid() ? shadowImages.shadowAtlas.getResource()->getImage() : shadowImages.shadowStandIn.get();
         bindings.uniformBuffers[SurfaceSlots3D::kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
         bindings.textures[SurfaceSlots3D::kShadowSlot] = atlas;
-        bindings.samplers[SurfaceSlots3D::kShadowSlot] = shadowSampler.get();
+        bindings.samplers[SurfaceSlots3D::kShadowSlot] = shadowImages.shadowSampler.get();
         bindings.textures[SurfaceSlots3D::kShadowDepthsSlot] = atlas;
         bindings.samplers[SurfaceSlots3D::kNearestSamplerSlot] = clusterSampler;
     }
