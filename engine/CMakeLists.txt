@@ -2090,6 +2090,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/PointPool3D.cpp
     src/3d/graphics/Points3D.cpp
     src/3d/graphics/PointScale3D.cpp
+    src/3d/graphics/PostChain3D.cpp
     src/3d/graphics/PostEffects3DService.cpp
     src/3d/graphics/Posterize3D.cpp
     src/3d/graphics/PostMaterial3D.cpp
