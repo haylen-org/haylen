@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `c32d15abeb37801383ba0d6a05a88801a5b13a446fb94299d4083ec9223a1a68`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `30368abc25f41f395516f2c1a3250199a1b0c15eb2c8995ec607f86972c3faf2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -216,6 +216,8 @@ typedef struct HaylenAiInfluenceMapsTable {
     HaylenResult (*propagate)(void* self, HaylenHandle map, float decay, float momentum, HaylenError* error);
     // Multiplies every cell by a factor, such as a fade of old influence every frame.
     HaylenResult (*scale)(void* self, HaylenHandle map, float factor, HaylenError* error);
+    // Adds every cell of another map of the same size, multiplied by a weight, such as the danger of the enemies taken from the presence of the allies.
+    HaylenResult (*addMap)(void* self, HaylenHandle map, HaylenHandle other, float weight, HaylenError* error);
     // Gives every cell one value.
     HaylenResult (*fill)(void* self, HaylenHandle map, float value, HaylenError* error);
     // Returns the cell of the highest value whose center lies within a radius of a point.
@@ -241,6 +243,8 @@ typedef struct HaylenAiPerceptionsTable {
     HaylenResult (*getRecords)(void* self, HaylenHandle perception, HaylenSink records, HaylenError* error);
     // Forgets a target at once, which the next update reports, and returns whether the perception knew it.
     HaylenResult (*forget)(void* self, HaylenHandle perception, uint64_t target, bool* result, HaylenError* error);
+    // Moves the positions that a perception remembers to an origin moved by the offset, so each one is smaller by it, as the world moves with the origin of a 3D node tree.
+    HaylenResult (*shiftOrigin)(void* self, HaylenHandle perception, HaylenDVec3 offset, HaylenError* error);
 } HaylenAiPerceptionsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAiBehaviorNodesTable`.

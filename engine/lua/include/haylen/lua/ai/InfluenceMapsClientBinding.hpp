@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f622241e8bdc08f948b5a9828b708d072c18ea4584806d66eeb36876321cd03b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `62b5fde0acbad6363fc668a853a90769027cd381eaf56b9cf336d0cbfb4663ec`.
 #pragma once
 
 #include <array>
@@ -20,7 +20,7 @@ class InfluenceMapsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 12> methods{{
+        static constexpr std::array<luaL_Reg, 13> methods{{
             {"create", &create},
             {"release", &release},
             {"getCell", &getCell},
@@ -29,6 +29,7 @@ class InfluenceMapsClientBinding final {
             {"stamp", &stamp},
             {"propagate", &propagate},
             {"scale", &scale},
+            {"addMap", &addMap},
             {"fill", &fill},
             {"findHighest", &findHighest},
             {"findLowest", &findLowest},
@@ -138,6 +139,19 @@ class InfluenceMapsClientBinding final {
             const auto map = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto factor = haylen::lua::Stack::read<float>(L, 3);
             client.scale(map, factor);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int addMap(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ai::InfluenceMapsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto map = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto other = haylen::lua::Stack::read<HaylenHandle>(L, 3);
+            const auto weight = haylen::lua::Stack::read<float>(L, 4);
+            client.addMap(map, other, weight);
             return 0;
         });
         // clang-format on

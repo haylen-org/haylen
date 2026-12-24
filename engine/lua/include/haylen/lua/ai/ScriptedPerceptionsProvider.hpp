@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4a90a2f65cbfb368db68d453322d0c8412afd11cc19c576c9ab87597f76e9196`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3d9ddfe2b1fe3209f44a8195dd3055531a30098df446dcc70ca6439f45451645`.
 #pragma once
 
 #include <lua.hpp>
@@ -92,6 +92,16 @@ class ScriptedPerceptionsProvider final : public haylen::ai::PerceptionsProvider
         });
         // clang-format on
         return result;
+    }
+
+    void shiftOrigin(HaylenHandle perception, haylen::math::DVec3 offset) override {
+        // clang-format off
+        runMethod("shiftOrigin", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, perception);
+            haylen::lua::Stack::push(L, offset);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
     }
 
   private:

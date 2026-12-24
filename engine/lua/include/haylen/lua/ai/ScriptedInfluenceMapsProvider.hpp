@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c07fb25615eddeeb61fa547422e0441ee4a267facbe23b2feec4724413cea94a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `40c14b0d19f3d40689d0f1a747c9e453547f63cfa96f60c7fd826b781d51af2d`.
 #pragma once
 
 #include <lua.hpp>
@@ -116,6 +116,17 @@ class ScriptedInfluenceMapsProvider final : public haylen::ai::InfluenceMapsProv
             haylen::lua::Stack::push(L, map);
             haylen::lua::Stack::push(L, factor);
             callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void addMap(HaylenHandle map, HaylenHandle other, float weight) override {
+        // clang-format off
+        runMethod("addMap", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            haylen::lua::Stack::push(L, other);
+            haylen::lua::Stack::push(L, weight);
+            callMethod(L, 3, 0);
         });
         // clang-format on
     }

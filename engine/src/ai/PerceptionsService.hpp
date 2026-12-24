@@ -29,6 +29,7 @@ class PerceptionsService final : public PerceptionsProvider {
     void update(HaylenHandle perception, float seconds, HaylenSink events) override;
     void getRecords(HaylenHandle perception, HaylenSink records) override;
     [[nodiscard]] bool forget(HaylenHandle perception, std::uint64_t target) override;
+    void shiftOrigin(HaylenHandle perception, math::DVec3 offset) override;
 
   private:
     // A perception with the owner that ends it.

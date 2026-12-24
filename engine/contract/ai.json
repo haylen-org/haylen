@@ -258,6 +258,17 @@
           ]
         },
         {
+          "name": "addMap",
+          "documentation": "Adds every cell of another map of the same size, multiplied by a weight, such as the danger of the enemies taken from the presence of the allies.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map that changes."},
+            {"name": "other", "type": "handle<InfluenceMap>", "documentation": "The map whose cells it adds, which has the same columns and rows."},
+            {"name": "weight", "type": "f32", "documentation": "The factor of each added cell, such as `-1` to take the other map away."}
+          ]
+        },
+        {
           "name": "fill",
           "documentation": "Gives every cell one value.",
           "thread": "frame",
@@ -402,6 +413,16 @@
             {"name": "target", "type": "u64", "documentation": "The target."}
           ],
           "returns": {"type": "bool", "documentation": "Whether the perception knew the target."}
+        },
+        {
+          "name": "shiftOrigin",
+          "documentation": "Moves the positions that a perception remembers to an origin moved by the offset, so each one is smaller by it, as the world moves with the origin of a 3D node tree.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "perception", "type": "handle<Perception>", "documentation": "The perception."},
+            {"name": "offset", "type": "dvec3", "documentation": "The offset in meters."}
+          ]
         }
       ]
     },

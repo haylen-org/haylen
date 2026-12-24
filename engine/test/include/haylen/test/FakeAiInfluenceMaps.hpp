@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `674b00249c513f9e3f2491791be2fd6ad31c3c19482dbc316d19c98c1eae67dc`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `87542afaf999fb3d4eceeff0a1e33420626f8bd16107e370596fac27c7450071`.
 #pragma once
 
 #include <functional>
@@ -21,6 +21,7 @@ class FakeAiInfluenceMaps final : public haylen::ai::InfluenceMapsProvider {
         std::function<void(HaylenHandle map, haylen::math::Vec2 center, float strength, float radius, haylen::ai::Falloff falloff)> stamp;
         std::function<void(HaylenHandle map, float decay, float momentum)> propagate;
         std::function<void(HaylenHandle map, float factor)> scale;
+        std::function<void(HaylenHandle map, HaylenHandle other, float weight)> addMap;
         std::function<void(HaylenHandle map, float value)> fill;
         std::function<haylen::ai::InfluenceMapsClient::Spot(HaylenHandle map, haylen::math::Vec2 center, float radius)> findHighest;
         std::function<haylen::ai::InfluenceMapsClient::Spot(HaylenHandle map, haylen::math::Vec2 center, float radius)> findLowest;
@@ -85,6 +86,13 @@ class FakeAiInfluenceMaps final : public haylen::ai::InfluenceMapsProvider {
         calls.emplace_back("scale");
         if (answers.scale) {
             answers.scale(map, factor);
+        }
+    }
+
+    void addMap(HaylenHandle map, HaylenHandle other, float weight) override {
+        calls.emplace_back("addMap");
+        if (answers.addMap) {
+            answers.addMap(map, other, weight);
         }
     }
 

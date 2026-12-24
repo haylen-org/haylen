@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 383 of the contract.
+The engine follows version 384 of the contract.
 
 ## The context ai
 
@@ -122,6 +122,7 @@ In Lua: the module `haylen.ai` reaches it.
 | `stamp(map: handle<InfluenceMap>, center: vec2, strength: f32, radius: f32, falloff: enum<Falloff>)` | Nothing | `frame` | `stale` | Adds a strength to the cells whose centers lie within a radius of a point, weakened by the distance. |
 | `propagate(map: handle<InfluenceMap>, decay: f32, momentum: f32)` | Nothing | `frame` | `stale` | Spreads the influence once: every cell moves toward the strongest influence of its eight neighbors, reduced by `e ^ (-decay * distance in cells)`. |
 | `scale(map: handle<InfluenceMap>, factor: f32)` | Nothing | `frame` | `stale` | Multiplies every cell by a factor, such as a fade of old influence every frame. |
+| `addMap(map: handle<InfluenceMap>, other: handle<InfluenceMap>, weight: f32)` | Nothing | `frame` | `invalid`, `stale` | Adds every cell of another map of the same size, multiplied by a weight, such as the danger of the enemies taken from the presence of the allies. |
 | `fill(map: handle<InfluenceMap>, value: f32)` | Nothing | `frame` | `stale` | Gives every cell one value. |
 | `findHighest(map: handle<InfluenceMap>, center: vec2, radius: f32)` | `struct<Spot>` | `frame` | `stale` | Returns the cell of the highest value whose center lies within a radius of a point. |
 | `findLowest(map: handle<InfluenceMap>, center: vec2, radius: f32)` | `struct<Spot>` | `frame` | `stale` | Returns the cell of the lowest value whose center lies within a radius of a point. |
@@ -161,6 +162,7 @@ In Lua: the module `haylen.ai` reaches it.
 | `update(perception: handle<Perception>, seconds: f32, events: sink<Event>)` | Nothing | `frame` | `invalid`, `stale` | Advances the clock of a perception, loses the targets that sight did not see since the update before, forgets the records sensed too long ago and writes the events of the changes in the order they happened. |
 | `getRecords(perception: handle<Perception>, records: sink<Record>)` | Nothing | `frame` | `stale` | Writes the records of the targets that a perception knows, in the order they were first perceived. |
 | `forget(perception: handle<Perception>, target: u64)` | `bool` | `frame` | `stale` | Forgets a target at once, which the next update reports, and returns whether the perception knew it. |
+| `shiftOrigin(perception: handle<Perception>, offset: dvec3)` | Nothing | `frame` | `invalid`, `stale` | Moves the positions that a perception remembers to an origin moved by the offset, so each one is smaller by it, as the world moves with the origin of a 3D node tree. |
 
 #### The struct `Perceptions.Options` of ai
 

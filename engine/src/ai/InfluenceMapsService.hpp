@@ -30,6 +30,7 @@ class InfluenceMapsService final : public InfluenceMapsProvider {
     void stamp(HaylenHandle map, math::Vec2 center, float strength, float radius, Falloff falloff) override;
     void propagate(HaylenHandle map, float decay, float momentum) override;
     void scale(HaylenHandle map, float factor) override;
+    void addMap(HaylenHandle map, HaylenHandle other, float weight) override;
     void fill(HaylenHandle map, float value) override;
     [[nodiscard]] InfluenceMapsClient::Spot findHighest(HaylenHandle map, math::Vec2 center, float radius) override;
     [[nodiscard]] InfluenceMapsClient::Spot findLowest(HaylenHandle map, math::Vec2 center, float radius) override;

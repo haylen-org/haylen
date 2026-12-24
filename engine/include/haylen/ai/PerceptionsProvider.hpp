@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `52b8d7857e705c83cf79aef13e93ac8bd9f7a0120288fadea00659a57058160d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `3b9d860af9f82e8ca95a836fcc31c1ca80fc32335b88ffc452efddc687fc73f7`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,8 @@
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/DVec3.hpp"
 
 namespace haylen::ai {
 
@@ -45,6 +47,7 @@ class PerceptionsProvider {
     virtual void update(HaylenHandle perception, float seconds, HaylenSink events) = 0;
     virtual void getRecords(HaylenHandle perception, HaylenSink records) = 0;
     [[nodiscard]] virtual bool forget(HaylenHandle perception, std::uint64_t target) = 0;
+    virtual void shiftOrigin(HaylenHandle perception, haylen::math::DVec3 offset) = 0;
 
   protected:
     PerceptionsProvider() = default;
@@ -84,8 +87,12 @@ class PerceptionsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PerceptionsClient::kName, "forget", {}}, [&] { *result = static_cast<PerceptionsProvider*>(self)->forget(perception, target); });
     }
 
+    static HaylenResult shiftOriginEntry(void* self, HaylenHandle perception, HaylenDVec3 offset, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PerceptionsClient::kName, "shiftOrigin", {}}, [&] { static_cast<PerceptionsProvider*>(self)->shiftOrigin(perception, haylen::core::ContractValues::fromC(offset)); });
+    }
+
     [[nodiscard]] static const HaylenAiPerceptionsTable& getTable() noexcept {
-        static constexpr HaylenAiPerceptionsTable table{.create = &PerceptionsProvider::createEntry, .release = &PerceptionsProvider::releaseEntry, .report = &PerceptionsProvider::reportEntry, .update = &PerceptionsProvider::updateEntry, .getRecords = &PerceptionsProvider::getRecordsEntry, .forget = &PerceptionsProvider::forgetEntry};
+        static constexpr HaylenAiPerceptionsTable table{.create = &PerceptionsProvider::createEntry, .release = &PerceptionsProvider::releaseEntry, .report = &PerceptionsProvider::reportEntry, .update = &PerceptionsProvider::updateEntry, .getRecords = &PerceptionsProvider::getRecordsEntry, .forget = &PerceptionsProvider::forgetEntry, .shiftOrigin = &PerceptionsProvider::shiftOriginEntry};
         return table;
     }
 };

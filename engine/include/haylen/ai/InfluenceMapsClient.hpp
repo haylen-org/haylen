@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `caf9be920b19c33e807cd829c69fffbd7e304fc6ff403c2bc3b8f2b8539c657a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `07c4d85fb5b8eb7b1f59cccd2ddaec5de7ace37527528ef91ecf34bafb7dab6f`.
 #pragma once
 
 #include <cstdint>
@@ -136,6 +136,12 @@ class InfluenceMapsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->scale(self, map, factor, failure.getError());
         failure.check(code, kName, "scale");
+    }
+
+    void addMap(HaylenHandle map, HaylenHandle other, float weight) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addMap(self, map, other, weight, failure.getError());
+        failure.check(code, kName, "addMap");
     }
 
     void fill(HaylenHandle map, float value) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `5f74e55c45a6ebed8d5e05b2bea51179b3e4af9553e918567329cf317461c166`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `e016ab049042bafeb3f1b5a3e9eaf6f52e33705f9878e2a63e3438411ffd0d41`.
 #pragma once
 
 #include <functional>
@@ -19,6 +19,7 @@ class FakeAiPerceptions final : public haylen::ai::PerceptionsProvider {
         std::function<void(HaylenHandle perception, float seconds, HaylenSink events)> update;
         std::function<void(HaylenHandle perception, HaylenSink records)> getRecords;
         std::function<bool(HaylenHandle perception, std::uint64_t target)> forget;
+        std::function<void(HaylenHandle perception, haylen::math::DVec3 offset)> shiftOrigin;
     };
 
     Answers answers;
@@ -66,6 +67,13 @@ class FakeAiPerceptions final : public haylen::ai::PerceptionsProvider {
             return answers.forget(perception, target);
         }
         return {};
+    }
+
+    void shiftOrigin(HaylenHandle perception, haylen::math::DVec3 offset) override {
+        calls.emplace_back("shiftOrigin");
+        if (answers.shiftOrigin) {
+            answers.shiftOrigin(perception, offset);
+        }
     }
 };
 

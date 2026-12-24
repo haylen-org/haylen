@@ -125,6 +125,13 @@ class AiServicesTest : public ::testing::Test {
         return records;
     }
 
+    // The places along x that a perception remembers its targets at.
+    [[nodiscard]] std::vector<float> placesOf(HaylenHandle perception) const {
+        std::vector<float> places;
+        perceptions.getRecords(perception, HaylenSink{.write = &AiServicesTest::collectPlace, .user = &places});
+        return places;
+    }
+
     // The result that a call fails with, or `HAYLEN_RESULT_OK` for a call that worked.
     [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
         try {
@@ -146,6 +153,11 @@ class AiServicesTest : public ::testing::Test {
         const PerceptionsClient::Record record = PerceptionsClient::Record::fromC(*static_cast<const HaylenAiPerceptionsRecord*>(item));
         auto& records = *static_cast<std::string*>(user);
         records += (records.empty() ? "" : ",") + std::to_string(record.target) + (record.sensed ? "*" : "");
+    }
+
+    static void collectPlace(void* user, const void* item) {
+        const PerceptionsClient::Record record = PerceptionsClient::Record::fromC(*static_cast<const HaylenAiPerceptionsRecord*>(item));
+        static_cast<std::vector<float>*>(user)->push_back(record.position.x);
     }
 
     // The description of a node, such as the map of a sequence with its children.
@@ -180,6 +192,15 @@ TEST_F(AiServicesTest, AnInfluenceMapStampsSpreadsAndFindsItsSpots) {
     EXPECT_FLOAT_EQ(maps.findLowest(map, {8.0F, 8.0F}, 2.0F).value, -2.0F);
     EXPECT_FALSE(maps.findHighest(map, {-100.0F, -100.0F}, 1.0F).found);
 
+    // The danger is taken from what the map holds, and only a map of the same size fits.
+    const HaylenHandle danger = maps.create(0, {.columns = 8, .rows = 8, .cellSize = 2.0F, .origin = {}, .next = nullptr});
+    maps.setCell(danger, 1, 1, 3.0F);
+    maps.addMap(map, danger, -0.5F);
+    EXPECT_FLOAT_EQ(maps.getCell(map, 1, 1), -3.5F);
+    EXPECT_FLOAT_EQ(maps.getCell(map, 1, 2), -2.0F);
+    const HaylenHandle small = maps.create(0, {.columns = 4, .rows = 8, .cellSize = 2.0F, .origin = {}, .next = nullptr});
+    EXPECT_EQ(resultOf([&] { maps.addMap(map, small, 1.0F); }), HAYLEN_RESULT_INVALID);
+
     EXPECT_EQ(resultOf([&] { static_cast<void>(maps.getCell(map, 8, 0)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { static_cast<void>(maps.create(0, {.columns = 0, .rows = 4, .cellSize = 1.0F, .origin = {}, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
     maps.release(map);
@@ -194,6 +215,10 @@ TEST_F(AiServicesTest, APerceptionPerceivesLosesAndForgetsItsTargets) {
     EXPECT_EQ(recordsOf(perception), "7*,9");
 
     EXPECT_EQ(changesAfter(perception, 0.1F), "lost 7");
+
+    // The records move with an origin 100 meters to the right, as every body of the world does.
+    perceptions.shiftOrigin(perception, {100.0, 0.0, 0.0});
+    EXPECT_EQ(placesOf(perception), (std::vector<float>{-99.0F, -100.0F}));
     EXPECT_TRUE(perceptions.forget(perception, 9));
     EXPECT_FALSE(perceptions.forget(perception, 9));
     EXPECT_EQ(changesAfter(perception, 1.0F), "forgotten 9,forgotten 7");

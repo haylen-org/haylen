@@ -76,6 +76,15 @@ bool PerceptionsService::forget(HaylenHandle perception, std::uint64_t target) {
     return find(perception).forget(target);
 }
 
+void PerceptionsService::shiftOrigin(HaylenHandle perception, math::DVec3 offset) {
+    Perception& moved = find(perception);
+    try {
+        moved.shiftOrigin(offset);
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
 Perception& PerceptionsService::find(HaylenHandle perception) {
     const auto found = perceptions.find(perception);
     if (found == perceptions.end() || found->second.owner.isEnded()) {

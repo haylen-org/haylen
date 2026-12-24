@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2350039cbf41de7b841ee52c6ef221514a6ea353a6e3dbc42f604c2daed14f27`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `98419035dfbd7034af0a3837a5aeed5e0c9742e5c67981e7cbf83a779db5f83c`.
 #pragma once
 
 #include <array>
@@ -20,13 +20,14 @@ class PerceptionsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 7> methods{{
+        static constexpr std::array<luaL_Reg, 8> methods{{
             {"create", &create},
             {"release", &release},
             {"report", &report},
             {"update", &update},
             {"getRecords", &getRecords},
             {"forget", &forget},
+            {"shiftOrigin", &shiftOrigin},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -105,6 +106,18 @@ class PerceptionsClientBinding final {
             const auto result = client.forget(perception, target);
             haylen::lua::Stack::push(L, result);
             return 1;
+        });
+        // clang-format on
+    }
+
+    static int shiftOrigin(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ai::PerceptionsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto perception = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto offset = haylen::lua::Stack::read<haylen::math::DVec3>(L, 3);
+            client.shiftOrigin(perception, offset);
+            return 0;
         });
         // clang-format on
     }

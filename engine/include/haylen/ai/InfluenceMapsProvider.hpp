@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `4895481be3a10a801fa7e03ba02a33845869a99131fb1e75d6cf1d8a1e745cd1`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `9d857c330001823c0fe6fac78e5abb4a824ec6fc465835326ba8790e57bfb376`.
 #pragma once
 
 #include <cstdint>
@@ -50,6 +50,7 @@ class InfluenceMapsProvider {
     virtual void stamp(HaylenHandle map, haylen::math::Vec2 center, float strength, float radius, Falloff falloff) = 0;
     virtual void propagate(HaylenHandle map, float decay, float momentum) = 0;
     virtual void scale(HaylenHandle map, float factor) = 0;
+    virtual void addMap(HaylenHandle map, HaylenHandle other, float weight) = 0;
     virtual void fill(HaylenHandle map, float value) = 0;
     [[nodiscard]] virtual InfluenceMapsClient::Spot findHighest(HaylenHandle map, haylen::math::Vec2 center, float radius) = 0;
     [[nodiscard]] virtual InfluenceMapsClient::Spot findLowest(HaylenHandle map, haylen::math::Vec2 center, float radius) = 0;
@@ -95,6 +96,10 @@ class InfluenceMapsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InfluenceMapsClient::kName, "scale", {}}, [&] { static_cast<InfluenceMapsProvider*>(self)->scale(map, factor); });
     }
 
+    static HaylenResult addMapEntry(void* self, HaylenHandle map, HaylenHandle other, float weight, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InfluenceMapsClient::kName, "addMap", {}}, [&] { static_cast<InfluenceMapsProvider*>(self)->addMap(map, other, weight); });
+    }
+
     static HaylenResult fillEntry(void* self, HaylenHandle map, float value, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InfluenceMapsClient::kName, "fill", {}}, [&] { static_cast<InfluenceMapsProvider*>(self)->fill(map, value); });
     }
@@ -108,7 +113,7 @@ class InfluenceMapsProvider {
     }
 
     [[nodiscard]] static const HaylenAiInfluenceMapsTable& getTable() noexcept {
-        static constexpr HaylenAiInfluenceMapsTable table{.create = &InfluenceMapsProvider::createEntry, .release = &InfluenceMapsProvider::releaseEntry, .getCell = &InfluenceMapsProvider::getCellEntry, .setCell = &InfluenceMapsProvider::setCellEntry, .sample = &InfluenceMapsProvider::sampleEntry, .stamp = &InfluenceMapsProvider::stampEntry, .propagate = &InfluenceMapsProvider::propagateEntry, .scale = &InfluenceMapsProvider::scaleEntry, .fill = &InfluenceMapsProvider::fillEntry, .findHighest = &InfluenceMapsProvider::findHighestEntry, .findLowest = &InfluenceMapsProvider::findLowestEntry};
+        static constexpr HaylenAiInfluenceMapsTable table{.create = &InfluenceMapsProvider::createEntry, .release = &InfluenceMapsProvider::releaseEntry, .getCell = &InfluenceMapsProvider::getCellEntry, .setCell = &InfluenceMapsProvider::setCellEntry, .sample = &InfluenceMapsProvider::sampleEntry, .stamp = &InfluenceMapsProvider::stampEntry, .propagate = &InfluenceMapsProvider::propagateEntry, .scale = &InfluenceMapsProvider::scaleEntry, .addMap = &InfluenceMapsProvider::addMapEntry, .fill = &InfluenceMapsProvider::fillEntry, .findHighest = &InfluenceMapsProvider::findHighestEntry, .findLowest = &InfluenceMapsProvider::findLowestEntry};
         return table;
     }
 };

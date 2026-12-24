@@ -66,6 +66,16 @@ void InfluenceMapsService::scale(HaylenHandle map, float factor) {
     find(map).scale(factor);
 }
 
+void InfluenceMapsService::addMap(HaylenHandle map, HaylenHandle other, float weight) {
+    InfluenceMap& changed = find(map);
+    const InfluenceMap& added = find(other);
+    try {
+        changed.add(added, weight);
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
 void InfluenceMapsService::fill(HaylenHandle map, float value) {
     find(map).fill(value);
 }

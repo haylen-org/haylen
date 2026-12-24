@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `90998cef64eeeafdcac9eb55e1bf4d7018da32d53af839361b0e144ba446913a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `1eacf62319e8be72114187a5f375a1da6196c03c94f1233fe22255615c33485b`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/contract/c/HaylenAi.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::ai {
@@ -185,6 +186,12 @@ class PerceptionsClient final {
         const HaylenResult code = table->forget(self, perception, target, &result, failure.getError());
         failure.check(code, kName, "forget");
         return result;
+    }
+
+    void shiftOrigin(HaylenHandle perception, haylen::math::DVec3 offset) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->shiftOrigin(self, perception, haylen::core::ContractValues::toC(offset), failure.getError());
+        failure.check(code, kName, "shiftOrigin");
     }
 
   private:
