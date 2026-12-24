@@ -145,7 +145,7 @@
     },
     {
       "name": "assetProcessor",
-      "documentation": "Processes an asset that the package carries, which the `files` of the extension name by suffix, such as one it compresses, after the importers and compilers ran. The package carries the processed asset in place of the asset.",
+      "documentation": "Processes an asset that the package carries, which the `files` of the extension name by suffix, such as one it compresses. The package carries the processed asset in place of the asset. One extension alone takes a file, and an importer or a compiler whose `files` name its suffix comes before an asset processor, so an asset that an importer or a compiler wrote is never processed.",
       "request": {
         "type": "object",
         "additionalProperties": false,

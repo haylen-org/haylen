@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 308 of the contract.
+The engine follows version 309 of the contract.
 
 ## The context ai
 
@@ -14575,7 +14575,7 @@ The [guide of tool extensions](../tools/extensions.md) explains how a plugin dec
 | `command` | A command of the plugin, which `haylen plugin run` starts with the arguments that follow its name, in the folder of the app. |
 | `importer` | Converts a file of a format that the engine does not read, which the `files` of the extension name by suffix, into assets that the engine reads. It runs for each such file of the content of the app and its plugins when the app prepares and when the file changes in a development run, and the package carries the assets in place of the file. |
 | `compiler` | Compiles a source file, which the `files` of the extension name by suffix, into the files that the app loads, as an importer converts a file, so the package carries the compiled files in place of the source. |
-| `assetProcessor` | Processes an asset that the package carries, which the `files` of the extension name by suffix, such as one it compresses, after the importers and compilers ran. The package carries the processed asset in place of the asset. |
+| `assetProcessor` | Processes an asset that the package carries, which the `files` of the extension name by suffix, such as one it compresses. The package carries the processed asset in place of the asset. One extension alone takes a file, and an importer or a compiler whose `files` name its suffix comes before an asset processor, so an asset that an importer or a compiler wrote is never processed. |
 | `preparationStep` | Changes the generated project of a target after the backend prepared it and before the `afterPrepare` scripts of the app run, only when the inputs of the preparation changed. |
 | `buildStep` | Works on the product of a build after the backend built it and before the build verifies it. |
 | `packageStep` | Works on the product of a build before `haylen app package` packages it in a format, such as one that writes the catalog of the integrity of the files of the app. |
