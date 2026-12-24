@@ -4591,6 +4591,14 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
+#### Testes pendentes
+
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `ShadowPlanner3DTest`, `ShadowCache3DTest`, `ShadowAtlas3DTest` e `RenderWorld3DTest`, e programa `haylen-lua-tests`, suítes `RenderWorld3DTest` e `ReferenceTest`. Esperado: As cascatas ficam presas à grade de texels quando a câmera gira, cada cascata cobre o trecho em que a anterior se mistura com ela, e as opções novas valem no C++ e no Lua, com a frase certa para cada valor errado.
+- [ ] **Desktop com GPU de verdade, em cada API da máquina:** `haylen engine test --gpu`, suíte `GpuRenderer3DTest`, testes `BlendsThreeCascadesWithoutAGapInAShadow`, `KeepsShadowsOffAnInstanceThatReceivesNone` e `CutsTheLightThatLeaksBehindStackedCasters`. Esperado: A sombra da viga não tem falha nem faixa clara em nenhuma das três cascatas, o chão que não recebe sombra fica todo aceso com mapa, volume e sombra plana, e o vazamento de luz do VSM diminui até sumir.
+- [ ] **Desktop com GPU de verdade, em cada API da máquina:** `haylen engine test --gpu`, suíte `GpuRenderer3DReferenceTest`, os casos com sombra do sol em duas ou mais cascatas. Esperado: As imagens passam como estão. Se uma mudar na faixa em que duas cascatas se misturam, olhar a imagem nova de perto antes de trocar a referência, pois a segunda cascata agora cobre essa faixa.
+- [ ] **Projeto de testes, em WebGPU e WebGL2, com capturas:** Abrir `G3D-004` e mexer em Cascade split, Cascade blend e Shadows fall on the plinth, e abrir `G3D-033` e trocar Leak cut entre os três valores. Esperado: As sombras do sol continuam inteiras em qualquer divisão e mistura, somem só do pedestal quando ele não recebe sombra, e o corte forte tira a luz fraca de fora das bordas dos painéis VSM e EVSM.
+- [ ] **Projeto de testes, em WebGPU e WebGL2, com capturas, antes de a página ir para o main:** Na página `G3D-004`, capturar o começo, depois Shadow method em Shadow volumes, em Planar shadows e de volta em Shadow maps, e com Shadow maps a bola de vidro em Tints its shadow e em Casts no shadow, mais dois quadros seguidos com a cena parada. Esperado: No WebGPU a bola de vidro junta a luz do sol num ponto claro no pedestal, ao lado da haste e fora da bola, e no WebGL2 só tinge a sombra, com o rótulo dizendo isso. Os volumes têm a borda exata em todas as superfícies. As sombras planas caem só no pedestal, também com a lâmpada abaixo do topo dos postes. O rótulo e o cartão do código acompanham cada escolha, e os dois quadros parados são iguais.
+
 #### Attachments
 
 - None
@@ -8903,6 +8911,11 @@ Um plugin acrescenta, muda ou substitui qualquer capacidade da engine, no 2D, no
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-tests`: `ContractAssetsTest`, `CloudSavesTest` e `StorageFilesTest`. Esperado: Um plugin carrega e solta um grupo de assets, manda um save para a nuvem e o traz de volta.
+- [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-tests`: `FilesServiceTest`, `StorageFilesTest`, `ContractServicesTest.APluginPausesSlowsRestartsAndQuitsTheApp`, `NativePartServicesTest` e `DrawLists2DTest`. Esperado: Um plugin lê os arquivos do app, guarda arquivos e saves, pausa e encerra o app, chama outros plugins e desenha em 2D com o próprio shader.
+- [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-lua-tests`: `ContentManagerTest.APluginBringsContentThroughTheContract`. Esperado: Um plugin traz um conteúdo que faltava no aparelho e sabe quando ele chegou.
+- [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-tests`: `StorageFilesTest.ACodecEncodesWhatTheStorageWritesAndReadsTheFilesOfBefore`, `StorageServicesTest` e `SaveSlotsTest`. Esperado: Com um plugin que codifica os saves, o texto não aparece no disco e os arquivos antigos continuam abrindo. Sem ele, nada muda.
+- [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`, com as mesmas suítes. Esperado: Nenhum erro de memória nem de corrida nas respostas que chegam depois que o dono terminou.
+- [ ] **Windows com MSVC:** `haylen engine test`, a árvore inteira. Esperado: Os cabeçalhos novos do contrato compilam sem aviso.
 
 #### Attachments
 
@@ -11302,6 +11315,12 @@ Cada contexto vai ao contrato numa passada só, que leva junto a descrição, o 
 - [ ] **Android, com o NDK e o ARCore:** Compilar `augmented-reality/engine/android/ArCoreTracker.cpp` de haylen-plugins d18030e em um app com o plugin. Esperado: Compila sem aviso. Nunca foi compilado com esta mudança. O lado do iOS, `ArKitTracker.mm`, e as partes comuns passaram na checagem de sintaxe.
 - [ ] **Windows e Linux:** Compilar o plugin `webview` de haylen-plugins d18030e, abrir uma página e fazer um ouvinte de `nativeEvent` falhar. Esperado: Compila sem aviso, a página continua viva e a falha aparece uma vez. Nunca foi compilado com esta mudança. Só as partes comuns passaram na sintaxe do macOS, não as duas `WebViewPage.cpp`.
 - [ ] **Windows e Linux:** `haylen app build samples/tests --target player` e as páginas de vistas nativas e de XR do `native-demo`. No Windows, tocar na ilha e sair dela com Tab. Esperado: Compila sem aviso e as páginas funcionam como antes. Nunca foi compilado com esta mudança. As partes comuns e as do macOS que mudaram passaram na checagem de sintaxe.
+- [ ] **Qualquer desktop, com um player da `main`:** No repositório de plugins: `haylen app run network-replication/tests --target player`, `haylen app run network-prediction/tests --target player` e `haylen app run network-rollback/tests --target player`. Esperado: Todos os testes de cada app passam.
+- [ ] **Dois computadores, ou dois players no mesmo Mac:** No repositório de plugins, abrir `network-replication/sample` e `network-prediction/sample` duas vezes cada um: `Host a match` em um e `Join` no outro. Esperado: Quem entra vê os objetos no lugar desde o primeiro quadro, e a partida anda sem erro nos dois lados.
+- [ ] **Dois computadores, ou três players no mesmo Mac:** No repositório de plugins, abrir `network-rollback/sample` três vezes: `Host a match` em um e `Join` nos outros dois, e depois `Join` sem ninguém hospedando. Esperado: O terceiro lê que a partida já tem os seus dois jogadores, e sem anfitrião o sample diz que a conexão foi recusada. Nenhum mostra a tela de erro.
+- [ ] **macOS e Windows:** No repositório de plugins: `haylen app run share-sheet/sample --target player` no Mac e `haylen app run share-sheet/sample --target windows` no Windows, com um toque em cada botão. Esperado: A folha de compartilhar abre, o app fica inativo enquanto ela aparece e volta quando ela fecha.
+- [ ] **macOS, iOS, Android, Windows, Linux e web:** No repositório de plugins, com `haylen app test` nos samples que têm testes de tela: `device-camera/sample`, `device-location/sample`, `device-microphone/sample`, `external-links/sample`, `haptic-feedback/sample`, `local-network/sample`, `local-notifications/sample`, `motion-sensors/sample`, `share-sheet/sample`, `system-dialogs/sample` e `system-permissions/sample`. Esperado: Cada botão mostra a resposta da sua chamada, e as sessões da câmera, do microfone, da localização e dos sensores acabam com a cena que as abriu.
+- [ ] **Android com câmera de frente e de trás:** No repositório de plugins, no `device-camera/sample`, abrir as duas câmeras em pé e deitado. Esperado: A imagem aparece em pé, e a da frente espelhada.
 
 #### Attachments
 
@@ -16726,6 +16745,11 @@ Faz parte do [KB-365](#kb-365). O executor de estágios roda o quadro como a lis
 - [ ] O código antigo saiu: `isAnimating`, `isFrameComplete`, `isCapturingBack`, `packageChanged` e `event` como ganchos de plugin.
 - [ ] Os docs descrevem o quadro como estágios, no presente.
 
+#### Testes pendentes
+
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `StageRunnerTest` e `Animation3DRedrawTest`. Programa `haylen-lua-tests`: `StagesTest` e `RedrawTest`. Esperado: Um plugin roda antes de um embutido, e um app que só redesenha quando muda continua desenhando um animador que toca.
+- [ ] **Navegador com WebGPU e com WebGL2:** Capturar cada categoria do projeto de testes com `haylen app run samples/tests --target web -- --test <código>` e comparar com as capturas de antes dos estágios. Esperado: As imagens são iguais às de antes.
+
 #### Attachments
 
 - None
@@ -20650,6 +20674,10 @@ Em 2026-12-17 o dono testou o Car Dashboard num carro real com CarPlay e pediu q
 - [ ] O App ID com.haylen.app.rides tem a capacidade de navegação do CarPlay e o app assinado traz com.apple.developer.carplay-maps, conferido com codesign.
 - [ ] O dono vê o Ride Hailing no CarPlay do carro com o mapa sempre desenhado.
 
+#### Testes pendentes
+
+- [ ] **iPhone com CarPlay de verdade, ou o simulador de CarPlay do menu do Simulator, com o Haylen Rides, que é o app que desenha um display do CarPlay:** Abrir o mapa do Haylen Rides no CarPlay, bloquear a tela do iPhone, desconectar o CarPlay, esperar alguns segundos e conectar de novo, sem desbloquear o iPhone. Esperado: O mapa volta a aparecer e a se mexer no carro com o iPhone ainda bloqueado. Antes de eb085419b9 a leitura do código dizia que a tela do carro ficava preta até desbloquear o iPhone, o que ninguém viu num aparelho.
+
 #### Attachments
 
 - None
@@ -21457,6 +21485,10 @@ Com o cache de compilação entre pastas, um objeto que vem do cache guarda a li
 - [ ] Mudar o cabeçalho do contrato recompila o objeto que o inclui, num teste.
 - [x] O `docs/tools/build.md` descreve a regra.
 
+#### Testes pendentes
+
+- [ ] **CI da engine, job `linux-tests`:** Passo `uv run pytest -m compiler_cache`, com `CompilerCacheTreesTest` e `ContractHeaderDependenciesTest`. Esperado: Os dois passam na `main`.
+
 #### Attachments
 
 - None
@@ -21509,6 +21541,10 @@ Pedido do dono: a CI roda testes demais. Ela deve testar os recursos da engine e
 - [x] A lista de cada teste removido, com o motivo, foi revista, e os testes removidos saíram do repositório.
 - [x] O `AGENTS.md` e o `docs/tools/testing.md` descrevem a regra nova dos testes e da CI, no presente.
 - [ ] A matriz de cada plataforma passa depois da limpeza.
+
+#### Testes pendentes
+
+- [ ] **CI da engine e os workflows à mão das famílias:** Uma rodada completa de `ci.yml` com `all`, e uma de cada um dos jobs `android-auto-ui`, `visionos-ui` e `apple-gpu`, que nunca rodaram. Esperado: Tudo verde.
 
 #### Attachments
 
