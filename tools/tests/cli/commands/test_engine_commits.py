@@ -4,6 +4,7 @@ import pytest
 
 from haylen.cli.application import Application
 from haylen.cli.command_session import CommandSession
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.engine.commit_hook import CommitHook
 from tests.support.recorded_commands import RecordedCommands
 
@@ -24,5 +25,5 @@ class EngineCommitsCommandTest:
         assert command.run(arguments, CommandSession(recorded.context, False)) == {"hook": str(tmp_path / CommitHook.NAME)}
 
     def test_a_range_and_a_message_file_exclude_each_other(self):
-        with pytest.raises(SystemExit):
+        with pytest.raises(InvalidOptionError):
             EngineCommitsCommandTest.parse("HEAD~1..HEAD", "--message", "message.txt")

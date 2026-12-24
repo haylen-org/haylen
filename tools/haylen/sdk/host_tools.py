@@ -19,7 +19,7 @@ class HostTools:
 
     @dataclass(frozen=True)
     class Tool:
-        """A host tool by its name in the manifests of SDKs, such as `haylen-content`, with what people call it, such as "content tool", and what it does, such as "which builds protected releases"."""
+        """A host tool by its name in the manifests of SDKs, such as `haylen-content`, with what people call it, such as "content tool", and what it does, such as "which writes the packages and the protected releases of apps"."""
 
         name: str
         title: str

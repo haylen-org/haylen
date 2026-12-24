@@ -47,7 +47,7 @@ class EngineSdkTree:
         """The graphics APIs whose devices the tree compiled, which its cache records."""
         recorded = self.tree.cache_value("HAYLEN_GRAPHICS_APIS")
         if not recorded:
-            raise BuildError(f'The engine tree `{Repository.shown(self.folder)}` records no "HAYLEN_GRAPHICS_APIS", so its configure did not finish. Build the SDK again.')
+            raise BuildError(f"The configure step of the engine in `{Repository.shown(self.folder)}` did not finish. Build the SDK again.")
         return tuple(recorded.split(";"))
 
     @staticmethod

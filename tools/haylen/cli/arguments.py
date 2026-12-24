@@ -80,6 +80,13 @@ class Arguments:
         )
 
     @staticmethod
+    def count(value: str) -> int:
+        """A whole number of 1 or more, such as the jobs of a build."""
+        if not value.isdecimal() or int(value) == 0:
+            raise argparse.ArgumentTypeError(f'The value "{value}" is no whole number of 1 or more.')
+        return int(value)
+
+    @staticmethod
     def farm_devices(value: str) -> tuple[str, ...]:
         """The names of the devices of Device Farm in a list separated by commas."""
         return tuple(name.strip() for name in value.split(",") if name.strip())
@@ -96,7 +103,8 @@ class Arguments:
     def app_folder(arguments: argparse.Namespace) -> Path:
         folder = Path(arguments.app).expanduser().resolve()
         if not AppManifest.is_app(folder):
-            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of an app, or create one with "haylen app new <folder>".')
+            shown = "current folder" if folder == Path.cwd() else f"folder `{Repository.shown(folder)}`"
+            raise InvalidManifestError(f'The {shown} holds no "{AppManifest.FILE}". Name the folder of an app, or create one with "haylen app new <folder>".')
         return folder
 
     @staticmethod

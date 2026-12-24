@@ -28,7 +28,7 @@ class AppCaptureCommand(Command):
     def frames(text: str) -> int:
         """Reads the number of frames of a capture, which is a whole number of at least 1."""
         if not text.isdigit() or int(text) < 1:
-            raise argparse.ArgumentTypeError(f'"{text}" is no number of frames. Name at least 1 frame.')
+            raise argparse.ArgumentTypeError(f'The value "{text}" is no number of frames. Name at least 1 frame.')
         return int(text)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:

@@ -3,6 +3,7 @@ from pathlib import Path
 
 from haylen.contract.contract_description import ContractDescription
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.model.java_package import JavaPackage
 from haylen.model.plugin_manifest import PluginManifest
@@ -61,11 +62,12 @@ class PluginScaffold:
     @staticmethod
     def create(folder: Path, identifier: str, package: str | None = None) -> PluginManifest:
         if not PluginScaffold.ID.fullmatch(identifier):
-            raise InvalidOptionError(f'The name "{identifier}" is not a plugin id. Plugin ids are "dash-case", such as "camera-scanner".')
+            raise InvalidOptionError(
+                f'The name "{identifier}" is not the id of a plugin, which starts with a lowercase letter and holds lowercase letters, digits and single dashes, such as "camera-scanner".'
+            )
         if identifier != folder.name:
             raise InvalidOptionError(f'A plugin folder is named after the id of its plugin, so the folder of "{identifier}" is named "{identifier}", not "{folder.name}".')
-        if folder.exists() and any(folder.iterdir()):
-            raise InvalidOptionError(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
+        Folders.require_new(folder)
 
         tokens = PluginScaffold.tokens(identifier, package)
         PluginScaffold.check_package(identifier, tokens["{{KOTLIN_PACKAGE}}"])

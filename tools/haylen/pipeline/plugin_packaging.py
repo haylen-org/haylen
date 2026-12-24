@@ -50,9 +50,7 @@ class PluginPackaging:
             description = self.registry.target(target)
             if not part.names(description.platform) or not manifest.supports(description.platform):
                 raise InvalidOptionError(f'The engine part of the plugin "{manifest.id}" does not apply to "{target}", whose platform is "{description.platform}".')
-            backend = self.registry.entry(target)
-            if Operation.PREBUILD not in backend.description.operations:
-                raise InvalidOptionError(f'The backend "{backend.description.name}" of "{target}" builds no prebuilt engine parts.')
+            backend = self.registry.entry_for(target, Operation.PREBUILD).backend
             request = PrebuildRequest(
                 id=manifest.id,
                 entries=manifest.engine_entries,
@@ -64,7 +62,7 @@ class PluginPackaging:
                 output=binaries.folder,
             )
             self.context.terminal.step(f'Building the engine part of the plugin "{manifest.id}" for "{target}"')
-            built = backend.backend.prebuild(request)
+            built = backend.prebuild(request)
             binaries = binaries.with_slices(tuple(PrebuiltEnginePart.Slice.of(library.target, library.kind, binaries.folder, library.file, library.import_library) for library in built))
             binaries.write()
 

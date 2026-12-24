@@ -42,5 +42,5 @@ class PeExportsTest:
         library = tmp_path / "haylen-plugin-maps.dll"
         library.write_bytes(b"MZ" + bytes(0x80))
 
-        with pytest.raises(DamagedFileError, match="is not a DLL"):
+        with pytest.raises(DamagedFileError, match="is no DLL of Windows"):
             PeExports.names(library)

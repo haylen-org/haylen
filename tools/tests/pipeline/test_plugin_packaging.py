@@ -9,6 +9,7 @@ from haylen.contract.contract_description import ContractDescription
 from haylen.core.clock import Clock
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.errors.missing_operation_error import MissingOperationError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.operation import Operation
@@ -108,7 +109,7 @@ class PluginPackagingTest:
 
         with pytest.raises(InvalidOptionError, match="lies in the plugin"):
             PluginPackagingTest.packaging(fixture, PluginPackagingTest.PrebuildBackend, monkeypatch).package(plugin, ("fake",), None, plugin / "out")
-        with pytest.raises(InvalidOptionError, match=re.escape('The backend "fake" of "fake" builds no prebuilt engine parts.')):
+        with pytest.raises(MissingOperationError, match=re.escape('The target "fake" does not build prebuilt engine parts.')):
             PluginPackagingTest.packaging(fixture, FakeBackend, monkeypatch).package(plugin, ("fake",), None, tmp_path / "out")
 
     def test_refuses_a_plugin_written_for_a_newer_contract_and_names_both_versions(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

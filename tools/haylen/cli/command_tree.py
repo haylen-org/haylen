@@ -62,7 +62,7 @@ class CommandTree:
     """The commands of the command line, by the words that name them, and the help of the groups that hold them. A command that only some targets serve, such as packaging, asks the backend of its target through the pipeline, so a new platform adds no command."""
 
     GROUPS: ClassVar[dict[tuple[str, ...], str]] = {
-        ("app",): "Create an app, and prepare, build, verify, run, test and package it for a target, and import and export its models through Blender.",
+        ("app",): "Create an app, prepare, build, verify, run, check, test, package and sign it for a target, bake its assets, and import and export its models through Blender.",
         (
             "app",
             "bake",
@@ -71,7 +71,7 @@ class CommandTree:
             "engine",
         ): "Configure, build, test, benchmark, fuzz, measure, format and clean the engine itself, generate its plugin contract, check its commit messages, and check that other projects consume it.",
         ("content",): "Build, verify, inspect, compare and publish the protected releases of an app, and show its keys.",
-        ("plugin",): "Add, update, remove, list, create and package the plugins of an app and run the commands that they add.",
+        ("plugin",): "Add, update, remove and list the plugins of an app and run the commands that they add, and create, test and package a plugin.",
         ("project",): "Inspect the resolved project of an app.",
         ("sdk",): "Build, join and list the engine SDKs that apps build against.",
     }

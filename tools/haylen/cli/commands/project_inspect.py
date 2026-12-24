@@ -16,7 +16,7 @@ from haylen.pipeline.tool_steps import ToolSteps
 
 class ProjectInspectCommand(Command):
     PATH = ("project", "inspect")
-    HELP = "Show the resolved project of an app for a target and a build profile: every value with its origin and why it has it, the plugins in load order with where haylen.json lists them and their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the conditions of the contributions of the plugins with their results, the SDK slice of every architecture, the shader packages of 3D with the variants and the bytes that the app keeps, and the reports of the tool extensions of the plugins."
+    HELP = 'Show the resolved project of an app for a target and a build profile: every value with its origin and why it has it, the plugins in load order with where "haylen.json" lists them and their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the conditions of the contributions of the plugins with their results, the SDK slice of every architecture, the shader packages of 3D with the variants and the bytes that the app keeps, and the reports of the tool extensions of the plugins.'
 
     PROJECT_COLUMNS = (
         Terminal.Column("Target", style=Terminal.EXPRESSION),

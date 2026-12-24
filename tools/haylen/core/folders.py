@@ -3,11 +3,20 @@ from collections.abc import Collection
 from pathlib import Path
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 
 
 class Folders:
-    """Removes the folders and files that a step makes again or no longer needs, such as build trees and staging folders, which may not exist yet."""
+    """Checks the folders that a command creates, and removes the folders and files that a step makes again or no longer needs, such as build trees and staging folders, which may not exist yet."""
+
+    @staticmethod
+    def require_new(folder: Path) -> None:
+        """Stops a command that creates a folder where a file or a folder with files lies."""
+        if folder.exists() and not folder.is_dir():
+            raise InvalidOptionError(f"The path `{Repository.shown(folder)}` is a file. Name a new folder or an empty one.")
+        if folder.exists() and any(folder.iterdir()):
+            raise InvalidOptionError(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
 
     @staticmethod
     def remove(folder: Path) -> None:

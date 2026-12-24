@@ -138,7 +138,7 @@ class AndroidPort(EnginePort):
         """Publishes the Android libraries of the engine to the Maven repository of the SDK, with the Kotlin transport of Varn from where CPM placed it for the native build."""
         varn = tree.cache_value("varn_SOURCE_DIR")
         if varn is None:
-            raise BuildError(f'The engine tree `{Repository.shown(tree.folder)}` names no "varn_SOURCE_DIR", so its configure did not finish. Build the SDK again.')
+            raise BuildError(f"The configure step of the engine in `{Repository.shown(tree.folder)}` did not finish. Build the SDK again.")
         maven = request.folder / AndroidPort.MAVEN_FOLDER
         Folders.remove(maven)
         self.context.terminal.step("Publishing the Android libraries of the engine")

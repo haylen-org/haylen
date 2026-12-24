@@ -101,7 +101,7 @@ class AppleUiTests:
         """What "codesign --display --verbose=2" writes about the signature of an app, which it writes on its error output."""
         described = self.context.process.attempt(["codesign", "--display", "--verbose=2", app], seconds=AppleUiTests.ANSWER_SECONDS)
         if described.code != 0:
-            raise BuildError(f"The signature of the app `{Repository.shown(app)}` cannot be read.", details=described.error_text.strip())
+            raise BuildError(f"The signature of the app `{Repository.shown(app)}` cannot be read. Build and sign the app again.", details=described.error_text.strip())
         return described.error_text
 
     @staticmethod
@@ -109,7 +109,9 @@ class AppleUiTests:
         """The development team that signed an app, from what "codesign --display --verbose=2" writes about it."""
         match = AppleUiTests.TEAM.search(description)
         if match is None or match[1] == "not":
-            raise BuildError("The app of the device carries no signature of a development team, so its UI test runner cannot be signed for it.")
+            raise BuildError(
+                'The app of the device carries no signature of a development team, so its UI test runner cannot be signed for it. Set the "team" of "platforms.apple" in `haylen.json`, and build the app again.'
+            )
         return match[1]
 
     def run(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:

@@ -11,7 +11,7 @@ from haylen.sdk.host_tools import HostTools
 class ContentTool:
     """The content tool `haylen-content`, a host tool of the desktop SDK that builds, stages, verifies, inspects, compares and publishes protected releases and writes the bootstrap of release builds with the format library of the engine. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build in Release build first through the engine port whose SDK carries it when no installed SDK holds it. It prints key IDs and public keys only, so its output may reach the log of a command."""
 
-    TOOL = HostTools.Tool(name="haylen-content", title="content tool", purpose="which builds protected releases")
+    TOOL = HostTools.Tool(name="haylen-content", title="content tool", purpose="which writes the packages and the protected releases of apps")
 
     def __init__(self, context: ToolingContext, executable: Path) -> None:
         self.context = context

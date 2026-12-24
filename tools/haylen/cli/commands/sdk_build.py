@@ -11,7 +11,7 @@ from haylen.sdk.sdk_builder import SdkBuilder
 
 class SdkBuildCommand(Command):
     PATH = ("sdk", "build")
-    HELP = "Build the engine SDK of one or more targets with the engine port that declares them and install it, by default into build/sdk/<port>-<configuration>, where app builds find it. The app commands that build run it themselves for an SDK that is missing or stale."
+    HELP = 'Build the engine SDK of one or more targets with the engine port that declares them and install it, by default into "build/sdk/<port>-<configuration>", where app builds find it. The app commands that build run it themselves for an SDK that is missing or stale.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(

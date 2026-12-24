@@ -1,8 +1,10 @@
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from importlib import metadata
+from typing import ClassVar
 
 from haylen.core.errors.incompatible_extension_error import IncompatibleExtensionError
+from haylen.core.errors.missing_operation_error import MissingOperationError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
@@ -14,6 +16,7 @@ from haylen.model.app_target import AppTarget
 from haylen.model.contribution_type import ContributionType
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.engine_target import EngineTarget
+from haylen.model.operation import Operation
 from haylen.model.override_section import OverrideSection
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.port_description import PortDescription
@@ -21,6 +24,15 @@ from haylen.model.port_description import PortDescription
 
 class BackendRegistry:
     """The backends and engine ports installed with the tooling, which it finds through their entry points, the internal ones like the external ones. It gives the core their descriptions without importing any of them by name, refuses an extension of another contract version and matches a backend target with the engine port that builds the engine for it by their contract and capabilities."""
+
+    WORK: ClassVar[Mapping[Operation, str]] = {
+        Operation.RUN: "run apps",
+        Operation.PACKAGE: "package apps",
+        Operation.SIGN: "create signing keys",
+        Operation.TEST: "run UI tests",
+        Operation.CHECK: "check how apps start",
+        Operation.PREBUILD: "build prebuilt engine parts",
+    }
 
     @dataclass(frozen=True)
     class Entry:
@@ -141,6 +153,15 @@ class BackendRegistry:
                 return entry
         known = ", ".join(f'"{known.name}"' for known in self.targets())
         raise UnsupportedTargetError(f'No installed backend builds the target "{target}". The targets are {known}, and "haylen doctor" shows what each one needs.')
+
+    def entry_for(self, target: str, operation: Operation) -> BackendRegistry.Entry:
+        """The backend that declares a target, or a failure that names the targets which offer the operation when this one does not."""
+        entry = self.entry(target)
+        if operation in entry.description.operations:
+            return entry
+        able = ", ".join(f'"{known.name}"' for other in self.entries if operation in other.description.operations for known in other.description.targets)
+        others = f"The targets that do are {able}." if able else "No installed target does."
+        raise MissingOperationError(f'The target "{target}" does not {BackendRegistry.WORK.get(operation, f"{operation.value} apps")}. {others}')
 
     def default_target(self, kind: AppKind) -> AppTarget:
         """Returns the target that `app run` takes on this machine when the command names none, which a backend marks as the default of its host for the kind of the app."""

@@ -15,7 +15,7 @@ from haylen.model.sdk_manifest import SdkManifest
 
 class SdkJoinCommand(Command):
     PATH = ("sdk", "join")
-    HELP = "Join engine SDKs of the same engine port, engine sources and configuration that hold different slices, such as SDKs that several machines built side by side, into one SDK, by default in build/sdk/<port>-<configuration>, where app builds find it."
+    HELP = 'Join engine SDKs of the same engine port, engine sources and configuration that hold different slices, such as SDKs that several machines built side by side, into one SDK, by default in "build/sdk/<port>-<configuration>", where app builds find it.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("folders", nargs="+", metavar="folder", help="A folder of an SDK to join.")

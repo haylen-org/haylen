@@ -16,7 +16,7 @@ class AppNewCommand(Command):
     HELP = 'Create an app with its "haylen.json", its starter code and its native code in the local plugin "app". The app holds no platform project: every build generates it.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("folder", help="The folder of the new app, which must not exist or be empty.")
+        parser.add_argument("folder", help="The folder of the new app, a new folder or an empty one.")
         parser.add_argument(
             "--kind",
             default=AppKind.LUA.value,
@@ -55,6 +55,6 @@ class AppNewCommand(Command):
         else:
             session.terminal.success(f'Created the {words} app "{manifest.name}" with the identifier "{manifest.identifier}" in `{Repository.shown(folder)}`.')
         target = " --target server" if starter is AppStarter.LOBBY_SERVER else ""
-        session.terminal.info(f'Run it with "haylen app run {Repository.shown(folder)}{target}".')
+        session.terminal.info(f'Run it with "haylen app run {Repository.typed(folder)}{target}".')
         identifier = None if manifest.identifier_generated else manifest.identifier
         return {"folder": str(folder), "name": manifest.name, "identifier": identifier, "kind": kind.value, "category": manifest.category.value if manifest.category is not None else None}

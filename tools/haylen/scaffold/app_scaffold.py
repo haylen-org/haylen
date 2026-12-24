@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.model.app_category import AppCategory
 from haylen.model.app_kind import AppKind
@@ -43,8 +44,7 @@ class AppScaffold:
 
     @staticmethod
     def create(folder: Path, kind: AppKind, category: AppCategory | None, name: str | None, identifier: str | None, orientation: str, starter: AppStarter = AppStarter.APP) -> AppManifest:
-        if folder.exists() and any(folder.iterdir()):
-            raise InvalidOptionError(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
+        Folders.require_new(folder)
         if starter is not AppStarter.APP and kind is not AppKind.LUA:
             raise InvalidOptionError(f'The starter "{starter.value}" is a Lua app. Leave out "--kind", or create an app of your own with "--kind {kind.value}" and no "--starter".')
         slug = re.sub(r"[^a-z0-9]+", "-", folder.name.lower()).strip("-")

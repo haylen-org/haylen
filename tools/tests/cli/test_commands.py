@@ -262,20 +262,20 @@ class CommandsTest:
         return command.run(arguments, session)
 
     @pytest.mark.parametrize(
-        ("words", "capability"),
+        ("words", "work"),
         [
-            (["app", "package", "--target", "fake", "--format", "store"], "package"),
-            (["app", "run", "--target", "fake"], "run"),
-            (["app", "test", "--target", "fake"], "test"),
-            (["app", "check", "--target", "fake"], "check"),
+            (["app", "package", "--target", "fake", "--format", "store"], "package apps"),
+            (["app", "run", "--target", "fake"], "run apps"),
+            (["app", "test", "--target", "fake"], "run UI tests"),
+            (["app", "check", "--target", "fake"], "check how apps start"),
         ],
     )
-    def test_a_backend_without_the_capability_stops_the_command_before_it_prepares_anything(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, words: list[str], capability: str):
+    def test_a_backend_without_the_capability_stops_the_command_before_it_prepares_anything(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, words: list[str], work: str):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
         app = fixture.app({})
         session = CommandsTest.session(fixture, monkeypatch)
-        with pytest.raises(MissingOperationError, match=re.escape(f'The backend "fake" of "fake" does not {capability} apps.')):
+        with pytest.raises(MissingOperationError, match=re.escape(f'The target "fake" does not {work}. No installed target does.')):
             CommandsTest.run(session, [*words[:2], str(app), *words[2:]])
 
     class Built:
@@ -342,7 +342,7 @@ class CommandsTest:
         assert [launch.arguments for launch in CommandsTest.RunningBackend.launches] == [("--test", "PLG-030", "--")] * 2
         assert len(CommandsTest.RunningBackend.launched) == 2
         assert [product.request.spare for product in CommandsTest.RunningBackend.launched] == [False, True]
-        with pytest.raises(SystemExit):
+        with pytest.raises(InvalidOptionError, match='The command "haylen app build" takes no arguments after "--"'):
             CommandsTest.run(session, ["app", "build", str(app), "--", "--test"])
 
     def test_a_run_with_the_server_starts_it_first_hands_the_app_its_address_and_ends_it_with_the_app(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

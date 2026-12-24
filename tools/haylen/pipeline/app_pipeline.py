@@ -10,7 +10,6 @@ from haylen.content.package_assets import PackageAssets
 from haylen.content.release_package import ReleasePackage
 from haylen.content.shader_packages import ShaderPackages
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
-from haylen.core.errors.missing_operation_error import MissingOperationError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -114,10 +113,7 @@ class AppPipeline:
         return self.target_backend(product.target_name, operation)
 
     def target_backend(self, target_name: str, operation: Operation) -> PlatformBackend:
-        entry = self.registry.entry(target_name)
-        if operation not in entry.description.operations:
-            raise MissingOperationError(f'The backend "{entry.description.name}" of "{target_name}" does not {operation.value} apps.')
-        return entry.backend
+        return self.registry.entry_for(target_name, operation).backend
 
     def require(self, product: ResolvedProduct, operation: Operation) -> None:
         """Fails when the backend of a resolved product lacks an operation that a command ends with, such as running or packaging, before the command prepares or builds anything."""
@@ -236,7 +232,4 @@ class AppPipeline:
 
     def sign(self, target_name: str, request: SigningRequest) -> tuple[str, ...]:
         """Creates a signing key of an app for a target, which needs no resolved project, through the backend of the target when it declares the operation."""
-        entry = self.registry.entry(target_name)
-        if Operation.SIGN not in entry.description.operations:
-            raise MissingOperationError(f'The backend "{entry.description.name}" of "{target_name}" does not create signing keys.')
-        return entry.backend.sign(request)
+        return self.target_backend(target_name, Operation.SIGN).sign(request)

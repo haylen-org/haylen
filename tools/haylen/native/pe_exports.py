@@ -16,7 +16,7 @@ class PeExports:
         except struct.error, IndexError, ValueError:
             found = None
         if found is None:
-            raise DamagedFileError(f"The file `{Repository.shown(path)}` is not a DLL that this tooling reads.")
+            raise DamagedFileError(f"The file `{Repository.shown(path)}` is no DLL of Windows, or it is damaged. Build it again.")
         return found
 
     @staticmethod

@@ -2,13 +2,18 @@ import argparse
 import json
 import os
 import sys
+import traceback
 
+from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
+from haylen.cli.command_parser import CommandParser
 from haylen.cli.command_session import CommandSession
 from haylen.cli.command_tree import CommandTree
 from haylen.cli.terminated import Terminated
 from haylen.core.clock import Clock
+from haylen.core.errors.file_access_error import FileAccessError
 from haylen.core.errors.haylen_error import HaylenError
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.host import Host
 from haylen.core.process import Process
 from haylen.core.repository import Repository
@@ -25,8 +30,13 @@ class Application:
         for stream in (sys.stdout, sys.stderr):
             stream.reconfigure(errors="replace")
         Terminated.install()
-        parser, commands = Application.parser()
-        arguments, command = Application.parse(parser, commands, sys.argv[1:])
+        words = sys.argv[1:]
+        try:
+            arguments, command = Application.parse(*Application.parser(), words)
+        except InvalidOptionError as error:
+            structured = "--json" in (words[: words.index("--")] if "--" in words else words)
+            Application.fail(error, Terminal(sys.stdout, sys.stderr, os.environ, Repository.LOGS / "haylen.log", structured=structured), structured)
+            raise SystemExit(2) from None
 
         terminal = Terminal(sys.stdout, sys.stderr, os.environ, Repository.LOGS / f"{'-'.join(command.PATH)}.log", structured=arguments.json)
         terminal.verbose = arguments.verbose
@@ -41,6 +51,13 @@ class Application:
         except HaylenError as error:
             Application.fail(error, terminal, arguments.json)
             raise SystemExit(1) from None
+        except OSError as error:
+            # The log keeps where the command failed, which only the people who develop the tooling read.
+            terminal.log.parent.mkdir(parents=True, exist_ok=True)
+            with terminal.log.open("a", encoding="utf-8") as log:
+                log.write(traceback.format_exc())
+            Application.fail(FileAccessError.of(error), terminal, arguments.json)
+            raise SystemExit(1) from None
         except KeyboardInterrupt:
             raise SystemExit(130) from None
         except Terminated as ended:
@@ -49,13 +66,16 @@ class Application:
             print(json.dumps({"ok": True, "result": result or {}}, indent=4, default=str))
 
     @staticmethod
-    def parse(parser: argparse.ArgumentParser, commands: dict[tuple[str, ...], Command], words: list[str]) -> tuple[argparse.Namespace, Command]:
+    def parse(parser: CommandParser, commands: dict[tuple[str, ...], Command], words: list[str]) -> tuple[argparse.Namespace, Command]:
         """Parses the words of a command line up to its first "--" and hands the command the words after it as `launch_arguments`, the launch arguments of the app, the options of a benchmark or the arguments of the command of a plugin, which only a command that hands them on takes."""
         launch = words[words.index("--") + 1 :] if "--" in words else None
-        arguments = parser.parse_args(words if launch is None else words[: words.index("--")])
+        arguments, unknown = parser.parse_known_args(words if launch is None else words[: words.index("--")])
         command = commands[arguments.command_path]
+        if unknown:
+            command_line = f"haylen {' '.join(command.PATH)}"
+            raise InvalidOptionError(f'The command "{command_line}" does not take "{" ".join(unknown)}". Run "{command_line} --help" to see what it takes.')
         if launch is not None and not command.LAUNCH_ARGUMENTS:
-            parser.error(
+            raise InvalidOptionError(
                 f'The command "haylen {" ".join(command.PATH)}" takes no arguments after "--". Only "haylen app run" and "haylen app check" hand them to the app, "haylen engine bench" to a benchmark, and "haylen plugin run" to the command of a plugin.'
             )
         arguments.launch_arguments = tuple(launch or ())
@@ -69,9 +89,9 @@ class Application:
         terminal.error(error.message, error.details)
 
     @staticmethod
-    def parser() -> tuple[argparse.ArgumentParser, dict[tuple[str, ...], Command]]:
+    def parser() -> tuple[CommandParser, dict[tuple[str, ...], Command]]:
         """Builds the parser of every command of the tree, with the global options that every command also takes after its words."""
-        parser = argparse.ArgumentParser(
+        parser = CommandParser(
             prog="haylen",
             description="Creates, prepares, builds, verifies and runs Haylen apps through the backends of their targets, builds the engine SDKs and develops the engine.",
         )
@@ -110,4 +130,4 @@ class Application:
             default=default,
             help="Print the result of the command as one JSON document, and its steps and the output of its tools on the error output, for continuous integration and editors.",
         )
-        parser.add_argument("--jobs", type=int, default=default, help="Parallel jobs of the builds, one less than the processors of this machine by default.")
+        parser.add_argument("--jobs", type=Arguments.count, default=default, help="Parallel jobs of the builds, one less than the processors of this machine by default.")

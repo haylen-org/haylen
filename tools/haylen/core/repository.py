@@ -1,5 +1,6 @@
 import hashlib
 import os
+import shlex
 from pathlib import Path
 
 
@@ -40,6 +41,11 @@ class Repository:
                 digest.update(b"\0")
                 digest.update(path.read_bytes())
         return digest.hexdigest()
+
+    @staticmethod
+    def typed(path: Path) -> str:
+        """Shows a path as a person types it in a command, in quotes when it holds a space or another character that a shell reads."""
+        return shlex.quote(Repository.shown(path))
 
     @staticmethod
     def shown(path: Path) -> str:
