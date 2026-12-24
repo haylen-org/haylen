@@ -164,9 +164,22 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-parameters.glsl" SYMBOL getPostParametersShader)
 haylen_join_shaders(haylen-gpu-test-shaders haylen-gpu-tests)
 haylen_open_shader_files(haylen-gpu-tests haylen-shader-files)
-# The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.
+# The reference cases of the 3D renderer read the glTF files of the grid of materials, of the textured cube and of the core of glTF from the program itself, so every platform reads them without files beside the tests.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/material-grid.glb" getMaterialGridModel)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textured-materials.glb" getTexturedMaterialsModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/primitive-modes.gltf" getPrimitiveModesModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/accessor-types.gltf" getAccessorTypesModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/samplers.gltf" getSamplersModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/interleaved.glb" getInterleavedModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/cube.glb" getCubeModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/cylinder.glb" getCylinderModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/icosphere.glb" getIcosphereModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/scaled-nodes.glb" getScaledNodesModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/morph.glb" getMorphModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/character.glb" getCharacterModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/character-morph.glb" getMorphedCharacterModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/hierarchy.glb" getHierarchyModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/camera-light.gltf" getCameraLightModel)
 # The wall whose procedural graph a texture paints or a surface shader draws.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/texture-procedural-wall.gltf" getProceduralWallModel)
 # The textures of Basis Universal reach every device from the program itself, which transcodes them to the formats that the device samples.

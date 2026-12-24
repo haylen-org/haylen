@@ -47,13 +47,13 @@
       "count": 3,
       "type": "VEC3",
       "min": [
-        -0.416146844625473,
-        0.0,
+        -0.9659258127212524,
+        -0.9659258127212524,
         0.0
       ],
       "max": [
-        1.0,
-        0.9092974066734314,
+        0.7071067690849304,
+        0.7071067690849304,
         0.0
       ]
     },
@@ -63,14 +63,14 @@
       "count": 4,
       "type": "VEC3",
       "min": [
-        -0.9899924993515015,
-        0.0,
-        1.0
+        1.6928932666778564,
+        -0.7071067690849304,
+        0.0
       ],
       "max": [
-        1.0,
-        0.9092974066734314,
-        1.0
+        3.1071066856384277,
+        0.7071067690849304,
+        0.0
       ]
     },
     {
@@ -79,14 +79,14 @@
       "count": 3,
       "type": "VEC3",
       "min": [
-        -0.416146844625473,
-        0.0,
-        2.0
+        3.8340742588043213,
+        -0.9659258127212524,
+        0.0
       ],
       "max": [
-        1.0,
-        0.9092974066734314,
-        2.0
+        5.507106781005859,
+        0.7071067690849304,
+        0.0
       ]
     },
     {
@@ -95,14 +95,14 @@
       "count": 3,
       "type": "VEC3",
       "min": [
-        -0.416146844625473,
-        0.0,
-        3.0
+        -0.9659258127212524,
+        -3.3659257888793945,
+        0.0
       ],
       "max": [
-        1.0,
-        0.9092974066734314,
-        3.0
+        0.7071067690849304,
+        -1.6928932666778564,
+        0.0
       ]
     },
     {
@@ -111,14 +111,14 @@
       "count": 3,
       "type": "VEC3",
       "min": [
-        -0.416146844625473,
-        0.0,
-        4.0
+        1.4340741634368896,
+        -3.3659257888793945,
+        0.0
       ],
       "max": [
-        1.0,
-        0.9092974066734314,
-        4.0
+        3.1071066856384277,
+        -1.6928932666778564,
+        0.0
       ]
     },
     {
@@ -127,14 +127,14 @@
       "count": 4,
       "type": "VEC3",
       "min": [
-        -0.9899924993515015,
-        0.0,
-        5.0
+        4.092893123626709,
+        -3.1071066856384277,
+        0.0
       ],
       "max": [
-        1.0,
-        0.9092974066734314,
-        5.0
+        5.507106781005859,
+        -1.6928932666778564,
+        0.0
       ]
     },
     {
@@ -143,14 +143,14 @@
       "count": 4,
       "type": "VEC3",
       "min": [
-        -0.9899924993515015,
-        0.0,
-        6.0
+        -0.7071067690849304,
+        -5.507106781005859,
+        0.0
       ],
       "max": [
-        1.0,
-        0.9092974066734314,
-        6.0
+        0.7071067690849304,
+        -4.092893123626709,
+        0.0
       ]
     }
   ],
@@ -217,7 +217,7 @@
   "buffers": [
     {
       "byteLength": 288,
-      "uri": "data:application/octet-stream;base64,AACAPwAAAAAAAAAAQFEKP6RqVz8AAAAAMxHVvrfHaD8AAAAAAACAPwAAAAAAAIA/QFEKP6RqVz8AAIA/MxHVvrfHaD8AAIA/JnB9v8OBED4AAIA/AACAPwAAAAAAAABAQFEKP6RqVz8AAABAMxHVvrfHaD8AAABAAACAPwAAAAAAAEBAQFEKP6RqVz8AAEBAMxHVvrfHaD8AAEBAAACAPwAAAAAAAIBAQFEKP6RqVz8AAIBAMxHVvrfHaD8AAIBAAACAPwAAAAAAAKBAQFEKP6RqVz8AAKBAMxHVvrfHaD8AAKBAJnB9v8OBED4AAKBAAACAPwAAAAAAAMBAQFEKP6RqVz8AAMBAMxHVvrfHaD8AAMBAJnB9v8OBED4AAMBA"
+      "uri": "data:application/octet-stream;base64,8wQ1P/MENT8AAAAA6kZ3v+6DhD4AAAAA7oOEPupGd78AAAAA1tpGQPMENT8AAAAAurDYP/MENT8AAAAAurDYP/MENb8AAAAA1tpGQPMENb8AAAAAODqwQPMENT8AAAAAeWF1QO6DhD4AAAAA2OGhQOpGd78AAAAA8wQ1P7qw2L8AAAAA6kZ3vxwJCcAAAAAA7oOEPlRrV8AAAAAA1tpGQLqw2L8AAAAAvo+3PxwJCcAAAAAAFyoqQFRrV8AAAAAAODqwQLqw2L8AAAAA+/iCQLqw2L8AAAAAODqwQNbaRsAAAAAA+/iCQNbaRsAAAAAA8wQ1P/v4gsAAAAAA8wQ1v/v4gsAAAAAA8wQ1vzg6sMAAAAAA8wQ1Pzg6sMAAAAAA"
     }
   ]
 }

@@ -11,8 +11,6 @@
 
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ViewCapture3D.hpp"
-#include "haylen/3d/animation/Animation3DPlugin.hpp"
-#include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -68,7 +66,7 @@ void SampleView3D::place(const std::string& file) {
     scene->setEnvironment(model.getEnvironment() ? *model.getEnvironment() : makeStudio());
     if (!model.getClips().empty()) {
         const animation3d::Clip3D& clip = *model.getClips().front();
-        holdFirstClip(clip.getName(), clip.getDuration());
+        ViewCapture3D::holdClip(*fixture, root, clip, clip.getDuration() * 0.5F);
     }
 
     // The bounds of a skinned mesh are those of its last frame, so the pose reaches the mesh before the camera frames it.
@@ -104,13 +102,6 @@ std::vector<std::uint8_t> SampleView3D::write() {
     }
 
     return std::move(*file);
-}
-
-void SampleView3D::holdFirstClip(const std::string& clip, float duration) {
-    animation3d::Animator3D animator(root.findComponent(fixture->engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()));
-    animator.setClip(clip);
-    animator.setPaused(true);
-    animator.setTime(duration * 0.5F);
 }
 
 void SampleView3D::frame(const math::Box3D& bounds) {

@@ -563,12 +563,13 @@ class GltfFixtures:
 
     @staticmethod
     def primitive_modes_file(files: dict) -> None:
-        """Adds one primitive of each mode of glTF, each with a vertex count that its mode joins."""
+        """Adds one primitive of each mode of glTF, each with a vertex count that its mode joins, on a circle of its own in a grid of three columns that faces the front."""
         builder = GltfBuilder()
         counts = {0: 3, 1: 4, 2: 3, 3: 3, 4: 3, 5: 4, 6: 4}
         primitives = []
         for mode, count in counts.items():
-            points = [(math.cos(index), math.sin(index), float(mode)) for index in range(count)]
+            turns = [index / count + 0.125 for index in ((0, 1, 3, 2) if mode == 5 else range(count))]
+            points = [(math.cos(math.tau * turn) + 2.4 * (mode % 3), math.sin(math.tau * turn) - 2.4 * (mode // 3), 0.0) for turn in turns]
             primitives.append({"attributes": {"POSITION": builder.accessor(points, "float", "VEC3")}, "mode": mode})
         builder.add("meshes", {"primitives": primitives})
         builder.add("nodes", {"mesh": 0})
@@ -577,7 +578,7 @@ class GltfFixtures:
 
     @staticmethod
     def accessor_types_file(files: dict) -> None:
-        """Adds accessors of every type with every component type that glTF stores, the columns of small matrices padded, a sparse accessor over a buffer view and an accessor of an attribute of the app."""
+        """Adds accessors of every type with every component type that glTF stores, the columns of small matrices padded, a sparse accessor over a buffer view and an accessor of an attribute of the app. Beside the triangle of that attribute lie three squares with the same colors at their corners, in normalized bytes, in normalized shorts and in floats, each with indices of another size, and sparse values pull a corner of the last one in."""
         builder = GltfBuilder()
         builder.accessor([(1, 2, 3, 4), (5, 6, 7, 8)], "unsignedByte", "MAT2")
         builder.accessor([tuple(range(9)), tuple(range(-9, 0))], "short", "MAT3")
@@ -604,7 +605,23 @@ class GltfFixtures:
         )
         temperature = builder.accessor([20.5, 21.0, 22.5], "float", "SCALAR")
         position = builder.accessor([(0, 0, 0), (1, 0, 0), (0, 1, 0)], "float", "VEC3")
-        builder.add("meshes", {"primitives": [{"attributes": {"POSITION": position, "_TEMPERATURE": temperature}}]})
+        primitives = [{"attributes": {"POSITION": position, "_TEMPERATURE": temperature}}]
+        colors = [(1, 0, 0, 1), (0, 1, 0, 1), (0, 0, 1, 1), (1, 1, 0, 1)]
+        squares = [("unsignedByte", "unsignedByte", 255, (1.2, 0.0)), ("unsignedShort", "unsignedShort", 65535, (0.0, 1.2)), ("float", "unsignedInt", 1, (1.2, 1.2))]
+        for component, index, one, (left, bottom) in squares:
+            corners = [(left, bottom, 0), (left + 1, bottom, 0), (left + 1, bottom + 1, 0), (left, bottom + 1, 0)]
+            attributes = {
+                "POSITION": builder.accessor(corners, "float", "VEC3"),
+                "COLOR_0": builder.accessor([tuple(one * value for value in color) for color in colors], component, "VEC4", normalized=one > 1, bounds=False),
+            }
+            primitives.append({"attributes": attributes, "indices": builder.accessor([0, 1, 2, 0, 2, 3], index, "SCALAR")})
+        pulled = builder.document["accessors"][primitives[-1]["attributes"]["POSITION"]]
+        pulled["sparse"] = {
+            "count": 1,
+            "indices": {"bufferView": builder.view(struct.pack("<I", 2)), "componentType": 5125},
+            "values": {"bufferView": builder.view(struct.pack("<3f", 1.5, 1.5, 0))},
+        }
+        builder.add("meshes", {"primitives": primitives})
         builder.add("nodes", {"mesh": 0})
         builder.add("scenes", {"nodes": [0]})
         files["accessor-types.gltf"] = builder.embedded()
@@ -626,7 +643,7 @@ class GltfFixtures:
 
     @staticmethod
     def samplers_file(files: dict) -> None:
-        """Adds textures with every filter and wrap mode, a JPEG image in a buffer view and a PNG image in a `data:` URI, and materials of every alpha mode, double-sided, that read a second set of texture coordinates."""
+        """Adds textures with every filter and wrap mode, a JPEG image in a buffer view and a PNG image in a `data:` URI, and materials of every alpha mode, double-sided, that read a second set of texture coordinates. A row of triangles shows those materials, and a square above them for each sampler repeats its texture twice along each side."""
         builder = GltfBuilder()
         jpeg = builder.image(GltfFixtures.gray_checker(), "image/jpeg")
         png = builder.add("images", {"uri": "data:image/png;base64," + base64.b64encode(GltfFixtures.checker(4, (255, 255, 255, 255), (0, 0, 0, 128))).decode()})
@@ -640,11 +657,22 @@ class GltfFixtures:
         builder.add("materials", {"name": "Masked", "alphaMode": "MASK", "alphaCutoff": 0.25, "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": 1, "texCoord": 1}}})
         builder.add("materials", {"name": "Blended", "alphaMode": "BLEND", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0.5], "baseColorTexture": {"index": 6}}})
         builder.add("materials", {"name": "Solid", "alphaMode": "OPAQUE"})
-        positions = builder.accessor([(0, 0, 0), (1, 0, 0), (0, 1, 0)], "float", "VEC3")
         first = builder.accessor([(0, 0), (1, 0), (0, 1)], "float", "VEC2", bounds=False)
         second = builder.accessor([(0, 0), (65535, 0), (0, 65535)], "unsignedShort", "VEC2", normalized=True, bounds=False)
         colors = builder.accessor([(1, 0, 0), (0, 1, 0), (0, 0, 1)], "float", "VEC3", bounds=False)
-        primitives = [{"attributes": {"POSITION": positions, "TEXCOORD_0": first, "TEXCOORD_1": second, "COLOR_0": colors}, "material": material} for material in range(3)]
+        primitives = []
+        for material in range(3):
+            left = 1.1 * material
+            positions = builder.accessor([(left, 0, 0), (left + 1, 0, 0), (left, 1, 0)], "float", "VEC3")
+            primitives.append({"attributes": {"POSITION": positions, "TEXCOORD_0": first, "TEXCOORD_1": second, "COLOR_0": colors}, "material": material})
+
+        twice = builder.accessor([(0, 2), (2, 2), (2, 0), (0, 0)], "float", "VEC2", bounds=False)
+        indices = builder.accessor([0, 1, 2, 0, 2, 3], "unsignedByte", "SCALAR")
+        for sampler in range(len(filters)):
+            material = builder.add("materials", {"name": f"Sampler {sampler}", "pbrMetallicRoughness": {"baseColorTexture": {"index": sampler}, "metallicFactor": 0.0}})
+            left, bottom = 1.1 * (sampler % 3), 1.1 * (sampler // 3 + 1)
+            positions = builder.accessor([(left, bottom, 0), (left + 1, bottom, 0), (left + 1, bottom + 1, 0), (left, bottom + 1, 0)], "float", "VEC3")
+            primitives.append({"attributes": {"POSITION": positions, "TEXCOORD_0": twice}, "indices": indices, "material": material})
         builder.add("meshes", {"primitives": primitives})
         builder.add("nodes", {"mesh": 0})
         builder.add("scenes", {"nodes": [0]})

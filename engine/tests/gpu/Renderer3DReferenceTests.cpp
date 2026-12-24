@@ -8,8 +8,6 @@
 #include <format>
 #include <memory>
 #include <numbers>
-#include <numeric>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -19,9 +17,7 @@
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/Renderer3DFixture.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "gpu/support/ViewCapture3D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
@@ -29,6 +25,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/MotionBlur3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
@@ -41,6 +38,7 @@
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
@@ -52,15 +50,16 @@
 #include "haylen/3d/terrain/TileMap3D.hpp"
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
 #include "haylen/3d/terrain/Tileset3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -72,11 +71,12 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/DrawingScene.hpp"
 
 namespace haylen::gpu {
 
-// Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing, the layers of a terrain, the frames of particles, the blur of motion and of a lens, the flares of a lens, the occlusion and the bounced light of the screen, water over a bed, and flat colors and the tiles of a map that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
+// Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files and every file of the core of glTF, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing, the layers of a terrain, the frames of particles, the blur of motion and of a lens, the flares of a lens, the occlusion and the bounced light of the screen, water over a bed, and flat colors and the tiles of a map that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
 class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
   protected:
     static constexpr int kLargeSize = 128;
@@ -86,6 +86,9 @@ class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
 
     // The frames of a sequence that a case reads, each from a fresh engine, the first two and the last of the frames that settle the history.
     static constexpr std::array<int, 3> kSequenceFrames{1, 2, kSettleFrames};
+
+    // The moment in seconds that the clips of the glTF files hold, where every track lies between two of its keys.
+    static constexpr float kHeldTime = 0.75F;
 
     // The texels along each side of the layers of the ground of a terrain.
     static constexpr int kGroundTexels = 8;
@@ -136,87 +139,24 @@ class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
         static_cast<void>(world->add({.mesh = mesh, .materials = {material}, .transform = placedAt(position)}));
     }
 
-    // Adds every mesh of the default scene of the glTF file to the world at its node, through the placement, with the materials of the file.
-    void addModel(std::span<const std::uint8_t> bytes, std::string_view name, const math::Mat4& placement) {
-        const gltf::Document document = gltf::Reader::read(bytes, name);
-        const gltf::Scene& scene = document.scenes.at(document.scene.value_or(0));
-        for (const std::size_t index : scene.nodes) {
-            const gltf::Node& node = document.nodes.at(index);
-            if (!node.mesh) {
-                continue;
-            }
-
-            for (const gltf::Mesh::Primitive& primitive : document.meshes.at(*node.mesh).primitives) {
-                const graphics3d::Material3D material = makeMaterial(document, primitive.material);
-                static_cast<void>(world->add({.mesh = makeMesh(document, primitive), .materials = {material}, .transform = placement * node.getLocalMatrix()}));
-            }
+    // Loads the glTF file as the asset `model3d` and places its model in the world of nodes. Its textures take one sample of anisotropic filtering, since devices take different counts of samples by default.
+    nodes3d::Node3D addModel(nodes::World& nodes, std::string_view name, std::span<const std::uint8_t> bytes, const nodes3d::NodeProperties3D& placement = {}) {
+        const std::string file(name);
+        fixture->package().setFile("content/" + file, std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
+        const auto model = fixture->engine().getAssets().load<graphics3d::Model3D>("model3d", file, core::Json{{"anisotropy", 1}});
+        const nodes3d::Node3D root = fixture->engine().getService<graphics3d::Graphics3DPlugin>().instantiate(model, *nodes.getTree<nodes3d::NodeTree3D>(), {}, placement);
+        if (!model.getClips().empty()) {
+            test::ViewCapture3D::holdClip(*fixture, root, *model.getClips().front(), kHeldTime);
         }
+
+        return root;
     }
 
-    // The mesh of a primitive of triangles, with the normals, tangents and first texture coordinates that the file holds, and its vertices in order where it holds no indices.
-    [[nodiscard]] graphics3d::Mesh3D makeMesh(const gltf::Document& document, const gltf::Mesh::Primitive& primitive) {
-        graphics3d::MeshData3D data;
-        data.positions = readVectors<math::Vec3, 3>(document, primitive.findAttribute("POSITION"));
-        data.normals = readVectors<math::Vec3, 3>(document, primitive.findAttribute("NORMAL"));
-        data.tangents = readVectors<math::Vec4, 4>(document, primitive.findAttribute("TANGENT"));
-        data.uv0 = readVectors<math::Vec2, 2>(document, primitive.findAttribute("TEXCOORD_0"));
-
-        if (primitive.indices) {
-            data.indices = gltf::AccessorReader::readUnsigned(document, *primitive.indices);
-        } else {
-            data.indices.resize(data.positions.size());
-            std::iota(data.indices.begin(), data.indices.end(), 0U);
-        }
-
-        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
-    }
-
-    // The vectors of an accessor of the file, or none for an attribute that the primitive lacks.
-    template <typename Vector, std::size_t Components> [[nodiscard]] static std::vector<Vector> readVectors(const gltf::Document& document, std::optional<std::size_t> accessor) {
-        std::vector<Vector> vectors;
-        if (!accessor) {
-            return vectors;
-        }
-
-        const std::vector<float> values = gltf::AccessorReader::readFloats(document, *accessor);
-        for (std::size_t index = 0; index + Components <= values.size(); index += Components) {
-            if constexpr (Components == 2) {
-                vectors.push_back({values[index], values[index + 1]});
-            } else if constexpr (Components == 3) {
-                vectors.push_back({values[index], values[index + 1], values[index + 2]});
-            } else {
-                vectors.push_back({values[index], values[index + 1], values[index + 2], values[index + 3]});
-            }
-        }
-
-        return vectors;
-    }
-
-    // A material of the file: its factors, which glTF keeps in linear light, and its base color, metallic and roughness and normal textures.
-    [[nodiscard]] graphics3d::Material3D makeMaterial(const gltf::Document& document, std::optional<std::size_t> index) {
-        if (!index) {
-            return graphics3d::Material3D::create();
-        }
-
-        const gltf::Material& source = document.materials.at(*index);
-        const math::Vec4& factor = source.baseColorFactor;
-        graphics3d::Material3D::Options options{.baseColor = math::Color::fromLinear({factor.x, factor.y, factor.z, factor.w}), .metallic = source.metallicFactor, .roughness = source.roughnessFactor, .normalScale = source.normalScale};
-        options.baseColorTexture = makeTexture(document, source.baseColorTexture, graphics::Texture::ColorSpace::Srgb);
-        options.metallicRoughnessTexture = makeTexture(document, source.metallicRoughnessTexture, graphics::Texture::ColorSpace::Linear);
-        options.normalTexture = makeTexture(document, source.normalTexture, graphics::Texture::ColorSpace::Linear);
-        return graphics3d::Material3D::create(options);
-    }
-
-    // A texture of the file that repeats, with linear filtering and mipmaps and one sample of anisotropic filtering, since devices take different counts of samples by default.
-    [[nodiscard]] graphics::Texture makeTexture(const gltf::Document& document, const std::optional<gltf::Material::TextureInfo>& info, graphics::Texture::ColorSpace space) {
-        if (!info) {
-            return {};
-        }
-
-        const std::size_t source = document.textures.at(info->index).source.value();
-        graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .anisotropy = 1, .colorSpace = space};
-        options.setWrap(graphics::Texture::Wrap::Repeat);
-        return fixture->engine().getGraphics().createTexture(document.decodeImage(source, graphics::Image::kMaxSide, fixture->engine().getService<graphics::ImageDecoders>()), options);
+    // Makes a world of nodes whose render world the view draws in place of the one of the fixture.
+    [[nodiscard]] std::shared_ptr<nodes::World> makeNodes() {
+        const std::shared_ptr<nodes::World> nodes = fixture->engine().getService<nodes::NodesPlugin>().createWorld();
+        world = fixture->engine().getService<graphics3d::Graphics3DPlugin>().getRenderWorld(*nodes);
+        return nodes;
     }
 
     // Compares the image of the frame of the view with its reference `3d/<name>`.
@@ -362,7 +302,8 @@ class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
 // The grid of 7 by 7 spheres of the glTF file, with metalness growing up the rows and roughness along the columns, under a sun from the upper left and the front and a dim sky, through the curve of AgX.
 TEST_P(GpuRenderer3DReferenceTest, DrawsTheGridOfMaterialsOfAGltfFile) {
     useSize(kLargeSize);
-    addModel(core::EmbeddedFiles::getMaterialGridModel(), "material-grid.glb", math::Mat4::identity());
+    const std::shared_ptr<nodes::World> nodes = makeNodes();
+    addModel(*nodes, "material-grid.glb", core::EmbeddedFiles::getMaterialGridModel());
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.5F, -0.5F, -1.0F}.getNormalized()}));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.4F}));
     camera.position = {3.75F, 3.75F, 9.5F};
@@ -375,13 +316,74 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsTheGridOfMaterialsOfAGltfFile) {
 // The cube of the glTF file with its grid of colors, its metal and roughness in bands and its normal map of domes, turned to show three faces under a sun from the upper left and a dim sky.
 TEST_P(GpuRenderer3DReferenceTest, DrawsTheTexturesOfTheMaterialOfAGltfFile) {
     const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), 0.6F) * math::Quat::fromAxisAngle(math::Vec3::right(), 0.45F);
-    addModel(core::EmbeddedFiles::getTexturedMaterialsModel(), "textured-materials.glb", placedAt({}, turn, 2.0F));
+    const std::shared_ptr<nodes::World> nodes = makeNodes();
+    addModel(*nodes, "textured-materials.glb", core::EmbeddedFiles::getTexturedMaterialsModel(), {.rotation = turn, .scale = {2.0F, 2.0F, 2.0F}});
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.6F, -0.5F, -1.0F}.getNormalized()}));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.3F}));
     camera.post.toneMapping = "agx";
 
     // Each GPU picks the mip levels of the faces that lean away and blends their texels with its own precision, and the domes of the normal map turn small differences of the normals into differences of light.
     expectScene("textured-materials", {.channel = 6, .allowedPixels = kSize * kSize / 50});
+}
+
+// The files of the core of glTF on one page, seen through the orthographic camera of one of them and in its point, spot and sun lights, each file in a square of 2 meters: the modes of primitives, the accessors, whose three colored squares match besides the corner that sparse values pull in, the samplers under the alpha modes and interleaved vertices, then a textured cube, a cylinder, a sphere without indices and a box mirrored and stretched under a scaled parent, then a square between two morph targets, a character bent by its joints, the same one swollen by a morph target, and boxes that share a mesh in a hierarchy, one of them mirrored.
+TEST_P(GpuRenderer3DReferenceTest, DrawsEveryFileOfTheCoreOfGltfThroughItsModel) {
+    // The point of the model that lies in the middle of its square, the meters from there to its edge that fill the square, and whether it turns to show its depth.
+    struct File {
+        std::string_view name;
+        std::span<const std::uint8_t> bytes;
+        math::Vec3 middle;
+        float reach;
+        bool isTurned;
+    };
+    const std::array<File, 12> kFiles{{
+        {"primitive-modes.gltf", core::EmbeddedFiles::getPrimitiveModesModel(), {2.4F, -2.4F, 0.0F}, 3.4F, false},
+        {"accessor-types.gltf", core::EmbeddedFiles::getAccessorTypesModel(), {1.1F, 1.1F, 0.0F}, 1.1F, false},
+        {"samplers.gltf", core::EmbeddedFiles::getSamplersModel(), {1.6F, 1.6F, 0.0F}, 1.6F, false},
+        {"interleaved.glb", core::EmbeddedFiles::getInterleavedModel(), {0.5F, 0.5F, 0.0F}, 0.5F, false},
+        {"cube.glb", core::EmbeddedFiles::getCubeModel(), {}, 0.87F, true},
+        {"cylinder.glb", core::EmbeddedFiles::getCylinderModel(), {}, 0.71F, true},
+        {"icosphere.glb", core::EmbeddedFiles::getIcosphereModel(), {}, 0.5F, true},
+        {"scaled-nodes.glb", core::EmbeddedFiles::getScaledNodesModel(), {1.5F, 0.0F, 0.0F}, 3.0F, true},
+        {"morph.glb", core::EmbeddedFiles::getMorphModel(), {0.55F, 0.5F, 0.2F}, 0.8F, true},
+        {"character.glb", core::EmbeddedFiles::getCharacterModel(), {-0.4F, 1.4F, 0.0F}, 1.6F, true},
+        {"character-morph.glb", core::EmbeddedFiles::getMorphedCharacterModel(), {-0.4F, 1.4F, 0.0F}, 1.6F, true},
+        {"hierarchy.glb", core::EmbeddedFiles::getHierarchyModel(), {0.5F, 1.0F, 2.5F}, 2.9F, true},
+    }};
+    constexpr int kColumns = 4;
+    constexpr int kSquarePixels = 64;
+    // The models stand behind the lights of the file, which lie in the plane of its nodes, and reach nine tenths of the way to the edges of their squares.
+    constexpr float kDepth = -3.0F;
+    constexpr float kFill = 0.9F;
+
+    const std::shared_ptr<nodes::World> nodes = makeNodes();
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), 0.6F) * math::Quat::fromAxisAngle(math::Vec3::right(), 0.45F);
+    for (std::size_t index = 0; index < kFiles.size(); ++index) {
+        const File& file = kFiles.at(index);
+        const math::Quat rotation = file.isTurned ? turn : math::Quat::identity();
+        const float scale = kFill / file.reach;
+        const math::Vec3 square{static_cast<float>(index % kColumns) * 2.0F - 3.0F, 2.0F - static_cast<float>(index / kColumns) * 2.0F, kDepth};
+        addModel(*nodes, file.name, file.bytes, {.position = square - rotation.rotate(file.middle * scale), .rotation = rotation, .scale = {scale, scale, scale}});
+    }
+
+    // The camera keeps the format, the samples and the clear color of the fixture and takes its place and its projection from the file.
+    const nodes3d::Node3D studio = addModel(*nodes, "camera-light.gltf", core::EmbeddedFiles::getCameraLightModel());
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.4F}));
+    const graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
+    const graphics3d::Camera3D plan = graphics.getCamera(studio.getChildren().at(2).findComponent(graphics.getCameraType()));
+    camera.projection = plan.projection;
+    camera.orthographicSize = plan.orthographicSize;
+    camera.nearPlane = plan.nearPlane;
+    camera.farPlane = plan.farPlane;
+    camera.position = plan.position;
+    camera.rotation = plan.rotation;
+    camera.post.toneMapping = "agx";
+    constexpr int kWidth = kColumns * kSquarePixels;
+    constexpr int kHeight = static_cast<int>(kFiles.size()) / kColumns * kSquarePixels;
+    target = fixture->engine().getGraphics().createRenderTarget(kWidth, kHeight);
+
+    // The light, the filters of the textures and the soft edges of the lines and points differ in their last bits between GPUs, and an edge may cover a pixel more or less. The pixels that may pass are fewer than those of the smallest square of the page, so a sampler or a color read wrong always fails.
+    expectScene("gltf-core", {.channel = 6, .allowedPixels = kWidth * kHeight / 400});
 }
 
 // A gray wall lit by a warm point light on the upper left and a cool spot light on the right, whose cone ends in a soft edge.

@@ -6,6 +6,8 @@
 #include <string>
 #include <utility>
 
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -49,6 +51,13 @@ graphics::Image ViewCapture3D::read(EngineFixture& fixture, const graphics::Rend
     }
 
     return std::move(*image);
+}
+
+void ViewCapture3D::holdClip(EngineFixture& fixture, const nodes3d::Node3D& root, const animation3d::Clip3D& clip, float time) {
+    animation3d::Animator3D animator(root.findComponent(fixture.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()));
+    animator.setClip(clip.getName());
+    animator.setPaused(true);
+    animator.setTime(time);
 }
 
 } // namespace haylen::test
