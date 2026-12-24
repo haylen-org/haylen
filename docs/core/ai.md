@@ -243,7 +243,7 @@ A map changes in a cycle that often runs once per update.
 
 1. Clear it with [`map:fill`](../lua-api/ai.md#mapfillvalue), or fade it with [`map:scale`](../lua-api/ai.md#mapscalefactor) so old influence lingers for a while.
 2. Stamp each source with [`map:stamp`](../lua-api/ai.md#mapstampx-y-strength-radius-falloff), a circle of strength that fades toward its edge.
-3. Spread the influence with [`map:propagate`](../lua-api/ai.md#mappropagatedecay-momentum), which moves it one cell further on each call. A map that propagates over time behaves like a scent or a rumor that travels around walls of empty cells.
+3. Spread the influence with [`map:propagate`](../lua-api/ai.md#mappropagatedecay-momentum), which moves it one cell further on each call. A map that propagates over time behaves like a scent or a rumor. To make it travel around the walls of a level, set the cells of the walls back to `0` with [`map:set`](../lua-api/ai.md#mapsetcolumn-row-value) after each call, since influence spreads into every cell.
 4. Read it with [`map:sample`](../lua-api/ai.md#mapsamplex-y), [`map:findHighest`](../lua-api/ai.md#mapfindhighestx-y-radius) or [`map:findLowest`](../lua-api/ai.md#mapfindlowestx-y-radius).
 
 Several maps combine with [`map:add`](../lua-api/ai.md#mapaddother-weight). A map of allies minus a map of enemies shows who controls each part of the field, with positive cells for one side and negative cells for the other.

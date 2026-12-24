@@ -703,9 +703,9 @@ Returns the value of the string `key` in the blackboard of the engine, which the
 ```lua
 local ai = require('haylen.ai')
 
-local tree = ai.newBehaviorTree(ai.node('guards.patrol'))
+local tree = ai.newBehaviorTree(ai.node('guards.patrol', nil, {ai.wait(2)}))
 tree:tick(0.1)
-print(tree:getValue('waypoint')) -- 1
+print(tree:getValue('waypoint')) -- 0
 ```
 
 ### tree:setValue(key, value)
