@@ -20,6 +20,7 @@ from haylen.platforms.desktop.desktop_links import DesktopLinks
 from haylen.platforms.desktop.linux_categories import LinuxCategories
 from haylen.platforms.desktop.linux_entries import LinuxEntries
 from haylen.platforms.desktop.windows_resources import WindowsResources
+from haylen.resolution.product_licenses import ProductLicenses
 
 
 @dataclass(frozen=True)
@@ -31,7 +32,7 @@ class DesktopProject:
     WINDOWS_MANIFEST = "resources/app.manifest"
     EXECUTION_LEVEL = re.compile(r'(<requestedExecutionLevel\b[^>]*\blevel=")([A-Za-z]+)(")')
     # The folders next to the executable of a Linux app, whose names an executable cannot take.
-    LINUX_FOLDERS = frozenset({"app", "lib"})
+    LINUX_FOLDERS = frozenset({"app", "lib", ProductLicenses.FOLDER})
 
     product: ResolvedProduct
     content: Path

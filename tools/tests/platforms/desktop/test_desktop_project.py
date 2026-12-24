@@ -52,7 +52,7 @@ class DesktopProjectTest:
         app = DesktopApp.of(AppManifest.load(fixture.app({"name": "Sky Garden", "company": "Harbor Games", "website": "https://harbor.example"}, "garden")))
         assert (app.company, app.copyright, app.website) == ("Harbor Games", "Copyright © Harbor Games", "https://harbor.example")
 
-    @pytest.mark.parametrize("name", ["app", "Lib"])
+    @pytest.mark.parametrize("name", ["app", "Lib", "licenses"])
     def test_a_linux_executable_takes_no_name_of_the_folders_next_to_it(self, fixture: DesktopFixture, name: str):
         with pytest.raises(InvalidManifestError, match=f'gives the executable "{name.lower()}", which is the name of a folder next to the executable of a Linux app'):
             self.prepare(fixture, fixture.app({}, name), "linux")
