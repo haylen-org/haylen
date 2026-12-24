@@ -115,6 +115,40 @@ TEST_P(GpuComputeTest, WritesStorageBuffersThatDispatchesAndReadbacksRead) {
     }
 }
 
+// Programs whose buffers bind alike and hold arrays of elements of other sizes each run with a layout of their own, since a layout names the fewest bytes that its buffer holds.
+TEST_P(GpuComputeTest, RunsProgramsWhoseArraysHoldElementsOfOtherSizes) {
+    if (!capabilities().compute) {
+        GTEST_SKIP() << "The device runs no compute programs, as the test of storage buffers checks.";
+    }
+
+    constexpr std::size_t kVectorWords = 16;
+    const std::vector<std::uint32_t> zeros(kVectorWords);
+    const Device::BufferUsage usage{.storage = true, .copySource = true, .copyDestination = true};
+    const Device::Buffer counted = makeBuffer({.size = kVectorWords * sizeof(std::uint32_t), .usage = usage, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-words"});
+    const Device::Buffer placed = makeBuffer({.size = kVectorWords * sizeof(std::uint32_t), .usage = usage, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-vectors"});
+    device().writeBuffer(counted, 0, std::as_bytes(std::span(zeros)));
+    device().writeBuffer(placed, 0, std::as_bytes(std::span(zeros)));
+
+    device().beginComputePass("haylen-test-elements");
+    for (const auto& [name, buffer] : {std::pair("words", counted), std::pair("vectors", placed)}) {
+        Device::ComputeBindings bindings;
+        bindings.storageBuffers[0] = buffer;
+        device().applyComputePipeline(makeComputePipeline(name));
+        device().applyComputeBindings(bindings);
+        device().dispatch(1, 1, 1);
+    }
+
+    device().endComputePass();
+    device().commit();
+
+    const std::vector<std::uint32_t> words = readWords(counted, kVectorWords);
+    const std::vector<std::uint32_t> vectors = readWords(placed, kVectorWords);
+    for (std::uint32_t index = 0; index < kVectorWords; ++index) {
+        EXPECT_EQ(words[index], index < 4 ? index + 1 : 0) << "Word " << index;
+        EXPECT_EQ(vectors[index], index + 1) << "Component " << index;
+    }
+}
+
 // A copy reads what the compute pass before it wrote, and the compute pass after it writes the same buffer only once the copy read it, so each step sees the one before it without a validation message.
 TEST_P(GpuComputeTest, OrdersCopiesBetweenComputePassesThatWriteOneBuffer) {
     if (!capabilities().compute) {

@@ -473,6 +473,29 @@ void main() {
 }
 @end
 
+// Two programs whose one buffer holds an array alone at the same binding, of a word and of four words for each element.
+@cs words_cs
+layout(local_size_x = 4) in;
+layout(binding=0) buffer counted {
+    uint word[];
+};
+
+void main() {
+    word[gl_GlobalInvocationID.x] = gl_GlobalInvocationID.x + 1u;
+}
+@end
+
+@cs vectors_cs
+layout(local_size_x = 4) in;
+layout(binding=0) buffer placed {
+    uvec4 vector[];
+};
+
+void main() {
+    vector[gl_GlobalInvocationID.x] = uvec4(gl_GlobalInvocationID.x * 4u) + uvec4(1u, 2u, 3u, 4u);
+}
+@end
+
 // Writes a color into each pixel of the storage image, with the red and the green of its column and its row.
 @cs paint_cs
 layout(local_size_x = 4, local_size_y = 4) in;
@@ -547,6 +570,8 @@ void main() {
 @program targets fullscreen_vs targets_fs
 @program fill fill_cs
 @program paint paint_cs
+@program words words_cs
+@program vectors vectors_cs
 @program specialized specialized_vs specialized_fs
 @program marked marked_cs
 @variants specialized [green] [red]

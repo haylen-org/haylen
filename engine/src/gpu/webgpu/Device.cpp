@@ -507,7 +507,7 @@ Device::BlockLayout& Device::getBlockLayout(std::span<const BlockBinding> blocks
 WGPUBindGroupLayout Device::getImageLayout(const ProgramDesc& desc) {
     std::vector<std::uint64_t> key;
     for (const StorageBinding& storage : desc.storageBuffers) {
-        key.push_back((std::uint64_t{1} << 62U) | (static_cast<std::uint64_t>(storage.writable ? 1U : 0U) << 61U) | (static_cast<std::uint64_t>(storage.binding) << 40U) | (static_cast<std::uint64_t>(storage.stage) << 32U) | storage.size);
+        key.push_back((std::uint64_t{1} << 62U) | (static_cast<std::uint64_t>(storage.writable ? 1U : 0U) << 61U) | (static_cast<std::uint64_t>(storage.binding) << 40U) | (static_cast<std::uint64_t>(storage.stage) << 32U) | BufferRules::getStorageMinimum(storage));
     }
 
     for (const StorageImageBinding& image : desc.storageImages) {
