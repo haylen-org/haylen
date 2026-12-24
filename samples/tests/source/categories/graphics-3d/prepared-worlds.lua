@@ -59,7 +59,7 @@ function PreparedWorlds:enter()
     self:place()
 
     for name, middle in pairs({ahead = -1.275, late = 1.275}) do
-        self.pairs[name].label = self:label({text = PreparedWorlds.names[name], at = m.vec3(middle, side, 0), around = PreparedWorlds.bounds})
+        self.pairs[name].label = self:label({text = PreparedWorlds.names[name], at = m.vec3(middle, side, 0), around = PreparedWorlds.bounds, side = 'above'})
     end
     self:frame({
         hint = 'Open each pair of crates. The surprises on the left come at once, since their pipelines compiled ahead. Those on the right come some frames late, once their pipelines are ready, while the view shows everything else. A pipeline stays once it compiled, so only the first opening since the app started comes late.',

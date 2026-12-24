@@ -151,7 +151,7 @@ end
 function OwnEvents:buildGates()
     self.gates = {}
     local opening = OwnEvents.opening
-    local leaf, wood = Props.roundedBox(m.vec3(opening.x - 0.04, opening.y - 0.02, 0.08), 0.02), parts.material('coral')
+    local leaf, wood = Props.roundedBox(m.vec3(opening.x + 0.06, opening.y + 0.02, 0.08), 0.02), parts.material('coral')
     local arm, metal = Props.roundedBox(m.vec3(0.06, 0.34, 0.06), 0.02), self:material('body')
     local bulb = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.09}))
     for index, x in ipairs(OwnEvents.places) do
