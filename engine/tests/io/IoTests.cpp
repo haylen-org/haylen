@@ -268,6 +268,14 @@ TEST(PackageOpenTest, RejectsMissingAndInvalidPackages) {
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The package archive \"broken.zip\" is damaged or is not a zip file. Make it again, such as with \"haylen app zip\".");
     }
+
+    // The name of a downloaded file says little, so the sentence tells the address it came from.
+    try {
+        static_cast<void>(Package::open(directory.getPath() / "broken.zip", "https://example.com/apps/garden.zip"));
+        ADD_FAILURE() << "A downloaded file that is no zip archive must be rejected.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "The package archive \"broken.zip\" from \"https://example.com/apps/garden.zip\" is damaged or is not a zip file. Make it again, such as with \"haylen app zip\".");
+    }
 }
 
 // The paths of a package are normalized, so an entry whose name is not one could be listed and never read.

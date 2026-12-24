@@ -28,6 +28,9 @@ class Editor final {
     // The empty package that a page fills file by file, which a page of the editor plays from its start until its first project, under the identifier of the location of the editor.
     [[nodiscard]] static std::shared_ptr<io::Package> createEditorPackage();
 
+    // Where the project of the page comes from, its origin and its storage namespace, which names a project whose `haylen.json` names no identifier.
+    [[nodiscard]] static std::string editorLocation();
+
     // The player reports without a data pointer, so these reach the editor of the process through the process.
     static void hearPlayer(const core::EmbeddingClient::Report& report);
     static void hearReload(const core::Json& report);
@@ -117,7 +120,6 @@ class Editor final {
 
     [[nodiscard]] static std::vector<Edit> readEdits(const char* operations, std::span<const std::vector<std::byte>> contents);
     [[nodiscard]] static std::string readPath(const core::Json& operation, const char* key);
-    [[nodiscard]] static std::string editorLocation();
     static void checkEdits(const std::vector<Edit>& edits);
     [[nodiscard]] static FileSizes measure(const io::Package& package);
 

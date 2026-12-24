@@ -37,7 +37,7 @@ std::unique_ptr<Package> Package::openZip(const std::filesystem::path& file, std
     int code = ZIP_ER_OK;
     zip_t* archive = zip_open(reinterpret_cast<const char*>(path.c_str()), ZIP_RDONLY, &code);
     if (archive == nullptr) {
-        throw std::runtime_error(describeRefusal(file.filename().generic_string(), code));
+        throw std::runtime_error(describeRefusal(file.filename().generic_string(), location, code));
     }
 
     std::string named = location.has_value() ? std::move(*location) : resolvedText(std::filesystem::canonical(file));
@@ -60,7 +60,7 @@ std::unique_ptr<Package> Package::openZip(std::vector<std::uint8_t> bytes, std::
         const int code = zip_error_code_zip(&error);
         zip_source_free(source);
         zip_error_fini(&error);
-        throw std::runtime_error(describeRefusal(name, code));
+        throw std::runtime_error(describeRefusal(name, location, code));
     }
 
     zip_error_fini(&error);
@@ -92,13 +92,15 @@ std::string Package::resolvedText(const std::filesystem::path& resolved) {
     return {reinterpret_cast<const char*>(text.data()), text.size()};
 }
 
-std::string Package::describeRefusal(const std::string& name, int code) {
+std::string Package::describeRefusal(const std::string& name, const std::optional<std::string>& location, int code) {
+    const std::string archive = "\"" + name + "\"" + (location.has_value() ? " from \"" + *location + "\"" : "");
+
     // A file that the system does not hand over says nothing about the archive in it.
     if (code == ZIP_ER_OPEN || code == ZIP_ER_READ) {
-        return "The package archive \"" + name + "\" could not be read. Check that the app may read the file.";
+        return "The package archive " + archive + " could not be read. Check that the app may read the file.";
     }
 
-    return "The package archive \"" + name + "\" is damaged or is not a zip file. Make it again, such as with \"haylen app zip\".";
+    return "The package archive " + archive + " is damaged or is not a zip file. Make it again, such as with \"haylen app zip\".";
 }
 
 bool Package::isModuleBytecode(std::string_view) const {
