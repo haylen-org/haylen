@@ -109,15 +109,15 @@ void AnimatorComponent3D::finishPhase(nodes::Phase, float) const {
 void AnimatorComponent3D::writeProperties(core::FailureList& failures) const {
     queue->writingProperties.clear();
     std::swap(queue->writingProperties, queue->propertyValues);
-    const std::span<const PropertyValue> values = queue->writingProperties;
+    const std::span<const PropertyValue> batch = queue->writingProperties;
     std::size_t first = 0;
-    while (first < values.size()) {
+    while (first < batch.size()) {
         std::size_t end = first + 1;
-        while (end < values.size() && values[end].listeners == values[first].listeners && values[end].component == values[first].component) {
+        while (end < batch.size() && batch[end].listeners == batch[first].listeners && batch[end].component == batch[first].component) {
             ++end;
         }
 
-        writeComponent(values.subspan(first, end - first), failures);
+        writeComponent(batch.subspan(first, end - first), failures);
         first = end;
     }
 
@@ -125,10 +125,10 @@ void AnimatorComponent3D::writeProperties(core::FailureList& failures) const {
 }
 
 // Two properties that bound each other, such as the angles of a cone, may pass through a pair that does not go together while only one of them is written, so the component checks its values once all of them are there. A write may run code of the app, which may end the animator or take the component away.
-void AnimatorComponent3D::writeComponent(std::span<const PropertyValue> values, core::FailureList& failures) const {
+void AnimatorComponent3D::writeComponent(std::span<const PropertyValue> batch, core::FailureList& failures) const {
     queue->limitedProperties.clear();
-    const PropertyValue& first = values.front();
-    for (const PropertyValue& written : values) {
+    const PropertyValue& first = batch.front();
+    for (const PropertyValue& written : batch) {
         if (!first.listeners->alive || !first.component.isValid()) {
             return;
         }

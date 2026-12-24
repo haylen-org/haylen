@@ -643,7 +643,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     void writeProperties(core::FailureList& failures) const;
     void writeTracks(core::FailureList& failures) const;
     // Writes the values that one animator keyed for one component, which then takes them together.
-    void writeComponent(std::span<const PropertyValue> values, core::FailureList& failures) const;
+    void writeComponent(std::span<const PropertyValue> batch, core::FailureList& failures) const;
     static void writeProperty(const PropertyValue& written);
 
     // Runs the modifiers of one animator over a pose of their own and hands that pose to the animator.
