@@ -98,10 +98,7 @@ void MeshPicking3D::raycastAll(const math::Ray3D& ray, std::vector<Mesh3D::Hit>&
     }
 
     tree->raycastAll(ray, met);
-    hits.clear();
-    for (const spatial3d::MeshBvh::Hit& hit : met) {
-        hits.push_back(describe(hit, normals));
-    }
+    describeAll(normals, hits);
 }
 
 void MeshPicking3D::raycastAll(const math::Ray3D& ray, const Mesh3D::Pose& pose, std::vector<Mesh3D::Hit>& hits) {
@@ -111,14 +108,23 @@ void MeshPicking3D::raycastAll(const math::Ray3D& ray, const Mesh3D::Pose& pose,
     }
 
     bend(pose);
-    hits.clear();
+    met.clear();
     for (std::size_t triangle = 0; triangle < triangleCorners.size(); ++triangle) {
         if (const std::optional<spatial3d::MeshBvh::Hit> hit = meetBent(ray, triangle)) {
-            hits.push_back(describe(*hit, posed.normals));
+            met.push_back(*hit);
         }
     }
 
-    std::ranges::stable_sort(hits, {}, &Mesh3D::Hit::distance);
+    // The hits stand in the order that the tree of a mesh gives them.
+    std::ranges::sort(met, {}, [](const spatial3d::MeshBvh::Hit& hit) { return std::pair(hit.distance, hit.triangle); });
+    describeAll(posed.normals, hits);
+}
+
+void MeshPicking3D::describeAll(std::span<const math::Vec3> shownNormals, std::vector<Mesh3D::Hit>& hits) const {
+    hits.clear();
+    for (const spatial3d::MeshBvh::Hit& hit : met) {
+        hits.push_back(describe(hit, shownNormals));
+    }
 }
 
 std::optional<spatial3d::MeshBvh::Hit> MeshPicking3D::meetBent(const math::Ray3D& ray, std::size_t triangle) const {

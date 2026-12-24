@@ -849,6 +849,16 @@ TEST_F(RenderWorld3DTest, RaycastFindsTheNearestInstanceThatItsOptionsReach) {
     const std::optional<RenderWorld3D::Hit> shadowOnly = world.raycast(ray, {.hidden = true});
     ASSERT_TRUE(shadowOnly.has_value());
     EXPECT_EQ(shadowOnly->instance, near);
+
+    // Of two instances at one place, both casts answer the one with the lower slot first.
+    const MeshInstance3D twin = world.add({.mesh = pickable, .materials = {material}, .transform = movedBy({0.0F, 0.0F, -4.0F})});
+    const std::optional<RenderWorld3D::Hit> shared = world.raycast(ray, {});
+    ASSERT_TRUE(shared.has_value());
+    EXPECT_EQ(shared->instance, far);
+    world.raycastAll(ray, hits, {});
+    ASSERT_EQ(hits.size(), 2U);
+    EXPECT_EQ(hits[0].instance, far);
+    EXPECT_EQ(hits[1].instance, twin);
 }
 
 // A ray meets the copies of a batch in the space of their instance and tells which copy it met, and an empty batch meets nothing.

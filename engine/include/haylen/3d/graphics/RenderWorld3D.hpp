@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1068,6 +1069,9 @@ class RenderWorld3D final {
     // Whether rays and frustums with the options reach the instance at a place.
     [[nodiscard]] bool isShown(std::uint32_t place) const noexcept;
     [[nodiscard]] bool isReached(std::uint32_t place, const RaycastOptions& options) const noexcept;
+
+    // The order of the hits of a ray, from its start, where hits at one distance come by the slot of their instance and by their copy.
+    [[nodiscard]] static std::tuple<float, std::uint32_t, std::uint32_t> getOrder(const Hit& hit) noexcept;
 
     // Hands the nearest hit of every instance and copy that the options reach to `visit`, which returns how far the rest of the cast reaches.
     void visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const;

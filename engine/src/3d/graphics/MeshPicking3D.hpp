@@ -69,6 +69,9 @@ class MeshPicking3D final {
     // Completes a hit of a triangle with the submesh and what the normals and the texture coordinates give at the weights of its corners.
     [[nodiscard]] Mesh3D::Hit describe(const spatial3d::MeshBvh::Hit& found, std::span<const math::Vec3> shownNormals) const;
 
+    // Fills `hits` with the hits that the last ray met, each completed.
+    void describeAll(std::span<const math::Vec3> shownNormals, std::vector<Mesh3D::Hit>& hits) const;
+
     std::vector<math::Vec3> positions;
     std::vector<math::Vec3> normals;
     std::vector<math::Vec2> uv0;

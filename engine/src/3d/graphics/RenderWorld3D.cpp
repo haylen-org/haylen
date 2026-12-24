@@ -1054,8 +1054,11 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::raycast(const math::Ray3D& ray,
     std::optional<Hit> nearest;
     // clang-format off
     visitHits(ray, options, [&nearest](const Hit& hit) {
-        nearest = hit;
-        return hit.distance;
+        if (!nearest || getOrder(hit) < getOrder(*nearest)) {
+            nearest = hit;
+        }
+
+        return nearest->distance;
     });
     // clang-format on
     return nearest;
@@ -1069,7 +1072,11 @@ void RenderWorld3D::raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits, c
         return ray.length;
     });
     // clang-format on
-    std::ranges::stable_sort(hits, {}, &Hit::distance);
+    std::ranges::sort(hits, {}, &RenderWorld3D::getOrder);
+}
+
+std::tuple<float, std::uint32_t, std::uint32_t> RenderWorld3D::getOrder(const Hit& hit) noexcept {
+    return {hit.distance, hit.instance.slot, hit.copy};
 }
 
 void RenderWorld3D::visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const {
