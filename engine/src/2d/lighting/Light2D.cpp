@@ -31,6 +31,10 @@ math::Color Light2D::illuminate(math::Color ambient, std::span<const Light2D> li
 }
 
 void Light2D::validate() const {
+    if (!position.isFinite() || !std::isfinite(rotation)) {
+        throw std::invalid_argument("A light position and rotation must be finite numbers.");
+    }
+
     if (type != Type::Directional && !(radius > 0.0F && std::isfinite(radius))) {
         throw std::invalid_argument("A light radius must be positive.");
     }
@@ -39,7 +43,7 @@ void Light2D::validate() const {
         throw std::invalid_argument("A light intensity must be zero or positive.");
     }
 
-    if (!(scale.x > 0.0F && scale.y > 0.0F)) {
+    if (!(scale.x > 0.0F && scale.y > 0.0F && scale.isFinite())) {
         throw std::invalid_argument("A light scale must be positive.");
     }
 
@@ -47,7 +51,7 @@ void Light2D::validate() const {
         throw std::invalid_argument("A spot light needs an outer angle of at most half a turn from its direction and an inner angle from 0 to the outer angle.");
     }
 
-    if (!(height >= 0.0F)) {
+    if (!(height >= 0.0F && std::isfinite(height))) {
         throw std::invalid_argument("A light height must be zero or positive.");
     }
 
@@ -55,7 +59,7 @@ void Light2D::validate() const {
         throw std::invalid_argument("A light layer range needs \"layerMin\" at most \"layerMax\".");
     }
 
-    if (!(shadowSmoothness >= 0.0F)) {
+    if (!(shadowSmoothness >= 0.0F && std::isfinite(shadowSmoothness))) {
         throw std::invalid_argument("A light shadow smoothness must be zero or positive.");
     }
 }

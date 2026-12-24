@@ -34,7 +34,7 @@ struct Occluder2D {
     // Builds one occluder per object of the named object layer of a Tiled map, or of every object layer when the name is empty, in world coordinates: closed shapes closed and polylines open. Points and text have no outline and make no occluder.
     [[nodiscard]] static std::vector<Occluder2D> fromMap(const tiled::Map2D& map, std::string_view layer = {});
 
-    // Throws `std::invalid_argument` when an open occluder has fewer than 2 points or a closed one fewer than 3.
+    // Throws `std::invalid_argument` when an open occluder has fewer than 2 points or a closed one fewer than 3, or when a point, the position, the rotation or the scale is not finite.
     void validate() const;
 
     // Returns the points in world coordinates, through the scale, the rotation and the position.

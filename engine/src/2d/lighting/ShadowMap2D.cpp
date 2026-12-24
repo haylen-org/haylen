@@ -198,8 +198,8 @@ ShadowMap2D::Axis ShadowMap2D::castParallel(const Light2D& light, std::span<cons
         const float toAlong = math::Vec2::dot(segment.to, direction);
         const float first = (std::min(fromAcross, toAcross) - axis.acrossStart) / axis.acrossSpan * texels;
         const float last = (std::max(fromAcross, toAcross) - axis.acrossStart) / axis.acrossSpan * texels;
-        const int begin = std::max(0, static_cast<int>(std::floor(first)));
-        const int end = std::min(width - 1, static_cast<int>(std::ceil(last)) - 1);
+        const int begin = static_cast<int>(std::floor(std::clamp(first, 0.0F, texels)));
+        const int end = static_cast<int>(std::ceil(std::clamp(last, 0.0F, texels))) - 1;
         for (int index = begin; index <= end; ++index) {
             const float coordinate = std::clamp(static_cast<float>(index) + 0.5F, first, last);
             const float position = axis.acrossStart + coordinate / texels * axis.acrossSpan;

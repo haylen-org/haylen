@@ -1,6 +1,7 @@
 #include "haylen/2d/lighting/Occluder2D.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include "haylen/2d/tiled/Map2D.hpp"
@@ -27,6 +28,10 @@ std::vector<Occluder2D> Occluder2D::fromMap(const tiled::Map2D& map, std::string
 void Occluder2D::validate() const {
     if (points.size() < (closed ? 3U : 2U)) {
         throw std::invalid_argument("An occluder needs at least 2 points, and 3 when it is closed.");
+    }
+
+    if (!position.isFinite() || !std::isfinite(rotation) || !scale.isFinite() || !std::ranges::all_of(points, &math::Vec2::isFinite)) {
+        throw std::invalid_argument("The points, the position, the rotation and the scale of an occluder must be finite numbers.");
     }
 }
 

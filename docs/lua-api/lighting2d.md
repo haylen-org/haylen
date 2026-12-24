@@ -172,8 +172,9 @@ print(window.type, window.texture, window.layerMin)
 
 ### Errors
 
-The function `graphics2d.drawLight` checks a light before it draws it, and so do `light:strengthAt`, `light:apply`, `light:shadowedAt` and `lighting2d.illuminate`. A value out of its range raises one of these errors:
+The function `graphics2d.drawLight` checks a light before it draws it, and so do `light:strengthAt`, `light:apply`, `light:shadowedAt` and `lighting2d.illuminate`. A value out of its range raises one of these errors, and so does a number that is not finite:
 
+- `A light position and rotation must be finite numbers.`
 - `A light radius must be positive.`
 - `A light intensity must be zero or positive.`
 - `A light scale must be positive.`
@@ -229,7 +230,7 @@ print(lamp:shadowedAt(200, 0, {wall}), lamp:shadowedAt(50, 0, {wall}))
 
 ## Occluder2D
 
-An `Occluder2D` is an outline that blocks the lights with shadows. Its points are local to its position, rotation and scale. The function [`graphics2d.drawOccluder`](graphics2d.md) draws it in a lit canvas, and also takes a table with the same keys. A body of [`haylen.physics2d`](physics2d.md) gives the occluders of its shapes with [`body:occluders()`](physics2d.md#bodyoccluders). Drawing an occluder with too few points raises `An occluder needs at least 2 points, and 3 when it is closed.`
+An `Occluder2D` is an outline that blocks the lights with shadows. Its points are local to its position, rotation and scale. The function [`graphics2d.drawOccluder`](graphics2d.md) draws it in a lit canvas, and also takes a table with the same keys. A body of [`haylen.physics2d`](physics2d.md) gives the occluders of its shapes with [`body:occluders()`](physics2d.md#bodyoccluders). Drawing an occluder with too few points raises `An occluder needs at least 2 points, and 3 when it is closed.`, and one with a number that is not finite raises `The points, the position, the rotation and the scale of an occluder must be finite numbers.`
 
 ### lighting2d.newOccluder(properties)
 
@@ -328,5 +329,6 @@ end
 | --- | --- |
 | `Unknown option "<key>".` | Raised by `lighting2d.newLight`, as its section explains. |
 | `An occluder needs at least 2 points, and 3 when it is closed.` | Raised by `light:shadowedAt`, as its section explains. |
+| `The points, the position, the rotation and the scale of an occluder must be finite numbers.` | An occluder that `graphics2d.drawOccluder`, `light:shadowedAt` or `lighting2d.illuminate` takes holds a number that is not finite. |
 | `A flat list of points needs two numbers per point.` | Raised by `lighting2d.newOccluder`, as its section explains. |
 | `The map has no object layer named "<name>".` | Raised by `lighting2d.occludersFromMap`, as its section explains. |

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -100,6 +101,13 @@ TEST(Light2DTest, RejectsValuesOutOfRange) {
     EXPECT_THROW((Light2D{.height = -1.0F}).validate(), std::invalid_argument);
     EXPECT_THROW((Light2D{.layerMin = 2, .layerMax = 1}).validate(), std::invalid_argument);
     EXPECT_THROW((Light2D{.shadowSmoothness = -1.0F}).validate(), std::invalid_argument);
+
+    constexpr float kInfinite = std::numeric_limits<float>::infinity();
+    EXPECT_THROW((Light2D{.position = {0.0F, std::numeric_limits<float>::quiet_NaN()}}).validate(), std::invalid_argument);
+    EXPECT_THROW((Light2D{.rotation = kInfinite}).validate(), std::invalid_argument);
+    EXPECT_THROW((Light2D{.scale = {1.0F, kInfinite}}).validate(), std::invalid_argument);
+    EXPECT_THROW((Light2D{.height = kInfinite}).validate(), std::invalid_argument);
+    EXPECT_THROW((Light2D{.shadowSmoothness = kInfinite}).validate(), std::invalid_argument);
 }
 
 TEST(Light2DTest, FallsOffAroundPointsInsideSpotConesAndEverywhereFromDirections) {
@@ -323,6 +331,7 @@ TEST(Occluder2DTest, PlacesPointsAndBuildsFromMaps) {
     EXPECT_NO_THROW(turned.validate());
     EXPECT_THROW((Occluder2D{.points = {{0.0F, 0.0F}, {1.0F, 0.0F}}}).validate(), std::invalid_argument);
     EXPECT_THROW((Occluder2D{.points = {{0.0F, 0.0F}}, .closed = false}).validate(), std::invalid_argument);
+    EXPECT_THROW((Occluder2D{.points = {{0.0F, 0.0F}, {std::numeric_limits<float>::infinity(), 0.0F}}, .closed = false}).validate(), std::invalid_argument);
 
     // A map gives one occluder per object with an outline, with polylines open and points left out.
     haylen::tiled::Map2D map;

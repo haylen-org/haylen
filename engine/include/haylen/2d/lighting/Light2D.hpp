@@ -86,7 +86,7 @@ struct Light2D {
     // Returns the light map value at a point of the canvas plane that the ambient color and the lights leave for draws with the light mask and the layer, in order and without normal maps or shadows, as the light pass computes it. Textured lights count with the radial falloff.
     [[nodiscard]] static math::Color illuminate(math::Color ambient, std::span<const Light2D> lights, math::Vec2 point, std::uint8_t lightMask = 1, int layer = 0) noexcept;
 
-    // Throws `std::invalid_argument` when a value is out of its range, such as a negative intensity, a spot cone whose inner angle exceeds its outer angle or a layer range that is empty.
+    // Throws `std::invalid_argument` when a value is out of its range, such as a number that is not finite, a negative intensity, a spot cone whose inner angle exceeds its outer angle or a layer range that is empty.
     void validate() const;
 
     // Returns the light map value that `illuminate` returns with the shadows of the occluders, which block the lights that cast shadows as `isShadowedAt` tells, and which leave the light of their shadow color. Throws `std::invalid_argument` when an occluder has too few points.
