@@ -51,8 +51,10 @@ class PointCloudKit3D final {
     // The places of the nodes of the data, which the clouds that show it share.
     [[nodiscard]] std::shared_ptr<PointNodes3D> getNodes(const std::shared_ptr<const PointCloudData3D>& data);
 
-    // Takes a view of a cloud in the frame, and picks the nodes of every cloud that a view saw since the last call, which each cloud asks for before it draws and only the first one waits for.
+    // Takes a view of a cloud in the frame.
     void see(std::shared_ptr<PointCloudBody3D> body, const PointPlanner3D::Sight& sight);
+
+    // Picks the nodes of every cloud that a view saw since the last call. Each cloud asks for it before it draws, and only the first call after a view has work to do.
     void update();
 
     // Tells that a cloud changed what its nodes follow besides its views, such as its data or the gap between its points.

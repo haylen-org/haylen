@@ -25,7 +25,7 @@ class PointCloudData3D final {
         std::vector<math::Vec3> normals{};
     };
 
-    // Splits the points into the octree, which takes about a second for a few million points, so a large cloud belongs on a worker, and any thread may do it. The octree puts the points in an order of its own and keeps one of those that lie closer than two millionths of the size of the cloud. Throws `std::invalid_argument` for no points or more than `kMaxPoints`, for a position that is not finite and for colors or normals of another count than the points.
+    // Splits the points into the octree, which takes about a second for a few million points, so a large cloud belongs on a worker, and any thread may do it. The octree puts the points in an order of its own and keeps one point of each cell of its finest grid, whose cells are about half a millionth of the longest side of the cloud wide. Throws `std::invalid_argument` for no points or more than `kMaxPoints`, for a position that is not finite and for colors or normals of another count than the points.
     [[nodiscard]] static std::shared_ptr<const PointCloudData3D> create(const Points& cloud);
 
     explicit PointCloudData3D(std::unique_ptr<const PointCloudSource3D> pointSource);

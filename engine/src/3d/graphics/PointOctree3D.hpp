@@ -43,7 +43,7 @@ class PointOctree3D final {
 
     PointOctree3D() = default;
 
-    // Builds the octree of a cloud on any thread. Points that share a cell of the finest grid, closer than two millionths of the size of the cloud, count as the first of them. Throws `std::invalid_argument` for no points, for more than `kMaxPoints`, for points that split into more than `kMaxNodes` nodes and for a point that is not finite.
+    // Builds the octree of a cloud on any thread. Points that share a cell of the finest grid, about half a millionth of the longest side of the cloud wide, count as the first of them. Throws `std::invalid_argument` for no points, for more than `kMaxPoints`, for points that split into more than `kMaxNodes` nodes and for a point that is not finite.
     [[nodiscard]] static Build build(std::span<const math::Vec3> points);
 
     // Reads the table of a file with the cube of its root and the count of its points, and throws `std::runtime_error` with a sentence that names the file for a table that no octree writes.

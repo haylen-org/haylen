@@ -60,7 +60,7 @@ async.spawn(function()
 end)
 ```
 
-The data never changes, and several clouds may show the same one, each at a place of its own. Points that lie closer together than two millionths of the size of the cloud become one, and the octree puts the points in an order of its own.
+The data never changes, and several clouds may show the same one, each at a place of its own. The octree puts the points in an order of its own and in a fine grid, whose cells are about half a millionth of the longest side of the cloud wide, such as half a millimeter for a scan of one kilometer. Points that share a cell become one.
 
 ## How many points draw
 
@@ -77,7 +77,7 @@ Two numbers decide it:
 }
 ```
 
-Every cloud and every view shares `maxPoints`, and the points go to where the gaps on the screen are the widest. Every cloud first draws the few thousand points of its coarsest level, the clouds that look the largest before the others, so an app whose clouds are too many for `maxPoints` shows the largest ones and leaves the others out. A cloud that casts shadows also keeps some of the points beside and behind the view, fewer the farther they lie from the camera. An app that lets the person pick the quality changes the count while it runs:
+All clouds and views share `maxPoints`, and the points go to where the gaps on the screen are the widest. Every cloud first draws the few thousand points of its coarsest level, the clouds that look the largest before the others, so an app whose clouds are too many for `maxPoints` shows the largest ones and leaves the others out. A cloud that casts shadows also keeps some of the points beside and behind the view, fewer the farther they lie from the camera. An app that lets the person pick the quality changes the count while it runs:
 
 ```lua
 graphics3d.setMaxPoints(quality == 'high' and 4000000 or 750000)
