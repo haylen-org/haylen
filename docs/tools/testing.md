@@ -1455,7 +1455,7 @@ The rules of the repository need no build either. The tests of `tools/tests/repo
 - That the [commands page](../reference/commands.md) has a section for every command of the command line that names each of its options, through `CommandDocsTest`.
 - The documentation, through `DocsTest`: every relative link reaches its page and heading, the indexes reach every page, every row of a table has as many cells as its header, and every Lua module has its reference page.
 
-Two tests of that folder need a build, so they run only with `uv run pytest -m compiler_cache`, as the `linux-tests` job does after the engine tests. The test `CompilerCacheTreesTest` checks that an object from the compiler cache still follows the headers of its own tree, and `ContractHeaderDependenciesTest` that the plugin in C of the engine tests compiles again when a header of the contract changes.
+Two tests of that folder need a build, so they run only with `uv run pytest -m compiler_cache`, as the `linux-tests` job does after the engine tests. The test `CompilerCacheTreesTest` checks that an object from the compiler cache still follows the headers of its own tree, and `ContractHeaderDependenciesTest` that the record of Ninja for the plugin in C of the engine tests names the headers of the contract, whose changes compile it again.
 
 ### The rules without a test
 
