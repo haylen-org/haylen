@@ -121,6 +121,11 @@ math::Vec3 ForceField3D::sampleFlowMap(math::Vec3 local) const {
     return {flow.x, 0.0F, flow.y};
 }
 
+math::Vec3 ForceField3D::getCurrent(math::Vec3 point) const {
+    const math::Vec3 local = options.rotation.getInverse().rotate(point - options.position);
+    return options.flow + options.rotation.rotate(sampleFlowMap(local));
+}
+
 ForceField3D::Surface ForceField3D::getSurface(math::Vec3 point) const {
     const math::Quat inverse = options.rotation.getInverse();
     const math::Vec3 local = inverse.rotate(point - options.position);

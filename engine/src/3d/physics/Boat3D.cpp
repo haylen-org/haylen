@@ -86,7 +86,7 @@ bool Boat3D::touchesWater(math::Vec3 surfaceUp) const {
 // The water takes away a share of the speed of the hull through it, more across the hull than along it, and a share of its turn.
 void Boat3D::drag(math::Vec3 forward, math::Vec3 up, float deltaSeconds) {
     Body& body = options.body;
-    const math::Vec3 flow = water.getOptions().flow;
+    const math::Vec3 flow = water.getCurrent(body.getWorldCenter());
     const math::Vec3 side = math::Vec3::cross(forward, up);
     const math::Vec3 through = body.getLinearVelocity() - flow;
     const float along = math::Vec3::dot(through, forward) * math::Math::dampFactor(options.forwardDrag, deltaSeconds);

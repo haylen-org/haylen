@@ -129,7 +129,11 @@ class ForceField3D final {
     }
 
   private:
+    friend class Boat3D;
+
     void check(const Options& value) const;
+    // The current at a point of the water, its flow with the flow map there and without the motion of its waves.
+    [[nodiscard]] math::Vec3 getCurrent(math::Vec3 point) const;
     [[nodiscard]] math::Vec3 sampleFlowMap(math::Vec3 local) const;
     [[nodiscard]] static math::Obb3D placeExclusion(const Exclusion& exclusion);
     [[nodiscard]] bool isGone(const Exclusion& exclusion) const;

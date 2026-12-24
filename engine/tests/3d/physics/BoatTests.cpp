@@ -114,6 +114,19 @@ TEST_F(PhysicsBoat3DTest, HoldsItsHullAcrossMoreThanAlongIt) {
     EXPECT_NEAR(velocity.x / -velocity.z, std::exp(-1.9F), 0.01F);
 }
 
+// The drags of the hull hold it to the water that moves under it, so a boat without thrust drifts with the current of the flow map.
+TEST_F(PhysicsBoat3DTest, DriftsWithTheCurrentOfTheFlowMap) {
+    World world({}, backend);
+    const Body hull = addHull(world);
+    ForceField3D::Options options = water();
+    options.flowMap = {{2.0F, 0.0F}};
+    options.flowMapColumns = 1;
+    ForceField3D river(world, options);
+    Boat3D boat(world, river, boatOptions(hull));
+    run(world, 600);
+    EXPECT_GT(hull.getLinearVelocity().x, 1.8F);
+}
+
 TEST_F(PhysicsBoat3DTest, SlowsDownWhenTheThrustStops) {
     World world({}, backend);
     const Body hull = addHull(world);
