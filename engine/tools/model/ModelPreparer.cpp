@@ -91,9 +91,11 @@ bool ModelPreparer::changesMeshes(const Request& request) noexcept {
 std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const gltf::Document& document, const Request& request, Result& result) {
     std::set<std::size_t> written;
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
-        // The clouds that gained an octree are prepared, and a mesh that holds something else beside them says why that stays as it is.
-        const std::ptrdiff_t clouds = std::ranges::count(result.clouds, mesh, &PointPreparer::Cloud::mesh);
-        if (clouds > 0 && static_cast<std::size_t>(clouds) == document.meshes[mesh].primitives.size()) {
+        // The clouds with an octree, those that gained one here and those that the file brings with one, are prepared, and a mesh that holds something else beside them says why that stays as it is.
+        const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes[mesh].primitives;
+        const std::ptrdiff_t split = std::ranges::count(result.clouds, mesh, &PointPreparer::Cloud::mesh);
+        const std::ptrdiff_t brought = std::ranges::count_if(primitives, [](const gltf::Mesh::Primitive& primitive) { return primitive.octree.has_value(); });
+        if (!primitives.empty() && static_cast<std::size_t>(split + brought) == primitives.size()) {
             continue;
         }
 

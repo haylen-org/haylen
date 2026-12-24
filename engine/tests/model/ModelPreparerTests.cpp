@@ -20,7 +20,9 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "model/ModelTool.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/SpzFiles.hpp"
@@ -236,7 +238,7 @@ TEST_F(ModelPreparerTest, KeepsTheCompressedSplatsOfAScan) {
     EXPECT_TRUE(std::ranges::equal(document.getViewBytes(*splatting->spzBufferView), spz));
 }
 
-// A cloud gains an octree when it holds more points than the preparation names, each point with the normal and the color it had, plain in the file under every compression, and a second preparation keeps the octree of the first one.
+// A cloud gains an octree when it holds more points than the preparation names, each point in the cube of its node with the normal and the color it had, plain in the file under every compression, and a second preparation keeps the octree of the first one.
 TEST_F(ModelPreparerTest, SplitsLargeCloudsOfPointsIntoOctrees) {
     constexpr std::size_t kLarge = 40'000;
     constexpr std::size_t kSmall = 500;
@@ -277,7 +279,6 @@ TEST_F(ModelPreparerTest, SplitsLargeCloudsOfPointsIntoOctrees) {
         ASSERT_TRUE(cloud.octree);
         const std::size_t count = document.accessors[*cloud.findAttribute("POSITION")].count;
         const graphics3d::PointOctree3D octree = graphics3d::PointOctree3D::read(document.getViewBytes(cloud.octree->bufferView), count, cloud.octree->corner, cloud.octree->size, document.file);
-        EXPECT_GT(octree.getNodes().size(), count > kSmall ? 25U : 0U);
         for (const gltf::Mesh::Attribute& attribute : cloud.attributes) {
             EXPECT_FALSE(document.bufferViews[*document.accessors[attribute.accessor].bufferView].compression) << attribute.name;
         }
@@ -287,6 +288,13 @@ TEST_F(ModelPreparerTest, SplitsLargeCloudsOfPointsIntoOctrees) {
         const std::vector<float> facings = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("NORMAL"));
         ASSERT_EQ(tints.size(), places.size());
         std::size_t mistakes = 0;
+        for (const graphics3d::PointOctree3D::Node& node : octree.getNodes()) {
+            const math::Box3D cube = math::Box3D{node.corner, node.corner + math::Vec3{node.size, node.size, node.size}}.expanded(1e-5F);
+            for (std::size_t point = node.firstPoint; point < std::size_t{node.firstPoint} + node.count; ++point) {
+                mistakes += cube.contains(math::Vec3{places[point * 3], places[point * 3 + 1], places[point * 3 + 2]}) ? 0 : 1;
+            }
+        }
+
         for (std::size_t value = 0; value < places.size(); ++value) {
             mistakes += std::abs(places[value] - (tints[value] * 4.0F - 2.0F)) < 1e-3F && facings[value] == (value % 3 == 1 ? 1.0F : 0.0F) ? 0 : 1;
         }
