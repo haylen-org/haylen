@@ -129,7 +129,6 @@ TEST_F(TraceRecorderTest, WritesASpanThatStillRunsAsBegun) {
     TraceRecorder trace;
     TraceRecorder::setThreadRecorder(&trace);
     std::optional<TraceSpan> decode(std::in_place, "decode", "images/hero.png");
-    TraceRecorder::setThreadRecorder(nullptr);
 
     const haylen::core::Json running = haylen::core::Json::parse(trace.toJson());
     EXPECT_TRUE(spansOf(running).empty());
@@ -140,6 +139,7 @@ TEST_F(TraceRecorderTest, WritesASpanThatStillRunsAsBegun) {
     EXPECT_FALSE(begun.contains("dur"));
 
     decode.reset();
+    TraceRecorder::setThreadRecorder(nullptr);
     const std::vector<haylen::core::Json> spans = spansOf(haylen::core::Json::parse(trace.toJson()));
     ASSERT_EQ(spans.size(), 1U);
     EXPECT_EQ(spans.front().at("name"), "decode images/hero.png");
