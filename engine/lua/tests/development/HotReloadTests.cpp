@@ -178,6 +178,7 @@ TEST_F(HotReloadPluginTest, AHandlerOfAScriptDecidesHowTheFilesOfItsRuleReload) 
     EXPECT_EQ(fixture.lua("local ok, message = pcall(require('haylen.hotReload').addHandler, {folder = 'native/web'}, function() end) return not ok and message:find('is not part of the package', 1, true) ~= nil"), "true");
 }
 
+// The Lua application names the files of its language, so a saved script restarts the app, while assets reload in place.
 TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     const test::TemporaryDirectory directory;
     directory.write("hot/haylen.json", R"({"name": "Hot"})");
@@ -197,7 +198,7 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     };
     // clang-format on
 
-    WatchedEngine watched(directory.getPath() / "hot");
+    WatchedEngine watched(directory.getPath() / "hot", std::make_unique<lua::Application>());
     haylen::core::Engine& engine = watched.get();
     EXPECT_TRUE(engine.getService<haylen::platform::HotReloadPlugin>().isActive());
     const haylen::graphics::Texture tile = engine.getAssets().load<haylen::graphics::Texture>("texture", "tile.png");
