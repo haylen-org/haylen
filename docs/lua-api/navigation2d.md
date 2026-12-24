@@ -1237,7 +1237,7 @@ Adds an agent and returns its id. The agent starts at the point of the mesh clos
 | `avoidance` | `'high'` | How many of its closest neighbors it avoids: `'none'` walks straight at them, and `'low'`, `'medium'` and `'high'` avoid more of the closest ones. |
 | `anticipateTurns` | `true` | Whether it rounds the next corner instead of walking to it. |
 | `optimizeVisibility` | `true` | Whether it skips the corners that it can leave out with room for its radius. |
-| `optimizeTopology` | `true` | Whether it looks for a shorter corridor now and then. |
+| `optimizeTopology` | `true` | Whether it looks for a shorter corridor now and then. An agent without it plans its path again only after the mesh changed. |
 | `filter` | every area at cost 1 | A [`NavQueryFilter2D`](#navqueryfilter2d) of the mesh. |
 | `linkTraversal` | `'automatic'` | How it crosses a link: `'automatic'` by the kind of the link, a teleport at once, a jump at the speed of the agent and a ladder at `climbSpeed`, or `'manual'`, which waits at the start of the link until [`crowd:completeLink`](#crowdcompletelinkid). |
 | `climbSpeed` | `60` | The speed on a ladder. |
@@ -1292,7 +1292,7 @@ Lets an agent that waits at the start of a link with `'manual'` traversal go on 
 
 ### crowd:step(dt)
 
-Moves every agent by `dt` seconds over the job system of the engine. Call it once a frame, in the update of the scene.
+Moves every agent by `dt` seconds over the job system of the engine. Call it once a frame, in the update of the scene. A `dt` of 0, such as in a paused game, leaves every agent where it is.
 
 ```lua
 local assets = require('haylen.assets')

@@ -146,6 +146,10 @@ bool CrowdBackend2D::completeLink(Crowd2D::AgentId id) {
 
 void CrowdBackend2D::step(float deltaSeconds, core::JobSystem* jobs) {
     state->linkEntries.clear();
+    if (deltaSeconds <= 0.0F) {
+        return;
+    }
+
     state->active.clear();
     for (std::size_t slot = 0; slot < state->options.maxAgents; ++slot) {
         if (state->agents[slot].active) {

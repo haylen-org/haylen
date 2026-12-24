@@ -219,6 +219,52 @@ TEST_F(Crowd2DTest, CrossesLinksByTheirKindAndReportsEachEntry) {
     EXPECT_GT(crowd.getPosition(waiting).x, 50.0F);
 }
 
+// The middle of a wide gap lies off the mesh, so an agent that gets a new target there plans its path from the end of its link.
+TEST_F(Crowd2DTest, TakesATargetWhileItCrossesALink) {
+    SourceGeometry2D source;
+    source.addBox({-200.0F, 0.0F}, {100.0F, 100.0F});
+    source.addBox({200.0F, 0.0F}, {100.0F, 100.0F});
+    source.addLink({.start = {-105.0F, 0.0F}, .end = {105.0F, 0.0F}, .kind = NavLink2D::Kind::Jump});
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, NavMeshSettings2D{});
+    Crowd2D crowd(mesh, {.maxAgentRadius = 4.0F});
+    const Crowd2D::AgentId id = crowd.addAgent({.position = {-120.0F, 0.0F}, .radius = 4.0F});
+    ASSERT_TRUE(crowd.setTarget(id, {150.0F, 0.0F}));
+    for (int step = 0; step < 100 && std::fabs(crowd.getPosition(id).x) > 50.0F; ++step) {
+        crowd.step(kStep);
+    }
+    ASSERT_EQ(crowd.getState(id), Crowd2D::AgentState::OnLink);
+
+    // A step of a paused game moves nothing.
+    const math::Vec2 paused = crowd.getPosition(id);
+    crowd.step(0.0F);
+    EXPECT_EQ(crowd.getPosition(id), paused);
+
+    ASSERT_TRUE(crowd.setTarget(id, {250.0F, 60.0F}));
+    for (int step = 0; step < 100; ++step) {
+        crowd.step(kStep);
+    }
+    EXPECT_LT(math::Vec2::distance(crowd.getPosition(id), {250.0F, 60.0F}), 5.0F);
+}
+
+// An agent that never looks for a shorter way still walks around what closed the way it planned.
+TEST_F(Crowd2DTest, PlansAroundAnObstacleThatClosesItsWay) {
+    SourceGeometry2D source;
+    source.addBox({0.0F, 0.0F}, {300.0F, 200.0F});
+    NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, NavMeshSettings2D{});
+    Crowd2D crowd(mesh);
+    const Crowd2D::AgentId id = crowd.addAgent({.position = {-250.0F, 0.0F}, .radius = 4.0F, .optimizeTopology = false});
+    ASSERT_TRUE(crowd.setTarget(id, {250.0F, 0.0F}));
+    crowd.step(kStep);
+
+    static_cast<void>(mesh.addObstacle({.shape = NavObstacle2D::Shape::Box, .position = {0.0F, 0.0F}, .halfExtents = {20.0F, 100.0F}}));
+    mesh.update(nullptr);
+    ASSERT_TRUE(mesh.isUpToDate());
+    for (int step = 0; step < 200; ++step) {
+        crowd.step(kStep);
+    }
+    EXPECT_LT(math::Vec2::distance(crowd.getPosition(id), {250.0F, 0.0F}), 5.0F);
+}
+
 TEST_F(Crowd2DTest, KeepsIdsOfRemovedAgentsFromNamingNewOnes) {
     const NavMesh2D mesh = plaza();
     Crowd2D crowd(mesh, {.maxAgents = 2});

@@ -76,6 +76,9 @@ struct NavMeshState2D {
     std::vector<std::function<void(std::string)>> waiters;
     std::vector<std::size_t> dirtyTiles;
     NavGraph2D graph;
+
+    // Grows each time the graph is made again.
+    std::uint64_t graphVersion = 0;
     NavMeshQuery2D query;
 
     [[nodiscard]] static std::unique_ptr<NavMeshState2D> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings);

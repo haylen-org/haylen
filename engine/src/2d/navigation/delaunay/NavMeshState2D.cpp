@@ -215,6 +215,7 @@ const NavGraph2D& NavMeshState2D::getGraph() {
         }
         graph.build(meshes, joined, grid.bounds);
         stale = false;
+        ++graphVersion;
     }
 
     return graph;

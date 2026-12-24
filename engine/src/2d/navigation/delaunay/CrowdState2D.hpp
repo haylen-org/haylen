@@ -17,7 +17,7 @@ namespace haylen::navigation2d::delaunay {
 
 // What a crowd owns: its agents in fixed slots with their paths and neighbors, the filters they name, the queue of their path requests, the grid that finds the neighbors, the avoidance that keeps them apart and the buffers of its queries of the mesh.
 struct CrowdState2D {
-    // How long an agent follows its path before it plans it again, so it takes a shorter way that opened.
+    // How long an agent follows its path before it plans it again, so it takes a shorter way that opened, or a way around what closed.
     static constexpr float kTopologyInterval = 1.0F;
 
     // An agent reaches a corner of its path within this share of its radius.
@@ -81,6 +81,9 @@ struct CrowdState2D {
         NavMesh2D::Path path;
         std::size_t corner = 0;
         float topologyTime = 0.0F;
+
+        // The version of the graph that the path was planned on.
+        std::uint64_t graphVersion = 0;
         Avoidance2D::AgentId avoidanceId = 0;
         Crossing crossing;
     };

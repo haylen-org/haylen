@@ -96,7 +96,10 @@ void CrowdState2D::planPaths() {
             continue;
         }
 
-        spent += query.findPath(graph, agent.position, agent.targetPoint, getQuery(agent), agent.path);
+        // An agent on a link walks on from the end of the link.
+        const math::Vec2 from = agent.crossing.active ? agent.crossing.end : agent.position;
+        spent += query.findPath(graph, from, agent.targetPoint, getQuery(agent), agent.path);
+        agent.graphVersion = mesh->graphVersion;
         if (agent.path.status == NavMesh2D::Path::Status::Outside) {
             agent.target = Target::Failed;
             continue;
@@ -126,7 +129,7 @@ void CrowdState2D::followPath(std::size_t slot, float deltaSeconds) {
         return;
     }
 
-    if (agent.options.optimizeTopology) {
+    if (agent.options.optimizeTopology || agent.graphVersion != mesh->graphVersion) {
         agent.topologyTime += deltaSeconds;
         if (agent.topologyTime >= kTopologyInterval) {
             requestPath(slot);
