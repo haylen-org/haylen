@@ -8323,6 +8323,34 @@ TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollo
     EXPECT_GT(countChangedPixels(readScene(), flat), kSize * kSize / 4);
 }
 
+// White water under a white sky over a black ground sends the same light back from every pixel, whatever its ripples and waves, so water that leans away from a low eye neither turns gray nor shows the ground of the sky.
+TEST_P(GpuRenderer3DTest, ShowsNoDarkPatchesOnTheWaterThatLeansAwayFromTheEye) {
+    const lighting3d::Environment3D::Gradient sky{.zenithColor = math::Color::white(), .horizonColor = math::Color::white(), .groundColor = math::Color::black()};
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Gradient, .gradient = sky, .ambient = lighting3d::Environment3D::Ambient::Color, .resolution = 128}));
+
+    graphics3d::Material3D sea = addSea(80, 40.0F);
+    const std::array color{1.0F, 1.0F, 1.0F, 1.0F};
+    const std::array foam{1.0F, 1.0F, 1.0F, 10.0F};
+    const std::array ripples{0.04F, 0.16F, 2.4F, 0.0F};
+    sea.set("water_color", color);
+    sea.set("water_foam", foam);
+    sea.set("water_surface", ripples);
+    static_cast<void>(addWater(sea, math::GerstnerWaves3D({{.direction = {0.0F, 1.0F}, .wavelength = 6.0F, .amplitude = 0.1F, .steepness = 0.0F}})));
+    camera.position = {0.0F, 1.5F, 15.0F};
+    camera.lookAt({0.0F, 0.0F, 7.0F});
+    camera.fieldOfView = 0.2F;
+
+    const graphics::Image image = readScene();
+    float darkest = 1.0F;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            darkest = std::min(darkest, readLight(image, x, y));
+        }
+    }
+
+    EXPECT_GT(darkest, 0.95F);
+}
+
 // The short waves of a wind that the GPU sums stand as high as the spectrum says, move with the time and come back as they were with it, and the water without them keeps its long waves, so a wrong sum or a lost band shows at once.
 TEST_P(GpuRenderer3DTest, RaisesTheShortWavesOfAWindAsHighAsItsSpectrumSays) {
     const graphics3d::Material3D sea = addSea(8, 40.0F);

@@ -183,6 +183,24 @@ float water3d_noise(vec2 at, vec4 moved) {
     return mix(0.5, mix(bottom, top, blend.y), shown);
 }
 
+// Bends a mirrored ray that rises less over a horizon than the ray of still water does, so it flattens toward that horizon and never dips under it.
+vec3 water3d_over_horizon(vec3 mirrored, vec3 up, float still) {
+    float rise = dot(mirrored, up);
+    if (rise >= still) {
+        return mirrored;
+    }
+    return normalize(mirrored + up * (still * exp(rise / still - 1.0) - rise));
+}
+
+// The normal that the eye sees at a pixel whose ripples tilt the surface of the mesh. The eye sees no ripple that leans away from it, since the ones before it hide it, and a ray that runs down from a wave meets other water that mirrors the sky. So the mirrored ray stays over the horizon of the mesh, under which the water would turn gray, and over the level of the water, under which it would show the ground of the sky. Still water and the ripples that lean toward the eye keep their normal.
+vec3 water3d_facing(vec3 normal, vec3 mesh_normal, vec3 toward) {
+    // At the edge of a crest, the normal of the mesh turns until the eye sees it.
+    vec3 up = normalize(mesh_normal + toward * max(0.001 - dot(toward, mesh_normal), 0.0));
+    vec3 mirrored = water3d_over_horizon(reflect(-toward, normal), up, dot(toward, up));
+    mirrored = water3d_over_horizon(mirrored, vec3(0.0, 1.0, 0.0), max(toward.y, 0.001));
+    return normalize(toward + mirrored);
+}
+
 // The water inside an exclusion is cut away in every pass, so a dry hold shows its floor through the waves around it.
 float haylen_coverage(HaylenFragment f) {
     int exclusions = clamp(int(water_exclusion_count.x + 0.5), 0, 8);
@@ -277,6 +295,9 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec2 ripple = pattern.xy * water_surface.y * (1.0 - water_detail.x);
     vec2 slope = waves.xy + wake.xy;
     s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y) - side * vec3(slope.x, 0.0, slope.y));
+    if (side > 0.0) {
+        s.normal = water3d_facing(s.normal, f.face_normal, f.view_direction);
+    }
     s.base_color = mix(water_color.rgb, water_foam.rgb, foam);
     s.alpha = mix(water_color.a, 1.0, foam);
     s.roughness = mix(roughness, 0.8, foam);
