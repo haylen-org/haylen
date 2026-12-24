@@ -1248,6 +1248,7 @@ TEST_F(NavigationTest, ReportsMistakesFromLua) {
     EXPECT_NE(getFixture().lua("ui.present({build = function() end}, {detents = {0 / 0}})").find("The height of a detent must be finite and positive."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.present({build = function() end}, {style = 'drawer', width = math.huge})").find("The widths and heights of a presentation must be finite and positive."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.present({build = function() end}, {maxHeight = 0 / 0})").find("The widths and heights of a presentation must be finite and positive."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.presentAlert{actions = {{id = 'keep'}}}").find("The action \"keep\" of an alert needs a text."), std::string::npos);
     EXPECT_TRUE(getNavigation().getPresentations().empty());
 }
 

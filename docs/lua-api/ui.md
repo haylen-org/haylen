@@ -5556,7 +5556,7 @@ Presents an alert or an action sheet that the engine builds and returns its [`Pr
 
 The role of an action is `'default'`, `'cancel'` or `'destructive'`. The cancel action leads, so it sits at the start of a row of answers and under the other actions of an action sheet. The person also chooses it by dismissing the alert with Escape, the system back or a tap outside an action sheet, and an alert without a cancel action stays until one of its actions closes it. A destructive action shows in the danger color, and the last default action of an alert is the preferred one, in the primary color, with the focus. An alert without a default action gives the focus to its cancel action, never to a destructive one.
 
-A missing list raises `An alert lists its actions in "actions", each a table with an "id", a "text" and a "role".`, an action that is not a table raises `The item <n> of "actions" of "<function>" is invalid: table expected, got <type>.`, an `anchor` that is not a table raises `The option "anchor" of "<function>" is invalid: table expected, got <type>.`, an empty list raises `An alert needs at least one action.`, a missing id raises `Every action of an alert needs an id.`, a repeated id raises `The alert uses the action id "<id>" more than once.` and a second cancel action raises `An alert has one cancel action at most.`.
+A missing list raises `An alert lists its actions in "actions", each a table with an "id", a "text" and a "role".`, an action that is not a table raises `The item <n> of "actions" of "<function>" is invalid: table expected, got <type>.`, an `anchor` that is not a table raises `The option "anchor" of "<function>" is invalid: table expected, got <type>.`, an empty list raises `An alert needs at least one action.`, a missing id raises `Every action of an alert needs an id.`, a missing text raises `The action "<id>" of an alert needs a text.`, a repeated id raises `The alert uses the action id "<id>" more than once.` and a second cancel action raises `An alert has one cancel action at most.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -7561,6 +7561,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The option "anchor" of "<function>" is invalid: table expected, got <type>.` | Raised by `ui.presentAlert`, as its section explains. |
 | `An alert needs at least one action.` | Raised by `ui.presentAlert`, as its section explains. |
 | `Every action of an alert needs an id.` | Raised by `ui.presentAlert`, as its section explains. |
+| `The action "<id>" of an alert needs a text.` | Raised by `ui.presentAlert`, as its section explains. |
 | `The alert uses the action id "<id>" more than once.` | Raised by `ui.presentAlert`, as its section explains. |
 | `An alert has one cancel action at most.` | Raised by `ui.presentAlert`, as its section explains. |
 | `A message needs a "title" or a "text".` | Raised by `ui.showMessage`, as its section explains. |

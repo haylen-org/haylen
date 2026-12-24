@@ -25,6 +25,10 @@ AlertScreen::AlertScreen(Ui& plugin, Navigation::Alert shown) : ui(plugin), aler
             throw std::invalid_argument("Every action of an alert needs an id.");
         }
 
+        if (action.text.is_null() || action.text == "") {
+            throw std::invalid_argument("The action \"" + action.id + "\" of an alert needs a text.");
+        }
+
         if (!ids.insert(action.id).second) {
             throw std::invalid_argument("The alert uses the action id \"" + action.id + "\" more than once.");
         }
