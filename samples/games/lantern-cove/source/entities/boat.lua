@@ -5,6 +5,7 @@ local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
 local Barrel = require('entities.barrel')
+local Shape = require('world.shape')
 local config = require('config')
 local sound = require('systems.sound')
 
@@ -21,6 +22,11 @@ Boat.parts = {
 
 -- The room between the sides, which the sea never fills.
 Boat.hold = {position = {0, 0.2, 0}, size = {1.24, 0.7, 3}}
+
+-- The ends of the hull, the depth of water that they need under them and how hard the shallows push the boat back for each meter that is missing, for each kilogram of it.
+Boat.ends = {bow = m.vec3(0, 0, -1.7), stern = m.vec3(0, 0, 1.7)}
+Boat.draft = 0.7
+Boat.shoal = 22
 
 Boat.bench = m.vec3(0, 0.24, 1.22)
 Boat.lantern = m.vec3(0, 1.06, -1.95)
@@ -77,9 +83,25 @@ function Boat:step(ridden)
         local inward = m.vec3(position.x, 0, position.z):normalized() * -1
         self.body:applyForce(inward * (self.body.mass * math.min(far, 6)))
     end
+    self:keepAfloat()
     if not ridden then
         local velocity = self.body.linearVelocity
         self.body:applyForce(m.vec3(velocity.x, 0, velocity.z) * -self.body.mass)
+    end
+end
+
+-- Stops the engine from driving an end of the hull into shallow water and pushes the boat back from there, so it never runs aground.
+function Boat:keepAfloat()
+    local place, rotation = self.body.position, self.body.rotation
+    for name, offset in pairs(Boat.ends) do
+        local tip = place + rotation:rotate(offset)
+        local missing = self.cove.island:heightAt(tip.x, tip.z) + Boat.draft
+        if missing > 0 then
+            local island = config.islands[Shape.nearestIsland(tip.x, tip.z)]
+            local outward = m.vec3(place.x - island.x, 0, place.z - island.z):normalized()
+            self.body:applyForce(outward * (self.body.mass * math.min(missing * Boat.shoal, 9)))
+            self.engine.forward = name == 'bow' and math.min(self.engine.forward, 0) or name == 'stern' and math.max(self.engine.forward, 0) or self.engine.forward
+        end
     end
 end
 
