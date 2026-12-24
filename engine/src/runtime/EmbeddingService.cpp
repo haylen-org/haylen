@@ -10,6 +10,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 
 namespace haylen::platform {
@@ -48,19 +49,19 @@ void EmbeddingService::start() {
 }
 
 void EmbeddingService::frame(double seconds) noexcept {
-    Player::frame(seconds);
+    BoundaryGuard::run(__func__, [seconds] { Player::frame(seconds); });
 }
 
 void EmbeddingService::suspend() noexcept {
-    Player::setPaused(true);
+    BoundaryGuard::run(__func__, [] { Player::setPaused(true); });
 }
 
 void EmbeddingService::resume() noexcept {
-    Player::setPaused(false);
+    BoundaryGuard::run(__func__, [] { Player::setPaused(false); });
 }
 
 void EmbeddingService::destroy() noexcept {
-    Player::cleanup();
+    BoundaryGuard::run(__func__, [] { Player::cleanup(); });
 }
 
 void EmbeddingService::shutdown() noexcept {
