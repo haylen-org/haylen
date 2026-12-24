@@ -32,17 +32,11 @@ void Vehicles3DService::collect(const World& world, std::vector<Vehicle>& vehicl
 }
 
 Vehicles3DClient::WheeledOptions Vehicles3DService::getDefaultWheeledOptions() noexcept {
-    WheeledVehicle3D::Options defaults;
-    defaults.wheels.emplace_back();
-    defaults.differentials.emplace_back();
-    defaults.antiRollBars.emplace_back();
-    return ContractTypes3D::toShapeless(defaults, wheeledLists);
+    return ContractTypes3D::toShapeless(wheeledDefaults, wheeledLists);
 }
 
 Vehicles3DClient::TrackedOptions Vehicles3DService::getDefaultTrackedOptions() noexcept {
-    TrackedVehicle3D::Options defaults;
-    defaults.wheels.emplace_back();
-    return ContractTypes3D::toShapeless(defaults, trackedLists);
+    return ContractTypes3D::toShapeless(trackedDefaults, trackedLists);
 }
 
 HaylenHandle Vehicles3DService::addWheeled(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::WheeledOptions& options) {

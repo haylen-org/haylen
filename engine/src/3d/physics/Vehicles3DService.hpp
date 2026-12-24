@@ -5,7 +5,9 @@
 
 #include "3d/physics/ContractTypes3D.hpp"
 #include "3d/physics/ServiceTypes3D.hpp"
+#include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicles3DClient.hpp"
+#include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "physics/VehiclesService.hpp"
@@ -50,7 +52,9 @@ class Vehicles3DService final : public physics::VehiclesService<ServiceTypes3D> 
     Physics3DPlugin& plugin;
     Shapes3DService& shapes;
 
-    // The lists of the default options, which a caller reads until the next call.
+    // The default options and the lists that cross with them, which a caller reads after the call, such as the ratios of the gears.
+    WheeledVehicle3D::Options wheeledDefaults{.wheels = {WheeledVehicle3D::Wheel{}}, .differentials = {WheeledVehicle3D::Differential{}}, .antiRollBars = {WheeledVehicle3D::AntiRollBar{}}};
+    TrackedVehicle3D::Options trackedDefaults{.wheels = {TrackedVehicle3D::Wheel{}}};
     ContractTypes3D::WheeledLists wheeledLists;
     ContractTypes3D::TrackedLists trackedLists;
 };
