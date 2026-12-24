@@ -138,45 +138,124 @@ float fog_share(vec4 direction) {
     return record > 0 ? floor(haylen_light(record, 0).w / 512.0) / 256.0 : 1.0;
 }
 
-// The light of a light with a position that reaches a point in the air, as it would light a surface that faces it, and the direction toward it. The light grows no brighter than at half the size of the cell, so a cell that holds the light itself never outshines the ones around it by the place of its sample.
-vec3 fog_light_near(int index, vec4 direction, vec3 p, float width, float least, out vec3 l) {
+// How the light of a light with a position fades to 0 at its range, besides the square of its distance.
+float fog_window(float distance, float range) {
+    float ratio = distance / range;
+    float window = clamp(1.0 - ratio * ratio * ratio * ratio, 0.0, 1.0);
+    return window * window;
+}
+
+// The share of the light of a point or spot light that its shadows let through to a point in the air, by the strength of its shadows.
+vec3 fog_near_shadow(int index, vec4 direction, vec3 p, vec3 l, float distance) {
+#ifdef HAYLEN_SHADOWS
+    int shadow = int(haylen_light_extra(index).z + 0.5) - 1;
+    if (shadow >= 0) {
+        shadow += haylen_light_type(direction) == 1 ? haylen_shadow_face(l) : 0;
+        return mix(vec3(1.0), fog_shadow(shadow, p, l, distance), haylen_light_color(index).a);
+    }
+#endif
+    return vec3(1.0);
+}
+
+// The light of a light with a position and without a cone that a point in the air scatters toward the eye, as it would light a surface that faces it. The light grows no brighter than at half the size of the cell, so a cell that holds the light itself never outshines the ones around it by the place of its sample.
+vec3 fog_light_near(int index, vec4 direction, vec3 p, vec3 ray, float width, float least, float anisotropy) {
     vec4 place = haylen_light_position(index);
     vec3 to_light = place.xyz - p;
     float distance = length(to_light);
-    l = to_light / max(distance, 0.0001);
+    vec3 l = to_light / max(distance, 0.0001);
     vec4 extra = haylen_light_extra(index);
-    vec4 color = haylen_light_color(index);
+    vec3 color = haylen_light_color(index).rgb * haylen_media_phase(dot(ray, l), anisotropy);
     int type = haylen_light_type(direction);
     float held = max(distance, least);
 
     // The luminance of a rectangle or disk light reaches the point over the solid angle of its area, which shines from its lit side alone.
     if (type >= 5) {
         float area = 4.0 * length(extra.xyz) * extra.w * (type == 6 ? 0.785398163 : 1.0);
-        float ratio = distance / place.w;
-        float window = clamp(1.0 - ratio * ratio * ratio * ratio, 0.0, 1.0);
-        return color.rgb * (min(area * max(dot(-l, direction.xyz), 0.0) / (held * held), 6.28318531) * window * window);
+        return color * (min(area * max(dot(-l, direction.xyz), 0.0) / (held * held), 6.28318531) * fog_window(distance, place.w));
     }
 
     float fade = distance < place.w ? haylen_fade_with_distance(held, place.w) : 0.0;
-    if (type == 2) {
-        float along = clamp((dot(-l, direction.xyz) - extra.x) * extra.y, 0.0, 1.0);
-        fade *= along * along;
-    } else if (extra.x > 0.5) {
+    if (extra.x > 0.5) {
         fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, direction.xyz, extra.y);
     }
     if (fade <= 0.0) {
         return vec3(0.0);
     }
+    return color * fade * fog_cookie(direction, p, width) * fog_near_shadow(index, direction, p, l, distance);
+}
 
-    vec3 light = color.rgb * fade * fog_cookie(direction, p, width);
-#ifdef HAYLEN_SHADOWS
-    int shadow = int(extra.z + 0.5) - 1;
-    if (shadow >= 0) {
-        shadow += type == 1 ? haylen_shadow_face(to_light) : 0;
-        light *= mix(vec3(1.0), fog_shadow(shadow, p, l, distance), color.a);
+// The meters where a ray enters and leaves a cone, by the ray from the point of the cone, the direction of the cone and the cosine of its angle. A ray that misses the cone leaves it before it enters.
+vec2 fog_cone_span(vec3 from, vec3 ray, vec3 axis, float cosine) {
+    float climb = dot(ray, axis);
+    float height = dot(from, axis);
+    float square = cosine * cosine;
+    float a = climb * climb - square;
+    float b = climb * height - square * dot(ray, from);
+    float c = height * height - square * dot(from, from);
+    a = abs(a) < 1e-6 ? -1e-6 : a;
+    float inside = b * b - a * c;
+    float sum = -(b + (b < 0.0 ? -1.0 : 1.0) * sqrt(max(inside, 0.0)));
+    vec2 roots = vec2(sum / a, abs(sum) > 1e-12 ? c / sum : 0.0);
+    roots = vec2(min(roots.x, roots.y), max(roots.x, roots.y));
+
+    // A ray closer to the direction of the cone than its angle stays inside from its last crossing on, or up to its first one when it runs back toward the light, and any other one is inside between the two, in the cone or in its image behind the light.
+    if (a > 0.0) {
+        return climb > 0.0 ? vec2(roots.y, 1e9) : vec2(-1e9, roots.x);
     }
-#endif
-    return light;
+    return inside > 0.0 && height + climb * 0.5 * (roots.x + roots.y) > 0.0 ? roots : vec2(1.0, -1.0);
+}
+
+// The points of the part of a ray inside the cone of a spot light that take its light.
+const int kFogConePoints = 3;
+
+// How far the edge of a cone fades on each side, in widths of a cell, so the blend between the cells shows none of them.
+const float kFogConeEdge = 1.5;
+
+// The mean light of a spot light that the part of a ray across a cell scatters toward the eye. A cell lies next to others as wide as itself, and near its light a cone is narrower than that, so a point alone would find the whole cell in the cone or outside it. The points lie in the part of the ray inside the cone, which counts by its share of the cell, and the cone widens by the fade of its edge on every side and spreads the same light over it, so the light of a cone changes evenly from cell to cell and keeps its sum however few of them hold it.
+vec3 fog_light_cone(int index, vec4 direction, vec3 origin, vec3 ray, vec2 cell, float width, float anisotropy) {
+    vec4 place = haylen_light_position(index);
+    vec4 extra = haylen_light_extra(index);
+    float outer = extra.x;
+    float inner = min(outer + 1.0 / extra.y, 1.0);
+    float fade = kFogConeEdge * width;
+
+    // Every point as near to the cone as the fade lies in the same cone moved back along its direction.
+    float back = 2.0 * fade / sqrt(max(1.0 - outer * outer, 1e-6));
+    vec3 from = origin - place.xyz;
+    vec2 span = fog_cone_span(from + direction.xyz * back, ray, direction.xyz, outer);
+    span = vec2(max(span.x, cell.x), min(span.y, cell.y));
+    if (span.x >= span.y) {
+        return vec3(0.0);
+    }
+
+    vec3 light = vec3(0.0);
+    for (int point = 0; point < kFogConePoints; ++point) {
+        vec3 away = from + ray * mix(span.x, span.y, (float(point) + 0.5 + fog_shift.z) / float(kFogConePoints));
+        float distance = length(away);
+        float along = dot(away, direction.xyz);
+
+        // The squares of the distances over the sphere around the light from the direction of the cone to the point and to the angles of the cone, which follow the cosines of the angles, so the light of the cone is a function of them.
+        float sphere = 2.0 * distance * distance;
+        float reach = sqrt(sphere * (1.0 - outer)) + fade;
+        float core = max(sqrt(sphere * (1.0 - inner)) - fade, 0.0);
+        float edge = max(reach * reach - core * core, 1e-12);
+        float share = clamp((reach * reach - (sphere - 2.0 * distance * along)) / edge, 0.0, 1.0);
+        float starts = smoothstep(-fade, fade, along);
+        float shown = share * share * starts * fog_window(distance, place.w);
+        if (shown <= 0.0) {
+            continue;
+        }
+
+        // The sum of the light over a sphere is a third of the outer square and two thirds of the inner one, which the wider cone keeps, and it stays bounded at the light itself.
+        float spread = 2.0 * (3.0 - outer - 2.0 * inner) / max(reach * reach + 2.0 * core * core, 1e-12);
+
+        // The points beside and behind the light take the direction, the shadows and the picture of the cone in front of it.
+        vec3 ahead = away + direction.xyz * (sqrt(along * along + fade * fade) - along);
+        vec3 l = -normalize(ahead);
+        vec3 lit = place.xyz + away + direction.xyz * max(0.01 - along, 0.0);
+        light += (shown * spread * haylen_media_phase(dot(ray, l), anisotropy)) * fog_cookie(direction, lit, width) * fog_near_shadow(index, direction, lit, l, distance);
+    }
+    return haylen_light_color(index).rgb * light * ((span.y - span.x) / (float(kFogConePoints) * (cell.y - cell.x)));
 }
 
 // The cluster of the lights that holds a point, less than 0 for none.
@@ -195,8 +274,8 @@ vec3 fog_around(int cluster, vec3 p, vec3 ray) {
     return around * left + probes * 0.318309886;
 }
 
-// The light that the lights of the view scatter toward the eye at a point of a ray in a cluster, for a medium of an anisotropy. An ambient light has no direction to scatter from, so the color of the fog stands for it.
-vec3 fog_scattered(int cluster, vec3 p, vec3 ray, float width, float least, float anisotropy) {
+// The light that the lights of the view scatter toward the eye in a cell around a point of a ray in a cluster, which the ray crosses between two of its meters, for a medium of an anisotropy. An ambient light has no direction to scatter from, so the color of the fog stands for it.
+vec3 fog_scattered(int cluster, vec3 p, vec3 origin, vec3 ray, vec2 cell, float width, float least, float anisotropy) {
     vec3 light = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
     for (int index = 0; index < 2048; ++index) {
@@ -238,9 +317,8 @@ vec3 fog_scattered(int cluster, vec3 p, vec3 ray, float width, float least, floa
         vec4 direction = haylen_light_direction(place);
         float share = fog_share(direction);
         if (share > 0.0) {
-            vec3 l;
-            vec3 lit = fog_light_near(place, direction, p, width, least, l);
-            light += lit * (share * haylen_media_phase(dot(ray, l), anisotropy));
+            bool cone = haylen_light_type(direction) == 2;
+            light += share * (cone ? fog_light_cone(place, direction, origin, ray, cell, width, anisotropy) : fog_light_near(place, direction, p, ray, width, least, anisotropy));
         }
     }
     return light;
@@ -345,7 +423,7 @@ void main() {
             float forward = dot(p - fog_origin.xyz, haylen_depth_row.xyz);
             float width = length(fog_direction_across.xyz * forward + fog_origin_across.xyz) / fog_grid.x;
             float least = 0.5 * pow(width * width * (far - near), 0.333333333);
-            light.rgb += scatters * fog_scattered(cluster, p, ray, width, least, turned / weight);
+            light.rgb += scatters * fog_scattered(cluster, p, origin, ray, vec2(near, far), width, least, turned / weight);
         }
 
         // A light with an intensity below 0 takes light away, and the fog never goes darker than black.

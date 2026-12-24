@@ -1174,6 +1174,43 @@ TEST_P(GpuRenderer3DTest, ShowsShadowsAndLampsInAVolumetricFog) {
     EXPECT_NEAR(readLight(readScene(), kRight, kSize / 2), 0.0F, kTolerance);
 }
 
+// The beam of a spot light keeps its light in a volumetric fog where it is narrower than a cell, all along its way and wherever it lies between the cells, so it never breaks into steps as large as the cells.
+TEST_P(GpuRenderer3DTest, KeepsTheLightOfABeamNarrowerThanACellOfTheFog) {
+    if (!gathersFog()) {
+        GTEST_SKIP() << kNoFogGrid;
+    }
+
+    constexpr float kDensity = 0.1F;
+    constexpr float kIntensity = 1400.0F;
+    constexpr float kOuterAngle = 0.06F;
+    constexpr float kInnerAngle = 0.05F;
+    constexpr float kMeters = 2.0F;
+    constexpr float kCellPixels = 8.0F;
+    takeSmallestFogCells();
+    addAt(makeWall(false), 0.0F, math::Color::black());
+    world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = kDensity, .scattering = 1.0F, .anisotropy = 0.0F, .volumetric = true, .volumetricDistance = 12.0F}));
+
+    // The light of the whole cone, which fades with the square of its cosines, crosses each meter of the beam, and the fog scatters its share of it to every side.
+    const float angles = 4.0F * (1.0F - std::cos(kInnerAngle)) + 2.0F * (1.0F - std::cos(kOuterAngle));
+    const float beam = kIntensity * angles * math::Math::kPi / 3.0F;
+    const float expected = beam * kDensity / (4.0F * math::Math::kPi) * std::exp(-kDensity * kMeters);
+    const float pixel = 2.0F * std::tan(camera.fieldOfView * 0.5F) * kMeters / static_cast<float>(kSize);
+    for (const float place : {0.0F, 0.25F, 0.5F, 0.75F}) {
+        const math::Vec3 position{-1.5F, place * kCellPixels * pixel, camera.position.z - kMeters};
+        const graphics3d::LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = kIntensity, .position = position, .direction = {1.0F, 0.0F, 0.0F}, .range = 10.0F, .innerConeAngle = kInnerAngle, .outerConeAngle = kOuterAngle});
+        const graphics::Image image = readScene();
+        for (int x = kSize / 4; x < kSize - kSize / 4; x += 4) {
+            float light = 0.0F;
+            for (int y = 0; y < kSize; ++y) {
+                light += readLight(image, x, y) * pixel;
+            }
+
+            EXPECT_NEAR(light, expected, expected * 0.1F) << place << ' ' << x;
+        }
+        world->removeLight(lamp);
+    }
+}
+
 // The share of its environment that a volumetric fog takes comes from the light probes around each place, green under a red sky, and from the sky outside their grid. The two shares add up to the whole light everywhere, so no line shows at the faces of the grid, and a grid that leaves out the first layer leaves the fog to the sky.
 TEST_P(GpuRenderer3DTest, LightsAVolumetricFogByTheLightProbesAroundIt) {
     if (!gathersFog() || !bakesEnvironments()) {
