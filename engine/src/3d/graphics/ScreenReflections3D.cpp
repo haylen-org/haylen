@@ -84,11 +84,11 @@ std::vector<std::string> ScreenReflections3D::getTileChanges(int reach) const {
 bool ScreenReflections3D::render(const Surfaces& surfaces) {
     State& current = *state;
     if (!current.trace) {
-        current.trace.emplace(current.device, false, Denoiser3D::Options{.history = current.options.history, .followsRoughness = true});
+        current.trace.emplace(current.device, ScreenTrace3D::Source::Screen, false, Denoiser3D::Options{.history = current.options.history, .followsRoughness = true});
     }
 
     const Options& options = current.options;
-    return current.trace->render(surfaces, {.distance = options.distance, .thickness = options.thickness, .maxRoughness = options.maxRoughness}, surfaces.reflections);
+    return current.trace->render(surfaces, {.distance = options.distance, .thickness = options.thickness, .roughness = options.maxRoughness}, surfaces.reflections);
 }
 
 } // namespace haylen::graphics3d

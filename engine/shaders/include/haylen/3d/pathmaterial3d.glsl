@@ -384,4 +384,9 @@ PathSurface path_find_surface(PathPoint point, vec3 view) {
     surface.dispersion = path_material(material, 6u).x;
     return surface;
 }
+
+mat3 path_axes(vec3 normal) {
+    vec3 across = normalize(cross(abs(normal.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), normal));
+    return mat3(across, cross(normal, across), normal);
+}
 @end

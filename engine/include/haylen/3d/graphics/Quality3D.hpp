@@ -60,6 +60,25 @@ struct Quality3D {
         friend bool operator==(const LightProbes&, const LightProbes&) = default;
     };
 
+    // The volumes of voxels that the effects of the views read the light of the world from: the voxels along the width and the depth of each of their levels, a multiple of 16 from `kMinResolution` to `kMaxResolution`, whose height takes half as many, and the blocks of 8 voxels on a side with surfaces that a frame fills, from 1 to `kMaxBlocks`. A volume takes 9 MiB at 64 voxels, 29 MiB at 96 and 69 MiB at 128, and more blocks in a frame bring a change of the world into it sooner.
+    struct Voxels {
+        static constexpr std::array<std::string_view, 2> kKeys{"resolution", "blocksPerFrame"};
+        static constexpr int kStep = 16;
+        static constexpr int kMinResolution = 32;
+        static constexpr int kMaxResolution = 128;
+        static constexpr int kMaxBlocks = 64;
+
+        int resolution = 96;
+        int blocksPerFrame = 32;
+
+        // Whether a volume takes the resolution.
+        [[nodiscard]] static constexpr bool isResolution(int value) noexcept {
+            return value >= kMinResolution && value <= kMaxResolution && value % kStep == 0;
+        }
+
+        friend bool operator==(const Voxels&, const Voxels&) = default;
+    };
+
     // The grids that the views gather their volumetric fog in: the cells in each pixel of the area of a view along both of its sides, so the default gives each cell 16 by 16 pixels whatever the resolution scale of the view, and the slices of the distance that the fog reaches. A finer grid shows sharper shafts of light and takes the GPU more time and memory, which grow with the square of the resolution and with the slices.
     struct Fog {
         static constexpr std::array<std::string_view, 2> kKeys{"resolution", "slices"};
@@ -114,7 +133,7 @@ struct Quality3D {
         friend bool operator==(const Adaptive&, const Adaptive&) = default;
     };
 
-    static constexpr std::array<std::string_view, 11> kKeys{"preset", "shadows", "lights", "reflectionProbes", "lightProbes", "fog", "clouds", "antialiasing", "samples", "resolutionScale", "adaptive"};
+    static constexpr std::array<std::string_view, 12> kKeys{"preset", "shadows", "lights", "reflectionProbes", "lightProbes", "voxels", "fog", "clouds", "antialiasing", "samples", "resolutionScale", "adaptive"};
 
     Shadows shadows{};
 
@@ -122,6 +141,7 @@ struct Quality3D {
     std::optional<std::uint32_t> lights{};
     ReflectionProbes reflectionProbes{};
     LightProbes lightProbes{};
+    Voxels voxels{};
     Fog fog{};
     Clouds clouds{};
 
@@ -158,6 +178,7 @@ struct Quality3D {
     static constexpr float kMinAdaptiveScale = 0.25F;
 
     void readShadows(const core::JsonReader& reader);
+    void readVoxels(const core::JsonReader& reader);
     void readFog(const core::JsonReader& reader);
     void readClouds(const core::JsonReader& reader);
     void readAdaptive(const core::JsonReader& reader);

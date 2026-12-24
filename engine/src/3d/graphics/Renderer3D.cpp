@@ -63,6 +63,7 @@
 #include "3d/graphics/ProbeFace3D.hpp"
 #include "3d/graphics/ProbeTiles3D.hpp"
 #include "3d/graphics/QualityController3D.hpp"
+#include "3d/graphics/RadianceVolumes3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -117,6 +118,7 @@
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/3d/graphics/ViewCells3D.hpp"
+#include "haylen/3d/graphics/VoxelGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/3d/lighting/FogVolume3D.hpp"
@@ -1179,6 +1181,10 @@ struct Renderer3D::State {
 
         // Whether the view sees a grid of light probes that follows its world.
         bool seesLiveProbes = false;
+
+        // The place of the volume of voxels that the effects of the view read, and the volume as they read it once it holds light.
+        std::optional<std::size_t> volume;
+        std::optional<ViewEffect3D::Voxels> voxels;
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
@@ -2394,6 +2400,8 @@ struct Renderer3D::State {
     static void releaseSteps(View& view);
     void choosePaths(View& view, const Sight& sight);
     void updateScenes();
+    void planVoxels(std::string_view untracedReason);
+    [[nodiscard]] static bool readsVoxels(const View& view) noexcept;
     void planPaths(View& view, const WorldBuffer& buffer);
     void drawPaths(const View& view, Applied& applied);
     [[nodiscard]] static bool showsPaths(const View& view, const Draw& draw, const Material3D& material) noexcept;
@@ -3140,6 +3148,7 @@ struct Renderer3D::State {
     ProbeTiles3D probeTiles;
     ReflectionProbes3D reflectionProbes;
     LightProbeGrids3D lightProbeGrids;
+    RadianceVolumes3D radianceVolumes;
     ImpostorBakes3D impostors;
     graphics::RenderTarget impostorTarget;
 
@@ -3150,7 +3159,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -3183,6 +3192,7 @@ void Renderer3D::State::forgetImages() {
     lightLayers.forget();
     reflectionProbes.forget();
     lightProbeGrids.forget();
+    radianceVolumes.forget();
     impostors.forget();
     sessions.forget();
     if (!captures.empty()) {
@@ -4909,7 +4919,7 @@ void Renderer3D::State::choosePaths(View& view, const Sight& sight) {
     }
 }
 
-// The scenes of the worlds whose views trace paths or see grids of light probes that follow them take what changed there, with the lights as each of those views sees them, and those of the others leave. The grids of a world take the lights and the sky as the first view that sees one of them does.
+// The scenes of the worlds whose views trace paths, see grids of light probes that follow them or read a volume of voxels take what changed there, with the lights as each of those views sees them, and those of the others leave. The grids and the volumes of a world take the lights and the sky as the first view that reads one of them does.
 void Renderer3D::State::updateScenes() {
     std::string_view untracedReason;
     probeWorlds.clear();
@@ -4923,7 +4933,7 @@ void Renderer3D::State::updateScenes() {
                 tracedLights.push_back(getLights(view));
             }
 
-            if (view.seesLiveProbes && view.buffer == index && seer == nullptr) {
+            if ((view.seesLiveProbes || readsVoxels(view)) && view.buffer == index && seer == nullptr) {
                 seer = &view;
             }
         }
@@ -4960,12 +4970,38 @@ void Renderer3D::State::updateScenes() {
         }
     }
 
-    lightProbeGrids.planRays(probeWorlds, quality.lightProbes.raysPerFrame, !appShown);
+    planVoxels(untracedReason);
+    lightProbeGrids.planRays(probeWorlds, radianceVolumes, quality.lightProbes.raysPerFrame, !appShown);
     stats.lightProbeRays = static_cast<std::size_t>(lightProbeGrids.getRayCount());
     degradations.add(Degradation3D::Kind::LightProbeGridRays, lightProbeGrids.countUntraced(), untracedReason, core::Log::Level::Info);
 
     if (traceMeshes) {
         traceMeshes->collect(frame);
+    }
+}
+
+bool Renderer3D::State::readsVoxels(const View& view) noexcept {
+    return !view.effects.empty() && view.needs.voxelSize > 0.0F;
+}
+
+// A view of a world that the device cannot hold as a scene draws as one without a volume.
+void Renderer3D::State::planVoxels(std::string_view untracedReason) {
+    const std::span<View> shown = std::span(views).first(viewCount);
+    for (View& view : shown) {
+        view.volume.reset();
+        view.voxels.reset();
+        if (readsVoxels(view)) {
+            const math::DVec3 eye = view.world->getOrigin() + math::DVec3::fromVec3(view.camera.position);
+            view.volume = radianceVolumes.claim(*view.world, eye, view.needs.voxelSize, quality.voxels.resolution);
+        }
+    }
+
+    radianceVolumes.plan(probeWorlds, quality.voxels.blocksPerFrame, !appShown);
+    degradations.add(Degradation3D::Kind::Effect, radianceVolumes.countUntraced(), untracedReason, core::Log::Level::Info);
+    for (View& view : shown) {
+        if (view.volume) {
+            view.voxels = radianceVolumes.find(*view.volume, view.world->getOrigin());
+        }
     }
 }
 
@@ -5171,6 +5207,10 @@ void Renderer3D::State::findEffects(View& view) {
         const ViewEffect3D::Needs needs = effect.getNeeds(deviceSupport.getTier(), capabilities);
         view.needs.motion = view.needs.motion || needs.motion;
         view.needs.previousLight = view.needs.previousLight || needs.previousLight;
+        if (needs.voxelSize > 0.0F) {
+            view.needs.voxelSize = view.needs.voxelSize > 0.0F ? std::min(view.needs.voxelSize, needs.voxelSize) : needs.voxelSize;
+        }
+
         join(view.outputs, effect.getOutputs(deviceSupport.getTier(), capabilities));
         view.effects.push_back(entry.value);
         view.effectNames.push_back(name);
@@ -11304,6 +11344,7 @@ void Renderer3D::State::runEffects(View& view) {
         .previousDepth = view.motion.isValid() ? view.surfaceDepths[view.depthIndex ^ 1U].get() : gpu::Device::Image{},
         .previousEyes = makePreviousEyes(view, previousEyes),
         .previousLight = view.previousLight.get(),
+        .voxels = view.voxels ? &*view.voxels : nullptr,
         .occlusion = view.occlusion.get(),
         .reflections = view.outputs.reflections ? view.reflections.get() : gpu::Device::Image{},
         .indirect = view.outputs.indirect ? view.indirect.get() : gpu::Device::Image{},
@@ -14571,6 +14612,7 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addEffect("contactShadows", std::make_shared<ContactShadows3D>(device)));
     static_cast<void>(addEffect("screenReflections", std::make_shared<ScreenReflections3D>(device)));
     static_cast<void>(addEffect("screenGlobalIllumination", std::make_shared<ScreenGlobalIllumination3D>(device)));
+    static_cast<void>(addEffect("voxelGlobalIllumination", std::make_shared<VoxelGlobalIllumination3D>(device)));
     static_cast<void>(addAntialiasing("temporal", std::make_shared<TemporalAntialiasing3D>(device)));
     static_cast<void>(addAntialiasing("fxaa", std::make_shared<Fxaa3D>(device)));
     static_cast<void>(addAntialiasing("smaa", std::make_shared<Smaa3D>(device)));
@@ -15765,7 +15807,7 @@ void Renderer3D::advanceProbes(double seconds) noexcept {
 }
 
 bool Renderer3D::isCapturingProbes() const noexcept {
-    return state->reflectionProbes.isCapturing() || state->lightProbeGrids.isCapturing();
+    return state->reflectionProbes.isCapturing() || state->lightProbeGrids.isCapturing() || state->radianceVolumes.isWorking();
 }
 
 bool Renderer3D::isBakingImpostors() const noexcept {
@@ -15777,7 +15819,7 @@ bool Renderer3D::isBakingLightmaps() const noexcept {
 }
 
 bool Renderer3D::isAwaitingProbes() const noexcept {
-    return state->reflectionProbes.isWaiting() || state->lightProbeGrids.isWaiting();
+    return state->reflectionProbes.isWaiting() || state->lightProbeGrids.isWaiting() || state->radianceVolumes.isWaiting();
 }
 
 void Renderer3D::addAnchor(const std::shared_ptr<Anchor3D>& anchor) {
@@ -16443,6 +16485,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->probeTiles.beginFrame(state->frame);
     state->reflectionProbes.beginFrame(state->frame);
     state->lightProbeGrids.beginFrame(state->frame);
+    state->radianceVolumes.beginFrame(state->frame);
     state->impostors.collect();
     state->lightmapBakes.collect();
     state->substitutes.collect(state->frame);
@@ -16708,7 +16751,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         // clang-format on
     }
 
-    // A view holds still while it draws through the camera and the matrices of the frame before, its world keeps its instances and its lights, it draws the same surfaces with the same meshes, materials and textures, none of which a render target, and the time of its world stays where it draws surface shaders, which may move with it.
+    // A view holds still while it draws through the camera and the matrices of the frame before, its world keeps its instances and its lights, no block of its volume of voxels changes, it draws the same surfaces with the same meshes, materials and textures, none of which a render target, and the time of its world stays where it draws surface shaders, which may move with it.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
@@ -16725,7 +16768,8 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged && reflectionsKept;
         const bool timeKept = !view.readsTime || buffer.time == buffer.previousTime;
         const bool drawsKept = view.digest == view.previousDigest;
-        const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
+        const bool voxelsKept = !view.volume || !current.radianceVolumes.isChanging(*view.volume);
+        const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && voxelsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;
 
         current.planPaths(view, buffer);
@@ -16784,6 +16828,7 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
     state->environments.bake(state->frame);
     state->cloudVolumes.draw();
     state->reflectionProbes.render();
+    state->radianceVolumes.render();
     state->lightProbeGrids.render();
     composer.popDebugGroup();
     composer.pushDebugGroup("haylen-decals3d");
@@ -16943,8 +16988,8 @@ void Renderer3D::State::renderView(View& view) {
     drawTargetDepth(view);
     composer.popDebugGroup();
 
-    // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture also waits for the first light of the reflection probes that it sees, so every tile of an image shows them.
-    view.waiting = stats.waitingDraws > 0 || (view.capture != 0 && (view.awaitsSky || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting()));
+    // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture also waits for the first light of the probes and of the volume of voxels that it reads, so every tile of an image shows them.
+    view.waiting = stats.waitingDraws > 0 || (view.capture != 0 && (view.awaitsSky || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting() || radianceVolumes.isWaiting()));
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {

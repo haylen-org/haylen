@@ -29,6 +29,7 @@ Quality3D Quality3D::getPreset(Preset preset) {
         quality.shadows.mapSize = 512;
         quality.shadows.cascades = 2;
         quality.lightProbes.raysPerFrame = 8192;
+        quality.voxels = {.resolution = 64, .blocksPerFrame = 8};
         quality.fog = {.resolution = Fog::kMinResolution, .slices = Fog::kMinSlices};
         quality.clouds.volumes = false;
         quality.samples = 1;
@@ -37,6 +38,7 @@ Quality3D Quality3D::getPreset(Preset preset) {
     case Preset::Medium:
         quality.shadows.cascades = 3;
         quality.lightProbes.raysPerFrame = 16384;
+        quality.voxels = {.resolution = 64, .blocksPerFrame = 16};
         quality.fog = {.resolution = 1.0F / 24.0F, .slices = 48};
         quality.clouds = {.resolution = 0.25F, .steps = 32, .lightSteps = 3};
         quality.antialiasing = "fxaa";
@@ -108,6 +110,10 @@ Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start
                 rays->fail(std::format("a whole number from {} to {}", LightProbes::kMinRays, LightProbes::kMaxRays));
             }
         }
+    }
+
+    if (const std::optional<core::JsonReader> values = reader.find("voxels")) {
+        quality.readVoxels(*values);
     }
 
     if (const std::optional<core::JsonReader> values = reader.find("fog")) {
@@ -198,6 +204,23 @@ void Quality3D::readShadows(const core::JsonReader& reader) {
     }
 }
 
+void Quality3D::readVoxels(const core::JsonReader& reader) {
+    reader.requireObject(Voxels::kKeys);
+    if (const std::optional<core::JsonReader> count = reader.find("resolution")) {
+        voxels.resolution = count->readWhole<int>();
+        if (!Voxels::isResolution(voxels.resolution)) {
+            count->fail(std::format("a multiple of {} from {} to {}", Voxels::kStep, Voxels::kMinResolution, Voxels::kMaxResolution));
+        }
+    }
+
+    if (const std::optional<core::JsonReader> blocks = reader.find("blocksPerFrame")) {
+        voxels.blocksPerFrame = blocks->readWhole<int>();
+        if (voxels.blocksPerFrame < 1 || voxels.blocksPerFrame > Voxels::kMaxBlocks) {
+            blocks->fail(std::format("a whole number from 1 to {}", Voxels::kMaxBlocks));
+        }
+    }
+}
+
 void Quality3D::readFog(const core::JsonReader& reader) {
     reader.requireObject(Fog::kKeys);
     if (const std::optional<core::JsonReader> cells = reader.find("resolution")) {
@@ -276,6 +299,14 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
 
     if (lightProbes.raysPerFrame < LightProbes::kMinRays || lightProbes.raysPerFrame > LightProbes::kMaxRays) {
         throw std::invalid_argument(std::format("The light probes of a quality of 3D trace from {} to {} rays in a frame, not {}.", LightProbes::kMinRays, LightProbes::kMaxRays, lightProbes.raysPerFrame));
+    }
+
+    if (!Voxels::isResolution(voxels.resolution)) {
+        throw std::invalid_argument(std::format("The volumes of voxels of a quality of 3D take a multiple of {} from {} to {} voxels along their width, not {}.", Voxels::kStep, Voxels::kMinResolution, Voxels::kMaxResolution, voxels.resolution));
+    }
+
+    if (voxels.blocksPerFrame < 1 || voxels.blocksPerFrame > Voxels::kMaxBlocks) {
+        throw std::invalid_argument(std::format("The volumes of voxels of a quality of 3D fill from 1 to {} blocks in a frame, not {}.", Voxels::kMaxBlocks, voxels.blocksPerFrame));
     }
 
     if (!(fog.resolution >= Fog::kMinResolution && fog.resolution <= Fog::kMaxResolution)) {

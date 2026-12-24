@@ -194,6 +194,7 @@ void TraceScene3D::finishDraft() {
     empty = !standing;
     region = standing ? draft->region : region;
     shown = std::move(draft->list);
+    shownPlaces = std::move(draft->surfaces);
     materialsChanged = true;
     ++revision;
     dropDraft();
@@ -500,6 +501,8 @@ void TraceScene3D::placeInstances(const RenderWorld3D& world, const Listing& lis
             .entry = firstEntry + list.firstEntries[place],
             .flags = (instances.castsShadows[place] != 0 ? kCastsShadows : 0U) | (instances.receivesShadows[place] != 0 ? kReceivesShadows : 0U) | (instances.shadowOnly[place] != 0 ? kShadowOnly : 0U),
             .layers = instances.layers[place],
+            .place = static_cast<std::uint32_t>(place),
+            .content = found.revision,
         };
 
         const RenderWorld3D::Batch& batch = instances.batches[place];
@@ -553,8 +556,10 @@ TraceScene3D::Tree TraceScene3D::buildTree(std::span<const Instance> instances) 
     Tree tree{.depth = nodes.getDepth()};
     TraceMesh3D::writeNodes(nodes, 0, tree.nodes);
     tree.places.reserve(order.size() * kPlaceVectors);
+    tree.placed.reserve(order.size());
     for (const std::uint32_t place : order) {
         const Instance& instance = instances[kept[place]];
+        tree.placed.push_back({.box = boxes[place], .digest = digest(instance), .place = instance.place});
         const math::Mat4 inverse = instance.transform.getAffineInverse();
         const math::Color tint = instance.tint.getLinear() * instance.copyTint.getLinear();
         for (std::size_t row = 0; row < 3; ++row) {
@@ -570,6 +575,58 @@ TraceScene3D::Tree TraceScene3D::buildTree(std::span<const Instance> instances) 
     }
 
     return tree;
+}
+
+std::uint64_t TraceScene3D::digest(const Instance& instance) noexcept {
+    core::Fnv1a<std::uint64_t> found;
+    for (const float value : instance.transform.values) {
+        found.mix(std::bit_cast<std::uint32_t>(value));
+    }
+
+    for (const math::Color& tint : {instance.tint, instance.copyTint}) {
+        for (const float value : {tint.r, tint.g, tint.b, tint.a}) {
+            found.mix(std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
+    found.mix(instance.content);
+    found.mix(instance.flags);
+    found.mix(instance.layers);
+    return found.getValue();
+}
+
+// A change of a material reaches the digests of the instances that wear it alone.
+std::span<const TraceScene3D::Surface> TraceScene3D::getSurfaces() {
+    if (surfacesRevision == revision) {
+        return shownSurfaces;
+    }
+
+    surfacesRevision = revision;
+    materialDigests.assign(shown.roles.size(), 0);
+    for (std::size_t place = 0; place < shown.roles.size(); ++place) {
+        if (shown.roles[place] != Role::Traced) {
+            continue;
+        }
+
+        core::Fnv1a<std::uint64_t> digest;
+        const std::size_t submeshes = shown.meshes[shown.meshPlaces[place]].found.mesh->submeshes;
+        for (const std::uint32_t record : std::span<const std::uint32_t>(shown.entries).subspan(shown.firstEntries[place], submeshes)) {
+            const SceneMaterial* const worn = record > 0 ? &shown.materials[record - 1] : nullptr;
+            digest.mix(worn != nullptr ? worn->material.getId() : 0U);
+            digest.mix(worn != nullptr ? worn->version : 0U);
+        }
+
+        materialDigests[place] = digest.getValue();
+    }
+
+    shownSurfaces.clear();
+    for (const Placed& placed : shownPlaces) {
+        core::Fnv1a<std::uint64_t> digest(placed.digest);
+        digest.mix(materialDigests[placed.place]);
+        shownSurfaces.push_back({.box = placed.box, .digest = digest.getValue()});
+    }
+
+    return shownSurfaces;
 }
 
 void TraceScene3D::upload() {
@@ -624,6 +681,7 @@ std::size_t TraceScene3D::uploadTree(std::size_t budget) {
 
     next.written = end;
     if (end == tree.nodes.size() + tree.places.size()) {
+        next.surfaces = std::move(next.tree->placed);
         next.tree.reset();
         next.uploaded = true;
     }

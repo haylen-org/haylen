@@ -90,11 +90,11 @@ bool ScreenGlobalIllumination3D::render(const Surfaces& surfaces) {
     }
 
     if (!current.trace) {
-        current.trace.emplace(current.device, true, Denoiser3D::Options{.history = current.options.history});
+        current.trace.emplace(current.device, ScreenTrace3D::Source::Screen, true, Denoiser3D::Options{.history = current.options.history});
     }
 
     const Options& options = current.options;
-    return current.trace->render(surfaces, {.distance = options.distance, .thickness = options.thickness, .maxRoughness = 1.0F}, surfaces.indirect);
+    return current.trace->render(surfaces, {.distance = options.distance, .thickness = options.thickness, .roughness = 1.0F}, surfaces.indirect);
 }
 
 } // namespace haylen::graphics3d

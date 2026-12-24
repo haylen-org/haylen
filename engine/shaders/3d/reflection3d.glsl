@@ -1,13 +1,15 @@
-// The reflections and the indirect light of the screen of 3D views, which read the thin G-buffer of a view and the light it drew in the frame before. At half the size of the view, the program `reflection3d` marches a ray from each surface along its reflection, spread by its roughness, through the depth that the view sees, and takes the light of the frame before where the ray meets a surface that faces it, `reflection3d_indirect`, compiled with `HAYLEN_INDIRECT`, marches a ray spread over the hemisphere above each surface by the cosine and takes the light that the surface it meets sends back, and `reflection3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings the result to the size of the view across surfaces of one depth only. Each image keeps in its alpha the share that its light replaces of the light of the sky, and its light premultiplied by that share. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers, turn and matrix of the frame before, and the rays of each eye stay inside the layer of their eye. Every lookup stays inside its image.
+// The reflections and the indirect light of the screen of 3D views, which read the thin G-buffer of a view and the light it drew in the frame before. At half the size of the view, the program `reflection3d` marches a ray from each surface along its reflection, spread by its roughness, through the depth that the view sees, and takes the light of the frame before where the ray meets a surface that faces it, `reflection3d_indirect`, compiled with `HAYLEN_INDIRECT`, marches a ray spread over the hemisphere above each surface by the cosine and takes the light that the surface it meets sends back, `reflection3d_voxels` and `reflection3d_indirect_voxels`, compiled with `HAYLEN_VOXELS`, take the light of the surfaces of the world from the volume of voxels around the camera through cones in place of rays, and `reflection3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings the result to the size of the view across surfaces of one depth only. Each image keeps in its alpha the share that its light replaces of the light of the sky, and its light premultiplied by that share. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers, turn and matrix of the frame before, and the rays of each eye stay inside the layer of their eye. Every lookup stays inside its image.
 @feature indirect HAYLEN_INDIRECT
 @feature upsample HAYLEN_UPSAMPLE
+@feature voxels HAYLEN_VOXELS
 @include haylen/3d/stereo3d.glsl
 @include haylen/3d/view3d.glsl
+@include haylen/3d/voxels3d.glsl
 
 @fs reflection3d_fs
 @include_block haylen_stereo3d
 
-// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the rows of the matrix that takes a point of the space of the camera to the clip space of the frame before, the settings: the farthest a ray travels and the thickness that a surface takes behind what the view sees, in meters, the roughness past which a surface reflects only the sky, and the depth that the depth image holds where no surface drew, the size of the image of half the size, and the frame that turns the rays with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of and the most pixels of the view that a ray travels, 0 for no bound. A view of two eyes holds the numbers, the rows of the turn and the rows of the matrix of the frame before of each eye in arrays of two, which the names of one view read for the eye of the pixel.
+// The numbers of the view that place its pixels in the space of its camera, the rows of the matrix that takes a point of the world to the space of the camera, the rows of the matrix that takes a point of the space of the camera to the clip space of the frame before, the settings: the farthest a ray travels and the thickness that a surface takes behind what the view sees, in meters, the roughness past which a surface reflects only the sky, or for the cones, the farthest they travel, no thickness and the roughness from which a surface takes their whole reflection, and the depth that the depth image holds where no surface drew, the size of the image of half the size, and the frame that turns the rays with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of and the most pixels of the view that a ray travels, 0 for no bound. A view of two eyes holds the numbers, the rows of the matrix of its camera and the rows of the matrix of the frame before of each eye in arrays of two, which the names of one view read for the eye of the pixel.
 layout(binding=0) uniform haylen_reflection3d_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_size[2];
@@ -65,13 +67,18 @@ layout(binding=2) uniform sampler half_sampler;
 @sampler_type normals_sampler nonfiltering
 layout(binding=1) uniform haylen_layer_texture normals_image;
 layout(binding=1) uniform sampler normals_sampler;
+#ifndef HAYLEN_VOXELS
 layout(binding=3) uniform haylen_layer_texture previous_light;
 layout(binding=3) uniform sampler previous_sampler;
+#endif
 #endif
 
 out vec4 frag_color;
 
 @include_block haylen_view3d
+#ifdef HAYLEN_VOXELS
+@include_block haylen_voxels3d
+#endif
 
 const float kPi = 3.14159265;
 
@@ -117,10 +124,6 @@ void main() {
     frag_color = weights > 0.0 ? sum / weights : vec4(0.0);
 }
 #else
-// The steps of a ray and the halvings that find where it meets a surface between two steps.
-const int kSteps = 32;
-const int kHalvings = 4;
-
 float pixel_noise(vec2 pixel, float frame) {
     vec2 moved = pixel + frame * vec2(5.588238, 5.588238);
     return fract(52.9829189 * fract(dot(moved, vec2(0.06711056, 0.00583715))));
@@ -133,6 +136,32 @@ vec3 around_normal(vec3 n, vec3 local) {
     vec3 b = cross(n, t);
     return t * local.x + b * local.y + n * local.z;
 }
+
+#ifdef HAYLEN_VOXELS
+// The cones that gather the hemisphere above a surface.
+const int kCones = 3;
+
+// The width of those cones over their length, and the least one of the cone of a reflection.
+const float kSpread = 1.0;
+const float kLeastSpread = 0.1;
+
+// The point of the world at a point of the space of the camera, and the direction of the world of one of that space.
+vec3 world_direction(vec3 direction) {
+    return view_x.xyz * direction.x + view_y.xyz * direction.y + view_z.xyz * direction.z;
+}
+
+vec3 world_position(vec3 position) {
+    return world_direction(position - vec3(view_x.w, view_y.w, view_z.w));
+}
+
+// The light along a cone from a point of the world whose voxels take a size, which starts within the first voxel by the noise, so the steps of the cones never show as bands.
+vec4 gather(vec3 origin, vec3 direction, float slope, float size, float start) {
+    return haylen_voxel_cone(origin, direction, slope, size * (0.5 + 0.5 * start), settings.x);
+}
+#else
+// The steps of a ray and the halvings that find where it meets a surface between two steps.
+const int kSteps = 32;
+const int kHalvings = 4;
 
 // How far a point lies behind what the view sees at its pixel, in meters, or a negative distance where it lies in front, and a large one where the view sees no surface or the point leaves the view.
 float behind_surface(vec3 point, out vec2 landing) {
@@ -238,6 +267,7 @@ vec4 trace(vec3 origin, vec3 direction, float start) {
     }
     return light_at(origin, direction, far, landing);
 }
+#endif
 
 void main() {
     ivec2 texel = source_texel(ivec2(gl_FragCoord.xy));
@@ -259,6 +289,35 @@ void main() {
     vec2 place = gl_FragCoord.xy + noise.yz;
     vec2 random = vec2(pixel_noise(place, noise.x), pixel_noise(place.yx + 31.0, noise.x));
     float start = pixel_noise(place + 57.0, noise.x);
+#ifdef HAYLEN_VOXELS
+    // The cones start past the voxels that the surface itself lies in, so it never lights itself.
+    vec3 origin = world_position(p);
+    float size = haylen_voxel_size(origin);
+    if (size <= 0.0) {
+        frag_color = vec4(0.0);
+        return;
+    }
+    vec3 normal = world_direction(n);
+    origin += normal * (1.5 * size);
+#ifdef HAYLEN_INDIRECT
+    // The directions spread by the cosine over the hemisphere, each in a part of its own of equal weight, and their mean light times pi is what the hemisphere gives the surface.
+    vec4 sum = vec4(0.0);
+    for (int cone = 0; cone < kCones; ++cone) {
+        float share = (float(cone) + random.x) / float(kCones);
+        float across = sqrt(share);
+        float angle = 2.0 * kPi * (random.y + float(cone) / float(kCones));
+        vec3 direction = around_normal(normal, vec3(cos(angle) * across, sin(angle) * across, sqrt(1.0 - share)));
+        sum += gather(origin, direction, kSpread, size, start);
+    }
+    frag_color = vec4(min(sum.rgb * (kPi / float(kCones)), vec3(65504.0)), sum.a / float(kCones));
+#else
+    // One cone along the mirror direction, as wide as the roughness spreads the reflection. The voxels hold no mirror image, so a surface smoother than the fade takes less of them the smoother it is.
+    float roughness = surface.b;
+    float fade = settings.z > 0.0 ? clamp(roughness / settings.z, 0.0, 1.0) : 1.0;
+    vec3 direction = world_direction(reflect(-v, n));
+    frag_color = gather(origin, direction, max(1.2 * roughness * roughness, kLeastSpread), size, start) * fade;
+#endif
+#else
     vec3 origin = p + n * (0.002 * -p.z);
 #ifdef HAYLEN_INDIRECT
     // A direction spread by the cosine over the hemisphere, whose light times pi is what the hemisphere gives the surface.
@@ -289,9 +348,11 @@ void main() {
     float fade = clamp((settings.z - roughness) / (0.2 * settings.z), 0.0, 1.0);
     frag_color = trace(origin, direction, start) * fade;
 #endif
+#endif
 }
 #endif
 @end
 
 @program reflection3d stereo3d_vs reflection3d_fs
 @variants reflection3d [indirect|upsample] [stereo]
+@variants reflection3d (voxels) [indirect] [stereo]

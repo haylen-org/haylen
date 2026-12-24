@@ -91,8 +91,8 @@ class LightProbeGrids3D final {
     // Whether the grid follows its world, so the rays of the frame need the scene of that world.
     [[nodiscard]] bool isFollowing(const RenderWorld3D& world, const RenderWorld3D::LightProbeGrid& held) noexcept;
 
-    // Plans the rays of the grids in sight that follow their worlds, at most so many in the frame, those of the highest priority first and then those whose last rays lie longest ago. A grid that got no ray for `kMostWaitingFrames` frames takes one turn before all of them, so a grid of a higher priority never keeps the light of another one old. Runs once the scenes of the worlds are up to date.
-    void planRays(std::span<const LiveProbes3D::World> worlds, int raysPerFrame, bool first);
+    // Plans the rays of the grids in sight that follow their worlds, at most so many in the frame, those of the highest priority first and then those whose last rays lie longest ago. A grid that got no ray for `kMostWaitingFrames` frames takes one turn before all of them, so a grid of a higher priority never keeps the light of another one old. The wide levels send their rays through the volumes of voxels of the frame that hold them. Runs once the scenes of the worlds are up to date and the volumes planned their blocks.
+    void planRays(std::span<const LiveProbes3D::World> worlds, const RadianceVolumes3D& volumes, int raysPerFrame, bool first);
 
     // Starts the light over of the grids whose rays or moves the frame planned and never sent, since it failed, while they go on showing what they had.
     void dropRays() noexcept;

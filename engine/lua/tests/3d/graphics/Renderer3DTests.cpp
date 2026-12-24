@@ -150,9 +150,9 @@ TEST_F(Renderer3DTest, MakesEveryEffectOfTheScreenWithItsOptions) {
     EXPECT_EQ(lua("return string.format('%.1f %.1f %.2f', bounce.distance, bounce.thickness, bounce.history)"), "3.0 0.3 0.90");
     EXPECT_EQ(lua("return graphics3d.tier() .. ' ' .. horizons:support().state .. ' ' .. bounce:support().state .. ' ' .. tostring(sun.contactShadows)"), "modern supported supported true");
 
-    fixture.runLua("camera.effects = {'ambientOcclusion', 'contactShadows', 'screenReflections', 'screenGlobalIllumination'}");
+    fixture.runLua("camera.effects = {'ambientOcclusion', 'contactShadows', 'screenReflections', 'screenGlobalIllumination', 'voxelGlobalIllumination'}");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
-    EXPECT_EQ(getStats().effects, 4U);
+    EXPECT_EQ(getStats().effects, 5U);
     EXPECT_EQ(lua("return tostring(graphics3d.addEffect('mirror', mirror) ~= nil)"), "true");
 
     EXPECT_NE(lua("horizons.method = 'rays'").find("rays"), std::string::npos);

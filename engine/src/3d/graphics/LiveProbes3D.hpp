@@ -23,6 +23,8 @@ class Device;
 
 namespace haylen::graphics3d {
 
+class RadianceVolume3D;
+class RadianceVolumes3D;
 class RenderWorld3D;
 class TraceScene3D;
 
@@ -69,8 +71,8 @@ class LiveProbes3D final {
     // Puts the grid with the middle of each of its levels at its place in the world.
     void place(const lighting3d::LightProbeGrid3D& grid, std::span<const math::DVec3> middles) noexcept;
 
-    // Takes the options of the grid with the refreshes that the app asked for, and what its rays find at its place. A change starts the passes again from the light that the grid holds at the places of its probes.
-    void follow(const lighting3d::LightProbeGrid3D& grid, std::uint64_t refreshes, const World& world);
+    // Takes the options of the grid with the refreshes that the app asked for, and what its rays find at its place, where the levels past the first one send their rays through a volume of voxels that holds the whole level, for a grid that sees every layer. A change starts the passes again from the light that the grid holds at the places of its probes.
+    void follow(const lighting3d::LightProbeGrid3D& grid, std::uint64_t refreshes, const World& world, const RadianceVolumes3D& volumes, const ProbeRays3D& rays);
 
     // Brings the light to the place of the grid. A level that moved keeps its light in the state and starts at another place of it, so only the probes that enter change, and a grid that turned or changed its size takes its light anew from the state before. The light of a single level follows once a probe stands `kLeastShift` of a cell from it, so a slow move never blurs it and a grid that trembles never loses any. Without room in the frame the light waits, and no ray leaves for a place that it has yet to reach.
     void moveLight(ProbeRays3D& rays);
@@ -130,12 +132,13 @@ class LiveProbes3D final {
         math::Vec3 size{};
     };
 
-    // A level of the grid: where its middle is, where the light of the state stands with the place where it starts, and what of it has yet to reach the pages.
+    // A level of the grid: where its middle is, where the light of the state stands with the place where it starts, what of it has yet to reach the pages, and the volume of voxels that its rays go through in the frame, or null for rays through the scene.
     struct Level {
         math::DVec3 place{};
         math::DVec3 middle{};
         std::array<int, 3> start{};
         Changed changed{};
+        const RadianceVolume3D* volume = nullptr;
     };
 
     // Everything that the light depends on besides the place of the grid and the passes.
@@ -155,6 +158,7 @@ class LiveProbes3D final {
         std::uint64_t lights = 0;
         std::optional<Sky> sky{};
         std::array<std::array<float, 4>, 9> irradiance{};
+        std::uint64_t volumes = 0;
 
         friend bool operator==(const Subject&, const Subject&) = default;
     };
@@ -184,6 +188,9 @@ class LiveProbes3D final {
 
     [[nodiscard]] graphics::Buffer createState() const;
     [[nodiscard]] math::Vec3 getCell(math::Vec3 size) const noexcept;
+
+    // Finds the volume of each level, and returns a key that changes with what the volumes hold.
+    [[nodiscard]] std::uint64_t findVolumes(const lighting3d::LightProbeGrid3D& grid, const RenderWorld3D& world, const RadianceVolumes3D& volumes, const ProbeRays3D& rays) noexcept;
 
     [[nodiscard]] Box getBox(const Stance& stance, const math::DVec3& middle, std::size_t level) const noexcept;
     void shift(ProbeRays3D& rays, std::size_t level);

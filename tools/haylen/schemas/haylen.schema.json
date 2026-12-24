@@ -256,6 +256,15 @@
                                         "raysPerFrame": {"type": "integer", "minimum": 1024, "maximum": 1048576, "description": "The rays that all of the grids together trace in one frame."}
                                     }
                                 },
+                                "voxels": {
+                                    "type": "object",
+                                    "description": "The volumes of voxels that the effects of the views read the light of the world from.",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "resolution": {"type": "integer", "minimum": 32, "maximum": 128, "multipleOf": 16, "description": "The voxels along the width and the depth of each level of a volume, whose height takes half as many."},
+                                        "blocksPerFrame": {"type": "integer", "minimum": 1, "maximum": 64, "description": "The blocks with surfaces that one frame fills with voxels."}
+                                    }
+                                },
                                 "fog": {
                                     "type": "object",
                                     "description": "The grids that the views gather their volumetric fog in.",

@@ -158,7 +158,7 @@ class ShaderTest : public ::testing::Test {
     static constexpr std::array<std::string_view, 3> kStageNames{"vertex", "fragment", "compute"};
 
     // The packages whose compute programs bind more storage buffers than `Device::kMinStorageBuffers`, with how many, which the engine runs only on a device that reads as many.
-    static constexpr std::array<std::pair<std::string_view, std::size_t>, 8> kComputeStorages{{{"cloth3d", 5}, {"culling3d", 5}, {"fluid3d", 5}, {"lightmapbake3d", gpu::Device::kMaxStorageBuffers}, {"lightprobes3d", gpu::Device::kMaxStorageBuffers}, {"metaballs3d", 6}, {"particles3d", 5}, {"pathtrace3d", gpu::Device::kMaxStorageBuffers}}};
+    static constexpr std::array<std::pair<std::string_view, std::size_t>, 9> kComputeStorages{{{"cloth3d", 5}, {"culling3d", 5}, {"fluid3d", 5}, {"lightmapbake3d", gpu::Device::kMaxStorageBuffers}, {"lightprobes3d", gpu::Device::kMaxStorageBuffers}, {"metaballs3d", 6}, {"particles3d", 5}, {"pathtrace3d", gpu::Device::kMaxStorageBuffers}, {"voxels3d", 6}}};
 
     // The first promise of every device whose programs read storage buffers that a reflection passes, or an empty text when it fits them all: the storage buffers of each stage and, as WebGPU guarantees them, its textures and samplers.
     [[nodiscard]] static std::string findPassedStoragePromise(std::string_view package, const graphics::ShaderPackage::Layout& reflection) {

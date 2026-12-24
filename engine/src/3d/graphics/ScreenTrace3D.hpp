@@ -17,24 +17,30 @@
 
 namespace haylen::graphics3d {
 
-// Marches the rays of the reflections or of the indirect light of the screen of a view at half its size through its depth, takes the light it drew in the frame before where they meet a surface, denoises that and brings it to the size of the view into an image of the light of the screen.
+// Gathers the reflections or the indirect light of a view at half its size, denoises that and brings it to the size of the view into an image of the light of the screen. The light comes from rays through the depth of the view, which take what it drew in the frame before where they meet a surface, or from cones through the volume of voxels around the camera.
 class ScreenTrace3D final {
   public:
-    // The farthest a ray travels and the thickness that a surface takes behind what the view sees, in meters, and the roughness past which a surface reflects only the sky.
+    // Where the light comes from: the frame before of the view, or its volume of voxels.
+    enum class Source : std::uint8_t {
+        Screen,
+        Voxels,
+    };
+
+    // The farthest a ray or a cone travels, in meters. The rays through the depth of the view also take the thickness of a surface behind what the view sees, in meters, and as `roughness` the one past which a surface reflects only the sky, and the cones take there the one from which a surface shows their whole reflection, or 0 for every surface.
     struct Settings {
         float distance = 1.0F;
         float thickness = 0.3F;
-        float maxRoughness = 1.0F;
+        float roughness = 1.0F;
 
         friend bool operator==(const Settings&, const Settings&) = default;
     };
 
     // Traces the indirect light when it spreads its rays over the hemisphere, and the reflections otherwise.
-    ScreenTrace3D(graphics::Device& graphics, bool spreads, const Denoiser3D::Options& denoising);
+    ScreenTrace3D(graphics::Device& graphics, Source origin, bool spreads, const Denoiser3D::Options& denoising);
 
     void setDenoising(const Denoiser3D::Options& value);
 
-    // Writes every pixel of the destination, an image of `ViewEffect3D::kLightFormat` of the size of the view, over the light that the effects before wrote there, and returns true while the result still changes in a view that holds still. A view without the light of its frame before writes no light there.
+    // Writes every pixel of the destination, an image of `ViewEffect3D::kLightFormat` of the size of the view, with the light that the effects before wrote there, over it for the light of the screen and under it for that of the voxels, and returns true while the result still changes in a view that holds still. A view without its source, the light of its frame before or the volume, writes no light there.
     bool render(const ViewEffect3D::Surfaces& surfaces, const Settings& settings, gpu::Device::Image destination);
 
     // The columns of the matrix that takes a point of the space of the camera of an eye in this frame to the clip space of that eye in the frame before.
@@ -79,28 +85,40 @@ class ScreenTrace3D final {
         std::array<float, 4> noise{};
     };
 
-    // The features of the programs in the order of their keys, where the program of the reflections takes none.
-    static constexpr std::array<std::string_view, 3> kFeatures{"", "indirect", "upsample"};
-    static constexpr std::size_t kReflectionProgram = 0;
-    static constexpr std::size_t kIndirectProgram = 1;
-    static constexpr std::size_t kUpsampleProgram = 2;
+    // The programs, and the features of each one.
+    enum class Program : std::uint8_t {
+        Reflections,
+        Indirect,
+        Upsample,
+        VoxelReflections,
+        VoxelIndirect,
+    };
+
+    static constexpr std::size_t kProgramCount = 5;
+    static constexpr std::array<std::string_view, 2> kVoxelIndirectFeatures{"indirect", "voxels"};
+    static constexpr std::array<std::string_view, 1> kUpsampleFeatures{"upsample"};
     static constexpr std::size_t kDepthSlot = 0;
     static constexpr std::size_t kNormalsSlot = 1;
     static constexpr std::size_t kHalfSlot = 2;
     static constexpr std::size_t kPreviousSlot = 3;
+    static constexpr int kBlockSlot = 0;
 
+    [[nodiscard]] static std::span<const std::string_view> getFeatures(Program program) noexcept;
+    [[nodiscard]] Program getGathering() const noexcept;
+    [[nodiscard]] bool hasSource(const ViewEffect3D::Surfaces& surfaces) const noexcept;
     [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, int views);
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(std::size_t program, int views, ScreenPass3D::Layering layering = ScreenPass3D::Layering::Replace);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(Program program, int views, ScreenPass3D::Layering layering = ScreenPass3D::Layering::Replace);
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ViewEffect3D::Eye> previousEyes);
 
     graphics::Device& device;
+    Source source = Source::Screen;
     bool indirect = false;
     std::optional<graphics::Shader> shader;
     Denoiser3D denoiser;
     std::optional<Settings> traced;
     std::vector<Half> halves;
     // The names of the variants of the programs, for one view and for two, which the trace finds the first time a view of that count draws.
-    std::array<std::array<std::string, kFeatures.size()>, 2> programs;
+    std::array<std::array<std::string, kProgramCount>, 2> programs;
 };
 
 } // namespace haylen::graphics3d

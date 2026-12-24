@@ -8,7 +8,10 @@
 #include <numbers>
 #include <utility>
 
+#include "3d/graphics/RadianceVolume3D.hpp"
+#include "3d/graphics/RadianceVolumes3D.hpp"
 #include "3d/graphics/TraceScene3D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
@@ -70,7 +73,20 @@ void LiveProbes3D::place(const lighting3d::LightProbeGrid3D& grid, std::span<con
     }
 }
 
-void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, std::uint64_t refreshes, const World& world) {
+// The rays of the first level stay with the triangles, since its probes stand closest to the surfaces that the camera sees.
+std::uint64_t LiveProbes3D::findVolumes(const lighting3d::LightProbeGrid3D& grid, const RenderWorld3D& world, const RadianceVolumes3D& volumes, const ProbeRays3D& rays) noexcept {
+    core::Fnv1a<std::uint64_t> key;
+    for (std::size_t level = 1; level < levels.size(); ++level) {
+        const Box box = getBox(stance, levels[level].place, level);
+        const RadianceVolume3D* volume = grid.captureLayers == ~std::uint32_t{0} ? volumes.findAround(world, box.middle, box.size) : nullptr;
+        levels[level].volume = volume != nullptr && rays.canMarch() ? volume : nullptr;
+        key.mix(levels[level].volume != nullptr ? volume->getBlocks().getRevision() + 1 : 0);
+    }
+
+    return key.getValue();
+}
+
+void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, std::uint64_t refreshes, const World& world, const RadianceVolumes3D& volumes, const ProbeRays3D& rays) {
     scene = world.scene;
     surroundings = world.surroundings;
     const TraceScene3D::Lights& lights = scene->getLights(world.lightList);
@@ -91,6 +107,7 @@ void LiveProbes3D::follow(const lighting3d::LightProbeGrid3D& grid, std::uint64_
         .lights = lights.digest,
         .sky = world.sky,
         .irradiance = world.irradiance,
+        .volumes = findVolumes(grid, *world.address, volumes, rays),
     };
 
     if (subject == found && !moved) {
@@ -289,7 +306,7 @@ int LiveProbes3D::plan(ProbeRays3D& rays, int most, bool repeats) {
         settings.run[0] = first;
         settings.run[1] = probes;
         settings.run[2] = static_cast<std::int32_t>(scene->getRoot());
-        rays.add(settings, *scene, subject->sky ? subject->sky->cube : gpu::Device::Image{}, getState());
+        rays.add(settings, *scene, levels[static_cast<std::size_t>(index)].volume, subject->sky ? subject->sky->cube : gpu::Device::Image{}, getState());
         addChanged(levels[static_cast<std::size_t>(index)], first, probes);
         cursor += probes;
         sent += probes * perProbe;

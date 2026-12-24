@@ -606,7 +606,7 @@ void LightProbeGrids3D::showRays(Entry& entry) {
     ++entry.revision;
 }
 
-void LightProbeGrids3D::planRays(std::span<const LiveProbes3D::World> worlds, int raysPerFrame, bool first) {
+void LightProbeGrids3D::planRays(std::span<const LiveProbes3D::World> worlds, const RadianceVolumes3D& volumes, int raysPerFrame, bool first) {
     if (rays) {
         rays->begin();
     }
@@ -669,7 +669,7 @@ void LightProbeGrids3D::planRays(std::span<const LiveProbes3D::World> worlds, in
 
         std::ranges::transform(entry->middles, middles.begin(), &Middle::place);
         probes->place(entry->grid, middles);
-        probes->follow(entry->grid, entry->subject.refreshes, *world);
+        probes->follow(entry->grid, entry->subject.refreshes, *world, volumes, *rays);
     }
 
     // The light goes along with every grid in sight, also with one whose scene has yet to take a change.

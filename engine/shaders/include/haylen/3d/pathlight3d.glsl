@@ -179,11 +179,6 @@ bool path_light_reaches(int index, uint instance) {
     return (floatBitsToUint(path_light(index, 4).y) & path_instance(instance).w) != 0u;
 }
 
-mat3 path_axes(vec3 normal) {
-    vec3 across = normalize(cross(abs(normal.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), normal));
-    return mat3(across, cross(normal, across), normal);
-}
-
 // The unshadowed light of a lamp at a point: the direction toward it, its distance, and the light that reaches the point from there, with the size of its source as half of the angle that the point sees.
 struct PathLamp {
     vec3 direction;
@@ -324,6 +319,36 @@ vec3 path_reach_lamp(PathPoint point, PathLamp lamp, float shadows, vec2 pair) {
     vec3 l = normalize(path_axes(lamp.direction) * vec3(radius * cos(2.0 * kPathPi * pair.y), radius * sin(2.0 * kPathPi * pair.y), 1.0));
     return mix(vec3(1.0), path_reach(path_leave(point, l), l, lamp.distance, kPathSeesLamp), shadows);
 }
+
+// The illuminance that one of the lamps and the areas of light, picked by its guess, gives the two sides of a surface.
+void path_add_lamp(int end, PathPoint point, bool passes, inout vec3 front, inout vec3 back) {
+    float taken;
+    float total;
+    int picked = path_pick_light(end, point.instance, point.position, point.normal, passes, taken, total);
+    if (picked < 0) {
+        return;
+    }
+
+    vec2 pair = path_random_pair();
+    vec3 direction;
+    vec3 light;
+    if (path_is_area(picked)) {
+        PathAim aim = path_aim_at_area(picked, point.position, pair);
+        if (aim.density <= 0.0) {
+            return;
+        }
+        direction = aim.direction;
+        light = path_light(picked, 2).rgb * path_reach(path_leave(point, direction), direction, aim.distance * 0.9999, kPathSeesLamp) * (path_area_window(picked, point.position) / aim.density);
+    } else {
+        PathLamp lamp = path_find_lamp(picked, point.position);
+        direction = lamp.direction;
+        light = lamp.light * path_reach_lamp(point, lamp, path_light(picked, 4).x, pair);
+    }
+
+    float facing = dot(point.normal, direction);
+    front += light * (max(facing, 0.0) * total / taken);
+    back += light * (max(-facing, 0.0) * total / taken);
+}
 @end
 
 // The light of a sky that a path may meet or look for, by the table of `haylen_path_sky_fill3d`. A program that pastes it has `haylen_path_lights3d` before it and defines `path_sky_sum`, the sum of the light of the cells of the table up to one, and 0 for the cell before the first.
@@ -403,7 +428,7 @@ float path_weigh(float taken, float other) {
 }
 @end
 
-// The surfaces as light that scatters evenly meets them. A program that pastes it has `haylen_path_lights3d` before it.
+// The surfaces as light that scatters evenly meets them. A program that pastes it has `haylen_path_material3d` before it.
 @block haylen_path_matter3d
 // What a surface does with light that falls on it, in shares of each color: what it scatters back and what it scatters through to its other side, with the light that it sends out itself and the share of the light that it lets through straight.
 struct PathMatter {
@@ -431,35 +456,5 @@ PathMatter path_find_matter(PathPoint point) {
     matter.emission = path_material(material, 3u).rgb * haylen_decode_srgb(path_texture(point, 4u, vec4(1.0)).rgb);
     matter.straight = base * transmission;
     return matter;
-}
-
-// The illuminance that one of the lamps and the areas of light, picked by its guess, gives the two sides of a surface.
-void path_add_lamp(int end, PathPoint point, bool passes, inout vec3 front, inout vec3 back) {
-    float taken;
-    float total;
-    int picked = path_pick_light(end, point.instance, point.position, point.normal, passes, taken, total);
-    if (picked < 0) {
-        return;
-    }
-
-    vec2 pair = path_random_pair();
-    vec3 direction;
-    vec3 light;
-    if (path_is_area(picked)) {
-        PathAim aim = path_aim_at_area(picked, point.position, pair);
-        if (aim.density <= 0.0) {
-            return;
-        }
-        direction = aim.direction;
-        light = path_light(picked, 2).rgb * path_reach(path_leave(point, direction), direction, aim.distance * 0.9999, kPathSeesLamp) * (path_area_window(picked, point.position) / aim.density);
-    } else {
-        PathLamp lamp = path_find_lamp(picked, point.position);
-        direction = lamp.direction;
-        light = lamp.light * path_reach_lamp(point, lamp, path_light(picked, 4).x, pair);
-    }
-
-    float facing = dot(point.normal, direction);
-    front += light * (max(facing, 0.0) * total / taken);
-    back += light * (max(-facing, 0.0) * total / taken);
 }
 @end

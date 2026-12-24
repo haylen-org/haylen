@@ -21,6 +21,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
+class RadianceVolume3D;
 class TraceScene3D;
 
 // The programs of `lightprobes3d.glsl` with what the grids of light probes that follow their worlds share: the runs of the frame, each of which sends the rays of a range of probes and folds what they found into the state of their grid, the moves that bring the light of a state along with its grid, and the drawing of that state into the pages of the light.
@@ -88,8 +89,12 @@ class ProbeRays3D final {
     // Whether the programs of the rays compiled, which the first call starts in the background.
     [[nodiscard]] bool isReady() const;
 
+    // Whether the program that sends the rays through a volume of voxels compiled, which the first call starts in the background.
+    [[nodiscard]] bool canMarch() const;
+
     // Starts the runs of a frame.
     void begin() noexcept {
+        blocks.clear();
         runs.clear();
         moves.clear();
     }
@@ -108,8 +113,8 @@ class ProbeRays3D final {
     // Adds a move, which brings the light into a state before any run of the frame, from the state that held it before or, for an invalid one, from the state itself.
     void add(const Move& move, gpu::Device::Buffer before, gpu::Device::Buffer state);
 
-    // Adds a run through a scene that stands, whose sky is an invalid image for a world without one.
-    void add(const Settings& settings, TraceScene3D& scene, gpu::Device::Image sky, gpu::Device::Buffer state);
+    // Adds a run through a scene that stands, or through a volume of voxels that holds its surfaces, whose sky is an invalid image for a world without one.
+    void add(const Settings& settings, TraceScene3D& scene, const RadianceVolume3D* volume, gpu::Device::Image sky, gpu::Device::Buffer state);
 
     // Writes the blocks of the moves and the runs before the passes of the frame.
     void upload();
@@ -124,11 +129,13 @@ class ProbeRays3D final {
   private:
     struct Run {
         TraceScene3D* scene = nullptr;
+        const RadianceVolume3D* volume = nullptr;
         gpu::Device::Image sky{};
         gpu::Device::Buffer state{};
         int rays = 0;
         int probes = 0;
         std::size_t slot = 0;
+        std::size_t volumeSlot = 0;
     };
 
     struct Moved {
@@ -143,7 +150,9 @@ class ProbeRays3D final {
         std::array<std::int32_t, 4> counts{};
     };
 
+    // The runs and the moves of a frame, each of which takes a slot for its numbers and one for those of its volume at most.
     static constexpr std::size_t kMostRuns = 128;
+    static constexpr std::size_t kMostSlots = 2 * kMostRuns;
     static constexpr std::size_t kSlotBytes = 2 * gpu::Device::kUniformBufferAlignment;
     static_assert(sizeof(Settings) <= kSlotBytes && sizeof(Move) <= kSlotBytes, "The blocks of a run and of a move fit their slots.");
 
@@ -152,14 +161,19 @@ class ProbeRays3D final {
     static constexpr int kMoveGroup = 16;
     static constexpr std::size_t kHeldSlot = 6;
     static constexpr std::size_t kRaysSlot = 7;
+    static constexpr std::size_t kSurfacesSlot = 8;
+    static constexpr std::size_t kNormalsSlot = 12;
 
     // Writes a block into the next slot of the frame and returns the slot.
     std::size_t takeSlot(std::span<const std::byte> block);
+    void bindScene(const Run& run, gpu::Device::ComputeBindings& bindings) const;
+    void bindVolume(const Run& run, gpu::Device::ComputeBindings& bindings) const;
     void draw(gpu::Device::Pipeline pipeline, gpu::Device::Buffer state, const Sheet& sheet, int firstRow, int rows);
 
     graphics::Device& device;
     graphics::Shader shader;
     graphics::ComputeProgram traceProgram;
+    graphics::ComputeProgram marchProgram;
     graphics::ComputeProgram foldProgram;
     graphics::ComputeProgram moveProgram;
     graphics::Buffer params;
