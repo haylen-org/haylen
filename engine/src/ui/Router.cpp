@@ -230,6 +230,16 @@ std::optional<core::Json> Router::read(std::string_view text, Type type) {
     return std::nullopt;
 }
 
+// The scheme and the host of an address mean the same in any case, unlike its path.
+bool Router::holds(const std::vector<std::string>& names, std::string_view name) {
+    // clang-format off
+    const auto lower = [](char character) {
+        return character >= 'A' && character <= 'Z' ? static_cast<char>(character - 'A' + 'a') : character;
+    };
+    return std::ranges::any_of(names, [name, lower](const std::string& entry) { return std::ranges::equal(entry, name, {}, lower, lower); });
+    // clang-format on
+}
+
 // A link of a scheme of the app reads its host as the first segment, a web link of a host of the app reads only its path, and a location reads as a path. The fragment never takes part.
 std::optional<Router::Address> Router::parse(std::string_view link) const {
     link = link.substr(0, link.find('#'));
@@ -244,8 +254,8 @@ std::optional<Router::Address> Router::parse(std::string_view link) const {
         const std::string_view rest = path.substr(separator + 3);
         const std::size_t slash = rest.find('/');
         const std::string_view host = rest.substr(0, slash);
-        const bool ownScheme = std::ranges::find(options.schemes, scheme) != options.schemes.end();
-        const bool ownHost = std::ranges::find(options.hosts, host) != options.hosts.end();
+        const bool ownScheme = holds(options.schemes, scheme);
+        const bool ownHost = holds(options.hosts, host);
         if (!ownScheme && !ownHost) {
             return std::nullopt;
         }

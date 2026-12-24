@@ -155,6 +155,7 @@ class Router final : public std::enable_shared_from_this<Router> {
     [[nodiscard]] static std::string decode(std::string_view text, bool query);
     [[nodiscard]] static std::string encode(std::string_view text);
     [[nodiscard]] static std::optional<core::Json> read(std::string_view text, Type type);
+    [[nodiscard]] static bool holds(const std::vector<std::string>& names, std::string_view name);
     [[nodiscard]] std::optional<Address> parse(std::string_view link) const;
     [[nodiscard]] const Route& findRoute(std::string_view name) const;
 

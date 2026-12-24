@@ -116,6 +116,8 @@ TEST_F(RouterTest, MatchesLinksWithTheirTypedParameters) {
     const std::optional<haylen::ui::Router::Match> home = router->match("/home");
     ASSERT_TRUE(home.has_value());
     EXPECT_EQ(home->route->name, "home");
+    EXPECT_TRUE(router->match("HTTPS://Music.Example.com/artist/42").has_value());
+    EXPECT_TRUE(router->match("Music://artist/42").has_value());
     EXPECT_FALSE(router->match("music://artist/42/album/seven").has_value());
     EXPECT_FALSE(router->match("photos://artist/42").has_value());
     EXPECT_FALSE(router->match("https://other.example.com/artist/42").has_value());
