@@ -31,6 +31,7 @@ class Renderer3DFixture : public ::testing::TestWithParam<gpu::Api> {
     // Whether the lights of 3D cast shadows on the device, which a driver of the table of driver issues keeps from them.
     static constexpr std::string_view kNoShadows = "The device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, which the capability \"depthReadsBesideComparisons\" tells, so its lights cast no shadows and its transmissive surfaces show no light behind them.";
 
+    // Starts the engine of the test, unless a suite already gave the test the engine and the surface of the test before it.
     void SetUp() override;
     void TearDown() override;
 

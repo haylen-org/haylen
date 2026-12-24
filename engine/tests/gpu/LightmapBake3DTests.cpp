@@ -120,16 +120,16 @@ TEST_P(GpuLightmapBake3DTest, KeepsTheLightOfALampInAClosedRoom) {
     const MeshInstance3D room = add(data, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}));
     const LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.2F, 0.1F, -0.1F}, .range = 1000.0F, .castsShadows = true});
     std::vector<Baked> bakes{
-        {.options = {.width = 24, .height = 16, .bounces = 16, .realTime = {lamp}}},
-        {.options = {.width = 48, .height = 32, .bounces = 16}},
-        {.options = {.width = 96, .height = 64, .bounces = 16, .baked = {lamp}}},
+        {.options = {.width = 24, .height = 16, .samples = 64, .bounces = 16, .realTime = {lamp}}},
+        {.options = {.width = 24, .height = 32, .samples = 64, .bounces = 16}},
+        {.options = {.width = 48, .height = 32, .samples = 64, .bounces = 16, .baked = {lamp}}},
     };
     ASSERT_NO_FATAL_FAILURE(bake(room, bakes));
 
     constexpr float kFirst = 4.0F * math::Math::kPi / 24.0F;
     EXPECT_EQ(getMean(*bakes[0].result, 0, 24).x, 0.0F);
-    EXPECT_NEAR(getMean(*bakes[1].result, 0, 48).x, kFirst, kFirst * 0.03F);
-    EXPECT_NEAR(getMean(*bakes[2].result, 0, 96).x, kFirst * 2.0F, kFirst * 0.06F);
+    EXPECT_NEAR(getMean(*bakes[1].result, 0, 24).x, kFirst, kFirst * 0.03F);
+    EXPECT_NEAR(getMean(*bakes[2].result, 0, 48).x, kFirst * 2.0F, kFirst * 0.06F);
 }
 
 // A box under the sun leaves its shadow in the lightmap of the floor, and one that moves later, in a layer that the bake does not take, leaves none.

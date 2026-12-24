@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "gpu/support/GpuFixture.hpp"
+#include "gpu/support/OffscreenSurface.hpp"
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Capabilities3D.hpp"
@@ -32,6 +33,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -43,13 +45,40 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::graphics3d {
 
 // Traces views on the device of each graphics API, and compares their light with the one that the raster draws where both show the same, and with the sum that light which bounces between even surfaces has.
 class GpuPathTracer3DTest : public test::Renderer3DFixture {
   protected:
+    // The longest that the program of the paths takes to compile, once for each engine. It is the largest program of the engine, and the WebGPU of SwiftShader, which draws on one thread of the processor, needs minutes for it, about half of this wait, where a GPU needs seconds. Every other wait of the tests stays short, so a trace that hangs fails soon.
+    static constexpr std::chrono::minutes kCompileWait{10};
+    static constexpr std::chrono::minutes kTraceWait{2};
+
+    // The engine that the tests of one device hand from one to the next, so the program of the paths compiles once for all of them, with the surface that it draws into, which outlives it.
+    struct Shared {
+        gpu::Api api;
+        std::unique_ptr<test::OffscreenSurface> surface;
+        std::unique_ptr<test::EngineFixture> fixture;
+    };
+
+    static void TearDownTestSuite() {
+        shared.reset();
+    }
+
     void SetUp() override {
+        if (shared && shared->api != GetParam()) {
+            shared.reset();
+        }
+
+        const bool compiled = shared != nullptr;
+        if (compiled) {
+            surface = std::move(shared->surface);
+            fixture = std::move(shared->fixture);
+            shared.reset();
+        }
+
         Renderer3DFixture::SetUp();
         if (IsSkipped() || HasFatalFailure()) {
             return;
@@ -62,6 +91,21 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
         }
 
         useLight();
+        if (!compiled) {
+            static_cast<void>(add(Primitives3D::box({}), {}));
+            static_cast<void>(trace({.samples = 1, .denoise = false}, kCompileWait));
+            world = std::make_shared<RenderWorld3D>();
+            camera.pathTracing.reset();
+        }
+    }
+
+    // A test that failed keeps its engine for itself, since what broke it could fail the tests after it too.
+    void TearDown() override {
+        if (fixture && !IsSkipped() && !HasFailure() && endScene()) {
+            shared = std::make_unique<Shared>(Shared{.api = GetParam(), .surface = std::move(surface), .fixture = std::move(fixture)});
+        }
+
+        Renderer3DFixture::TearDown();
     }
 
     MeshInstance3D add(const MeshData3D& data, const Material3D::Options& options, const math::Mat4& transform = math::Mat4::identity()) {
@@ -69,7 +113,7 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
     }
 
     // Draws the world in every frame until the image of the paths is done, and reads its light.
-    [[nodiscard]] graphics::Device::TargetLight trace(const PathTracing3D& paths) {
+    [[nodiscard]] graphics::Device::TargetLight trace(const PathTracing3D& paths, std::chrono::minutes wait = kTraceWait) {
         camera.pathTracing = paths;
         core::Engine& engine = fixture->engine();
         // clang-format off
@@ -85,7 +129,7 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
             return progress && (progress->state == PathTracing3D::State::Done || progress->state == PathTracing3D::State::Unsupported);
         };
         // clang-format on
-        EXPECT_TRUE(fixture->frameUntil(isDone, std::chrono::minutes(2))) << "The image of the paths was never done.";
+        EXPECT_TRUE(fixture->frameUntil(isDone, wait)) << "The image of the paths was never done.";
         EXPECT_EQ(reason, "");
         return readTargetLight();
     }
@@ -142,6 +186,17 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
         EXPECT_GT(compared, kSize * kSize / 2) << what;
         EXPECT_EQ(different, 0) << what;
     }
+
+  private:
+    // Replaces the scene, which draws what the test holds, with an empty one, and returns whether that one drew.
+    [[nodiscard]] bool endScene() {
+        const auto empty = std::make_shared<test::DrawingScene>([](core::Engine&) {}, 1);
+        core::Engine& engine = fixture->engine();
+        engine.getService<core::SceneManager>().replace(empty);
+        return fixture->frameUntil([&engine, &empty] { return empty->hasDrawnItsFrames(engine); });
+    }
+
+    static inline std::unique_ptr<Shared> shared;
 };
 
 // Unlit surfaces show in the traced view where the raster draws them, through a camera that leans, one without perspective and one whose edges differ, and a surface that only the raster draws hides behind and in front of them by the same depth.
@@ -261,7 +316,7 @@ TEST_P(GpuPathTracer3DTest, SumsTheReflectionsInAClosedRoom) {
         }
     }, capturing.getLifetime());
     // clang-format on
-    ASSERT_TRUE(fixture->frameUntil([&captured, &failure] { return captured || !failure.empty(); }, std::chrono::minutes(2)));
+    ASSERT_TRUE(fixture->frameUntil([&captured, &failure] { return captured || !failure.empty(); }, kTraceWait));
     ASSERT_TRUE(captured) << failure;
     EXPECT_NEAR(captured->image.getPixel(20, 40).r, kGlow * 1.875F, 0.01F);
 }
