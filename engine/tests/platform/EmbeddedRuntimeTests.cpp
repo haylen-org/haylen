@@ -457,12 +457,12 @@ TEST_F(EmbeddedRuntimeTest, AddsTheEnginePartsOfThePluginsThatTheAppLists) {
     other->start();
     ASSERT_NE(other->getEngine(), nullptr);
     app.frames(2);
-    const std::uint32_t updates = getCounterUpdates(*listing);
-    EXPECT_EQ(updates, getCounterUpdates(*other) + 3);
+    const std::uint32_t counted = getCounterUpdates(*listing);
+    EXPECT_EQ(counted, getCounterUpdates(*other) + 3);
 
     other->stop();
     app.frames(2);
-    EXPECT_EQ(getCounterUpdates(*listing), updates + 2);
+    EXPECT_EQ(getCounterUpdates(*listing), counted + 2);
 }
 
 // A recording plays the same frames again on the app that started again: the same seconds and the same input at the same moments, while the live input of the player waits outside.
