@@ -1313,6 +1313,29 @@ TEST_P(GpuRenderer3DTest, AddsUpVolumesOfFogInAnyOrder) {
     }
 }
 
+// A volume of fog in the upper right part of an orthographic view covers the background there alone, since its rays run side by side, whether the fog fills a grid or not.
+TEST_P(GpuRenderer3DTest, ShowsAVolumeOfFogAtItsPlaceInAnOrthographicView) {
+    constexpr float kDensity = 0.5F;
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 4.0F;
+    camera.position = {0.0F, 0.0F, 4.0F};
+    camera.lookAt({});
+    camera.clearColor = math::Color::black();
+    const float expected = 1.0F - std::exp(-kDensity * 2.0F);
+
+    // The fog of a grid blends between the middles of its cells of 16 pixels, a meter wide here, and the cells go on past the edges of the view. The volume covers the cells around the corner of the view, so the bright point blends only cells that it fills, and every dark point only cells that it leaves empty.
+    for (const float scattering : {0.0F, 1.0F}) {
+        SCOPED_TRACE(scattering);
+        const graphics3d::FogVolumeInstance3D volume = world->addFogVolume({.position = {1.875F, 1.875F, 0.0F}, .size = {2.25F, 2.25F, 2.0F}, .density = kDensity, .fadeDistance = 0.0F, .color = math::Color::white(), .scattering = scattering});
+        const graphics::Image image = readScene();
+        EXPECT_NEAR(readLight(image, kSize * 7 / 8, kSize / 8 - 1), expected, kLightTolerance);
+        EXPECT_NEAR(readLight(image, kSize / 4, kSize / 4), 0.0F, kTolerance);
+        EXPECT_NEAR(readLight(image, kSize * 3 / 4, kSize * 3 / 4), 0.0F, kTolerance);
+        EXPECT_NEAR(readLight(image, kSize / 2, kSize / 2), 0.0F, kTolerance);
+        world->removeFogVolume(volume);
+    }
+}
+
 // A volume that crosses the end of the grid of a view goes on behind it with the same light, so the end shows no line.
 TEST_P(GpuRenderer3DTest, CarriesAVolumeOfFogPastTheEndOfTheGrid) {
     if (!gathersFog()) {

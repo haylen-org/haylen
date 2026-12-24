@@ -2032,7 +2032,7 @@ vec3 haylen_copied_light(vec2 place, float level) {
 
 // The light that reaches a place of the copy of the light of the view at a mip level, or the light of the sky along the direction the light leaves in, where the place lies outside the view. The copy holds what lies behind the surface through all of the fog between it and the eye, so the part of the fog in front of the surface, which `medium` holds, leaves it here and comes back once with the surface.
 vec3 haylen_transmission_light(vec3 p, vec3 place, vec3 leaving, float level, vec4 medium) {
-    vec3 sky = haylen_media_cover(haylen_sky_light(p, leaving), haylen_media_sky_fog(leaving));
+    vec3 sky = haylen_media_cover(haylen_sky_light(p, leaving), haylen_media_sky_fog(haylen_draw_ray_start(p), leaving));
     vec3 behind = mix(sky, haylen_copied_light(place.xy, level), place.z);
     return haylen_media_behind(behind, medium);
 }

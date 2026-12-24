@@ -122,14 +122,13 @@ float haylen_fog_through(vec3 point, vec3 direction, float meters) {
     return 1.0 - (1.0 - haylen_fog_passes(crossed)) * haylen_fog_limits.x;
 }
 
-// The share of the light that it lets through along a ray without an end, from the height of the eye.
-float haylen_fog_endless(vec3 direction) {
+// The share of the light that it lets through along a ray without an end, from the height of the place where the ray starts.
+float haylen_fog_endless(vec3 from, vec3 direction) {
     if (haylen_fog_light.a < 0.5) {
         return 1.0;
     }
 
-    vec3 eye = haylen_lights_eye();
-    float height = eye.y + direction.y * max(haylen_fog_numbers.w, haylen_view_reach(eye, direction));
+    float height = from.y + direction.y * max(haylen_fog_numbers.w, haylen_view_reach(from, direction));
     float crossed = haylen_media_endless(height, direction.y, haylen_fog_numbers.yz);
     return 1.0 - (1.0 - haylen_fog_passes(crossed)) * haylen_fog_limits.x;
 }
@@ -366,14 +365,14 @@ vec4 haylen_fog_crossed(vec3 from, vec3 direction, float near, float far, float 
     return haylen_media_join(gathered, vec4(light * (1.0 - passes), passes));
 }
 
-// The fog between the eye and the background of the view in a direction, as the light that it scatters and the share of the background that it lets through. The fog of the world hides its share of the background, and the volumes all that they cover.
-vec4 haylen_media_sky_fog(vec3 direction) {
+// The fog between the start of a ray and the background of the view in its direction, as the light that it scatters and the share of the background that it lets through. The fog of the world hides its share of the background, and the volumes all that they cover.
+vec4 haylen_media_sky_fog(vec3 from, vec3 direction) {
     if (haylen_fog_light.a < 0.5 && haylen_fog_volume_sun.w < 0.5) {
         return vec4(0.0, 0.0, 0.0, 1.0);
     }
 
-    float last = 1.0 - (1.0 - haylen_fog_endless(direction)) * haylen_fog_limits.y;
-    return haylen_fog_crossed(haylen_lights_eye(), direction, 0.0, kHaylenFogEndless, haylen_fog_limits.y, last);
+    float last = 1.0 - (1.0 - haylen_fog_endless(from, direction)) * haylen_fog_limits.y;
+    return haylen_fog_crossed(from, direction, 0.0, kHaylenFogEndless, haylen_fog_limits.y, last);
 }
 #endif
 @end
@@ -481,19 +480,25 @@ vec4 haylen_fog_gathered_background(vec3 from, vec3 direction, vec2 pixel, int e
 }
 #endif
 
-// The fog between the eye and the background of the view, as much of it as the fog lays over the background. The sky already holds its air.
-vec4 haylen_fog_background(vec3 direction, vec2 pixel, int eye) {
+// The ray along which the view sees what lies in a pixel, from the point of the pixel on the near plane, counted from the eye, and the direction that a camera of parallel rays looks along with 1 in its fourth number, or 0 for any other camera. The rays of a camera start at its eye, and parallel ones side by side on its plane.
+void haylen_fog_pixel_ray(vec3 near, vec4 facing, out vec3 from, out vec3 direction) {
+    bool parallel = facing.w > 0.5;
+    from = haylen_lights_eye() + (parallel ? near - facing.xyz * dot(near, facing.xyz) : vec3(0.0));
+    direction = parallel ? facing.xyz : normalize(near);
+}
+
+// The fog between the start of the ray of a pixel and the background of the view, as much of it as the fog lays over the background. The sky already holds its air.
+vec4 haylen_fog_background(vec3 from, vec3 direction, vec2 pixel, int eye) {
 #ifdef HAYLEN_STORAGE_BUFFERS
     if (haylen_fog_grid.x > 0.0) {
         float reach = haylen_fog_grid.w;
         float opacity = haylen_fog_light.a > 0.5 ? haylen_fog_limits.y : 1.0;
-        vec3 from = haylen_lights_eye();
         vec4 front = haylen_fog_gathered_background(from, direction, pixel, eye, reach, opacity);
-        float last = 1.0 - (1.0 - haylen_fog_endless(direction)) * opacity;
+        float last = 1.0 - (1.0 - haylen_fog_endless(from, direction)) * opacity;
         return haylen_media_join(front, haylen_fog_crossed(from, direction, reach, kHaylenFogEndless, opacity, last));
     }
 #endif
-    return haylen_media_sky_fog(direction);
+    return haylen_media_sky_fog(from, direction);
 }
 #endif
 @end

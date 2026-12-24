@@ -101,6 +101,7 @@ void CloudVolumes3D::lay(const Images& images, const Frame& frame, const Target&
         .size = {static_cast<float>(images.width), static_cast<float>(images.height), static_cast<float>(frame.detail.pixels), 0.0F},
         .settings = {target.light, target.compresses ? 1.0F : 0.0F, frame.farDepth, target.unsignedLight ? 1.0F : 0.0F},
         .positions = makePositions(frame),
+        .facing = makeFacing(frame),
     };
 
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -286,6 +287,7 @@ void CloudVolumes3D::drawVeil(const Frame& frame, const Target& target, int view
         .settings = {target.light, target.compresses ? 1.0F : 0.0F, frame.farDepth, target.unsignedLight ? 1.0F : 0.0F},
         .sky = {frame.horizon, static_cast<float>(AirTables3D::kSkyRows), 0.0F, 0.0F},
         .positions = makePositions(frame),
+        .facing = makeFacing(frame),
     };
     block.toWorld = makeEyes(frame).toWorld;
 
@@ -340,6 +342,12 @@ std::array<std::array<float, 4>, 2> CloudVolumes3D::makePositions(const Frame& f
     const math::Vec3& first = frame.eyes.front().position;
     const math::Vec3& second = frame.eyes.back().position;
     return {{{first.x, first.y, first.z, 0.0F}, {second.x, second.y, second.z, 0.0F}}};
+}
+
+// The last number of a projection is 1 for parallel rays and 0 for the rays of an eye.
+std::array<float, 4> CloudVolumes3D::makeFacing(const Frame& frame) noexcept {
+    const Eye& eye = frame.eyes.front();
+    return {eye.forward.x, eye.forward.y, eye.forward.z, eye.reconstruction.offsets[3]};
 }
 
 std::array<std::array<float, 16>, 2> CloudVolumes3D::makePrevious(const Frame& frame) noexcept {

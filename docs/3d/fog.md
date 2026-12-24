@@ -210,9 +210,10 @@ A surface shader and a raw shader that write their light through the library tak
 | Function | What it gives |
 | --- | --- |
 | `vec4 haylen_media_fog(vec3 point)` | The fog, its volumes and the air between the eye and a point of the world: the light that they scatter and, in its alpha, the share of the light of the point that they let through. |
-| `vec4 haylen_media_sky_fog(vec3 direction)` | The fog and its volumes between the eye and the background in a direction. |
+| `vec4 haylen_media_sky_fog(vec3 from, vec3 direction)` | The fog and its volumes between a place and the background in a direction. |
+| `vec3 haylen_draw_ray_start(vec3 point)` | Where the ray of the view that sees a point of the world starts: the eye, or a place on the plane of an `orthographic` camera. It is the `from` of the fog behind that point. |
 
-Both come before the exposure of the view, as `s.emission` and the light of a surface do. The [math of a medium](surfaces.md#the-light-inside-a-medium) joins them with a medium of the shader.
+The light of both fogs comes before the exposure of the view, as `s.emission` and the light of a surface does. The [math of a medium](surfaces.md#the-light-inside-a-medium) joins them with a medium of the shader.
 
 ## Fog from C++
 

@@ -466,9 +466,11 @@ vec3 fog_eye;
 @include_block haylen_view_lights3d
 @include_block haylen_view_fog3d
 
-// The light that the fog scatters toward the eye up to a distance along the ray of a pixel, times the exposure of the view, and the share of the light behind it that it lets through. The clouds are a part of the background, so the fog hides as much of them as it hides of the sky, and they hold the air in front of them already.
-vec4 cloud_fog(vec3 direction, float meters, vec2 pixel, int eye) {
-    vec3 from = haylen_lights_eye();
+// The light that the fog scatters toward the eye up to a distance along the ray of a pixel, as `haylen_fog_pixel_ray` finds it, times the exposure of the view, and the share of the light behind it that it lets through. The clouds are a part of the background, so the fog hides as much of them as it hides of the sky, and they hold the air in front of them already.
+vec4 cloud_fog(vec3 near, vec4 facing, float meters, vec2 pixel, int eye) {
+    vec3 from;
+    vec3 direction;
+    haylen_fog_pixel_ray(near, facing, from, direction);
     float opacity = haylen_fog_light.a > 0.5 ? haylen_fog_limits.y : 1.0;
     vec4 front = vec4(0.0, 0.0, 0.0, 1.0);
     float reach = 0.0;
@@ -494,7 +496,7 @@ vec4 cloud_fog(vec3 direction, float meters, vec2 pixel, int eye) {
 @include_block haylen_view3d
 @include_block cloudvolumes3d_surface
 
-// For each eye, the matrix, the direction and the numbers of the depth, as the march takes them. The place that takes a pixel of the view to clip space, the size of the clouds with the pixels of the view along a texel of them, and the factor of the light, 1 for a view of 8 bits, which keeps its light compressed, the farthest depth and 1 for a format without light below 0. Then the position of each eye, which the fog starts from.
+// For each eye, the matrix, the direction and the numbers of the depth, as the march takes them. The place that takes a pixel of the view to clip space, the size of the clouds with the pixels of the view along a texel of them, and the factor of the light, 1 for a view of 8 bits, which keeps its light compressed, the farthest depth and 1 for a format without light below 0. Then the position of each eye, which the fog starts from, and the direction that a camera of parallel rays looks along with 1 in its fourth number.
 layout(binding=0) uniform cloudvolumes3d_lay_params {
     mat4 eye_to_world[2];
     vec4 eye_forward[2];
@@ -505,6 +507,7 @@ layout(binding=0) uniform cloudvolumes3d_lay_params {
     vec4 lay_size;
     vec4 lay_settings;
     vec4 lay_eyes[2];
+    vec4 lay_facing;
 };
 @sample_type depth_image depth
 @sampler_type depth_sampler nonfiltering
@@ -556,7 +559,7 @@ void main() {
 #ifdef HAYLEN_STEREO
     fog_eye = lay_eyes[haylen_eye].xyz;
 #endif
-    vec4 fog = cloud_fog(direction, away / gathered.a, gl_FragCoord.xy, haylen_eye);
+    vec4 fog = cloud_fog(near.xyz / near.w, lay_facing, away / gathered.a, gl_FragCoord.xy, haylen_eye);
     light = light * fog.a + fog.rgb;
 #endif
     light = min(light, vec3(kHaylenBrightestLight));
@@ -582,13 +585,14 @@ void main() {
 @include_block haylen_cloud_shape3d
 @include_block haylen_clouds3d
 
-// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin. The place that takes a pixel of the view to clip space, the factor of the light, 1 for a view that keeps its light compressed, the farthest depth and 1 for a format without light below 0, and the height of the horizon with the rows of the table of the sky. Then the position of each eye, which the fog starts from.
+// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin. The place that takes a pixel of the view to clip space, the factor of the light, 1 for a view that keeps its light compressed, the farthest depth and 1 for a format without light below 0, and the height of the horizon with the rows of the table of the sky. Then the position of each eye, which the fog starts from, and the direction that a camera of parallel rays looks along with 1 in its fourth number.
 layout(binding=0) uniform cloudvolumes3d_veil_params {
     mat4 eye_to_world[2];
     vec4 veil_place;
     vec4 veil_settings;
     vec4 veil_sky;
     vec4 veil_eyes[2];
+    vec4 veil_facing;
 };
 @sample_type depth_image depth
 @sampler_type depth_sampler nonfiltering
@@ -622,7 +626,7 @@ void main() {
     fog_eye = veil_eyes[haylen_eye].xyz;
 #endif
     HaylenAir air = haylen_air(cloud_gas, cloud_haze, cloud_haze_extinction, cloud_ozone, cloud_ground);
-    vec4 fog = cloud_fog(direction, haylen_cloud_meters(air, cloud_place[0].w, direction.y), gl_FragCoord.xy, haylen_eye);
+    vec4 fog = cloud_fog(near.xyz / near.w, veil_facing, haylen_cloud_meters(air, cloud_place[0].w, direction.y), gl_FragCoord.xy, haylen_eye);
     color = color * fog.a + fog.rgb;
 #endif
     color = min(color, vec3(kHaylenBrightestLight));

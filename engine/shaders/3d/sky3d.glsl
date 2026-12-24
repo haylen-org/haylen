@@ -582,10 +582,11 @@ void main() {
 @end
 
 @fs sky3d_fog_fs
-// The matrix and the place of `sky3d_environment_fs`.
+// The matrix and the place of `sky3d_environment_fs`, then the direction that a camera of parallel rays looks along with 1 in its fourth number.
 layout(binding=0) uniform sky3d_fog_params {
     mat4 to_world;
     vec4 place;
+    vec4 facing;
 };
 #ifdef HAYLEN_STEREO
 // The position of each eye of a view of two eyes.
@@ -605,7 +606,7 @@ out vec4 frag_color;
 @include_block haylen_air3d
 @include_block haylen_view_fog3d
 
-// The fog lies over whatever background the view shows, premultiplied by the share of it that it hides.
+// The fog lies over whatever background the view shows, along the ray of each pixel, premultiplied by the share of it that it hides.
 void main() {
 #ifdef HAYLEN_STEREO
     vec4 near = sky_near;
@@ -617,7 +618,10 @@ void main() {
 #else
     int eye = 0;
 #endif
-    vec4 fog = haylen_fog_background(normalize(near.xyz / near.w), gl_FragCoord.xy, eye);
+    vec3 from;
+    vec3 direction;
+    haylen_fog_pixel_ray(near.xyz / near.w, facing, from, direction);
+    vec4 fog = haylen_fog_background(from, direction, gl_FragCoord.xy, eye);
     float hidden = 1.0 - fog.a;
     frag_color = vec4(haylen_view_light(fog.rgb / max(hidden, 1e-6)) * hidden, hidden);
 }

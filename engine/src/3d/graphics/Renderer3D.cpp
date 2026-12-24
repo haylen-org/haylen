@@ -1952,6 +1952,7 @@ struct Renderer3D::State {
     struct SkyFogBlock {
         std::array<float, 16> toWorld{};
         std::array<float, 4> place{};
+        std::array<float, 4> facing{};
     };
 
     // The programs of the sky queue: the flat background image, a panorama of the background around the view, the background of the environment, the one whose sky lies on a ground, that of an environment whose sky holds the sun and the moon of the world, that of one whose clouds pass in front of them and the fog in front of the background.
@@ -13457,7 +13458,7 @@ void Renderer3D::State::drawSky(View& view) {
     }
 }
 
-// The fog in front of the background covers the pixels of the view that no opaque or masked surface covers, along the direction of each pixel of the whole image that the view draws a part of.
+// The fog in front of the background covers the pixels of the view that no opaque or masked surface covers, along the ray of each pixel of the whole image that the view draws a part of.
 void Renderer3D::State::drawBackgroundFog(const View& view) {
     loadSkyShader();
     gpu::Device& gpu = device.getGpu();
@@ -13471,15 +13472,9 @@ void Renderer3D::State::drawBackgroundFog(const View& view) {
     bindLights(bindings, view, view.lightsBuffer);
     gpu.applyBindings(bindings);
 
-    SkyFogBlock block{.toWorld = {}, .place = getSkyPlace(view)};
-    if (view.camera.projection == Camera3D::Projection::Orthographic) {
-        // The rays of the view run parallel, so every pixel takes the direction of the view.
-        const math::Vec3 forward = view.camera.getForward();
-        block.toWorld = {0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, forward.x, forward.y, forward.z, 1.0F};
-    } else {
-        std::ranges::copy(getSkyToWorld(view).values, block.toWorld.begin());
-    }
-
+    const math::Vec3 forward = view.camera.getForward();
+    const float parallel = view.camera.projection == Camera3D::Projection::Orthographic ? 1.0F : 0.0F;
+    const SkyFogBlock block{.toWorld = getSkyToWorld(view).values, .place = getSkyPlace(view), .facing = {forward.x, forward.y, forward.z, parallel}};
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
     if (view.eyeLayer == 0) {
         const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);

@@ -188,6 +188,7 @@ class CloudVolumes3D final {
         std::array<float, 4> size{};
         std::array<float, 4> settings{};
         std::array<std::array<float, 4>, 2> positions{};
+        std::array<float, 4> facing{};
     };
 
     struct VeilBlock {
@@ -196,6 +197,7 @@ class CloudVolumes3D final {
         std::array<float, 4> settings{};
         std::array<float, 4> sky{};
         std::array<std::array<float, 4>, 2> positions{};
+        std::array<float, 4> facing{};
     };
 
     // The first of the texels that march in a frame with the texels from one to the next.
@@ -251,6 +253,7 @@ class CloudVolumes3D final {
     static void bindFog(gpu::Device::Bindings& bindings, const Target& target);
     [[nodiscard]] static EyesBlock makeEyes(const Frame& frame) noexcept;
     [[nodiscard]] static std::array<std::array<float, 4>, 2> makePositions(const Frame& frame) noexcept;
+    [[nodiscard]] static std::array<float, 4> makeFacing(const Frame& frame) noexcept;
     [[nodiscard]] static std::array<std::array<float, 16>, 2> makePrevious(const Frame& frame) noexcept;
     [[nodiscard]] gpu::Device::Pipeline getNoisePipeline(Program program);
     [[nodiscard]] gpu::Device::Pipeline getPicturePipeline(Program program, int views);
