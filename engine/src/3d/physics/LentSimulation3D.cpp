@@ -13,6 +13,7 @@
 #include "3d/physics/LentSoftBodyShape3D.hpp"
 #include "3d/physics/LentTrackedVehicleMotion3D.hpp"
 #include "3d/physics/LentWheeledVehicleMotion3D.hpp"
+#include "core/SinkList.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -231,9 +232,7 @@ void LentSimulation3D::removeIgnoredPair(HaylenHandle first, HaylenHandle second
 
 void LentSimulation3D::readJointRows(HaylenHandle body, HaylenSink sink) noexcept {
     simulation->readJointRows(body, rows);
-    for (const Simulation::JointRow& row : rows) {
-        ContractTypes3D::write(sink, ContractTypes3D::toContract(row));
-    }
+    core::SinkList::write(rows, [sink](const Simulation::JointRow& row) { ContractTypes3D::write(sink, ContractTypes3D::toContract(row)); });
 }
 
 void LentSimulation3D::markJointSolved(HaylenHandle joint, const Simulation3DClient::Forces& load) {
@@ -493,9 +492,7 @@ void LentSimulation3D::skinSoftBody(HaylenHandle softBody, const Simulation3DCli
 
 void LentSimulation3D::collectSoftBodies(haylen::math::Box3D box, std::uint32_t mask, HaylenSink softBodies) noexcept {
     simulation->collectSoftBodies(box, mask, softBodyIds);
-    for (const Simulation::SoftBodyId id : softBodyIds) {
-        ContractTypes3D::write(softBodies, Simulation3DClient::SoftBodyEntry{.softBody = id});
-    }
+    core::SinkList::write(softBodyIds, [softBodies](Simulation::SoftBodyId id) { ContractTypes3D::write(softBodies, Simulation3DClient::SoftBodyEntry{.softBody = id}); });
 }
 
 void LentSimulation3D::collectActiveBodies(HaylenSink bodies) noexcept {
@@ -510,9 +507,7 @@ void LentSimulation3D::collectBodies(HaylenSink bodies) noexcept {
 
 void LentSimulation3D::collectJoints(HaylenSink joints) noexcept {
     simulation->collectJoints(jointIds);
-    for (const Simulation::JointId id : jointIds) {
-        ContractTypes3D::write(joints, Simulation3DClient::JointEntry{.joint = id});
-    }
+    core::SinkList::write(jointIds, [joints](Simulation::JointId id) { ContractTypes3D::write(joints, Simulation3DClient::JointEntry{.joint = id}); });
 }
 
 haylen::math::Box3D LentSimulation3D::getBounds() noexcept {
@@ -580,16 +575,12 @@ void LentSimulation3D::release() noexcept {
     delete this;
 }
 
-void LentSimulation3D::writeHits(HaylenSink sink, std::span<const Simulation::Hit> found) {
-    for (const Simulation::Hit& hit : found) {
-        ContractTypes3D::write(sink, ContractTypes3D::toContract(hit));
-    }
+void LentSimulation3D::writeHits(HaylenSink sink, std::vector<Simulation::Hit>& found) {
+    core::SinkList::write(found, [sink](const Simulation::Hit& hit) { ContractTypes3D::write(sink, ContractTypes3D::toContract(hit)); });
 }
 
-void LentSimulation3D::writeBodies(HaylenSink sink, std::span<const Simulation::BodyId> found) {
-    for (const Simulation::BodyId id : found) {
-        ContractTypes3D::write(sink, Simulation3DClient::BodyEntry{.body = id});
-    }
+void LentSimulation3D::writeBodies(HaylenSink sink, std::vector<Simulation::BodyId>& found) {
+    core::SinkList::write(found, [sink](Simulation::BodyId id) { ContractTypes3D::write(sink, Simulation3DClient::BodyEntry{.body = id}); });
 }
 
 // The floats of a view that the world sized for the call.

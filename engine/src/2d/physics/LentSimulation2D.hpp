@@ -124,10 +124,10 @@ class LentSimulation2D final : public Simulation2DProvider {
   private:
     LentSimulation2D(std::unique_ptr<Simulation2D> lent, Shapes2DService& lender) noexcept;
 
-    void writeContacts(HaylenSink sink) const;
-    void writeBodies(HaylenSink sink) const;
-    void writeParts(HaylenSink sink) const;
-    static void writeHits(HaylenSink sink, std::span<const Simulation2D::Hit> found);
+    void writeContacts(HaylenSink sink);
+    void writeBodies(HaylenSink sink);
+    void writeParts(HaylenSink sink);
+    static void writeHits(HaylenSink sink, std::vector<Simulation2D::Hit>& found);
 
     std::unique_ptr<Simulation2D> simulation;
     Shapes2DService& shapes;

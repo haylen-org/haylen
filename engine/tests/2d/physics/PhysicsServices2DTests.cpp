@@ -62,10 +62,12 @@ class PhysicsServices2DTest : public ::testing::Test {
 
         [[nodiscard]] Simulation2DClient createSimulation(const Simulation2DClient::Settings& options) override {
             ++simulations;
-            return box2d.createSimulation(options);
+            newest = box2d.createSimulation(options);
+            return newest;
         }
 
         int simulations = 0;
+        Simulation2DClient newest;
 
       private:
         Backend2DClient box2d;
@@ -147,6 +149,20 @@ class PhysicsServices2DTest : public ::testing::Test {
         }
 
         std::uint64_t counter = 0;
+    };
+
+    // A reader of the bodies of one place that looks for those of another place as each one arrives.
+    struct NestedSearch {
+        Simulation2DClient simulation;
+        std::vector<HaylenHandle> found;
+
+        static void collect(void* user, const void* item) {
+            auto& search = *static_cast<NestedSearch*>(user);
+            search.found.push_back(static_cast<const HaylenPhysics2DSimulation2DBodyEntry*>(item)->body);
+            search.simulation.queryRect({1000.0F, -50.0F, 400.0F, 100.0F}, {.mask = ~0U}, HaylenSink{.write = &NestedSearch::skip, .user = nullptr});
+        }
+
+        static void skip(void*, const void*) {}
     };
 
     // A listener that makes every contact a little slippery, so the scenes cross the contact filter of the contract in every step.
@@ -321,6 +337,21 @@ TEST_F(PhysicsServices2DTest, ABackendRefusesAChainedStructThatItDoesNotKnowOnly
 
         EXPECT_EQ(world->getBodyCount(), 1U);
     }
+}
+
+TEST_F(PhysicsServices2DTest, ASinkThatAsksTheSimulationAgainStillReceivesEveryItemOfItsOwnQuery) {
+    const std::shared_ptr<World2D> world = createWorld();
+    std::vector<HaylenHandle> near;
+    for (int index = 0; index < 3; ++index) {
+        near.push_back(world->addBody({.shape = box({10.0F, 10.0F}), .position = {100.0F * static_cast<float>(index), 0.0F}}).getId());
+        static_cast<void>(world->addBody({.shape = box({10.0F, 10.0F}), .position = {1100.0F + 100.0F * static_cast<float>(index), 0.0F}}));
+    }
+
+    NestedSearch search{.simulation = relay->backend->newest, .found = {}};
+    search.simulation.queryRect({-50.0F, -50.0F, 400.0F, 100.0F}, {.mask = ~0U}, HaylenSink{.write = &NestedSearch::collect, .user = &search});
+    std::ranges::sort(near);
+    std::ranges::sort(search.found);
+    EXPECT_EQ(search.found, near);
 }
 
 TEST_F(PhysicsServices2DTest, AddsTheStepHooksAndHelpersOfAPluginToAWorldUntilTheirOwnerEnds) {

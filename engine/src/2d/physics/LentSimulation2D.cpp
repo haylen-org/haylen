@@ -8,6 +8,7 @@
 #include "2d/physics/ContractTypes2D.hpp"
 #include "2d/physics/LentCharacterMotion2D.hpp"
 #include "2d/physics/Shapes2DService.hpp"
+#include "core/SinkList.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -40,9 +41,7 @@ void LentSimulation2D::readJointBreaks(HaylenSink sink) noexcept {
 
 void LentSimulation2D::readMoves(HaylenSink sink) noexcept {
     simulation->readMoves(moves);
-    for (const Simulation2D::Move& move : moves) {
-        ContractTypes2D::write(sink, ContractTypes2D::toContract(move));
-    }
+    core::SinkList::write(moves, [sink](const Simulation2D::Move& move) { ContractTypes2D::write(sink, ContractTypes2D::toContract(move)); });
 }
 
 // The simulation takes the new handler before the one it had ends.
@@ -321,9 +320,7 @@ Simulation2DClient::JointBodies LentSimulation2D::getJointBodies(HaylenHandle jo
 
 void LentSimulation2D::collectBodyJoints(HaylenHandle body, HaylenSink sink) noexcept {
     simulation->collectBodyJoints(body, joints);
-    for (const Simulation2D::JointId joint : joints) {
-        ContractTypes2D::write(sink, Simulation2DClient::JointEntry{.joint = joint});
-    }
+    core::SinkList::write(joints, [sink](Simulation2D::JointId joint) { ContractTypes2D::write(sink, Simulation2DClient::JointEntry{.joint = joint}); });
 }
 
 float LentSimulation2D::getJointValue(HaylenHandle joint, Simulation2DClient::JointValue which) noexcept {
@@ -434,9 +431,7 @@ void LentSimulation2D::pick(math::Vec2 point, float radius, const Simulation2DCl
 void LentSimulation2D::findBodies(const Simulation2DClient::Search& search, HaylenSink sink) {
     thread_local std::vector<Simulation2D::Nearby> found;
     simulation->findBodies(search.center, search.reach, search.mask, search.searcher, found);
-    for (const Simulation2D::Nearby& nearby : found) {
-        ContractTypes2D::write(sink, ContractTypes2D::toContract(nearby));
-    }
+    core::SinkList::write(found, [sink](const Simulation2D::Nearby& nearby) { ContractTypes2D::write(sink, ContractTypes2D::toContract(nearby)); });
 }
 
 HaylenHandle LentSimulation2D::castLine(const Simulation2DClient::Line& line) {
@@ -451,31 +446,31 @@ void LentSimulation2D::release() noexcept {
     delete this;
 }
 
-void LentSimulation2D::writeContacts(HaylenSink sink) const {
-    for (const Simulation2D::Contact& contact : contacts) {
+void LentSimulation2D::writeContacts(HaylenSink sink) {
+    // clang-format off
+    core::SinkList::write(contacts, [sink](const Simulation2D::Contact& contact) {
         ContractTypes2D::ContactPoints points{};
         ContractTypes2D::write(sink, ContractTypes2D::toContract(contact, points));
-    }
+    });
+    // clang-format on
 }
 
-void LentSimulation2D::writeBodies(HaylenSink sink) const {
-    for (const Simulation2D::BodyId body : bodies) {
-        ContractTypes2D::write(sink, Simulation2DClient::BodyEntry{.body = body});
-    }
+void LentSimulation2D::writeBodies(HaylenSink sink) {
+    core::SinkList::write(bodies, [sink](Simulation2D::BodyId body) { ContractTypes2D::write(sink, Simulation2DClient::BodyEntry{.body = body}); });
 }
 
-void LentSimulation2D::writeParts(HaylenSink sink) const {
-    for (const Simulation2D::Part& part : parts) {
+void LentSimulation2D::writeParts(HaylenSink sink) {
+    // clang-format off
+    core::SinkList::write(parts, [sink](const Simulation2D::Part& part) {
         ContractTypes2D::PartPoints points{};
         ContractTypes2D::PartPoints normals{};
         ContractTypes2D::write(sink, ContractTypes2D::toContract(part, points, normals));
-    }
+    });
+    // clang-format on
 }
 
-void LentSimulation2D::writeHits(HaylenSink sink, std::span<const Simulation2D::Hit> found) {
-    for (const Simulation2D::Hit& hit : found) {
-        ContractTypes2D::write(sink, ContractTypes2D::toContract(hit));
-    }
+void LentSimulation2D::writeHits(HaylenSink sink, std::vector<Simulation2D::Hit>& found) {
+    core::SinkList::write(found, [sink](const Simulation2D::Hit& hit) { ContractTypes2D::write(sink, ContractTypes2D::toContract(hit)); });
 }
 
 } // namespace haylen::physics2d

@@ -148,8 +148,8 @@ class LentSimulation3D final : public Simulation3DProvider {
   private:
     explicit LentSimulation3D(std::unique_ptr<Simulation> lent) noexcept;
 
-    static void writeHits(HaylenSink sink, std::span<const Simulation::Hit> found);
-    static void writeBodies(HaylenSink sink, std::span<const Simulation::BodyId> found);
+    static void writeHits(HaylenSink sink, std::vector<Simulation::Hit>& found);
+    static void writeBodies(HaylenSink sink, std::vector<Simulation::BodyId>& found);
     [[nodiscard]] static std::span<float> floatsOf(varn_dataview* view) noexcept;
 
     std::unique_ptr<Simulation> simulation;
