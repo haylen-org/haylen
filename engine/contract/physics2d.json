@@ -4301,8 +4301,19 @@
       },
       "functions": [
         {
+          "name": "getDefaultOptions",
+          "documentation": "Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Simulation2D.CharacterOptions>",
+            "documentation": "The options."
+          }
+        },
+        {
           "name": "create",
-          "documentation": "Makes a character in a world. Every option counts as it is, so a filter of zeros lets the character pass through everything, and the radius and the height need a value. The errors of the values are those of the characters of scripts.",
+          "documentation": "Makes a character in a world. Every option counts as it is, so a plugin takes them from `getDefaultOptions` and changes what it needs. The errors of the values are those of the characters of scripts.",
           "thread": "frame",
           "errors": [
             "invalid",

@@ -30,7 +30,7 @@ template <typename Types> class JointsService : public Types::JointsProvider {
     using Body = typename Types::Body;
     using Joint = typename Types::Joint;
     using Convert = typename Types::Convert;
-    using Simulation = typename Types::Simulation;
+    using SimulationClient = typename Types::SimulationClient;
 
     // Takes the engine, whose kernel turns the owners of the contract into lifetimes, once it starts the plugin.
     void start(core::Engine& owner) noexcept {
@@ -51,7 +51,7 @@ template <typename Types> class JointsService : public Types::JointsProvider {
         const auto type = core::ContractEnums::convert<typename Joint::Type>(options.type, "type of a joint");
         const Body first = bodies.require(world, options.first);
         const std::optional<Body> second = options.second != 0 ? std::optional<Body>(bodies.require(world, options.second)) : std::nullopt;
-        const Joint added = WorldCalls::run([&] { return holder->addJoint(type, first, second, toOptions(options)); });
+        const Joint added = WorldCalls::run([&] { return holder->addJoint(type, first, second, toOptions(*holder, options)); });
         if (owner != 0) {
             keep(added, lifetime);
         }
@@ -63,17 +63,17 @@ template <typename Types> class JointsService : public Types::JointsProvider {
         change(world, joint, [](Joint& removed) { removed.destroy(); });
     }
 
-    [[nodiscard]] typename Simulation::JointType getType(HaylenHandle world, HaylenHandle joint) override {
-        return Convert::template toEnum<typename Simulation::JointType>(require(world, joint).getType());
+    [[nodiscard]] typename SimulationClient::JointType getType(HaylenHandle world, HaylenHandle joint) override {
+        return Convert::template toEnum<typename SimulationClient::JointType>(require(world, joint).getType());
     }
 
-    [[nodiscard]] typename Simulation::JointBodies getBodies(HaylenHandle world, HaylenHandle joint) override {
+    [[nodiscard]] typename SimulationClient::JointBodies getBodies(HaylenHandle world, HaylenHandle joint) override {
         const Joint asked = require(world, joint);
         const std::optional<Body> second = asked.getSecond();
         return {.first = asked.getFirst().getId(), .second = second ? second->getId() : 0};
     }
 
-    [[nodiscard]] typename Simulation::Load getLoad(HaylenHandle world, HaylenHandle joint) override {
+    [[nodiscard]] typename SimulationClient::Load getLoad(HaylenHandle world, HaylenHandle joint) override {
         return Convert::toContract(require(world, joint).getLoad());
     }
 
@@ -105,8 +105,8 @@ template <typename Types> class JointsService : public Types::JointsProvider {
     JointsService(const JointsService&) = delete;
     JointsService& operator=(const JointsService&) = delete;
 
-    // Returns the options of the engine. Throws `std::invalid_argument` for a value that no joint takes.
-    [[nodiscard]] virtual typename Joint::Options toOptions(const typename Client::Options& options) const = 0;
+    // Returns the options of the engine for a joint of the world. Throws `std::invalid_argument` for a value that no joint takes, and `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` for a value of an enum that the engine does not know.
+    [[nodiscard]] virtual typename Joint::Options toOptions(World& world, const typename Client::Options& options) const = 0;
 
     // Returns a joint that lives. Throws as `WorldsService::require` does, and `core::ContractError` with `HAYLEN_RESULT_STALE` for a joint that is gone.
     [[nodiscard]] Joint require(HaylenHandle world, HaylenHandle joint) const {

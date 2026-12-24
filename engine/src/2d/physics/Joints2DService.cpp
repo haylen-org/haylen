@@ -147,7 +147,7 @@ void Joints2DService::setConstraintSpring(HaylenHandle world, HaylenHandle joint
 }
 
 // A field that stays zero takes the default of the engine, besides the axis, which only sliders and wheels read and which they refuse at zero.
-Joint2D::Options Joints2DService::toOptions(const Joints2DClient::Options& options) const {
+Joint2D::Options Joints2DService::toOptions(World2D&, const Joints2DClient::Options& options) const {
     Joint2D::Options made{.point = options.point, .axis = options.axis, .spring = ContractTypes2D::fromContract(options.spring), .restLength = options.restLength, .collideConnected = options.collideConnected};
     if (options.hasSecondPoint) {
         made.secondPoint = options.secondPoint;

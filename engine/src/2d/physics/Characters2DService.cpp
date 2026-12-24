@@ -22,6 +22,10 @@ void Characters2DService::stop() noexcept {
     engine = nullptr;
 }
 
+Simulation2DClient::CharacterOptions Characters2DService::getDefaultOptions() noexcept {
+    return ContractTypes2D::toContract(Character2D::Options{});
+}
+
 HaylenHandle Characters2DService::create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) {
     const std::shared_ptr<World2D> holder = worlds.require(world);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);

@@ -6242,7 +6242,7 @@
     },
     {
       "name": "StepHook3D",
-      "documentation": "Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D` and `Bodies3D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.",
+      "documentation": "Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D` and `Characters3D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.",
       "lua": {
         "reason": "Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics3d`, which takes a function."
       },
@@ -6953,6 +6953,1496 @@
       ]
     },
     {
+      "name": "Characters3D",
+      "kind": "singleton",
+      "documentation": "Characters that walk through the 3D worlds, of two kinds. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. A function that the kind of a character lacks fails with `invalid`.",
+      "lua": {
+        "reason": "Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter`."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "A new character, whose every option counts as it is.",
+          "fields": [
+            {
+              "name": "shape",
+              "type": "handle<Shapes3D.Shape>",
+              "documentation": "The shape, which needs a volume, such as a capsule."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "Where the character stands."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The rotation."
+            },
+            {
+              "name": "up",
+              "type": "vec3",
+              "documentation": "The up direction, of length 1."
+            },
+            {
+              "name": "maxSlopeAngle",
+              "type": "f32",
+              "documentation": "The steepest slope that the character walks up, in radians."
+            },
+            {
+              "name": "stepHeight",
+              "type": "f32",
+              "documentation": "The highest stair that the character steps onto, in meters."
+            },
+            {
+              "name": "floorDistance",
+              "type": "f32",
+              "documentation": "How far down the character sticks to the floor, in meters."
+            },
+            {
+              "name": "mass",
+              "type": "f32",
+              "documentation": "The mass in kilograms, which weighs on what the character stands on."
+            },
+            {
+              "name": "strength",
+              "type": "f32",
+              "documentation": "The most force that the character pushes bodies with, in newtons."
+            },
+            {
+              "name": "padding",
+              "type": "f32",
+              "documentation": "How far the character keeps from the geometry, in meters."
+            },
+            {
+              "name": "recoverySpeed",
+              "type": "f32",
+              "documentation": "The share of an overlap that the character resolves in each step."
+            },
+            {
+              "name": "predictiveDistance",
+              "type": "f32",
+              "documentation": "How far outside its shape the character looks for contacts, in meters."
+            },
+            {
+              "name": "gravity",
+              "type": "bool",
+              "documentation": "Whether the gravity of the world pulls the character while nothing holds it."
+            },
+            {
+              "name": "category",
+              "type": "u32",
+              "documentation": "The categories of the character."
+            },
+            {
+              "name": "mask",
+              "type": "u32",
+              "documentation": "The categories that the character collides with."
+            },
+            {
+              "name": "innerBody",
+              "type": "bool",
+              "documentation": "Whether a kinematic body moves with the character, which the other bodies, the rays and the sensors meet."
+            },
+            {
+              "name": "innerShape",
+              "type": "handle<Shapes3D.Shape>",
+              "documentation": "The shape of that body, or 0 for the shape of the character."
+            },
+            {
+              "name": "enabled",
+              "type": "bool",
+              "documentation": "Whether the steps of the world move the character."
+            }
+          ]
+        },
+        {
+          "name": "RigidOptions",
+          "documentation": "A new rigid character, whose every option counts as it is.",
+          "fields": [
+            {
+              "name": "shape",
+              "type": "handle<Shapes3D.Shape>",
+              "documentation": "The shape, which needs a volume."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "Where the character stands."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The rotation, which it keeps."
+            },
+            {
+              "name": "up",
+              "type": "vec3",
+              "documentation": "The up direction, of length 1."
+            },
+            {
+              "name": "maxSlopeAngle",
+              "type": "f32",
+              "documentation": "The steepest slope that the character stands on, in radians."
+            },
+            {
+              "name": "mass",
+              "type": "f32",
+              "documentation": "The mass in kilograms."
+            },
+            {
+              "name": "friction",
+              "type": "f32",
+              "documentation": "The friction of its body."
+            },
+            {
+              "name": "gravityScale",
+              "type": "f32",
+              "documentation": "The share of the gravity that its body feels."
+            },
+            {
+              "name": "category",
+              "type": "u32",
+              "documentation": "The categories of its body."
+            },
+            {
+              "name": "mask",
+              "type": "u32",
+              "documentation": "The categories that its body collides with."
+            }
+          ]
+        },
+        {
+          "name": "RigidSettings",
+          "documentation": "The settings of a rigid character that change while it lives, while the others are those of its body.",
+          "fields": [
+            {
+              "name": "up",
+              "type": "vec3",
+              "documentation": "The up direction, of length 1."
+            },
+            {
+              "name": "maxSlopeAngle",
+              "type": "f32",
+              "documentation": "The steepest slope that the character stands on, in radians."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaultOptions",
+          "documentation": "Returns the options that a character of a script has by default, without a shape, which a plugin changes before `create`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Options>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "getDefaultRigidOptions",
+          "documentation": "Returns the options that a rigid character of a script has by default, without a shape, which a plugin changes before `createRigid`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<RigidOptions>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "create",
+          "documentation": "Makes a character in a world. The errors of the values are those of the characters of scripts.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the character, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "handle<Character>",
+            "documentation": "The character."
+          }
+        },
+        {
+          "name": "createRigid",
+          "documentation": "Makes a rigid character in a world.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the character, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<RigidOptions>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "handle<Character>",
+            "documentation": "The character."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Takes a character and its body out of the world.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ]
+        },
+        {
+          "name": "isRigid",
+          "documentation": "Tells whether a character is a rigid one.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether it is."
+          }
+        },
+        {
+          "name": "getVelocity",
+          "documentation": "Returns the velocity of a character, which the walls and the ground that it met took their part from.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "vec3",
+            "documentation": "The velocity in meters per second."
+          }
+        },
+        {
+          "name": "setVelocity",
+          "documentation": "Changes the velocity of a character, such as from the stick of a gamepad in each step or for a jump.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "velocity",
+              "type": "vec3",
+              "documentation": "The velocity in meters per second."
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Moves a character by its velocity now, as the step of its world does, such as in a world that does not step. A rigid character moves only with its world.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The time."
+            }
+          ]
+        },
+        {
+          "name": "getTransform",
+          "documentation": "Returns where a character stands.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "struct<BodyTransform3D>",
+            "documentation": "The transform."
+          }
+        },
+        {
+          "name": "setTransform",
+          "documentation": "Places a character at once.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "transform",
+              "type": "struct<BodyTransform3D>",
+              "documentation": "The transform."
+            }
+          ]
+        },
+        {
+          "name": "getGround",
+          "documentation": "Returns the ground under a character, whose velocity a jump from a moving platform keeps.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "struct<CharacterMotion3D.Ground>",
+            "documentation": "The ground."
+          }
+        },
+        {
+          "name": "setShape",
+          "documentation": "Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "shape",
+              "type": "handle<Shapes3D.Shape>",
+              "documentation": "The shape."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the character took the shape."
+          }
+        },
+        {
+          "name": "getBody",
+          "documentation": "Returns the body of a character, which the queries that look around the character ignore.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "handle<Simulation3D.Body>",
+            "documentation": "The body, or 0 for a character without one."
+          }
+        },
+        {
+          "name": "configure",
+          "documentation": "Changes every option of a character but its shapes, its place and its body, which keep what they have.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The options."
+            }
+          ]
+        },
+        {
+          "name": "configureRigid",
+          "documentation": "Changes the up direction and the steepest slope of a rigid character.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "options",
+              "type": "struct<RigidSettings>",
+              "documentation": "The settings."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Joints3D",
+      "kind": "singleton",
+      "documentation": "The joints of the 3D worlds, which plugins add between bodies, such as those that the `body3d` components of nodes built, read and drive. A joint is known by its world and its handle, and one that was removed, that broke or whose body is gone fails with `stale`. A number, a motor or an axis that the type of the joint lacks fails with `invalid` and a sentence that names the types that have it.",
+      "lua": {
+        "reason": "Scripts add joints with `world:addJoint` and reach them through the `Joint3D` objects of `haylen.physics3d`."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "A new joint, whose type reads the fields that it has, while the others may stay zero. The points and the axes are in world space as the bodies stand when the joint is made, and its angles and positions count from there.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "enum<Simulation3D.JointType>",
+              "documentation": "What the joint holds."
+            },
+            {
+              "name": "first",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The first body."
+            },
+            {
+              "name": "second",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The second body, or 0 for a joint that holds the first body to the world."
+            },
+            {
+              "name": "point",
+              "type": "vec3",
+              "documentation": "Where the joint holds the first body."
+            },
+            {
+              "name": "secondPoint",
+              "type": "vec3",
+              "documentation": "Where the joint holds the second body or the world, which `hasSecondPoint` turns on, and which is `point` without it."
+            },
+            {
+              "name": "hasSecondPoint",
+              "type": "bool",
+              "documentation": "Whether the joint has a second point of its own."
+            },
+            {
+              "name": "axis",
+              "type": "vec3",
+              "documentation": "The axis of a hinge, a slider, a cone, a swing twist or a six degrees joint, and the axis of the first body of a gear or a rack and pinion, which need one that is not zero."
+            },
+            {
+              "name": "normal",
+              "type": "vec3",
+              "documentation": "The direction at a right angle to the axis that the angles of a hinge, a slider, a cone, a swing twist or a six degrees joint count from, which need one."
+            },
+            {
+              "name": "secondAxis",
+              "type": "vec3",
+              "documentation": "The axis of the second body of a gear or a rack and pinion."
+            },
+            {
+              "name": "hasLimits",
+              "type": "bool",
+              "documentation": "Whether `lower` and `upper` bound the joint. A hinge, a slider and a twist without limits move freely, and a distance joint and a pulley keep their length."
+            },
+            {
+              "name": "lower",
+              "type": "f32",
+              "documentation": "The lower limit, in radians for an angle and in meters for a place or a length."
+            },
+            {
+              "name": "upper",
+              "type": "f32",
+              "documentation": "The upper limit."
+            },
+            {
+              "name": "limitSpring",
+              "type": "struct<Simulation3D.Spring>",
+              "documentation": "The spring that softens the limits, whose zeros keep them hard."
+            },
+            {
+              "name": "friction",
+              "type": "f32",
+              "documentation": "The friction that holds a hinge or a twist in newton meters, or a slider or a path in newtons."
+            },
+            {
+              "name": "halfConeAngle",
+              "type": "f32",
+              "documentation": "The half angle of the cone of a cone joint, or of a swing twist joint around its normal, in radians."
+            },
+            {
+              "name": "planeHalfConeAngle",
+              "type": "f32",
+              "documentation": "The half angle of the cone of a swing twist joint around its plane, in radians."
+            },
+            {
+              "name": "motor",
+              "type": "struct<Simulation3D.Motor>",
+              "documentation": "The motor of a hinge, a slider, a path or a twist, whose zeros drive nothing."
+            },
+            {
+              "name": "swingMotor",
+              "type": "struct<Simulation3D.Motor>",
+              "documentation": "The motor of the swing of a swing twist joint."
+            },
+            {
+              "name": "targetRotation",
+              "type": "quat",
+              "documentation": "The rotation that the motors of position of a swing twist or a six degrees joint drive toward, where zeros mean no turn."
+            },
+            {
+              "name": "targetAngularVelocity",
+              "type": "vec3",
+              "documentation": "The angular velocity that the motors of a swing twist joint drive at, in radians per second."
+            },
+            {
+              "name": "axes",
+              "type": "list<struct<Simulation3D.AxisSettings>>",
+              "documentation": "The six axes of a six degrees joint in the order of `JointAxis`, or none for six free ones."
+            },
+            {
+              "name": "hasPath",
+              "type": "bool",
+              "documentation": "Whether the joint takes `path`, which a path joint needs."
+            },
+            {
+              "name": "path",
+              "type": "struct<Simulation3D.Spline>",
+              "documentation": "The curve that the second body moves along, which moves with the first body."
+            },
+            {
+              "name": "pathRotation",
+              "type": "enum<Simulation3D.PathRotation>",
+              "documentation": "How the body on the path turns."
+            },
+            {
+              "name": "pathFraction",
+              "type": "f32",
+              "documentation": "Where along the path the body starts, from 0 to 1."
+            },
+            {
+              "name": "ratio",
+              "type": "f32",
+              "documentation": "The ratio of a gear, of a rack and pinion in radians for each meter or of a pulley, or 0 for 1."
+            },
+            {
+              "name": "firstJoint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The hinge of the first body of a gear or a rack and pinion, or 0 for none, which lets the two drift apart."
+            },
+            {
+              "name": "secondJoint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The hinge or the slider of the second body, or 0."
+            },
+            {
+              "name": "fixedPoint",
+              "type": "vec3",
+              "documentation": "The point in the world that the rope of the first body of a pulley runs over."
+            },
+            {
+              "name": "secondFixedPoint",
+              "type": "vec3",
+              "documentation": "The point in the world that the rope of the second body runs over."
+            },
+            {
+              "name": "priority",
+              "type": "i32",
+              "documentation": "How late the solver takes the joint in each pass, where a higher one holds better against the others."
+            },
+            {
+              "name": "velocitySteps",
+              "type": "i32",
+              "documentation": "The passes over velocities that the joint asks for, or 0 for those of the world."
+            },
+            {
+              "name": "positionSteps",
+              "type": "i32",
+              "documentation": "The passes over positions that the joint asks for, or 0 for those of the world."
+            },
+            {
+              "name": "collideConnected",
+              "type": "bool",
+              "documentation": "Whether the bodies of the joint still touch each other."
+            },
+            {
+              "name": "disabled",
+              "type": "bool",
+              "documentation": "Whether the joint holds nothing until `enable`."
+            },
+            {
+              "name": "breakForce",
+              "type": "f32",
+              "documentation": "The force in newtons that breaks the joint, or 0 for a joint that no force breaks."
+            },
+            {
+              "name": "breakTorque",
+              "type": "f32",
+              "documentation": "The torque in newton meters that breaks the joint, or 0 for a joint that no torque breaks."
+            }
+          ]
+        },
+        {
+          "name": "BreakLimits",
+          "documentation": "What breaks a joint.",
+          "fields": [
+            {
+              "name": "force",
+              "type": "f32",
+              "documentation": "The force in newtons, or 0 for none."
+            },
+            {
+              "name": "torque",
+              "type": "f32",
+              "documentation": "The torque in newton meters, or 0 for none."
+            }
+          ]
+        },
+        {
+          "name": "JointOfWorld",
+          "documentation": "A joint with its world.",
+          "fields": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a joint between two bodies, or between a body and the world. The errors of its values are those of the joints of scripts, such as a lower limit above the upper one.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the joint, or 0 for one that stays until `remove`, until it breaks or until a body of it goes."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "handle<Simulation3D.Joint>",
+            "documentation": "The joint."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a joint, also one that a script added, with the gears and the racks and pinions that follow it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ]
+        },
+        {
+          "name": "listJoints",
+          "documentation": "Writes the joints of a body into the sink, whoever added them. It looks through every joint of the world.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "body",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body."
+            },
+            {
+              "name": "joints",
+              "type": "sink<Simulation3D.JointEntry>",
+              "documentation": "The sink of the joints."
+            }
+          ]
+        },
+        {
+          "name": "getType",
+          "documentation": "Returns what a joint holds.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "enum<Simulation3D.JointType>",
+            "documentation": "The type."
+          }
+        },
+        {
+          "name": "getBodies",
+          "documentation": "Returns the bodies of a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation3D.JointBodies>",
+            "documentation": "The bodies."
+          }
+        },
+        {
+          "name": "isEnabled",
+          "documentation": "Tells whether a joint holds its bodies.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether it holds them."
+          }
+        },
+        {
+          "name": "enable",
+          "documentation": "Lets a joint hold its bodies again.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ]
+        },
+        {
+          "name": "disable",
+          "documentation": "Lets a joint free its bodies until `enable`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ]
+        },
+        {
+          "name": "getPriority",
+          "documentation": "Returns how late the solver takes a joint in each pass.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "i32",
+            "documentation": "The priority."
+          }
+        },
+        {
+          "name": "setPriority",
+          "documentation": "Changes how late the solver takes a joint in each pass.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "priority",
+              "type": "i32",
+              "documentation": "The priority, 0 or more."
+            }
+          ]
+        },
+        {
+          "name": "getLoad",
+          "documentation": "Returns the force and the torque that a joint held its bodies with in the last step.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation3D.Load>",
+            "documentation": "The load."
+          }
+        },
+        {
+          "name": "getBreakLimits",
+          "documentation": "Returns what breaks a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<BreakLimits>",
+            "documentation": "The limits."
+          }
+        },
+        {
+          "name": "setBreakLimits",
+          "documentation": "Changes what breaks a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "limits",
+              "type": "struct<BreakLimits>",
+              "documentation": "The limits."
+            }
+          ]
+        },
+        {
+          "name": "getValue",
+          "documentation": "Returns a number of a joint, such as the angle of a hinge.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "which",
+              "type": "enum<Simulation3D.JointValue>",
+              "documentation": "The number."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The number."
+          }
+        },
+        {
+          "name": "setValue",
+          "documentation": "Changes the friction or a half angle of the cone of a joint. The other numbers only read.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "which",
+              "type": "enum<Simulation3D.JointValue>",
+              "documentation": "The number."
+            },
+            {
+              "name": "value",
+              "type": "f32",
+              "documentation": "The number."
+            }
+          ]
+        },
+        {
+          "name": "setLimits",
+          "documentation": "Changes both limits of a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "lower",
+              "type": "f32",
+              "documentation": "The lower limit."
+            },
+            {
+              "name": "upper",
+              "type": "f32",
+              "documentation": "The upper limit."
+            }
+          ]
+        },
+        {
+          "name": "getLimitSpring",
+          "documentation": "Returns the spring that softens the limits of a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation3D.Spring>",
+            "documentation": "The spring."
+          }
+        },
+        {
+          "name": "setLimitSpring",
+          "documentation": "Changes the spring that softens the limits of a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "spring",
+              "type": "struct<Simulation3D.Spring>",
+              "documentation": "The spring."
+            }
+          ]
+        },
+        {
+          "name": "getMotor",
+          "documentation": "Returns a motor of a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "slot",
+              "type": "enum<Simulation3D.MotorSlot>",
+              "documentation": "The motor."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation3D.Motor>",
+            "documentation": "The motor."
+          }
+        },
+        {
+          "name": "setMotor",
+          "documentation": "Changes a motor of a joint, such as the hinge of a door that opens by itself.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "slot",
+              "type": "enum<Simulation3D.MotorSlot>",
+              "documentation": "The motor."
+            },
+            {
+              "name": "motor",
+              "type": "struct<Simulation3D.Motor>",
+              "documentation": "The motor."
+            }
+          ]
+        },
+        {
+          "name": "getTargetRotation",
+          "documentation": "Returns the rotation that the motors of position of a swing twist or a six degrees joint drive toward.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "quat",
+            "documentation": "The rotation."
+          }
+        },
+        {
+          "name": "setTargetRotation",
+          "documentation": "Changes the rotation that the motors of position of a swing twist or a six degrees joint drive toward, such as the pose of a limb.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The rotation."
+            }
+          ]
+        },
+        {
+          "name": "getTargetAngularVelocity",
+          "documentation": "Returns the angular velocity that the motors of a swing twist joint drive at.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "vec3",
+            "documentation": "The angular velocity in radians per second."
+          }
+        },
+        {
+          "name": "setTargetAngularVelocity",
+          "documentation": "Changes the angular velocity that the motors of a swing twist joint drive at.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "velocity",
+              "type": "vec3",
+              "documentation": "The angular velocity in radians per second."
+            }
+          ]
+        },
+        {
+          "name": "getAxis",
+          "documentation": "Returns how a six degrees joint holds an axis.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "axis",
+              "type": "enum<Simulation3D.JointAxis>",
+              "documentation": "The axis."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation3D.AxisSettings>",
+            "documentation": "The settings."
+          }
+        },
+        {
+          "name": "setAxis",
+          "documentation": "Changes how a six degrees joint holds an axis.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "axis",
+              "type": "enum<Simulation3D.JointAxis>",
+              "documentation": "The axis."
+            },
+            {
+              "name": "settings",
+              "type": "struct<Simulation3D.AxisSettings>",
+              "documentation": "The settings."
+            }
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a joint as an object of the registered type `Joint3D`, which `haylen.core.Types` reads and writes and which reaches a script as a [`Joint3D`](../lua-api/physics3d.md#joint3d). The object is valid until the next call of this function. A script receives the joint once it holds its world, which `physics3d.world` returns, and `nil` before that.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns the joint that a script or another plugin hands over as an object of the registered type `Joint3D`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object, which is valid during the call that hands it over."
+            }
+          ],
+          "returns": {
+            "type": "struct<JointOfWorld>",
+            "documentation": "The joint with its world."
+          }
+        }
+      ]
+    },
+    {
       "name": "Shapes3D",
       "kind": "singleton",
       "documentation": "The collision shapes that plugins make for the shape casts and overlaps of `Worlds3D`, as handles. The selected backend of `Backends3D` builds them, so they suit the worlds that the plugin makes. A shape never changes.",
@@ -7025,7 +8515,7 @@
     {
       "name": "Worlds3D",
       "kind": "singleton",
-      "documentation": "The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.",
+      "documentation": "The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D` and of `Characters3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.",
       "lua": {
         "reason": "Scripts reach the worlds through `physics3d.world` and add their hooks with `world:addStepHook`."
       },
@@ -7079,6 +8569,10 @@
             {
               "name": "bodySleep",
               "documentation": "A body fell asleep."
+            },
+            {
+              "name": "jointBreak",
+              "documentation": "A force or a torque beyond its limit broke a joint, which is gone by then."
             }
           ]
         }
@@ -7174,7 +8668,7 @@
         },
         {
           "name": "Event",
-          "documentation": "What two bodies, or one body, did in a step.",
+          "documentation": "What two bodies, one body or a joint did in a step.",
           "fields": [
             {
               "name": "kind",
@@ -7189,7 +8683,7 @@
             {
               "name": "second",
               "type": "handle<Simulation3D.Body>",
-              "documentation": "The second body, which is the visitor of a sensor, or 0 for a body that woke or fell asleep."
+              "documentation": "The second body, which is the visitor of a sensor, or 0 for a body that woke or fell asleep and for a broken joint to the world."
             },
             {
               "name": "normal",
@@ -7210,6 +8704,16 @@
               "name": "points",
               "type": "list<struct<ContactFilter3D.ContactPoint>>",
               "documentation": "The points where the bodies touch."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint that broke, whose handle names no joint any more, or 0 for another event."
+            },
+            {
+              "name": "load",
+              "type": "struct<Simulation3D.Load>",
+              "documentation": "The force and the torque that broke the joint, or zeros."
             }
           ]
         },

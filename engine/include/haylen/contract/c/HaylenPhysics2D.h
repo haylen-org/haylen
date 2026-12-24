@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `6e3a3d521eb19151f5e199bfdaa1884b4bd527dedc847f2eef19ff7c02b10abc`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `47c8bf6f9b30c4911a148994892a936bc97c1c08ac955ee704514d7ab41135e9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1089,7 +1089,9 @@ static const char HAYLEN_PHYSICS2D_CHARACTERS2D_SERVICE[] = "haylen.physics2d.Ch
 
 // Characters that walk through the 2D worlds: upright capsules that move by the displacements that a plugin asks for and slide along what they hit. A character stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. Its state joins the saved states and the state hash of its world.
 typedef struct HaylenPhysics2DCharacters2DTable {
-    // Makes a character in a world. Every option counts as it is, so a filter of zeros lets the character pass through everything, and the radius and the height need a value. The errors of the values are those of the characters of scripts.
+    // Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`.
+    void (*getDefaultOptions)(void* self, HaylenPhysics2DSimulation2DCharacterOptions* result);
+    // Makes a character in a world. Every option counts as it is, so a plugin takes them from `getDefaultOptions` and changes what it needs. The errors of the values are those of the characters of scripts.
     HaylenResult (*create)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DSimulation2DCharacterOptions* options, HaylenHandle* result, HaylenError* error);
     // Takes a character and its body out of the world.
     HaylenResult (*release)(void* self, HaylenHandle character, HaylenError* error);

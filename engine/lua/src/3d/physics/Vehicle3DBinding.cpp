@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "3d/nodes/Nodes3DBinding.hpp"
+#include "3d/physics/JointBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/ScriptedBody3D.hpp"
 #include "3d/physics/VehicleParts3DBinding.hpp"
@@ -117,13 +118,29 @@ void Vehicle3DBinding::pushBody(lua_State* L, const haylen::physics3d::Body& bod
         return;
     }
 
-    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
-    if (lua_rawgetp(L, -1, body.getWorld()) != LUA_TNIL) {
+    if (pushWorldObject(L, body.getWorld())) {
         Physics3DBinding::pushBody(L, -1, body);
-        lua_replace(L, -2);
+        lua_remove(L, -2);
+    }
+}
+
+void Vehicle3DBinding::pushJoint(lua_State* L, const haylen::physics3d::Joint& joint) {
+    if (!joint.isValid()) {
+        lua_pushnil(L);
+        return;
     }
 
-    lua_replace(L, -2);
+    if (pushWorldObject(L, joint.getWorld())) {
+        JointBinding::push(L, -1, joint);
+        lua_remove(L, -2);
+    }
+}
+
+bool Vehicle3DBinding::pushWorldObject(lua_State* L, const haylen::physics3d::World* world) {
+    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
+    const bool held = lua_rawgetp(L, -1, world) != LUA_TNIL;
+    lua_remove(L, -2);
+    return held;
 }
 
 template <float Vehicle3D::Input::* Member> int Vehicle3DBinding::getInput(lua_State* L) {

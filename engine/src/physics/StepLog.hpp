@@ -31,9 +31,7 @@ template <typename Types> class StepLog final {
             addBodies(Kind::BodyWake, world.getWokenBodies());
             addBodies(Kind::BodySleep, world.getSleepingBodies());
         }
-        if constexpr (requires { Kind::JointBreak; }) {
-            addBreaks(world.getJointBreaks());
-        }
+        addBreaks(world.getJointBreaks());
     }
 
     [[nodiscard]] bool isEmpty() const noexcept {

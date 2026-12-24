@@ -262,6 +262,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/CollisionShape3DTests.cpp
   3d/physics/ContactTests.cpp
   3d/physics/ContractBodies3DTests.cpp
+  3d/physics/ContractJoints3DTests.cpp
   3d/physics/DeterminismTests.cpp
   3d/physics/ForceFieldTests.cpp
   3d/physics/FractureTests.cpp

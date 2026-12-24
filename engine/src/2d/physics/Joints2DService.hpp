@@ -33,7 +33,7 @@ class Joints2DService final : public physics::JointsService<ServiceTypes2D> {
     void setConstraintSpring(HaylenHandle world, HaylenHandle joint, const Simulation2DClient::Spring& spring) override;
 
   private:
-    [[nodiscard]] Joint2D::Options toOptions(const Joints2DClient::Options& options) const override;
+    [[nodiscard]] Joint2D::Options toOptions(World2D& world, const Joints2DClient::Options& options) const override;
     [[nodiscard]] static Joint2D::Motor toMotor(const Simulation2DClient::Motor& motor);
 
     // The break limit of the engine, where the infinity of the contract is no limit.

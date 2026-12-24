@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `33e0144241a2e94d6686422c8a09242a7e539879359f1c2bb661330ad74ca5bb`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2482df4e3145ee4b6ce5f1c1ab218f23b78b3331bde3d2094bfa8134dc4731eb`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,7 @@ class Characters2DProvider {
         return {};
     }
 
+    [[nodiscard]] virtual Simulation2DClient::CharacterOptions getDefaultOptions() noexcept = 0;
     [[nodiscard]] virtual HaylenHandle create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) = 0;
     virtual void release(HaylenHandle character) = 0;
     [[nodiscard]] virtual haylen::math::Vec2 move(HaylenHandle character, haylen::math::Vec2 delta) = 0;
@@ -58,6 +59,10 @@ class Characters2DProvider {
     Characters2DProvider() = default;
 
   private:
+    static void getDefaultOptionsEntry(void* self, HaylenPhysics2DSimulation2DCharacterOptions* result) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "getDefaultOptions", {}}, [&]() noexcept { *result = Simulation2DClient::CharacterOptions::toC(static_cast<Characters2DProvider*>(self)->getDefaultOptions()); });
+    }
+
     static HaylenResult createEntry(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DSimulation2DCharacterOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS2D_SIMULATION2D_CHARACTER_OPTIONS_TYPE, "haylen.physics2d.Simulation2D.CharacterOptions"}}}, [&] {
@@ -109,7 +114,7 @@ class Characters2DProvider {
     }
 
     [[nodiscard]] static const HaylenPhysics2DCharacters2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DCharacters2DTable table{.create = &Characters2DProvider::createEntry, .release = &Characters2DProvider::releaseEntry, .move = &Characters2DProvider::moveEntry, .clip = &Characters2DProvider::clipEntry, .dropThrough = &Characters2DProvider::dropThroughEntry, .setPosition = &Characters2DProvider::setPositionEntry, .getState = &Characters2DProvider::getStateEntry, .getGround = &Characters2DProvider::getGroundEntry, .getBody = &Characters2DProvider::getBodyEntry, .configure = &Characters2DProvider::configureEntry};
+        static constexpr HaylenPhysics2DCharacters2DTable table{.getDefaultOptions = &Characters2DProvider::getDefaultOptionsEntry, .create = &Characters2DProvider::createEntry, .release = &Characters2DProvider::releaseEntry, .move = &Characters2DProvider::moveEntry, .clip = &Characters2DProvider::clipEntry, .dropThrough = &Characters2DProvider::dropThroughEntry, .setPosition = &Characters2DProvider::setPositionEntry, .getState = &Characters2DProvider::getStateEntry, .getGround = &Characters2DProvider::getGroundEntry, .getBody = &Characters2DProvider::getBodyEntry, .configure = &Characters2DProvider::configureEntry};
         return table;
     }
 };

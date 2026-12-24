@@ -14,6 +14,9 @@
 #include "haylen/3d/physics/ContactEvent3D.hpp"
 #include "haylen/3d/physics/ContactFilter3DClient.hpp"
 #include "haylen/3d/physics/ContactPoint3D.hpp"
+#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joints3DClient.hpp"
+#include "haylen/3d/physics/Joints3DProvider.hpp"
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
@@ -28,15 +31,19 @@
 
 namespace haylen::physics3d {
 
-// The types of 3D that the providers of the worlds and the bodies take, with the conversions that differ between the dimensions.
+// The types of 3D that the providers of the worlds, the bodies, the joints and the characters take, with the conversions that differ between the dimensions.
 struct ServiceTypes3D {
     using Provider = Worlds3DProvider;
     using Client = Worlds3DClient;
     using BodiesProvider = Bodies3DProvider;
     using BodiesClient = Bodies3DClient;
+    using JointsProvider = Joints3DProvider;
+    using JointsClient = Joints3DClient;
+    using SimulationClient = Simulation3DClient;
     using Convert = ContractTypes3D;
     using World = physics3d::World;
     using Body = physics3d::Body;
+    using Joint = physics3d::Joint;
     using Node = nodes3d::Node3D;
     using Shape = CollisionShape3D;
     using RayBatch = RayBatch3D;
@@ -56,6 +63,10 @@ struct ServiceTypes3D {
 
     [[nodiscard]] static physics3d::Body toBody(physics3d::World& world, HaylenHandle body) noexcept {
         return {&world, world.getKey(), body};
+    }
+
+    [[nodiscard]] static physics3d::Joint toJoint(physics3d::World& world, HaylenHandle joint) noexcept {
+        return {&world, world.getKey(), joint};
     }
 
     [[nodiscard]] static std::int32_t toShapeIndex(std::optional<std::uint32_t> shape) noexcept {

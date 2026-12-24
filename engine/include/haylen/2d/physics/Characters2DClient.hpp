@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `3fd15d2dca80778c6a6aa9998c8d0ff7ccfb6e5bc6144818db7dee9bcf48435d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fe6bd5fbb10694bc83b6dd5c6fce0406a40ce9401a852c706ac4f25f2555b5ce`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,12 @@ class Characters2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] Simulation2DClient::CharacterOptions getDefaultOptions() const noexcept {
+        HaylenPhysics2DSimulation2DCharacterOptions result{};
+        table->getDefaultOptions(self, &result);
+        return Simulation2DClient::CharacterOptions::fromC(result);
     }
 
     [[nodiscard]] HaylenHandle create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) const {

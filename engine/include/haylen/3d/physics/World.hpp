@@ -327,6 +327,7 @@ class World final {
     friend class TrackedVehicle3D;
     friend class WheeledVehicle3D;
     friend class Joint;
+    friend class Joints3DService;
     friend class SoftBody3D;
 
     // The limits that break a joint, which the world checks after every step.

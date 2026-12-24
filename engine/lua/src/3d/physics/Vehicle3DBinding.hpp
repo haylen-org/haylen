@@ -1,6 +1,9 @@
 #pragma once
 
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/Vehicle3D.hpp"
+#include "haylen/3d/physics/World.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/nodes/Node.hpp"
 
@@ -28,12 +31,16 @@ class Vehicle3DBinding final {
     // Keeps the physics world object at the index for the vehicles and bodies of the components that build in its world.
     static void addWorld(lua_State* L, int index);
 
-    // Pushes the body, or nil once it is gone or while Lua holds no object of its physics world.
+    // Push the body or the joint, or nil once it is gone or while Lua holds no object of its physics world.
     static void pushBody(lua_State* L, const haylen::physics3d::Body& body);
+    static void pushJoint(lua_State* L, const haylen::physics3d::Joint& joint);
 
   private:
     // The physics world objects of the state, by the address of their world, held weakly, so a vehicle hands out its chassis with the world object of its tree.
     static constexpr const char* kWorlds = "haylen.attachedWorlds3D";
+
+    // Pushes the object of the physics world, or nil while Lua holds none, and returns whether it holds one.
+    static bool pushWorldObject(lua_State* L, const haylen::physics3d::World* world);
 
     static int create(lua_State* L);
     static int componentBody(lua_State* L);

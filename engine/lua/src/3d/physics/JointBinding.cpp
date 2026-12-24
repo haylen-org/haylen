@@ -1,14 +1,19 @@
 #include "3d/physics/JointBinding.hpp"
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/Vehicle3DBinding.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -460,8 +465,23 @@ int JointBinding::equal(lua_State* L) {
     return 1;
 }
 
+// The object that C++ reaches by its properties is the joint, which keeps its world with it.
+lua::RegisteredObjects::Object JointBinding::findObject(lua_State* L, int index) {
+    const auto scripted = std::make_shared<ScriptedJoint3D>(lua::Userdata::check<ScriptedJoint3D>(L, index));
+    return {.type = &lua::Runtime::getEngine(L).getTypes().get<Joint>(), .pointer = std::shared_ptr<void>(scripted, &scripted->joint)};
+}
+
+HaylenInstance JointBinding::readObject(lua_State* L, int index) {
+    return {.type = lua::Runtime::getEngine(L).getTypes().get<Joint>().getId(), .pointer = &lua::Userdata::check<ScriptedJoint3D>(L, index).joint};
+}
+
+void JointBinding::pushObject(lua_State* L, const void* object) {
+    Vehicle3DBinding::pushJoint(L, *static_cast<const Joint*>(object));
+}
+
 void JointBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedJoint3D>(L).function("setLimits", &lua::Binding::native<&setLimits>).function("axis", &lua::Binding::native<&getAxis>).function("setAxis", &lua::Binding::native<&setAxis>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("type", &lua::Binding::native<&getType>).property("first", &lua::Binding::native<&getFirst>).property("second", &lua::Binding::native<&getSecond>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("priority", &lua::Binding::native<&getPriority>, &lua::Binding::native<&setPriority>).property("force", &lua::Binding::native<&getForce>).property("torque", &lua::Binding::native<&getTorque>).property("breakForce", &lua::Binding::native<&getBreakForce>, &lua::Binding::native<&setBreakForce>).property("breakTorque", &lua::Binding::native<&getBreakTorque>, &lua::Binding::native<&setBreakTorque>).property("lower", &lua::Binding::native<&getLower>).property("upper", &lua::Binding::native<&getUpper>).property("limitSpring", &lua::Binding::native<&getLimitSpring>, &lua::Binding::native<&setLimitSpring>).property("friction", &lua::Binding::native<&getFriction>, &lua::Binding::native<&setFriction>).property("halfConeAngle", &lua::Binding::native<&getHalfConeAngle>, &lua::Binding::native<&setHalfConeAngle>).property("planeHalfConeAngle", &lua::Binding::native<&getPlaneHalfConeAngle>, &lua::Binding::native<&setPlaneHalfConeAngle>).property("ratio", &lua::Binding::native<&getRatio>).property("angle", &lua::Binding::native<&getAngle>).property("position", &lua::Binding::native<&getPosition>).property("length", &lua::Binding::native<&getLength>).property("fraction", &lua::Binding::native<&getFraction>).property("motor", &lua::Binding::native<&getMotor>, &lua::Binding::native<&setMotor>).property("swingMotor", &lua::Binding::native<&getSwingMotor>, &lua::Binding::native<&setSwingMotor>).property("targetRotation", &lua::Binding::native<&getTargetRotation>, &lua::Binding::native<&setTargetRotation>).property("targetAngularVelocity", &lua::Binding::native<&getTargetAngularVelocity>, &lua::Binding::native<&setTargetAngularVelocity>).meta("__eq", &lua::Binding::native<&equal>).install();
+    lua::RegisteredObjects::add<ScriptedJoint3D, Joint>(L, kAccess);
 }
 
 } // namespace haylen::lua::physics3d

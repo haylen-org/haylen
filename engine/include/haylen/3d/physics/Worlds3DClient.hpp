@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `554b0b7dc860d6eeb8ca6392807804c5fee0be7f41e58778ae21108716132afd`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `051ba47b5cda1986007473734c52b4d0b7280454e0e3e11ed801ccf8aad2acd2`.
 #pragma once
 
 #include <array>
@@ -20,7 +20,7 @@
 
 namespace haylen::physics3d {
 
-// The client of the service `haylen.physics3d.Worlds3D`, which calls the table of its provider. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
+// The client of the service `haylen.physics3d.Worlds3D`, which calls the table of its provider. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D` and of `Characters3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
 class Worlds3DClient final {
   public:
     // When a hook runs in a step.
@@ -39,6 +39,7 @@ class Worlds3DClient final {
         SensorEnd,
         BodyWake,
         BodySleep,
+        JointBreak,
     };
 
     // A world that lives.
@@ -134,7 +135,7 @@ class Worlds3DClient final {
         }
     };
 
-    // What two bodies, or one body, did in a step.
+    // What two bodies, one body or a joint did in a step.
     struct Event {
         Worlds3DClient::EventKind kind{};
         HaylenHandle first{};
@@ -143,6 +144,8 @@ class Worlds3DClient final {
         float speed{};
         float tangentImpulse{};
         std::span<const HaylenPhysics3DContactFilter3DContactPoint> points{};
+        HaylenHandle joint{};
+        Simulation3DClient::Load load{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DWorlds3DEvent toC(const Event& value) noexcept {
@@ -157,6 +160,8 @@ class Worlds3DClient final {
             result.tangentImpulse = value.tangentImpulse;
             result.points = value.points.data();
             result.pointsCount = value.points.size();
+            result.joint = value.joint;
+            result.load = Simulation3DClient::Load::toC(value.load);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPhysics3DWorlds3DEvent& value) noexcept {
@@ -168,6 +173,8 @@ class Worlds3DClient final {
             result.speed = value.speed;
             result.tangentImpulse = value.tangentImpulse;
             result.points = value.pointsCount == 0 ? std::span<const HaylenPhysics3DContactFilter3DContactPoint>() : std::span<const HaylenPhysics3DContactFilter3DContactPoint>(value.points, value.pointsCount);
+            result.joint = value.joint;
+            result.load = Simulation3DClient::Load::fromC(value.load);
             result.next = value.header.next;
             return result;
         }
@@ -369,7 +376,7 @@ template <> struct EnumNames<haylen::physics3d::Worlds3DClient::StepPhase> : Enu
 };
 
 template <> struct EnumNames<haylen::physics3d::Worlds3DClient::EventKind> : EnumTable<haylen::physics3d::Worlds3DClient::EventKind> {
-    static constexpr std::array<Entry, 8> kNames{{{"contactBegin", Value::ContactBegin}, {"contactPersist", Value::ContactPersist}, {"contactEnd", Value::ContactEnd}, {"hit", Value::Hit}, {"sensorBegin", Value::SensorBegin}, {"sensorEnd", Value::SensorEnd}, {"bodyWake", Value::BodyWake}, {"bodySleep", Value::BodySleep}}};
+    static constexpr std::array<Entry, 9> kNames{{{"contactBegin", Value::ContactBegin}, {"contactPersist", Value::ContactPersist}, {"contactEnd", Value::ContactEnd}, {"hit", Value::Hit}, {"sensorBegin", Value::SensorBegin}, {"sensorEnd", Value::SensorEnd}, {"bodyWake", Value::BodyWake}, {"bodySleep", Value::BodySleep}, {"jointBreak", Value::JointBreak}}};
 };
 
 } // namespace haylen::core

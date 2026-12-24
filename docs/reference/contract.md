@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 378 of the contract.
+The engine follows version 379 of the contract.
 
 ## The context ai
 
@@ -11184,7 +11184,8 @@ In Lua: Scripts make their characters with `world:addCharacter`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(world: handle<Worlds2D.World>, owner: owner, options: struct<Simulation2D.CharacterOptions>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a character in a world. Every option counts as it is, so a filter of zeros lets the character pass through everything, and the radius and the height need a value. The errors of the values are those of the characters of scripts. |
+| `getDefaultOptions()` | `struct<Simulation2D.CharacterOptions>` | `frame` | None | Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`. |
+| `create(world: handle<Worlds2D.World>, owner: owner, options: struct<Simulation2D.CharacterOptions>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a character in a world. Every option counts as it is, so a plugin takes them from `getDefaultOptions` and changes what it needs. The errors of the values are those of the characters of scripts. |
 | `release(character: handle<Character>)` | Nothing | `frame` | `invalid`, `stale` | Takes a character and its body out of the world. |
 | `move(character: handle<Character>, delta: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Moves a character by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move. |
 | `clip(character: handle<Character>, velocity: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Takes out of a velocity what pushes into the ground, the walls and the ceilings of the last move, which stops a fall on landing and a jump at a ceiling. |
@@ -12897,7 +12898,7 @@ A template of soft bodies that the engine checked.
 
 ### `haylen.physics3d.StepHook3D`
 
-An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D` and `Bodies3D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics3d::StepHook3DClient` and implements it through `physics3d::StepHook3DProvider`.
+An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D` and `Characters3D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics3d::StepHook3DClient` and implements it through `physics3d::StepHook3DProvider`.
 
 In Lua: Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics3d`, which takes a function.
 
@@ -12984,6 +12985,181 @@ How a force or an impulse acts, whose zero value pushes the center of mass and w
 | `point` | `vec3` | The point in the world. |
 | `keepsAsleep` | `bool` | Whether a force leaves a body that sleeps asleep, so it acts only on a body that is awake. An impulse always wakes the body. |
 
+### `haylen.physics3d.Characters3D`
+
+A singleton service. Characters that walk through the 3D worlds, of two kinds. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The C++ layer calls it through `physics3d::Characters3DClient` and implements it through `physics3d::Characters3DProvider`.
+
+In Lua: Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultOptions()` | `struct<Options>` | `frame` | None | Returns the options that a character of a script has by default, without a shape, which a plugin changes before `create`. |
+| `getDefaultRigidOptions()` | `struct<RigidOptions>` | `frame` | None | Returns the options that a rigid character of a script has by default, without a shape, which a plugin changes before `createRigid`. |
+| `create(world: handle<Worlds3D.World>, owner: owner, options: struct<Options>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a character in a world. The errors of the values are those of the characters of scripts. |
+| `createRigid(world: handle<Worlds3D.World>, owner: owner, options: struct<RigidOptions>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a rigid character in a world. |
+| `release(character: handle<Character>)` | Nothing | `frame` | `invalid`, `stale` | Takes a character and its body out of the world. |
+| `isRigid(character: handle<Character>)` | `bool` | `frame` | `invalid`, `stale` | Tells whether a character is a rigid one. |
+| `getVelocity(character: handle<Character>)` | `vec3` | `frame` | `invalid`, `stale` | Returns the velocity of a character, which the walls and the ground that it met took their part from. |
+| `setVelocity(character: handle<Character>, velocity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the velocity of a character, such as from the stick of a gamepad in each step or for a jump. |
+| `update(character: handle<Character>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves a character by its velocity now, as the step of its world does, such as in a world that does not step. A rigid character moves only with its world. |
+| `getTransform(character: handle<Character>)` | `struct<BodyTransform3D>` | `frame` | `invalid`, `stale` | Returns where a character stands. |
+| `setTransform(character: handle<Character>, transform: struct<BodyTransform3D>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places a character at once. |
+| `getGround(character: handle<Character>)` | `struct<CharacterMotion3D.Ground>` | `frame` | `invalid`, `stale` | Returns the ground under a character, whose velocity a jump from a moving platform keeps. |
+| `setShape(character: handle<Character>, shape: handle<Shapes3D.Shape>)` | `bool` | `frame` | `invalid`, `stale` | Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. |
+| `getBody(character: handle<Character>)` | `handle<Simulation3D.Body>` | `frame` | `invalid`, `stale` | Returns the body of a character, which the queries that look around the character ignore. |
+| `configure(character: handle<Character>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes every option of a character but its shapes, its place and its body, which keep what they have. |
+| `configureRigid(character: handle<Character>, options: struct<RigidSettings>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the up direction and the steepest slope of a rigid character. |
+
+#### The struct `Characters3D.Options` of physics3d
+
+A new character, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `handle<Shapes3D.Shape>` | The shape, which needs a volume, such as a capsule. |
+| `position` | `vec3` | Where the character stands. |
+| `rotation` | `quat` | The rotation. |
+| `up` | `vec3` | The up direction, of length 1. |
+| `maxSlopeAngle` | `f32` | The steepest slope that the character walks up, in radians. |
+| `stepHeight` | `f32` | The highest stair that the character steps onto, in meters. |
+| `floorDistance` | `f32` | How far down the character sticks to the floor, in meters. |
+| `mass` | `f32` | The mass in kilograms, which weighs on what the character stands on. |
+| `strength` | `f32` | The most force that the character pushes bodies with, in newtons. |
+| `padding` | `f32` | How far the character keeps from the geometry, in meters. |
+| `recoverySpeed` | `f32` | The share of an overlap that the character resolves in each step. |
+| `predictiveDistance` | `f32` | How far outside its shape the character looks for contacts, in meters. |
+| `gravity` | `bool` | Whether the gravity of the world pulls the character while nothing holds it. |
+| `category` | `u32` | The categories of the character. |
+| `mask` | `u32` | The categories that the character collides with. |
+| `innerBody` | `bool` | Whether a kinematic body moves with the character, which the other bodies, the rays and the sensors meet. |
+| `innerShape` | `handle<Shapes3D.Shape>` | The shape of that body, or 0 for the shape of the character. |
+| `enabled` | `bool` | Whether the steps of the world move the character. |
+
+#### The struct `Characters3D.RigidOptions` of physics3d
+
+A new rigid character, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `handle<Shapes3D.Shape>` | The shape, which needs a volume. |
+| `position` | `vec3` | Where the character stands. |
+| `rotation` | `quat` | The rotation, which it keeps. |
+| `up` | `vec3` | The up direction, of length 1. |
+| `maxSlopeAngle` | `f32` | The steepest slope that the character stands on, in radians. |
+| `mass` | `f32` | The mass in kilograms. |
+| `friction` | `f32` | The friction of its body. |
+| `gravityScale` | `f32` | The share of the gravity that its body feels. |
+| `category` | `u32` | The categories of its body. |
+| `mask` | `u32` | The categories that its body collides with. |
+
+#### The struct `Characters3D.RigidSettings` of physics3d
+
+The settings of a rigid character that change while it lives, while the others are those of its body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `up` | `vec3` | The up direction, of length 1. |
+| `maxSlopeAngle` | `f32` | The steepest slope that the character stands on, in radians. |
+
+### `haylen.physics3d.Joints3D`
+
+A singleton service. The joints of the 3D worlds, which plugins add between bodies, such as those that the `body3d` components of nodes built, read and drive. A joint is known by its world and its handle, and one that was removed, that broke or whose body is gone fails with `stale`. A number, a motor or an axis that the type of the joint lacks fails with `invalid` and a sentence that names the types that have it. The C++ layer calls it through `physics3d::Joints3DClient` and implements it through `physics3d::Joints3DProvider`.
+
+In Lua: Scripts add joints with `world:addJoint` and reach them through the `Joint3D` objects of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(world: handle<Worlds3D.World>, owner: owner, options: struct<Options>)` | `handle<Simulation3D.Joint>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a joint between two bodies, or between a body and the world. The errors of its values are those of the joints of scripts, such as a lower limit above the upper one. |
+| `remove(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | Nothing | `frame` | `invalid`, `stale` | Removes a joint, also one that a script added, with the gears and the racks and pinions that follow it. |
+| `listJoints(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>, joints: sink<Simulation3D.JointEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes the joints of a body into the sink, whoever added them. It looks through every joint of the world. |
+| `getType(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `enum<Simulation3D.JointType>` | `frame` | `invalid`, `stale` | Returns what a joint holds. |
+| `getBodies(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `struct<Simulation3D.JointBodies>` | `frame` | `invalid`, `stale` | Returns the bodies of a joint. |
+| `isEnabled(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `bool` | `frame` | `invalid`, `stale` | Tells whether a joint holds its bodies. |
+| `enable(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | Nothing | `frame` | `invalid`, `stale` | Lets a joint hold its bodies again. |
+| `disable(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | Nothing | `frame` | `invalid`, `stale` | Lets a joint free its bodies until `enable`. |
+| `getPriority(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `i32` | `frame` | `invalid`, `stale` | Returns how late the solver takes a joint in each pass. |
+| `setPriority(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, priority: i32)` | Nothing | `frame` | `invalid`, `stale` | Changes how late the solver takes a joint in each pass. |
+| `getLoad(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `struct<Simulation3D.Load>` | `frame` | `invalid`, `stale` | Returns the force and the torque that a joint held its bodies with in the last step. |
+| `getBreakLimits(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `struct<BreakLimits>` | `frame` | `invalid`, `stale` | Returns what breaks a joint. |
+| `setBreakLimits(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, limits: struct<BreakLimits>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes what breaks a joint. |
+| `getValue(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, which: enum<Simulation3D.JointValue>)` | `f32` | `frame` | `invalid`, `stale`, `unsupported` | Returns a number of a joint, such as the angle of a hinge. |
+| `setValue(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, which: enum<Simulation3D.JointValue>, value: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the friction or a half angle of the cone of a joint. The other numbers only read. |
+| `setLimits(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, lower: f32, upper: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes both limits of a joint. |
+| `getLimitSpring(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `struct<Simulation3D.Spring>` | `frame` | `invalid`, `stale` | Returns the spring that softens the limits of a joint. |
+| `setLimitSpring(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, spring: struct<Simulation3D.Spring>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the spring that softens the limits of a joint. |
+| `getMotor(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, slot: enum<Simulation3D.MotorSlot>)` | `struct<Simulation3D.Motor>` | `frame` | `invalid`, `stale`, `unsupported` | Returns a motor of a joint. |
+| `setMotor(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, slot: enum<Simulation3D.MotorSlot>, motor: struct<Simulation3D.Motor>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a motor of a joint, such as the hinge of a door that opens by itself. |
+| `getTargetRotation(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `quat` | `frame` | `invalid`, `stale` | Returns the rotation that the motors of position of a swing twist or a six degrees joint drive toward. |
+| `setTargetRotation(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, rotation: quat)` | Nothing | `frame` | `invalid`, `stale` | Changes the rotation that the motors of position of a swing twist or a six degrees joint drive toward, such as the pose of a limb. |
+| `getTargetAngularVelocity(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `vec3` | `frame` | `invalid`, `stale` | Returns the angular velocity that the motors of a swing twist joint drive at. |
+| `setTargetAngularVelocity(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, velocity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the angular velocity that the motors of a swing twist joint drive at. |
+| `getAxis(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, axis: enum<Simulation3D.JointAxis>)` | `struct<Simulation3D.AxisSettings>` | `frame` | `invalid`, `stale`, `unsupported` | Returns how a six degrees joint holds an axis. |
+| `setAxis(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>, axis: enum<Simulation3D.JointAxis>, settings: struct<Simulation3D.AxisSettings>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes how a six degrees joint holds an axis. |
+| `getInstance(world: handle<Worlds3D.World>, joint: handle<Simulation3D.Joint>)` | `instance` | `frame` | `invalid`, `stale` | Returns a joint as an object of the registered type `Joint3D`, which `haylen.core.Types` reads and writes and which reaches a script as a [`Joint3D`](../lua-api/physics3d.md#joint3d). The object is valid until the next call of this function. A script receives the joint once it holds its world, which `physics3d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `struct<JointOfWorld>` | `frame` | `invalid`, `stale` | Returns the joint that a script or another plugin hands over as an object of the registered type `Joint3D`. |
+
+#### The struct `Joints3D.Options` of physics3d
+
+A new joint, whose type reads the fields that it has, while the others may stay zero. The points and the axes are in world space as the bodies stand when the joint is made, and its angles and positions count from there.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<Simulation3D.JointType>` | What the joint holds. |
+| `first` | `handle<Simulation3D.Body>` | The first body. |
+| `second` | `handle<Simulation3D.Body>` | The second body, or 0 for a joint that holds the first body to the world. |
+| `point` | `vec3` | Where the joint holds the first body. |
+| `secondPoint` | `vec3` | Where the joint holds the second body or the world, which `hasSecondPoint` turns on, and which is `point` without it. |
+| `hasSecondPoint` | `bool` | Whether the joint has a second point of its own. |
+| `axis` | `vec3` | The axis of a hinge, a slider, a cone, a swing twist or a six degrees joint, and the axis of the first body of a gear or a rack and pinion, which need one that is not zero. |
+| `normal` | `vec3` | The direction at a right angle to the axis that the angles of a hinge, a slider, a cone, a swing twist or a six degrees joint count from, which need one. |
+| `secondAxis` | `vec3` | The axis of the second body of a gear or a rack and pinion. |
+| `hasLimits` | `bool` | Whether `lower` and `upper` bound the joint. A hinge, a slider and a twist without limits move freely, and a distance joint and a pulley keep their length. |
+| `lower` | `f32` | The lower limit, in radians for an angle and in meters for a place or a length. |
+| `upper` | `f32` | The upper limit. |
+| `limitSpring` | `struct<Simulation3D.Spring>` | The spring that softens the limits, whose zeros keep them hard. |
+| `friction` | `f32` | The friction that holds a hinge or a twist in newton meters, or a slider or a path in newtons. |
+| `halfConeAngle` | `f32` | The half angle of the cone of a cone joint, or of a swing twist joint around its normal, in radians. |
+| `planeHalfConeAngle` | `f32` | The half angle of the cone of a swing twist joint around its plane, in radians. |
+| `motor` | `struct<Simulation3D.Motor>` | The motor of a hinge, a slider, a path or a twist, whose zeros drive nothing. |
+| `swingMotor` | `struct<Simulation3D.Motor>` | The motor of the swing of a swing twist joint. |
+| `targetRotation` | `quat` | The rotation that the motors of position of a swing twist or a six degrees joint drive toward, where zeros mean no turn. |
+| `targetAngularVelocity` | `vec3` | The angular velocity that the motors of a swing twist joint drive at, in radians per second. |
+| `axes` | `list<struct<Simulation3D.AxisSettings>>` | The six axes of a six degrees joint in the order of `JointAxis`, or none for six free ones. |
+| `hasPath` | `bool` | Whether the joint takes `path`, which a path joint needs. |
+| `path` | `struct<Simulation3D.Spline>` | The curve that the second body moves along, which moves with the first body. |
+| `pathRotation` | `enum<Simulation3D.PathRotation>` | How the body on the path turns. |
+| `pathFraction` | `f32` | Where along the path the body starts, from 0 to 1. |
+| `ratio` | `f32` | The ratio of a gear, of a rack and pinion in radians for each meter or of a pulley, or 0 for 1. |
+| `firstJoint` | `handle<Simulation3D.Joint>` | The hinge of the first body of a gear or a rack and pinion, or 0 for none, which lets the two drift apart. |
+| `secondJoint` | `handle<Simulation3D.Joint>` | The hinge or the slider of the second body, or 0. |
+| `fixedPoint` | `vec3` | The point in the world that the rope of the first body of a pulley runs over. |
+| `secondFixedPoint` | `vec3` | The point in the world that the rope of the second body runs over. |
+| `priority` | `i32` | How late the solver takes the joint in each pass, where a higher one holds better against the others. |
+| `velocitySteps` | `i32` | The passes over velocities that the joint asks for, or 0 for those of the world. |
+| `positionSteps` | `i32` | The passes over positions that the joint asks for, or 0 for those of the world. |
+| `collideConnected` | `bool` | Whether the bodies of the joint still touch each other. |
+| `disabled` | `bool` | Whether the joint holds nothing until `enable`. |
+| `breakForce` | `f32` | The force in newtons that breaks the joint, or 0 for a joint that no force breaks. |
+| `breakTorque` | `f32` | The torque in newton meters that breaks the joint, or 0 for a joint that no torque breaks. |
+
+#### The struct `Joints3D.BreakLimits` of physics3d
+
+What breaks a joint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `force` | `f32` | The force in newtons, or 0 for none. |
+| `torque` | `f32` | The torque in newton meters, or 0 for none. |
+
+#### The struct `Joints3D.JointOfWorld` of physics3d
+
+A joint with its world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<Worlds3D.World>` | The world. |
+| `joint` | `handle<Simulation3D.Joint>` | The joint. |
+
 ### `haylen.physics3d.Shapes3D`
 
 A singleton service. The collision shapes that plugins make for the shape casts and overlaps of `Worlds3D`, as handles. The selected backend of `Backends3D` builds them, so they suit the worlds that the plugin makes. A shape never changes. The C++ layer calls it through `physics3d::Shapes3DClient` and implements it through `physics3d::Shapes3DProvider`.
@@ -12998,7 +13174,7 @@ In Lua: Scripts make shapes with the makers of `haylen.physics3d`, such as `phys
 
 ### `haylen.physics3d.Worlds3D`
 
-A singleton service. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics3d::Worlds3DClient` and implements it through `physics3d::Worlds3DProvider`.
+A singleton service. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D` and of `Characters3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics3d::Worlds3DClient` and implements it through `physics3d::Worlds3DProvider`.
 
 In Lua: Scripts reach the worlds through `physics3d.world` and add their hooks with `world:addStepHook`.
 
@@ -13047,6 +13223,7 @@ What happened in a step.
 | `sensorEnd` | A body left a sensor, which comes first. |
 | `bodyWake` | A body woke. |
 | `bodySleep` | A body fell asleep. |
+| `jointBreak` | A force or a torque beyond its limit broke a joint, which is gone by then. |
 
 #### The struct `Worlds3D.World` of physics3d
 
@@ -13085,17 +13262,19 @@ Where a shape that stands still overlaps a body.
 
 #### The struct `Worlds3D.Event` of physics3d
 
-What two bodies, or one body, did in a step.
+What two bodies, one body or a joint did in a step.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
 | `first` | `handle<Simulation3D.Body>` | The first body, which is the sensor of an event of a sensor. |
-| `second` | `handle<Simulation3D.Body>` | The second body, which is the visitor of a sensor, or 0 for a body that woke or fell asleep. |
+| `second` | `handle<Simulation3D.Body>` | The second body, which is the visitor of a sensor, or 0 for a body that woke or fell asleep and for a broken joint to the world. |
 | `normal` | `vec3` | The normal of the contact, which points from the first body toward the second, and zero for an event without a contact. |
 | `speed` | `f32` | How fast the bodies closed in along the normal. |
 | `tangentImpulse` | `f32` | The impulse of the friction. |
 | `points` | `list<struct<ContactFilter3D.ContactPoint>>` | The points where the bodies touch. |
+| `joint` | `handle<Simulation3D.Joint>` | The joint that broke, whose handle names no joint any more, or 0 for another event. |
+| `load` | `struct<Simulation3D.Load>` | The force and the torque that broke the joint, or zeros. |
 
 #### The struct `Worlds3D.StepEvents` of physics3d
 

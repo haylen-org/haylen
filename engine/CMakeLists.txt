@@ -2171,7 +2171,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/Backend.cpp
     src/3d/physics/BackendRegistry.cpp
     src/3d/physics/Backends3DService.cpp
-  src/3d/physics/Bodies3DService.cpp
+    src/3d/physics/Bodies3DService.cpp
     src/3d/physics/Boat3D.cpp
     src/3d/physics/Body.cpp
     src/3d/physics/BodyComponent3D.cpp
@@ -2179,6 +2179,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/CastBodies3D.cpp
     src/3d/physics/Chain3D.cpp
     src/3d/physics/Character3D.cpp
+    src/3d/physics/Characters3DService.cpp
     src/3d/physics/CharacterChecks3D.cpp
     src/3d/physics/CharacterGround3D.cpp
     src/3d/physics/CollisionCategories.cpp
@@ -2206,6 +2207,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/Grabber3D.cpp
     src/3d/physics/Hearing3D.cpp
     src/3d/physics/Joint.cpp
+    src/3d/physics/Joints3DService.cpp
     src/3d/physics/JointValidator.cpp
     src/3d/physics/LentBackend3D.cpp
     src/3d/physics/LentCharacterMotion3D.cpp

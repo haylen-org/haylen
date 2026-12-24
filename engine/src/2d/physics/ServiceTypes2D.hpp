@@ -38,7 +38,7 @@ struct ServiceTypes2D {
     using BodiesClient = Bodies2DClient;
     using JointsProvider = Joints2DProvider;
     using JointsClient = Joints2DClient;
-    using Simulation = Simulation2DClient;
+    using SimulationClient = Simulation2DClient;
     using Convert = ContractTypes2D;
     using World = World2D;
     using Body = Body2D;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `0694e30fe8e981d45d7fcb20d55bdec2634e92df5fb1fd2ac4ccadfff7f118b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `263173533340492ac17c622e3c77849033b1148b9b2a66bb2ab8d2df396339cf`.
 #pragma once
 
 #include <string_view>
@@ -9,7 +9,7 @@
 
 namespace haylen::physics3d {
 
-// The client of the interface `haylen.physics3d.StepHook3D`, which calls the table of its provider. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D` and `Bodies3D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
+// The client of the interface `haylen.physics3d.StepHook3D`, which calls the table of its provider. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D` and `Characters3D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
 class StepHook3DClient final {
   public:
     static constexpr std::string_view kName = "haylen.physics3d.StepHook3D";

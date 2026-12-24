@@ -30,6 +30,7 @@ class Characters2DService final : public Characters2DProvider {
     // Lets go of every character once the plugin stops.
     void stop() noexcept;
 
+    [[nodiscard]] Simulation2DClient::CharacterOptions getDefaultOptions() noexcept override;
     [[nodiscard]] HaylenHandle create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) override;
     void release(HaylenHandle character) override;
     [[nodiscard]] math::Vec2 move(HaylenHandle character, math::Vec2 delta) override;

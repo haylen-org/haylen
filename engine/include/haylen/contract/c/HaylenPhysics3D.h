@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8d4228b57025cfe7536d5873cf7a3bd6bef1f9eac532c6665d51357da875b70c`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `4ffe3a41be897f2bb03ece247c039c1ab4d575814b1010fe3ba6f700e15cdd89`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1089,11 +1089,131 @@ typedef struct HaylenPhysics3DBodies3DPushOptions {
 // The id of the type of `HaylenPhysics3DBodies3DPushOptions`, the hash of `haylen.physics3d.Bodies3D.PushOptions`.
 static const uint64_t HAYLEN_PHYSICS3D_BODIES3D_PUSH_OPTIONS_TYPE = 0x4A4336388A5E2A61ULL;
 
+// A new character, whose every option counts as it is.
+typedef struct HaylenPhysics3DCharacters3DOptions {
+    HaylenStruct header;
+    HaylenHandle shape;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    HaylenVec3 up;
+    float maxSlopeAngle;
+    float stepHeight;
+    float floorDistance;
+    float mass;
+    float strength;
+    float padding;
+    float recoverySpeed;
+    float predictiveDistance;
+    bool gravity;
+    uint32_t category;
+    uint32_t mask;
+    bool innerBody;
+    HaylenHandle innerShape;
+    bool enabled;
+} HaylenPhysics3DCharacters3DOptions;
+
+// The id of the type of `HaylenPhysics3DCharacters3DOptions`, the hash of `haylen.physics3d.Characters3D.Options`.
+static const uint64_t HAYLEN_PHYSICS3D_CHARACTERS3D_OPTIONS_TYPE = 0xA13E87F39554D71DULL;
+
+// A new rigid character, whose every option counts as it is.
+typedef struct HaylenPhysics3DCharacters3DRigidOptions {
+    HaylenStruct header;
+    HaylenHandle shape;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    HaylenVec3 up;
+    float maxSlopeAngle;
+    float mass;
+    float friction;
+    float gravityScale;
+    uint32_t category;
+    uint32_t mask;
+} HaylenPhysics3DCharacters3DRigidOptions;
+
+// The id of the type of `HaylenPhysics3DCharacters3DRigidOptions`, the hash of `haylen.physics3d.Characters3D.RigidOptions`.
+static const uint64_t HAYLEN_PHYSICS3D_CHARACTERS3D_RIGID_OPTIONS_TYPE = 0x432EB6B767A08E3AULL;
+
+// The settings of a rigid character that change while it lives, while the others are those of its body.
+typedef struct HaylenPhysics3DCharacters3DRigidSettings {
+    HaylenStruct header;
+    HaylenVec3 up;
+    float maxSlopeAngle;
+} HaylenPhysics3DCharacters3DRigidSettings;
+
+// The id of the type of `HaylenPhysics3DCharacters3DRigidSettings`, the hash of `haylen.physics3d.Characters3D.RigidSettings`.
+static const uint64_t HAYLEN_PHYSICS3D_CHARACTERS3D_RIGID_SETTINGS_TYPE = 0xB57DED622DAAD169ULL;
+
+// A new joint, whose type reads the fields that it has, while the others may stay zero. The points and the axes are in world space as the bodies stand when the joint is made, and its angles and positions count from there.
+typedef struct HaylenPhysics3DJoints3DOptions {
+    HaylenStruct header;
+    uint32_t type;
+    HaylenHandle first;
+    HaylenHandle second;
+    HaylenVec3 point;
+    HaylenVec3 secondPoint;
+    bool hasSecondPoint;
+    HaylenVec3 axis;
+    HaylenVec3 normal;
+    HaylenVec3 secondAxis;
+    bool hasLimits;
+    float lower;
+    float upper;
+    HaylenPhysics3DSimulation3DSpring limitSpring;
+    float friction;
+    float halfConeAngle;
+    float planeHalfConeAngle;
+    HaylenPhysics3DSimulation3DMotor motor;
+    HaylenPhysics3DSimulation3DMotor swingMotor;
+    HaylenQuat targetRotation;
+    HaylenVec3 targetAngularVelocity;
+    const HaylenPhysics3DSimulation3DAxisSettings* axes;
+    size_t axesCount;
+    bool hasPath;
+    HaylenPhysics3DSimulation3DSpline path;
+    uint32_t pathRotation;
+    float pathFraction;
+    float ratio;
+    HaylenHandle firstJoint;
+    HaylenHandle secondJoint;
+    HaylenVec3 fixedPoint;
+    HaylenVec3 secondFixedPoint;
+    int32_t priority;
+    int32_t velocitySteps;
+    int32_t positionSteps;
+    bool collideConnected;
+    bool disabled;
+    float breakForce;
+    float breakTorque;
+} HaylenPhysics3DJoints3DOptions;
+
+// The id of the type of `HaylenPhysics3DJoints3DOptions`, the hash of `haylen.physics3d.Joints3D.Options`.
+static const uint64_t HAYLEN_PHYSICS3D_JOINTS3D_OPTIONS_TYPE = 0x19B41801B6DB8068ULL;
+
+// What breaks a joint.
+typedef struct HaylenPhysics3DJoints3DBreakLimits {
+    HaylenStruct header;
+    float force;
+    float torque;
+} HaylenPhysics3DJoints3DBreakLimits;
+
+// The id of the type of `HaylenPhysics3DJoints3DBreakLimits`, the hash of `haylen.physics3d.Joints3D.BreakLimits`.
+static const uint64_t HAYLEN_PHYSICS3D_JOINTS3D_BREAK_LIMITS_TYPE = 0xE33C4EE16C638A3DULL;
+
+// A joint with its world.
+typedef struct HaylenPhysics3DJoints3DJointOfWorld {
+    HaylenStruct header;
+    HaylenHandle world;
+    HaylenHandle joint;
+} HaylenPhysics3DJoints3DJointOfWorld;
+
+// The id of the type of `HaylenPhysics3DJoints3DJointOfWorld`, the hash of `haylen.physics3d.Joints3D.JointOfWorld`.
+static const uint64_t HAYLEN_PHYSICS3D_JOINTS3D_JOINT_OF_WORLD_TYPE = 0xA7DB415CB7E5B439ULL;
+
 // When a hook runs in a step.
 enum HaylenPhysics3DWorlds3DStepPhase { HAYLEN_PHYSICS3D_WORLDS3D_STEP_PHASE_BEFORE = 0, HAYLEN_PHYSICS3D_WORLDS3D_STEP_PHASE_AFTER = 1 };
 
 // What happened in a step.
-enum HaylenPhysics3DWorlds3DEventKind { HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_BEGIN = 0, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_PERSIST = 1, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_END = 2, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_HIT = 3, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_SENSOR_BEGIN = 4, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_SENSOR_END = 5, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_BODY_WAKE = 6, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_BODY_SLEEP = 7 };
+enum HaylenPhysics3DWorlds3DEventKind { HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_BEGIN = 0, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_PERSIST = 1, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_CONTACT_END = 2, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_HIT = 3, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_SENSOR_BEGIN = 4, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_SENSOR_END = 5, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_BODY_WAKE = 6, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_BODY_SLEEP = 7, HAYLEN_PHYSICS3D_WORLDS3D_EVENT_KIND_JOINT_BREAK = 8 };
 
 // A world that lives.
 typedef struct HaylenPhysics3DWorlds3DWorld {
@@ -1133,7 +1253,7 @@ typedef struct HaylenPhysics3DWorlds3DShapeHit {
 // The id of the type of `HaylenPhysics3DWorlds3DShapeHit`, the hash of `haylen.physics3d.Worlds3D.ShapeHit`.
 static const uint64_t HAYLEN_PHYSICS3D_WORLDS3D_SHAPE_HIT_TYPE = 0x6BE64925C18CFFECULL;
 
-// What two bodies, or one body, did in a step.
+// What two bodies, one body or a joint did in a step.
 typedef struct HaylenPhysics3DWorlds3DEvent {
     HaylenStruct header;
     uint32_t kind;
@@ -1144,6 +1264,8 @@ typedef struct HaylenPhysics3DWorlds3DEvent {
     float tangentImpulse;
     const HaylenPhysics3DContactFilter3DContactPoint* points;
     size_t pointsCount;
+    HaylenHandle joint;
+    HaylenPhysics3DSimulation3DLoad load;
 } HaylenPhysics3DWorlds3DEvent;
 
 // The id of the type of `HaylenPhysics3DWorlds3DEvent`, the hash of `haylen.physics3d.Worlds3D.Event`.
@@ -1522,7 +1644,7 @@ typedef struct HaylenPhysics3DBackend3DTable {
     HaylenResult (*createSoftBodyShape)(void* self, const HaylenPhysics3DBackend3DSoftBodyShapeSettings* options, HaylenObject* result, HaylenError* error);
 } HaylenPhysics3DBackend3DTable;
 
-// Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D` and `Bodies3D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
+// Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D` and `Characters3D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
 typedef struct HaylenPhysics3DStepHook3DTable {
     // Runs at the phase of the step.
     HaylenResult (*run)(void* self, HaylenHandle world, float deltaSeconds, HaylenError* error);
@@ -1588,6 +1710,108 @@ typedef struct HaylenPhysics3DBodies3DTable {
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics3DBodies3DBodyOfNode* result, HaylenError* error);
 } HaylenPhysics3DBodies3DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DCharacters3DTable`.
+static const char HAYLEN_PHYSICS3D_CHARACTERS3D_SERVICE[] = "haylen.physics3d.Characters3D";
+
+// Characters that walk through the 3D worlds, of two kinds. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. A function that the kind of a character lacks fails with `invalid`.
+typedef struct HaylenPhysics3DCharacters3DTable {
+    // Returns the options that a character of a script has by default, without a shape, which a plugin changes before `create`.
+    void (*getDefaultOptions)(void* self, HaylenPhysics3DCharacters3DOptions* result);
+    // Returns the options that a rigid character of a script has by default, without a shape, which a plugin changes before `createRigid`.
+    void (*getDefaultRigidOptions)(void* self, HaylenPhysics3DCharacters3DRigidOptions* result);
+    // Makes a character in a world. The errors of the values are those of the characters of scripts.
+    HaylenResult (*create)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DCharacters3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes a rigid character in a world.
+    HaylenResult (*createRigid)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DCharacters3DRigidOptions* options, HaylenHandle* result, HaylenError* error);
+    // Takes a character and its body out of the world.
+    HaylenResult (*release)(void* self, HaylenHandle character, HaylenError* error);
+    // Tells whether a character is a rigid one.
+    HaylenResult (*isRigid)(void* self, HaylenHandle character, bool* result, HaylenError* error);
+    // Returns the velocity of a character, which the walls and the ground that it met took their part from.
+    HaylenResult (*getVelocity)(void* self, HaylenHandle character, HaylenVec3* result, HaylenError* error);
+    // Changes the velocity of a character, such as from the stick of a gamepad in each step or for a jump.
+    HaylenResult (*setVelocity)(void* self, HaylenHandle character, HaylenVec3 velocity, HaylenError* error);
+    // Moves a character by its velocity now, as the step of its world does, such as in a world that does not step. A rigid character moves only with its world.
+    HaylenResult (*update)(void* self, HaylenHandle character, float seconds, HaylenError* error);
+    // Returns where a character stands.
+    HaylenResult (*getTransform)(void* self, HaylenHandle character, HaylenPhysics3DBodyTransform3D* result, HaylenError* error);
+    // Places a character at once.
+    HaylenResult (*setTransform)(void* self, HaylenHandle character, const HaylenPhysics3DBodyTransform3D* transform, HaylenError* error);
+    // Returns the ground under a character, whose velocity a jump from a moving platform keeps.
+    HaylenResult (*getGround)(void* self, HaylenHandle character, HaylenPhysics3DCharacterMotion3DGround* result, HaylenError* error);
+    // Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling.
+    HaylenResult (*setShape)(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error);
+    // Returns the body of a character, which the queries that look around the character ignore.
+    HaylenResult (*getBody)(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error);
+    // Changes every option of a character but its shapes, its place and its body, which keep what they have.
+    HaylenResult (*configure)(void* self, HaylenHandle character, const HaylenPhysics3DCharacters3DOptions* options, HaylenError* error);
+    // Changes the up direction and the steepest slope of a rigid character.
+    HaylenResult (*configureRigid)(void* self, HaylenHandle character, const HaylenPhysics3DCharacters3DRigidSettings* options, HaylenError* error);
+} HaylenPhysics3DCharacters3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DJoints3DTable`.
+static const char HAYLEN_PHYSICS3D_JOINTS3D_SERVICE[] = "haylen.physics3d.Joints3D";
+
+// The joints of the 3D worlds, which plugins add between bodies, such as those that the `body3d` components of nodes built, read and drive. A joint is known by its world and its handle, and one that was removed, that broke or whose body is gone fails with `stale`. A number, a motor or an axis that the type of the joint lacks fails with `invalid` and a sentence that names the types that have it.
+typedef struct HaylenPhysics3DJoints3DTable {
+    // Adds a joint between two bodies, or between a body and the world. The errors of its values are those of the joints of scripts, such as a lower limit above the upper one.
+    HaylenResult (*add)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DJoints3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Removes a joint, also one that a script added, with the gears and the racks and pinions that follow it.
+    HaylenResult (*remove)(void* self, HaylenHandle world, HaylenHandle joint, HaylenError* error);
+    // Writes the joints of a body into the sink, whoever added them. It looks through every joint of the world.
+    HaylenResult (*listJoints)(void* self, HaylenHandle world, HaylenHandle body, HaylenSink joints, HaylenError* error);
+    // Returns what a joint holds.
+    HaylenResult (*getType)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t* result, HaylenError* error);
+    // Returns the bodies of a joint.
+    HaylenResult (*getBodies)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics3DSimulation3DJointBodies* result, HaylenError* error);
+    // Tells whether a joint holds its bodies.
+    HaylenResult (*isEnabled)(void* self, HaylenHandle world, HaylenHandle joint, bool* result, HaylenError* error);
+    // Lets a joint hold its bodies again.
+    HaylenResult (*enable)(void* self, HaylenHandle world, HaylenHandle joint, HaylenError* error);
+    // Lets a joint free its bodies until `enable`.
+    HaylenResult (*disable)(void* self, HaylenHandle world, HaylenHandle joint, HaylenError* error);
+    // Returns how late the solver takes a joint in each pass.
+    HaylenResult (*getPriority)(void* self, HaylenHandle world, HaylenHandle joint, int32_t* result, HaylenError* error);
+    // Changes how late the solver takes a joint in each pass.
+    HaylenResult (*setPriority)(void* self, HaylenHandle world, HaylenHandle joint, int32_t priority, HaylenError* error);
+    // Returns the force and the torque that a joint held its bodies with in the last step.
+    HaylenResult (*getLoad)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics3DSimulation3DLoad* result, HaylenError* error);
+    // Returns what breaks a joint.
+    HaylenResult (*getBreakLimits)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics3DJoints3DBreakLimits* result, HaylenError* error);
+    // Changes what breaks a joint.
+    HaylenResult (*setBreakLimits)(void* self, HaylenHandle world, HaylenHandle joint, const HaylenPhysics3DJoints3DBreakLimits* limits, HaylenError* error);
+    // Returns a number of a joint, such as the angle of a hinge.
+    HaylenResult (*getValue)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t which, float* result, HaylenError* error);
+    // Changes the friction or a half angle of the cone of a joint. The other numbers only read.
+    HaylenResult (*setValue)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t which, float value, HaylenError* error);
+    // Changes both limits of a joint.
+    HaylenResult (*setLimits)(void* self, HaylenHandle world, HaylenHandle joint, float lower, float upper, HaylenError* error);
+    // Returns the spring that softens the limits of a joint.
+    HaylenResult (*getLimitSpring)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics3DSimulation3DSpring* result, HaylenError* error);
+    // Changes the spring that softens the limits of a joint.
+    HaylenResult (*setLimitSpring)(void* self, HaylenHandle world, HaylenHandle joint, const HaylenPhysics3DSimulation3DSpring* spring, HaylenError* error);
+    // Returns a motor of a joint.
+    HaylenResult (*getMotor)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t slot, HaylenPhysics3DSimulation3DMotor* result, HaylenError* error);
+    // Changes a motor of a joint, such as the hinge of a door that opens by itself.
+    HaylenResult (*setMotor)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t slot, const HaylenPhysics3DSimulation3DMotor* motor, HaylenError* error);
+    // Returns the rotation that the motors of position of a swing twist or a six degrees joint drive toward.
+    HaylenResult (*getTargetRotation)(void* self, HaylenHandle world, HaylenHandle joint, HaylenQuat* result, HaylenError* error);
+    // Changes the rotation that the motors of position of a swing twist or a six degrees joint drive toward, such as the pose of a limb.
+    HaylenResult (*setTargetRotation)(void* self, HaylenHandle world, HaylenHandle joint, HaylenQuat rotation, HaylenError* error);
+    // Returns the angular velocity that the motors of a swing twist joint drive at.
+    HaylenResult (*getTargetAngularVelocity)(void* self, HaylenHandle world, HaylenHandle joint, HaylenVec3* result, HaylenError* error);
+    // Changes the angular velocity that the motors of a swing twist joint drive at.
+    HaylenResult (*setTargetAngularVelocity)(void* self, HaylenHandle world, HaylenHandle joint, HaylenVec3 velocity, HaylenError* error);
+    // Returns how a six degrees joint holds an axis.
+    HaylenResult (*getAxis)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t axis, HaylenPhysics3DSimulation3DAxisSettings* result, HaylenError* error);
+    // Changes how a six degrees joint holds an axis.
+    HaylenResult (*setAxis)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t axis, const HaylenPhysics3DSimulation3DAxisSettings* settings, HaylenError* error);
+    // Returns a joint as an object of the registered type `Joint3D`, which `haylen.core.Types` reads and writes and which reaches a script as a [`Joint3D`](../lua-api/physics3d.md#joint3d). The object is valid until the next call of this function. A script receives the joint once it holds its world, which `physics3d.world` returns, and `nil` before that.
+    HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenHandle joint, HaylenInstance* result, HaylenError* error);
+    // Returns the joint that a script or another plugin hands over as an object of the registered type `Joint3D`.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics3DJoints3DJointOfWorld* result, HaylenError* error);
+} HaylenPhysics3DJoints3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DShapes3DTable`.
 static const char HAYLEN_PHYSICS3D_SHAPES3D_SERVICE[] = "haylen.physics3d.Shapes3D";
 
@@ -1604,7 +1828,7 @@ typedef struct HaylenPhysics3DShapes3DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DWorlds3DTable`.
 static const char HAYLEN_PHYSICS3D_WORLDS3D_SERVICE[] = "haylen.physics3d.Worlds3D";
 
-// The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
+// The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D` and of `Characters3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
 typedef struct HaylenPhysics3DWorlds3DTable {
     // Writes the worlds that live into the sink.
     void (*listWorlds)(void* self, HaylenSink worlds);

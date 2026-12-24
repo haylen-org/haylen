@@ -7,6 +7,8 @@
 
 #include "3d/physics/ScriptedJoint3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/lua/RegisteredObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -21,6 +23,11 @@ class JointBinding final {
     [[nodiscard]] static haylen::physics3d::Joint::Options readOptions(lua_State* L, int index);
 
   private:
+    [[nodiscard]] static lua::RegisteredObjects::Object findObject(lua_State* L, int index);
+    [[nodiscard]] static HaylenInstance readObject(lua_State* L, int index);
+    static void pushObject(lua_State* L, const void* object);
+
+    static constexpr lua::RegisteredObjects::Access kAccess{.find = &findObject, .read = &readObject, .push = &pushObject};
     static constexpr std::array<std::string_view, 30> kOptionFields{"point", "secondPoint", "axis", "normal", "secondAxis", "lower", "upper", "limitSpring", "friction", "halfConeAngle", "planeHalfConeAngle", "motor", "swingMotor", "targetRotation", "targetAngularVelocity", "axes", "path", "pathRotation", "pathFraction", "ratio", "joints", "fixedPoint", "secondFixedPoint", "priority", "velocitySteps", "positionSteps", "collideConnected", "enabled", "breakForce", "breakTorque"};
     static constexpr std::array<std::string_view, 4> kSpringFields{"mode", "frequency", "stiffness", "damping"};
     static constexpr std::array<std::string_view, 6> kMotorFields{"state", "targetVelocity", "targetPosition", "maxForce", "maxTorque", "spring"};

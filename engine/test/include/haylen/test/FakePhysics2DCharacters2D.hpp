@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `a852233ca4349e44e87e78bb8bdaccb0e16eccb2d63a1e2edd82c7521f9c14aa`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c72727a43cdd80e47cd23718bbc642d51678b7f8f5b3eda0825e09334ca8dfb0`.
 #pragma once
 
 #include <functional>
@@ -13,6 +13,7 @@ namespace haylen::test {
 class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DProvider {
   public:
     struct Answers {
+        std::function<haylen::physics2d::Simulation2DClient::CharacterOptions()> getDefaultOptions;
         std::function<HaylenHandle(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Simulation2DClient::CharacterOptions& options)> create;
         std::function<void(HaylenHandle character)> release;
         std::function<haylen::math::Vec2(HaylenHandle character, haylen::math::Vec2 delta)> move;
@@ -27,6 +28,14 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
 
     Answers answers;
     std::vector<std::string_view> calls;
+
+    [[nodiscard]] haylen::physics2d::Simulation2DClient::CharacterOptions getDefaultOptions() noexcept override {
+        calls.emplace_back("getDefaultOptions");
+        if (answers.getDefaultOptions) {
+            return answers.getDefaultOptions();
+        }
+        return {};
+    }
 
     [[nodiscard]] HaylenHandle create(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Simulation2DClient::CharacterOptions& options) override {
         calls.emplace_back("create");

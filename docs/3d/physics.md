@@ -1247,7 +1247,7 @@ Lua names a backend with the option `backend` of `physics3d.world` and of the fu
 
 ### Worlds and bodies from plugins
 
-A plugin of any language works with the physics of the app through three services of the [plugin contract](../reference/contract.md). The service `haylen.physics3d.Worlds3D` asks a world what it holds and hears its steps, `haylen.physics3d.Bodies3D` reads, moves and pushes its bodies, and `haylen.physics3d.Shapes3D` makes the shapes that a plugin sweeps and overlaps. They take the words and the order of the services of [2D physics](../2d/physics.md#worlds-and-bodies-from-plugins), in meters, kilograms and newtons.
+A plugin of any language works with the physics of the app through the services of the [plugin contract](../reference/contract.md). The service `haylen.physics3d.Worlds3D` asks a world what it holds and hears its steps, `haylen.physics3d.Bodies3D` reads, moves and pushes its bodies, and `haylen.physics3d.Shapes3D` makes the shapes that a plugin sweeps and overlaps. They take the words and the order of the services of [2D physics](../2d/physics.md#worlds-and-bodies-from-plugins), in meters, kilograms and newtons.
 
 The function `getOfTree` returns the physics world that the 3D nodes of a scene join, by the key of their tree. A body is named by its world and its handle. The function `findOfNode` returns both for the component `body3d` of a node, and `findNode` returns the node of a body, such as the body that a ray hit. A new component builds its body at the next frame, and until then the handle is 0. The handle of a body that was destroyed fails with `stale`.
 
@@ -1256,7 +1256,7 @@ The function `getOfTree` returns the physics world that the 3D nodes of a scene 
 | Find what lies on a line | `raycast`, `raycastAny`, `raycastAll`, and `raycastBatch` for many rays in one call over views of floats |
 | Find what a moving shape meets | `castShape`, `castShapeAny` and `castShapeAll`, with a shape of `Shapes3D.create` |
 | Find what an area holds | `overlapShape`, `collideShape`, which also tells how deep the shape reaches, `queryPoint`, `querySphere` and `queryBox` |
-| Hear the contacts, hits, sensors and sleep | `listen`, which hands over every event of a step in one list |
+| Hear the contacts, hits, sensors, sleep and broken joints | `listen`, which hands over every event of a step in one list |
 | Act before or after each step | `addStepHook` with an object of the interface `haylen.physics3d.StepHook3D` |
 | Move and push a body | `setTransform`, `moveTo`, `setLinearVelocity`, `setAngularVelocity`, `applyForce`, `applyImpulse`, `applyTorque` and `applyAngularImpulse` of `Bodies3D` |
 | Reach every other property of a body | `Bodies3D.getInstance`, whose object `haylen.core.Types` reads and writes by the names of [`Body3D`](../lua-api/physics3d.md#body3d) |
@@ -1299,9 +1299,75 @@ static HaylenResult liftAround(LiftState* state, uint64_t tree, HaylenVec3 cente
 }
 ```
 
-A step hook and a listener run inside a step on the frame thread, and both may call every function of the services: they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
+A step hook and a listener run inside a step on the frame thread, and both may call every function of these services and of [`Joints3D` and `Characters3D`](#joints-and-characters-from-plugins): they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
 
 A world that a script makes again with `physics3d.world(world, options)` ends the one before it, with the handles, the hooks and the listeners that a plugin had there. The plugin then asks `getOfTree` again.
+
+### Joints and characters from plugins
+
+The service `haylen.physics3d.Joints3D` joins the bodies of the app. The function `add` takes a world, an owner and the options of the [joint](#joints): its type, the first body, the second body or 0 for the world, and the point in the world where it holds them. A type that turns or slides also takes its `axis`. Every other option may stay zero and then takes its default, such as no limits, no motor and no break force. The owner removes its joints as it ends, and the owner 0 leaves a joint until `remove`.
+
+| What a plugin wants | Functions of `Joints3D` |
+| --- | --- |
+| Add and remove a joint | `add` and `remove` |
+| Find the joints of a body, whoever added them | `listJoints` |
+| Let a joint go and hold again | `disable`, `enable` and `isEnabled` |
+| Read what a joint does | `getType`, `getBodies`, `getLoad` and `getValue`, such as the angle of a hinge or the length of a rope |
+| Drive a joint | `setMotor`, `setLimits`, `setLimitSpring`, `setValue`, `setTargetRotation` and `setTargetAngularVelocity`, and `setAxis` for one axis of a joint of six degrees of freedom |
+| Choose when a joint breaks | `setBreakLimits` |
+| Hand a joint to a script and take one from it | `getInstance` and `fromInstance`, with the registered type `Joint3D` |
+
+A joint that breaks reaches `Worlds3D.listen` as an event of the kind `jointBreak`, with its handle, its bodies and the load that it held. A number that the type of a joint lacks, such as the length of a hinge, fails with `invalid` and a sentence that names the types that have it.
+
+The service `haylen.physics3d.Characters3D` makes both kinds of [characters](#characters), the one that a plugin steers with `create` and the rigid one that the world throws around with `createRigid`. The steps of the world move them, so a plugin sets only the velocity. The function `getGround` tells where a character stands, `setShape` lets it crouch and stand up where it fits, and `getBody` gives its body, which a query around the character ignores. Every option of a character counts as it is, so a plugin takes the options from `getDefaultOptions` or `getDefaultRigidOptions` and changes what it needs. A character goes with `release`, with its owner or with its world.
+
+This plugin in C makes a guard who walks east and jumps whenever something stops him. It calls `guardWalk` before each step, such as from a step hook:
+
+```c
+static HaylenResult guardMake(GuardState* state, HaylenVec3 position, HaylenError* error) {
+    const HaylenPhysics3DShapes3DTable* shapes = (const HaylenPhysics3DShapes3DTable*)state->shapes.table;
+    const HaylenPhysics3DCharacters3DTable* characters = (const HaylenPhysics3DCharacters3DTable*)state->characters.table;
+    HaylenPhysics3DBackend3DShapeSettings capsule;
+    HaylenPhysics3DCharacters3DOptions options;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    memset(&capsule, 0, sizeof capsule);
+    capsule.header.type = HAYLEN_PHYSICS3D_BACKEND3D_SHAPE_SETTINGS_TYPE;
+    capsule.kind = HAYLEN_PHYSICS3D_BACKEND3D_SHAPE_KIND_CAPSULE;
+    capsule.density = 1000.0F;
+    capsule.height = 1.8F;
+    capsule.radius = 0.3F;
+    characters->getDefaultOptions(state->characters.self, &options);
+    options.position = position;
+    result = shapes->create(state->shapes.self, state->owner, &capsule, &options.shape, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    return characters->create(state->characters.self, state->world, state->owner, &options, &state->guard, error);
+}
+
+static HaylenResult guardWalk(GuardState* state, HaylenError* error) {
+    const HaylenPhysics3DCharacters3DTable* characters = (const HaylenPhysics3DCharacters3DTable*)state->characters.table;
+    HaylenPhysics3DCharacterMotion3DGround ground;
+    HaylenVec3 velocity = {0.0F, 0.0F, 0.0F};
+    HaylenResult result = characters->getGround(state->characters.self, state->guard, &ground, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    result = characters->getVelocity(state->characters.self, state->guard, &velocity, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    if (ground.state == HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_GROUND_STATE_ON_GROUND && velocity.x < 0.5F) {
+        velocity.y = 5.0F;
+    }
+
+    velocity.x = 2.0F;
+    return characters->setVelocity(state->characters.self, state->guard, velocity, error);
+}
+```
 
 ## x64 processors
 

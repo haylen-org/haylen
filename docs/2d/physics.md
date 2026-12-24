@@ -1383,7 +1383,7 @@ static HaylenResult lampHang(LampState* state, HaylenHandle world, HaylenHandle 
 }
 ```
 
-The service `haylen.physics2d.Characters2D` makes [characters](#characters-on-slopes-and-steps) that walk. A plugin asks for a character with `create` and moves it once in each step with `move`, normally from a step hook. The function `clip` then takes the speed into the ground, the walls and the ceilings out of the velocity, `getState` tells where the character stands and what it touches, and `dropThrough` lets it fall through a one-way platform. The options of a character count as they are, so its radius, its height and its filter need values, and a filter of zeros lets it pass through everything. A character goes with `release`, with its owner or with its world, and its state joins the saved states of the world, so it rolls back with it.
+The service `haylen.physics2d.Characters2D` makes [characters](#characters-on-slopes-and-steps) that walk. A plugin asks for a character with `create` and moves it once in each step with `move`, normally from a step hook. The function `clip` then takes the speed into the ground, the walls and the ceilings out of the velocity, `getState` tells where the character stands and what it touches, and `dropThrough` lets it fall through a one-way platform. Every option of a character counts as it is, so a plugin takes the options from `getDefaultOptions` and changes what it needs. A character goes with `release`, with its owner or with its world, and its state joins the saved states of the world, so it rolls back with it.
 
 ### One-way rules
 
