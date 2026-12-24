@@ -281,10 +281,11 @@ TEST_F(WriterTest, WritesWhatTheAppChanged) {
     EXPECT_EQ(again.nodes.at(0).name, "Renamed");
     EXPECT_FALSE(again.nodes.at(0).visible);
     EXPECT_EQ(again.nodes.at(0).shadowMask, 2U);
-    EXPECT_EQ(again.extensionsUsed, (std::vector<std::string>{"HAYLEN_lightmap", "KHR_lights_punctual", "KHR_node_visibility"}));
+    EXPECT_EQ(again.extensionsUsed, (std::vector<std::string>{"KHR_lights_punctual", "HAYLEN_lightmap", "KHR_node_visibility"}));
 
     document.lights.clear();
     document.nodes.at(0).visible = true;
+    document.nodes.at(0).shadowMask.reset();
     for (Node& node : document.nodes) {
         node.light.reset();
     }
