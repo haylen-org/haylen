@@ -1,7 +1,9 @@
 #include "haylen/ui/FocusNavigator.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
+#include <span>
 #include <utility>
 
 #include "haylen/ui/Component.hpp"
@@ -29,6 +31,7 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
     pointerAvailable = hasPointerDevice;
     pendingDirection.reset();
     pendingPaging.reset();
+    pendingStep.reset();
     reveal = std::exchange(revealNext, 0);
     revealMoved = {};
     activatedId = 0;
@@ -66,6 +69,16 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
             tab(*source, handed->second);
         } else {
             enter(handed->second);
+        }
+
+        return;
+    }
+
+    // A field that a direction left moves the focus on, unless the focus went elsewhere meanwhile.
+    if (const std::optional<std::pair<TargetId, FocusDirection>> left = std::exchange(pendingLeave, std::nullopt)) {
+        if (current != nullptr && current->id == left->first) {
+            ringVisible = true;
+            move(*current, left->second);
         }
 
         return;
@@ -130,17 +143,25 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
     }
 }
 
-// A direction or accept while the focused control lies outside the clip of its pane, such as an item a collection scrolled away, brings it back into view instead of moving or pressing.
+// A direction or accept while the focused control lies outside the clip of its pane, such as an item that the wheel scrolled away, brings it back into view instead of moving or pressing.
 bool FocusNavigator::takeRevealing(const Target& current, const KeyState& keys, bool accept) {
     if (current.shown) {
         return false;
     }
 
-    const bool pressed = accept || std::ranges::any_of(kDirectionActions, [&keys](const auto& entry) { return keys.isPressed(entry.first, true); });
-    if (!pressed) {
+    const auto pressed = std::ranges::find_if(kDirectionActions, [&keys](const auto& entry) { return keys.isPressed(entry.first, true); });
+    if (!accept && pressed == kDirectionActions.end()) {
         return false;
     }
 
+    // The directions that scrolled the control away read on, while accept and a direction across the area still bring it back.
+    const auto index = static_cast<std::size_t>(&current - drawn.targets.data());
+    const auto reads = [this, &current, index, pressed](const Area& area) { return area.holds(index) && isAreaAlong(current, area, pressed->second); };
+    if (!accept && readingFrom == current.id && std::ranges::any_of(drawn.areas, reads)) {
+        return false;
+    }
+
+    readingFrom = 0;
     ringVisible = true;
     reveal = current.id;
     revealMoved = {};
@@ -179,6 +200,7 @@ void FocusNavigator::beginDraw() {
     building.scopes.clear();
     building.targets.clear();
     building.guis.clear();
+    building.areas.clear();
     levels.clear();
     cancelPanes.clear();
     awaited = false;
@@ -350,6 +372,27 @@ std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Re
     const auto moved = static_cast<float>(offset - current);
     revealMoved -= horizontal ? math::Vec2{moved, 0.0F} : math::Vec2{0.0F, moved};
     return offset;
+}
+
+void FocusNavigator::addScrollArea(const ScrollArea& area) {
+    if (suspended || levels.empty()) {
+        return;
+    }
+
+    building.areas.push_back({.place = area, .lastTarget = building.targets.size(), .gui = currentGui, .scope = levels.back().scope, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
+}
+
+std::optional<int> FocusNavigator::takeStep(TargetId area) noexcept {
+    if (!pendingStep || pendingStep->first != area) {
+        return std::nullopt;
+    }
+
+    return std::exchange(pendingStep, std::nullopt)->second;
+}
+
+bool FocusNavigator::hasNavigableSince(std::size_t first) const noexcept {
+    const auto begin = building.targets.begin() + static_cast<std::ptrdiff_t>(std::min(first, building.targets.size()));
+    return std::any_of(begin, building.targets.end(), [](const Target& target) { return target.navigable; });
 }
 
 bool FocusNavigator::hasTargetSince(std::size_t first, TargetId item) const {
@@ -695,22 +738,37 @@ bool FocusNavigator::isPeer(const Target& source, const Target& target) const no
     return isSameSpace(node.gui, origin.gui) && source.overlay == target.overlay && findTrap(node.scope) == findTrap(origin.scope);
 }
 
-const FocusNavigator::Target* FocusNavigator::search(const Target& source, const math::Rect2D& from, std::optional<std::size_t> scope, FocusDirection direction) const {
-    std::vector<math::Rect2D> bounds;
-    std::vector<const Target*> candidates;
-    for (const Target& target : drawn.targets) {
-        if (target.id != source.id && target.navigable && isPeer(source, target) && isInside(target, scope)) {
-            bounds.push_back(target.bounds);
-            candidates.push_back(&target);
+// A control that an area scrolled away lies nowhere on the screen, so while an area shows none of its controls, the search finds the area where it shows and moves toward the control nearest to its view.
+std::optional<FocusNavigator::Found> FocusNavigator::search(const Target& source, const math::Rect2D& from, std::optional<std::size_t> scope, FocusDirection direction, const Area* area) const {
+    const std::size_t first = area != nullptr ? area->place.firstTarget : 0;
+    const std::size_t last = area != nullptr ? area->lastTarget : drawn.targets.size();
+    std::vector<const Area*> hiding;
+    std::vector<Found> candidates;
+    for (const Area& inner : drawn.areas) {
+        const bool within = inner.place.firstTarget >= first && inner.lastTarget <= last;
+        const Target* hidden = within ? findHidden(source, inner, direction) : nullptr;
+        if (hidden != nullptr && isInside(*hidden, scope)) {
+            hiding.push_back(&inner);
+            candidates.push_back({.target = hidden, .bounds = inner.place.view, .hidden = true});
         }
     }
 
+    for (std::size_t index = first; index < last; ++index) {
+        const Target& target = drawn.targets[index];
+        const bool reached = target.id != source.id && target.navigable && isPeer(source, target) && isInside(target, scope);
+        if (reached && std::ranges::none_of(hiding, [index](const Area* inner) { return inner->holds(index); })) {
+            candidates.push_back({.target = &target, .bounds = target.bounds});
+        }
+    }
+
+    std::vector<math::Rect2D> bounds;
+    std::ranges::transform(candidates, std::back_inserter(bounds), &Found::bounds);
     const std::optional<std::size_t> found = FocusSearch::find(from, bounds, direction);
-    return found ? candidates[*found] : nullptr;
+    return found ? std::optional(candidates[*found]) : std::nullopt;
 }
 
 // A node that wraps along the direction keeps the move inside it and starts again from its other side when nothing lies ahead. A collection does not draw every item, so it answers a wrap along its axis itself.
-const FocusNavigator::Target* FocusNavigator::searchAround(const Target& source, FocusDirection direction) {
+std::optional<FocusNavigator::Found> FocusNavigator::searchAround(const Target& source, FocusDirection direction) {
     const Node& node = drawn.nodes[source.node];
     const std::optional<std::size_t> trap = findTrap(node.scope);
     const std::optional<std::size_t> wrap = findWrap(node.scope, trap, direction);
@@ -718,7 +776,7 @@ const FocusNavigator::Target* FocusNavigator::searchAround(const Target& source,
         return search(source, source.bounds, trap, direction);
     }
 
-    if (const Target* ahead = search(source, source.bounds, wrap, direction)) {
+    if (const std::optional<Found> ahead = search(source, source.bounds, wrap, direction)) {
         return ahead;
     }
 
@@ -726,7 +784,7 @@ const FocusNavigator::Target* FocusNavigator::searchAround(const Target& source,
     const bool horizontal = direction == FocusDirection::Left || direction == FocusDirection::Right;
     if (scope.collection && horizontal == scope.horizontal) {
         pendingPaging = {scope.id, Paging{.kind = Paging::Kind::Wrap, .direction = direction}};
-        return nullptr;
+        return std::nullopt;
     }
 
     return search(source, FocusSearch::wrap(source.bounds, scope.bounds, direction), wrap, direction);
@@ -829,9 +887,117 @@ void FocusNavigator::move(const Target& source, FocusDirection direction) {
         }
     }
 
-    if (const Target* target = searchAround(source, direction)) {
-        apply(prefer(source, *target));
+    if (moveInAreas(source, direction)) {
+        return;
     }
+
+    const std::optional<Found> found = searchAround(source, direction);
+    if (found && !scrollToward(source, *found->target, direction)) {
+        apply(prefer(source, *found->target));
+    }
+}
+
+bool FocusNavigator::isSideways(FocusDirection direction) noexcept {
+    return direction == FocusDirection::Left || direction == FocusDirection::Right;
+}
+
+bool FocusNavigator::isForward(FocusDirection direction) noexcept {
+    return direction == FocusDirection::Right || direction == FocusDirection::Down;
+}
+
+float FocusNavigator::getLength(const ScrollArea& area) noexcept {
+    return area.horizontal ? area.view.width : area.view.height;
+}
+
+float FocusNavigator::getGap(const math::Rect2D& bounds, const ScrollArea& area, FocusDirection direction) noexcept {
+    const math::Rect2D place = bounds.translated(area.horizontal ? math::Vec2{-area.moving, 0.0F} : math::Vec2{0.0F, -area.moving});
+    if (isForward(direction)) {
+        return area.horizontal ? place.x - area.view.getRight() : place.y - area.view.getBottom();
+    }
+
+    return area.horizontal ? area.view.x - place.getRight() : area.view.y - place.getBottom();
+}
+
+bool FocusNavigator::isAreaAlong(const Target& source, const Area& area, FocusDirection direction) const noexcept {
+    const Node& node = drawn.nodes[source.node];
+    return area.place.horizontal == isSideways(direction) && isSameSpace(area.gui, node.gui) && area.overlay == source.overlay && findTrap(area.scope) == findTrap(node.scope);
+}
+
+// The innermost area whose content goes on answers. A control that the directions scrolled away takes the focus again once they come back to it. An area inside this one that hides its controls comes into view by half before it scrolls itself. A short rest without a control scrolls in while the focus leaves.
+bool FocusNavigator::moveInAreas(const Target& source, FocusDirection direction) {
+    const auto index = static_cast<std::size_t>(&source - drawn.targets.data());
+    const std::optional<std::size_t> trap = findTrap(drawn.nodes[source.node].scope);
+    for (const Area& area : drawn.areas) {
+        const float rest = isForward(direction) ? area.place.after : area.place.before;
+        if (!area.holds(index) || !isAreaAlong(source, area, direction) || rest <= kSettleDistance) {
+            continue;
+        }
+
+        const float length = getLength(area.place);
+        const bool returning = !source.shown && getGap(source.bounds, area.place, direction) >= 0.0F;
+        const std::optional<Found> next = returning ? Found{.target = &source, .bounds = source.bounds} : search(source, source.bounds, trap, direction, &area);
+        if (next) {
+            const float shownLength = std::min(isSideways(direction) ? next->bounds.width : next->bounds.height, length);
+            const float reach = next->hidden ? -shownLength * kReachShare : length * kReachShare;
+            if (getGap(next->bounds, area.place, direction) <= reach) {
+                if (!scrollToward(source, *next->target, direction)) {
+                    apply(prefer(source, *next->target));
+                }
+
+                return true;
+            }
+        }
+
+        pendingStep = {area.place.id, isForward(direction) ? 1 : -1};
+        if (next || rest > length * kRestShare) {
+            readingFrom = source.id;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool FocusNavigator::scrollToward(const Target& source, const Target& target, FocusDirection direction) {
+    const auto from = static_cast<std::size_t>(&source - drawn.targets.data());
+    const auto to = static_cast<std::size_t>(&target - drawn.targets.data());
+    for (const Area& area : drawn.areas) {
+        const bool enters = area.holds(to) && !area.holds(from) && isAreaAlong(source, area, direction);
+        if (enters && getGap(target.bounds, area.place, direction) > getLength(area.place) * kReachShare) {
+            pendingStep = {area.place.id, isForward(direction) ? 1 : -1};
+            return true;
+        }
+    }
+
+    return false;
+}
+
+const FocusNavigator::Target* FocusNavigator::findHidden(const Target& source, const Area& area, FocusDirection direction) const noexcept {
+    const auto from = static_cast<std::size_t>(&source - drawn.targets.data());
+    if (area.holds(from) || !isAreaAlong(source, area, direction)) {
+        return nullptr;
+    }
+
+    const math::Vec2 middle = area.place.view.getCenter();
+    const Target* nearest = nullptr;
+    float closest = std::numeric_limits<float>::max();
+    for (const Target& target : std::span(drawn.targets).subspan(area.place.firstTarget, area.lastTarget - area.place.firstTarget)) {
+        if (!target.navigable || !isPeer(source, target)) {
+            continue;
+        }
+
+        if (target.bounds.intersects(area.place.view)) {
+            return nullptr;
+        }
+
+        const float distance = math::Vec2::distanceSquared(middle, target.bounds.getCenter());
+        if (distance < closest) {
+            closest = distance;
+            nearest = &target;
+        }
+    }
+
+    return nearest;
 }
 
 // A text field that tab reaches starts editing, so typing moves on from field to field, and a field that tab leaves stops editing as it loses the focus. Tab also moves on from a node that only screen readers reach.
@@ -893,6 +1059,7 @@ void FocusNavigator::enter(bool backward) {
 void FocusNavigator::apply(const Target& target) {
     tabbedBackward = 0;
     given = 0;
+    readingFrom = 0;
     reveal = target.id;
     revealMoved = {};
     remember(drawn, target);
@@ -1075,9 +1242,15 @@ void FocusNavigator::enterSought() {
     const auto first = std::ranges::find_if(drawn.targets, [this, gui](const Target& target) { return target.navigable && drawn.nodes[target.node].gui == gui; });
     if (first != drawn.targets.end()) {
         focusId = first->id;
-        revealNext = first->id;
         given = first->id;
         ringVisible = true;
+
+        // A control below what the screen shows, such as the button that ends a page of text, waits there, so the screen opens at its start and the directions read down to it.
+        if (first->shown) {
+            revealNext = first->id;
+        } else {
+            readingFrom = first->id;
+        }
     }
 }
 

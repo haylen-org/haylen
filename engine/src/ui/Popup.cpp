@@ -119,6 +119,8 @@ void Popup::end(Context& context) {
         if (const std::optional<double> revealed = context.getFocus().revealIn(firstTarget, frame.inset(math::Insets::uniform(padding)), false, offset, reach)) {
             scroll.jumpTo(*revealed);
         }
+
+        scroll.addFocus(context, key, frame, firstTarget);
     }
 
     endLook(context);

@@ -20,6 +20,7 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
+#include "ui/ScrollFocus.hpp"
 #include "ui/ScrollStretch.hpp"
 
 namespace haylen::ui {
@@ -193,6 +194,11 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         request.reset();
     }
 
+    if (ScrollFocus::follow(context, scroller, area, mirrored)) {
+        request.reset();
+        idle = 0.0F;
+    }
+
     if (overflowing) {
         if (const std::optional<double> offset = scrollbar.interact(context, bounds, isHorizontal(), mirrored, scroller.getOffset(), scroller.getMaximum(), view)) {
             scroller.jumpTo(*offset);
@@ -251,6 +257,8 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         scroller.jumpTo(mirrored ? scroller.getMaximum() - *revealed : *revealed);
         request.reset();
     }
+
+    ScrollFocus::add(context, scroller, {.id = area, .view = box, .firstTarget = firstTarget, .horizontal = isHorizontal(), .mirrored = mirrored});
 
     // A scroll without motion jumps to its node until the node stays where it shows, since a scroll inside this one moves the node in the same frame.
     if (request) {

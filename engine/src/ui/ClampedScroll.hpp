@@ -6,6 +6,7 @@
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 #include "ui/ScrollFinger.hpp"
+#include "ui/ScrollFocus.hpp"
 #include "ui/Scroller.hpp"
 
 namespace haylen::ui {
@@ -21,6 +22,11 @@ class ClampedScroll final {
     // Takes how far the content scrolls after it changed since the last update, such as the line that a key just added, so a jump reaches all of it.
     void setRange(double maximum, double view) noexcept {
         motion.setRange(maximum, view);
+    }
+
+    // Adds the area to the focus once its content drew, so the directions scroll it.
+    void addFocus(Context& context, ItemStack::Id id, const math::Rect2D& view, std::size_t firstTarget) const {
+        ScrollFocus::add(context, motion, {.id = id, .view = view, .firstTarget = firstTarget});
     }
 
     // Jumps to an offset that something else asks for, such as the caret of a field or a scroll bar.

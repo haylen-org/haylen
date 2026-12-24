@@ -286,6 +286,10 @@ void Scroller::animateTo(double value) noexcept {
     }
 }
 
+void Scroller::step(int direction) noexcept {
+    animateTo(getDestination() + static_cast<double>(direction) * view * kStepShare);
+}
+
 void Scroller::stop() noexcept {
     velocity = 0.0;
     target = clamp(offset);

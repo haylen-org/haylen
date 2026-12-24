@@ -385,6 +385,8 @@ void Dialog::drawBody(Context& context, const math::Rect2D& body, const math::Re
     if (const std::optional<double> revealed = focus.revealIn(firstTarget, body, false, offset, reach)) {
         scroll.jumpTo(*revealed);
     }
+
+    scroll.addFocus(context, context.getId("##body"), body, firstTarget);
 }
 
 bool Dialog::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

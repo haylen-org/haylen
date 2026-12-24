@@ -1060,6 +1060,8 @@ A screen gives the first focus with `autofocus = true` on a node, or with `gui:c
 
 The focus stays inside its GUI. Modal presentations, such as dialogs, sheets and popovers, and menus keep it until they close, and then give it back to where it was. A node with `focusScope = true` keeps it the same way. A GUI that stops drawing, such as the GUI of a covered scene, remembers its focused control and gives it the focus again once it draws. The property `focusWrap` wraps the focus around the ends of a row or a column. A scroll brings the focused control into view.
 
+The directions also read what lies between the controls. While the next control of a scroll lies more than half a view away, a direction scrolls the area by half of its view instead, and the focus moves once the control is close. An area without a control, such as a page of terms, takes the focus itself. So a person with a remote reads every page of the app, and you add no invisible buttons to a text. The reference gives the [whole rule](../lua-api/ui.md#scrolling-with-the-focus).
+
 Going back is the job of the root of a GUI. The action `uiCancel` first closes an open popup or presentation, or puts back a carried item. Otherwise it sends `cancel` to the innermost focus scope or to the root of the GUI, where a screen goes back with an `onCancel` handler.
 
 ```lua

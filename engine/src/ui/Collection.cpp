@@ -27,6 +27,7 @@
 #include "ui/ScrollArbiter.hpp"
 #include "ui/ScrollFade.hpp"
 #include "ui/ScrollFinger.hpp"
+#include "ui/ScrollFocus.hpp"
 #include "ui/ScrollStretch.hpp"
 #include "ui/Scroller.hpp"
 #include "ui/Widgets.hpp"
@@ -1306,6 +1307,7 @@ void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     const bool faded = ScrollFade::begin(context, cellArea, !isVertical(), mirrored ? rest : shown, mirrored ? shown : rest);
     const bool crossFaded = ScrollFade::begin(context, cellArea, isVertical(), rightToLeft ? crossAfter : crossBefore, rightToLeft ? crossBefore : crossAfter);
     const bool stretched = ScrollStretch::begin(context, *scroller, cellArea, !isVertical(), mirrored);
+    const std::size_t firstTarget = context.getFocus().getTargetCount();
     drawCells(context, *window, sticky);
     drawLeaving(context);
 
@@ -1335,6 +1337,7 @@ void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     }
 
     context.popClip();
+    ScrollFocus::add(context, *scroller, {.id = scrollId, .view = cellArea, .firstTarget = firstTarget, .horizontal = !isVertical(), .mirrored = mirrored});
 
     if (dragged) {
         scroller->jumpTo(*dragged);
@@ -1350,6 +1353,11 @@ void Collection::takeInput(Context& context) {
     idle += delta;
     scrollId = context.getId(this);
     followWheel(context, underPointer);
+    if (ScrollFocus::follow(context, *scroller, scrollId, isMirrored())) {
+        pendingScroll.reset();
+        idle = 0.0F;
+    }
+
     followPress(context, underPointer);
 }
 

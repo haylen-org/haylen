@@ -121,7 +121,7 @@ FieldAnswer FieldEditor::press(const Press& press, platform::System& system, dou
 
     const std::optional<EditingKeys::Binding> binding = EditingKeys::find(press.key, press.modifiers, EditingKeys::getConvention(system.getInfo().os));
     if (!binding) {
-        return {.taken = types(press)};
+        return {.taken = EditingKeys::types(press.key, press.modifiers)};
     }
 
     if (binding->command == Command::Undo || binding->command == Command::Redo) {
@@ -159,12 +159,6 @@ void FieldEditor::select() {
     }
 
     static_cast<void>(editing.select(field.selectionBackward ? text::Selection({{.anchor = end, .head = start}}) : text::Selection({{.anchor = start, .head = end}})));
-}
-
-// A key that types brings its character beside it, while one that is held with a modifier of a shortcut stays with the app. Control and Alt together are the AltGr of many layouts, which types.
-bool FieldEditor::types(const Press& press) noexcept {
-    const KeyModifiers& held = press.modifiers;
-    return EditingKeys::isTypingKey(press.key) && !held.super && held.control == held.alt;
 }
 
 // The keys that leave a field work by themselves, while a shortcut that holds another modifier stays with the app.

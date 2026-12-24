@@ -44,6 +44,9 @@ class EditingKeys final {
     // Returns whether the key types a character, whose text arrives beside the key.
     [[nodiscard]] static bool isTypingKey(Key key) noexcept;
 
+    // Returns whether the key types with the modifiers that are down, while one held with a modifier of a shortcut stays with the app. Control and Alt together are the AltGr of many layouts, which types.
+    [[nodiscard]] static bool types(Key key, const KeyModifiers& modifiers) noexcept;
+
     // The command of an action that a native field leaves to the editor, a move between the rows of the text, an undo or a redo, or nothing for every other action.
     [[nodiscard]] static std::optional<Binding> fromAction(platform::TextInput::Action action) noexcept;
 

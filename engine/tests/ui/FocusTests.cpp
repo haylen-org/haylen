@@ -9,6 +9,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Navigation.hpp"
@@ -25,6 +26,19 @@ class FocusTest : public ::testing::Test, public test::UiFixture {
   protected:
     [[nodiscard]] bool isRingVisible() {
         return getUi().getFocus().isRingVisible();
+    }
+
+    // Presses a button of the gamepad until the focus reaches a node, resting each time until the scroll it started ends, and returns how many presses that took, or 0 when 40 of them never reach it.
+    [[nodiscard]] int pressUntilFocused(Gui& gui, const std::string& id, input::GamepadButton direction) {
+        for (int presses = 1; presses <= 40; ++presses) {
+            button(direction);
+            frames(60);
+            if (isFocused(gui, id)) {
+                return presses;
+            }
+        }
+
+        return 0;
     }
 };
 
@@ -502,6 +516,106 @@ TEST_F(FocusTest, ScrollsTheFocusedControlIntoView) {
     const math::Rect2D focused = getBounds(*gui, "b9");
     EXPECT_GE(focused.y, list.y);
     EXPECT_LE(focused.getBottom(), list.getBottom() + 0.5F);
+}
+
+// A page of text has no control to move to, so the area takes the focus itself, the directions read it by half of its height, and past its ends they move on.
+TEST_F(FocusTest, ReadsAnAreaWithoutControlsWithTheDirections) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "gap": 0, "children": [
+        {"kind": "button", "id": "top", "text": "Top"},
+        {"kind": "scroll", "id": "text", "height": 300, "children": [{"kind": "spacer", "id": "words", "height": 700}]},
+        {"kind": "button", "id": "bottom", "text": "Bottom"}
+    ]})");
+    // clang-format on
+    gui->command(getUi().getContext(), "top", "focus", core::Json::object());
+    frames(2);
+    button(input::GamepadButton::DpadDown);
+    ASSERT_EQ(pressUntilFocused(*gui, "text", input::GamepadButton::DpadDown), 1);
+
+    const float start = getBounds(*gui, "words").y;
+    button(input::GamepadButton::DpadDown);
+    frames(60);
+    EXPECT_TRUE(isFocused(*gui, "text"));
+    EXPECT_NEAR(getBounds(*gui, "words").y, start - 150.0F, 1.0F);
+
+    EXPECT_EQ(pressUntilFocused(*gui, "bottom", input::GamepadButton::DpadDown), 3);
+    EXPECT_NEAR(getBounds(*gui, "words").getBottom(), getBounds(*gui, "text").getBottom(), 1.0F);
+
+    EXPECT_EQ(pressUntilFocused(*gui, "text", input::GamepadButton::DpadUp), 1);
+    EXPECT_EQ(pressUntilFocused(*gui, "top", input::GamepadButton::DpadUp), 4);
+    EXPECT_NEAR(getBounds(*gui, "words").y, start, 1.0F);
+
+    // An area that the app keeps out of the navigation is no stop.
+    gui->set("text", {{"focusable", false}});
+    frames(2);
+    EXPECT_EQ(pressUntilFocused(*gui, "bottom", input::GamepadButton::DpadDown), 1);
+}
+
+// The text above, between and below the controls of an area shows in every press on the way, and only the end of the content lets the focus leave the area.
+TEST_F(FocusTest, ReadsTheTextAroundTheControlsOfAnAreaOnTheWay) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "gap": 0, "children": [
+        {"kind": "button", "id": "before", "text": "Before"},
+        {"kind": "scroll", "id": "area", "height": 300, "children": [{"kind": "column", "gap": 0, "children": [
+            {"kind": "spacer", "id": "words", "height": 880},
+            {"kind": "button", "id": "first", "text": "First", "height": 50},
+            {"kind": "spacer", "height": 880},
+            {"kind": "button", "id": "second", "text": "Second", "height": 50},
+            {"kind": "spacer", "id": "last", "height": 580}
+        ]}]},
+        {"kind": "button", "id": "after", "text": "After"}
+    ]})");
+    // clang-format on
+    gui->command(getUi().getContext(), "before", "focus", core::Json::object());
+    frames(2);
+    button(input::GamepadButton::DpadDown);
+    const float start = getBounds(*gui, "words").y;
+
+    // A control up to half a view past what shows takes the focus and comes into view.
+    button(input::GamepadButton::DpadDown);
+    frames(60);
+    EXPECT_NEAR(getBounds(*gui, "words").y, start - 150.0F, 1.0F);
+    EXPECT_EQ(pressUntilFocused(*gui, "first", input::GamepadButton::DpadDown), 3);
+    EXPECT_EQ(pressUntilFocused(*gui, "second", input::GamepadButton::DpadDown), 6);
+    EXPECT_EQ(pressUntilFocused(*gui, "after", input::GamepadButton::DpadDown), 5);
+    EXPECT_NEAR(getBounds(*gui, "last").getBottom(), getBounds(*gui, "area").getBottom(), 1.0F);
+
+    // A turn on the way brings the control back that the directions scrolled away.
+    EXPECT_GT(pressUntilFocused(*gui, "second", input::GamepadButton::DpadUp), 1);
+    for (int press = 0; press < 3; ++press) {
+        button(input::GamepadButton::DpadUp);
+        frames(60);
+    }
+
+    EXPECT_TRUE(isFocused(*gui, "second"));
+    EXPECT_FALSE(getBounds(*gui, "area").intersects(getBounds(*gui, "second")));
+    for (int press = 0; press < 2; ++press) {
+        button(input::GamepadButton::DpadDown);
+        frames(60);
+    }
+
+    EXPECT_TRUE(isFocused(*gui, "second"));
+    EXPECT_TRUE(getBounds(*gui, "area").intersects(getBounds(*gui, "second")));
+}
+
+// A gamepad has no keys to leave a field with, so up and down take the focus on and keep the text, while the arrow keys stay with the field.
+TEST_F(FocusTest, LeavesAFieldOfOneLineWithTheDirectionsOfAGamepad) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
+        {"kind": "textField", "id": "name"},
+        {"kind": "button", "id": "save", "text": "Save"}
+    ]})");
+    // clang-format on
+    click(*gui, "name");
+    type(U"Ana");
+    key(input::Key::Down);
+    ASSERT_TRUE(getUi().getFocus().isEditing());
+
+    button(input::GamepadButton::DpadDown);
+    frames(2);
+    EXPECT_FALSE(getUi().getFocus().isEditing());
+    EXPECT_TRUE(isFocused(*gui, "save"));
+    EXPECT_EQ(gui->getProperties("name")->at("value"), "Ana");
 }
 
 TEST_F(FocusTest, MovesSlidersWithLeftAndRight) {

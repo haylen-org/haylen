@@ -23,6 +23,7 @@ double ClampedScroll::update(Context& context, ItemStack::Id id, const math::Rec
         }
     }
 
+    static_cast<void>(ScrollFocus::follow(context, motion, id, false));
     static_cast<void>(finger.follow(context, motion, id, bounds, horizontal, hovered));
     motion.update(seconds);
     if (motion.isMoving()) {

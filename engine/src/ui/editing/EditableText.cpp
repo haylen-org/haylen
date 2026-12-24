@@ -65,9 +65,9 @@ bool EditableText::handleKey(const KeyEvent& event) {
 
     const std::optional<input::EditingKeys::Binding> binding = input::EditingKeys::find(event.key, event.modifiers, keys);
 
-    // A key that types over a list, such as the space, stays with the field, so it never accepts the row that the list highlights.
+    // A key that types, such as the space, stays with the field, so it never ends the editing as the accept of the UI.
     if (!binding) {
-        return leadsList && input::EditingKeys::isTypingKey(event.key);
+        return input::EditingKeys::types(event.key, event.modifiers);
     }
 
     steps.push_back({.kind = Step::Kind::Command, .command = binding->command, .extend = binding->extend});
@@ -89,9 +89,13 @@ bool EditableText::handleText(const TextEvent& event) {
 }
 
 bool EditableText::handleAction(const ActionEvent& event) {
-    const bool vertical = leadsList && (event.action == NavigationInput::Action::Up || event.action == NavigationInput::Action::Down);
-    const bool accept = leadsList && event.action == NavigationInput::Action::Accept;
-    if (!editingNow || (event.action != NavigationInput::Action::Cancel && !vertical && !accept)) {
+    const bool upright = event.action == NavigationInput::Action::Up || event.action == NavigationInput::Action::Down;
+    const bool accept = event.action == NavigationInput::Action::Accept;
+    const bool cancel = event.action == NavigationInput::Action::Cancel;
+
+    // The keys of a keyboard stay with the field, so up, down and accept come from a gamepad or a remote, whose presses belong to the keyboard that a TV shows until it closes.
+    const bool used = accept || (upright && (leadsList || !multiline));
+    if (!editingNow || (!cancel && (!used || systemKeyboard))) {
         return false;
     }
 
@@ -99,8 +103,12 @@ bool EditableText::handleAction(const ActionEvent& event) {
         return true;
     }
 
-    if (vertical) {
+    if (upright && leadsList) {
         listSteps += event.action == NavigationInput::Action::Up ? -1 : 1;
+    } else if (upright) {
+        leaving = event.action == NavigationInput::Action::Up ? FocusDirection::Up : FocusDirection::Down;
+    } else if (accept && multiline) {
+        finishing = true;
     } else if (accept) {
         steps.push_back({.kind = Step::Kind::Submit});
     } else {
@@ -655,18 +663,23 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const PointerFrame& pointer = context.getBackend().getPointer();
     const std::optional<math::Vec2> position = pointer.getPosition();
     const std::optional<math::Vec2> menuPoint = hovered && position && pointer.hasBegun(input::MouseButton::Right) && bounds.contains(*position) ? position : std::nullopt;
-    // A press outside the field and a focus that moves to another target, such as with Tab, end the editing.
+    // A press outside the field, a direction or an accept of a gamepad or a remote that leaves it and a focus that moves to another target, such as with Tab, end the editing.
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
     const TargetId target = context.getFocus().getFocusedTarget();
     const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began);
     // The keys and the text that came before it in the frame still reach the text.
     bool submitted = false;
     bool cancelled = false;
-    if (editingNow && (pressedOutside || (target != 0 && target != id))) {
+    const std::optional<FocusDirection> left = std::exchange(leaving, std::nullopt);
+    const bool finished = std::exchange(finishing, false);
+    if (editingNow && (pressedOutside || left || finished || (target != 0 && target != id))) {
         applySteps(context, submitted, cancelled);
         steps.clear();
         note(context, session.takeLastEdit(id, editing, changedThisFrame, now));
         end(context);
+        if (left) {
+            context.getFocus().moveFrom(id, *left);
+        }
     }
 
     std::optional<EditingPress> pressed = findEditingPress(context, id);
@@ -726,6 +739,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
 
     steps.clear();
     nativeInput = editingNow && session.isNativeEditing();
+    systemKeyboard = nativeInput && context.getBackend().getSystem().getInfo().deviceKind == platform::SystemInfo::DeviceKind::Tv;
 
     // The return key ends the editing of a field of one line, as the escape key and the cancel of a gamepad end the editing of every field.
     if (submitted || cancelled) {
@@ -796,8 +810,14 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         session.placeEditMenu(getMenuTarget(look, session.getCaretRect()));
     }
 
+    // The lines past what a field of many lines shows read with the directions while it has the focus without editing.
+    const std::size_t firstTarget = context.getFocus().getTargetCount();
     context.getFocus().addTextTarget(id, bounds);
     Widgets::showFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
+    if (multiline) {
+        options.scrolling->lines.addFocus(context, id, area, firstTarget);
+    }
+
     return result;
 }
 

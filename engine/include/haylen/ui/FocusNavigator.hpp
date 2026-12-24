@@ -231,6 +231,31 @@ class FocusNavigator final {
         return menuPressed;
     }
 
+    // An area that scrolls, once its content drew: the view that its content shows through, how many targets the frame held before that content and its axis. The content continues by `before` past the start of the view, its left or its top, and by `after` past its end, once a motion under way ends, which still moves the offset by `moving`.
+    struct ScrollArea {
+        TargetId id = 0;
+        math::Rect2D view;
+        std::size_t firstTarget = 0;
+        bool horizontal = false;
+        float before = 0.0F;
+        float after = 0.0F;
+        float moving = 0.0F;
+    };
+
+    // Adds an area that the directions scroll while the next control lies farther than what it shows, or while no control is left that way and its content goes on, so the player reads what lies between the controls. The areas inside it add themselves before it.
+    void addScrollArea(const ScrollArea& area);
+
+    // Takes the step that a direction asked of an area in this frame, -1 toward the start of its content and 1 toward its end, on the screen.
+    [[nodiscard]] std::optional<int> takeStep(TargetId area) noexcept;
+
+    // Whether a target that the directions reach joined the frame after its first `first` targets.
+    [[nodiscard]] bool hasNavigableSince(std::size_t first) const noexcept;
+
+    // Moves the focus on from an item that ended its editing for a direction, in the next frame, such as a field of one line that a gamepad leaves.
+    void moveFrom(TargetId item, FocusDirection direction) noexcept {
+        pendingLeave = {item, direction};
+    }
+
     // Takes the direction the focused component uses itself this frame, such as left and right on a slider.
     [[nodiscard]] std::optional<FocusDirection> takeDirection(TargetId node);
 
@@ -320,6 +345,26 @@ class FocusNavigator final {
         TargetId overlay = 0;
     };
 
+    // An area that scrolls with the end of its targets, and the GUI, the focus scope and the overlay that it lies in.
+    struct Area {
+        ScrollArea place;
+        std::size_t lastTarget = 0;
+        const Gui* gui = nullptr;
+        std::optional<std::size_t> scope;
+        TargetId overlay = 0;
+
+        [[nodiscard]] bool holds(std::size_t target) const noexcept {
+            return target >= place.firstTarget && target < lastTarget;
+        }
+    };
+
+    // The target that a move finds and where it lies for the search: at its own bounds, or at the view of the area that scrolled every control of it away.
+    struct Found {
+        const Target* target = nullptr;
+        math::Rect2D bounds;
+        bool hidden = false;
+    };
+
     struct GuiEntry {
         const Gui* gui = nullptr;
         std::optional<Panes::Id> pane;
@@ -334,6 +379,7 @@ class FocusNavigator final {
         std::vector<Scope> scopes;
         std::vector<Target> targets;
         std::vector<GuiEntry> guis;
+        std::vector<Area> areas;
     };
 
     // A component being drawn, with the node and the scope its targets belong to.
@@ -346,6 +392,13 @@ class FocusNavigator final {
         std::optional<std::size_t> node{};
         std::optional<std::size_t> scope{};
     };
+
+    // A control whose edge lies past the view by up to this share of it takes the focus and comes into view, and a rest of the content up to the other share scrolls in while the focus leaves the area.
+    static constexpr float kReachShare = 0.5F;
+    static constexpr float kRestShare = 0.125F;
+
+    // Content that continues by less than this lies at its end.
+    static constexpr float kSettleDistance = 0.5F;
 
     static constexpr std::array<std::pair<NavigationInput::Action, FocusDirection>, 4> kDirectionActions{{
         {NavigationInput::Action::Left, FocusDirection::Left},
@@ -365,8 +418,26 @@ class FocusNavigator final {
     [[nodiscard]] std::optional<std::size_t> findWrap(std::optional<std::size_t> scope, std::optional<std::size_t> trap, FocusDirection direction) const noexcept;
     [[nodiscard]] bool isInside(const Target& target, std::optional<std::size_t> scope) const noexcept;
     [[nodiscard]] bool isPeer(const Target& source, const Target& target) const noexcept;
-    [[nodiscard]] const Target* search(const Target& source, const math::Rect2D& from, std::optional<std::size_t> scope, FocusDirection direction) const;
-    [[nodiscard]] const Target* searchAround(const Target& source, FocusDirection direction);
+    [[nodiscard]] std::optional<Found> search(const Target& source, const math::Rect2D& from, std::optional<std::size_t> scope, FocusDirection direction, const Area* area = nullptr) const;
+    [[nodiscard]] std::optional<Found> searchAround(const Target& source, FocusDirection direction);
+
+    // Whether an area lies in the navigation space, the focus scope and the overlay of a target, and scrolls along a direction.
+    [[nodiscard]] bool isAreaAlong(const Target& source, const Area& area, FocusDirection direction) const noexcept;
+
+    // How far the near edge of a target or an area at `bounds` lies past the end of the view of an area that a direction points to, below zero for one in view.
+    [[nodiscard]] static float getGap(const math::Rect2D& bounds, const ScrollArea& area, FocusDirection direction) noexcept;
+    [[nodiscard]] static float getLength(const ScrollArea& area) noexcept;
+    [[nodiscard]] static bool isSideways(FocusDirection direction) noexcept;
+    [[nodiscard]] static bool isForward(FocusDirection direction) noexcept;
+
+    // Moves the focus within the areas around it, or scrolls one of them, and returns whether that answered the direction.
+    [[nodiscard]] bool moveInAreas(const Target& source, FocusDirection direction);
+
+    // Scrolls the area that a direction enters while its next control lies farther than what it shows.
+    [[nodiscard]] bool scrollToward(const Target& source, const Target& target, FocusDirection direction);
+
+    // Finds the control nearest to the view of an area that a direction enters while every control of the area is scrolled out of that view.
+    [[nodiscard]] const Target* findHidden(const Target& source, const Area& area, FocusDirection direction) const noexcept;
     [[nodiscard]] TargetId getTrapId(const Frame& frame, const Target& target) const noexcept;
     [[nodiscard]] bool hasTargets(const Gui* gui) const noexcept;
     [[nodiscard]] const Target* findPlayArea(const Target* source) const noexcept;
@@ -418,6 +489,11 @@ class FocusNavigator final {
     std::vector<std::pair<TargetId, Notice>> notices;
     std::optional<std::pair<TargetId, FocusDirection>> pendingDirection;
     std::optional<std::pair<TargetId, Paging>> pendingPaging;
+
+    // The area that a direction scrolls in this frame, and the focused target while the directions scroll away from it, or while it waits out of view, so they go on instead of bringing it back.
+    std::optional<std::pair<TargetId, int>> pendingStep;
+    TargetId readingFrom = 0;
+    std::optional<std::pair<TargetId, FocusDirection>> pendingLeave;
 
     // The target that `tabFrom` moves on from in the next frame and whether it moves backward, and the target that Shift and Tab moved the focus onto.
     std::optional<std::pair<TargetId, bool>> pendingTab;

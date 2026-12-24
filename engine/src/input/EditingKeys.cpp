@@ -173,6 +173,10 @@ bool EditingKeys::isTypingKey(Key key) noexcept {
     return (key >= Key::Space && key <= Key::World2) || (key >= Key::Keypad0 && key <= Key::KeypadEqual);
 }
 
+bool EditingKeys::types(Key key, const KeyModifiers& modifiers) noexcept {
+    return isTypingKey(key) && !modifiers.super && modifiers.control == modifiers.alt;
+}
+
 // On Apple platforms `primary` is Command and `word` is Option, and elsewhere both are Control. A binding takes exactly its modifiers, besides Shift, which extends the selection of a key that moves the caret.
 std::optional<EditingKeys::Binding> EditingKeys::match(Key key, const KeyModifiers& held, bool apple, bool control, std::span<const KeyBinding> table) {
     for (const KeyBinding& entry : table) {

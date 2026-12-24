@@ -15,6 +15,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/text/Style.hpp"
+#include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Scrollbar.hpp"
@@ -301,6 +302,15 @@ class EditableText final : public LoupeSource {
 
     // The rows that the up and down keys and actions moved by in the list of the field since it last drew.
     int listSteps = 0;
+
+    // The direction in which a gamepad or a remote left the field since it last drew.
+    std::optional<FocusDirection> leaving;
+
+    // Whether the accept of a gamepad or a remote ended the editing of a field of many lines since it last drew.
+    bool finishing = false;
+
+    // Whether the keyboard that a TV shows for the field covers the screen, whose keys take the directions of the remote until it closes.
+    bool systemKeyboard = false;
 
     // Where the text lies in this frame in UI coordinates, its scroll from the frames before and the edge where the placeholder of an empty field starts reading.
     math::Rect2D area;

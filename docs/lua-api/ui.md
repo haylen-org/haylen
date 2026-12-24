@@ -226,7 +226,7 @@ ui.mount(ui.stack{
 
 A scroll shows one child in an area that scrolls up and down, or sideways. The mouse wheel and the trackpad scroll it, and on touch screens a finger drags the content. It shows no scroll bar unless it asks for one with `scrollbar`. The mouse does not drag the content, as in the pages of desktop platforms. A drag along the scrolling direction takes the finger from the control it started on, so a list of buttons still scrolls. When the finger lets go, the content flings on for a while. Past an end, the content stretches and then springs back. A gesture across the axis goes to the area around the scroll, as the [UI guide](../ui/ui.md#scrolling-with-wheels-and-trackpads) explains.
 
-The focus scrolls to the focused control. The command [`scrollTo`](#guicommandid-name-arguments) scrolls to an offset or to a node inside the scroll. A node or a focused control inside scrolls that sit in one another comes into view in each of them, so a row of a list inside a page shows on the screen even when the page hides the end of the list. A vertical scroll measures as tall as its content, so give it a `height` or a `maxHeight` to make it scroll. A horizontal scroll needs a `width`. With `scrollbar`, while the child is longer than the area, the [scroll bar](#scroll-bars) takes a lane of its own beside it, and a horizontal scroll adds that lane to its height. The content draws at the place of the scroll in the tree. So the nodes after it, such as an anchored sheet, cover it, and so do the GUIs of higher layers.
+The focus scrolls to the focused control, and the directions of the keyboard, a gamepad or a remote [read what lies between the controls](#scrolling-with-the-focus). The command [`scrollTo`](#guicommandid-name-arguments) scrolls to an offset or to a node inside the scroll. A node or a focused control inside scrolls that sit in one another comes into view in each of them, so a row of a list inside a page shows on the screen even when the page hides the end of the list. A vertical scroll measures as tall as its content, so give it a `height` or a `maxHeight` to make it scroll. A horizontal scroll needs a `width`. With `scrollbar`, while the child is longer than the area, the [scroll bar](#scroll-bars) takes a lane of its own beside it, and a horizontal scroll adds that lane to its height. The content draws at the place of the scroll in the tree. So the nodes after it, such as an anchored sheet, cover it, and so do the GUIs of higher layers.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2863,7 +2863,7 @@ Every kind takes these properties. A hidden node takes no room.
 | `overflow` | string | `'visible'` | The value `'clip'` cuts what the node and its children draw at the edges of the node. The value `'visible'` lets them draw past them. |
 | `pointer` | string | `'auto'` | The value `'none'` lets the pointer through the node and every node inside it to what lies under them, in [`gui:hitTest`](#guihittestx-y), in the [gesture arena](../ui/pointer.md#the-gesture-arena) and for touch controls, and their cards and panels keep no pointer from the app, such as a decoration that lies over a play area. The value `'auto'` takes the pointer as the kind does. |
 | `aspectRatio` | number from 0.01 to 100 | none | The width divided by the height, which the node keeps, such as `16 / 9` for a video frame. Its height follows its width, and its width follows a fixed `height`. Without a fixed size, it takes the whole width it is offered. A place of another shape shrinks around its center to the ratio. |
-| `focusable` | boolean | `true` | The value `false` keeps the controls of the node, and of every node inside it, out of keyboard, gamepad and remote navigation. A click then presses them without moving the focus there, which suits HUD buttons that share keys with gameplay. |
+| `focusable` | boolean | `true` | The value `false` keeps the node, its controls and those of every node inside it out of keyboard, gamepad and remote navigation. A click then presses them without moving the focus there, which suits HUD buttons that share keys with gameplay. |
 | `focusMode` | string | `'navigation'` | The ways that reach the controls of the node and of every node inside it. The value `'navigation'` lets the keyboard, gamepads, remotes, screen readers, presses and code move the focus there. The value `'accessibility'` leaves them out of the directions and Tab, so only screen readers, presses and code focus them, and Tab moves on from them. |
 | `autofocus` | boolean | `false` | Gives the node the focus when it appears, such as when its GUI mounts or its dialog opens. It does nothing when the focus is already on a control of the same GUI and window. |
 | `focusScope` | boolean | `false` | Keeps the focus inside the node while it is there, and makes the node hear `cancel`. |
@@ -3953,6 +3953,7 @@ input.defineAction({name = 'uiCancel', type = 'button', bindings = {'key:escape'
 - A node with `focusScope = true` keeps the focus while the focus is inside. A move never enters a scope from outside: only `autofocus`, the `focus` command or a click do.
 - The property `focusWrap` wraps a move that would leave a node around to its other side, such as from the end of a row of cards back to its first card.
 - A scroll brings the focused control into view, and so does a collection. A collection also keeps the focus on an item whose cell the wheel or a finger took out of view. The next direction or accept only brings that item back into view, and the one after it moves on or presses it.
+- The directions also [scroll an area](#scrolling-with-the-focus) whose next control lies far away, so its text reads without a pointer.
 - A collection binds the items around the focused one, so the focus reaches items that do not show yet. The property `focusWrap` of a collection, along its axis, wraps from its last item to its first, even when they do not show.
 - The focused node reports `focus`, and the node that had the focus reports `blur`, as long as that node still draws.
 - The action `uiCancel` closes the open popup or dialog, or puts back an item carried from a slot grid or a list. Otherwise it sends `cancel` to the innermost node with `focusScope` around the focus. Without one, it sends `cancel` to the root of the GUI that holds the focus, or of the topmost GUI when nothing has the focus. A screen goes back from the `onCancel` handler of its root, as in the example below.
@@ -3976,6 +3977,28 @@ ui.mount(ui.column{gap = 16,
         ui.button{id = 'buy', text = 'Buy'},
         ui.button{id = 'sell', text = 'Sell'},
     },
+})
+```
+
+#### Scrolling with the focus
+
+The directions of the keyboard, a gamepad or a remote also scroll, so the person reads the text above, between and below the controls of an area with the five keys of a remote. The rule holds for a `scroll` and a `collection` along their axis, the body of a `dialog`, a popup and a `textArea` that has the focus without editing:
+
+- A direction moves the focus to the next control of the area when that control lies in view or up to half a view past it. The area then brings the control into view.
+- A control that lies farther waits. The direction scrolls the area by half of its view, and the focus stays where it was. The direction that finds the control close enough moves the focus to it.
+- Without another control that way, the direction scrolls the area until its content ends. Only then does the focus leave the area. A rest shorter than an eighth of the view, such as the padding of a page, scrolls in as the focus leaves.
+- The opposite direction scrolls back, and it brings back the control that has the focus once it lies close enough. Accept brings that control back at once and presses nothing.
+- An area that holds no control, such as a page of text, takes the focus itself, with the focus ring around it. Set `focusable = false` on it to keep it out of the navigation, such as the log of a HUD.
+- Inside areas that sit in one another, the innermost one scrolls first.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{gap = 16,
+    ui.scroll{id = 'terms', height = 480, ui.label{text = ('Keep the harbor clean. '):rep(200)}},
+    ui.button{id = 'accept', text = 'Accept', onClick = function()
+        print('Accepted.')
+    end},
 })
 ```
 

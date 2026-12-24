@@ -38,6 +38,11 @@ class Scroller final {
     [[nodiscard]] double getTarget() const noexcept {
         return target;
     }
+
+    // Where the content lies once a smooth scroll under way ends.
+    [[nodiscard]] double getDestination() const noexcept {
+        return isAnimating() ? target : clamp(offset);
+    }
     [[nodiscard]] bool isAnimating() const noexcept {
         return motion == Motion::Animating;
     }
@@ -94,6 +99,9 @@ class Scroller final {
 
     // Starts or retargets a smooth scroll to an offset within the range.
     void animateTo(double value) noexcept;
+
+    // Scrolls smoothly by half of the view, back below zero and on above it, from the place where the step before it ends.
+    void step(int direction) noexcept;
     void stop() noexcept;
 
     // Advances the motion and returns whether the offset moved.
@@ -126,6 +134,9 @@ class Scroller final {
     static constexpr double kSpring = 18.0;
     static constexpr double kStretchSpring = 24.657;
     static constexpr double kSettleDistance = 0.5;
+
+    // The share of the view that a step scrolls, which keeps half of what the person read in view.
+    static constexpr double kStepShare = 0.5;
 
     // Content that a pull brings this close to an end lies at it, since the room to an end and the pull that fills it round apart.
     static constexpr double kEndTolerance = 1e-6;
