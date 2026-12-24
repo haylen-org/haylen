@@ -90,6 +90,9 @@ class Sight2D final {
     static void checkAngle(float value);
     static void checkRange(float value);
     void checkLoseRange(std::optional<float> value) const;
+
+    // Whether the sight looks in this step. One whose body is not enabled sees nothing until the body returns.
+    [[nodiscard]] bool isLooking() const;
     [[nodiscard]] float getReach() const noexcept;
     [[nodiscard]] bool wasVisible(std::uint64_t id) const noexcept;
 

@@ -125,6 +125,28 @@ TEST_F(Senses2DTest, HearsMufflesAndBlocksNoises) {
     EXPECT_TRUE(perception.getEvents().empty());
 }
 
+TEST_F(Senses2DTest, RestsWhileItsBodyIsOff) {
+    World2D world({.gravity = {}}, backend);
+    Senses2D senses(world);
+    Body2D guard = addGuard(world);
+    const Body2D player = addPlayer(world, {200.0F, 0.0F});
+    const Sight2D sight(senses, {.body = guard, .range = 300.0F, .mask = kPlayers});
+    const Hearing2D hearing(senses, {.body = guard, .range = 500.0F});
+    world.step(kStep);
+    ASSERT_EQ(sight.getVisible().size(), 1U);
+
+    guard.setEnabled(false);
+    senses.reportNoise({.position = {200.0F, 0.0F}, .range = 400.0F, .source = player, .team = std::nullopt});
+    world.step(kStep);
+    EXPECT_TRUE(sight.getVisible().empty());
+    EXPECT_EQ(changesOf(*sight.getPerception()), std::vector<ai::PerceptionChange>{ai::PerceptionChange::Lost});
+    EXPECT_TRUE(hearing.getPerception()->getEvents().empty());
+
+    guard.setEnabled(true);
+    world.step(kStep);
+    EXPECT_EQ(sight.getVisible().size(), 1U);
+}
+
 TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     test::EngineFixture fixture;
     World2D world({.gravity = {}}, backend);

@@ -82,7 +82,7 @@ void Senses2D::look() {
     looking.clear();
     for (Sight2D* sight : sights) {
         sight->candidates.clear();
-        if (!sight->options.enabled || !sight->options.body.isValid()) {
+        if (!sight->isLooking()) {
             sight->visible.clear();
             sight->visibleIds.clear();
             continue;
@@ -163,7 +163,7 @@ void Senses2D::listen() {
     noises.clear();
     for (Hearing2D* hearing : hearings) {
         hearing->strengths.assign(heard.size(), 0.0F);
-        if (hearing->options.enabled && hearing->options.body.isValid()) {
+        if (hearing->isListening()) {
             hearing->earPoint = hearing->options.body.getPosition() + hearing->options.ear.rotated(hearing->options.body.getRotation());
         }
     }
@@ -176,7 +176,7 @@ void Senses2D::listen() {
     const auto measure = [this, &simulation](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             Hearing2D& hearing = *hearings[index];
-            if (!hearing.options.enabled || !hearing.options.body.isValid()) {
+            if (!hearing.isListening()) {
                 continue;
             }
 

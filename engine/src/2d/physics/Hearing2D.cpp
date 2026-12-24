@@ -51,6 +51,10 @@ void Hearing2D::checkOcclusion(float value) {
     }
 }
 
+bool Hearing2D::isListening() const {
+    return options.enabled && options.body.isValid() && options.body.isEnabled();
+}
+
 void Hearing2D::setEnabled(bool value) {
     options.enabled = value;
 }

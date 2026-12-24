@@ -4373,7 +4373,7 @@ Gives the body a sight and returns it. The table `options` is optional, and an u
 | `forward` | Vec2 | `{1, 0}` | Where the eye looks, in the space of the body. |
 | `mask` | integer | every category | The categories of the bodies it sees. |
 | `occluders` | integer | every category | The categories of the shapes that block its lines. |
-| `enabled` | boolean | `true` | Whether it looks. |
+| `enabled` | boolean | `true` | Whether it looks. One whose body is not enabled sees nothing until the body is enabled again. |
 
 An angle out of range raises `The angle of a 2D sight must be a number of radians above 0 and at most two pi.`, a range of zero or less raises `The range of a 2D sight must be a finite number of world units above zero.`, a lose range below the range raises `The lose range of a 2D sight must be a finite number of world units at or above its range.`, and a forward of zero raises `The forward direction of a 2D sight must be a vector of finite numbers that is not zero.`.
 
@@ -4435,7 +4435,7 @@ Gives the body a hearing and returns it. The table `options` is optional, and an
 | `mask` | integer | every category | The teams of the noises it hears. |
 | `occlusion` | number | `0` | The share of its strength that a noise loses behind a wall, from 0 to 1. |
 | `occluders` | integer | every category | The categories of the shapes that muffle noises. |
-| `enabled` | boolean | `true` | Whether it listens. |
+| `enabled` | boolean | `true` | Whether it listens. One whose body is not enabled hears nothing until the body is enabled again. |
 
 A range of zero or less raises `The range of a 2D hearing must be a finite number of world units above zero.`, and an occlusion out of 0 to 1 raises `The occlusion of a 2D hearing must be a number from 0 to 1.`.
 
