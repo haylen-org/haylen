@@ -1,9 +1,11 @@
 #import "runtime/sdl/apple/FramePacer.hpp"
 
+#include <utility>
+
 namespace haylen::platform::sdl::apple {
 
-FramePacer::FramePacer(HaylenFramePacer* source) : pacer(source), wakeType(SDL_RegisterEvents(1)) {
-    [pacer startWithWakeType:wakeType];
+FramePacer::FramePacer(HaylenFramePacer* source, std::function<void()> play) : pacer(source), wakeType(SDL_RegisterEvents(1)) {
+    [pacer startWithWakeType:wakeType play:std::move(play)];
 }
 
 void FramePacer::pace(int rate, int hiddenRate, bool hidden) {

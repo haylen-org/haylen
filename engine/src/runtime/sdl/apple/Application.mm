@@ -107,7 +107,7 @@ void Application::hearPlayer(const core::EmbeddingClient::Report& report) {
 
 // The frames come from a display link as events, so the main thread waits between the frames in the run loop of AppKit or UIKit.
 void Application::startPacing(Runtime& runtime) {
-    runtime.setPacer(std::make_unique<FramePacer>(pacer));
+    runtime.setPacer(std::make_unique<FramePacer>(pacer, [&runtime] { runtime.playOfferedFrame(); }));
 }
 
 #if TARGET_OS_OSX

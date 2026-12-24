@@ -104,7 +104,7 @@ bool Swapchain::pace(int framesPerSecond, std::function<void()> due) {
     return false;
 }
 
-// The display link offers a drawable once the display took the frame before, at the latency of one frame, the least it allows, so the frame that the drawable comes with shows at the next refresh it makes. It runs in every mode of the run loop, so the frames that SDL plays during a live resize of a macOS window come at the refreshes too.
+// The display link offers a drawable once the display took the frame before, at the latency of one frame, the least it allows, so the frame that the drawable comes with shows at the next refresh it makes. It runs in every mode of the run loop, so the frames of a live resize of a macOS window come at the refreshes too, each one played as it is offered, while its drawable still fits.
 void Swapchain::startLink() {
     if (@available(macOS 14.0, iOS 17.0, tvOS 17.0, *)) {
         if (link == nil) {

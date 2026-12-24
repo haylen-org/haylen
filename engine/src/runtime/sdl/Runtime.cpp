@@ -420,6 +420,10 @@ void Runtime::renewGlContext() {
 
 // A runtime that closes never starts again, such as one that the system stopped at once from outside the frames, which AppKit does as it handles the quit of the Dock and of logging out.
 SDL_AppResult Runtime::iterate() {
+    if (offered != SDL_APP_CONTINUE) {
+        return offered;
+    }
+
     if (closing) {
         return SDL_APP_SUCCESS;
     }
@@ -477,6 +481,13 @@ void Runtime::playBackgroundFrame() {
     }
 
     Player::frame(timer.next(SDL_GetTicksNS(), 0.0));
+}
+
+// The next iteration of the main callbacks ends the runtime when this frame ended it.
+void Runtime::playOfferedFrame() {
+    if (offered == SDL_APP_CONTINUE) {
+        offered = onIterate(this);
+    }
 }
 
 bool Runtime::playFrame() {

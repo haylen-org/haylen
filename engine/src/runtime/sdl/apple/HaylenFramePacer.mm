@@ -9,6 +9,7 @@
 #endif
 
 #include <algorithm>
+#include <utility>
 
 #include <SDL3/SDL_events.h>
 
@@ -27,6 +28,7 @@ using haylen::platform::NativeWindow;
 #endif
     haylen::gpu::Device* device;
     std::uint32_t wakeType;
+    std::function<void()> playFrame;
     int rate;
     int hiddenRate;
     BOOL hidden;
@@ -38,8 +40,9 @@ using haylen::platform::NativeWindow;
     BOOL wakePending;
 }
 
-- (void)startWithWakeType:(std::uint32_t)type {
+- (void)startWithWakeType:(std::uint32_t)type play:(std::function<void()>)play {
     wakeType = type;
+    playFrame = std::move(play);
     running = YES;
     [self restart];
 }
@@ -110,7 +113,7 @@ using haylen::platform::NativeWindow;
 #endif
 }
 
-// The display links ask for the rate of the app, or for the highest refresh of the screen without one. A macOS window that shows nothing takes its frames from the timer, which ticks in every mode of the run loop like the display links, so the frames that SDL plays during a live resize come at the refreshes too.
+// The display links ask for the rate of the app, or for the highest refresh of the screen without one. A macOS window that shows nothing takes its frames from the timer, which ticks in every mode of the run loop like the display links, so the frames of a live resize come at the refreshes too.
 - (void)restart {
     [self invalidate];
     if (!running) {
@@ -176,9 +179,24 @@ using haylen::platform::NativeWindow;
     [self arrive];
 }
 
-// An event that SDL cannot queue leaves the wake to the next frame.
+// Whether the person drags an edge of the window, which keeps the main thread inside the tracking loop of AppKit.
+- (BOOL)isInLiveResize {
+#if TARGET_OS_OSX
+    NSWindow* window = (__bridge NSWindow*)NativeWindow::getHandle();
+    return window.inLiveResize;
+#else
+    return NO;
+#endif
+}
+
+// An event that SDL cannot queue leaves the wake to the next frame. During a live resize SDL runs the main callbacks from a timer of its own, which hands out the next size of the window before the frame, and the drawable that came with the frame has the size before it and draws nothing. So the frame plays right as it comes, while its drawable fits the window that the app knows, and the timer goes on handing out the events.
 - (void)arrive {
     frameDue = YES;
+    if ([self isInLiveResize]) {
+        playFrame();
+        return;
+    }
+
     if (wakePending) {
         return;
     }

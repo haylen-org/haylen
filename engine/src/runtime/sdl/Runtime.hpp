@@ -214,6 +214,9 @@ class Runtime final {
     // Runs one frame from a timer of the platform while the frames of the window stop in the background, such as the display link of UIKit, for an app that plays audio there.
     void playBackgroundFrame();
 
+    // Plays the frame that the pacer just offered, without the events that wait, while the window system holds the main callbacks, such as AppKit while the person drags an edge of the window.
+    void playOfferedFrame();
+
     // Plays one frame outside the main callbacks with the events that wait for it, for a platform that plays the frames itself for a while, such as a session of WebXR on a page, and returns whether the app goes on.
     [[nodiscard]] bool playFrame();
 
@@ -298,6 +301,9 @@ class Runtime final {
 
     // The pacer of the window system, whose frames wake the main callbacks of SDL, or nothing where the rate of the main callbacks paces the frames.
     std::unique_ptr<FramePacer> pacer;
+
+    // How the last frame that played outside the main callbacks as the pacer offered it ended, which the next iteration returns to SDL.
+    SDL_AppResult offered = SDL_APP_CONTINUE;
 
     PostedEvents posted;
     HeldModifiers heldModifiers;
