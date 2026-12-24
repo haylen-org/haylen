@@ -89,6 +89,9 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
 
     // Finds the ground under the character and stands on it when it lies within the step height above the feet or, when snapping, the floor distance below them.
     void stand(bool snap);
+
+    // Finds the walls and the ceilings that the capsule touches where it stands now.
+    void readSides();
     [[nodiscard]] math::Vec2 followGround() const;
     void push(math::Vec2 delta);
     void moveBody();

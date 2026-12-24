@@ -156,6 +156,10 @@ void CharacterMotion2D::stand(bool snap) {
         groundAnchor = {anchor.x, anchor.y};
     }
 
+    readSides();
+}
+
+void CharacterMotion2D::readSides() {
     gatherPlanes(false);
     onWall = false;
     onCeiling = false;
@@ -219,8 +223,7 @@ CharacterMotion2D::State CharacterMotion2D::move(math::Vec2 delta) {
         grounded = false;
         touching = false;
         groundNormal = {0.0F, -1.0F};
-        gatherPlanes(false);
-        onCeiling = std::ranges::any_of(std::span(planes.data(), planeCount), [](const Plane& plane) { return plane.normal.y > 0.5F; });
+        readSides();
     } else {
         stand(wasGrounded);
     }

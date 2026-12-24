@@ -125,6 +125,18 @@ TEST_F(Character2DTest, KeepsItsBodyWhenTheGameStopsMovingIt) {
     EXPECT_NEAR(character.getBody().getPosition().x, 1000.0F, 0.01F);
 }
 
+TEST_F(Character2DTest, TellsTheWallAtItsSideWhileItRises) {
+    floor({30.0F, 0.0F}, {20.0F, 1000.0F});
+    Character2D character(world, {});
+    character.move({20.0F, 1.0F});
+    EXPECT_TRUE(character.isOnWall());
+
+    character.move({-50.0F, -2.0F});
+    EXPECT_FALSE(character.isOnWall());
+    character.move({80.0F, -2.0F});
+    EXPECT_TRUE(character.isOnWall());
+}
+
 TEST_F(Character2DTest, RidesMovingPlatforms) {
     // A character standing on a kinematic platform keeps its place on it while the platform moves.
     const Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 20.0F}}), .position = {0.0F, 100.0F}, .linearVelocity = {100.0F, -40.0F}});
