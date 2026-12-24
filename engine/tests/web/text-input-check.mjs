@@ -141,7 +141,7 @@ class TextInputCheck {
             }
 
             const fields = await check.readFields();
-            if (touch && fields.length === 3) {
+            if (touch && fields.length === 4) {
                 const since = session.log.length;
                 await check.press(TextInputCheck.nextButton(fields));
                 if (await session.stepOnLine("the app focused the second field", "The app focused the second field", { since })) {
