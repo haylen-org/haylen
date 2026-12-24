@@ -25,7 +25,15 @@ class AppleBuildSettings:
     # The settings that keep the folders of the machine out of the Swift modules that the dSYM of a release carries for the debugger, which the command line of xcodebuild gives every target, the Swift packages of the plugins included: a module keeps neither the search paths and options of its compile nor the files of the modules that Xcode builds explicitly for it, whose folders no option of the Swift compiler maps.
     SWIFT_MODULES: ClassVar[dict[str, str]] = {"SWIFT_SERIALIZE_DEBUGGING_OPTIONS": "NO", "SWIFT_ENABLE_EXPLICIT_MODULES": "NO"}
     # The settings of the Release configuration: a release ships without symbols, which stay in a dSYM next to the app for crash reports, and strips the app as it builds, so a release that runs is the one that ships.
-    RELEASE: ClassVar[dict[str, str]] = {"DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym", "DEPLOYMENT_POSTPROCESSING": "YES", "STRIP_INSTALLED_PRODUCT": "YES", "STRIP_STYLE": "all", **SWIFT_MODULES}
+    # The engine and its dependencies hold sources of one name, such as two `Path.cpp`, whose objects the deterministic mode of the linker gives one name and one time, so `dsymutil` would leave the lines of all of them out of the dSYM. Without that mode the linker gives each one a time of its own.
+    RELEASE: ClassVar[dict[str, str]] = {
+        "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym",
+        "DEPLOYMENT_POSTPROCESSING": "YES",
+        "LD_DETERMINISTIC_MODE": "NO",
+        "STRIP_INSTALLED_PRODUCT": "YES",
+        "STRIP_STYLE": "all",
+        **SWIFT_MODULES,
+    }
     RELEASE_OWNER = "the Release configuration, whose apps ship without symbols and without the folders of the machine,"
 
     @staticmethod
