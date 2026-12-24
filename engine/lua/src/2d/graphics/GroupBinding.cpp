@@ -70,6 +70,7 @@ int GroupBinding::endGroup(lua_State* L) {
     return 0;
 }
 
+// Takes the options and the closer of the mask, which opens with it.
 int GroupBinding::beginMask(lua_State* L) {
     haylen::graphics2d::Renderer2D::MaskOptions options;
     if (!lua_isnoneornil(L, 1)) {
@@ -85,38 +86,50 @@ int GroupBinding::beginMask(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().pushMask(options);
+    auto& closer = *static_cast<MaskCloser*>(lua_touserdata(L, 2));
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>();
+    closer.outside = renderer.getOpenGroupCount();
+    renderer.pushMask(options);
+    closer.shapeOpen = true;
     return 0;
 }
 
+// Takes the closer of the mask, whose shape leaves nothing open besides the mask itself.
 int GroupBinding::endMaskShape(lua_State* L) {
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().endMaskShape();
+    auto& closer = *static_cast<MaskCloser*>(lua_touserdata(L, 1));
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>();
+    if (renderer.getOpenGroupCount() != closer.outside + 1) {
+        throw std::logic_error("The function that draws the shape of a mask must stay in its canvas and end every group and mask that it begins.");
+    }
+
+    renderer.endMaskShape();
+    closer.shapeOpen = false;
     return 0;
 }
 
-// The error of a shape function goes on with its whole stack, and the closer ends the mask while the error unwinds.
+// The error of a shape function goes on with its whole stack, and the closer ends the mask while the error unwinds, with the groups that the function left open.
 int GroupBinding::pushMask(lua_State* L) {
     luaL_checktype(L, 1, LUA_TFUNCTION);
     lua_settop(L, 2);
-    MaskCloser& closer = pushCloser(L);
+    pushCloser(L);
     lua_toclose(L, 3);
 
     lua_pushcfunction(L, &lua::Binding::native<&beginMask>);
     lua_pushvalue(L, 2);
-    lua_call(L, 1, 0);
-    closer.shapeOpen = true;
+    lua_pushvalue(L, 3);
+    lua_call(L, 2, 0);
 
     lua_pushvalue(L, 1);
     lua_call(L, 0, 0);
-    closer.shapeOpen = false;
 
     lua_pushcfunction(L, &lua::Binding::native<&endMaskShape>);
-    lua_call(L, 0, 0);
+    lua_pushvalue(L, 3);
+    lua_call(L, 1, 0);
     return 0;
 }
 
 // Pushes a closer that no running `pushMask` holds, which the registry keeps, so masks allocate nothing once their nesting has been reached.
-GroupBinding::MaskCloser& GroupBinding::pushCloser(lua_State* L) {
+void GroupBinding::pushCloser(lua_State* L) {
     if (lua_getfield(L, LUA_REGISTRYINDEX, kClosersKey) != LUA_TTABLE) {
         lua_pop(L, 1);
         lua_newtable(L);
@@ -144,7 +157,7 @@ GroupBinding::MaskCloser& GroupBinding::pushCloser(lua_State* L) {
         if (!closer.busy) {
             closer.busy = true;
             lua_remove(L, closers);
-            return closer;
+            return;
         }
 
         lua_pop(L, 1);
@@ -161,8 +174,7 @@ int GroupBinding::closeMask(lua_State* L) {
 
     closer.shapeOpen = false;
     haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>();
-    renderer.endMaskShape();
-    renderer.popMask();
+    renderer.closeGroups(closer.outside);
     return 0;
 }
 

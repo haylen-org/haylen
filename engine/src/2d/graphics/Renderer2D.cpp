@@ -1490,7 +1490,7 @@ void Renderer2D::endMaskShape() {
 
 void Renderer2D::popMask() {
     if (state->groups.empty() || state->groups.back().stage != GroupScope::Stage::MaskContent || state->groups.back().groupMask) {
-        throw std::logic_error("The \"popMask\" call has no matching \"pushMask\" whose shape ended with \"endMaskShape\".");
+        throw std::logic_error("The \"popMask\" call has no matching \"pushMask\".");
     }
 
     const GroupScope scope = state->groups.back();
@@ -1499,8 +1499,12 @@ void Renderer2D::popMask() {
     composite(scope, image);
 }
 
-void Renderer2D::closeGroups() {
-    while (!state->groups.empty()) {
+std::size_t Renderer2D::getOpenGroupCount() const noexcept {
+    return state->groups.size();
+}
+
+void Renderer2D::closeGroups(std::size_t count) {
+    while (state->groups.size() > count) {
         switch (state->groups.back().stage) {
         case GroupScope::Stage::Group:
             endGroup();
@@ -1522,7 +1526,7 @@ void Renderer2D::closeGroups() {
 // The flash of the camera covers what the canvas holds, then the overlays run, and the canvas closes even when one of them fails.
 void Renderer2D::finishCanvas() {
     if (state->canvasOpen) {
-        closeGroups();
+        closeGroups(0);
         drawFlash();
         runOverlays();
     }

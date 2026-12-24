@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <string_view>
 
@@ -26,6 +27,9 @@ class GroupBinding final {
     struct MaskCloser {
         bool busy = false;
         bool shapeOpen = false;
+
+        // The groups and masks that the canvas had open before the mask.
+        std::size_t outside = 0;
     };
 
     static constexpr std::array<std::string_view, 4> kGroupFields{"opacity", "dither", "filter", "mask"};
@@ -38,7 +42,7 @@ class GroupBinding final {
 
     static int beginMask(lua_State* L);
     static int endMaskShape(lua_State* L);
-    [[nodiscard]] static MaskCloser& pushCloser(lua_State* L);
+    static void pushCloser(lua_State* L);
     static int closeMask(lua_State* L);
 };
 

@@ -217,7 +217,7 @@ TEST_F(Group2DTest, RejectsCallsThatMatchNothing) {
     ASSERT_EQ(errors.size(), 9U);
     EXPECT_NE(errors[0].find("No canvas is active."), std::string::npos);
     EXPECT_EQ(errors[1], "The \"endGroup\" call has no matching \"beginGroup\".");
-    EXPECT_EQ(errors[2], "The \"popMask\" call has no matching \"pushMask\" whose shape ended with \"endMaskShape\".");
+    EXPECT_EQ(errors[2], "The \"popMask\" call has no matching \"pushMask\".");
     EXPECT_EQ(errors[3], "The \"endMaskShape\" call has no matching \"pushMask\".");
     EXPECT_EQ(errors[4], "A group needs an opacity from 0 to 1.");
     EXPECT_EQ(errors[5], "A group needs a dither of zero or more.");
@@ -378,7 +378,7 @@ TEST_F(Group2DTest, MasksAGroupByAGradientOrAPicture) {
     // clang-format on
     ASSERT_EQ(errors.size(), 2U);
     EXPECT_EQ(errors[0], "The mask of a group needs a gradient or an image, and only one of them.");
-    EXPECT_EQ(errors[1], "The \"popMask\" call has no matching \"pushMask\" whose shape ended with \"endMaskShape\".");
+    EXPECT_EQ(errors[1], "The \"popMask\" call has no matching \"pushMask\".");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

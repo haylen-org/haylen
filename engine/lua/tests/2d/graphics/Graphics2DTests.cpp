@@ -721,7 +721,7 @@ TEST_F(Graphics2DTest, DrawsGroupsAndMasks) {
     EXPECT_EQ(lua("return graphics2d.stats().canvases"), "6");
 
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.endGroup()").find("The \"endGroup\" call has no matching \"beginGroup\"."), std::string::npos);
-    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.popMask()").find("The \"popMask\" call has no matching \"pushMask\" whose shape ended with \"endMaskShape\"."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.popMask()").find("The \"popMask\" call has no matching \"pushMask\"."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.beginGroup({alpha = 1})").find("Unknown option \"alpha\"."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.beginGroup({opacity = 3})").find("A group needs an opacity from 0 to 1."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.beginGroup({dither = -2})").find("A group needs a dither of zero or more."), std::string::npos);
@@ -743,6 +743,18 @@ TEST_F(Graphics2DTest, DrawsGroupsAndMasks) {
         local popped = pcall(graphics2d.popMask)
         error(tostring(ok) .. ' ' .. message .. ' ' .. #drawn .. ' ' .. tostring(drawn[#drawn].x) .. ' ' .. tostring(popped), 0)
     )"), "false Shape failed. 1 -3.0 false");
+
+    // The error of a shape function that began a group is the one that the app sees, and the group ends with the mask.
+    EXPECT_EQ(render(R"(
+        graphics2d.beginScreen()
+        local ok, message = pcall(graphics2d.pushMask, function()
+            graphics2d.beginGroup({opacity = 0})
+            error('Shape failed.', 0)
+        end)
+        local _, left = pcall(graphics2d.pushMask, function() graphics2d.beginGroup({}) end)
+        graphics2d.draw(hero, 5, 5)
+        error(tostring(ok) .. ' ' .. message .. ' ' .. left .. ' ' .. #graphics2d.drawn() .. ' ' .. tostring(pcall(graphics2d.endGroup)), 0)
+    )"), "false Shape failed. The function that draws the shape of a mask must stay in its canvas and end every group and mask that it begins. 1 false");
 
     // A shape function cannot yield, and the coroutine that tried ends the mask when it closes.
     EXPECT_EQ(render(R"(

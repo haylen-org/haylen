@@ -413,6 +413,10 @@ class Renderer2D final : public graphics::FrameSource {
     void endMaskShape();
     void popMask();
 
+    // The groups and masks that the open canvas has open, and the end of those past the first `count` of them, as a canvas that ends closes them all, for code that lets go of what a call that failed left open.
+    [[nodiscard]] std::size_t getOpenGroupCount() const noexcept;
+    void closeGroups(std::size_t count);
+
     // Fades the alpha of the following draws of the current canvas out toward the edges of a rectangle in canvas coordinates until popped, so what lies below them shows through. A fade does not clip, and draws past an edge that fades fade further, down to nothing. Nested fades multiply, and a draw takes the edges of the fades around it whose fade reaches into its clip, at most `kMaxFadeEdges`, past which it throws `std::length_error`. Throws `std::invalid_argument` for a negative length or a strength outside 0 to 1.
     void pushFade(const math::Rect2D& rect, const Fade& fade);
     void popFade();
@@ -496,9 +500,6 @@ class Renderer2D final : public graphics::FrameSource {
     void addComposite(const GroupScope& scope, const graphics::Texture& image, const DrawOrder& order, bool backdrop, const CompositeLook& look);
     void drawGroupMask(const GroupMask& mask);
     [[nodiscard]] static Filter2D::ColorMatrix getShadowMatrix(math::Color color) noexcept;
-
-    // Ends every group and mask the open canvas has.
-    void closeGroups();
 
     // Runs the overlays in the open canvas and closes it.
     void finishCanvas();

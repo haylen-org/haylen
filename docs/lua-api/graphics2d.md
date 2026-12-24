@@ -1599,7 +1599,7 @@ scene.push({
 
 Calls the function `drawShape` at once to draw the shape of a mask with any draws, such as circles, sprites, text or meshes. Then everything until `graphics2d.popMask()` draws only inside that shape, or outside it with `mode = 'outside'`, as for round avatars, reveals, fog of war and shaped panels. The masked draws composite as one image like a group. The table `options` is optional and takes `mode`, `'inside'` by default or `'outside'`, `dither` and the keys of the [draw order](#draw-order) but `material`. A `dither` above 0 shows the coverage of the shape as a pattern of square cells of that size in units of the canvas, like the `dither` of a group, so the soft edge of a shape turns into a pattern of whole pixels, such as a tree that dissolves into a dither around a character behind it. A negative dither raises `A mask needs a dither of zero or more.`. In C++, `Renderer2D::pushMask(options)` begins the shape with a `Renderer2D::MaskOptions`, `Renderer2D::endMaskShape()` ends it and `Renderer2D::popMask()` ends the content.
 
-The function `drawShape` cannot yield. An error that it raises goes on with its whole stack, and the mask it began ends with empty content as the error leaves `pushMask`, so the draws after a protected call that catches the error draw as they would without the mask. Inside a coroutine that the error ends, the mask ends when the coroutine closes.
+The function `drawShape` cannot yield, and one that opens another canvas or leaves a group or a mask of its own open raises `The function that draws the shape of a mask must stay in its canvas and end every group and mask that it begins.`. An error that it raises goes on with its whole stack, and the mask it began ends with empty content as the error leaves `pushMask`, so the draws after a protected call that catches the error draw as they would without the mask. Inside a coroutine that the error ends, the mask ends when the coroutine closes.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1622,7 +1622,7 @@ scene.push({
 
 #### graphics2d.popMask()
 
-Ends the content of the mask that the last `graphics2d.pushMask` began and draws it. A call without an open mask raises `The "popMask" call has no matching "pushMask" whose shape ended with "endMaskShape".`.
+Ends the content of the mask that the last `graphics2d.pushMask` began and draws it. A call without an open mask raises `The "popMask" call has no matching "pushMask".`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -5289,7 +5289,8 @@ These messages come from the functions and methods of the module, besides the er
 | `A draw takes <count> edges of the fades around it, and the most it takes is 8. Nest fewer fading areas around it.` | Too many fading edges reach into the clip of one draw. |
 | `The "popLayerOffset" call has no matching "pushLayerOffset".` | The function `graphics2d.popLayerOffset` had no offset to remove. |
 | `The "endGroup" call has no matching "beginGroup".` | The function `graphics2d.endGroup` had no open group. |
-| `The "popMask" call has no matching "pushMask" whose shape ended with "endMaskShape".` | The function `graphics2d.popMask` had no open mask. |
+| `The "popMask" call has no matching "pushMask".` | The function `graphics2d.popMask` had no open mask. |
+| `The function that draws the shape of a mask must stay in its canvas and end every group and mask that it begins.` | The function of `graphics2d.pushMask` opened a canvas or left a group or a mask open. |
 | `A group needs an opacity from 0 to 1.` | The `opacity` of a group is out of range. |
 | `A group needs a dither of zero or more.` | The `dither` of a group is negative. |
 | `A mask needs a dither of zero or more.` | The `dither` of a mask is negative. |
