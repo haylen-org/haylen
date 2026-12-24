@@ -929,7 +929,27 @@ The command `app package` builds an app in the Release configuration, verifies i
 
 Inno Setup makes the Windows installer for several reasons. It is free, it has had regular releases for more than two decades, it compiles a script from the command line, which CPack writes, and it signs the installer and its uninstaller through the signing command it receives. MSI packages suit software that companies deploy to many machines, while an app for people needs a plain installer.
 
-The MSIX package holds the installed app with the package manifest `AppxManifest.xml` and the logos of `resources/msix/` of the Windows project, which the `files` of the section `windows` of `haylen.json` replace like any file of the template. The backend completes the manifest with the identifier of the app as the name of the package, the four numbers of its version and build, its name, description and `company`, its executable, the architecture of the build, the oldest version of Windows of the app, an extension for every URL scheme of its plugins, which starts the app with `--link "%1"`, and an association for every type of file of its plugins, which starts it with `--file "%1"`, since the registry of an MSIX app is its own, so the packaged app receives links and files as the app of the installer does. Its publisher is the subject of the certificate that signs it, which the environment names with `HAYLEN_WINDOWS_CERTIFICATE` and `HAYLEN_WINDOWS_CERTIFICATE_PASSWORD` or with `HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT`, as for the installer, since Windows installs an MSIX package only when its publisher is the subject of its signature. The format stops without a certificate. The `makeappx` of the Windows SDK packs it on Windows, and `signing.cmake` of the project signs it with the time stamp of `HAYLEN_WINDOWS_TIMESTAMP_URL`.
+The MSIX package holds the installed app with the package manifest `AppxManifest.xml` and the logos of `resources/msix/` of the Windows project, which the `files` of the section `windows` of `haylen.json` replace like any file of the template. The backend completes the manifest with the identifier of the app as the name of the package, its version, its name, description and `company`, its executable, the architecture of the build, the oldest version of Windows of the app, an extension for every URL scheme of its plugins, which starts the app with `--link "%1"`, and an association for every type of file of its plugins, which starts it with `--file "%1"`, since the registry of an MSIX app is its own, so the packaged app receives links and files as the app of the installer does. Its publisher is the subject of the certificate that signs it, which the environment names with `HAYLEN_WINDOWS_CERTIFICATE` and `HAYLEN_WINDOWS_CERTIFICATE_PASSWORD` or with `HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT`, as for the installer, since Windows installs an MSIX package only when its publisher is the subject of its signature. The `makeappx` of the Windows SDK packs it on Windows, and `signing.cmake` of the project signs it with the time stamp of `HAYLEN_WINDOWS_TIMESTAMP_URL`.
+
+The version of the package is `<major>.<minor>.<build>.0`, such as `1.2.45.0` for the build `45` of the version `1.2.3`, since the Microsoft Store keeps the fourth number for itself and gives people the package of the highest version, which the `build`, a number that grows with every upload, decides. The store also refuses a version whose first number is 0, so the format stops for a package without a certificate, which only the store takes, while the `version` is lower than `1.0.0`.
+
+The Microsoft Store gives every app an identity, which the page of the product identity in the Partner Center shows, and signs the package itself. So an app for the store brings its own `AppxManifest.xml`, a copy of the template with that identity:
+
+```json
+{
+    "platforms": {
+        "windows": {
+            "files": {"resources/msix/AppxManifest.xml": "windows/AppxManifest.xml"}
+        }
+    }
+}
+```
+
+```xml
+<Identity Name="12345HarborGames.SkyGarden" Publisher="CN=01234567-89AB-CDEF-0123-456789ABCDEF" Version="" ProcessorArchitecture="" />
+```
+
+The `Name` and the `Publisher` of that file win. Without a certificate in the environment, the package of a manifest that gives a `Publisher` stays unsigned, so only the store takes it, and one of a manifest without it stops with the variables to set. With a certificate of another publisher the format stops with both publishers named.
 
 The `.deb` reaches Debian, Ubuntu and the distributions based on them through their package manager, which resolves the libraries of the system that the app links. The AppImage serves every other distribution with one file that needs no installation, no permission of the administrator and no runtime. The packages link the C library and the graphics libraries of the system that builds them. So they run on distributions as new as that one or newer, and a release that reaches older ones builds on the oldest distribution it supports.
 

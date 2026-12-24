@@ -5,6 +5,7 @@ from types import MappingProxyType
 
 import pytest
 
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.model.app_manifest import AppManifest
 from haylen.model.build_product import BuildProduct
@@ -27,8 +28,8 @@ class DesktopMsixTest:
     def fixture(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DesktopFixture:
         return DesktopFixture(tmp_path, monkeypatch)
 
-    def built(self, fixture: DesktopFixture) -> BuildProduct:
-        app = fixture.app({"name": "Notes", "version": "1.2.3", "build": 7, "company": "Notes Studio", "plugins": {"links": {}}}, "notes")
+    def built(self, fixture: DesktopFixture, version: str = "1.2.3") -> BuildProduct:
+        app = fixture.app({"name": "Notes", "version": version, "build": 7, "company": "Notes Studio", "plugins": {"links": {}}}, "notes")
         level = {"type": "fileType", "platforms": ["windows"], "identifier": "com.example.Note", "name": "Note", "extensions": ["note"], "mimeTypes": ["text/x-note"]}
         fixture.plugin(app, "links", ["windows"], [{"type": "urlScheme", "platforms": ["windows"], "scheme": "notes"}, level])
         product = fixture.resolve(app, "windows", Configuration.RELEASE)
@@ -65,7 +66,7 @@ class DesktopMsixTest:
         names = {"m": DesktopMsix.FOUNDATION, "uap": DesktopMsix.UAP}
         identity = root.find("m:Identity", names)
         assert identity is not None
-        assert identity.attrib == {"Name": built.prepared.product.app.identifier, "Publisher": "CN=Notes Studio", "Version": "1.2.3.7", "ProcessorArchitecture": "x64"}
+        assert identity.attrib == {"Name": built.prepared.product.app.identifier, "Publisher": "CN=Notes Studio", "Version": "1.2.7.0", "ProcessorArchitecture": "x64"}
         assert root.findtext("m:Properties/m:PublisherDisplayName", namespaces=names) == "Notes Studio"
         application = root.find("m:Applications/m:Application", names)
         assert application is not None
@@ -76,6 +77,37 @@ class DesktopMsixTest:
         associations = list(root.iterfind("m:Applications/m:Application/m:Extensions/uap3:Extension/uap3:FileTypeAssociation", names | {"uap3": DesktopMsix.UAP3}))
         assert [(association.get("Name"), association.get("Parameters")) for association in associations] == [("com-example-note", '--file "%1"')]
         assert [(file_type.text, file_type.get("ContentType")) for file_type in associations[0].iterfind("uap:SupportedFileTypes/uap:FileType", names)] == [(".note", "text/x-note")]
+
+    def for_the_store(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch, version: str) -> tuple[BuildProduct, PackageRequest]:
+        """A built app whose package manifest gives the identity of the Microsoft Store, on a machine of Windows that packs it."""
+        built = self.built(fixture, version)
+        manifest = built.prepared.project / DesktopMsix.RESOURCES / DesktopMsix.MANIFEST
+        store = manifest.read_text(encoding="utf-8").replace('Name="" Publisher=""', 'Name="12345NotesStudio.Notes" Publisher="CN=0A1B2C3D"')
+        manifest.write_text(store, encoding="utf-8")
+        monkeypatch.setattr(desktop_msix.Host, "system", staticmethod(lambda: "windows"))
+        monkeypatch.setattr(DesktopMsix, "makeappx", lambda msix: Path("makeappx.exe"))
+        monkeypatch.setattr(fixture.context.process, "capture", lambda command, **options: "CN=Notes Studio\n")
+        return built, PackageRequest(DesktopMsix.FORMAT, fixture.folder / "packages", {})
+
+    def test_a_manifest_with_the_identity_of_the_microsoft_store_packs_unsigned_and_refuses_the_certificate_of_another_publisher(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
+        built, request = self.for_the_store(fixture, monkeypatch, "1.2.3")
+        ran: list[str] = []
+        monkeypatch.setattr(fixture.context.process, "run", lambda command, **options: ran.append(str(command[0])))
+
+        DesktopBackend(fixture.context).package(built, request)
+        identity = ElementTree.parse(built.prepared.folders.root / DesktopMsix.FORMAT / DesktopMsix.MANIFEST).getroot().find("m:Identity", {"m": DesktopMsix.FOUNDATION})
+        assert identity is not None
+        assert (identity.get("Name"), identity.get("Publisher")) == ("12345NotesStudio.Notes", "CN=0A1B2C3D")
+        assert ran == ["makeappx.exe"]
+
+        fixture.context.environment[DesktopMsix.THUMBPRINT] = "0123456789abcdef"
+        with pytest.raises(InvalidOptionError, match='names the publisher "CN=0A1B2C3D", and the certificate of the environment belongs to "CN=Notes Studio"'):
+            DesktopBackend(fixture.context).package(built, request)
+
+    def test_a_package_for_the_microsoft_store_alone_takes_no_version_that_the_store_refuses(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
+        built, request = self.for_the_store(fixture, monkeypatch, "0.4.1")
+        with pytest.raises(InvalidManifestError, match="starts with 0, and the Microsoft Store"):
+            DesktopBackend(fixture.context).package(built, request)
 
     def test_a_manifest_of_the_app_keeps_the_namespaces_of_its_own_extensions(self, fixture: DesktopFixture):
         desktop = "http://schemas.microsoft.com/appx/manifest/desktop/windows10"
