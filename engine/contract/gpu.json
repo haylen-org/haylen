@@ -454,6 +454,7 @@
             {"name": "maxAnisotropy", "type": "i32", "documentation": "The most samples of anisotropic filtering that a sampler takes, 1 without it."},
             {"name": "maxLodBias", "type": "f32", "documentation": "The largest bias of the level of detail that a sampler adds, 0 without a bias."},
             {"name": "borderColors", "type": "bool", "documentation": "Whether samplers read a border color outside the image."},
+            {"name": "maxBufferSize", "type": "u64", "documentation": "The most bytes of one buffer of any usage, and of a texture that fills with a color."},
             {"name": "maxVertexStorageBuffers", "type": "i32", "documentation": "The most storage buffers that the vertex stage of a program reads, 0 without storage buffers."},
             {"name": "maxFragmentStorageBuffers", "type": "i32", "documentation": "The most storage buffers that the fragment stage of a program reads, 0 without storage buffers."},
             {"name": "maxStorageBufferSize", "type": "u64", "documentation": "The largest storage buffer that a stage reads, in bytes."},

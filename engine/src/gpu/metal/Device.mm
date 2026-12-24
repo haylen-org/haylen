@@ -434,9 +434,10 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     made.occlusionQueries = true;
     made.maxAnisotropy = 16;
     made.borderColors = [metal supportsFamily:MTLGPUFamilyApple7] || !apple;
+    made.maxBufferSize = static_cast<std::size_t>(metal.maxBufferLength);
     made.maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     made.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
-    made.maxStorageBufferSize = static_cast<std::size_t>(metal.maxBufferLength);
+    made.maxStorageBufferSize = made.maxBufferSize;
     made.indirectBuffers = [metal supportsFamily:MTLGPUFamilyApple3] || !apple;
     made.indirectFirstInstance = made.indirectBuffers;
 

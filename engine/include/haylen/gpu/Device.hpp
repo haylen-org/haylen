@@ -574,6 +574,9 @@ class Device {
         // Whether samplers read a border color outside the image, through `Wrap::ClampToBorder`.
         bool borderColors = false;
 
+        // The most bytes of one buffer of any usage, which also bounds the bytes of a texture that fills with a color. A buffer within it still needs the memory.
+        std::size_t maxBufferSize = 0;
+
         // The most storage buffers that the vertex stage and the fragment stage of a program read, which is 0 in both on a device whose language compiles without storage buffers, such as WebGL2, OpenGL ES 3.0 and an OpenGL ES device that reads fewer than `kMinStorageBuffers` in a stage, and the largest storage buffer that a stage reads, in bytes.
         int maxVertexStorageBuffers = 0;
         int maxFragmentStorageBuffers = 0;

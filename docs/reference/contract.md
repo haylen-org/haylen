@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 296 of the contract.
+The engine follows version 297 of the contract.
 
 ## The context ai
 
@@ -2907,6 +2907,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `maxAnisotropy` | `i32` | The most samples of anisotropic filtering that a sampler takes, 1 without it. |
 | `maxLodBias` | `f32` | The largest bias of the level of detail that a sampler adds, 0 without a bias. |
 | `borderColors` | `bool` | Whether samplers read a border color outside the image. |
+| `maxBufferSize` | `u64` | The most bytes of one buffer of any usage, and of a texture that fills with a color. |
 | `maxVertexStorageBuffers` | `i32` | The most storage buffers that the vertex stage of a program reads, 0 without storage buffers. |
 | `maxFragmentStorageBuffers` | `i32` | The most storage buffers that the fragment stage of a program reads, 0 without storage buffers. |
 | `maxStorageBufferSize` | `u64` | The largest storage buffer that a stage reads, in bytes. |

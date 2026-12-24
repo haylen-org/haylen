@@ -11,7 +11,7 @@ BufferRules::Description BufferRules::check(const Device::BufferDesc& desc, cons
     const std::size_t size = desc.data.empty() ? desc.size : desc.data.size();
     const Device::BufferUsage& usage = desc.usage;
     const bool used = usage.vertex || usage.index || usage.uniform || usage.storage || usage.indirect || usage.copySource || usage.copyDestination;
-    if (size == 0 || !used) {
+    if (size == 0 || size > capabilities.maxBufferSize || !used) {
         throw ContractError(ContractError::Rule::Buffer);
     }
 

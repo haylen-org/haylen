@@ -69,6 +69,7 @@ The device keeps the data of its pipeline cache [for the next start](rhi.md#pipe
 | Largest image | `maxImageDimension2D` of the GPU. |
 | Array layers | `maxImageArrayLayers` of the GPU. |
 | Largest volume and cube | `maxImageDimension3D` and `maxImageDimensionCube` of the GPU. |
+| Largest buffer | The smaller of `maxMemoryAllocationSize` of the GPU, since one allocation holds a buffer, and `maxBufferSize`, which Vulkan 1.3 adds. |
 | Storage buffers | `maxPerStageDescriptorStorageBuffers` of the GPU in each stage, at most 8, each of at most `maxStorageBufferRange`, as descriptors of the type `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` in the set of the resources. |
 | Indirect draws | One `vkCmdDrawIndirect` or `vkCmdDrawIndexedIndirect` for every record where the GPU has the feature `multiDrawIndirect`, which the device turns on, and one for each record elsewhere. A count buffer draws through `vkCmdDrawIndirectCount` of Vulkan 1.2 with the feature `drawIndirectCount`, or of `VK_KHR_draw_indirect_count` before it. |
 | Bundles | The calls that a bundle recorded, made again in each pass that runs it, into its primary command buffer. |

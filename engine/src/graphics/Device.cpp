@@ -77,6 +77,8 @@ void Device::validateBuffer(std::size_t size, bool data, const Buffer::Options& 
         throw std::invalid_argument(std::format("A storage buffer holds whole words of 4 bytes, at most the {} bytes that the graphics API \"{}\" reads, not {} bytes.", capabilities.maxStorageBufferSize, getApiName(), size));
     }
 
+    validateBufferSize(size);
+
     if (usage.storage && options.update == Buffer::Update::Stream) {
         throw std::invalid_argument("A storage buffer keeps its contents across frames, so it is \"immutable\" or \"dynamic\", never \"stream\".");
     }
@@ -95,6 +97,23 @@ void Device::validateBuffer(std::size_t size, bool data, const Buffer::Options& 
 
     if (options.update == Buffer::Update::Stream && (usage.copySource || usage.copyDestination)) {
         throw std::invalid_argument("A stream buffer holds new contents every frame, so it takes no \"copySource\" or \"copyDestination\" usage.");
+    }
+}
+
+void Device::validateBufferSize(std::size_t size) const {
+    const std::size_t most = state->gpu->getCapabilities().maxBufferSize;
+    if (size > most) {
+        throw std::invalid_argument(std::format("A buffer of {} bytes is larger than the graphics API \"{}\" of this device makes, at most {} bytes.", size, getApiName(), most));
+    }
+}
+
+// The sides multiply past the memory of any machine long before one of them reaches its own limit, so a filled texture checks its bytes before it makes a pixel.
+void Device::validateFill(const TextureData& shape) const {
+    const std::uint64_t layers = static_cast<std::uint64_t>(DeviceState::getLayers(shape));
+    const std::uint64_t bytes = static_cast<std::uint64_t>(shape.width) * static_cast<std::uint64_t>(shape.height) * layers * 4;
+    const std::size_t most = state->gpu->getCapabilities().maxBufferSize;
+    if (bytes > most) {
+        throw std::invalid_argument(std::format("A texture of {} by {} pixels with {} layers or slices needs {} bytes to fill with a color, more than the {} bytes that the graphics API \"{}\" of this device uploads at once.", shape.width, shape.height, layers, bytes, most, getApiName()));
     }
 }
 
@@ -559,6 +578,7 @@ Texture Device::createTexture(const TextureImage& image, Texture::Options option
 
 Texture Device::createTexture(const TextureData& shape, math::Color fill, Texture::Options options) {
     validateShape(shape);
+    validateFill(shape);
     const std::vector<std::uint8_t> pixels = fillLayers(shape, fill);
     const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(pixels))};
     TextureData data = shape;
@@ -569,6 +589,7 @@ Texture Device::createTexture(const TextureData& shape, math::Color fill, Textur
 
 Texture Device::createDynamicTexture(const TextureData& shape, math::Color fill, Texture::Options options) {
     validateShape(shape);
+    validateFill(shape);
     const std::vector<std::uint8_t> pixels = fillLayers(shape, fill);
     const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(pixels))};
     TextureData data = shape;
@@ -856,6 +877,7 @@ void Device::validateShape(const TextureData& data) const {
 
 Texture Device::createTexture(int width, int height, math::Color fill, Texture::Options options) {
     validateSize(width, height, getMaxTextureSize());
+    validateFill({.width = width, .height = height});
     return createTexture(Image(width, height, fill), options);
 }
 
@@ -1400,6 +1422,7 @@ Texture Device::createDynamicTexture(const Image& image, Texture::Options option
 
 Texture Device::createDynamicTexture(int width, int height, math::Color fill, Texture::Options options) {
     validateSize(width, height, getMaxTextureSize());
+    validateFill({.width = width, .height = height});
     return createDynamicTexture(Image(width, height, fill), options);
 }
 
@@ -1531,6 +1554,7 @@ GpuObject<gpu::Device::Image> Device::makeView(const gpu::Device::ViewDesc& desc
 }
 
 GpuObject<gpu::Device::Buffer> Device::makeBuffer(const gpu::Device::BufferDesc& desc, bool keepContent) {
+    validateBufferSize(desc.data.empty() ? desc.size : desc.data.size());
     return state->makeBuffer(desc, keepContent);
 }
 

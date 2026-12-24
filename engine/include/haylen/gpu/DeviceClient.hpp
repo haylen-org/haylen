@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `47af424a7c090d30a9270680e5b2f360115362722563bde72e89112e3ec87ab5`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `2c23da0e87ed41f3f7dc45c2d4d2b4a4ebf0b1a55022cd7c7eafa8748f6d429b`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,7 @@ class DeviceClient final {
         std::int32_t maxAnisotropy{};
         float maxLodBias{};
         bool borderColors{};
+        std::uint64_t maxBufferSize{};
         std::int32_t maxVertexStorageBuffers{};
         std::int32_t maxFragmentStorageBuffers{};
         std::uint64_t maxStorageBufferSize{};
@@ -90,6 +91,7 @@ class DeviceClient final {
             result.maxAnisotropy = value.maxAnisotropy;
             result.maxLodBias = value.maxLodBias;
             result.borderColors = value.borderColors;
+            result.maxBufferSize = value.maxBufferSize;
             result.maxVertexStorageBuffers = value.maxVertexStorageBuffers;
             result.maxFragmentStorageBuffers = value.maxFragmentStorageBuffers;
             result.maxStorageBufferSize = value.maxStorageBufferSize;
@@ -138,6 +140,7 @@ class DeviceClient final {
             result.maxAnisotropy = value.maxAnisotropy;
             result.maxLodBias = value.maxLodBias;
             result.borderColors = value.borderColors;
+            result.maxBufferSize = value.maxBufferSize;
             result.maxVertexStorageBuffers = value.maxVertexStorageBuffers;
             result.maxFragmentStorageBuffers = value.maxFragmentStorageBuffers;
             result.maxStorageBufferSize = value.maxStorageBufferSize;

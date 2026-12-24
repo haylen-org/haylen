@@ -49,6 +49,7 @@ gpu::DeviceClient::Capabilities DeviceService::getCapabilities() noexcept {
         .maxAnisotropy = capabilities.maxAnisotropy,
         .maxLodBias = capabilities.maxLodBias,
         .borderColors = capabilities.borderColors,
+        .maxBufferSize = capabilities.maxBufferSize,
         .maxVertexStorageBuffers = capabilities.maxVertexStorageBuffers,
         .maxFragmentStorageBuffers = capabilities.maxFragmentStorageBuffers,
         .maxStorageBufferSize = capabilities.maxStorageBufferSize,

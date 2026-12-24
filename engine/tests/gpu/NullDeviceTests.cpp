@@ -1130,6 +1130,7 @@ TEST_F(NullDeviceTest, ChecksTheUsagesAndTheUpdateOfBuffers) {
     EXPECT_TRUE(refuses({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Stream, .label = "storage stream"}));
     EXPECT_TRUE(refuses({.size = 62, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage of half words"}));
     EXPECT_TRUE(refuses({.size = NullDevice::getDefaultCapabilities().maxStorageBufferSize + 4, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage past the largest"}));
+    EXPECT_TRUE(refuses({.size = NullDevice::getDefaultCapabilities().maxBufferSize + 1, .usage = {.vertex = true}, .update = Device::BufferUpdate::Dynamic, .label = "vertices past the largest"}));
     EXPECT_NO_THROW(static_cast<void>(device.makeBuffer({.size = 64, .usage = {.storage = true, .indirect = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"})));
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();

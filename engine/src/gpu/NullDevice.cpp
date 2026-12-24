@@ -29,7 +29,7 @@ MappedReadback::Staging::Status NullDevice::Staging::map(MappedReadback::Mapping
 }
 
 Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
-    Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxStorageBufferSize = kMaxStorageBufferSize, .indirectBuffers = true, .multiDrawIndirect = true, .indirectDrawCount = true, .indirectFirstInstance = true, .maxUniformBlockSize = kMaxUniformBlockSize};
+    Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .maxBufferSize = kMaxBufferSize, .maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxStorageBufferSize = kMaxStorageBufferSize, .indirectBuffers = true, .multiDrawIndirect = true, .indirectDrawCount = true, .indirectFirstInstance = true, .maxUniformBlockSize = kMaxUniformBlockSize};
     capabilities.cubeArrays = true;
     capabilities.imageViews = true;
     capabilities.multisampledTextures = true;

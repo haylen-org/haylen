@@ -167,6 +167,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.passTiming = result.gpuTiming;
     result.occlusionQueries = true;
     result.maxAnisotropy = 16;
+    result.maxBufferSize = static_cast<std::size_t>(std::min<std::uint64_t>(limits.maxBufferSize, std::numeric_limits<std::size_t>::max()));
     result.maxVertexStorageBuffers = static_cast<int>(std::min(limits.maxStorageBuffersPerShaderStage, static_cast<std::uint32_t>(kMaxStorageBuffers)));
     result.maxFragmentStorageBuffers = result.maxVertexStorageBuffers;
     result.maxStorageBufferSize = static_cast<std::size_t>(limits.maxStorageBufferBindingSize);

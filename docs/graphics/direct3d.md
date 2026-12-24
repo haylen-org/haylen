@@ -81,6 +81,7 @@ Both devices keep the bytecode that `D3DCompile` made [for the next start](rhi.m
 | Largest image | 16384 pixels a side. | 16384 pixels a side. |
 | Layers of an array | 2048. | 2048. |
 | Largest volume and cube | 2048 pixels along each side of a volume and 16384 pixels a side of a cube. | The same. |
+| Largest buffer | 2 GiB, the most that Direct3D gives any resource. | The same. |
 | Storage buffers | 8 in each stage, as raw shader resource views of the registers `t32` to `t39`, each of at most 128 MiB. | 8 in each stage, as root shader resource views of the same registers, each of at most 128 MiB. |
 | Indirect draws | One `DrawInstancedIndirect` or `DrawIndexedInstancedIndirect` for each record, without a count from the GPU. | One `ExecuteIndirect` for every record, through a command signature of the kind and the stride of the records, with the count of a count buffer. |
 | Bundles | The calls that a bundle recorded, made again in each pass that runs it. | The calls that a bundle recorded, made again in each pass that runs it, into the command list of the frame. |

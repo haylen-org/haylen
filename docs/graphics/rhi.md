@@ -229,6 +229,7 @@ haylen::graphics::GpuObject<haylen::gpu::Device::Buffer> baked = device.makeBuff
 A `BufferDesc` names the size of a buffer, or its first data, the usages it serves and how its contents change. The usages of `BufferUsage` are `vertex`, `index`, `uniform`, `storage`, `indirect`, `copySource` and `copyDestination`, and a buffer has at least one. A [storage buffer](#storage-buffers), which shaders read as an array of records, needs `hasStorageBuffers()` or `compute` of the capabilities, and the arguments of indirect draws and dispatches need `Capabilities::indirectBuffers`. The contract keeps to what the strictest graphics API allows, so every device refuses the same buffers and a renderer that runs on one runs on all of them:
 
 - A uniform buffer is no vertex, index, storage or indirect buffer, since Direct3D 11 binds a constant buffer as nothing else.
+- A buffer of any usage takes at most `maxBufferSize`. Creating a larger one through `graphics::Device` throws `std::invalid_argument` with the size asked for and the limit, as does a texture that fills with a color and needs more bytes than that, before either takes any memory.
 - A storage buffer holds whole words of 4 bytes, at most `maxStorageBufferSize`, and is immutable or dynamic, never a stream buffer, since a program reads the whole buffer that each pass binds, and only a dynamic one takes the writes of compute programs.
 - An index buffer is no vertex buffer, since WebGL2 binds a buffer of indices to no other target than the copies.
 - A stream buffer is no copy source or destination, since each frame holds its own copy of it on Metal, Vulkan and Direct3D 11, which no copy between frames could name.
@@ -984,6 +985,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `maxAnisotropy` | The most samples of anisotropic filtering that a sampler takes, 1 without anisotropic filtering. |
 | `maxLodBias` | The largest bias of the level of detail that a sampler adds in either direction, 0 where samplers take no bias. |
 | `borderColors` | Whether samplers read a border color through `Wrap::ClampToBorder`. |
+| `maxBufferSize` | The most bytes of one buffer of any usage, and of a texture that fills with a color. |
 | `maxVertexStorageBuffers` | The most storage buffers that a vertex stage reads, at most `kMaxStorageBuffers`. |
 | `maxFragmentStorageBuffers` | The most storage buffers that a fragment stage reads, at most `kMaxStorageBuffers`. |
 | `maxStorageBufferSize` | The most bytes of one storage buffer. |
@@ -1217,6 +1219,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Anisotropic filtering | 16 | 16 | From the GPU, with the feature `samplerAnisotropy` | From the GPU, with its extension | From the GPU, with its extension | From the GPU, with its extension | 16 |
 | Bias of the level of detail | No | From -15.99 to 15.99 | From the GPU, as `maxSamplerLodBias` | From the GPU, as `GL_MAX_TEXTURE_LOD_BIAS` | No | No | No |
 | Border colors | From the A14 and M1 on, and on every Mac | Yes | Yes | Yes | On OpenGL ES 3.2 or with `GL_EXT_texture_border_clamp` | No | No |
+| Largest buffer | From the GPU, as `maxBufferLength` | 2 GiB | From the GPU, as the smaller of `maxMemoryAllocationSize` and, on Vulkan 1.3, `maxBufferSize` | 2 GiB less 1 byte, since OpenGL names no limit | 2 GiB less 1 byte, since OpenGL ES names no limit | 2 GiB less 1 byte, since WebGL2 names no limit | From the adapter, as `maxBufferSize` |
 | Storage buffers in each stage | 8 | 8 | From the GPU, as `maxPerStageDescriptorStorageBuffers`, at most 8 | From the GPU, as `GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS` and `GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS`, at most 8 | As on OpenGL from OpenGL ES 3.1, and 0 when a stage reads fewer than 4 | 0 | From the adapter, as `maxStorageBuffersPerShaderStage`, at most 8 |
 | Largest storage buffer | The largest buffer of the GPU | 128 MiB on Direct3D 11, and the same on Direct3D 12 | From the GPU, as `maxStorageBufferRange` | From the GPU, as `GL_MAX_SHADER_STORAGE_BLOCK_SIZE` | From the GPU, as `GL_MAX_SHADER_STORAGE_BLOCK_SIZE` | 0 | From the adapter, as `maxStorageBufferBindingSize` |
 | Indirect buffers | Every Mac and the A9 and later | Yes | Yes | Yes | From OpenGL ES 3.1 | No | Yes |

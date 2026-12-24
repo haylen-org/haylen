@@ -139,6 +139,19 @@ int Context::score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference)
     }
 }
 
+void Context::readMaxBufferSize() {
+    VkPhysicalDeviceMaintenance3Properties allocations{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES, .pNext = nullptr, .maxPerSetDescriptors = 0, .maxMemoryAllocationSize = 0};
+    VkPhysicalDeviceMaintenance4Properties buffers{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_PROPERTIES, .pNext = nullptr, .maxBufferSize = 0};
+    const bool named = apiVersion >= VK_API_VERSION_1_3;
+    if (named) {
+        allocations.pNext = &buffers;
+    }
+
+    VkPhysicalDeviceProperties2 described{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &allocations, .properties = {}};
+    vkGetPhysicalDeviceProperties2(physicalDevice, &described);
+    maxBufferSize = named ? std::min(allocations.maxMemoryAllocationSize, buffers.maxBufferSize) : allocations.maxMemoryAllocationSize;
+}
+
 void Context::createDevice(DeviceRequestList& requests) {
     std::uint32_t count = 0;
     vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr);
@@ -163,6 +176,8 @@ void Context::createDevice(DeviceRequestList& requests) {
     const VkSubgroupFeatureFlags operations = VK_SUBGROUP_FEATURE_BASIC_BIT | VK_SUBGROUP_FEATURE_VOTE_BIT | VK_SUBGROUP_FEATURE_ARITHMETIC_BIT | VK_SUBGROUP_FEATURE_BALLOT_BIT | VK_SUBGROUP_FEATURE_SHUFFLE_BIT;
     const bool fragment = (subgroupProperties.supportedStages & VK_SHADER_STAGE_FRAGMENT_BIT) != 0;
     subgroups = fragment && (subgroupProperties.supportedOperations & operations) == operations;
+
+    readMaxBufferSize();
 
     // The resolves of depth and the second version of render passes that they need are part of Vulkan 1.2, and extensions before it.
     const bool before12 = apiVersion < VK_API_VERSION_1_2;

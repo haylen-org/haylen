@@ -54,6 +54,7 @@ Uniform blocks take the buffer indices from 0 of each stage, and vertex buffers 
 | Largest image | 16384 pixels a side, or 8192 on the A7 and A8. |
 | Array layers | 2048. |
 | Largest volume and cube | 2048 pixels along each side of a volume, and cubes as large as flat images. |
+| Largest buffer | `maxBufferLength` of the GPU. |
 | Storage buffers | 8 in each stage, as buffer arguments after the uniform blocks, each as large as `maxBufferLength` of the GPU. |
 | Indirect draws | On every Mac and the A9 and later, one `drawPrimitives:indirectBuffer:indirectBufferOffset:` or `drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:` for each record, without a count from the GPU. |
 | Bundles | The calls that a bundle recorded, made again in each pass that runs it. |

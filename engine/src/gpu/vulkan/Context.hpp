@@ -101,6 +101,11 @@ class Context final {
         return shadingRateTile;
     }
 
+    // The most bytes of a buffer, which one allocation holds, through Vulkan 1.1 and, where the GPU names a limit of its buffers alone, Vulkan 1.3.
+    [[nodiscard]] VkDeviceSize getMaxBufferSize() const noexcept {
+        return maxBufferSize;
+    }
+
     // Whether draws take their count from a buffer that the GPU wrote, through Vulkan 1.2 or `VK_KHR_draw_indirect_count`.
     [[nodiscard]] bool hasDrawIndirectCount() const noexcept {
         return drawIndirectCount;
@@ -183,6 +188,7 @@ class Context final {
     [[nodiscard]] static Candidate rate(VkPhysicalDevice candidate, VkSurfaceKHR surface, DeviceOptions::Adapter preference);
     [[nodiscard]] static int score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference) noexcept;
     [[nodiscard]] Candidate choose(VkSurfaceKHR surface, DeviceOptions::Adapter preference, DeviceRequestList& requests) const;
+    void readMaxBufferSize();
     void createDevice(DeviceRequestList& requests);
     [[nodiscard]] int readShadingRateTile() const;
     [[nodiscard]] VkResult create(const VkDeviceCreateInfo& info, const DeviceRequest::Vulkan* creator);
@@ -205,6 +211,7 @@ class Context final {
     bool dynamicRendering = false;
     bool astcHdr = false;
     bool subgroups = false;
+    VkDeviceSize maxBufferSize = 0;
     bool multiview = false;
     bool densityMaps = false;
     int shadingRateTile = 0;

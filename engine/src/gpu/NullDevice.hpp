@@ -55,6 +55,9 @@ class NullDevice final : public Device {
     // The most bytes of a uniform block, the limit of Direct3D 11 that is the strictest of the graphics APIs.
     static constexpr std::size_t kMaxUniformBlockSize = 64 * 1024;
 
+    // The largest buffer, the 1 GiB that the pixels of the largest image take.
+    static constexpr std::size_t kMaxBufferSize = std::size_t{1} << 30;
+
     // The largest storage buffer, the 128 MiB that Vulkan, WebGPU and OpenGL guarantee, which the strictest of the graphics APIs gives.
     static constexpr std::size_t kMaxStorageBufferSize = std::size_t{128} << 20;
 

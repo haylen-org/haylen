@@ -163,6 +163,9 @@ void Device::readCapabilities() {
     capabilities.maxLodBias = 15.99F;
     capabilities.borderColors = true;
 
+    // No resource grows past the C term of the limit of its size, whatever memory the GPU has.
+    capabilities.maxBufferSize = std::size_t{D3D11_REQ_RESOURCE_SIZE_IN_MEGABYTES_EXPRESSION_C_TERM} * 1024 * 1024;
+
     // Feature level 10_1 brings cube arrays and the loads of the samples of multisampled images, and a view of a range of the mip levels and layers of an image is a shader resource view.
     capabilities.cubeArrays = true;
     capabilities.depthLayers = true;

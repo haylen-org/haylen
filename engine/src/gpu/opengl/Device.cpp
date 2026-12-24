@@ -226,6 +226,9 @@ void Device::readCapabilities() {
     capabilities.depthRange = features.clipControl ? math::Mat4::DepthRange::ZeroToOne : math::Mat4::DepthRange::NegativeOneToOne;
     capabilities.independentBlend = features.drawBuffersIndexed;
 
+    // OpenGL names no limit for a buffer, so the device takes the largest signed size of 32 bits, which the drivers of every flavour count.
+    capabilities.maxBufferSize = static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max());
+
     // OpenGL resolves depth through blits in a manner of the driver that no mode of the contract names, and keeps no attachment in the memory of tiles, so a transient image is an ordinary one that its passes invalidate.
     capabilities.depthResolves = 0;
     capabilities.memorylessAttachments = false;

@@ -508,6 +508,8 @@ class Device final {
     // Checks that the texture holds the layer, for the use that the sentence of a refused call names, such as "a read".
     static void validateLayer(const Texture& texture, TextureLayer place, std::string_view use);
     void validateBuffer(std::size_t size, bool data, const Buffer::Options& options) const;
+    void validateBufferSize(std::size_t size) const;
+    void validateFill(const TextureData& shape) const;
     static void validateRange(const Buffer& buffer, std::size_t offset, std::size_t size, std::string_view action, bool wholeWords);
     static void validateDistances(int width, int height, std::span<const std::uint16_t> distances, int limit);
     void validateData(const TextureData& data, Texture::Options options) const;

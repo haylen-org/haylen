@@ -45,6 +45,7 @@ The browser keeps the compiled pipelines of a page between its visits and hands 
 | Largest image | `maxTextureDimension2D` of the adapter. |
 | Array layers | `maxTextureArrayLayers` of the adapter. |
 | Largest volume and cube | `maxTextureDimension3D` of the adapter, and cubes as large as flat images. |
+| Largest buffer | `maxBufferSize` of the adapter. |
 | Storage buffers | `maxStorageBuffersPerShaderStage` of the adapter in each stage, at most 8, each of at most `maxStorageBufferBindingSize`, as entries of the type `read-only-storage` in the bind group of the resources. |
 | Indirect draws | One `drawIndirect` or `drawIndexedIndirect` of the render pass for each record, without a count from the GPU. |
 | Bundles | A render bundle that a render bundle encoder records once from the calls of the bundle, which `executeBundles` runs in each pass, and which a bundle of the swapchain records again when the canvases take another sample count. |
