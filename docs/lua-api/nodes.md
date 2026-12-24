@@ -128,7 +128,7 @@ end
 
 #### tree:instantiateAsync(prefab, options)
 
-Builds the subtree of a [`Prefab`](#prefab) over frames and returns a promise of its root, so a large prefab never holds up a frame. The prefabs, the models and the assets of the components load in the background first. Then the nodes join the tree within the [budget](#nodessetbuildbudgetseconds) of each frame, and the root stays off until the last node stands, so nothing of the subtree runs or draws before. A model is one step of the build, with all of its nodes.
+Builds the subtree of a [`Prefab`](#prefab) over frames and returns a promise of its root, so a large prefab never holds up a frame. The prefabs, the models and the assets of the components load in the background first. Then the nodes join the tree within the [budget](#nodessetbuildbudgetseconds) of each frame, and the root stays off until the last node stands, so nothing of the subtree runs or draws before, and the `childAdded` of the parent tells of the root then. A model is one step of the build, with all of its nodes.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ Builds the subtree of a [`Prefab`](#prefab) over frames and returns a promise of
 | `owner` | table or userdata | The [default owner](events.md#owners) | Gives the build up when the owner ends first. |
 | `cancel` | `Cancellation` | None | Gives the build up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-A build that ends early takes its nodes away, so no half of a subtree stays in the tree. The promise then rejects with the code `cancelled`: with the message `The call "tree:instantiateAsync" was cancelled.` for the owner and the cancellation, and with `The world, the parent or the root of the prefab went before all of its nodes stood.` when the app destroyed one of them. A build that fails, such as on an asset that does not load, rejects with its error. The world keeps building while it is paused.
+A build that ends early takes its nodes away without an event, so no half of a subtree stays in the tree. The promise then rejects with the code `cancelled`: with the message `The call "tree:instantiateAsync" was cancelled.` for the owner and the cancellation, and with `The world, the parent or the root of the prefab went before all of its nodes stood.` when the app destroyed one of them. A build that fails, such as on an asset that does not load, rejects with its error. The world keeps building while it is paused.
 
 ```lua
 local assets = require('haylen.assets')

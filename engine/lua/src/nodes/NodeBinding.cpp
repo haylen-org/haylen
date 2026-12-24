@@ -246,19 +246,21 @@ int NodeBinding::add(lua_State* L, haylen::nodes::Dimension dimension, Builder b
         throw std::invalid_argument("This \"add\" builds nodes of " + std::to_string(static_cast<int>(dimension)) + "D, so it needs a tree or a node of that dimension.");
     }
 
-    // A node whose components or children fail goes with its whole subtree, so a failed call leaves the tree as it was.
+    // A node whose components or children fail goes with its whole subtree before a listener heard of it, so a failed call leaves the tree as it was. The listeners hear of the nodes once they hold their data, components and children.
     const CallScope scope(L);
+    NodeTree::HeldChildren held(*tree);
     Node built;
     try {
         static_cast<void>(addNode(L, *tree, parent, 2, builder, built));
     } catch (...) {
         if (built.isValid()) {
-            built.destroy();
+            tree->discard(built);
         }
 
         throw;
     }
 
+    held.complete(built);
     return 1;
 }
 

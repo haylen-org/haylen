@@ -18,9 +18,11 @@ namespace haylen::nodes {
 
 Node PrefabLoader::load(NodeTree& tree, const Node& parent, std::shared_ptr<const PrefabNode> description, Dimension dimension, const ComponentTypes& types) {
     requireTarget(tree, parent, dimension);
+    NodeTree::HeldChildren held(tree);
     PrefabLoader loader(tree.shared_from_this(), parent, std::move(description), types, Root::AsDescribed, tree.getSpaceOrigin());
     while (!loader.advance()) {}
 
+    held.complete(loader.getRoot());
     return loader.getRoot();
 }
 
@@ -34,9 +36,9 @@ void PrefabLoader::requireTarget(const NodeTree& tree, const Node& parent, Dimen
     }
 }
 
-PrefabLoader::PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState, const math::DVec3& askedOrigin) : tree(std::move(owner)), plan(std::move(description)), types(registry), state(rootState), origin(askedOrigin) {
+PrefabLoader::PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& parent, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState, const math::DVec3& askedOrigin) : tree(std::move(owner)), plan(std::move(description)), types(registry), state(rootState), origin(askedOrigin), under(parent.isValid() ? parent : Node{}) {
     checks.push_back({.node = plan.get(), .path = DescriptionReader::pathOf(plan->keys, {})});
-    builds.push_back({.node = plan.get(), .parent = under.isValid() ? under : Node{}});
+    builds.push_back({.node = plan.get(), .parent = under});
 }
 
 bool PrefabLoader::advance() {
@@ -55,7 +57,7 @@ void PrefabLoader::cancel() {
     checks.clear();
     builds.clear();
     if (!complete && root.isValid()) {
-        root.destroy();
+        tree->discard(root);
     }
 }
 
@@ -77,6 +79,10 @@ bool PrefabLoader::step() {
     complete = true;
     if (state == Root::OffUntilComplete && root.isValid() && plan->keys.value("enabled", true)) {
         root.setEnabled(true);
+    }
+
+    if (state == Root::OffUntilComplete && root.isValid() && under.isValid() && root.getParent() == under) {
+        tree->announceChild(under, root);
     }
 
     return true;
@@ -152,6 +158,7 @@ void PrefabLoader::buildNext() {
 }
 
 void PrefabLoader::buildNode(const PrefabNode& node, const Node& parent) {
+    NodeTree::HeldChildren held(*tree);
     std::vector<std::string> tags;
     if (const auto found = node.keys.find("tags"); found != node.keys.end()) {
         tags = found->get<std::vector<std::string>>();
@@ -160,9 +167,9 @@ void PrefabLoader::buildNode(const PrefabNode& node, const Node& parent) {
     const auto data = node.keys.find("data");
     const std::string name = node.keys.value("name", std::string());
     const core::Json values = data != node.keys.end() ? *data : core::Json();
-    const bool held = state == Root::OffUntilComplete && &node == plan.get();
+    const bool late = isLateRoot(node);
     const std::int32_t above = parent.isValid() ? static_cast<std::int32_t>(parent.getIndex()) : NodeTree::kNone;
-    const std::uint32_t index = tree->insert(above, {.name = name, .enabled = !held && node.keys.value("enabled", true), .tags = tags, .data = values, .origin = getOrigin(node)});
+    const std::uint32_t index = tree->insert(above, {.name = name, .enabled = !late && node.keys.value("enabled", true), .tags = tags, .data = values, .origin = getOrigin(node)});
     tree->readLocal(index, node.keys);
     tree->markChanged(index);
     tree->moveFromOrigin(index, origin);
@@ -173,11 +180,12 @@ void PrefabLoader::buildNode(const PrefabNode& node, const Node& parent) {
         tree->announceChild(parent, made);
     }
 
-    if (const auto components = node.keys.find("components"); components != node.keys.end() && made.isValid()) {
+    if (const auto components = node.keys.find("components"); components != node.keys.end()) {
         tree->getComponents().load(made, *components, types);
     }
 
     queueChildren(node, made);
+    held.announce(late ? made : Node{});
 }
 
 void PrefabLoader::buildAsset(const PrefabNode& node, const Node& parent) {
@@ -185,7 +193,8 @@ void PrefabLoader::buildAsset(const PrefabNode& node, const Node& parent) {
     NodeTree::HeldChildren held(*tree);
     const Node made = content.getBuild()(*tree, parent);
     setRoot(made);
-    if (state == Root::OffUntilComplete && &node == plan.get()) {
+    const bool late = isLateRoot(node);
+    if (late) {
         root.setEnabled(false);
     }
 
@@ -213,7 +222,7 @@ void PrefabLoader::buildAsset(const PrefabNode& node, const Node& parent) {
         }
     }
 
-    held.announce();
+    held.announce(late ? made : Node{});
 }
 
 void PrefabLoader::adopt(const PrefabNode& node, const Node& live, const PrefabContent& content, const Placed& placed) {

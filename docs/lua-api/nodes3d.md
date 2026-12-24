@@ -502,7 +502,7 @@ Listens to an event of the node and returns a `Connection`. The listener receive
 | --- | --- |
 | `destroyed` | Right before the node goes, after its descendants. |
 | `parentChanged` | After the node moved under another parent. |
-| `childAdded` | After a child joined the node, by `add`, a clone or a new parent. |
+| `childAdded` | After a child joined the node, by `add`, a prefab, a clone or a new parent. A child that `add`, `load` or a prefab makes has its data, components and children by then. |
 | `childRemoved` | After a child left the node, by a new parent or its destruction. |
 | `enabledChanged` | After the node turned on or off in the hierarchy, by its own flag, an ancestor or a new parent. |
 

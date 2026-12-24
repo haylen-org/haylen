@@ -18,7 +18,7 @@
 
 namespace haylen::nodes {
 
-// Builds the nodes of a resolved description in a tree one step at a time, parents before their children: it checks every node first, then makes one node with its components in each step, or every node of an asset that builds its own, such as a model. The nodes that it made go when a step fails or when the caller cancels it, so a tree never keeps a part of them.
+// Builds the nodes of a resolved description in a tree one step at a time, parents before their children: it checks every node first, then makes one node with its components in each step, or every node of an asset that builds its own, such as a model. The listeners of a parent hear of a node once its components are there, and those of the parent of the root once every node stands. The nodes that it made go without an event when a step fails or when the caller cancels it, so a tree never keeps a part of them.
 class PrefabLoader final {
   public:
     enum class Root {
@@ -36,7 +36,7 @@ class PrefabLoader final {
     static void requireTarget(const NodeTree& tree, const Node& parent, Dimension dimension);
 
     // Builds under the parent, or at the root of the tree for an invalid one, once `requireTarget` accepted both. The types outlive the loader.
-    PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState, const math::DVec3& askedOrigin);
+    PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& parent, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState, const math::DVec3& askedOrigin);
 
     // Checks or builds the next node and returns whether every node stands. Throws `std::invalid_argument` naming the node for a key, a value or a component that the tree does not take, and as the components do, and takes the nodes that it made away first.
     bool advance();
@@ -94,6 +94,11 @@ class PrefabLoader final {
     void queueChildren(const PrefabNode& node, const Node& parent);
     void setRoot(const Node& made);
 
+    // Whether the node is the root of a build over frames, which its parent hears of once every node stands.
+    [[nodiscard]] bool isLateRoot(const PrefabNode& node) const noexcept {
+        return state == Root::OffUntilComplete && &node == plan.get();
+    }
+
     // What a live node remembers: its entry in the content that it came from, or in the prefab below it when an instance changed the entry.
     [[nodiscard]] std::shared_ptr<const PrefabNode> getOrigin(const PrefabNode& node) const;
 
@@ -107,6 +112,7 @@ class PrefabLoader final {
     std::vector<Check> checks;
     std::vector<Build> builds;
     std::vector<ComponentType::Asset> assets;
+    Node under;
     Node root;
     bool complete = false;
 };

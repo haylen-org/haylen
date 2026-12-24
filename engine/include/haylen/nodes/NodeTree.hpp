@@ -88,8 +88,11 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
         HeldChildren(const HeldChildren&) = delete;
         HeldChildren& operator=(const HeldChildren&) = delete;
 
-        // Ends the hold and tells the listeners of each child that still lies under its parent, in the order in which they joined.
-        void announce();
+        // Ends the hold and tells the listeners of each child that still lies under its parent, in the order in which they joined, besides the one that the caller tells of later.
+        void announce(const Node& later = {});
+
+        // Announces the children, and takes the root of what was built away again when a listener throws, so a build that fails leaves nothing in the tree.
+        void complete(const Node& root);
 
       private:
         friend class NodeTree;
@@ -141,6 +144,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Destroys every node also when its listeners throw, whose failures join the list, such as for a world that goes.
     void clear(core::FailureList& failures);
+
+    // Takes away a node with its descendants that no listener heard of, such as the nodes of a build that failed under `HeldChildren`, without an event.
+    void discard(const Node& node);
 
     // Brings the world state of every node whose local state changed, and of its descendants, up to date. With a job system, an update of at least `kParallelNodes` nodes splits the subtrees that changed over the worker pool.
     void update(core::JobSystem* jobs = nullptr);

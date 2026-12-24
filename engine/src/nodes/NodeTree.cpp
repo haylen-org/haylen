@@ -180,6 +180,11 @@ void NodeTree::clear(core::FailureList& failures) {
     }
 }
 
+void NodeTree::discard(const Node& node) {
+    checkThread();
+    release(static_cast<std::int32_t>(check(node)), 0);
+}
+
 core::Connection NodeTree::on(const Node& node, NodeEvent event, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options) {
     checkThread();
     static_cast<void>(check(node));
@@ -219,12 +224,25 @@ void NodeTree::announceChild(const Node& parent, const Node& child) {
     notify(parent.getKey(), NodeEvent::ChildAdded, child);
 }
 
-void NodeTree::HeldChildren::announce() {
+void NodeTree::HeldChildren::announce(const Node& later) {
     end();
     for (const auto& [parent, child] : children) {
-        if (child.isValid() && child.getParent() == parent) {
+        if (child != later && child.isValid() && child.getParent() == parent) {
             nodes.announceChild(parent, child);
         }
+    }
+}
+
+void NodeTree::HeldChildren::complete(const Node& root) {
+    try {
+        announce();
+    } catch (...) {
+        if (root.isValid()) {
+            core::FailureList later;
+            nodes.release(static_cast<std::int32_t>(root.index), nodes.joinedCount, &later);
+        }
+
+        throw;
     }
 }
 

@@ -98,6 +98,26 @@ TEST(Nodes2DTest, KeepsTheDataOfANodeUntilItsListenersHeardThatItGoes) {
     // clang-format on
 }
 
+// A listener finds a child that joins with its data, its components and its children, hears nothing of a call that failed, and takes no child that its parent takes again for one that left.
+TEST(Nodes2DTest, TellsOfAChildOnceItStandsWhole) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        tree = require('haylen.nodes2d').tree(require('haylen.nodes').newWorld())
+        level = tree:add({name = 'level'})
+        heard = {}
+        level:on('childAdded', function(child)
+            heard[#heard + 1] = child.name .. ' ' .. child.data.coins .. ' ' .. child:component('text2d'):get('text') .. ' ' .. child.childCount
+        end)
+        level:on('childRemoved', function(child) heard[#heard + 1] = child.name .. ' left' end)
+        crate = {name = 'crate', data = {coins = 3}, components = {text2d = {text = 'Box'}}, children = {{name = 'lid'}}}
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("level:add(crate):reparent(level) return table.concat(heard, ',')"), "crate 3 Box 1");
+    EXPECT_EQ(fixture.lua("local failed = pcall(level.add, level, {name = 'bad', components = {sprite2d = {texture = 'missing.png'}}}) return tostring(failed) .. ' ' .. level.childCount .. ' ' .. #heard"), "false 1 1");
+    EXPECT_EQ(fixture.lua("level:on('childAdded', function() error('Full.') end) local failed = pcall(level.add, level, crate) return tostring(failed) .. ' ' .. level.childCount"), "false 1");
+}
+
 TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
     test::LuaFixture fixture({{"content/units/tank.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFFFFFFU))}, {"content/effects/spark.particles", R"({"texture": "../units/tank.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"}});
     // clang-format off

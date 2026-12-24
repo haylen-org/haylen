@@ -24,6 +24,7 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/Node.hpp"
+#include "haylen/nodes/NodeEvent.hpp"
 #include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Prefab.hpp"
@@ -212,16 +213,20 @@ TEST_F(PrefabTest, BuildsOverFramesUnderARootThatStaysOffUntilItStandsWhole) {
     const core::Json expected = NodeSerializer::save(instantiate("squad.prefab", R"({"x": 100})"));
     tree->clear();
     getNodes().setBuildBudget(0.0);
-    const auto outcome = startSquad({.overrides = core::Json::parse(R"({"x": 100, "nodes": {"mast": false}})"), .onMissing = [](const MissingNode& missing) { EXPECT_EQ(missing.path, "mast"); }});
+    const Node level = tree->add({.name = "level"});
+    std::vector<std::size_t> joined;
+    static_cast<void>(level.on(NodeEvent::ChildAdded, [&joined](const Node& squad) { joined.push_back(squad.getChildCount()); }));
+    const auto outcome = startSquad({.parent = level, .overrides = core::Json::parse(R"({"x": 100, "nodes": {"mast": false}})"), .onMissing = [](const MissingNode& missing) { EXPECT_EQ(missing.path, "mast"); }});
 
     // Without a budget each frame takes one step, so the nodes join over many frames.
     std::size_t partial = 0;
     // clang-format off
     ASSERT_TRUE(fixture.frameUntil([&] {
-        const std::vector<nodes2d::Node2D> roots = tree->getRoots();
-        if (!outcome->has_value() && !roots.empty()) {
+        const std::vector<Node> squads = level.getChildren();
+        if (!outcome->has_value() && !squads.empty()) {
             ++partial;
-            EXPECT_FALSE(roots[0].isEnabled());
+            EXPECT_FALSE(squads[0].isEnabled());
+            EXPECT_TRUE(joined.empty());
         }
 
         return outcome->has_value();
@@ -230,6 +235,9 @@ TEST_F(PrefabTest, BuildsOverFramesUnderARootThatStaysOffUntilItStandsWhole) {
     EXPECT_GE(partial, 5U);
     ASSERT_TRUE((*outcome)->isOk()) << (*outcome)->getFailure().message;
     EXPECT_TRUE((*outcome)->getValue().isEnabled());
+
+    // The parent hears of the squad once every node of it stands.
+    EXPECT_EQ(joined, std::vector<std::size_t>{2U});
     EXPECT_EQ(NodeSerializer::save((*outcome)->getValue()), expected);
 }
 

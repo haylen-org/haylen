@@ -238,7 +238,7 @@ A node tells listeners what happens to it with `node:on(event, listener, {owner 
 | --- | --- |
 | `destroyed` | Right before the node goes, so the node still answers with its `data`. An error of the listener reaches the caller of `node:destroy()` and keeps the node in the tree, besides a world that goes, which takes every node. |
 | `parentChanged` | After the node moved under another parent. |
-| `childAdded` | After a child joined the node, which the listener receives. |
+| `childAdded` | After a child joined the node, which the listener receives with its data, components and children. |
 | `childRemoved` | After a child left the node, by a new parent or its destruction, which the listener receives. |
 | `enabledChanged` | After the node turned on or off in the hierarchy, by its own flag, an ancestor or a new parent. |
 
