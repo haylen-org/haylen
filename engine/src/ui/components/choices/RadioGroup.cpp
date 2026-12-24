@@ -32,28 +32,47 @@ core::Json RadioGroup::writeItems(std::string_view) const {
     return ChoiceItem::writeList(items);
 }
 
-// The options of a vertical group wrap their labels at the width of the group, and the options of a horizontal group keep their labels on one line side by side. The group reports the baseline of its first option as it draws at the width the group measures.
-math::Vec2 RadioGroup::measureContent(LayoutContext& layout, const Constraints& constraints) {
-    Context& context = layout.getContext();
-    const float availableWidth = constraints.getAvailableWidth();
-    math::Vec2 size;
+// The options of a vertical group take the width of the group, and those of a horizontal group stand side by side and go on in the next line where the group has no more room. A label wraps only in an option as wide as the group.
+math::Vec2 RadioGroup::placeOptions(Context& context, float width) {
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
+    math::Vec2 size;
+    math::Vec2 cursor;
+    places.clear();
     for (const ChoiceItem& item : items) {
-        const math::Vec2 option = Widgets::measureChoice(context, context.getText(item.text), horizontal ? Constraints::kUnbounded : availableWidth);
-        size = horizontal ? math::Vec2{size.x + option.x + spacing, std::max(size.y, option.y)} : math::Vec2{std::max(size.x, option.x), size.y + option.y};
+        const std::string_view text = context.getText(item.text);
+        math::Vec2 option = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : width);
+        if (horizontal && option.x > width) {
+            option = {width, Widgets::measureChoice(context, text, width).y};
+        }
+
+        const bool follows = horizontal && !places.empty() && cursor.x + option.x <= width + kLineSlack;
+        if (!follows) {
+            cursor = {0.0F, size.y};
+        }
+
+        places.push_back({cursor.x, cursor.y, option.x, option.y});
+        size = {std::max(size.x, cursor.x + option.x), std::max(size.y, cursor.y + option.y)};
+        cursor.x += option.x + spacing;
     }
 
+    return size;
+}
+
+math::Rect2D RadioGroup::getPlace(const Context& context, const math::Rect2D& bounds, std::size_t index) const noexcept {
+    const math::Rect2D& place = places[index];
+    return context.mirror({bounds.x + place.x, bounds.y + place.y, horizontal ? place.width : bounds.width, place.height}, bounds);
+}
+
+// The group reports the baseline of its first option as it draws at the width the group measures.
+math::Vec2 RadioGroup::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const math::Vec2 size = placeOptions(context, constraints.getAvailableWidth());
     if (items.empty()) {
         return size;
     }
 
-    if (horizontal) {
-        size.x -= spacing;
-    }
-
-    const std::string_view firstLabel = context.getText(items.front().text);
-    const math::Vec2 firstOption = Widgets::measureChoice(context, firstLabel, horizontal ? Constraints::kUnbounded : size.x);
-    if (const std::optional<float> firstLine = Widgets::getChoiceBaseline(context, {horizontal ? firstOption.x : size.x, firstOption.y}, firstLabel)) {
+    const math::Vec2 first{horizontal ? places.front().width : size.x, places.front().height};
+    if (const std::optional<float> firstLine = Widgets::getChoiceBaseline(context, first, context.getText(items.front().text))) {
         reportBaseline(*firstLine);
     }
 
@@ -61,17 +80,15 @@ math::Vec2 RadioGroup::measureContent(LayoutContext& layout, const Constraints& 
 }
 
 void RadioGroup::render(Context& context, const math::Rect2D& bounds) {
-    const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
+    placeOptions(context, bounds.width);
     optionStates.resize(items.size());
 
     // The focus goes to the selected option, or to the first option that can be picked.
     const std::string focused = takeFocusRequest() ? getFocusTarget() : std::string();
-    math::Vec2 cursor = bounds.getMin();
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
         const std::string_view text = context.getText(item.text);
-        const math::Vec2 size = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : bounds.width);
-        const math::Rect2D option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
+        const math::Rect2D option = getPlace(context, bounds, index);
         context.pushId(item.id.c_str());
         context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, option, context.getMetric(Theme::Metric::ControlRadius), "##option");
@@ -91,8 +108,6 @@ void RadioGroup::render(Context& context, const math::Rect2D& bounds) {
             context.playSound(Theme::Sound::Toggle);
             context.emit(*this, Changed{.value = item.id});
         }
-
-        cursor = horizontal ? math::Vec2{cursor.x + size.x + spacing, cursor.y} : math::Vec2{cursor.x, cursor.y + size.y};
     }
 }
 
@@ -109,14 +124,11 @@ void RadioGroup::paintHighlight(PaintContext& paintContext, Painter& painter) {
 void RadioGroup::paintOptions(PaintContext& paintContext, Painter& painter, bool marks) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
-    const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float mark = context.getMetric(Theme::Metric::ChoiceSize);
-    math::Vec2 cursor = bounds.getMin();
-    for (std::size_t index = 0; index < items.size(); ++index) {
+    for (std::size_t index = 0; index < places.size(); ++index) {
         const ChoiceItem& item = items[index];
         const std::string_view text = context.getText(item.text);
-        const math::Vec2 size = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : bounds.width);
-        const math::Rect2D option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
+        const math::Rect2D option = getPlace(context, bounds, index);
         if (!item.enabled) {
             painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
@@ -131,8 +143,6 @@ void RadioGroup::paintOptions(PaintContext& paintContext, Painter& painter, bool
         if (!item.enabled) {
             painter.popOpacity();
         }
-
-        cursor = horizontal ? math::Vec2{cursor.x + size.x + spacing, cursor.y} : math::Vec2{cursor.x, cursor.y + size.y};
     }
 }
 

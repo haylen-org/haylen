@@ -849,6 +849,20 @@ TEST_F(GameComponentTest, PicksComboItemsWithTheKeyboard) {
     EXPECT_TRUE(isFocused(*gui, "size"));
 }
 
+// The options of a horizontal radio group that have no room in its line go on in the next one, so none leaves the group, whatever the size of its text.
+TEST_F(GameComponentTest, WrapsTheOptionsOfAHorizontalRadioGroup) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "align": "start", "width": 200, "children": [
+        {"kind": "radioGroup", "id": "speed", "horizontal": true, "items": [{"id": "slow", "text": "Slowest"}, {"id": "fast", "text": "Fastest"}, {"id": "free", "text": "Freely"}], "selected": "slow"}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Rect2D group = getBounds(*gui, "speed");
+    EXPECT_LE(group.width, 160.0F);
+    click({group.x + 10.0F, group.getBottom() - 10.0F});
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "free"}}));
+}
+
 // A radio group whose selected option is disabled gives the focus to the first option that can be picked.
 TEST_F(GameComponentTest, FocusesARadioOptionThatCanBePicked) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "radioGroup", "id": "speed", "items": [{"id": "slow", "text": "Slow", "enabled": false}, {"id": "fast", "text": "Fast"}], "selected": "slow"}]})");

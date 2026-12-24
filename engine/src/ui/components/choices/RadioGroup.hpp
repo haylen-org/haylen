@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,12 +48,20 @@ class RadioGroup final : public Component {
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // Two sums of the same widths differ by the error of floats, far below a pixel.
+    static constexpr float kLineSlack = 0.01F;
+
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
+
+    // Places the options from the origin in a group of a width, left to right, and returns the size they take.
+    math::Vec2 placeOptions(Context& context, float width);
+    [[nodiscard]] math::Rect2D getPlace(const Context& context, const math::Rect2D& bounds, std::size_t index) const noexcept;
     void paintOptions(PaintContext& paintContext, Painter& painter, bool marks);
     [[nodiscard]] std::string getFocusTarget() const;
 
     std::vector<ChoiceItem> items;
+    std::vector<math::Rect2D> places;
 
     // The state of the pointer over each option as it last drew.
     std::vector<InteractionState> optionStates;

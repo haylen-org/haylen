@@ -865,7 +865,7 @@ A radio group is a set of options of which the player picks one. The labels of a
 | --- | --- | --- | --- |
 | `items` | items | empty | The options. Items use `id`, `text` and `enabled`. |
 | `selected` | string | none | The id of the picked option. |
-| `horizontal` | boolean | `false` | Places the options in a row instead of a column. |
+| `horizontal` | boolean | `false` | Places the options in a row instead of a column. Options that have no room in the row go on in the next line. |
 
 ```lua
 local ui = require('haylen.ui')
