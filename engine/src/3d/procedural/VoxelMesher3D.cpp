@@ -11,18 +11,20 @@
 
 namespace haylen::procedural3d {
 
-// Walks the slices of the chunk along each axis. The faces of a slice that look the same way form a grid, whose equal neighbors join into rectangles.
+// Walks the slices of the section along each axis. The faces of a slice that look the same way form a grid, whose equal neighbors join into rectangles.
 class VoxelMesher3D::Builder final {
   public:
-    Builder(const VoxelVolume3D::Section& value, const Options& chosen) : section(value), options(chosen), size(value.getSize()) {
-        faces.resize(static_cast<std::size_t>(size) * static_cast<std::size_t>(size));
+    Builder(const VoxelVolume3D::Section& value, const Options& chosen) : section(value), options(chosen), size{value.getSize().x, value.getSize().y, value.getSize().z} {
         hasColors = options.occlusion > 0.0F || std::ranges::any_of(options.kinds, [](const Kind& kind) { return kind.color != math::Color::white(); });
     }
 
     [[nodiscard]] Geometry3D build() {
         for (int axis = 0; axis < 3; ++axis) {
+            columns = size[static_cast<std::size_t>((axis + 1) % 3)];
+            rows = size[static_cast<std::size_t>((axis + 2) % 3)];
+            faces.assign(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), Face{});
             for (const int side : {1, -1}) {
-                for (int slice = 0; slice < size; ++slice) {
+                for (int slice = 0; slice < size[static_cast<std::size_t>(axis)]; ++slice) {
                     findFaces(axis, side, slice);
                     addRectangles(axis, side, slice);
                 }
@@ -69,7 +71,7 @@ class VoxelMesher3D::Builder final {
     }
 
     [[nodiscard]] std::size_t getIndex(int u, int v) const noexcept {
-        return static_cast<std::size_t>(v) * static_cast<std::size_t>(size) + static_cast<std::size_t>(u);
+        return static_cast<std::size_t>(v) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(u);
     }
 
     [[nodiscard]] static Place makePlace(int axis, int slice, int u, int v) noexcept {
@@ -81,8 +83,8 @@ class VoxelMesher3D::Builder final {
     }
 
     void findFaces(int axis, int side, int slice) {
-        for (int v = 0; v < size; ++v) {
-            for (int u = 0; u < size; ++u) {
+        for (int v = 0; v < rows; ++v) {
+            for (int u = 0; u < columns; ++u) {
                 Face& face = faces[getIndex(u, v)];
                 face = {};
                 const Block block = getBlock(makePlace(axis, slice, u, v));
@@ -120,8 +122,8 @@ class VoxelMesher3D::Builder final {
 
     // A face joins its neighbor along an axis only where its shade does not change along it, since the corners of the rectangle alone keep their shades.
     void addRectangles(int axis, int side, int slice) {
-        for (int v = 0; v < size; ++v) {
-            for (int u = 0; u < size; ++u) {
+        for (int v = 0; v < rows; ++v) {
+            for (int u = 0; u < columns; ++u) {
                 const Face face = faces[getIndex(u, v)];
                 if (face.block == VoxelVolume3D::kAir) {
                     continue;
@@ -129,13 +131,13 @@ class VoxelMesher3D::Builder final {
 
                 int width = 1;
                 const bool isEvenAcross = face.shades[0] == face.shades[1] && face.shades[3] == face.shades[2];
-                while (options.isMerged && isEvenAcross && u + width < size && faces[getIndex(u + width, v)] == face) {
+                while (options.isMerged && isEvenAcross && u + width < columns && faces[getIndex(u + width, v)] == face) {
                     ++width;
                 }
 
                 int height = 1;
                 const bool isEvenAlong = face.shades[0] == face.shades[3] && face.shades[1] == face.shades[2];
-                while (options.isMerged && isEvenAlong && v + height < size && hasRow(face, u, v + height, width)) {
+                while (options.isMerged && isEvenAlong && v + height < rows && hasRow(face, u, v + height, width)) {
                     ++height;
                 }
 
@@ -203,7 +205,11 @@ class VoxelMesher3D::Builder final {
 
     const VoxelVolume3D::Section& section;
     const Options& options;
-    int size;
+
+    // The voxels along each axis, and those along the two axes of the slices of the current one.
+    Place size;
+    int columns = 0;
+    int rows = 0;
     bool hasColors = false;
     std::vector<Face> faces{};
     std::map<std::uint32_t, std::vector<std::uint32_t>> groups{};

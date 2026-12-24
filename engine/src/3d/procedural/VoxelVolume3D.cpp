@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -14,11 +15,15 @@
 namespace haylen::procedural3d {
 
 VoxelVolume3D::VoxelVolume3D(const Options& value) : options(value) {
-    if (!(options.voxelSize > 0.0F) || !std::isfinite(options.voxelSize) || !options.origin.isFinite()) {
+    check(options);
+}
+
+void VoxelVolume3D::check(const Options& value) {
+    if (!(value.voxelSize > 0.0F) || !std::isfinite(value.voxelSize) || !value.origin.isFinite()) {
         throw std::invalid_argument("The voxel size of a voxel volume must be above 0 and finite, and its origin finite.");
     }
 
-    if (options.chunkSize < kMinChunkSize || options.chunkSize > kMaxChunkSize) {
+    if (value.chunkSize < kMinChunkSize || value.chunkSize > kMaxChunkSize) {
         throw std::invalid_argument(std::format("The chunks of a voxel volume have from {} to {} voxels along each side.", kMinChunkSize, kMaxChunkSize));
     }
 }
@@ -432,13 +437,11 @@ void VoxelVolume3D::setChunkBlocks(const spatial3d::Cell& chunk, std::span<const
     refitReach();
 }
 
+VoxelVolume3D::Section::Section(const Options& chosen, const spatial3d::Cell& lowest, const spatial3d::Cell& sides) : options(chosen), first(lowest), size(sides), blocks((static_cast<std::size_t>(size.x) + 2) * (static_cast<std::size_t>(size.y) + 2) * (static_cast<std::size_t>(size.z) + 2), kAir) {}
+
 VoxelVolume3D::Section VoxelVolume3D::copySection(const spatial3d::Cell& chunk) const {
     const int side = options.chunkSize;
-    Section section;
-    section.size = side;
-    section.options = options;
-    section.first = {chunk.x * side, chunk.y * side, chunk.z * side};
-    section.blocks.assign(static_cast<std::size_t>(side + 2) * static_cast<std::size_t>(side + 2) * static_cast<std::size_t>(side + 2), kAir);
+    Section section(options, {chunk.x * side, chunk.y * side, chunk.z * side}, {side, side, side});
     for (int layer = -1; layer <= 1; ++layer) {
         for (int row = -1; row <= 1; ++row) {
             for (int column = -1; column <= 1; ++column) {
@@ -456,6 +459,39 @@ VoxelVolume3D::Section VoxelVolume3D::copySection(const spatial3d::Cell& chunk) 
                     }
                 }
             }
+        }
+    }
+
+    return section;
+}
+
+VoxelVolume3D::Section VoxelVolume3D::copySection(const Options& value, const Box& box) {
+    check(value);
+    const int border = box.isBordered ? 1 : 0;
+    const spatial3d::Cell& size = box.size;
+    const int smallest = 1 + 2 * border;
+    if (size.x < smallest || size.y < smallest || size.z < smallest) {
+        throw std::invalid_argument(std::format("A box of blocks needs at least {} along each axis, and it has {} by {} by {}.", smallest, size.x, size.y, size.z));
+    }
+
+    const std::size_t layer = static_cast<std::size_t>(size.x) * static_cast<std::size_t>(size.y);
+    if (box.blocks.size() % layer != 0 || box.blocks.size() / layer != static_cast<std::size_t>(size.z)) {
+        throw std::invalid_argument(std::format("A box of {} by {} by {} blocks has {} of them. Give it one block for each place.", size.x, size.y, size.z, box.blocks.size()));
+    }
+
+    // The checked counts keep every size below the most voxels of a call, so the last voxel stays in the range of its number once the first one is near.
+    const auto isNear = [](int first, int side) { return first >= -kMaxCell && first <= kMaxCell && first + side - 1 <= kMaxCell; };
+    if (box.blocks.size() > kMaxFill || !isNear(box.first.x, size.x) || !isNear(box.first.y, size.y) || !isNear(box.first.z, size.z)) {
+        throw std::invalid_argument(std::format("A box holds up to {} blocks, which lie at most {} blocks from the first one of the world.", kMaxFill, kMaxCell));
+    }
+
+    Section section(value, {box.first.x + border, box.first.y + border, box.first.z + border}, {size.x - 2 * border, size.y - 2 * border, size.z - 2 * border});
+    const auto width = static_cast<std::size_t>(size.x);
+    std::span<const Block> rest = box.blocks;
+    for (int z = 0; z < size.z; ++z) {
+        for (int y = 0; y < size.y; ++y) {
+            std::ranges::copy(rest.first(width), section.blocks.begin() + static_cast<std::ptrdiff_t>(section.getIndex(-border, y - border, z - border)));
+            rest = rest.subspan(width);
         }
     }
 

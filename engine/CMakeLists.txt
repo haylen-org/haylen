@@ -2141,10 +2141,12 @@ haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPl
     src/3d/procedural/ConvexPlan3D.cpp
     src/3d/procedural/DistanceField3D.cpp
     src/3d/procedural/Erosion3D.cpp
+    src/3d/procedural/GeneratorAnswers3D.cpp
     src/3d/procedural/GeneratorInputs3D.cpp
     src/3d/procedural/Generators3DService.cpp
     src/3d/procedural/Geometry3D.cpp
     src/3d/procedural/LSystem3D.cpp
+    src/3d/procedural/MeshInputs3D.cpp
     src/3d/procedural/Metaballs3D.cpp
     src/3d/procedural/Procedural3DPlugin.cpp
     src/3d/procedural/SpaceColonization3D.cpp

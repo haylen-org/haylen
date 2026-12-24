@@ -76,19 +76,28 @@ class VoxelVolume3D final {
         float fraction = 0.0F;
     };
 
-    // The blocks of one chunk with the voxels right around it, which its mesh reads, as a copy that a job works on while the world goes on changing.
+    // A box of blocks from its lowest voxel in the world, the voxels along `x` next to each other, then the rows along `y` and then the layers along `z`. The outermost voxels of a bordered box belong to the boxes beside it.
+    struct Box {
+        spatial3d::Cell first{};
+        spatial3d::Cell size{};
+        std::span<const Block> blocks{};
+        bool isBordered = false;
+    };
+
+    // The blocks of one chunk or of a box with the voxels right around it, which its mesh reads, as a copy that a job works on while the world goes on changing.
     class Section final {
       public:
-        [[nodiscard]] int getSize() const noexcept {
+        // The voxels along each axis.
+        [[nodiscard]] const spatial3d::Cell& getSize() const noexcept {
             return size;
         }
 
-        // The place in the world of the lowest corner of a voxel of the chunk, the same to the bit from every chunk that touches it, so their meshes meet without a crack.
+        // The place in the world of the lowest corner of a voxel, the same to the bit from every section that touches it, so their meshes meet without a crack.
         [[nodiscard]] math::Vec3 getCorner(int x, int y, int z) const noexcept {
             return VoxelVolume3D::getCorner(options, {first.x + x, first.y + y, first.z + z});
         }
 
-        // The block of a voxel of the chunk, counted from its lowest corner. Each coordinate runs from -1 to the size of the chunk.
+        // The block of a voxel, counted from the lowest corner. Each coordinate runs from -1 to the size along its axis.
         [[nodiscard]] Block getBlock(int x, int y, int z) const noexcept {
             return blocks[getIndex(x, y, z)];
         }
@@ -96,15 +105,17 @@ class VoxelVolume3D final {
       private:
         friend class VoxelVolume3D;
 
+        // Starts with air in every voxel.
+        Section(const Options& chosen, const spatial3d::Cell& lowest, const spatial3d::Cell& sides);
+
         [[nodiscard]] std::size_t getIndex(int x, int y, int z) const noexcept {
-            const auto side = static_cast<std::size_t>(size) + 2;
-            return (static_cast<std::size_t>(z + 1) * side + static_cast<std::size_t>(y + 1)) * side + static_cast<std::size_t>(x + 1);
+            return (static_cast<std::size_t>(z + 1) * (static_cast<std::size_t>(size.y) + 2) + static_cast<std::size_t>(y + 1)) * (static_cast<std::size_t>(size.x) + 2) + static_cast<std::size_t>(x + 1);
         }
 
-        int size = 0;
-        Options options{};
-        spatial3d::Cell first{};
-        std::vector<Block> blocks{};
+        Options options;
+        spatial3d::Cell first;
+        spatial3d::Cell size;
+        std::vector<Block> blocks;
     };
 
     // Throws `std::invalid_argument` for a voxel size that is not above zero, a chunk size outside `kMinChunkSize` to `kMaxChunkSize` or an origin that is not finite.
@@ -150,6 +161,9 @@ class VoxelVolume3D final {
 
     [[nodiscard]] Section copySection(const spatial3d::Cell& chunk) const;
 
+    // Copies a box that lives outside a volume, such as the blocks of a plugin, with air around one without a border. Throws `std::invalid_argument` for the options that a volume refuses, a box without a voxel inside its border, another count of blocks than its size, more than `kMaxFill` or a voxel farther than `kMaxCell` from the first one of the world.
+    [[nodiscard]] static Section copySection(const Options& value, const Box& box);
+
     // The chunk of a voxel, the box of a chunk, the voxel that holds a point and the center of a voxel.
     [[nodiscard]] spatial3d::Cell getChunkOf(const spatial3d::Cell& cell) const noexcept;
     [[nodiscard]] math::Box3D getChunkBounds(const spatial3d::Cell& chunk) const noexcept;
@@ -184,6 +198,7 @@ class VoxelVolume3D final {
         return options.origin + math::Vec3{static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.z)} * options.voxelSize;
     }
 
+    static void check(const Options& value);
     static void check(const spatial3d::Cell& low, const spatial3d::Cell& high);
     void check(const Veins& veins) const;
 

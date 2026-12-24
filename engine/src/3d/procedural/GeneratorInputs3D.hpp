@@ -41,6 +41,8 @@ class GeneratorInputs3D final {
     [[nodiscard]] static TileRuleSet3D toRules(const Generators3DClient::TileRules& rules);
     [[nodiscard]] static WaveFunctionCollapse3D::Options toOptions(const Generators3DClient::CollapseOptions& options);
     [[nodiscard]] static BlockBox toBox(const Generators3DClient::BlockOptions& options, const Ground& ground);
+    [[nodiscard]] static VoxelVolume3D::Block toBlock(std::int32_t block);
+    [[nodiscard]] static math::Noise3D::FractalOptions toFractal(const Generators3DClient::Noise& noise);
 
   private:
     // Returns the grid, or nothing for one without cells.
@@ -49,8 +51,6 @@ class GeneratorInputs3D final {
     [[nodiscard]] static std::array<std::string, WaveFunctionCollapse3D::kSides> toSides(const Generators3DClient::Sides& sides);
     [[nodiscard]] static std::array<bool, 3> toAxes(const Generators3DClient::Axes& axes) noexcept;
     [[nodiscard]] static std::vector<std::string> toNames(std::span<const HaylenString> names);
-    [[nodiscard]] static VoxelVolume3D::Block toBlock(std::int32_t block);
-    [[nodiscard]] static math::Noise3D::FractalOptions toFractal(const Generators3DClient::Noise& noise);
 };
 
 } // namespace haylen::procedural3d

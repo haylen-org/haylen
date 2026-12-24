@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 374 of the contract.
+The engine follows version 375 of the contract.
 
 ## The context ai
 
@@ -16061,7 +16061,7 @@ How the cells of one terrain turn into the variants of an autotile.
 
 ## The context procedural3d
 
-The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add, and the worlds of ground, tiles and blocks that it makes for plugins.
+The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add, and the ground, tiles, blocks, buildings, cities, trees and solids that it makes for plugins.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.procedural3d`.
 
@@ -16127,7 +16127,7 @@ In Lua: Booleans run on the workers of the task pool, where Lua never runs, and 
 
 ### `haylen.procedural3d.Generators3D`
 
-A singleton service. The generators of 3D worlds that make no mesh: ground that rain and slides wear, boxes of tiles that fit together and boxes of blocks. The work runs on the workers of the task pool, and each call answers once through its callback on the frame thread, unless its owner ended before. The same options and the same seed make the same world on every platform. The C++ layer calls it through `procedural3d::Generators3DClient` and implements it through `procedural3d::Generators3DProvider`.
+A singleton service. The generators of 3D worlds: ground that rain and slides wear, boxes of tiles that fit together, boxes of blocks, buildings, cities, plants, trees and solids that shapes join and cut, with their meshes as plain lists of vertices and triangles. The work runs on the workers of the task pool, and each call answers once through its callback on the frame thread, unless its owner ended before. The same options and the same seed make the same world on every platform. The C++ layer calls it through `procedural3d::Generators3DClient` and implements it through `procedural3d::Generators3DProvider`.
 
 In Lua: the module `haylen.procedural3d` reaches it.
 
@@ -16136,6 +16136,14 @@ In Lua: the module `haylen.procedural3d` reaches it.
 | `erode(ground: struct<Heights>, options: struct<ErosionOptions>, owner: owner, eroded: callback<Eroded>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Wears a grid of heights the way rain and gravity do. The outermost heights keep their place in the rain, so grids that share a side still meet there. Fails with `invalid` for another count of heights than the grid has. |
 | `collapseTiles(rules: struct<TileRules>, options: struct<CollapseOptions>, owner: owner, collapsed: callback<Collapsed>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Fills a box with tiles, so every pair of neighbors follows the rules, such as the rooms and stairs of a building or the streets of a town. Fails with `invalid` for a sample or a fixed box whose lists do not have its size. |
 | `fillBlocks(ground: struct<Heights>, options: struct<BlockOptions>, owner: owner, filled: callback<Filled>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Fills a box with the blocks of a ground: each column up to its height, in layers from the top down, and then the veins. Each sample of the heights is one column, and the spacing is the side of a block. Fails with `invalid` for another count of heights than the grid has. |
+| `meshBuilding(options: struct<BuildingOptions>, owner: owner, built: callback<Built>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Raises a building with rows of windows and a roof over a floor plan, with the ground at 0 and the walls as the material 0, the windows as 1 and the roof as 2. |
+| `planCity(options: struct<CityOptions>, owner: owner, planned: callback<Planned>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Cuts the land of a city into streets, blocks and lots. |
+| `growPlant(options: struct<PlantOptions>, owner: owner, grown: callback<Grown>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Grows a plant from rules that rewrite a text, as a fern or a bush repeats itself at every size. Fails with `invalid` for a rule whose symbol is not one character of ASCII. |
+| `growTree(options: struct<CrownOptions>, owner: owner, grown: callback<Grown>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Grows a tree whose branches spread evenly through the room of its crown. |
+| `meshTree(tree: struct<Tree>, options: struct<TreeMeshOptions>, owner: owner, built: callback<Built>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Wraps the wood of a tree in bark, the material 0, and gives it leaves, the material 1. |
+| `meshBlocks(blocks: struct<Blocks>, options: struct<BlockMeshOptions>, owner: owner, built: callback<Built>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Builds the faces of a box of blocks that a player can see, with one group for each material. The texture coordinates count blocks. Fails with `invalid` for a list that does not have the size of its box. |
+| `editField(field: struct<Field>, edits: list<struct<FieldEdit>>, owner: owner, edited: callback<Edited>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Joins shapes to the solid of a field, cuts them out of it or paints it with them, one edit after the other. |
+| `meshSurface(field: struct<Field>, options: struct<SurfaceOptions>, owner: owner, built: callback<Built>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Turns the surface of the solid of a field into triangles with smooth normals, and with colors where the field has them. A solid that reaches the edge of the field stays open there. |
 
 #### The enum `Generators3D.Outcome` of procedural3d
 
@@ -16180,6 +16188,60 @@ How each octave shapes its noise before the sum.
 | `billow` | Folded into round billows. |
 | `ridged` | Folded into sharp ridges. |
 | `pingPong` | Bounced back and forth between -1 and 1. |
+
+#### The enum `Generators3D.RoofShape` of procedural3d
+
+The shape of the roof of a building.
+
+| Value | Description |
+| --- | --- |
+| `flat` | A flat roof, behind a parapet where that has a height. |
+| `gable` | A roof that slopes to the two long sides of the plan, with walls at its ends. |
+| `hip` | A roof that slopes to every side. |
+
+#### The enum `Generators3D.CrownShape` of procedural3d
+
+The shape of the crown of a tree inside its box.
+
+| Value | Description |
+| --- | --- |
+| `ellipsoid` | An ellipsoid that fills the box. |
+| `cone` | A cone that stands on the floor of the box. |
+| `box` | The whole box. |
+
+#### The enum `Generators3D.FieldOperation` of procedural3d
+
+What a shape does to the solid of a field.
+
+| Value | Description |
+| --- | --- |
+| `add` | The shape joins the solid. |
+| `subtract` | The shape cuts the solid. |
+| `intersect` | The solid keeps what it shares with the shape. |
+| `paint` | The shape paints the solid and leaves its form as it is. |
+
+#### The enum `Generators3D.FieldForm` of procedural3d
+
+The form of a shape around its center.
+
+| Value | Description |
+| --- | --- |
+| `sphere` | A sphere of `radius`. |
+| `box` | A box of `size`, whose edges `rounding` rounds. |
+| `capsule` | A capsule of `radius` with a `height` along `y` that counts its caps. |
+| `cylinder` | A cylinder of `radius` and `height`. |
+| `torus` | A ring of `radius` around `y` with a `tube`. |
+| `plane` | The half space under a plane whose normal is `y`. |
+| `noise` | The places where the noise of the relief rises above `level`, wherever they lie. |
+
+#### The enum `Generators3D.SurfaceMethod` of procedural3d
+
+How the surface of a field becomes triangles.
+
+| Value | Description |
+| --- | --- |
+| `marchingCubes` | Vertices on the lines between the samples, which keep every detail of them. |
+| `surfaceNets` | One vertex in each cell that the surface crosses, which gives fewer and more even triangles with softer edges. |
 
 #### The struct `Generators3D.Heights` of procedural3d
 
@@ -16418,6 +16480,373 @@ A box of blocks, whose list stays valid while the callback runs.
 | `outcome` | `enum<Outcome>` | How the generator ended. |
 | `blocks` | `struct<Blocks>` | The blocks, or none when it failed. |
 | `message` | `string` | The sentence that says why it failed, or an empty text. |
+
+#### The struct `Generators3D.Outline` of procedural3d
+
+A closed outline on the ground, where the `x` of a point is `x` in the world and its `y` is `z`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `points` | `list<vec2>` | The corners in meters, whose last one joins the first one. |
+
+#### The struct `Generators3D.Group` of procedural3d
+
+A range of the indices of a geometry that draws with one material.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `firstIndex` | `u32` | The first index of the range. |
+| `indexCount` | `u32` | The indices of the range. |
+| `material` | `u32` | The number of the material. |
+
+#### The struct `Generators3D.Geometry` of procedural3d
+
+The vertices and triangles that a generator built, in meters.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `positions` | `list<vec3>` | The place of each vertex. |
+| `normals` | `list<vec3>` | The normal of each vertex. |
+| `uvs` | `list<vec2>` | The texture coordinates of each vertex, or none. |
+| `colors` | `list<color>` | The linear color of each vertex, or none. |
+| `indices` | `list<u32>` | Three vertices for each triangle, whose front face runs counter-clockwise. |
+| `groups` | `list<struct<Group>>` | The ranges of the materials, or none for a geometry of one material. |
+
+#### The struct `Generators3D.Built` of procedural3d
+
+A geometry, whose lists stay valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the generator ended. |
+| `geometry` | `struct<Geometry>` | The geometry, which is empty when there was nothing to build or it failed. |
+| `message` | `string` | The sentence that says why it failed, or an empty text. |
+
+#### The struct `Generators3D.Windows` of procedural3d
+
+The windows of a building. Every wall has as many beside each other as fit between its margins, in every floor.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `size` | `vec2` | The width and the height of a window in meters, or 0 by 0 for walls without windows. |
+| `sill` | `f32` | The meters from the floor to the window. |
+| `spacing` | `f32` | The meters from the middle of a window to the middle of the next one. |
+| `margin` | `f32` | The meters that stay free at each end of a wall. |
+| `depth` | `f32` | The meters that a window stands back in its wall. |
+| `groundFloor` | `bool` | Whether the ground floor has windows. |
+
+#### The struct `Generators3D.Roof` of procedural3d
+
+The roof of a building.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `enum<RoofShape>` | The shape of the roof. |
+| `parapetHeight` | `f32` | The height of the parapet of a flat roof in meters, or 0 for a roof without one. |
+| `parapetWidth` | `f32` | The width of the parapet in meters. |
+| `pitch` | `f32` | How steep a roof slopes, in radians. |
+| `overhang` | `f32` | The meters that a roof with a slope reaches over the walls. |
+| `thickness` | `f32` | The thickness of a roof with a slope in meters. |
+
+#### The struct `Generators3D.BuildingOptions` of procedural3d
+
+A building over a floor plan.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plan` | `list<struct<Outline>>` | The outline of the building in either winding, with every outline inside another one as a courtyard. |
+| `floors` | `i32` | The floors, at least one. |
+| `floorHeight` | `f32` | The height of a floor in meters, such as 3. |
+| `groundFloorHeight` | `f32` | The height of the ground floor in meters, or 0 for the one of the others. |
+| `windows` | `struct<Windows>` | The windows. |
+| `roof` | `struct<Roof>` | The roof. |
+
+#### The struct `Generators3D.CityOptions` of procedural3d
+
+The land of a city and how its streets and lots cut it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outline` | `list<vec2>` | The convex outline of the city in meters, whose sides count as sides of streets. |
+| `blockArea` | `f32` | The largest area of a block between the streets in square meters, such as 9000. |
+| `streetWidth` | `f32` | The width of a street in meters, such as 9. |
+| `avenueWidth` | `f32` | The width of an avenue in meters, such as 18. |
+| `avenues` | `i32` | How many levels of the first cuts are avenues. |
+| `sidewalk` | `f32` | The width of the sidewalk around a block in meters, such as 3. |
+| `lotArea` | `f32` | The largest area of a lot in square meters, such as 600. |
+| `minLotWidth` | `f32` | The shortest side of a lot in meters, such as 10. |
+| `variation` | `f32` | By how much of its area a block or a lot may be smaller, from 0 to 1. |
+| `irregularity` | `f32` | How far the streets leave the middle and the right angle, from 0 to 1. |
+| `seed` | `u64` | The seed, whose same value gives the same result on every platform. |
+| `ground` | `bool` | Whether to build the ground of the city too. |
+| `curb` | `f32` | The height of the curb that lifts the sidewalks over the streets of the ground in meters, such as 0.15. |
+
+#### The struct `Generators3D.CityStreet` of procedural3d
+
+A straight street.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `from` | `vec2` | One end of its middle line. |
+| `to` | `vec2` | The other end. |
+| `width` | `f32` | The width in meters. |
+| `outline` | `list<vec2>` | The corners of the street, also where another street meets it. |
+
+#### The struct `Generators3D.CityBlock` of procedural3d
+
+The land between the streets.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outline` | `list<vec2>` | The corners of the block with its sidewalk. |
+| `yard` | `list<vec2>` | The corners of what the sidewalk leaves for the lots. |
+
+#### The struct `Generators3D.CityLot` of procedural3d
+
+A piece of the yard of a block, on which `meshBuilding` raises a building.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outline` | `list<vec2>` | The corners of the lot. |
+| `block` | `u32` | The place of its block in the list of the blocks. |
+| `front` | `u32` | The corner where the front of the lot starts, its longest side on the sidewalk, which ends at the next corner. |
+
+#### The struct `Generators3D.Planned` of procedural3d
+
+A city, whose lists stay valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the generator ended. |
+| `streets` | `list<struct<CityStreet>>` | The streets. |
+| `blocks` | `list<struct<CityBlock>>` | The blocks. |
+| `lots` | `list<struct<CityLot>>` | The lots. |
+| `ground` | `struct<Geometry>` | The ground when the call asked for it, with the streets as the material 0, the sidewalks as 1 and the yards as 2. |
+| `message` | `string` | The sentence that says why it failed, or an empty text. |
+
+#### The struct `Generators3D.Thickness` of procedural3d
+
+How thick wood grows from its tips down.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tipRadius` | `f32` | The radius of every tip in meters, such as 0.01. |
+| `exponent` | `f32` | The power of the radius that branches add up where they meet, such as 2.3, where a higher one gives a slimmer trunk. |
+| `taper` | `f32` | The meters that the wood thickens for each meter toward the ground, such as 0.005. |
+
+#### The struct `Generators3D.PlantRule` of procedural3d
+
+One text that a symbol turns into.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `symbol` | `string` | The one symbol that the rule replaces. |
+| `text` | `string` | The text that takes its place. |
+| `weight` | `f32` | How often a symbol with several rules takes this one, above 0. |
+
+#### The struct `Generators3D.PlantOptions` of procedural3d
+
+The rules of a plant and the pen that draws their last text. The symbols of the pen are `F` for a step of wood, `f` for a step without wood, `+` and `-` for a turn left and right, `&` and `^` for a pitch down and up, `\` and `/` for a roll left and right, `|` for a turn around, `[` and `]` around a branch and `L` for a leaf.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `axiom` | `string` | The text that the rules start from. |
+| `rules` | `list<struct<PlantRule>>` | The rules. |
+| `rounds` | `i32` | How many times the rules rewrite the text, from 0 to 32. |
+| `angle` | `f32` | The angle of a turn in radians. |
+| `step` | `f32` | The length of a step in meters. |
+| `lengthScale` | `f32` | The share of the length of a step that a branch in brackets keeps, from 0 to 1. |
+| `angleVariation` | `f32` | By how many radians each turn changes at random at most. |
+| `stepVariation` | `f32` | By what share each step changes at random at most, from 0 to 1. |
+| `bend` | `f32` | The radians that the pen bends toward the ground for each meter of wood, or toward the sky when negative. |
+| `thickness` | `struct<Thickness>` | How thick the wood grows. |
+| `seed` | `u64` | The seed, whose same value gives the same result on every platform. |
+
+#### The struct `Generators3D.CrownOptions` of procedural3d
+
+The room that the crown of a tree fills. Points of light fill it, every tip grows toward the points closest to it, and a point goes out once wood came near.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `crown` | `box3d` | The box of the crown in meters. |
+| `shape` | `enum<CrownShape>` | The shape of the crown inside its box. |
+| `pointCount` | `i32` | The points of light in the crown, such as 600. |
+| `points` | `list<vec3>` | The points of light themselves, which leave `crown`, `shape` and `pointCount` out, or none. |
+| `root` | `vec3` | The place where the trunk starts. |
+| `segmentLength` | `f32` | The length of a segment of wood in meters, such as 0.12. |
+| `influenceDistance` | `f32` | The meters from which a point draws the wood, at least `killDistance`. |
+| `killDistance` | `f32` | The meters at which a point goes out, at least one segment, where a shorter distance gives denser twigs. |
+| `lift` | `f32` | How strongly each segment turns toward the sky, or toward the ground when negative, against a pull of 1 of the points. |
+| `thickness` | `struct<Thickness>` | How thick the wood grows. |
+| `seed` | `u64` | The seed, whose same value gives the same result on every platform. |
+
+#### The struct `Generators3D.TreeNode` of procedural3d
+
+A point of the wood of a tree.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The place in meters. |
+| `parent` | `i32` | The place in the list of the point that it grew from, which stands before it, or -1 for one that grew from the ground. |
+| `radius` | `f32` | The radius of the wood in meters. |
+
+#### The struct `Generators3D.TreeLeaf` of procedural3d
+
+A leaf of a tree that a rule placed.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `node` | `u32` | The place in the list of the point that it grows from. |
+| `direction` | `vec3` | The direction in which it grows, of length 1. |
+
+#### The struct `Generators3D.Tree` of procedural3d
+
+The wood of a tree with its leaves, from a generator or from the caller.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `nodes` | `list<struct<TreeNode>>` | The points of the wood. |
+| `leaves` | `list<struct<TreeLeaf>>` | The leaves. |
+
+#### The struct `Generators3D.Grown` of procedural3d
+
+A tree, whose lists stay valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the generator ended. |
+| `tree` | `struct<Tree>` | The tree, or an empty one when it failed. |
+| `message` | `string` | The sentence that says why it failed, or an empty text. |
+
+#### The struct `Generators3D.Leaves` of procedural3d
+
+The leaves of a tree, flat cards with their stem at the bottom of their picture, along thin wood and wherever a rule placed one.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `cards` | `i32` | The cards that share a stem as a cross, or 0 for a bare tree. |
+| `size` | `vec2` | The width and the height of a leaf in meters. |
+| `spacing` | `f32` | The meters between two leaves along the wood. |
+| `maxRadius` | `f32` | The thickest wood that carries leaves, as its radius in meters. |
+| `tilt` | `f32` | How far a card leans away from its twig, in radians. |
+| `variation` | `f32` | By what share the size of a leaf varies at most. |
+| `roundness` | `f32` | How far the normals bend from the card at 0 to straight out of the crown at 1, which shades it as one soft volume. |
+
+#### The struct `Generators3D.TreeMeshOptions` of procedural3d
+
+How the mesh of a tree looks.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sides` | `i32` | The sides of the thickest wood, from 3 to 64. |
+| `minRadius` | `f32` | The radius under which wood is left out, such as for a tree far away, or 0. |
+| `barkLength` | `f32` | The meters along the wood after which the picture of the bark repeats. |
+| `leaves` | `struct<Leaves>` | The leaves. |
+| `seed` | `u64` | The seed, whose same value gives the same result on every platform. |
+
+#### The struct `Generators3D.BlockKind` of procedural3d
+
+How a block looks.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `top` | `u32` | The number of the material of its top. |
+| `side` | `u32` | The number of the material of its sides. |
+| `bottom` | `u32` | The number of the material of its bottom. |
+| `color` | `color` | Its linear color, which white leaves to the material. |
+| `transparent` | `bool` | Whether other blocks show through it, such as water or glass. |
+
+#### The struct `Generators3D.BlockMeshOptions` of procedural3d
+
+How the mesh of a box of blocks looks and where it lies.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `x` | `i32` | The place of the first block of the box in the world, in blocks along `x`. |
+| `y` | `i32` | The place of the first block of the box in the world, in blocks along `y`. |
+| `z` | `i32` | The place of the first block of the box in the world, in blocks along `z`. |
+| `spacing` | `f32` | The side of a block in meters. |
+| `kinds` | `list<struct<BlockKind>>` | The looks of the blocks, the first for the block 1. |
+| `occlusion` | `f32` | The share of the light that the darkest corner between blocks loses, from 0 to 1. |
+| `merged` | `bool` | Whether equal faces join into larger rectangles, while each face is a square of its own otherwise. |
+| `bordered` | `bool` | Whether the outermost blocks belong to the boxes beside this one, which hide and darken its faces and have none here, so the meshes of boxes side by side meet without a face between them. The space around a box without a border is air. |
+
+#### The struct `Generators3D.Field` of procedural3d
+
+A solid of any form on a grid of samples, where each one holds its distance to the surface in meters, below 0 inside the solid. The samples lie in the order of `TileGrid`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The samples along `x`, at least 2. |
+| `height` | `i32` | The samples along `y`, at least 2. |
+| `depth` | `i32` | The samples along `z`, at least 2. |
+| `spacing` | `f32` | The meters between two samples. |
+| `origin` | `vec3` | The place of the first sample. |
+| `band` | `f32` | The farthest distance in meters that a sample keeps, or 0 for four spacings. |
+| `values` | `list<f32>` | The distance of each sample, or none for a field without a solid. |
+| `colors` | `list<color>` | The linear color of each sample, or none for a solid that nothing painted. |
+
+#### The struct `Generators3D.Relief` of procedural3d
+
+Noise that moves the surface of a shape out and in, sampled at the places of the world, so shapes side by side share it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `amplitude` | `f32` | The meters that the surface moves at most, or 0 for a smooth shape. |
+| `noise` | `struct<Noise>` | The noise, which a smooth shape leaves out. |
+
+#### The struct `Generators3D.FieldShape` of procedural3d
+
+A shape around its center.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `form` | `enum<FieldForm>` | The form. |
+| `center` | `vec3` | The center in meters. |
+| `rotation` | `quat` | The rotation, a unit quaternion. |
+| `size` | `vec3` | The size of a box in meters. |
+| `rounding` | `f32` | The meters by which the edges of a box round inside it. |
+| `radius` | `f32` | The radius of a sphere, a capsule, a cylinder or a ring in meters. |
+| `height` | `f32` | The height of a capsule or a cylinder in meters. |
+| `tube` | `f32` | The radius of the tube of a ring in meters. |
+| `level` | `f32` | The level above which a noise is solid, from -1 to 1. |
+| `relief` | `struct<Relief>` | The noise on the surface, which the form `noise` needs. |
+
+#### The struct `Generators3D.FieldEdit` of procedural3d
+
+One edit of the solid of a field.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `operation` | `enum<FieldOperation>` | What the shape does. |
+| `shape` | `struct<FieldShape>` | The shape. |
+| `blend` | `f32` | The meters over which the seam between the solid and the shape rounds, up to the band, or 0 for a sharp one. |
+| `painted` | `bool` | Whether the shape paints the solid where it forms its surface, which `paint` needs. |
+| `color` | `color` | The linear color of the paint. |
+
+#### The struct `Generators3D.Edited` of procedural3d
+
+The samples of a field after its edits, whose lists stay valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the generator ended. |
+| `values` | `list<f32>` | The distance of each sample. |
+| `colors` | `list<color>` | The linear color of each sample, or none for a solid that nothing painted. |
+| `changed` | `bool` | Whether an edit changed the surface. |
+| `bounds` | `box3d` | The box around the cells whose surface may have changed, which are the ones to build again. |
+| `message` | `string` | The sentence that says why it failed, or an empty text. |
+
+#### The struct `Generators3D.SurfaceOptions` of procedural3d
+
+Which part of the surface of a field to build and how.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `method` | `enum<SurfaceMethod>` | How the surface becomes triangles. |
+| `level` | `f32` | The distance in meters at which the surface lies, where one above 0 grows the solid. |
+| `limited` | `bool` | Whether only the cells whose centers lie in `region` build, so a game keeps one mesh for each part of a large field. |
+| `region` | `box3d` | The box of the cells, whose surface meets the one of the box beside it without a crack. |
 
 ## The context scenes
 

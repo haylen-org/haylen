@@ -1,6 +1,6 @@
 {
   "context": "procedural3d",
-  "documentation": "The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add, and the worlds of ground, tiles and blocks that it makes for plugins.",
+  "documentation": "The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add, and the ground, tiles, blocks, buildings, cities, trees and solids that it makes for plugins.",
   "luaModules": ["haylen.procedural3d"],
   "interfaces": [
     {
@@ -102,7 +102,7 @@
     {
       "name": "Generators3D",
       "kind": "singleton",
-      "documentation": "The generators of 3D worlds that make no mesh: ground that rain and slides wear, boxes of tiles that fit together and boxes of blocks. The work runs on the workers of the task pool, and each call answers once through its callback on the frame thread, unless its owner ended before. The same options and the same seed make the same world on every platform.",
+      "documentation": "The generators of 3D worlds: ground that rain and slides wear, boxes of tiles that fit together, boxes of blocks, buildings, cities, plants, trees and solids that shapes join and cut, with their meshes as plain lists of vertices and triangles. The work runs on the workers of the task pool, and each call answers once through its callback on the frame thread, unless its owner ended before. The same options and the same seed make the same world on every platform.",
       "lua": {"module": "haylen.procedural3d"},
       "enums": [
         {
@@ -143,6 +143,55 @@
             {"name": "billow", "documentation": "Folded into round billows."},
             {"name": "ridged", "documentation": "Folded into sharp ridges."},
             {"name": "pingPong", "documentation": "Bounced back and forth between -1 and 1."}
+          ]
+        },
+        {
+          "name": "RoofShape",
+          "documentation": "The shape of the roof of a building.",
+          "values": [
+            {"name": "flat", "documentation": "A flat roof, behind a parapet where that has a height."},
+            {"name": "gable", "documentation": "A roof that slopes to the two long sides of the plan, with walls at its ends."},
+            {"name": "hip", "documentation": "A roof that slopes to every side."}
+          ]
+        },
+        {
+          "name": "CrownShape",
+          "documentation": "The shape of the crown of a tree inside its box.",
+          "values": [
+            {"name": "ellipsoid", "documentation": "An ellipsoid that fills the box."},
+            {"name": "cone", "documentation": "A cone that stands on the floor of the box."},
+            {"name": "box", "documentation": "The whole box."}
+          ]
+        },
+        {
+          "name": "FieldOperation",
+          "documentation": "What a shape does to the solid of a field.",
+          "values": [
+            {"name": "add", "documentation": "The shape joins the solid."},
+            {"name": "subtract", "documentation": "The shape cuts the solid."},
+            {"name": "intersect", "documentation": "The solid keeps what it shares with the shape."},
+            {"name": "paint", "documentation": "The shape paints the solid and leaves its form as it is."}
+          ]
+        },
+        {
+          "name": "FieldForm",
+          "documentation": "The form of a shape around its center.",
+          "values": [
+            {"name": "sphere", "documentation": "A sphere of `radius`."},
+            {"name": "box", "documentation": "A box of `size`, whose edges `rounding` rounds."},
+            {"name": "capsule", "documentation": "A capsule of `radius` with a `height` along `y` that counts its caps."},
+            {"name": "cylinder", "documentation": "A cylinder of `radius` and `height`."},
+            {"name": "torus", "documentation": "A ring of `radius` around `y` with a `tube`."},
+            {"name": "plane", "documentation": "The half space under a plane whose normal is `y`."},
+            {"name": "noise", "documentation": "The places where the noise of the relief rises above `level`, wherever they lie."}
+          ]
+        },
+        {
+          "name": "SurfaceMethod",
+          "documentation": "How the surface of a field becomes triangles.",
+          "values": [
+            {"name": "marchingCubes", "documentation": "Vertices on the lines between the samples, which keep every detail of them."},
+            {"name": "surfaceNets", "documentation": "One vertex in each cell that the surface crosses, which gives fewer and more even triangles with softer edges."}
           ]
         }
       ],
@@ -367,6 +416,347 @@
             {"name": "blocks", "type": "struct<Blocks>", "documentation": "The blocks, or none when it failed."},
             {"name": "message", "type": "string", "documentation": "The sentence that says why it failed, or an empty text."}
           ]
+        },
+        {
+          "name": "Outline",
+          "documentation": "A closed outline on the ground, where the `x` of a point is `x` in the world and its `y` is `z`.",
+          "fields": [
+            {"name": "points", "type": "list<vec2>", "documentation": "The corners in meters, whose last one joins the first one."}
+          ]
+        },
+        {
+          "name": "Group",
+          "documentation": "A range of the indices of a geometry that draws with one material.",
+          "fields": [
+            {"name": "firstIndex", "type": "u32", "documentation": "The first index of the range."},
+            {"name": "indexCount", "type": "u32", "documentation": "The indices of the range."},
+            {"name": "material", "type": "u32", "documentation": "The number of the material."}
+          ]
+        },
+        {
+          "name": "Geometry",
+          "documentation": "The vertices and triangles that a generator built, in meters.",
+          "fields": [
+            {"name": "positions", "type": "list<vec3>", "documentation": "The place of each vertex."},
+            {"name": "normals", "type": "list<vec3>", "documentation": "The normal of each vertex."},
+            {"name": "uvs", "type": "list<vec2>", "documentation": "The texture coordinates of each vertex, or none."},
+            {"name": "colors", "type": "list<color>", "documentation": "The linear color of each vertex, or none."},
+            {"name": "indices", "type": "list<u32>", "documentation": "Three vertices for each triangle, whose front face runs counter-clockwise."},
+            {"name": "groups", "type": "list<struct<Group>>", "documentation": "The ranges of the materials, or none for a geometry of one material."}
+          ]
+        },
+        {
+          "name": "Built",
+          "documentation": "A geometry, whose lists stay valid while the callback runs.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How the generator ended."},
+            {"name": "geometry", "type": "struct<Geometry>", "documentation": "The geometry, which is empty when there was nothing to build or it failed."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why it failed, or an empty text."}
+          ]
+        },
+        {
+          "name": "Windows",
+          "documentation": "The windows of a building. Every wall has as many beside each other as fit between its margins, in every floor.",
+          "fields": [
+            {"name": "size", "type": "vec2", "documentation": "The width and the height of a window in meters, or 0 by 0 for walls without windows."},
+            {"name": "sill", "type": "f32", "documentation": "The meters from the floor to the window."},
+            {"name": "spacing", "type": "f32", "documentation": "The meters from the middle of a window to the middle of the next one."},
+            {"name": "margin", "type": "f32", "documentation": "The meters that stay free at each end of a wall."},
+            {"name": "depth", "type": "f32", "documentation": "The meters that a window stands back in its wall."},
+            {"name": "groundFloor", "type": "bool", "documentation": "Whether the ground floor has windows."}
+          ]
+        },
+        {
+          "name": "Roof",
+          "documentation": "The roof of a building.",
+          "fields": [
+            {"name": "shape", "type": "enum<RoofShape>", "documentation": "The shape of the roof."},
+            {"name": "parapetHeight", "type": "f32", "documentation": "The height of the parapet of a flat roof in meters, or 0 for a roof without one."},
+            {"name": "parapetWidth", "type": "f32", "documentation": "The width of the parapet in meters."},
+            {"name": "pitch", "type": "f32", "documentation": "How steep a roof slopes, in radians."},
+            {"name": "overhang", "type": "f32", "documentation": "The meters that a roof with a slope reaches over the walls."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of a roof with a slope in meters."}
+          ]
+        },
+        {
+          "name": "BuildingOptions",
+          "documentation": "A building over a floor plan.",
+          "fields": [
+            {"name": "plan", "type": "list<struct<Outline>>", "documentation": "The outline of the building in either winding, with every outline inside another one as a courtyard."},
+            {"name": "floors", "type": "i32", "documentation": "The floors, at least one."},
+            {"name": "floorHeight", "type": "f32", "documentation": "The height of a floor in meters, such as 3."},
+            {"name": "groundFloorHeight", "type": "f32", "documentation": "The height of the ground floor in meters, or 0 for the one of the others."},
+            {"name": "windows", "type": "struct<Windows>", "documentation": "The windows."},
+            {"name": "roof", "type": "struct<Roof>", "documentation": "The roof."}
+          ]
+        },
+        {
+          "name": "CityOptions",
+          "documentation": "The land of a city and how its streets and lots cut it.",
+          "fields": [
+            {"name": "outline", "type": "list<vec2>", "documentation": "The convex outline of the city in meters, whose sides count as sides of streets."},
+            {"name": "blockArea", "type": "f32", "documentation": "The largest area of a block between the streets in square meters, such as 9000."},
+            {"name": "streetWidth", "type": "f32", "documentation": "The width of a street in meters, such as 9."},
+            {"name": "avenueWidth", "type": "f32", "documentation": "The width of an avenue in meters, such as 18."},
+            {"name": "avenues", "type": "i32", "documentation": "How many levels of the first cuts are avenues."},
+            {"name": "sidewalk", "type": "f32", "documentation": "The width of the sidewalk around a block in meters, such as 3."},
+            {"name": "lotArea", "type": "f32", "documentation": "The largest area of a lot in square meters, such as 600."},
+            {"name": "minLotWidth", "type": "f32", "documentation": "The shortest side of a lot in meters, such as 10."},
+            {"name": "variation", "type": "f32", "documentation": "By how much of its area a block or a lot may be smaller, from 0 to 1."},
+            {"name": "irregularity", "type": "f32", "documentation": "How far the streets leave the middle and the right angle, from 0 to 1."},
+            {"name": "seed", "type": "u64", "documentation": "The seed, whose same value gives the same result on every platform."},
+            {"name": "ground", "type": "bool", "documentation": "Whether to build the ground of the city too."},
+            {"name": "curb", "type": "f32", "documentation": "The height of the curb that lifts the sidewalks over the streets of the ground in meters, such as 0.15."}
+          ]
+        },
+        {
+          "name": "CityStreet",
+          "documentation": "A straight street.",
+          "fields": [
+            {"name": "from", "type": "vec2", "documentation": "One end of its middle line."},
+            {"name": "to", "type": "vec2", "documentation": "The other end."},
+            {"name": "width", "type": "f32", "documentation": "The width in meters."},
+            {"name": "outline", "type": "list<vec2>", "documentation": "The corners of the street, also where another street meets it."}
+          ]
+        },
+        {
+          "name": "CityBlock",
+          "documentation": "The land between the streets.",
+          "fields": [
+            {"name": "outline", "type": "list<vec2>", "documentation": "The corners of the block with its sidewalk."},
+            {"name": "yard", "type": "list<vec2>", "documentation": "The corners of what the sidewalk leaves for the lots."}
+          ]
+        },
+        {
+          "name": "CityLot",
+          "documentation": "A piece of the yard of a block, on which `meshBuilding` raises a building.",
+          "fields": [
+            {"name": "outline", "type": "list<vec2>", "documentation": "The corners of the lot."},
+            {"name": "block", "type": "u32", "documentation": "The place of its block in the list of the blocks."},
+            {"name": "front", "type": "u32", "documentation": "The corner where the front of the lot starts, its longest side on the sidewalk, which ends at the next corner."}
+          ]
+        },
+        {
+          "name": "Planned",
+          "documentation": "A city, whose lists stay valid while the callback runs.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How the generator ended."},
+            {"name": "streets", "type": "list<struct<CityStreet>>", "documentation": "The streets."},
+            {"name": "blocks", "type": "list<struct<CityBlock>>", "documentation": "The blocks."},
+            {"name": "lots", "type": "list<struct<CityLot>>", "documentation": "The lots."},
+            {"name": "ground", "type": "struct<Geometry>", "documentation": "The ground when the call asked for it, with the streets as the material 0, the sidewalks as 1 and the yards as 2."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why it failed, or an empty text."}
+          ]
+        },
+        {
+          "name": "Thickness",
+          "documentation": "How thick wood grows from its tips down.",
+          "fields": [
+            {"name": "tipRadius", "type": "f32", "documentation": "The radius of every tip in meters, such as 0.01."},
+            {"name": "exponent", "type": "f32", "documentation": "The power of the radius that branches add up where they meet, such as 2.3, where a higher one gives a slimmer trunk."},
+            {"name": "taper", "type": "f32", "documentation": "The meters that the wood thickens for each meter toward the ground, such as 0.005."}
+          ]
+        },
+        {
+          "name": "PlantRule",
+          "documentation": "One text that a symbol turns into.",
+          "fields": [
+            {"name": "symbol", "type": "string", "documentation": "The one symbol that the rule replaces."},
+            {"name": "text", "type": "string", "documentation": "The text that takes its place."},
+            {"name": "weight", "type": "f32", "documentation": "How often a symbol with several rules takes this one, above 0."}
+          ]
+        },
+        {
+          "name": "PlantOptions",
+          "documentation": "The rules of a plant and the pen that draws their last text. The symbols of the pen are `F` for a step of wood, `f` for a step without wood, `+` and `-` for a turn left and right, `&` and `^` for a pitch down and up, `\\` and `/` for a roll left and right, `|` for a turn around, `[` and `]` around a branch and `L` for a leaf.",
+          "fields": [
+            {"name": "axiom", "type": "string", "documentation": "The text that the rules start from."},
+            {"name": "rules", "type": "list<struct<PlantRule>>", "documentation": "The rules."},
+            {"name": "rounds", "type": "i32", "documentation": "How many times the rules rewrite the text, from 0 to 32."},
+            {"name": "angle", "type": "f32", "documentation": "The angle of a turn in radians."},
+            {"name": "step", "type": "f32", "documentation": "The length of a step in meters."},
+            {"name": "lengthScale", "type": "f32", "documentation": "The share of the length of a step that a branch in brackets keeps, from 0 to 1."},
+            {"name": "angleVariation", "type": "f32", "documentation": "By how many radians each turn changes at random at most."},
+            {"name": "stepVariation", "type": "f32", "documentation": "By what share each step changes at random at most, from 0 to 1."},
+            {"name": "bend", "type": "f32", "documentation": "The radians that the pen bends toward the ground for each meter of wood, or toward the sky when negative."},
+            {"name": "thickness", "type": "struct<Thickness>", "documentation": "How thick the wood grows."},
+            {"name": "seed", "type": "u64", "documentation": "The seed, whose same value gives the same result on every platform."}
+          ]
+        },
+        {
+          "name": "CrownOptions",
+          "documentation": "The room that the crown of a tree fills. Points of light fill it, every tip grows toward the points closest to it, and a point goes out once wood came near.",
+          "fields": [
+            {"name": "crown", "type": "box3d", "documentation": "The box of the crown in meters."},
+            {"name": "shape", "type": "enum<CrownShape>", "documentation": "The shape of the crown inside its box."},
+            {"name": "pointCount", "type": "i32", "documentation": "The points of light in the crown, such as 600."},
+            {"name": "points", "type": "list<vec3>", "documentation": "The points of light themselves, which leave `crown`, `shape` and `pointCount` out, or none."},
+            {"name": "root", "type": "vec3", "documentation": "The place where the trunk starts."},
+            {"name": "segmentLength", "type": "f32", "documentation": "The length of a segment of wood in meters, such as 0.12."},
+            {"name": "influenceDistance", "type": "f32", "documentation": "The meters from which a point draws the wood, at least `killDistance`."},
+            {"name": "killDistance", "type": "f32", "documentation": "The meters at which a point goes out, at least one segment, where a shorter distance gives denser twigs."},
+            {"name": "lift", "type": "f32", "documentation": "How strongly each segment turns toward the sky, or toward the ground when negative, against a pull of 1 of the points."},
+            {"name": "thickness", "type": "struct<Thickness>", "documentation": "How thick the wood grows."},
+            {"name": "seed", "type": "u64", "documentation": "The seed, whose same value gives the same result on every platform."}
+          ]
+        },
+        {
+          "name": "TreeNode",
+          "documentation": "A point of the wood of a tree.",
+          "fields": [
+            {"name": "position", "type": "vec3", "documentation": "The place in meters."},
+            {"name": "parent", "type": "i32", "documentation": "The place in the list of the point that it grew from, which stands before it, or -1 for one that grew from the ground."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of the wood in meters."}
+          ]
+        },
+        {
+          "name": "TreeLeaf",
+          "documentation": "A leaf of a tree that a rule placed.",
+          "fields": [
+            {"name": "node", "type": "u32", "documentation": "The place in the list of the point that it grows from."},
+            {"name": "direction", "type": "vec3", "documentation": "The direction in which it grows, of length 1."}
+          ]
+        },
+        {
+          "name": "Tree",
+          "documentation": "The wood of a tree with its leaves, from a generator or from the caller.",
+          "fields": [
+            {"name": "nodes", "type": "list<struct<TreeNode>>", "documentation": "The points of the wood."},
+            {"name": "leaves", "type": "list<struct<TreeLeaf>>", "documentation": "The leaves."}
+          ]
+        },
+        {
+          "name": "Grown",
+          "documentation": "A tree, whose lists stay valid while the callback runs.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How the generator ended."},
+            {"name": "tree", "type": "struct<Tree>", "documentation": "The tree, or an empty one when it failed."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why it failed, or an empty text."}
+          ]
+        },
+        {
+          "name": "Leaves",
+          "documentation": "The leaves of a tree, flat cards with their stem at the bottom of their picture, along thin wood and wherever a rule placed one.",
+          "fields": [
+            {"name": "cards", "type": "i32", "documentation": "The cards that share a stem as a cross, or 0 for a bare tree."},
+            {"name": "size", "type": "vec2", "documentation": "The width and the height of a leaf in meters."},
+            {"name": "spacing", "type": "f32", "documentation": "The meters between two leaves along the wood."},
+            {"name": "maxRadius", "type": "f32", "documentation": "The thickest wood that carries leaves, as its radius in meters."},
+            {"name": "tilt", "type": "f32", "documentation": "How far a card leans away from its twig, in radians."},
+            {"name": "variation", "type": "f32", "documentation": "By what share the size of a leaf varies at most."},
+            {"name": "roundness", "type": "f32", "documentation": "How far the normals bend from the card at 0 to straight out of the crown at 1, which shades it as one soft volume."}
+          ]
+        },
+        {
+          "name": "TreeMeshOptions",
+          "documentation": "How the mesh of a tree looks.",
+          "fields": [
+            {"name": "sides", "type": "i32", "documentation": "The sides of the thickest wood, from 3 to 64."},
+            {"name": "minRadius", "type": "f32", "documentation": "The radius under which wood is left out, such as for a tree far away, or 0."},
+            {"name": "barkLength", "type": "f32", "documentation": "The meters along the wood after which the picture of the bark repeats."},
+            {"name": "leaves", "type": "struct<Leaves>", "documentation": "The leaves."},
+            {"name": "seed", "type": "u64", "documentation": "The seed, whose same value gives the same result on every platform."}
+          ]
+        },
+        {
+          "name": "BlockKind",
+          "documentation": "How a block looks.",
+          "fields": [
+            {"name": "top", "type": "u32", "documentation": "The number of the material of its top."},
+            {"name": "side", "type": "u32", "documentation": "The number of the material of its sides."},
+            {"name": "bottom", "type": "u32", "documentation": "The number of the material of its bottom."},
+            {"name": "color", "type": "color", "documentation": "Its linear color, which white leaves to the material."},
+            {"name": "transparent", "type": "bool", "documentation": "Whether other blocks show through it, such as water or glass."}
+          ]
+        },
+        {
+          "name": "BlockMeshOptions",
+          "documentation": "How the mesh of a box of blocks looks and where it lies.",
+          "fields": [
+            {"name": "x", "type": "i32", "documentation": "The place of the first block of the box in the world, in blocks along `x`."},
+            {"name": "y", "type": "i32", "documentation": "The place of the first block of the box in the world, in blocks along `y`."},
+            {"name": "z", "type": "i32", "documentation": "The place of the first block of the box in the world, in blocks along `z`."},
+            {"name": "spacing", "type": "f32", "documentation": "The side of a block in meters."},
+            {"name": "kinds", "type": "list<struct<BlockKind>>", "documentation": "The looks of the blocks, the first for the block 1."},
+            {"name": "occlusion", "type": "f32", "documentation": "The share of the light that the darkest corner between blocks loses, from 0 to 1."},
+            {"name": "merged", "type": "bool", "documentation": "Whether equal faces join into larger rectangles, while each face is a square of its own otherwise."},
+            {"name": "bordered", "type": "bool", "documentation": "Whether the outermost blocks belong to the boxes beside this one, which hide and darken its faces and have none here, so the meshes of boxes side by side meet without a face between them. The space around a box without a border is air."}
+          ]
+        },
+        {
+          "name": "Field",
+          "documentation": "A solid of any form on a grid of samples, where each one holds its distance to the surface in meters, below 0 inside the solid. The samples lie in the order of `TileGrid`.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The samples along `x`, at least 2."},
+            {"name": "height", "type": "i32", "documentation": "The samples along `y`, at least 2."},
+            {"name": "depth", "type": "i32", "documentation": "The samples along `z`, at least 2."},
+            {"name": "spacing", "type": "f32", "documentation": "The meters between two samples."},
+            {"name": "origin", "type": "vec3", "documentation": "The place of the first sample."},
+            {"name": "band", "type": "f32", "documentation": "The farthest distance in meters that a sample keeps, or 0 for four spacings."},
+            {"name": "values", "type": "list<f32>", "documentation": "The distance of each sample, or none for a field without a solid."},
+            {"name": "colors", "type": "list<color>", "documentation": "The linear color of each sample, or none for a solid that nothing painted."}
+          ]
+        },
+        {
+          "name": "Relief",
+          "documentation": "Noise that moves the surface of a shape out and in, sampled at the places of the world, so shapes side by side share it.",
+          "fields": [
+            {"name": "amplitude", "type": "f32", "documentation": "The meters that the surface moves at most, or 0 for a smooth shape."},
+            {"name": "noise", "type": "struct<Noise>", "documentation": "The noise, which a smooth shape leaves out."}
+          ]
+        },
+        {
+          "name": "FieldShape",
+          "documentation": "A shape around its center.",
+          "fields": [
+            {"name": "form", "type": "enum<FieldForm>", "documentation": "The form."},
+            {"name": "center", "type": "vec3", "documentation": "The center in meters."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation, a unit quaternion."},
+            {"name": "size", "type": "vec3", "documentation": "The size of a box in meters."},
+            {"name": "rounding", "type": "f32", "documentation": "The meters by which the edges of a box round inside it."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of a sphere, a capsule, a cylinder or a ring in meters."},
+            {"name": "height", "type": "f32", "documentation": "The height of a capsule or a cylinder in meters."},
+            {"name": "tube", "type": "f32", "documentation": "The radius of the tube of a ring in meters."},
+            {"name": "level", "type": "f32", "documentation": "The level above which a noise is solid, from -1 to 1."},
+            {"name": "relief", "type": "struct<Relief>", "documentation": "The noise on the surface, which the form `noise` needs."}
+          ]
+        },
+        {
+          "name": "FieldEdit",
+          "documentation": "One edit of the solid of a field.",
+          "fields": [
+            {"name": "operation", "type": "enum<FieldOperation>", "documentation": "What the shape does."},
+            {"name": "shape", "type": "struct<FieldShape>", "documentation": "The shape."},
+            {"name": "blend", "type": "f32", "documentation": "The meters over which the seam between the solid and the shape rounds, up to the band, or 0 for a sharp one."},
+            {"name": "painted", "type": "bool", "documentation": "Whether the shape paints the solid where it forms its surface, which `paint` needs."},
+            {"name": "color", "type": "color", "documentation": "The linear color of the paint."}
+          ]
+        },
+        {
+          "name": "Edited",
+          "documentation": "The samples of a field after its edits, whose lists stay valid while the callback runs.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How the generator ended."},
+            {"name": "values", "type": "list<f32>", "documentation": "The distance of each sample."},
+            {"name": "colors", "type": "list<color>", "documentation": "The linear color of each sample, or none for a solid that nothing painted."},
+            {"name": "changed", "type": "bool", "documentation": "Whether an edit changed the surface."},
+            {"name": "bounds", "type": "box3d", "documentation": "The box around the cells whose surface may have changed, which are the ones to build again."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why it failed, or an empty text."}
+          ]
+        },
+        {
+          "name": "SurfaceOptions",
+          "documentation": "Which part of the surface of a field to build and how.",
+          "fields": [
+            {"name": "method", "type": "enum<SurfaceMethod>", "documentation": "How the surface becomes triangles."},
+            {"name": "level", "type": "f32", "documentation": "The distance in meters at which the surface lies, where one above 0 grows the solid."},
+            {"name": "limited", "type": "bool", "documentation": "Whether only the cells whose centers lie in `region` build, so a game keeps one mesh for each part of a large field."},
+            {"name": "region", "type": "box3d", "documentation": "The box of the cells, whose surface meets the one of the box beside it without a crack."}
+          ]
         }
       ],
       "functions": [
@@ -404,6 +794,98 @@
             {"name": "options", "type": "struct<BlockOptions>", "documentation": "The box and what fills it."},
             {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
             {"name": "filled", "type": "callback<Filled>", "documentation": "Receives the blocks."}
+          ]
+        },
+        {
+          "name": "meshBuilding",
+          "documentation": "Raises a building with rows of windows and a roof over a floor plan, with the ground at 0 and the walls as the material 0, the windows as 1 and the roof as 2.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<BuildingOptions>", "documentation": "The building, which the call copies."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "built", "type": "callback<Built>", "documentation": "Receives the geometry."}
+          ]
+        },
+        {
+          "name": "planCity",
+          "documentation": "Cuts the land of a city into streets, blocks and lots.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<CityOptions>", "documentation": "The city, which the call copies."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "planned", "type": "callback<Planned>", "documentation": "Receives the city."}
+          ]
+        },
+        {
+          "name": "growPlant",
+          "documentation": "Grows a plant from rules that rewrite a text, as a fern or a bush repeats itself at every size. Fails with `invalid` for a rule whose symbol is not one character of ASCII.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<PlantOptions>", "documentation": "The plant, which the call copies."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "grown", "type": "callback<Grown>", "documentation": "Receives the tree."}
+          ]
+        },
+        {
+          "name": "growTree",
+          "documentation": "Grows a tree whose branches spread evenly through the room of its crown.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<CrownOptions>", "documentation": "The crown, which the call copies."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "grown", "type": "callback<Grown>", "documentation": "Receives the tree."}
+          ]
+        },
+        {
+          "name": "meshTree",
+          "documentation": "Wraps the wood of a tree in bark, the material 0, and gives it leaves, the material 1.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "tree", "type": "struct<Tree>", "documentation": "The tree, which the call copies."},
+            {"name": "options", "type": "struct<TreeMeshOptions>", "documentation": "How it looks."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "built", "type": "callback<Built>", "documentation": "Receives the geometry."}
+          ]
+        },
+        {
+          "name": "meshBlocks",
+          "documentation": "Builds the faces of a box of blocks that a player can see, with one group for each material. The texture coordinates count blocks. Fails with `invalid` for a list that does not have the size of its box.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "blocks", "type": "struct<Blocks>", "documentation": "The box, which the call copies."},
+            {"name": "options", "type": "struct<BlockMeshOptions>", "documentation": "How it looks and where it lies."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "built", "type": "callback<Built>", "documentation": "Receives the geometry."}
+          ]
+        },
+        {
+          "name": "editField",
+          "documentation": "Joins shapes to the solid of a field, cuts them out of it or paints it with them, one edit after the other.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "field", "type": "struct<Field>", "documentation": "The field, which the call copies."},
+            {"name": "edits", "type": "list<struct<FieldEdit>>", "documentation": "The edits."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "edited", "type": "callback<Edited>", "documentation": "Receives the samples."}
+          ]
+        },
+        {
+          "name": "meshSurface",
+          "documentation": "Turns the surface of the solid of a field into triangles with smooth normals, and with colors where the field has them. A solid that reaches the edge of the field stays open there.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "field", "type": "struct<Field>", "documentation": "The field, which the call copies."},
+            {"name": "options", "type": "struct<SurfaceOptions>", "documentation": "The part of the surface and the method."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "built", "type": "callback<Built>", "documentation": "Receives the geometry."}
           ]
         }
       ]

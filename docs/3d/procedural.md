@@ -654,11 +654,21 @@ A plugin that brings a boolean of its own implements the interface `Boolean3D` o
 
 ### Generators from plugins
 
-A plugin of any language makes worlds through the service `haylen.procedural3d.Generators3D` of the plugin contract, such as a level tool or a language runtime. Three calls take plain lists and give plain lists back:
+A plugin of any language makes worlds through the service `haylen.procedural3d.Generators3D` of the plugin contract, such as a level tool or a language runtime. Its calls take plain lists and give plain lists back. Three of them work on grids:
 
 - The call `erode` wears a grid of heights, as [rain and slides](#ground-that-rain-and-slides-wear) describe. A count of 0 drops or 0 passes leaves a step out.
 - The call `collapseTiles` fills a box with [tiles that fit together](#buildings-of-tiles-that-fit-together), by the names on their sides, by a sample or by single pairs.
 - The call `fillBlocks` turns heights into a box of [blocks](#worlds-of-blocks), with the layers of the ground and the veins of ore or caves in it. Boxes next to each other continue one world, since each one names its place in it.
+
+The others make buildings, cities, trees and solids:
+
+- The call `meshBuilding` raises a [building](#cities-of-streets-lots-and-buildings) over the outlines of its plan. A window size of 0 by 0 leaves the walls plain.
+- The call `planCity` cuts the land of a [city](#cities-of-streets-lots-and-buildings) into streets, blocks and lots, and builds its ground too when `ground` is set.
+- The calls `growPlant` and `growTree` grow the wood of a [tree or a plant](#trees-that-grow), the first one from rules and the second one into the room of a crown. The call `meshTree` gives that wood, or a tree that the plugin made itself, its bark and its leaves. A count of 0 cards leaves it bare.
+- The call `meshBlocks` builds the mesh of a box of [blocks](#meshes-with-few-triangles). A box with `bordered` brings the blocks around it as its outermost ones, so the meshes of boxes side by side meet without a face between them.
+- The call `editField` joins shapes to a [solid](#solids-that-players-dig), cuts them out or paints with them, and tells the box that changed. The call `meshSurface` turns the surface of the solid, or the part of it in a box, into triangles.
+
+A geometry holds its positions, normals, texture coordinates, colors and indices, with one group of indices for each material. It names nothing of the renderer, so a plugin hands it on as it likes, such as to a collider, to a file or to a mesh of its own.
 
 The work runs on the workers, so a frame never waits for it. Each call copies what it takes, and its callback runs once on the frame thread with the outcome `completed`, `unsolved` when no attempt fit the tiles, or `failed` with the sentence that says why. The lists of an answer stay valid while the callback runs. A call whose owner ends before gets no answer. This plugin of C wears a hill of 129 by 129 samples:
 
@@ -695,6 +705,38 @@ static HaylenResult wearHill(HillState* state, HaylenError* error) {
 }
 ```
 
-In C++ the class `TileRuleSet3D` holds the same description of the rules of tiles as values, and its `build` makes the rules on a worker.
+A mesh comes the same way. This plugin raises a house of two floors with a hip roof:
+
+```c
+static HaylenResult hearHouse(void* user, const HaylenStruct* arguments, HaylenError* error) {
+    HouseState* state = (HouseState*)user;
+    const HaylenProcedural3DGenerators3DBuilt* built = (const HaylenProcedural3DGenerators3DBuilt*)arguments;
+    (void)error;
+    if (built->outcome == HAYLEN_PROCEDURAL3D_GENERATORS3D_OUTCOME_COMPLETED) {
+        keepTriangles(state, built->geometry.positions, built->geometry.positionsCount, built->geometry.indices, built->geometry.indicesCount);
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult raiseHouse(HouseState* state, HaylenError* error) {
+    static const HaylenVec2 corners[4] = {{0.0F, 0.0F}, {12.0F, 0.0F}, {12.0F, 8.0F}, {0.0F, 8.0F}};
+    const HaylenProcedural3DGenerators3DTable* generators = (const HaylenProcedural3DGenerators3DTable*)state->generators.table;
+    const HaylenCallback heard = {hearHouse, state, NULL};
+    const HaylenProcedural3DGenerators3DOutline walls = {.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_OUTLINE_TYPE, .points = corners, .pointsCount = 4};
+    const HaylenProcedural3DGenerators3DBuildingOptions options = {
+        .header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_BUILDING_OPTIONS_TYPE,
+        .plan = &walls,
+        .planCount = 1,
+        .floors = 2,
+        .floorHeight = 3.0F,
+        .windows = {.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_WINDOWS_TYPE, .size = {1.2F, 1.5F}, .sill = 0.9F, .spacing = 2.4F, .margin = 0.6F, .depth = 0.15F, .groundFloor = true},
+        .roof = {.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_ROOF_TYPE, .shape = HAYLEN_PROCEDURAL3D_GENERATORS3D_ROOF_SHAPE_HIP, .pitch = 0.6F, .overhang = 0.4F, .thickness = 0.15F},
+    };
+    return generators->meshBuilding(state->generators.self, &options, state->owner, heard, error);
+}
+```
+
+In C++ the function `VoxelVolume3D::copySection` also takes a box of blocks that lives outside a volume, with the blocks around it when the box is bordered, and `VoxelMesher3D` builds its mesh. The class `TileRuleSet3D` holds the same description of the rules of tiles as values, and its `build` makes the rules on a worker.
 
 The generators are the optional plugin `haylen.procedural3d`, which the `engine.remove` of `haylen.json` leaves out of an app that makes no content of its own, as the [plugins guide](../core/plugins.md) describes.

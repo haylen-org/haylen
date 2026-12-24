@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `92b1bde635ce26f498307ffb25113785cdaf836b556e4984efbb54892174c05e`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `9023fab69a3d5c22a58499e330b4a3bda6014f3ee4b576f13d9d937dab6bf0fc`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,14 @@ class Generators3DProvider {
     virtual void erode(const Generators3DClient::Heights& ground, const Generators3DClient::ErosionOptions& options, HaylenOwner owner, HaylenCallback eroded) = 0;
     virtual void collapseTiles(const Generators3DClient::TileRules& rules, const Generators3DClient::CollapseOptions& options, HaylenOwner owner, HaylenCallback collapsed) = 0;
     virtual void fillBlocks(const Generators3DClient::Heights& ground, const Generators3DClient::BlockOptions& options, HaylenOwner owner, HaylenCallback filled) = 0;
+    virtual void meshBuilding(const Generators3DClient::BuildingOptions& options, HaylenOwner owner, HaylenCallback built) = 0;
+    virtual void planCity(const Generators3DClient::CityOptions& options, HaylenOwner owner, HaylenCallback planned) = 0;
+    virtual void growPlant(const Generators3DClient::PlantOptions& options, HaylenOwner owner, HaylenCallback grown) = 0;
+    virtual void growTree(const Generators3DClient::CrownOptions& options, HaylenOwner owner, HaylenCallback grown) = 0;
+    virtual void meshTree(const Generators3DClient::Tree& tree, const Generators3DClient::TreeMeshOptions& options, HaylenOwner owner, HaylenCallback built) = 0;
+    virtual void meshBlocks(const Generators3DClient::Blocks& blocks, const Generators3DClient::BlockMeshOptions& options, HaylenOwner owner, HaylenCallback built) = 0;
+    virtual void editField(const Generators3DClient::Field& field, std::span<const HaylenProcedural3DGenerators3DFieldEdit> edits, HaylenOwner owner, HaylenCallback edited) = 0;
+    virtual void meshSurface(const Generators3DClient::Field& field, const Generators3DClient::SurfaceOptions& options, HaylenOwner owner, HaylenCallback built) = 0;
 
   protected:
     Generators3DProvider() = default;
@@ -77,8 +85,83 @@ class Generators3DProvider {
         // clang-format on
     }
 
+    static HaylenResult meshBuildingEntry(void* self, const HaylenProcedural3DGenerators3DBuildingOptions* options, HaylenOwner owner, HaylenCallback built, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "meshBuilding", {{options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_BUILDING_OPTIONS_TYPE, "haylen.procedural3d.Generators3D.BuildingOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "meshBuilding");
+            static_cast<Generators3DProvider*>(self)->meshBuilding(Generators3DClient::BuildingOptions::fromC(*options), owner, built);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult planCityEntry(void* self, const HaylenProcedural3DGenerators3DCityOptions* options, HaylenOwner owner, HaylenCallback planned, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "planCity", {{options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_OPTIONS_TYPE, "haylen.procedural3d.Generators3D.CityOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "planCity");
+            static_cast<Generators3DProvider*>(self)->planCity(Generators3DClient::CityOptions::fromC(*options), owner, planned);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult growPlantEntry(void* self, const HaylenProcedural3DGenerators3DPlantOptions* options, HaylenOwner owner, HaylenCallback grown, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "growPlant", {{options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_PLANT_OPTIONS_TYPE, "haylen.procedural3d.Generators3D.PlantOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "growPlant");
+            static_cast<Generators3DProvider*>(self)->growPlant(Generators3DClient::PlantOptions::fromC(*options), owner, grown);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult growTreeEntry(void* self, const HaylenProcedural3DGenerators3DCrownOptions* options, HaylenOwner owner, HaylenCallback grown, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "growTree", {{options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_CROWN_OPTIONS_TYPE, "haylen.procedural3d.Generators3D.CrownOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "growTree");
+            static_cast<Generators3DProvider*>(self)->growTree(Generators3DClient::CrownOptions::fromC(*options), owner, grown);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult meshTreeEntry(void* self, const HaylenProcedural3DGenerators3DTree* tree, const HaylenProcedural3DGenerators3DTreeMeshOptions* options, HaylenOwner owner, HaylenCallback built, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "meshTree", {{tree == nullptr ? nullptr : &tree->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_TYPE, "haylen.procedural3d.Generators3D.Tree"}, {options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_MESH_OPTIONS_TYPE, "haylen.procedural3d.Generators3D.TreeMeshOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(tree->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "meshTree");
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "meshTree");
+            static_cast<Generators3DProvider*>(self)->meshTree(Generators3DClient::Tree::fromC(*tree), Generators3DClient::TreeMeshOptions::fromC(*options), owner, built);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult meshBlocksEntry(void* self, const HaylenProcedural3DGenerators3DBlocks* blocks, const HaylenProcedural3DGenerators3DBlockMeshOptions* options, HaylenOwner owner, HaylenCallback built, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "meshBlocks", {{blocks == nullptr ? nullptr : &blocks->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCKS_TYPE, "haylen.procedural3d.Generators3D.Blocks"}, {options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCK_MESH_OPTIONS_TYPE, "haylen.procedural3d.Generators3D.BlockMeshOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(blocks->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "meshBlocks");
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "meshBlocks");
+            static_cast<Generators3DProvider*>(self)->meshBlocks(Generators3DClient::Blocks::fromC(*blocks), Generators3DClient::BlockMeshOptions::fromC(*options), owner, built);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult editFieldEntry(void* self, const HaylenProcedural3DGenerators3DField* field, const HaylenProcedural3DGenerators3DFieldEdit* edits, size_t editsCount, HaylenOwner owner, HaylenCallback edited, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "editField", {{field == nullptr ? nullptr : &field->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_FIELD_TYPE, "haylen.procedural3d.Generators3D.Field"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(field->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "editField");
+            static_cast<Generators3DProvider*>(self)->editField(Generators3DClient::Field::fromC(*field), editsCount == 0 ? std::span<const HaylenProcedural3DGenerators3DFieldEdit>() : std::span<const HaylenProcedural3DGenerators3DFieldEdit>(edits, editsCount), owner, edited);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult meshSurfaceEntry(void* self, const HaylenProcedural3DGenerators3DField* field, const HaylenProcedural3DGenerators3DSurfaceOptions* options, HaylenOwner owner, HaylenCallback built, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "meshSurface", {{field == nullptr ? nullptr : &field->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_FIELD_TYPE, "haylen.procedural3d.Generators3D.Field"}, {options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_SURFACE_OPTIONS_TYPE, "haylen.procedural3d.Generators3D.SurfaceOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(field->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "meshSurface");
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Generators3DProvider*>(self)->getKnownChains(), Generators3DClient::kName, "meshSurface");
+            static_cast<Generators3DProvider*>(self)->meshSurface(Generators3DClient::Field::fromC(*field), Generators3DClient::SurfaceOptions::fromC(*options), owner, built);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenProcedural3DGenerators3DTable& getTable() noexcept {
-        static constexpr HaylenProcedural3DGenerators3DTable table{.erode = &Generators3DProvider::erodeEntry, .collapseTiles = &Generators3DProvider::collapseTilesEntry, .fillBlocks = &Generators3DProvider::fillBlocksEntry};
+        static constexpr HaylenProcedural3DGenerators3DTable table{.erode = &Generators3DProvider::erodeEntry, .collapseTiles = &Generators3DProvider::collapseTilesEntry, .fillBlocks = &Generators3DProvider::fillBlocksEntry, .meshBuilding = &Generators3DProvider::meshBuildingEntry, .planCity = &Generators3DProvider::planCityEntry, .growPlant = &Generators3DProvider::growPlantEntry, .growTree = &Generators3DProvider::growTreeEntry, .meshTree = &Generators3DProvider::meshTreeEntry, .meshBlocks = &Generators3DProvider::meshBlocksEntry, .editField = &Generators3DProvider::editFieldEntry, .meshSurface = &Generators3DProvider::meshSurfaceEntry};
         return table;
     }
 };
