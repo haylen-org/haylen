@@ -35,6 +35,7 @@ using haylen::platform::TextInput;
     std::array<HaylenTextView*, 2> textViews;
     NSRange placedSelection;
     BOOL placedBackward;
+    BOOL rowMoves;
     UIView* keyboardTracker;
     CADisplayLink* keyboardLink;
     CGRect keyboardEnd;
@@ -280,7 +281,9 @@ using haylen::platform::TextInput;
     view.frame = CGRectMake(frame.origin.x, frame.origin.y, std::max<CGFloat>(frame.size.width, 1.0), std::max<CGFloat>(frame.size.height, 1.0));
     maxLength = value.options.maxLength;
     _choosing = value.options.choosing;
-    _rowMoves = value.options.rowMoves;
+#if !TARGET_OS_TV
+    rowMoves = value.options.rowMoves;
+#endif
     const BOOL reconfigured = [HaylenTextEditor configure:view options:value.options];
 
     if (!editing || value.id != field || value.revision != revision) {
@@ -464,6 +467,41 @@ using haylen::platform::TextInput;
     }
 
     return commands;
+}
+
+// The keys that move by rows on Apple platforms: the arrows up and down, P and N with Control, and the arrows left and right with Command, each with Shift to extend the selection. The keys that scroll, such as Page Up and Home, and the moves by words and paragraphs stay with the view.
+- (NSArray<UIKeyCommand*>*)rowCommands {
+    if (!rowMoves || current.markedTextRange != nil) {
+        return @[];
+    }
+
+    NSMutableArray<UIKeyCommand*>* commands = [NSMutableArray array];
+    NSDictionary<NSString*, NSNumber*>* keys = @{UIKeyInputUpArrow : @0, UIKeyInputDownArrow : @0, @"p" : @(UIKeyModifierControl), @"n" : @(UIKeyModifierControl), UIKeyInputLeftArrow : @(UIKeyModifierCommand), UIKeyInputRightArrow : @(UIKeyModifierCommand)};
+    for (NSString* input in keys) {
+        const UIKeyModifierFlags flags = keys[input].integerValue;
+        [commands addObject:[UIKeyCommand keyCommandWithInput:input modifierFlags:flags action:@selector(moveByRows:)]];
+        [commands addObject:[UIKeyCommand keyCommandWithInput:input modifierFlags:flags | UIKeyModifierShift action:@selector(moveByRows:)]];
+    }
+
+    for (UIKeyCommand* command in commands) {
+        command.wantsPriorityOverSystemBehavior = YES;
+    }
+
+    return commands;
+}
+
+- (void)moveByRows:(UIKeyCommand*)command {
+    using Action = TextInput::Action;
+    const BOOL extends = (command.modifierFlags & UIKeyModifierShift) != 0;
+    if ([command.input isEqualToString:UIKeyInputUpArrow] || [command.input isEqualToString:@"p"]) {
+        [self act:extends ? Action::ExtendRowUp : Action::MoveRowUp];
+    } else if ([command.input isEqualToString:UIKeyInputDownArrow] || [command.input isEqualToString:@"n"]) {
+        [self act:extends ? Action::ExtendRowDown : Action::MoveRowDown];
+    } else if ([command.input isEqualToString:UIKeyInputLeftArrow]) {
+        [self act:extends ? Action::ExtendRowLeft : Action::MoveRowLeft];
+    } else {
+        [self act:extends ? Action::ExtendRowRight : Action::MoveRowRight];
+    }
 }
 
 // The view tells which character lies beside the end that moves, which also tells the way through the text that the arrow goes in a text written from right to left.

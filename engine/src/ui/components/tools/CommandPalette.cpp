@@ -200,7 +200,7 @@ void CommandPalette::render(Context& context, const math::Rect2D& bounds) {
         rank(context);
     }
 
-    followKeys(context);
+    followKeys(context, typed.listSteps);
     if (typed.submitted && !shown.empty()) {
         run(context, highlighted);
     }
@@ -232,7 +232,7 @@ void CommandPalette::render(Context& context, const math::Rect2D& bounds) {
 EditableText::Result CommandPalette::drawField(Context& context, const math::Rect2D& field) {
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Search, .returnKey = platform::TextInput::ReturnKey::Go, .capitalization = platform::TextInput::Capitalization::None};
     const std::string_view hint = context.getText(placeholder);
-    const EditableText::Options options{.placeholder = hint, .input = input, .focus = takeFocusRequest()};
+    const EditableText::Options options{.placeholder = hint, .input = input, .focus = takeFocusRequest(), .leadsList = true};
     const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
     const EditableText::Result typed = editor.update(context, field, offset, query, options);
     context.getAccessibility().addValuePart(context, typed.item, field, platform::AccessibilityElement::Role::TextField, hint, query, platform::AccessibilityElement::Activate);
@@ -258,7 +258,7 @@ EditableText::Result CommandPalette::drawField(Context& context, const math::Rec
 }
 
 // The steps that the up and down keys and actions took while the field edited move the highlight, and while the field has the focus without editing, the focus hands the palette up and down.
-void CommandPalette::followKeys(Context& context) {
+void CommandPalette::followKeys(Context& context, int steps) {
     for (; steps < 0; ++steps) {
         move(context, -1);
     }
@@ -445,15 +445,7 @@ void CommandPalette::run(Context& context, std::size_t place) {
 
 // While the field edits, the up and down keys and the directions of a gamepad move the highlight, since a field of one line takes neither, and every other key goes to the field.
 bool CommandPalette::handleKey(InputContext&, const KeyEvent& event) {
-    if (!editor.isEditing() || (event.key != input::Key::Up && event.key != input::Key::Down)) {
-        return editor.handleKey(event);
-    }
-
-    if (event.down) {
-        steps += event.key == input::Key::Up ? -1 : 1;
-    }
-
-    return true;
+    return editor.handleKey(event);
 }
 
 bool CommandPalette::handleText(InputContext&, const TextEvent& event) {
@@ -461,16 +453,7 @@ bool CommandPalette::handleText(InputContext&, const TextEvent& event) {
 }
 
 bool CommandPalette::handleAction(InputContext&, const ActionEvent& event) {
-    const bool vertical = event.action == NavigationInput::Action::Up || event.action == NavigationInput::Action::Down;
-    if (!editor.isEditing() || !vertical) {
-        return editor.handleAction(event);
-    }
-
-    if (event.down && !event.cancelled) {
-        steps += event.action == NavigationInput::Action::Up ? -1 : 1;
-    }
-
-    return true;
+    return editor.handleAction(event);
 }
 
 // Screen readers read the palette as a group named by its placeholder, which holds its field and the list of its rows.

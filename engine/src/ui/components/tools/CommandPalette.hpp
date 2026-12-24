@@ -98,7 +98,7 @@ class CommandPalette final : public Component {
     void rank(Context& context);
 
     [[nodiscard]] EditableText::Result drawField(Context& context, const math::Rect2D& field);
-    void followKeys(Context& context);
+    void followKeys(Context& context, int steps);
     void followScroll(Context& context, const math::Rect2D& list);
     void drawRows(Context& context, const math::Rect2D& list);
     void move(Context& context, int by);
@@ -129,9 +129,6 @@ class CommandPalette final : public Component {
     bool revealing = false;
 
     EditableText editor;
-
-    // The rows that the up and down keys and actions moved the highlight by since the palette last drew.
-    int steps = 0;
 
     Scroller scroll;
     ScrollFinger finger;

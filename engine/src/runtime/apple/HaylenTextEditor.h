@@ -20,13 +20,14 @@
 // Whether the field that edits shows a list of choices at its caret, whose keys its view leaves to the UI.
 @property(nonatomic, readonly) BOOL choosing;
 
-// Whether the UI moves the caret between the rows of the field that edits, whose view leaves the keys that depend on rows to it.
-@property(nonatomic, readonly) BOOL rowMoves;
-
 #if !TARGET_OS_TV
 // The left and right arrows with Shift, alone and by words with Option, while the selection is the one that the UI placed, whose direction UIKit takes from nobody. The editor then moves the end that the direction names, and a selection that the person makes any other way leaves the keys to UIKit.
 @property(nonatomic, readonly) NSArray<UIKeyCommand*>* selectionCommands;
 - (void)extendSelection:(UIKeyCommand*)command;
+
+// The keys that move by rows while the UI moves the caret between the rows of the field that edits, or through the list that the field leads, whose view leaves them to the UI, and none otherwise.
+@property(nonatomic, readonly) NSArray<UIKeyCommand*>* rowCommands;
+- (void)moveByRows:(UIKeyCommand*)command;
 #endif
 
 // Applies the options of a field to a native field and returns whether any changed, which a view that already shows its keyboard must reload.

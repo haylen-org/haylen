@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/platform/System.hpp"
@@ -37,6 +38,11 @@ bool EditableText::handleKey(const KeyEvent& event) {
     // The native field types and moves the caret itself, and reports its return key, tab and escape as actions of the platform, while the keys that the app posts never reach it.
     if (nativeInput && !event.posted) {
         return TextEditing::isNativeKey(event.key);
+    }
+
+    if (leadsList && (event.key == input::Key::Up || event.key == input::Key::Down)) {
+        listSteps += event.key == input::Key::Up ? -1 : 1;
+        return true;
     }
 
     if (event.key == input::Key::Escape) {
@@ -81,11 +87,18 @@ bool EditableText::handleText(const TextEvent& event) {
 }
 
 bool EditableText::handleAction(const ActionEvent& event) {
-    if (!editingNow || event.action != NavigationInput::Action::Cancel) {
+    const bool vertical = leadsList && (event.action == NavigationInput::Action::Up || event.action == NavigationInput::Action::Down);
+    if (!editingNow || (event.action != NavigationInput::Action::Cancel && !vertical)) {
         return false;
     }
 
-    if (event.down && !event.cancelled) {
+    if (!event.down || event.cancelled) {
+        return true;
+    }
+
+    if (vertical) {
+        listSteps += event.action == NavigationInput::Action::Up ? -1 : 1;
+    } else {
         steps.push_back({.kind = Step::Kind::Cancel});
     }
 
@@ -353,6 +366,12 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
 // Each move goes through the text as it shows after the edits before it, and the edits after it land where it left the caret.
 void EditableText::moveByRows(Context& context, TextSession& session) {
     while (const std::optional<TextEditing::Binding> move = session.takeMove(item)) {
+        if (leadsList && (move->command == TextEditing::Command::MoveUp || move->command == TextEditing::Command::MoveDown)) {
+            listSteps += move->command == TextEditing::Command::MoveUp ? -1 : 1;
+            note(context, session.synchronize(item, editing, false, now));
+            continue;
+        }
+
         if (viewStale) {
             view.update(context, editing.getDocument(), look.style, editing.getOptions().secret);
             viewStale = false;
@@ -576,6 +595,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const bool secret = options.input.keyboard == platform::TextInput::Keyboard::Password;
     item = id;
     multiline = options.input.keyboard == platform::TextInput::Keyboard::Multiline;
+    leadsList = options.leadsList;
     keys = TextEditing::getKeys(context.getBackend().getSystem().getInfo().os);
     now = context.getTime();
     changedThisFrame = false;
@@ -585,7 +605,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     editingNow = context.getItems().getActive() == id;
     TextSession& session = context.getBackend().getTextSession();
     platform::TextInput::Options input = options.input;
-    input.rowMoves = multiline;
+    input.rowMoves = multiline || leadsList;
     session.addField(id, bounds, context.getKeyboardLift(), input);
     editing.setOptions({.multiline = multiline, .secret = secret, .maxLength = static_cast<std::size_t>(std::max(0, options.input.maxLength))});
 
@@ -727,6 +747,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     result.submitted = submitted;
     result.cancelled = cancelled;
     result.ended = wasEditing && !editingNow;
+    result.listSteps = std::exchange(listSteps, 0);
     if (look.surface != shownSurface || look.focused != editingNow || look.invalid != options.invalid || look.bounds != painted || look.inner != inner || look.barShown != barShown || !ScrollFade::isSame(look.fade, fade)) {
         look.surface = shownSurface;
         look.focused = editingNow;

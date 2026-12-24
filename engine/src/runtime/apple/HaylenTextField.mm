@@ -14,13 +14,17 @@
 #if TARGET_OS_TV
     return commands;
 #else
-    return [commands arrayByAddingObjectsFromArray:self.editor.selectionCommands];
+    return [[commands arrayByAddingObjectsFromArray:self.editor.selectionCommands] arrayByAddingObjectsFromArray:self.editor.rowCommands];
 #endif
 }
 
 #if !TARGET_OS_TV
 - (void)extendSelection:(UIKeyCommand*)command {
     [self.editor extendSelection:command];
+}
+
+- (void)moveByRows:(UIKeyCommand*)command {
+    [self.editor moveByRows:command];
 }
 #endif
 

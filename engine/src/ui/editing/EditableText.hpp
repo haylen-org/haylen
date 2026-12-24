@@ -64,6 +64,9 @@ class EditableText final : public LoupeSource {
 
         // The scroll of a field of many lines, which every field of many lines has.
         Scrolling* scrolling = nullptr;
+
+        // Whether a field of one line leads a list that its owner draws, such as the commands that it finds, so the up and down keys and actions move through the list while the field edits, and the caret stays.
+        bool leadsList = false;
     };
 
     // What a field shows, in the coordinates its node paints in: the surface, the area that clips the text and fades it while lines continue past it, the text or the placeholder with the blocks of its paragraphs below the origin, the underlines of the text that an input method composes, the boxes of the selection and the caret while it shows. The offset moves those coordinates to the UI coordinates the field ran in, where its scroll bar lies.
@@ -99,6 +102,9 @@ class EditableText final : public LoupeSource {
         bool selectionChanged = false;
         bool caretChanged = false;
 
+        // The rows that the person moved down by in the list that the field leads, or up below zero.
+        int listSteps = 0;
+
         // The item of the field, which its focus target and the element of a screen reader take.
         ItemStack::Id item = 0;
     };
@@ -119,7 +125,7 @@ class EditableText final : public LoupeSource {
     EditableText(EditableText&&) = default;
     EditableText& operator=(EditableText&&) = default;
 
-    // Hear a key, text or a navigation action while the node of the field has the focus, and return whether the field takes it. The field takes only while it edits: the keys that edit the text by the conventions of the system, the return key and escape, the characters it types, and the cancel of a gamepad. While the native field of the platform edits the text, the field takes the keys that the native field answers and leaves the text to it. Tab and the other keys go on to the focus.
+    // Hear a key, text or a navigation action while the node of the field has the focus, and return whether the field takes it. The field takes only while it edits: the keys that edit the text by the conventions of the system, the return key and escape, the characters it types, and the cancel of a gamepad. A field that leads a list also takes the up and down actions. While the native field of the platform edits the text, the field takes the keys that the native field answers and leaves the text to it. Tab and the other keys go on to the focus.
     bool handleKey(const KeyEvent& event);
     bool handleText(const TextEvent& event);
     bool handleAction(const ActionEvent& event);
@@ -231,6 +237,8 @@ class EditableText final : public LoupeSource {
 
     // Applies the inputs that wait in order, and returns whether one submitted the field or cancelled its editing.
     void applySteps(Context& context, bool& submitted, bool& cancelled);
+
+    // Makes the moves by rows that the person asked of the native field, in the text or in the list that the field leads.
     void moveByRows(Context& context, TextSession& session);
 
     // Notes the result of an edit: what changed for the platform and the blink, the handles that typing hides, and the text that a copy or a cut put on the clipboard.
@@ -281,7 +289,11 @@ class EditableText final : public LoupeSource {
     bool editingNow = false;
     std::optional<text::Selection> keptSelection;
     bool multiline = false;
+    bool leadsList = false;
     bool nativeInput = false;
+
+    // The rows that the up and down keys and actions moved by in the list of the field since it last drew.
+    int listSteps = 0;
 
     // Where the text lies in this frame in UI coordinates, its scroll from the frames before and the edge where the placeholder of an empty field starts reading.
     math::Rect2D area;

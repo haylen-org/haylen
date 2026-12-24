@@ -16,6 +16,8 @@
 #include "haylen/input/Key.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/UiFixture.hpp"
@@ -189,6 +191,23 @@ TEST_F(CommandPaletteTest, ReportsADismissWhenThePersonCancelsTheField) {
     frames();
     EXPECT_EQ(countEvents("palette:dismiss"), 1U);
     EXPECT_EQ(countEvents("palette:run"), 0U);
+}
+
+// A native field edits the query on most platforms, and its up and down keys move through the list, also when the return key follows in the same frame.
+TEST_F(CommandPaletteTest, RunsTheCommandThatTheKeysOfTheNativeFieldPick) {
+    using Action = platform::TextInput::Action;
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mountPalette();
+    focusPalette(*gui);
+    const auto& published = getFixture().device().getPlatformTextInput().getPublished();
+    ASSERT_FALSE(published.empty());
+    ASSERT_TRUE(published.back().options.rowMoves);
+    for (const Action action : {Action::MoveRowDown, Action::MoveRowDown, Action::MoveRowUp, Action::Submit}) {
+        getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = published.back().id}, .textAction = action});
+    }
+
+    frames(2);
+    EXPECT_EQ(findLastEvent("run").value, (core::Json{{"command", "open"}}));
 }
 
 TEST_F(CommandPaletteTest, ReportsProblemsOfTheCommands) {
