@@ -3254,6 +3254,7 @@ class HaylenPageInput {
 }
 
 // The audio outputs of the engine, one per audio device, and their contexts. The engine side mixes blocks of interleaved samples, on the page or in the worker of the Worker mode, and posts them through a `MessagePort` to an `AudioWorkletNode`, whose processor in `haylen-audio-worklet.js` plays them from a ring buffer. The page owns the context and the node and hands the processor one end of a `MessageChannel` and the mixer the other, so in the Worker mode the blocks travel from the worker to the processor without passing through the page.
+// The sample rate is the one that the engine asked for last, which is 0 in an app without audio, and tells a video that opens before the output what its sound has.
 // The contexts of the outputs, one for each sample rate, stay from the first output on. So an app that runs again plays on the context that the person already unlocked, its processors load once, and no context closes while the next one opens, which some browsers refuse. A context whose outputs all stopped waits suspended, so a stopped app holds no audio hardware, and `dispose` closes every context for good.
 // The speakers of the page are the channels that the destination of a context takes, which the page learns once its first context exists and again whenever the devices or the output of the context change, and which it rounds down to the channels of a layout of the mixer. Until then they are two, so the first output of the app plays stereo and the engine opens it again with every speaker once the page knows them. The route of the page moves at every later change: a new output of a context, a change of the media devices of the system, which browsers report without saying which device came or went, and other speakers of a destination. The page counts the moves, which the engine tells the app as route changes, while the first speakers that it learns are no move, since the app heard no route before them.
 class HaylenPageAudio {
@@ -3265,6 +3266,7 @@ class HaylenPageAudio {
         this.contexts = new Map();
         this.route = { channels: 2, changes: 0 };
         this.measured = false;
+        this.sampleRate = 0;
     }
 
     // Browsers offer AudioWorklet only to pages served over https or from localhost, and some keep the `AudioWorkletNode` constructor elsewhere while their contexts have no `audioWorklet`. Such pages run without sound, and the engine logs why.
@@ -3377,6 +3379,7 @@ class HaylenPageAudio {
 
     // Takes the context of the sample rate and connects the processor once it loaded, which may still be loading when the engine starts the output. An output that closed while the processor loaded is gone, whatever the loading gave.
     open(device, channels, sampleRate, blockFrames, bufferedFrames) {
+        this.sampleRate = sampleRate;
         let shared;
         try {
             shared = this.sharedContext(sampleRate);
@@ -3404,6 +3407,8 @@ class HaylenPageAudio {
         } catch (error) {
             this.fail(output.device, "The browser refused the audio processor of the output: " + error.message);
         }
+
+        this.page.video.connectSounds();
     }
 
     loadFailed(output, error) {
@@ -3514,17 +3519,11 @@ class HaylenPageVideos {
         this.videos = new Map();
     }
 
-    // The sound joins the context of the audio output of the engine, or the video plays without sound while the app has none.
+    // The sound joins the context of the audio output of the engine once its processor runs. Until then the element stays muted, for as long as the app has no output, so no sound ever passes the mixer.
     connectSound(video) {
         const [output] = this.page.audio.outputs.values();
 
-        if (!output) {
-            video.silent = true;
-            video.element.muted = true;
-            return;
-        }
-
-        if (!output.node) {
+        if (video.tap !== null || !output || !output.node) {
             return;
         }
 
@@ -3538,6 +3537,22 @@ class HaylenPageVideos {
         tap.connect(silence);
         silence.connect(context.destination);
         video.tap = { source, tap, silence };
+        this.unmute(video);
+    }
+
+    // The output of the app opened, which may happen after its first videos, or again after the system refused it.
+    connectSounds() {
+        for (const video of this.videos.values()) {
+            this.connectSound(video);
+        }
+    }
+
+    // A browser pauses a playing element that gains its sound before the person interacted with the page, so the video asks to play again and goes on muted when the browser refuses.
+    unmute(video) {
+        video.element.muted = false;
+        if (video.playing && video.element.paused && !video.element.ended) {
+            this.start(video);
+        }
     }
 
     heard(video, samples) {
@@ -3552,12 +3567,11 @@ class HaylenPageVideos {
     describe(video) {
         const element = video.element;
         const ready = element.readyState >= HTMLMediaElement.HAVE_METADATA;
-        const [output] = this.page.audio.outputs.values();
         return {
             width: ready ? element.videoWidth : 0,
             height: ready ? element.videoHeight : 0,
             duration: ready && Number.isFinite(element.duration) ? element.duration : 0,
-            sampleRate: output ? output.shared.context.sampleRate : 0,
+            sampleRate: this.page.audio.sampleRate,
             error: video.error,
             ended: element.ended,
             time: element.currentTime,
@@ -3606,10 +3620,11 @@ class HaylenPageVideos {
     }
 
     open(id, type, parts) {
-        const video = { id, url: URL.createObjectURL(new Blob(parts, { type })), element: null, canvas: null, context: null, shownTime: -1, error: "", tap: null, samples: [], waitingForUser: false, silent: false, capturing: false, sentTime: -1, seeks: 0, posted: "" };
+        const video = { id, url: URL.createObjectURL(new Blob(parts, { type })), element: null, canvas: null, context: null, shownTime: -1, error: "", tap: null, samples: [], waitingForUser: false, playing: false, capturing: false, sentTime: -1, seeks: 0, posted: "" };
         this.videos.set(id, video);
         const element = document.createElement("video");
         element.playsInline = true;
+        element.muted = true;
         element.preload = "auto";
         element.addEventListener("error", () => {
             video.error = element.error ? element.error.message || "The browser could not play the video." : "The browser could not play the video.";
@@ -3630,11 +3645,18 @@ class HaylenPageVideos {
     play(id, rate) {
         const video = this.videos.get(id);
         video.element.playbackRate = rate;
+        video.playing = true;
+        this.start(video);
+    }
+
+    start(video) {
         video.element.play().catch((error) => this.refusedPlay(video, error));
     }
 
     pause(id) {
-        this.videos.get(id).element.pause();
+        const video = this.videos.get(id);
+        video.playing = false;
+        video.element.pause();
     }
 
     // A browser that refuses to play sound before the person interacted with the page plays the video muted, and a video that refuses even that reports its error, while a play that a pause interrupted is no failure.
@@ -3721,7 +3743,7 @@ class HaylenPageVideos {
         for (const video of this.videos.values()) {
             if (video.waitingForUser) {
                 video.waitingForUser = false;
-                video.element.muted = video.silent;
+                this.unmute(video);
             }
         }
     }
