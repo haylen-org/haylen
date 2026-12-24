@@ -1855,6 +1855,11 @@ class HaylenPageLink {
         return this.state.contentStore;
     }
 
+    // The canvas stays an element of the page, whose selector the worker hands the engine parts of plugins.
+    canvasSelector() {
+        return this.state.canvasSelector;
+    }
+
     // The bridge of the page ends this worker too, whose runtime never starts.
     refuseStart(message) {
         this.callPage("worker.refuseStart", [message]);
@@ -2151,12 +2156,8 @@ class HaylenPageAudioLink {
         return this.link.state.audioLocks.includes(device);
     }
 
-    getRouteChannels() {
-        return this.link.state.audioRoute.channels;
-    }
-
-    getRouteChanges() {
-        return this.link.state.audioRoute.changes;
+    getRoute() {
+        return this.link.state.audioRoute;
     }
 }
 

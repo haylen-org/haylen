@@ -7014,7 +7014,7 @@ class HaylenWorkerBridge {
             release: options.release ? { ...options.release, address: new URL(options.release.address, document.baseURI).href } : undefined,
         };
         const moved = [launch.packageData, launch.wasmBinary].map(HaylenWorkerBridge.bytesOf).filter((bytes) => bytes !== null);
-        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), gamepads: { revision: 0, pads: [] } };
+        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), canvasSelector: page.canvasSelector(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), gamepads: { revision: 0, pads: [] } };
         this.heartbeat = performance.now();
         this.thread = new Worker(page.runtimeFile("haylen-worker.js"));
         this.thread.onmessage = (event) => this.receive(event.data);
