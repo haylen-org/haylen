@@ -19,7 +19,7 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr int kSteps = 300;
-    static constexpr std::uint64_t kGoldenHash = 0x0ULL;
+    static constexpr std::uint64_t kGoldenHash = 0xAE1836C7EA53A26CULL;
 
     [[nodiscard]] static std::shared_ptr<const CollisionShape2D> box(math::Vec2 size) {
         return CollisionShape2D::make(CollisionShape2D::Box{size});
