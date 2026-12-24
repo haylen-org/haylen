@@ -532,7 +532,9 @@ std::vector<MeshData3D> MeshTools3D::splitSubmeshes(const MeshData3D& mesh) {
         MeshData3D part = gather(mesh, kept);
         part.indices = std::move(indices);
         part.submeshes.push_back({0, submesh.indexCount, submesh.material});
-        part.recomputeBounds();
+        if (!kept.empty()) {
+            part.recomputeBounds();
+        }
         parts.push_back(std::move(part));
         for (const std::uint32_t vertex : kept) {
             remap[vertex] = std::numeric_limits<std::uint32_t>::max();
@@ -877,12 +879,25 @@ void MeshTools3D::refreshNormals(MeshData3D& mesh, bool tangents) {
 }
 
 MeshData3D MeshTools3D::subdivideOnce(const MeshData3D& mesh, Subdivision scheme) {
-    const std::vector<MeshData3D::Submesh> submeshes = mesh.getSubmeshes();
+    // A triangle with two corners at one position, as the poles of many models hold, covers nothing and stays out, so its neighbors share their edge as if it were not there.
+    std::vector<MeshData3D::Submesh> submeshes = mesh.getSubmeshes();
     std::vector<std::uint32_t> corners{};
-    for (const MeshData3D::Submesh& submesh : submeshes) {
-        for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
-            corners.push_back(mesh.getCorner(submesh.firstIndex + corner));
+    for (MeshData3D::Submesh& submesh : submeshes) {
+        const auto firstCorner = static_cast<std::uint32_t>(corners.size());
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; corner += 3) {
+            const std::uint32_t a = mesh.getCorner(submesh.firstIndex + corner);
+            const std::uint32_t b = mesh.getCorner(submesh.firstIndex + corner + 1);
+            const std::uint32_t c = mesh.getCorner(submesh.firstIndex + corner + 2);
+            if (mesh.positions[a] != mesh.positions[b] && mesh.positions[b] != mesh.positions[c] && mesh.positions[c] != mesh.positions[a]) {
+                corners.insert(corners.end(), {a, b, c});
+            }
         }
+        submesh.firstIndex = firstCorner;
+        submesh.indexCount = static_cast<std::uint32_t>(corners.size()) - firstCorner;
+    }
+
+    if (corners.empty()) {
+        throw std::invalid_argument("Every triangle of the mesh has two corners at one position, so there is no surface to subdivide.");
     }
 
     const MeshTopology3D topology(mesh, corners);
@@ -907,11 +922,8 @@ MeshData3D MeshTools3D::subdivideOnce(const MeshData3D& mesh, Subdivision scheme
         const std::array<std::uint32_t, 3>& corners3 = topology.triangles[triangle];
         for (std::size_t corner = 0; corner < 3; ++corner) {
             const std::uint32_t position = topology.positionIds[corners3[corner]];
-            const bool repeated = (corner > 0 && topology.positionIds[corners3[0]] == position) || (corner > 1 && topology.positionIds[corners3[1]] == position);
-            if (!repeated) {
-                faceSums[position] = faceSums[position] + facePoints[triangle];
-                faceCounts[position] += 1.0F;
-            }
+            faceSums[position] = faceSums[position] + facePoints[triangle];
+            faceCounts[position] += 1.0F;
         }
     }
 
@@ -1244,6 +1256,7 @@ std::vector<MeshTools3D::Sample> MeshTools3D::samplePoints(const MeshData3D& mes
     }
 
     std::vector<std::array<std::uint32_t, 3>> triangles{};
+    std::vector<std::uint32_t> places{};
     std::vector<double> cumulative{};
     double total = 0.0;
     for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
@@ -1258,6 +1271,7 @@ std::vector<MeshTools3D::Sample> MeshTools3D::samplePoints(const MeshData3D& mes
             }
             total += weight;
             triangles.push_back(triangle);
+            places.push_back((submesh.firstIndex + corner) / 3);
             cumulative.push_back(total);
         }
     }
@@ -1283,7 +1297,7 @@ std::vector<MeshTools3D::Sample> MeshTools3D::samplePoints(const MeshData3D& mes
         const float w = root * second;
 
         Sample sample{};
-        sample.triangle = static_cast<std::uint32_t>(triangle);
+        sample.triangle = places[triangle];
         sample.position = mesh.positions[corners[0]] * u + mesh.positions[corners[1]] * v + mesh.positions[corners[2]] * w;
         const math::Vec3 face = math::Vec3::cross(mesh.positions[corners[1]] - mesh.positions[corners[0]], mesh.positions[corners[2]] - mesh.positions[corners[0]]);
         const math::Vec3 normal = mesh.normals.empty() ? face : mesh.normals[corners[0]] * u + mesh.normals[corners[1]] * v + mesh.normals[corners[2]] * w;
@@ -1415,13 +1429,15 @@ MeshData3D MeshTools3D::bend(const MeshData3D& mesh, const math::Spline3D& curve
     const std::size_t frameCount = std::clamp<std::size_t>(static_cast<std::size_t>(length * 32.0F), 64, 4096);
     const std::vector<math::CurveFrame3D> frames = curve.getFrames(frameCount);
     const float step = length / static_cast<float>(frameCount - 1);
-    const float front = mesh.box.max.z;
-    const float depth = std::max(mesh.box.max.z - mesh.box.min.z, std::numeric_limits<float>::min());
+
+    // The bounds of the data stay as they are until someone computes them again, so the length comes from the positions.
+    const math::Box3D box = math::Box3D::bounds(mesh.positions);
+    const float depth = std::max(box.max.z - box.min.z, std::numeric_limits<float>::min());
 
     MeshData3D result = mesh;
     for (std::size_t vertex = 0; vertex < mesh.getVertexCount(); ++vertex) {
         const math::Vec3 local = mesh.positions[vertex];
-        float distance = options.offset + (options.stretch ? (front - local.z) / depth * (length - options.offset) : -local.z);
+        float distance = options.offset + (options.stretch ? (box.max.z - local.z) / depth * (length - options.offset) : -local.z);
         if (curve.isClosed()) {
             distance = std::fmod(distance, length);
             distance = distance < 0.0F ? distance + length : distance;
@@ -1442,11 +1458,13 @@ MeshData3D MeshTools3D::bend(const MeshData3D& mesh, const math::Spline3D& curve
         result.positions[vertex] = origin + binormal * local.x + normal * local.y;
         if (!result.normals.empty()) {
             const math::Vec3 value = mesh.normals[vertex];
-            result.normals[vertex] = (binormal * value.x + normal * value.y - tangent * value.z).getNormalized();
+            const math::Vec3 turned = binormal * value.x + normal * value.y - tangent * value.z;
+            result.normals[vertex] = turned.isZero() ? turned : turned.getNormalized();
         }
         if (!result.tangents.empty()) {
             const math::Vec4 value = mesh.tangents[vertex];
-            result.tangents[vertex] = math::Vec4::fromVec3((binormal * value.x + normal * value.y - tangent * value.z).getNormalized(), value.w);
+            const math::Vec3 turned = binormal * value.x + normal * value.y - tangent * value.z;
+            result.tangents[vertex] = math::Vec4::fromVec3(turned.isZero() ? turned : turned.getNormalized(), value.w);
         }
     }
     result.recomputeBounds();
@@ -1929,8 +1947,8 @@ MeshTools3D::ByteSize MeshTools3D::getByteSize(const MeshData3D& mesh) {
             size.gpu += MeshData3D::getValueSize(semantic) * mesh.getVertexCount();
         }
     }
-    const std::size_t indexSize = mesh.getVertexCount() <= std::numeric_limits<std::uint16_t>::max() ? sizeof(std::uint16_t) : sizeof(std::uint32_t);
-    size.gpu += mesh.indices.size() * indexSize;
+    const std::size_t indexSize = mesh.getVertexCount() <= Mesh3D::kNarrowVertices ? sizeof(std::uint16_t) : sizeof(std::uint32_t);
+    size.gpu += mesh.getIndexCount() * indexSize;
     return size;
 }
 

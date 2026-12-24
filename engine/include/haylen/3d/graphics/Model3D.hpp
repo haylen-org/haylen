@@ -61,7 +61,6 @@ class Model3D final {
         // The material that draws the surface shader of a material of the file, with the textures that it reads.
         [[nodiscard]] Material3D makeSurface(graphics::Device& device, const Material3D::Options& look, const ModelData3D::Surface& surface) const;
 
-        // The material that draws the views of an impostor with the surface shader `octahedral3d`, from the material that holds its images.
         void addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh);
         [[nodiscard]] std::vector<Material3D> getSlots(std::span<const std::optional<std::size_t>> slotMaterials);
         [[nodiscard]] lighting3d::Environment3D makeEnvironment(const ModelData3D::Environment& environment) const;

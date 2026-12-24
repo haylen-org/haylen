@@ -244,6 +244,28 @@ TEST_F(MeshTools3DTest, SubdivisionMultipliesTheTrianglesAndStaysClosed) {
     EXPECT_TRUE(test::MeshChecks3D::isClosed(smooth));
 }
 
+// The poles of many models hold triangles with two corners at one position.
+TEST_F(MeshTools3DTest, SubdivisionLeavesOutTheTrianglesThatCoverNothing) {
+    const MeshData3D welded = MeshTools3D::weld(cube(), {.attributeTolerance = 10.0F});
+    MeshData3D folded = welded;
+    folded.indices.insert(folded.indices.end(), {0, 0, 1});
+    folded.submeshes.clear();
+
+    const MeshData3D smooth = MeshTools3D::subdivide(folded, MeshTools3D::Subdivision::Loop, 2);
+    EXPECT_EQ(smooth.positions, MeshTools3D::subdivide(welded, MeshTools3D::Subdivision::Loop, 2).positions);
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(smooth));
+}
+
+TEST_F(MeshTools3DTest, SplitGivesAnEmptyMeshForASubmeshWithoutTriangles) {
+    MeshData3D mesh = twoTriangles();
+    mesh.submeshes = {{0, 3, 0}, {3, 0, 1}, {3, 3, 2}};
+    const std::vector<MeshData3D> parts = MeshTools3D::splitSubmeshes(mesh);
+
+    ASSERT_EQ(parts.size(), 3U);
+    EXPECT_EQ(parts[1].getIndexCount(), 0U);
+    EXPECT_EQ(parts[2].getIndexCount(), 3U);
+}
+
 TEST_F(MeshTools3DTest, ConvexHullIgnoresTheInnerPoints) {
     std::vector<math::Vec3> points;
     for (const float x : {-0.5F, 0.5F}) {
@@ -310,6 +332,9 @@ TEST_F(MeshTools3DTest, BendFollowsAFlatCurveWithoutTwist) {
     static constexpr float kRadius = 4.0F;
     const math::Spline3D curve = math::Spline3D::arc({kRadius, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, math::Math::kHalfPi);
     MeshData3D beam = MeshTools3D::tessellate(Primitives3D::box({.size = {0.5F, 0.25F, 1.0F}, .tangents = false}), 0.2F);
+
+    // The bend reads the length of the positions, so bounds that nobody computed again change nothing.
+    beam.box = {};
     const MeshData3D bent = MeshTools3D::bend(beam, curve, {.stretch = true});
 
     ASSERT_EQ(bent.positions.size(), beam.positions.size());

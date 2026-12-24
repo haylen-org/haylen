@@ -110,7 +110,7 @@ class MeshTools3D final {
         std::vector<float> weights{};
     };
 
-    // A point on the surface, with the normal, the texture coordinates and the triangle at that point.
+    // A point on the surface, with the normal, the texture coordinates and the triangle of the indices at that point.
     struct Sample {
         math::Vec3 position{};
         math::Vec3 normal{};
@@ -209,7 +209,7 @@ class MeshTools3D final {
     // Shares a vertex among the corners whose attributes are the same, and keeps the order in which the corners first name them.
     [[nodiscard]] static MeshData3D reindex(const MeshData3D& mesh);
 
-    // Returns a mesh of each submesh, with the vertices it names and its material slot.
+    // Returns a mesh of each submesh, with the vertices it names and its material slot, which is empty for a submesh without triangles.
     [[nodiscard]] static std::vector<MeshData3D> splitSubmeshes(const MeshData3D& mesh);
 
     // Returns a mesh of each connected part of the surface, such as the tires, the doors and the windows of a car that came as one mesh, in the order of their first triangles. Triangles that share a position belong to one part, so a seam of texture coordinates or a hard edge splits nothing. Each part keeps its submeshes with their material slots and its morph targets, and no level of detail.
@@ -233,7 +233,7 @@ class MeshTools3D final {
     // Splits the triangles into meshlets of at most the vertices and triangles that mesh shaders and clusters take. Throws `std::invalid_argument` also for at most 3 vertices, more than 256 vertices or 512 triangles, or a cone weight outside 0 to 1.
     [[nodiscard]] static Meshlets buildMeshlets(const MeshData3D& mesh, std::size_t maxVertices = 64, std::size_t maxTriangles = 124, float coneWeight = 0.25F);
 
-    // Subdivides the mesh as many times as the iterations say, which smooth its positions while its other attributes take the means of the corners. The edges that one triangle holds stay on their curve, so an open mesh keeps its outline, and a seam of vertices with the same positions stays closed. The normals and tangents come again from the smooth positions when the mesh has them. Throws `std::invalid_argument` also for iterations outside 1 to 6.
+    // Subdivides the mesh as many times as the iterations say, which smooth its positions while its other attributes take the means of the corners. The edges that one triangle holds stay on their curve, so an open mesh keeps its outline, and a seam of vertices with the same positions stays closed. The normals and tangents come again from the smooth positions when the mesh has them. A triangle with two corners at one position covers nothing and leaves the mesh. Throws `std::invalid_argument` also for iterations outside 1 to 6 and for a mesh of such triangles alone.
     [[nodiscard]] static MeshData3D subdivide(const MeshData3D& mesh, Subdivision scheme, int iterations);
 
     // Splits the edges longer than the length in meters at their middles until none is longer, and the triangles around them with them, so no crack opens. Throws `std::invalid_argument` also for a length that is not a finite number above 0.
