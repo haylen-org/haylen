@@ -184,7 +184,9 @@ void Video::play() {
         restartSound();
     }
 
-    mixer.resume(voice);
+    if (voice != 0) {
+        mixer.resume(voice);
+    }
 }
 
 void Video::checkOpen() const {

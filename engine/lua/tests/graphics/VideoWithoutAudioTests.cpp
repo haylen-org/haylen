@@ -34,6 +34,8 @@ TEST_F(VideoWithoutAudioTest, PlaysAsAFileWithoutASoundTrack) {
     const double before = std::stod(fixture.lua("return sign.time"));
     fixture.frames(6);
     EXPECT_NEAR(std::stod(fixture.lua("return sign.time")) - before, 6.0 / 60.0, 0.001);
+    fixture.runLua("sign:pause() sign:play()");
+    EXPECT_EQ(fixture.lua("return tostring(sign.playing)"), "true");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(ended)") == "true"; }));
     const std::scoped_lock lock(log->mutex);
     EXPECT_EQ(log->soundTime, 0.0);
