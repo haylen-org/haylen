@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
@@ -167,7 +168,7 @@ bool Grid::hasLatticeLineOfSight(Cell from, Cell to) const noexcept {
 
     // Walks the crossed cells in order by comparing where the segment meets the next vertical and horizontal cell borders, `(1 + 2 * x) / 2dx` against `(1 + 2 * y) / 2dy`.
     for (int x = 0, y = 0; x < dx || y < dy;) {
-        const int decision = (1 + 2 * x) * dy - (1 + 2 * y) * dx;
+        const std::int64_t decision = (1 + 2 * std::int64_t{x}) * dy - (1 + 2 * std::int64_t{y}) * dx;
         if (decision == 0) {
             // The segment passes exactly through a corner, which is only clear when both cells beside it are.
             if (!isWalkable(fromLattice({point.x + stepX, point.y})) || !isWalkable(fromLattice({point.x, point.y + stepY}))) {
