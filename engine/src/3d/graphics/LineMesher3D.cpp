@@ -57,7 +57,7 @@ void LineMesher3D::findLine(const LineData3D& data, std::uint32_t begin, std::ui
 }
 
 // The direction folds onto an octahedron as `line3d_unfold` of `line3d.glsl` unfolds it.
-math::Vec2 LineMesher3D::fold(const LineData3D& data, std::uint32_t from, std::uint32_t neighbor) noexcept {
+math::Vec2 LineMesher3D::fold(const LineData3D& data, std::uint32_t from, std::uint32_t neighbor) {
     if (neighbor == kNone) {
         return {kOpenEnd, kOpenEnd};
     }

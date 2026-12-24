@@ -41,7 +41,7 @@ class LineMesher3D final {
     static constexpr float kOpenEnd = 2.0F;
 
     static void findLine(const LineData3D& data, std::uint32_t begin, std::uint32_t end, std::vector<std::uint32_t>& places, std::vector<Segment>& segments);
-    [[nodiscard]] static math::Vec2 fold(const LineData3D& data, std::uint32_t from, std::uint32_t neighbor) noexcept;
+    [[nodiscard]] static math::Vec2 fold(const LineData3D& data, std::uint32_t from, std::uint32_t neighbor);
 };
 
 } // namespace haylen::graphics3d
