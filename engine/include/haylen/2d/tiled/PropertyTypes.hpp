@@ -7,6 +7,10 @@
 #include "haylen/2d/tiled/Properties.hpp"
 #include "haylen/core/Json.hpp"
 
+namespace haylen::core {
+class JsonReader;
+}
+
 namespace haylen::tiled {
 
 // The custom classes of a Tiled project file, with their members and defaults. Tiled writes only the members of a class that differ from their defaults, both in class values and in the properties of a map, layer, tileset, tile, Wang set or object whose class it is, so a map read with the classes of its project fills in the members it leaves out.
@@ -24,8 +28,8 @@ class PropertyTypes final {
         std::vector<Member> members{};
     };
 
-    // Reads the `propertyTypes` of a `.tiled-project` file, whose enums need no defaults and are left out. Throws `std::invalid_argument` for a class without a name or a member without one.
-    [[nodiscard]] static PropertyTypes parse(const core::Json& project);
+    // Reads the `propertyTypes` of a `.tiled-project` file, whose enums need no defaults and are left out. Throws `std::invalid_argument` with the path of the file and the key for a value of the wrong kind, and for a class or a member without a name.
+    [[nodiscard]] static PropertyTypes parse(const core::Json& project, std::string_view file);
 
     [[nodiscard]] const std::vector<Class>& getClasses() const noexcept {
         return classes;
@@ -38,6 +42,7 @@ class PropertyTypes final {
     static constexpr int kMaxDepth = 32;
 
   private:
+    [[nodiscard]] static std::string readName(const core::JsonReader& owner);
     [[nodiscard]] core::Json completeValue(std::string_view className, core::Json value, int depth) const;
     [[nodiscard]] core::Json completeItems(core::Json items, int depth) const;
 

@@ -1,36 +1,46 @@
 #include "haylen/2d/tiled/PropertyTypes.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
+#include "2d/tiled/MapParser.hpp"
+#include "haylen/core/JsonReader.hpp"
+#include "haylen/io/Path.hpp"
+
 namespace haylen::tiled {
 
-PropertyTypes PropertyTypes::parse(const core::Json& project) {
+PropertyTypes PropertyTypes::parse(const core::Json& project, std::string_view file) {
+    const core::JsonReader source(project, io::Path::normalize(file));
+    source.requireObject();
+
     PropertyTypes result;
-    for (const core::Json& entry : project.value("propertyTypes", core::Json::array())) {
-        if (entry.value("type", std::string{}) != "class") {
+    for (const core::JsonReader& entry : MapParser::listItems(source, "propertyTypes")) {
+        if (entry.at("type").readText() != "class") {
             continue;
         }
 
-        Class type{.name = entry.value("name", std::string{})};
-        if (type.name.empty()) {
-            throw std::invalid_argument("A class of the Tiled project has no name.");
-        }
-
-        for (const core::Json& member : entry.value("members", core::Json::array())) {
-            Member read{.name = member.value("name", std::string{}), .type = member.value("type", std::string("string")), .propertyType = member.value("propertyType", std::string{}), .value = member.value("value", core::Json())};
-            if (read.name.empty()) {
-                throw std::invalid_argument("A member of the class \"" + type.name + "\" of the Tiled project has no name.");
-            }
-
-            type.members.push_back(std::move(read));
+        Class type{.name = readName(entry)};
+        for (const core::JsonReader& member : MapParser::listItems(entry, "members")) {
+            const std::optional<core::JsonReader> value = member.find("value");
+            type.members.push_back({.name = readName(member), .type = member.readText("type", "string"), .propertyType = member.readText("propertyType", ""), .value = value ? value->getValue() : core::Json()});
         }
 
         result.classes.push_back(std::move(type));
     }
 
     return result;
+}
+
+std::string PropertyTypes::readName(const core::JsonReader& owner) {
+    const core::JsonReader name = owner.at("name");
+    std::string text = name.readText();
+    if (text.empty()) {
+        name.fail("a name");
+    }
+
+    return text;
 }
 
 const PropertyTypes::Class* PropertyTypes::findClass(std::string_view name) const noexcept {

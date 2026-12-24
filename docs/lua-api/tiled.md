@@ -126,7 +126,7 @@ These errors can happen:
 
 - A `project` that is not a path raises `The "project" of a Tiled map is the path of its ".tiled-project" file.`.
 - A class that holds itself raises `The class "<name>" of the Tiled project holds itself.`.
-- A class without a name raises `A class of the Tiled project has no name.`, and a member without a name raises `A member of the class "<name>" of the Tiled project has no name.`.
+- A class or a member without a name raises `The file "<path>" lacks the key "<key>".`, and any other value of the wrong kind in the project raises `The key "<key>" of "<path>" needs <what>, not <value>.`. The key is written with its place, such as `propertyTypes[0].members[2].name`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -905,8 +905,8 @@ Loading a map raises these errors, and the builders raise `The option "<option>"
 
 | Message | Cause |
 | --- | --- |
-| `The key "<key>" of "<path>" needs <what>, not <value>.` | A key of the map, of a tileset, of a template or of a world holds a value of the wrong kind. The message says what the key takes, such as `a whole number`, `true or false`, `a color such as "#RRGGBB" or "#AARRGGBB"`, `a regular expression` or the names of its list, such as `"orthogonal", "isometric", "staggered", "hexagonal" or "oblique"` for the orientation. The path of the key names its items, such as `layers[2].id`, and a property value needs the kind of its type, such as true or false for a `bool`. |
-| `The file "<path>" lacks the key "<key>".` | The map, a tileset, a template or a world lacks a key that it needs, such as the `id` of a layer. |
+| `The key "<key>" of "<path>" needs <what>, not <value>.` | A key of the map, of a tileset, of a template, of a project or of a world holds a value of the wrong kind. The message says what the key takes, such as `a whole number`, `true or false`, `a color such as "#RRGGBB" or "#AARRGGBB"`, `a regular expression` or the names of its list, such as `"orthogonal", "isometric", "staggered", "hexagonal" or "oblique"` for the orientation. The path of the key names its items, such as `layers[2].id`, and a property value needs the kind of its type, such as true or false for a `bool`. |
+| `The file "<path>" lacks the key "<key>".` | The map, a tileset, a template, a project or a world lacks a key that it needs, such as the `id` of a layer or the `name` of a class. |
 | `The Tiled map "<path>" has a negative size.` | The width or the height of the map is negative. |
 | `The Tiled map "<path>" needs a positive tile size.` | The tile size of the map is not positive. |
 | `The skew of the oblique map "<path>" folds its grid onto a line.` | The skew of an oblique map leaves the grid without area. |
@@ -926,8 +926,6 @@ Loading a map raises these errors, and the builders raise `The option "<option>"
 | `The "project" of a Tiled map is the path of its ".tiled-project" file.` | The option `project` is not a path. |
 | `The pattern "<regexp>" of the Tiled world "<path>" captures "<text>", which is not a number.` | A capture group of a pattern of a world matched text that is not a number. |
 | `The class "<name>" of the Tiled project holds itself.` | A class of the project contains itself. |
-| `A class of the Tiled project has no name.` | A class of the project has no name. |
-| `A member of the class "<name>" of the Tiled project has no name.` | A member of a class of the project has no name. |
 | `Unknown option "<key>".` | The options of a map or a world have a key that they do not take. |
 | `The texture option "filter" must be "nearest" or "linear", not <value>.` | The option `filter` has another value. |
 | `The texture option "wrap" must be "clamp", "repeat", "mirror" or "border", not <value>.` | The option `wrap` has another value. |

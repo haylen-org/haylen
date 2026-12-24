@@ -639,7 +639,7 @@ TEST(MapTest, WritesMapsThatReadBackUnchanged) {
 // A project fills in the members the map leaves at their defaults, in the properties of its class and in class values, nested classes and the class items of lists alike, and keeps what the map sets.
 TEST(MapTest, FillsInTheClassMembersOfItsProject) {
     Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
-    map.applyPropertyTypes(PropertyTypes::parse(test::TiledMaps::gameProject()));
+    map.applyPropertyTypes(PropertyTypes::parse(test::TiledMaps::gameProject(), "maps/game.tiled-project"));
     EXPECT_EQ(map.properties.getNumber("difficulty", 0.0), 1.0);
     EXPECT_EQ(map.properties.getString("title", ""), "Island");
     const haylen::core::Json& spawn = test::TiledHelper::property(map.properties, "spawn").value;
@@ -651,12 +651,26 @@ TEST(MapTest, FillsInTheClassMembersOfItsProject) {
     EXPECT_EQ(bat.at("kind"), "bat");
     EXPECT_EQ(bat.at("count"), 1);
 
-    const PropertyTypes types = PropertyTypes::parse(test::TiledMaps::gameProject());
+    const PropertyTypes types = PropertyTypes::parse(test::TiledMaps::gameProject(), "maps/game.tiled-project");
     EXPECT_EQ(types.getClasses().size(), 3U);
     EXPECT_EQ(types.findClass("Kind"), nullptr);
-    const PropertyTypes looping = PropertyTypes::parse(haylen::core::Json::parse(R"({"propertyTypes": [{"name": "Node", "type": "class", "members": [{"name": "next", "type": "class", "propertyType": "Node", "value": {}}]}]})"));
+    const PropertyTypes looping = PropertyTypes::parse(haylen::core::Json::parse(R"({"propertyTypes": [{"name": "Node", "type": "class", "members": [{"name": "next", "type": "class", "propertyType": "Node", "value": {}}]}]})"), "maps/game.tiled-project");
     EXPECT_THROW(static_cast<void>(looping.complete(Properties({{.name = "head", .type = "class", .propertyType = "Node", .value = haylen::core::Json::object()}}), "")), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(PropertyTypes::parse(haylen::core::Json::parse(R"({"propertyTypes": [{"type": "class", "members": []}]})"))), std::invalid_argument);
+
+    // A damaged project names its file and the key.
+    // clang-format off
+    const auto failure = [](std::string_view project) {
+        try {
+            static_cast<void>(PropertyTypes::parse(haylen::core::Json::parse(project), "maps/game.tiled-project"));
+        } catch (const std::invalid_argument& error) {
+            return std::string(error.what());
+        }
+
+        return std::string{};
+    };
+    // clang-format on
+    EXPECT_EQ(failure(R"({"propertyTypes": [{"type": "class", "members": []}]})"), R"(The file "maps/game.tiled-project" lacks the key "propertyTypes[0].name".)");
+    EXPECT_EQ(failure(R"({"propertyTypes": [{"type": "class", "name": "Spawn", "members": [{"name": ""}]}]})"), R"(The key "propertyTypes[0].members[0].name" of "maps/game.tiled-project" needs a name, not "".)");
 }
 
 } // namespace haylen::tiled

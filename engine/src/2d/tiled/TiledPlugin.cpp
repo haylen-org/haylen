@@ -181,7 +181,8 @@ void TiledPlugin::start(core::Engine& engine) {
             request.expect(MapParser::listFiles(document, request.path));
             decoded->map = Map2D::parse(document, request.path, reader);
             if (request.options.contains("project")) {
-                decoded->map.applyPropertyTypes(PropertyTypes::parse(reader(request.options.at("project").get<std::string>())));
+                const auto project = request.options.at("project").get<std::string>();
+                decoded->map.applyPropertyTypes(PropertyTypes::parse(reader(project), project));
             }
 
             decodeKeyedImages(decoded->map, request, decoders, options, decoded->keyed);
