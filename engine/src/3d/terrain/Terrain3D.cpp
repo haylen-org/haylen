@@ -728,6 +728,10 @@ void Terrain3D::markPainted(int column, int row, int lastColumn, int lastRow) no
 
 // Each sample belongs to one chunk here, and the last chunk of a side also holds the last sample.
 std::optional<Terrain3D::Block> Terrain3D::findPainted(std::uint32_t since) const noexcept {
+    if (since == revision) {
+        return std::nullopt;
+    }
+
     const int side = getChunksPerSide(0);
     int first = side;
     int last = -1;
