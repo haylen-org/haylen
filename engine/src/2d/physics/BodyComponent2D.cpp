@@ -312,7 +312,7 @@ void BodyComponent2D::Pool::follow(const Batch& batch) {
     for (const std::uint64_t id : following) {
         const std::size_t index = byBody.at(id);
         Entry& entry = entries[index];
-        if (batch.active[index] != 0) {
+        if (batch.active[index] != 0 && entry.body->isValid()) {
             entry.body->moveTo(entry.node.getWorldPosition(), entry.node.getWorldRotation(), batch.deltaSeconds);
         }
     }

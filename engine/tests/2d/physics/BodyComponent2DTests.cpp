@@ -87,6 +87,18 @@ TEST_F(BodyComponent2DTest, MovesTheNodesOfItsBodies) {
     EXPECT_THROW(static_cast<void>(physics().findBody(tree->add({}).addComponent(nodes().getComponentTypes().find("sprite2d")))), std::invalid_argument);
 }
 
+// An app may destroy the body that a component made, and the node of a kinematic body then moves on alone.
+TEST_F(BodyComponent2DTest, KeepsRunningOnceTheAppDestroysABodyThatFollowsItsNode) {
+    const nodes::Component lift = addBody({200.0F, 200.0F}, {{"type", "kinematic"}, {"shape", "circle"}});
+    run(1);
+    std::optional<Body2D> body = physics().findBody(lift);
+    ASSERT_TRUE(body.has_value());
+
+    body->destroy();
+    run(2);
+    EXPECT_EQ(app.engine().getError(), nullptr);
+}
+
 // Once every body sleeps, a run places no node and allocates nothing however many bodies the tree holds, and a change of the properties builds the body again.
 TEST_F(BodyComponent2DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     std::vector<nodes::Component> crates;
