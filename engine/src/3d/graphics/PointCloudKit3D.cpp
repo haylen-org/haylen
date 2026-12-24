@@ -170,7 +170,7 @@ void PointCloudKit3D::bring(const std::shared_ptr<PointNodes3D>& nodes, std::uin
         if (copies < kMaxCopies) {
             scratch.resize(target.count * PointPacker3D::kPointBytes);
             source.read(target, scratch);
-            copies += store(*nodes, node, scratch) ? 1 : 0;
+            copies += store(*nodes, node, scratch) ? 1U : 0U;
         }
 
         return;

@@ -118,7 +118,8 @@ int Ragdoll3DBinding::addRagdoll(lua_State* L) {
 
     lua_pop(L, 1);
     fields.read("group", options.filter.group);
-    const ScriptedRagdoll& scripted = lua::Userdata::emplace<ScriptedRagdoll>(L, world, std::make_shared<Ragdoll>(*world, std::move(options)));
+    auto made = std::make_shared<Ragdoll>(*world, std::move(options));
+    const ScriptedRagdoll& scripted = lua::Userdata::emplace<ScriptedRagdoll>(L, world, std::move(made));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
     lua::KeptObjects::keep(L, 1, -1, scripted.helper->getBody(0).getId());

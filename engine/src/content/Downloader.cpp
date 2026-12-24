@@ -209,13 +209,13 @@ void Downloader::indexShard(Shard& shard) {
                 }
 
                 const ShardHeader& place = parsed.getValue();
-                fetchRange(reference.shardId, place.indexOffset, place.indexSize, [this, reference, joined = std::move(header).getValue()](const core::Result<std::vector<std::uint8_t>, Error>& index) mutable {
-                    if (!index.isOk()) {
-                        failShard(reference.shardId, index.getFailure());
+                fetchRange(reference.shardId, place.indexOffset, place.indexSize, [this, reference, joined = std::move(header).getValue()](const core::Result<std::vector<std::uint8_t>, Error>& read) mutable {
+                    if (!read.isOk()) {
+                        failShard(reference.shardId, read.getFailure());
                         return;
                     }
 
-                    joined.insert(joined.end(), index.getValue().begin(), index.getValue().end());
+                    joined.insert(joined.end(), read.getValue().begin(), read.getValue().end());
                     receiveIndex(reference.shardId, std::move(joined));
                 });
             });

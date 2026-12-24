@@ -62,7 +62,7 @@ void Vehicles3DService::remove(HaylenHandle world, HaylenHandle vehicle) {
 }
 
 nodes3d::Node3D Vehicles3DService::findNode(HaylenHandle world, HaylenHandle vehicle) const {
-    return plugin.findNode(std::visit([](const auto* known) { return known->getBody(); }, require(world, vehicle)));
+    return plugin.findNode(std::visit([](const auto* driven) { return driven->getBody(); }, require(world, vehicle)));
 }
 
 Vehicles3DClient::VehicleOfWorld Vehicles3DService::findOfNode(std::uint64_t tree, std::uint64_t node) {
