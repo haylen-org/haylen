@@ -503,12 +503,34 @@ void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d
         layer.chunks.erase(replaced);
     }
 
-    layer.chunks.push_back(std::move(chunk));
+    for (Layer::Chunk& other : layer.chunks) {
+        clearCovered(other, chunk);
+    }
+
+    std::erase_if(layer.chunks, [&chunk](const Layer::Chunk& other) { return other.x >= chunk.x && other.y >= chunk.y && other.x + other.width <= chunk.x + chunk.width && other.y + other.height <= chunk.y + chunk.height; });
+
+    // A cell belongs to the first chunk that holds it, so the new chunk goes before those that keep an empty part under it.
+    layer.chunks.insert(layer.chunks.begin(), std::move(chunk));
     recordChange(Change::Kind::Cells, layer.id, column, row, columns, rows);
+}
+
+void Map2D::clearCovered(Layer::Chunk& chunk, const Layer::Chunk& cover) {
+    const int left = std::max(chunk.x, cover.x);
+    const int right = std::min(chunk.x + chunk.width, cover.x + cover.width);
+    const int bottom = std::min(chunk.y + chunk.height, cover.y + cover.height);
+    for (int row = std::max(chunk.y, cover.y); row < bottom; ++row) {
+        for (int column = left; column < right; ++column) {
+            chunk.gids[static_cast<std::size_t>((row - chunk.y) * chunk.width + (column - chunk.x))] = 0;
+        }
+    }
 }
 
 void Map2D::removeChunk(std::string_view name, int column, int row) {
     Layer& layer = requireTileLayer(name);
+    if (!infinite) {
+        throw std::invalid_argument("Only the tile layers of an infinite map have chunks.");
+    }
+
     const auto found = std::ranges::find_if(layer.chunks, [column, row](const Layer::Chunk& chunk) { return chunk.x == column && chunk.y == row; });
     if (found == layer.chunks.end()) {
         return;

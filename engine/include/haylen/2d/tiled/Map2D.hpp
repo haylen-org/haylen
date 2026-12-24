@@ -160,7 +160,7 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     Layer& addLayer(Layer layer);
     void removeLayer(std::string_view name);
 
-    // Sets the cells of a rectangle of a tile layer from a grid, where each value plus `firstGid` becomes the global tile id of its cell and negative values leave cells empty. A tile that no tileset holds or a cell outside the layer throws before any cell changes. A chunk of an infinite map takes the place of the chunk it covers, and an empty grid area removes nothing.
+    // Sets the cells of a rectangle of a tile layer from a grid, where each value plus `firstGid` becomes the global tile id of its cell and negative values leave cells empty. A tile that no tileset holds or a cell outside the layer throws before any cell changes. A chunk of an infinite map replaces the chunk that starts at the same cell and takes the cells it covers from the others, and removing a chunk where none starts changes nothing.
     void fill(std::string_view layer, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column = 0, int row = 0);
     void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid& grid, std::uint32_t firstGid);
     void removeChunk(std::string_view layer, int column, int row);
@@ -232,6 +232,9 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     [[nodiscard]] std::uint32_t requireTile(std::int32_t value, std::uint32_t firstGid) const;
     [[nodiscard]] std::uint32_t nextLayerId() const noexcept;
     void recordRemoved(const Layer& layer);
+
+    // Empties the cells of a chunk that another chunk covers.
+    static void clearCovered(Layer::Chunk& chunk, const Layer::Chunk& cover);
     static void collectImages(const Layer& layer, std::vector<Image>& images);
     static void attachLayer(Layer& layer, const TextureLoader& load);
     static void applyToLayer(Layer& layer, const PropertyTypes& types);

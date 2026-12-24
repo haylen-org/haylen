@@ -495,6 +495,25 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
     EXPECT_EQ(endless.getChangesSince(1)->front().width, 4);
     EXPECT_EQ(endless.getChangesSince(1)->front().height, 3);
 
+    // A chunk over parts of others takes the cells that it covers from them, and one that it covers whole leaves.
+    Map2D streamed = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
+    streamed.setChunk("ground", 100, 0, spatial2d::CellGrid(4, 4, 0), 1);
+    streamed.setChunk("ground", 104, 0, spatial2d::CellGrid(4, 4, 0), 1);
+    streamed.setChunk("ground", 103, 1, spatial2d::CellGrid(1, 1, 0), 1);
+    const std::size_t chunks = test::TiledHelper::layer(streamed, "ground").chunks.size();
+    streamed.setChunk("ground", 102, 0, spatial2d::CellGrid(4, 4, 2), 1);
+    EXPECT_EQ(test::TiledHelper::layer(streamed, "ground").chunks.size(), chunks);
+    EXPECT_EQ(streamed.getTile("ground", 101, 0), 1U);
+    EXPECT_EQ(streamed.getTile("ground", 102, 0), 3U);
+    EXPECT_EQ(streamed.getTile("ground", 105, 3), 3U);
+    EXPECT_EQ(streamed.getTile("ground", 106, 3), 1U);
+    streamed.setTile("ground", 103, 1, 0);
+    EXPECT_EQ(streamed.getTile("ground", 103, 1), 0U);
+    streamed.removeChunk("ground", 102, 0);
+    EXPECT_EQ(streamed.getTile("ground", 103, 0), 0U);
+    EXPECT_EQ(streamed.getTile("ground", 107, 0), 1U);
+    EXPECT_THROW(map.removeChunk("ground", 0, 0), std::invalid_argument);
+
     EXPECT_THROW(map.setTile("things", 0, 0, 1), std::invalid_argument);
     EXPECT_THROW(map.setTile("ground", 0, 0, 5000), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(map.getTile("missing", 0, 0)), std::invalid_argument);

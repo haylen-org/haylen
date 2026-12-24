@@ -697,7 +697,7 @@ map:fill('ground', grid, first)
 
 #### map:setChunk(layer, column, row, grid, firstGid)
 
-Puts a chunk of the size of `grid` at the cell `column`, `row` of a tile layer of an infinite map. It replaces the chunk that starts at that cell. The values of the grid are read like those of `map:fill`, with `firstGid` 1 by default. So a streamed world adds the chunks near the player. A finite map raises `Only the tile layers of an infinite map have chunks.`, and a chunk with a cell more than 16777216 cells from the origin raises `The chunk at <column>, <row> reaches farther than 16777216 cells from the origin.`.
+Puts a chunk of the size of `grid` at the cell `column`, `row` of a tile layer of an infinite map. It replaces the chunk that starts at that cell, and takes the cells it covers from the other chunks, so each cell belongs to the newest chunk over it. The values of the grid are read like those of `map:fill`, with `firstGid` 1 by default. So a streamed world adds the chunks near the player. A finite map raises `Only the tile layers of an infinite map have chunks.`, and a chunk with a cell more than 16777216 cells from the origin raises `The chunk at <column>, <row> reaches farther than 16777216 cells from the origin.`.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -713,7 +713,7 @@ print(#map:layer('ground').chunks) -- 1
 
 #### map:removeChunk(layer, column, row)
 
-Removes the chunk that starts at the cell `column`, `row` of a tile layer of an infinite map. So a streamed world drops the chunks far from the player. A finite map raises `Only the tile layers of an infinite map have chunks.`.
+Removes the chunk that starts at the cell `column`, `row` of a tile layer of an infinite map. So a streamed world drops the chunks far from the player. Nothing happens where no chunk starts. A finite map raises `Only the tile layers of an infinite map have chunks.`.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
