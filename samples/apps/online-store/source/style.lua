@@ -18,7 +18,7 @@ Style.color = {
     star = '#FFE0A526',
 }
 
--- The type scale, the sizes of the em square that the UI sizes every font by. Titles and prices are set in Crimson Text, a serif, and everything else in Hind, each step about a quarter larger than the one below it.
+-- The type scale, the sizes of the em square that the UI sizes every font by. Titles and prices are set in Crimson Text, a serif, and everything else in Hind, and from the body up each step is about a third larger than the one below it.
 Style.type = {caption = 18, body = 22, label = 21, heading = 29, title = 40, display = 53}
 
 -- The spacing scale, in steps of four units, for every gap and padding. The store breathes, so its pages keep wide margins.

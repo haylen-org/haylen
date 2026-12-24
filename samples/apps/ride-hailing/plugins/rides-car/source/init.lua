@@ -22,7 +22,7 @@ function car.startGuidanceAsync(guidance)
     return handle:callAsync('startGuidance', guidance)
 end
 
--- Hands over the images of the buttons that CarPlay draws over the map, `images` a list of `{name, style, png}` with the bytes of a PNG file of `scale` pixels in a point for each button and each style, `light` or `dark`. The names are `zoomIn`, `zoomOut`, `pan`, `routes`, `close`, `recenter` and `end`, and a button shows once its images arrived. Answers `{connected}`.
+-- Hands over the images of the buttons that the car draws over the map, `images` a list of `{name, style, png}` with the bytes of a PNG file of `scale` pixels in a point for each button and each style, `light` or `dark`. The names are `zoomIn`, `zoomOut`, `pan`, `routes`, `close`, `recenter` and `end`, and a button shows once its images arrived. Answers `{connected}`.
 function car.setButtonImagesAsync(scale, images)
     local list = {}
     for index, image in ipairs(images) do

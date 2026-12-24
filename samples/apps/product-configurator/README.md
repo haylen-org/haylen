@@ -8,7 +8,7 @@ Haylen Configurator is an app sample of a product configurator: a made-up lounge
 haylen app run samples/apps/product-configurator
 ```
 
-On a wide window the options sit in a card beside the chair, and on a narrow one, such as a phone held upright, they sit under it. A drag or one finger turns the camera around the chair, a right drag or two fingers pan it, and the wheel, a pinch, the triggers or the keys Z and X bring it closer, while the arrows and the sticks move between the options once the options hold the focus. The camera always frames the chair in the part of the screen that the bar and the options leave free.
+On a wide window the options sit in a card beside the chair, and on a narrow one, such as a phone held upright, they sit under it. A drag or one finger turns the camera around the chair, a right drag or two fingers pan it, and the wheel, a pinch or the triggers bring it closer or farther, while the arrows and the sticks move between the options once the options hold the focus. The camera always frames the chair in the part of the screen that the bar and the options leave free.
 
 | Part | What it shows |
 | --- | --- |

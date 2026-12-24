@@ -48,7 +48,7 @@ Every attack has its own effect, a sprite animation of the effects atlas togethe
 
 | Kind | First night | How it fights |
 | --- | --- | --- |
-| Imp | 1 | Small and fast, lands in pairs, weaves from side to side and bites. |
+| Imp | 1 | Small and fast, lands in pairs, weaves from side to side and rakes with its claws. |
 | Brute | 1 | Slow and tough, glows red while it winds up and smashes the ground in front of it. |
 | Thrower | 2 | Keeps its distance and throws javelins. |
 | Bomber | 3 | Lobs bombs that land on a marked circle and burst there. |

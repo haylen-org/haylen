@@ -1,6 +1,6 @@
 # 🚗 Haylen Dashboard
 
-Haylen Dashboard is an interactive electric-vehicle cockpit sample. Its 16:9 cockpit has a cyan-to-amber instrument ring, perspective road and traffic in the centre, navigation and trip data on the left, battery and vehicle status on the right, and separate climate zones around the dock. The portrait layout stacks the same instruments and controls. The dock's five screens use the navigation card as their content area, leaving the driving instruments and climate controls visible.
+Haylen Dashboard is an interactive electric-vehicle cockpit sample. Its 16:9 cockpit has a cyan-to-amber instrument ring, perspective road and traffic in the center, navigation and trip data on the left, battery and vehicle status on the right, and separate climate zones around the dock. The portrait layout stacks the same instruments and controls. The dock's five screens use the navigation card as their content area, leaving the driving instruments and climate controls visible.
 
 ## Run the dashboard
 
@@ -16,13 +16,13 @@ haylen app run samples/apps/car-dashboard
 | Apple TV simulator | `haylen app run samples/apps/car-dashboard --target tvos-simulator` |
 | Android emulator | `haylen app run samples/apps/car-dashboard --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/car-dashboard --target web` |
-| iOS touch and orientation tests | `haylen app test samples/apps/car-dashboard --target ios-simulator` |
+| UI tests of iOS | `haylen app test samples/apps/car-dashboard --target ios-simulator` |
 
 ## Use the controls
 
 Click or tap a control. Tab, the arrow keys, the gamepad directions and the TV remote move focus. Enter, Space, the gamepad south button and the remote Select button activate it.
 
-| Control | Behaviour |
+| Control | Behavior |
 | --- | --- |
 | Map | Search opens the destination picker. Plus and minus change map zoom. The compass switches between travel direction and north up. The selected route updates the next turn, distance, ETA and arrival state. |
 | Climate | Each zone adjusts in 0.5 °C steps. **AUTO** switches between automatic climate and off. The seat icon cycles through off and three heating levels. Both zones contribute to the cabin temperature. |
@@ -35,7 +35,7 @@ Click or tap a control. Tab, the arrow keys, the gamepad directions and the TV r
 
 ## Simulation
 
-The car starts on a repeatable drive at 87 km/h with 72% battery. It slows before turns and on approach to the destination. The model uses rolling resistance, aerodynamic drag and acceleration to estimate power. Braking can recover battery energy. The consumption chart keeps a rolling history of net energy per distance, and tyre pressure and coolant indication follow the drive. On a wet road the traction and ABS indicators respond to simulated intervention.
+The car starts on a repeatable drive at 87 km/h with 72% battery. It slows before turns and on approach to the destination. The model uses rolling resistance, aerodynamic drag and acceleration to estimate power. Braking can recover battery energy. The consumption chart keeps a rolling history of net energy per distance, and tire pressure and coolant indication follow the drive. On a wet road the traction and ABS indicators respond to simulated intervention.
 
 The sample owns all its data. The road scene, GPS map, battery, climate, instruments, connectivity indicators and telephone are simulated. Local music plays through `haylen.audio`. An embedded deployment needs a vehicle-specific, validated data source and a device integration for its display and controls. Keep the sample's simulation separate from any vehicle bus or safety-critical system.
 
@@ -48,7 +48,7 @@ The sample owns all its data. The road scene, GPS map, battery, climate, instrum
 | `layout.lua`, `cluster.lua`, `panels.lua`, `map.lua` | Instrument placement, gauge and road, cards, projected city and route. |
 | `controls.lua`, `console.lua`, `media.lua` | Retained controls, in-dash tabs and local audio. |
 | `tour.lua` | Automatic checks for route transitions, regeneration, climate, cruise, trip reset, dock navigation and media state. The headless player starts the tour automatically. |
-| `ui-tests/apple/ControlsTests.swift` | Exercises the map, climate, music, phone, trip and driving settings of the iOS app with touch. |
+| `ui-tests/apple/ControlsTests.swift` | Taps the controls of the map, the climate, the dock and its five screens in the iOS app and checks what they show. |
 
 ## Style guide
 

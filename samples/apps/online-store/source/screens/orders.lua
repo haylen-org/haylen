@@ -1,4 +1,4 @@
--- The orders tab: the orders with their state, the newest on top, each opening its progress.
+-- The list of the orders tab: the orders with their state, the newest on top, each opening its progress.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')

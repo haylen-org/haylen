@@ -414,7 +414,7 @@ function Home:restore(choices)
     self.revision = self.revision + 1
 end
 
--- The number of lights on and of doors unlocked.
+-- The number of lights that are on, over every room.
 function Home:lightsOn()
     local count = 0
     for _, room in ipairs(self.rooms) do

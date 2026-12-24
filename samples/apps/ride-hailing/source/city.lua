@@ -220,7 +220,7 @@ function City:route(fromColumn, fromRow, toColumn, toRow, behindColumn, behindRo
     return points, cost[goal] or 0
 end
 
--- Returns the length of a route and the point at a distance along it.
+-- Returns the length of a route.
 function City.routeLength(points)
     local length = 0
     for index = 3, #points, 2 do
@@ -229,6 +229,7 @@ function City.routeLength(points)
     return length
 end
 
+-- Returns the point at a distance along a route and the direction of the route there, which is zero past its end.
 function City.pointAlong(points, distance)
     for index = 3, #points, 2 do
         local x1, y1, x2, y2 = points[index - 2], points[index - 1], points[index], points[index + 1]
@@ -242,7 +243,7 @@ function City.pointAlong(points, distance)
     return points[#points - 1], points[#points], 0, 0
 end
 
--- Returns the points of a route up to a distance, for the part a courier still has to ride.
+-- Returns the points of a route from a distance along it to its end, for the part that a driver still has to ride.
 function City.routeFrom(points, distance)
     local rest = {}
     local x, y = City.pointAlong(points, distance)

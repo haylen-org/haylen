@@ -35,7 +35,7 @@ Style.map = {
     bridge = '#FFFFFFFF',
 }
 
--- The type scale, the sizes of the em square that the UI sizes every font by: clear and compact, with large numbers for times and prices, each step about a third larger than the one below it.
+-- The type scale, the sizes of the em square that the UI sizes every font by: clear and compact, with large numbers for times and prices, each step from the body up at least a third larger than the one below it.
 Style.type = {caption = 19, body = 23, label = 23, heading = 32, title = 43, display = 64}
 
 -- The spacing scale, in steps of four units, for every gap and padding.

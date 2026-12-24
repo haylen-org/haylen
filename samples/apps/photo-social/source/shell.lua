@@ -39,7 +39,7 @@ end
 -- Mounts the frame and the tabs in the middle of the frame, starts the routes of the links over the tabs, and shows a banner for each answer that arrives in a chat that does not show.
 function Shell.scene:enter()
     Shell.gui = ui.mount(Shell.frame(), {owner = self, sharedFocus = true})
-    -- The toasts and snackbars keep above the bars of the frame, so they never cover the tabs or the player.
+    -- The toasts and snackbars keep above the bars of the frame, so they never cover the tabs.
     ui.setMessageArea{gui = Shell.gui, id = 'middle'}
     Shell.adaptFrame()
     local tabs = {}

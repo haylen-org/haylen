@@ -1,4 +1,4 @@
--- The messages tab: the conversations, the newest on top, with a dot on those with messages not read yet, narrowed by a typed name.
+-- The list of the messages tab: the conversations, the newest on top, with a dot on those with messages not read yet, narrowed by a typed name.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')

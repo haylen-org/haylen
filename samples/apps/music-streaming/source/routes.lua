@@ -1,4 +1,4 @@
--- The routes of the app: the location of every screen that a link opens, such as "artist/12" or "album/30?track=4". The links of the scheme of the app, "haylenmusic://artist/12", and of its web host, "https://music.example.com/artist/12", open them from a cold start and while the app runs, and the screens that the person opens by hand go through the same routes, so the router knows where every screen leads and builds the navigation again after the system ended the app.
+-- The routes of the app: the location of every screen that a link opens, such as "artist/12" or "album/30?track=264". The links of the scheme of the app, "haylenmusic://artist/12", and of its web host, "https://music.example.com/artist/12", open them from a cold start and while the app runs, and the screens that the person opens by hand go through the same routes, so the router knows where every screen leads and builds the navigation again after the system ended the app.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 

@@ -103,7 +103,7 @@ function MapView:begin()
     Rides.city:draw(Style.map, self.camera:visibleBounds())
 end
 
--- The cars of the city seen from above, white with their windows, the same size on the screen at every zoom.
+-- The cars of the city seen from above, each in its color and the same size on the screen at every zoom.
 function MapView:drawTraffic()
     for _, car in ipairs(Rides.traffic.cars) do
         if car.x then

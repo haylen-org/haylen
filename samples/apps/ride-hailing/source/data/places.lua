@@ -19,7 +19,7 @@ Places.kinds = {
     {'Stadium', {'City', 'River', 'Arena'}},
 }
 Places.streets = {'Harbor Lane', 'Market Street', 'Garden Row', 'Maple Avenue', 'Lantern Way', 'River Road', 'Hill Street', 'Station Square', 'Copper Street', 'Willow Avenue', 'North Road', 'Bridge Street'}
--- The places the person saved, with the first places of the list as their corners.
+-- The places that the person saved, each with its corner of the city.
 Places.saved = {
     {id = 'home', text = 'Home', icon = 'home', corner = {3, 13}, line = '12 Harbor Lane'},
     {id = 'work', text = 'Work', icon = 'work', corner = {12, 3}, line = '480 Market Street'},

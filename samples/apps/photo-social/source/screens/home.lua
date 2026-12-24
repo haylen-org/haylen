@@ -1,4 +1,4 @@
--- The home tab: the row of stories and the feed of posts from the people the person follows. A phone shows the pictures from edge to edge under the wordmark, and a wide window shows the posts as cards in a column, with suggestions of people to follow beside it when there is room.
+-- The home tab: the row of stories and the feed of posts from the people the person follows. A phone shows the pictures as prints with a small margin under the wordmark, and a wide window shows the posts as cards in a column, with suggestions of people to follow beside it when there is room.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')

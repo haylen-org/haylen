@@ -19,7 +19,7 @@ Style.color = {
     yellow = '#FFFFD24A',
 }
 
--- The type scale, the sizes of the em square that the UI sizes every font by: large and heavy headings over a quieter body, each step about a third larger than the one below it.
+-- The type scale, the sizes of the em square that the UI sizes every font by: large and heavy headings over a quieter body, each step from the body up about 1.4 times the one below it.
 Style.type = {caption = 18, body = 22, label = 21, heading = 31, title = 43, display = 59}
 
 -- The spacing scale, in steps of four units, for every gap and padding.
