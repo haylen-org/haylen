@@ -1628,11 +1628,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `Particles3DTest.RefusesUnknownOptionsAndShapes`, `Camera3DTest.AnswersWithClearSentencesForWrongValues`, `RenderWorld3DTest.AnswersWithClearSentencesForWrongValues`, `Renderer3DTest.AnswersWithClearSentencesForWrongCalls` e `Environment3DTest.RefusesWrongOptions`. Esperado: Cada módulo 3D recusa opção desconhecida ou valor errado com uma frase clara.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests` inteiro: suíte `ReferenceTest`. Esperado: Todo tipo e função dos módulos 3D está na referência e segue os nomes combinados.
-
 #### Attachments
 
 - None
@@ -8264,11 +8259,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Model3DTest.BendsAndMorphsACharacterInOneFrame`. Esperado: Um personagem dobra os ossos e muda de forma no mesmo quadro, com os vértices no lugar certo.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests` inteiro: suíte `Model3DTest`. Esperado: Todos os arquivos glTF de teste carregam e instanciam como o arquivo descreve.
-
 #### Attachments
 
 - None
@@ -9154,7 +9144,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** epic
 - **Priority:** medium
 - **Complexity:** 9
-- **Progress:** Os cards do épico estão lidos um a um contra a `main`, pelo que o código faz. Os serviços que faltavam para código que só chama C estão na `main`: ler os arquivos do app, encerrar, pausar, reiniciar e abrir outros apps, rodar apps dentro do app, chamar outros plugins, tocar os sons e os vídeos do app, ouvir e mudar as telas da interface, a navegação e as sessões de rede. Também estão lá os mundos de física das duas dimensões, os efeitos de som, os mapas do Tiled, as curvas nas listas de desenho, a sessão de XR com o que ela rastreia e a geração procedural 3D de terrenos e blocos. Em trabalho: as juntas e os personagens do 3D, as partículas dos nós, a navegação do app, as malhas geradas e o estado que um plugin guarda e refaz.
+- **Progress:** Os cards do épico estão lidos um a um contra a `main`, pelo que o código faz. Os serviços que faltavam para código que só chama C estão na `main`: ler os arquivos do app, encerrar, pausar, reiniciar e abrir outros apps, rodar apps dentro do app, chamar outros plugins, tocar os sons e os vídeos do app, ouvir e mudar as telas da interface, a navegação e as sessões de rede. Também estão lá os mundos de física das duas dimensões, os efeitos de som, os mapas do Tiled, as curvas nas listas de desenho, a sessão de XR com o que ela rastreia e a geração procedural 3D de terrenos e blocos. Entraram também as juntas e os personagens das duas dimensões, as partículas dos nós, as malhas de prédios, cidades, árvores e blocos, e o estado que um plugin guarda e refaz. Em trabalho: a navegação do app, os tecidos e os líquidos, e os veículos e os bonecos de física.
 
 #### Description
 
@@ -14933,11 +14923,6 @@ Testes de Lua e referência de cada um.
 
 - [ ] O que a descrição pede existe em C++ e em Lua, com testes de núcleo e de Lua que provam o comportamento, e sem chamada por item atravessando a fronteira do Lua nos caminhos quentes.
 - [ ] A referência e o guia do módulo mostram o recurso com exemplos completos, e um teste do projeto de testes o demonstra onde fizer sentido.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `CameraRig2DTest.ReadsAndChangesItsOptionsAndZones`, `Graphics2DTest.ReadsTheKindAndOptionsOfTheOpenCanvas`, `Animation3DTest.EditsOneTrackIntoNewTracks`, `Navigation3DTest.ReadsBackWhatItsGeometryHolds`, `UiTest.MeasuresTheRootAtAWidth` e `TextTest.SegmentsTextByTheRulesOfUnicode`. Esperado: Cada capacidade que faltava no Lua responde como a do C++.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `Physics2DTest.RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwnerEnds`, `Physics3DTest.TellsItsListenersThatTheWorldEnded`, `Physics3DTest.MakesWorldsAndShapesWithTheBackendThatTheirOptionsName` e `ReferenceTest`. Esperado: A física aceita ganchos de passo e escolha de backend pelo Lua, e a referência cita tudo.
 
 #### Attachments
 
@@ -23745,11 +23730,6 @@ O plugin `colyseus` registra no MessagePack da engine os tipos de extensão 0 e 
 - [ ] Um codificador leva as suas extensões, e dois codificadores com o mesmo tipo não colidem.
 - [ ] Testes de C++ e de Lua, e a referência de `haylen.net` descreve as extensões.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `MessagePackReaderTest.ReadsAndWritesTimestampsInTheirThreeForms` e `MessagePackReaderTest.RefusesTimestampsOutsideTheirForms`. Esperado: A data do MessagePack vai e volta nos três tamanhos do formato e uma data fora deles é recusada.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `MessagePackTest.DecodesAndEncodesTheExtensionsOfEachCodec` e `MessagePackTest.ReadsAndWritesTheTimestampOfMessagePack`. Esperado: Cada codec do Lua tem as extensões dele, sem misturar com as de outro codec.
-
 #### Attachments
 
 ### KB-762
@@ -24627,7 +24607,7 @@ Cada dependência ligada nomeia o seu arquivo de licença e o seu nome SPDX onde
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Na `main`: um plugin de qualquer linguagem cria, muda e lê texturas e alvos de desenho, desenha texturas, malhas e telas inteiras em 2D dentro deles, com luzes e sombras, mede a luz de um ponto do 2D, converte os arquivos de um formato em arquivos que um tipo de asset da engine lê, e entrega as suas próprias texturas e objetos como se fossem da engine, com a recarga quando o arquivo muda. Ele também faz esqueletos e atlas do 2D, esqueletos e clipes do 3D, e comanda os animadores das duas dimensões: camadas, transições, movimento da raiz, pose e eventos. Um plugin que sai espera acabar o trabalho que ainda roda dentro dele. Escritos e lidos num ramo local: malhas, modelos, mundos com luzes, câmeras e vistas de 3D, a luz assada e a luz de um ponto, os terrenos, as fontes dos pedaços de um terreno grande e os mapas de blocos com os seus tijolos. Do que a conferência do contrato achou, já estão na `main`: ouvir e mudar uma tela da interface, a física das duas dimensões, com as juntas e os personagens do 2D, os sons e os efeitos de som, os vídeos, os mapas do Tiled, as curvas, as conexões de rede, a sessão de XR e os geradores de terrenos e blocos. Em trabalho: as juntas e os personagens do 3D, a navegação, as partículas dos nós e as malhas dos geradores. Os testes rodam agora no M4.
+- **Progress:** Na `main`: um plugin de qualquer linguagem cria, muda e lê texturas e alvos de desenho, desenha texturas, malhas e telas inteiras em 2D dentro deles, com luzes e sombras, mede a luz de um ponto do 2D, converte os arquivos de um formato em arquivos que um tipo de asset da engine lê, e entrega as suas próprias texturas e objetos como se fossem da engine, com a recarga quando o arquivo muda. Ele também faz esqueletos e atlas do 2D, esqueletos e clipes do 3D, e comanda os animadores das duas dimensões: camadas, transições, movimento da raiz, pose e eventos. Um plugin que sai espera acabar o trabalho que ainda roda dentro dele. Escritos e lidos num ramo local: malhas, modelos, mundos com luzes, câmeras e vistas de 3D, a luz assada e a luz de um ponto, os terrenos, as fontes dos pedaços de um terreno grande e os mapas de blocos com os seus tijolos. Do que a conferência do contrato achou, já estão na `main`: ouvir e mudar uma tela da interface, a física das duas dimensões, com as juntas e os personagens, as partículas dos nós, os sons e os efeitos de som, os vídeos, os mapas do Tiled, as curvas, as conexões de rede, a sessão de XR com o que ela mede do ambiente, os geradores do 3D com as suas malhas e os estados que um modelo de rede guarda e refaz. Em trabalho: a navegação, os tecidos e os líquidos do 3D, e os veículos e os bonecos de física. Os testes do que entrou até as 8h de 24 de dezembro passaram num Mac.
 
 #### Description
 
