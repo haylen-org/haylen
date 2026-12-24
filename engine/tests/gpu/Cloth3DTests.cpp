@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -48,7 +49,13 @@ class GpuCloth3DTest : public test::Renderer3DFixture {
     static constexpr int kTolerance = 12;
     static constexpr int kDifferentPixels = 200;
 
-    // How far the first pixels of the cloth from the top, which hang from its pins, moved to the right in the motion image, in pixels, and the farthest that any of them moved along either axis.
+    // A surface that stands still reads the difference of its two places on the screen, which the shader computes along two ways that round apart.
+    // Each place divides two clip coordinates, which each round four times in the matrix of the world, four in the one of the camera and three between the corners of a triangle, and a graphics API lets the division miss by five more roundings.
+    // Each rounding is at most half an epsilon of a place that lies within half the side of the view, in pixels.
+    static constexpr int kPlaceRoundings = 2 * (4 + 4 + 3) + 5;
+    static constexpr float kStill = static_cast<float>(2 * kPlaceRoundings) * (std::numeric_limits<float>::epsilon() * 0.5F) * (static_cast<float>(kSide) * 0.5F);
+
+    // How far the first pixels of the cloth from the top, which its pins hold, moved to the right in the motion image, in pixels, and the farthest that any of them moved along either axis.
     struct Motion {
         float atPins = 0.0F;
         float farthest = 0.0F;
@@ -82,6 +89,10 @@ TEST_P(GpuCloth3DTest, BlowsAsTheClothOfTheTaskPool) {
     }
 
     useSize(kSide);
+
+    // The wind lifts the cloth until part of it turns away from the light, so it shows by what it covers in front of a color that no light of the scene gives it.
+    const math::Color backdrop{0.0F, 0.0F, 1.0F, 1.0F};
+    camera.clearColor = backdrop;
     lighting3d::Light3D light;
     light.direction = {-0.4F, -0.7F, -0.6F};
     static_cast<void>(world->addLight(light));
@@ -121,7 +132,7 @@ TEST_P(GpuCloth3DTest, BlowsAsTheClothOfTheTaskPool) {
 
     const test::ImageComparison::Result result = test::ImageComparison::compare(images[1], images[0], kTolerance);
     EXPECT_LE(result.differing, kDifferentPixels) << result.largest;
-    EXPECT_GT(test::ImageComparison::compare(images[0], graphics::Image(kSide, kSide, math::Color::black()), kTolerance).differing, 2000) << "The cloth never showed.";
+    EXPECT_GT(test::ImageComparison::compare(images[0], graphics::Image(kSide, kSide, backdrop), kTolerance).differing, 2000) << "The cloth never showed.";
 }
 
 // The effects that follow the motion of the surfaces see a cloth move by the way of its pins, stand still in the first frame without an update, and jump to another place without a trail when it restarts there.
@@ -143,17 +154,22 @@ TEST_P(GpuCloth3DTest, TellsTheViewsHowFarItsVerticesMoved) {
     }));
     // clang-format on
 
+    // The first rows of pixels lie between the three rows of vertices that the box of the pins holds, so they move by the way of the pins alone.
     for (const Simulation simulation : {Simulation::Cpu, Simulation::Gpu}) {
         SCOPED_TRACE(simulation == Simulation::Cpu ? "The task pool moves the cloth." : "The compute programs move the cloth where the device runs them.");
         const Cloth3D::Options options{
-            .pinnedBox = math::Box3D{{-1.0F, -0.01F, -0.76F}, {1.0F, 0.01F, -0.74F}},
+            .pinnedBox = math::Box3D{{-1.0F, -0.01F, -0.76F}, {1.0F, 0.01F, -0.62F}},
             .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi),
             .simulation = simulation,
         };
         const std::shared_ptr<Cloth3D> cloth = fixture->engine().getService<Particles3DPlugin>().makeCloth(graphics3d::Primitives3D::plane({.size = {1.6F, 1.5F}, .widthSegments = 24, .depthSegments = 24}), options);
         const graphics3d::MeshInstance3D shown = world->add({.mesh = cloth->getMesh(), .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .doubleSided = true})}});
 
-        // Each update takes the pins a centimeter to the right or back, while the programs and the pipelines still compile without a motion.
+        // A view skips its effects, and the probe with them, while the pipelines of its surfaces compile.
+        fixture->frames(1);
+        ASSERT_TRUE(fixture->frameUntil([this] { return fixture->engine().isFrameComplete(); })) << "The cloth never drew.";
+
+        // Each update takes the pins a centimeter to the right or back, while the programs that move the cloth still compile without a motion.
         constexpr float kWay = 0.01F;
         float side = 0.0F;
         Motion moving;
@@ -166,12 +182,12 @@ TEST_P(GpuCloth3DTest, TellsTheViewsHowFarItsVerticesMoved) {
             fixture->frames(1);
             colors = fixture->engine().getGraphics().getGpu().readImage(target.getColorAttachment(0), kSide, kSide, gpu::Device::ReadbackLayout::Rgba8);
             moving = measure(probe->read(*fixture));
-            return moving.farthest > 0.0F && side > 0.0F;
+            return moving.farthest > kStill && side > 0.0F;
         });
         // clang-format on
         ASSERT_TRUE(followed) << "No view saw the cloth move.";
         const float pixels = kWay * static_cast<float>(kSide) / (2.0F * 4.0F * std::tan(camera.fieldOfView * 0.5F));
-        EXPECT_NEAR(moving.atPins, pixels, pixels * 0.15F);
+        EXPECT_NEAR(moving.atPins, pixels, pixels * 0.05F);
 
         // The white cloth on black shows its light wherever its motion drew, besides the few pixels of its edge that two programs may round apart.
         std::optional<std::vector<std::uint8_t>> light;
@@ -192,7 +208,7 @@ TEST_P(GpuCloth3DTest, TellsTheViewsHowFarItsVerticesMoved) {
         cloth->setPose({}, cloth->getRotation());
         cloth->update(Cloth3D::kStep);
         fixture->frames(2);
-        EXPECT_EQ(measure(probe->read(*fixture)).farthest, 0.0F) << "A cloth without an update still moved.";
+        EXPECT_LT(measure(probe->read(*fixture)).farthest, kStill) << "A cloth without an update still moved.";
 
         cloth->setPose({0.4F, 0.0F, 0.0F}, cloth->getRotation());
         cloth->restart();
@@ -200,7 +216,7 @@ TEST_P(GpuCloth3DTest, TellsTheViewsHowFarItsVerticesMoved) {
         fixture->frames(1);
         const Motion restarted = measure(probe->read(*fixture));
         EXPECT_GT(restarted.covered, kSide * kSide / 16) << "The cloth never showed again.";
-        EXPECT_EQ(restarted.farthest, 0.0F) << "The jump of the restart passed for motion.";
+        EXPECT_LT(restarted.farthest, kStill) << "The jump of the restart passed for motion.";
         world->remove(shown);
     }
 }
