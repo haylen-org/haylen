@@ -75,23 +75,36 @@ bool ConversationsService::isFinished(HaylenHandle walk) {
     return find(walk).state->isFinished();
 }
 
+// The functions and the steps of plugins that a walk runs may release the walk, so the call keeps its state until it returns.
 void ConversationsService::advance(HaylenHandle walk) {
-    ConversationState& state = *find(walk).state;
+    const std::shared_ptr<ConversationState> state = find(walk).state;
+    if (state->isFinished()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The walk through the conversation finished, so it has no line to go on from.");
+    }
+
+    if (!state->getChoices().empty()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The walk through the conversation offers choices, so it goes on with \"choose\".");
+    }
+
     try {
-        state.advance();
-    } catch (const std::logic_error&) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, state.isFinished() ? "The walk through the conversation finished, so it has no line to go on from." : "The walk through the conversation offers choices, so it goes on with \"choose\".");
+        state->advance();
+    } catch (const std::logic_error& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
 }
 
 void ConversationsService::choose(HaylenHandle walk, std::uint32_t place) {
-    ConversationState& state = *find(walk).state;
-    const std::size_t count = state.getChoices().size();
+    const std::shared_ptr<ConversationState> state = find(walk).state;
+    const std::size_t count = state->getChoices().size();
     if (place >= count) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The walk through the conversation offers {} choices, so it has no choice at the place {}.", count, place));
     }
 
-    state.choose(place);
+    try {
+        state->choose(place);
+    } catch (const std::logic_error& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
 }
 
 const core::Variant& ConversationsService::getVariable(HaylenHandle walk, std::string_view name) {

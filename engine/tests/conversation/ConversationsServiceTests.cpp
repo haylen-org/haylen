@@ -130,6 +130,19 @@ TEST_F(ConversationsServiceTest, StartsWithTheVariablesOfThePluginAndEndsWithIts
     EXPECT_EQ(resultOf([&] { static_cast<void>(conversations.getLine(walk)); }), HAYLEN_RESULT_STALE);
 }
 
+// A walk that meets a function that nobody adds says which one, also when it goes on from a line.
+TEST_F(ConversationsServiceTest, SaysWhyAWalkCannotGoOn) {
+    constexpr std::string_view kDocument = R"json({"nodes": {"start": {"steps": [{"text": "hello"}, {"text": "done", "if": "quests.done()"}]}}})json";
+    const HaylenHandle walk = conversations.create(kDocument, "start", 0, {.variables = core::Variant(), .seed = 0, .next = nullptr});
+    try {
+        conversations.advance(walk);
+        FAIL() << "The walk went on without the function.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_NE(std::string(error.what()).find("quests.done"), std::string::npos) << error.what();
+    }
+}
+
 TEST_F(ConversationsServiceTest, RefusesADocumentThatIsNoConversationAndANodeItLacks) {
     const ConversationsClient::Options options{.variables = core::Variant(), .seed = 0, .next = nullptr};
     EXPECT_EQ(resultOf([&] { static_cast<void>(conversations.create("{", "greeting", 0, options)); }), HAYLEN_RESULT_INVALID);
