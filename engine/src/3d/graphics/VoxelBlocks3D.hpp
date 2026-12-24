@@ -46,6 +46,9 @@ class VoxelBlocks3D final {
     // Picks the blocks of a frame, those with surfaces as many as the count and the empty ones, which cost far less, on top of it. Nothing is picked once the volume rests.
     void plan(const World& world, int most);
 
+    // Takes the last plan back, whose frame failed before the voxels took anything, so the next one picks its blocks again. Comes before the levels move.
+    void takeBack() noexcept;
+
     // Picks no block for a frame, such as one whose world is not ready to read.
     void rest() noexcept;
 
@@ -119,6 +122,18 @@ class VoxelBlocks3D final {
 
     static constexpr std::uint64_t kUnknown = ~std::uint64_t{0};
 
+    // What a plan moves on, as it was before the last one.
+    struct Progress {
+        std::array<Range, kLevels> held{};
+        std::uint64_t listKey = kUnknown;
+        std::uint64_t textureKey = kUnknown;
+        std::uint64_t lightKey = kUnknown;
+        std::size_t fillTurn = 0;
+        std::size_t lightTurn = 0;
+        std::int64_t remaining = 0;
+        std::optional<std::int64_t> awaited{};
+    };
+
     // The share of a block that the point goes past the middle of a level before the level follows.
     static constexpr double kSlack = 0.75;
 
@@ -143,6 +158,8 @@ class VoxelBlocks3D final {
     [[nodiscard]] static bool isFull(const Block& block) noexcept {
         return block.held != 0 && block.held != kUnknown;
     }
+
+    [[nodiscard]] Progress getProgress() const noexcept;
 
     // The block of the images that holds a block of the world.
     [[nodiscard]] Block& at(Level& level, const std::array<std::int64_t, 3>& block) const noexcept;
@@ -173,6 +190,7 @@ class VoxelBlocks3D final {
     std::optional<std::int64_t> awaited;
     std::uint64_t turn = 0;
     std::uint64_t revision = 0;
+    Progress beforePlan;
 };
 
 } // namespace haylen::graphics3d
