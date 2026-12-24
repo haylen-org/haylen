@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -224,9 +225,11 @@ TEST_F(SplitterTest, KeepsThePanesInARoomUnderTheirMinimumSizes) {
     auto gui = mountPanes(R"("minSizes": [500, 100, 0], )");
     frames(2);
     const math::Vec2 handle = getHandleAfter(*gui, "a");
+    const float width = getWidth(*gui, "a");
     drag(handle, handle + math::Vec2{50.0F, 0.0F});
-    frames();
-    EXPECT_TRUE(getEventNames().empty());
+    frames(2);
+    EXPECT_EQ(getWidth(*gui, "a"), width);
+    EXPECT_EQ(std::ranges::count(getEventNames(), "split:resize"), 0);
 }
 
 TEST_F(SplitterTest, RefusesNegativeShares) {

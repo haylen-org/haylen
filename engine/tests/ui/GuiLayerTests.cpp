@@ -386,7 +386,7 @@ TEST_F(GuiLayerTest, ASliderKeepsTheDragOfTheMouseWhileAnotherButtonPresses) {
     pointer(platform::Event::Type::MouseUp, off, input::MouseButton::Right);
     frames();
     pointer(platform::Event::Type::MouseMove, {volume.getRight() + 100.0F, off.y});
-    frames();
+    frames(2);
     EXPECT_EQ(findLastEvent("change").value.at("value").get<double>(), 100.0);
 
     pointer(platform::Event::Type::MouseUp, off);

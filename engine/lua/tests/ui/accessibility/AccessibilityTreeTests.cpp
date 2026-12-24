@@ -628,12 +628,12 @@ TEST_F(AccessibilityTreeTest, ReadsTheValueThatTheAppSetsInTheSameFrame) {
     fixture.runLua("gui = ui.mount(ui.textField{id = 'name', value = 'Ana', placeholder = 'Name'}, {placement = 'screen'})");
     fixture.frames(3);
 
-    fixture.runLua("gui:get('name').value = 'Beatriz'");
+    fixture.runLua("gui:set('name', {value = 'Beatriz'})");
     fixture.frames(1);
     EXPECT_EQ(get("Name").value, "Beatriz");
     EXPECT_EQ(get("Name").text.graphemes.size(), 7U);
 
-    fixture.runLua("gui:get('name').value = 'A\\xFF'");
+    fixture.runLua("gui:set('name', {value = 'A\\xFF'})");
     fixture.frames(1);
     EXPECT_EQ(get("Name").value, "A\uFFFD");
     EXPECT_EQ(get("Name").text.graphemes, (std::vector<std::uint32_t>{1, 3}));

@@ -79,6 +79,8 @@ TEST_F(EditableTextTest, KeepsTheCaretOnItsSideOfAWrap) {
     EXPECT_FLOAT_EQ(getCaret().top, start.top);
     EXPECT_FLOAT_EQ(press(input::Key::Down).top, entered.top);
 
+    // The second row is the shorter one, so the caret came down to its end and steps back into it before End brings it there again.
+    EXPECT_FLOAT_EQ(press(input::Key::Left).top, entered.top);
     const Caret row = press(input::Key::End);
     EXPECT_FLOAT_EQ(row.top, entered.top);
     EXPECT_LT(row.position, kLength);

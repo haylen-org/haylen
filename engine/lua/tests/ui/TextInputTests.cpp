@@ -181,7 +181,7 @@ TEST_F(TextInputTest, PublishesTheFocusedFieldWithItsKeyboard) {
     ASSERT_EQ(visible.size(), 4U);
     EXPECT_EQ(visible[0].bounds, test::LuaUiFixture::getComponent(*gui, "email").getBounds());
     EXPECT_EQ(visible[0].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Email, .returnKey = TextInput::ReturnKey::Go, .capitalization = TextInput::Capitalization::Words, .autocorrect = true, .maxLength = 40}));
-    EXPECT_EQ(visible[1].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Multiline}));
+    EXPECT_EQ(visible[1].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Multiline, .rowMoves = true}));
     EXPECT_EQ(visible[2].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Password, .capitalization = TextInput::Capitalization::None, .autocorrect = false}));
     EXPECT_EQ(visible[3].options.keyboard, TextInput::Keyboard::Text) << "Numeric keypads have no minus sign.";
     EXPECT_FLOAT_EQ(getInput().getTapSlop(), getUi().getBackend().getScrollArbiter().getDragSlop()) << "A press taps a field within the slop of a drag, in framebuffer pixels.";

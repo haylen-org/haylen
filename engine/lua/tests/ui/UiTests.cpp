@@ -418,7 +418,7 @@ TEST_F(UiTest, PassesTheKeyboardOptionsOfTextComponents) {
     const std::vector<TextInput::Field>& fields = fixture.device().getPlatformTextInput().getVisibleFields();
     ASSERT_EQ(fields.size(), 3U);
     EXPECT_EQ(fields[0].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Email, .returnKey = TextInput::ReturnKey::Next, .capitalization = TextInput::Capitalization::Words, .autocorrect = false, .maxLength = 40}));
-    EXPECT_EQ(fields[1].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Multiline, .returnKey = TextInput::ReturnKey::Send}));
+    EXPECT_EQ(fields[1].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Multiline, .returnKey = TextInput::ReturnKey::Send, .rowMoves = true}));
     EXPECT_EQ(fields[2].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Decimal, .returnKey = TextInput::ReturnKey::Done, .capitalization = TextInput::Capitalization::None, .autocorrect = false}));
 
     fixture.runLua("form:set('mail', {keyboard = 'url'})");
