@@ -44,13 +44,15 @@ void Animator3D::addClip(std::shared_ptr<const Clip3D> clip) {
 
     const std::string name = clip->getName();
     target.animator.clips.push_back(std::move(clip));
-    if (starts) {
-        target.animator.start();
-    }
     for (AnimatorComponent3D::Layer& layer : target.animator.layers) {
         if (!layer.player && layer.settings.clip == name) {
             target.animator.startLayer(layer);
         }
+    }
+
+    // A track of a plugin that the clip keys may end the animator while it tells its rest, so the clip starts last.
+    if (starts) {
+        target.animator.start();
     }
 }
 
@@ -121,7 +123,7 @@ void Animator3D::crossfade(std::string_view clip, const Crossfade& with) {
         requireTime(animator.player->getClip().getName(), with.fromTime);
     }
 
-    animator.crossfade(clip, with);
+    static_cast<void>(animator.crossfade(clip, with));
 }
 
 bool Animator3D::isCrossfading() const {
@@ -442,9 +444,17 @@ void Animator3D::save(State& state) const {
     state.origin = animator.node.getTree().getOrigin();
 }
 
-// The layers are what the app set up, so a restore takes back their weights and players and never adds or removes one.
+// The layers are what the app set up, so a restore takes back their weights and players and never adds or removes one. The tracks of plugins tell the rests of the clips that start again before the restore checks or changes anything, since a plugin may run code of the app meanwhile.
 void Animator3D::restore(const State& state) {
     AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    const bool playsAnother = !animator.player || animator.player->getClip().getName() != state.clip;
+    const bool starts = animator.clip != state.clip || (state.player && playsAnother);
+    std::shared_ptr<const Clip3D> played = starts ? animator.findClip(state.clip) : nullptr;
+    std::optional<AnimatorComponent3D::AskedTracks> asked = animator.askTracks(played, animator.restartsFade(state, starts) ? animator.findClip(state.fading) : nullptr);
+    if (!asked) {
+        return;
+    }
+
     const bool sameLayers = std::ranges::equal(animator.layers, state.layers, [](const AnimatorComponent3D::Layer& layer, const State::Layer& saved) { return layer.name == saved.name; });
     if (!sameLayers) {
         throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.");
@@ -471,10 +481,9 @@ void Animator3D::restore(const State& state) {
 
     animator.options = state.options;
     animator.holding = state.holding;
-    const bool playsAnother = !animator.player || animator.player->getClip().getName() != state.clip;
-    if (animator.clip != state.clip || (state.player && playsAnother)) {
+    if (starts) {
         animator.clip = state.clip;
-        animator.start();
+        animator.play(std::move(played), std::move(asked->entering));
     }
     // The start of a clip keeps how the clip before it played, which a restore takes from the state instead.
     animator.options = state.options;
@@ -483,7 +492,7 @@ void Animator3D::restore(const State& state) {
     }
     animator.speedTarget = state.speedTarget;
     animator.speedRate = state.speedRate;
-    animator.restoreFade(state);
+    animator.restoreFade(state, std::move(asked->leaving));
 
     for (std::size_t index = 0; index < animator.layers.size(); ++index) {
         AnimatorComponent3D::Layer& layer = animator.layers[index];
@@ -631,7 +640,10 @@ void Animator3D::StateGraphTarget::blend(std::span<const animation::BlendTree::L
 void Animator3D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) {
     animator.requireClip(clip);
     AnimatorComponent3D::Animator& state = AnimatorComponent3D::find(animator.getComponent()).animator;
-    state.crossfade(clip, {.seconds = fade.seconds, .curve = fade.curve, .sync = fade.sync});
+    if (!state.crossfade(clip, {.seconds = fade.seconds, .curve = fade.curve, .sync = fade.sync})) {
+        return;
+    }
+
     animator.setLoop(animation::Loop::Loop);
     animator.setTime(share * getCycleDuration());
 }

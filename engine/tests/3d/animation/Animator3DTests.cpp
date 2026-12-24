@@ -133,6 +133,10 @@ class Animator3DTest : public ::testing::Test {
         }
 
         [[nodiscard]] math::Vec4 getRest(std::uint64_t, std::uint64_t, std::string_view) override {
+            if (asked) {
+                std::exchange(asked, {})();
+            }
+
             return rest;
         }
 
@@ -142,8 +146,9 @@ class Animator3DTest : public ::testing::Test {
         math::Vec4 value{};
         math::Vec4 rest{};
 
-        // What the plugin changes while it takes the next value.
+        // What the plugin changes while it takes the next value, and while it tells the next rest.
         std::function<void()> change;
+        std::function<void()> asked;
     };
 
     // A blend node of a plugin that moves from the first layer to the second as the first number of the parameter goes from 0 to 1, or gives a weight past 1 once it is told to.
@@ -1195,6 +1200,42 @@ TEST_F(Animator3DTest, LetsATrackAndAKeyedPropertyChangeTheAnimatorThatPlaysThem
     app.frames(1, 1.0 / 60.0);
     EXPECT_EQ(door.getClip(), "open");
     EXPECT_TRUE(door.isPaused());
+}
+
+// A track of a plugin may run code of the app while it tells its rest too, so the clip that started last plays, and an animator that went away starts nothing.
+TEST_F(Animator3DTest, LetsARestStartAnotherClipOrRemoveTheAnimator) {
+    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    nodes3d::Node3D hero = getTree()->add({.name = "Hero"});
+    Animator3D animator = addAnimator(hero);
+    animator.addClip(glowing());
+    animator.addClip(glowing("burning"));
+    animator.addClip(rise());
+    glow.asked = [&animator] { animator.setClip("open"); };
+    animator.setClip("glowing");
+    EXPECT_EQ(animator.getClip(), "open");
+    EXPECT_EQ(animator.getPlayingClip()->getName(), "open");
+    update(*getTree(), 0.1F);
+    EXPECT_EQ(glow.samples, 0);
+
+    // A crossfade asks for the rests of both of its clips, and a transition of a state graph that lost its place leaves the clip that took it alone.
+    animator.setClip("glowing");
+    animator.setSpeed(0.5F);
+    Animator3D::StateGraphTarget states(animator);
+    // clang-format off
+    glow.asked = [&animator] {
+        animator.setClip("open");
+        animator.setLoop(animation::Loop::Once);
+    };
+    // clang-format on
+    states.play("burning", 0.5F, {.seconds = 1.0F});
+    EXPECT_EQ(animator.getClip(), "open");
+    EXPECT_FALSE(animator.isCrossfading());
+    EXPECT_EQ(animator.getLoop(), animation::Loop::Once);
+    EXPECT_FLOAT_EQ(animator.getTime(), 0.0F);
+
+    glow.asked = [&hero] { hero.destroy(); };
+    states.play("burning", 0.0F, {.seconds = 1.0F});
+    EXPECT_FALSE(animator.isValid());
 }
 
 // A blend node of a plugin may run code of the app too, which may remove the animator that asks it, and every other animator still blends.

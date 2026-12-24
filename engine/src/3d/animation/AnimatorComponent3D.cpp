@@ -291,7 +291,7 @@ void AnimatorComponent3D::Pool::remove(std::size_t index) {
     animators.pop_back();
 }
 
-// The copy shares the clips and the skeleton, starts from the pose and the time of the original, binds the tracks to the nodes of its own subtree and blends as the original does.
+// The copy shares the clips and the skeleton, takes the rests that the tracks of plugins told the original, starts from the pose and the time of the original, binds the tracks to the nodes of its own subtree and blends as the original does.
 void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     const Animator& source = *animators[index];
     auto animator = std::make_unique<Animator>();
@@ -311,8 +311,13 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     animator->pose = source.pose;
     animators.push_back(std::move(animator));
     Animator& made = *animators.back();
-    made.start();
-    if (made.player && source.player) {
+    if (source.player) {
+        std::vector<std::shared_ptr<PluginTrack>> tracks;
+        for (const std::shared_ptr<PluginTrack>& track : source.pluginTracks) {
+            tracks.push_back(std::make_shared<PluginTrack>(*track));
+        }
+
+        made.play(source.player->getClipPointer(), std::move(tracks));
         made.player->restore(source.player->save());
     }
     for (const Layer& layer : source.layers) {
@@ -498,14 +503,15 @@ void AnimatorComponent3D::Animator::leave() const noexcept {
 }
 
 void AnimatorComponent3D::Animator::setClip(std::string value) {
-    if (const std::shared_ptr<const Clip3D> named = findClip(value)) {
-        checkTracks(*named);
-        checkProperties(*named);
+    std::shared_ptr<const Clip3D> named = findClip(value);
+    std::optional<AskedTracks> asked = askTracks(named, nullptr);
+    if (!asked) {
+        return;
     }
 
     clip = std::move(value);
     options.time.reset();
-    start();
+    play(std::move(named), std::move(asked->entering));
 }
 
 float AnimatorComponent3D::Animator::getTime() const noexcept {
@@ -684,14 +690,63 @@ void AnimatorComponent3D::Animator::bindModifiers(const Skeleton3D& bound) const
     }
 }
 
-// The way the last clip played carries over to the next one, which starts at the time the animator was given or at its start. The tracks of plugins and of properties of the clip are checked before anything changes.
-void AnimatorComponent3D::Animator::start() {
-    std::shared_ptr<const Clip3D> playing = findClip(clip);
-    if (playing) {
-        checkTracks(*playing);
-        checkProperties(*playing);
+// A track of a plugin is found when the clip starts, so a plugin that adds its track later reaches the clips that start after it.
+std::vector<std::shared_ptr<AnimatorComponent3D::PluginTrack>> AnimatorComponent3D::Animator::findPluginTracks(const Clip3D& played) const {
+    std::vector<std::shared_ptr<PluginTrack>> found;
+    const std::span<const Track3D> tracks = played.getTracks();
+    for (std::size_t index = 0; index < tracks.size(); ++index) {
+        const Track3D& track = tracks[index];
+        if (track.getType() != Track3D::Type::Weights && !partOf(track) && animation->hasTrack(track.getProperty())) {
+            found.push_back(std::make_shared<PluginTrack>(PluginTrack{.offset = played.getValueOffset(index), .components = componentsOf(played, track), .target = track.getTarget(), .track = animation->findTrack(track.getProperty())}));
+        }
     }
 
+    return found;
+}
+
+// A plugin may run code of the app while it tells a rest, so the tracks wait in lists of the call, and what the call reads after an answer it holds itself until it knows that the animator lives.
+std::optional<AnimatorComponent3D::AskedTracks> AnimatorComponent3D::Animator::askTracks(const std::shared_ptr<const Clip3D>& entering, const std::shared_ptr<const Clip3D>& leaving) const {
+    AskedTracks asked;
+    if (entering) {
+        checkTracks(*entering);
+        checkProperties(*entering);
+        asked.entering = findPluginTracks(*entering);
+    }
+    if (leaving) {
+        checkProperties(*leaving);
+        asked.leaving = findPluginTracks(*leaving);
+    }
+
+    const std::shared_ptr<Listeners> held = listeners;
+    const std::uint64_t started = starts;
+    for (const std::vector<std::shared_ptr<PluginTrack>>* tracks : {&asked.entering, &asked.leaving}) {
+        for (const std::shared_ptr<PluginTrack>& track : *tracks) {
+            // A track that left while another one answered keeps no rest, and the next update names it.
+            if (track->track.lifetime.isEnded()) {
+                continue;
+            }
+
+            track->rest = track->track.client.getRest(node.getTree().getKey(), node.getKey(), track->target);
+            if (!held->alive || starts != started) {
+                return std::nullopt;
+            }
+        }
+    }
+
+    const bool keeps = (!entering || findClip(entering->getName()) == entering) && (!leaving || findClip(leaving->getName()) == leaving);
+    return keeps ? std::optional(std::move(asked)) : std::nullopt;
+}
+
+void AnimatorComponent3D::Animator::start() {
+    std::shared_ptr<const Clip3D> named = findClip(clip);
+    if (std::optional<AskedTracks> asked = askTracks(named, nullptr)) {
+        play(std::move(named), std::move(asked->entering));
+    }
+}
+
+// The way the last clip played carries over to the next one, which starts at the time the animator was given or at its start.
+void AnimatorComponent3D::Animator::play(std::shared_ptr<const Clip3D> playing, std::vector<std::shared_ptr<PluginTrack>> tracks) {
+    ++starts;
     if (player) {
         options.loop = player->getLoop();
         options.speed = player->getSpeed();
@@ -719,19 +774,29 @@ void AnimatorComponent3D::Animator::start() {
     player = std::make_unique<ClipPlayer3D>(std::move(playing), options);
     options.time.reset();
 
+    pluginTracks = std::move(tracks);
     connect(*player);
     bind();
 }
 
-// The clip that fades out goes on in a player of its own from where it stands, on its way back too for a clip that turns at its ends. No listener hears that player, which stands still only while the animator is paused, and the way the clip before played carries over to the new clip as `start` carries it.
-void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Animator3D::Crossfade& with) {
+// The clip that fades out goes on in a player of its own from where it stands, on its way back too for a clip that turns at its ends. No listener hears that player, which stands still only while the animator is paused, and the way the clip before played carries over to the new clip as `play` carries it.
+bool AnimatorComponent3D::Animator::crossfade(std::string_view name, const Animator3D::Crossfade& with) {
     const bool named = !with.from.empty();
     const bool goesOn = named && player && fading && clip == name && fading->getClip().getName() == with.from;
     if (!goesOn) {
+        const std::shared_ptr<const Clip3D> entering = findClip(name);
+        std::shared_ptr<const Clip3D> source;
+        if (with.seconds > 0.0F) {
+            source = named ? findClip(with.from) : (player ? player->getClipPointer() : nullptr);
+        }
+
+        std::optional<AskedTracks> asked = askTracks(entering, source);
+        if (!asked) {
+            return false;
+        }
+
         std::unique_ptr<ClipPlayer3D> leaving;
-        std::shared_ptr<const Clip3D> source = named ? findClip(with.from) : (player ? player->getClipPointer() : nullptr);
-        if (with.seconds > 0.0F && source) {
-            checkProperties(*source);
+        if (source) {
             leaving = std::make_unique<ClipPlayer3D>(std::move(source), ClipPlayer3D::Options{.loop = getLoop(), .speed = getSpeed()});
             if (!named) {
                 leaving->restore(player->save());
@@ -739,10 +804,13 @@ void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Anima
             }
         }
 
-        setClip(std::string(name));
-        fading = player ? std::move(leaving) : nullptr;
+        clip = entering->getName();
+        options.time.reset();
+        play(entering, std::move(asked->entering));
+        fading = std::move(leaving);
         if (fading) {
-            bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
+            fadingPluginTracks = std::move(asked->leaving);
+            bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingWeightsTracks, fadingPropertyTracks);
             matchFading();
             bindRoot();
             gatherWeights();
@@ -753,7 +821,7 @@ void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Anima
         setTime(*with.time);
     }
     if (!fading) {
-        return;
+        return true;
     }
 
     if (with.fromTime) {
@@ -763,6 +831,7 @@ void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Anima
     fadeDuration = with.seconds;
     fadeCurve = with.curve;
     fadeSync = with.sync;
+    return true;
 }
 
 void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) {
@@ -1232,8 +1301,13 @@ void AnimatorComponent3D::Animator::advanceTree(float deltaSeconds) {
     }
 }
 
+// The start of the clip of the state ends the crossfade that went on, so its clip that fades out starts again too.
+bool AnimatorComponent3D::Animator::restartsFade(const Animator3D::State& state, bool restarts) const noexcept {
+    return state.player && state.fadingPlayer && (restarts || !fading || fading->getClip().getName() != state.fading);
+}
+
 // A crossfade of the state plays its clip that fades out again by name, and a player of that clip goes on playing, so a restore of the same crossfade allocates nothing.
-void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) {
+void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state, std::vector<std::shared_ptr<PluginTrack>> tracks) {
     fade = state.fade;
     fadeDuration = state.fadeDuration;
     fadeCurve = state.fadeCurve;
@@ -1250,10 +1324,11 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
         return;
     }
 
-    if (!fading || fading->getClip().getName() != state.fading) {
+    if (restartsFade(state, false)) {
         fading = std::make_unique<ClipPlayer3D>(findClip(state.fading), ClipPlayer3D::Options{});
         leaveTracks(fadingPluginTracks);
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
+        fadingPluginTracks = std::move(tracks);
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingWeightsTracks, fadingPropertyTracks);
         matchFading();
         bindRoot();
         gatherWeights();
@@ -1288,10 +1363,10 @@ void AnimatorComponent3D::Animator::restoreTree(const Animator3D::State& state) 
 }
 
 void AnimatorComponent3D::Animator::bind() {
-    bindTracks(player->getClip(), boneTracks, nodeTracks, pluginTracks, weightsTracks, propertyTracks);
+    bindTracks(player->getClip(), boneTracks, nodeTracks, weightsTracks, propertyTracks);
     bindVisibility(player->getClip());
     if (fading) {
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingWeightsTracks, fadingPropertyTracks);
     }
     matchFading();
     bindRoot();
@@ -1313,11 +1388,9 @@ void AnimatorComponent3D::Animator::bindVisibility(const Clip3D& played) {
     }
 }
 
-// A track of a plugin is found when the clip starts, so a plugin that adds its track later reaches the clips that start after it.
-void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<std::shared_ptr<PluginTrack>>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const {
+void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const {
     bones.clear();
     nodes.clear();
-    plugins.clear();
     weights.clear();
     properties.clear();
     const std::span<const Track3D> tracks = played.getTracks();
@@ -1334,11 +1407,8 @@ void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector
 
         const std::optional<Part> part = partOf(track);
         if (!part) {
-            if (animation->hasTrack(track.getProperty())) {
-                animation::AnimationPlugin::Track plugin = animation->findTrack(track.getProperty());
-                const math::Vec4 rest = plugin.client.getRest(node.getTree().getKey(), node.getKey(), track.getTarget());
-                plugins.push_back(std::make_shared<PluginTrack>(PluginTrack{.offset = offset, .components = componentsOf(played, track), .target = track.getTarget(), .track = std::move(plugin), .rest = rest}));
-            } else if (std::optional<PropertyTrack> bound = bindProperty(played, track, offset)) {
+            std::optional<PropertyTrack> bound = animation->hasTrack(track.getProperty()) ? std::nullopt : bindProperty(played, track, offset);
+            if (bound) {
                 properties.push_back(std::move(*bound));
             }
             continue;

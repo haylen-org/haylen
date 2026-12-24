@@ -180,6 +180,9 @@ class TimelinePlayer3D final {
     bool paused = false;
     bool emitting = false;
 
+    // Whether the player walks its bindings, which a replaced sequence would change.
+    bool showing = false;
+
     // The events and the end that the running report hands its listeners, whose memory the next one reuses.
     std::vector<animation::Event> reporting;
     animation::Event ending;

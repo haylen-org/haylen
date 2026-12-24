@@ -37,7 +37,15 @@ TimelinePlayer3D::TimelinePlayer3D(std::shared_ptr<const Timeline3D> sequence, n
     playhead.setTime(options.time);
     show();
     shownCamera = getCamera();
-    static_cast<void>(timeline->onChecking([this](const Timeline3D& fresh) { checked = bind(fresh); }, {.owner = following.getLifetime()}));
+    // clang-format off
+    static_cast<void>(timeline->onChecking([this](const Timeline3D& fresh) {
+        if (showing) {
+            throw std::logic_error("The timeline \"" + timeline->getName() + "\" cannot be replaced while one of its players shows it. Replace it once the update of the player ended.");
+        }
+
+        checked = bind(fresh);
+    }, {.owner = following.getLifetime()}));
+    // clang-format on
     static_cast<void>(timeline->onReplaced([this] { follow(); }, {.owner = following.getLifetime()}));
     static_cast<void>(timeline->onFollowed([this] { reportCamera(); }, {.owner = following.getLifetime()}));
 }
@@ -244,10 +252,18 @@ void TimelinePlayer3D::update(float deltaSeconds) {
     report(completes);
 }
 
+// The clip that an animator starts may key a track of a plugin, which may run code of the app while it tells its rest.
 void TimelinePlayer3D::show() {
     const float time = playhead.getTime();
-    showClips(time);
-    showProperties(time);
+    const bool nested = std::exchange(showing, true);
+    try {
+        showClips(time);
+        showProperties(time);
+    } catch (...) {
+        showing = nested;
+        throw;
+    }
+    showing = nested;
 }
 
 // A time on an end of the clip shows the end of the clip, and the time wraps around the ends past them.

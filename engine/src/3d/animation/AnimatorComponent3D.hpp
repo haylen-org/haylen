@@ -115,6 +115,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::optional<std::size_t> fadingMatch{};
     };
 
+    // The tracks of plugins of a clip that starts and of the clip that fades out under it, each with the rest that its plugin told, before the animator plays either of them.
+    struct AskedTracks {
+        std::vector<std::shared_ptr<PluginTrack>> entering{};
+        std::vector<std::shared_ptr<PluginTrack>> leaving{};
+    };
+
     // A value that an update of an animator keyed for a property of a component, moved from the value that the property holds toward it by a share below 1, waiting until every animator moved.
     struct PropertyValue {
         std::shared_ptr<Listeners> listeners{};
@@ -234,6 +240,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         bool holding = true;
         std::unique_ptr<ClipPlayer3D> player{};
 
+        // How many times a clip started or stopped, by which a start that asks the tracks of plugins for their rests tells that another one took its place.
+        std::uint64_t starts = 0;
+
         // The speed that a change of speed moves to, at a rate of speed per second, which is zero while the speed holds.
         float speedTarget = 1.0F;
         float speedRate = 0.0F;
@@ -317,19 +326,28 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // The clip of the name among the clips of the animator, or null.
         [[nodiscard]] std::shared_ptr<const Clip3D> findClip(std::string_view name) const noexcept;
 
-        // Starts the clip that the animator names when it holds a clip of that name, binds its tracks and connects its events, or stops playing without one. It ends a crossfade.
+        // Checks the tracks of the clip that starts and of the clip that fades out, each null for none, and asks the plugins for the rest of each target that they key. Nothing of the animator changes meanwhile. Returns nothing when a plugin ended the animator, started or stopped a clip or took one of the clips away while it answered, after which the caller leaves the animator alone, since it may be gone. Throws `std::invalid_argument` as `checkTracks` and `checkProperties` do.
+        [[nodiscard]] std::optional<AskedTracks> askTracks(const std::shared_ptr<const Clip3D>& entering, const std::shared_ptr<const Clip3D>& leaving) const;
+
+        // The tracks of plugins that the clip keys, whose rests nobody told yet.
+        [[nodiscard]] std::vector<std::shared_ptr<PluginTrack>> findPluginTracks(const Clip3D& played) const;
+
+        // Starts the clip that the animator names when it holds a clip of that name, or stops playing without one. It ends a crossfade.
         void start();
 
-        // Plays the clip of the name, as `setClip` does, while the clip that played, or the clip that the crossfade names, fades out, or at once for zero seconds or no clip that played. The crossfade that goes on between the same two clips moves to the times instead. The clips and the times were checked before.
-        void crossfade(std::string_view name, const Animator3D::Crossfade& with);
+        // Plays the clip from its start with the tracks of plugins that `askTracks` returned, binds its other tracks and connects its events, or stops playing for null. It ends a crossfade.
+        void play(std::shared_ptr<const Clip3D> playing, std::vector<std::shared_ptr<PluginTrack>> tracks);
+
+        // Plays the clip of the name, as `setClip` does, while the clip that played, or the clip that the crossfade names, fades out, or at once for zero seconds or no clip that played. The crossfade that goes on between the same two clips moves to the times instead. The clips and the times were checked before. Returns false when `askTracks` returned nothing, after which the animator may be gone.
+        [[nodiscard]] bool crossfade(std::string_view name, const Animator3D::Crossfade& with);
 
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);
 
-        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets, and those of the playing clip that show or hide a node, to the nodes of the subtree of the animator by their names, those whose property names a track of a plugin to that track, and those whose property names a property of a component of a node of the subtree to that property. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers, and as `bindProperty` does.
+        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets, and those of the playing clip that show or hide a node, to the nodes of the subtree of the animator by their names, and those whose property names a property of a component of a node of the subtree to that property. The tracks of plugins stay as `askTracks` found them. Throws `std::invalid_argument` as `bindProperty` does.
         void bind();
         void bindVisibility(const Clip3D& played);
-        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<std::shared_ptr<PluginTrack>>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const;
+        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const;
 
         // The property of a component that a track names as `<component>.<property>`, or nothing for a track whose target names no node of the subtree or whose node holds no component of that name, which keeps a value that the app reads. Throws `std::invalid_argument` for a property that the component lacks, or that keys of the type of the track cannot write.
         [[nodiscard]] std::optional<PropertyTrack> bindProperty(const Clip3D& played, const Track3D& track, std::size_t offset) const;
@@ -433,8 +451,11 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Moves the clips of the blend trees that show by the time, each clip that follows another to the share of a pass of that clip.
         void advanceTree(float deltaSeconds);
 
-        // Takes back the crossfade of a state whose clips the caller checked, after the player of the clip of the state took back its place.
-        void restoreFade(const Animator3D::State& state);
+        // Whether a restore of the state makes a player of its clip that fades out, given whether the restore starts the clip of the state again.
+        [[nodiscard]] bool restartsFade(const Animator3D::State& state, bool restarts) const noexcept;
+
+        // Takes back the crossfade of a state whose clips the caller checked, after the player of the clip of the state took back its place, with the tracks of plugins that `askTracks` returned for a clip that starts to fade out again.
+        void restoreFade(const Animator3D::State& state, std::vector<std::shared_ptr<PluginTrack>> tracks);
 
         // Takes back the clips of the blend trees of a state, after it checked every clip and mask that they name, and lets go of the clips that the state does not hold.
         void restoreTree(const Animator3D::State& state);

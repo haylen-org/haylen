@@ -416,13 +416,18 @@ void AnimatorComponent2D::Entry::crossFade(std::string name, const animation::St
     playback.sync = fade.sync;
 }
 
-// The tracks and the masks of the layers are found before anything changes, so a skeleton that keys a track that no plugin added or lacks a bone that a mask names leaves the animator as it was.
+// The tracks with their rests and the masks of the layers are found before anything changes, so a skeleton that keys a track that no plugin added or lacks a bone that a mask names leaves the animator as it was.
 void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> value) {
     std::vector<animation::AnimationPlugin::Track> found;
     if (value) {
         for (const Skeleton2D::Channel& channel : value->getChannels()) {
             found.push_back(animation->findTrack(channel.track));
         }
+    }
+
+    std::optional<std::vector<math::Vec4>> rests = value ? askRests(*value, found) : std::vector<math::Vec4>();
+    if (!rests) {
+        return;
     }
 
     std::vector<BoneMask2D> masks;
@@ -441,7 +446,15 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
     tracks = std::make_shared<const std::vector<animation::AnimationPlugin::Track>>(std::move(found));
     skeleton = std::move(value);
     pose = skeleton ? std::make_shared<Pose2D>(skeleton) : nullptr;
-    restChannels();
+    if (pose) {
+        const std::vector<Skeleton2D::Channel>& channels = skeleton->getChannels();
+        for (std::size_t index = 0; index < channels.size(); ++index) {
+            pose->setChannelRest(channels[index].track, channels[index].target, (*rests)[index]);
+        }
+
+        pose->setRest();
+    }
+
     start();
     for (std::size_t index = 0; index < layers.size(); ++index) {
         layers[index].mask = std::move(masks[index]);
@@ -501,18 +514,26 @@ void AnimatorComponent2D::Entry::queueTracks() const {
     }
 }
 
-void AnimatorComponent2D::Entry::restChannels() {
-    if (!pose) {
-        return;
+// A plugin may run code of the app while it tells a rest, so the rests wait in a list of the call. Every skeleton brings a pose of its own, so another pose tells that the animator took another skeleton meanwhile.
+std::optional<std::vector<math::Vec4>> AnimatorComponent2D::Entry::askRests(const Skeleton2D& asked, const std::vector<animation::AnimationPlugin::Track>& channelTracks) const {
+    const std::shared_ptr<Listeners> held = listeners;
+    const std::shared_ptr<Pose2D> posed = pose;
+    std::vector<math::Vec4> rests;
+    for (std::size_t index = 0; index < channelTracks.size(); ++index) {
+        // A track that left while another one answered keeps no rest, and the next update names it.
+        const animation::AnimationPlugin::Track& track = channelTracks[index];
+        if (track.lifetime.isEnded()) {
+            rests.push_back({});
+            continue;
+        }
+
+        rests.push_back(track.client.getRest(node.getTree().getKey(), node.getKey(), asked.getChannels()[index].target));
+        if (!held->alive || pose != posed) {
+            return std::nullopt;
+        }
     }
 
-    const std::vector<Skeleton2D::Channel>& channels = skeleton->getChannels();
-    for (std::size_t index = 0; index < tracks->size(); ++index) {
-        const math::Vec4 rest = (*tracks)[index].client.getRest(node.getTree().getKey(), node.getKey(), channels[index].target);
-        pose->setChannelRest(channels[index].track, channels[index].target, rest);
-    }
-
-    pose->setRest();
+    return rests;
 }
 
 void AnimatorComponent2D::Entry::addLayer(std::string_view name, const Animator2D::Layer& settings) {

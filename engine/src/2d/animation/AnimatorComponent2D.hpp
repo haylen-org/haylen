@@ -200,7 +200,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out as the fade says, or at once for zero seconds or no clip that played.
         void crossFade(std::string name, const animation::StateGraph::Fade& fade);
 
-        // Gives the animator a skeleton, with a new pose at its rest and the tracks of its channels, or takes it away for null, and starts its clip and the clips of its layers again, with the errors of `Animator2D::setSkeleton`.
+        // Gives the animator a skeleton, with a new pose at its rest and the tracks of its channels, or takes it away for null, and starts its clip and the clips of its layers again, unless `askRests` returns nothing, with the errors of `Animator2D::setSkeleton`.
         void setSkeleton(std::shared_ptr<const Skeleton2D> value);
 
         // Sets the blend or takes it away, with the errors of `Animator2D::setBlend`.
@@ -209,8 +209,8 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Queues the value of each target of the tracks in the pose. Throws `std::logic_error` for a track that left its registry.
         void queueTracks() const;
 
-        // Gives the pose the rest of each of its channels, which its track reports for the node of the animator.
-        void restChannels();
+        // Asks the tracks for the rest of each channel of a skeleton, in the order of its channels, before anything of the animator changes. Returns nothing when a plugin ended the animator or gave it another skeleton while it answered, after which the caller leaves the animator alone, since it may be gone.
+        [[nodiscard]] std::optional<std::vector<math::Vec4>> askRests(const Skeleton2D& asked, const std::vector<animation::AnimationPlugin::Track>& channelTracks) const;
 
         // Adds a layer and starts its clip, with the errors of `Animator2D::addLayer`.
         void addLayer(std::string_view name, const Animator2D::Layer& settings);

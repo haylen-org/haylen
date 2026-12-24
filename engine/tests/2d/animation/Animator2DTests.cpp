@@ -109,6 +109,10 @@ class Animator2DTest : public ::testing::Test {
         }
 
         [[nodiscard]] math::Vec4 getRest(std::uint64_t, std::uint64_t, std::string_view) override {
+            if (asked) {
+                std::exchange(asked, {})();
+            }
+
             return rest;
         }
 
@@ -118,8 +122,9 @@ class Animator2DTest : public ::testing::Test {
         math::Vec4 value{};
         math::Vec4 rest{};
 
-        // What the plugin changes while it takes the next value.
+        // What the plugin changes while it takes the next value, and while it tells the next rest.
         std::function<void()> change;
+        std::function<void()> asked;
     };
 
     // A blend node of a plugin that moves from the first layer to the second as the first number of the parameter goes from 0 to 1, or gives a weight past 1 once it is told to.
@@ -686,6 +691,28 @@ TEST_F(Animator2DTest, LetsATrackOfAPluginChangeTheAnimatorThatPlaysIt) {
     EXPECT_FALSE(leaving.isValid());
     EXPECT_EQ(glow.node, second.getKey());
     EXPECT_NEAR(staying.getTime(), 2.0F / 60.0F, 1e-4F);
+}
+
+// A track of a plugin may run code of the app while it tells its rest too, so the clip that started meanwhile plays from the new skeleton, the skeleton given last stays, and an animator that went away takes none.
+TEST_F(Animator2DTest, LetsARestStartAnotherClipOrRemoveTheAnimator) {
+    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    const std::shared_ptr<const Skeleton2D> glowing = test::SkeletonFiles::load(app.engine().getGraphics(), test::SkeletonFiles::kGlowingSkeleton);
+    const std::shared_ptr<const Skeleton2D> plain = hero();
+    nodes2d::Node2D character = getTree()->add({.name = "Hero"});
+    Animator2D animator = addAnimator(character, {{"clip", "idle"}});
+    animator.setSkeleton(glowing);
+    glow.asked = [&animator] { animator.setClip("still"); };
+    animator.setSkeleton(glowing);
+    EXPECT_EQ(animator.getClip(), "still");
+    EXPECT_TRUE(animator.isPlaying());
+
+    glow.asked = [&animator, &plain] { animator.setSkeleton(plain); };
+    animator.setSkeleton(glowing);
+    EXPECT_EQ(animator.getPose()->getSkeletonPointer(), plain);
+
+    glow.asked = [&character] { character.destroy(); };
+    animator.setSkeleton(glowing);
+    EXPECT_FALSE(animator.isValid());
 }
 
 // A blend node of a plugin may run code of the app too, which may remove the animator that asks it, and every other animator still blends.

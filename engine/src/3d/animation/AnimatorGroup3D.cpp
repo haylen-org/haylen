@@ -61,10 +61,13 @@ void AnimatorGroup3D::setClip(std::string_view name) {
         }
     }
 
-    for (Animator3D& animator : animators) {
-        animator.setClip(name);
-    }
+    // A track of a plugin that a clip keys may change the group or end an animator while it tells its rest, so the group walks a copy.
     clip = std::string(name);
+    for (Animator3D& animator : std::vector<Animator3D>(animators)) {
+        if (animator.isValid()) {
+            animator.setClip(*clip);
+        }
+    }
 }
 
 void AnimatorGroup3D::setPaused(bool value) {

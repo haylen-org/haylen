@@ -562,7 +562,9 @@ void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const 
     }
 }
 
+// A clip that an animator starts again may key a track of a plugin, which may run code of the app while it tells its rest, so the animators take the new file once nothing walks the components.
 void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {
+    std::vector<animation3d::Animator3D> animators;
     nodes::ComponentStore& components = tree.getComponents();
     for (std::size_t place = 0; place < components.getColumnCount(); ++place) {
         const nodes::ComponentStore::Column column = components.getColumn(place);
@@ -589,9 +591,13 @@ void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {
         for (std::size_t slot = 0; slot < column.indices.size(); ++slot) {
             if (column.indices[slot] != nodes::ComponentStore::kAbsent) {
                 const nodes::Node node = tree.getNodeAt(static_cast<std::uint32_t>(slot));
-                refreshAnimator(animation3d::Animator3D(nodes::Component(node, types.animator)));
+                animators.emplace_back(nodes::Component(node, types.animator));
             }
         }
+    }
+
+    for (const animation3d::Animator3D& animator : animators) {
+        refreshAnimator(animator);
     }
 }
 
@@ -678,6 +684,9 @@ void ModelCopies3D::Change::refreshMeshes(nodes::ComponentPool& components) cons
 
 // An animator that holds the skeleton of the model takes the new skeleton, and each clip of the model that it holds gives way to the clip of the same name in the new file, or goes when the file lost it.
 void ModelCopies3D::Change::refreshAnimator(animation3d::Animator3D animator) const {
+    if (!animator.isValid()) {
+        return;
+    }
     if (before.getSkeleton() != nullptr && animator.getSkeleton() == before.getSkeleton()) {
         animator.setSkeleton(after.getSkeleton());
     }
@@ -687,6 +696,9 @@ void ModelCopies3D::Change::refreshAnimator(animation3d::Animator3D animator) co
     for (const std::shared_ptr<const animation3d::Clip3D>& clip : held) {
         if (std::ranges::find(previous, clip) == previous.end()) {
             continue;
+        }
+        if (!animator.isValid()) {
+            return;
         }
 
         animator.removeClip(clip->getName());
