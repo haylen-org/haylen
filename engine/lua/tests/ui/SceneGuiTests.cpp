@@ -3,13 +3,13 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <string>
+#include <optional>
 #include <utility>
-#include <vector>
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LoadingView.hpp"
+#include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneLoad.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -18,7 +18,6 @@
 #include "support/DrawingScene.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordingEffect.hpp"
-#include "support/RecordingScene.hpp"
 #include "ui/GuiHost.hpp"
 
 namespace haylen::lua::ui {
@@ -46,6 +45,17 @@ class SceneGuiTest : public ::testing::Test, public test::LuaUiFixture {
 
       private:
         std::function<void()> draw;
+    };
+
+    // A scene whose load never ends. It stays in the engine until the fixture ends, so it writes into nothing of the test.
+    class LoadingScene final : public haylen::core::Scene {
+      public:
+        void load(haylen::core::Engine&, haylen::core::SceneLoad& context) override {
+            deferral.emplace(context.defer());
+        }
+
+      private:
+        std::optional<haylen::core::SceneLoad::Deferral> deferral;
     };
 
     // Whether the GUIs painted into a pane of the UI this frame.
@@ -206,10 +216,7 @@ TEST_F(SceneGuiTest, DrawsALoadingViewOverTheGuisOfTheScenesThatItCovers) {
         painted = pane != nullptr && pane->drawn ? pane->last : 0;
     });
     // clang-format on
-    std::vector<std::string> log;
-    const auto next = std::make_shared<test::RecordingScene>("next", log);
-    next->loadMode = test::RecordingScene::Load::Deferred;
-    getEngine().getService<haylen::core::SceneManager>().replace(next, {.loading = view});
+    getEngine().getService<haylen::core::SceneManager>().replace(std::make_shared<LoadingScene>(), {.loading = view});
     frames(5);
     ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isLoadingViewShown());
 
