@@ -9,6 +9,7 @@
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainTiles3D.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
+#include "haylen/3d/terrain/TileSources3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -20,6 +21,7 @@ namespace haylen::terrain3d {
 class TerrainComponent3D;
 class Terrains3DService;
 class TileMapComponent3D;
+class TileSources3DService;
 
 // Brings terrains and tile maps to 3D nodes. It registers the `terrain3d` component type, which draws a terrain or the tiles of a large world in the render world of its tree at the detail that the views need and builds its colliders in the physics world of the tree, and the `terrain3d` asset type for the terrains of `.terrain3d` files. For the tiles of a grid it registers the `tileMap3d` component type, which draws and collides with a map, and the asset types `tileset3d` and `tileMap3d` for the files of tilesets and maps.
 class Terrain3DPlugin final : public core::Plugin {
@@ -55,6 +57,11 @@ class Terrain3DPlugin final : public core::Plugin {
     void setMaterial(const nodes::Component& component, graphics3d::Material3D material) const;
     [[nodiscard]] graphics3d::Material3D getMaterial(const nodes::Component& component) const;
 
+    // The sources of terrain tiles that the app and its plugins add by name, from which a `TerrainStream3D` loads the tiles of a large world.
+    [[nodiscard]] TileSources3D& getTileSources() noexcept {
+        return tileSources;
+    }
+
     // The `tileMap3d` component type.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getTileMapType() const noexcept;
 
@@ -76,6 +83,8 @@ class Terrain3DPlugin final : public core::Plugin {
     std::shared_ptr<const TerrainComponent3D> terrains;
     std::shared_ptr<const TileMapComponent3D> maps;
     std::unique_ptr<Terrains3DService> terrainsService;
+    TileSources3D tileSources;
+    std::unique_ptr<TileSources3DService> tileSourcesService;
     HaylenObject graphicsObject{};
     HaylenObject materialsObject{};
     HaylenObject physicsObject{};

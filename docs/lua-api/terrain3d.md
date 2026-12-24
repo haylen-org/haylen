@@ -14,6 +14,7 @@ The module has these functions. Each one is described in the section of what it 
 | --- | --- | --- |
 | [`terrain3d.newTerrain(options)`](#terrain3dnewterrainoptions) | A terrain | [Terrain3D](#terrain3d) |
 | [`terrain3d.newTiles(options)`](#terrain3dnewtilesoptions) | The tiles of a large terrain | [TerrainTiles3D](#terraintiles3d) |
+| [`terrain3d.newStream(tiles, options)`](#terrain3dnewstreamtiles-options) | A stream that loads the tiles from a source | [TerrainStream3D](#terrainstream3d) |
 | [`terrain3d.newSurface(options)`](#terrain3dnewsurfaceoptions) | The surface that paints a terrain | [TerrainSurface3D](#terrainsurface3d) |
 | [`terrain3d.setTerrain(component, terrain)`](#terrain3dsetterraincomponent-terrain) | Nothing | [Terrains of nodes](#terrains-of-nodes) |
 | [`terrain3d.setTiles(component, tiles)`](#terrain3dsettilescomponent-tiles) | Nothing | [Terrains of nodes](#terrains-of-nodes) |
@@ -554,6 +555,73 @@ local land = terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells 
 print(land.tileCount) -- 0
 ```
 
+## TerrainStream3D
+
+A `TerrainStream3D` loads the tiles of a `TerrainTiles3D` around a viewer from a source, which a plugin or C++ code brings and which fills the tiles on the worker threads. The [terrain guide](../3d/terrain.md#sources-of-tiles) shows how to write one. For tiles that a script reads itself, use [`tiles:update`](#tilesupdateviewer) instead.
+
+### terrain3d.newStream(tiles, options)
+
+Returns a stream of the tiles, which it alone updates from then on. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `source` | string | required | The name that the source was added under, such as `'ocean-kit.sea-floor'`. A name that no source has raises `No source of terrain tiles is named "<name>". Add the plugin that brings it to "plugins" in "haylen.json".` |
+| `maxJobs` | integer | `4` | The most tiles that load at once, from 1 to 64. |
+| `owner` | object | the default owner | The owner whose end destroys the stream. |
+
+```lua
+local terrain3d = require('haylen.terrain3d')
+
+local land = terrain3d.newTiles({tile = {resolution = 257, size = 256}, loadRadius = 600, unloadRadius = 800})
+local stream = terrain3d.newStream(land, {source = 'ocean-kit.sea-floor', owner = self})
+```
+
+### stream:update(viewer)
+
+Lets go of the tiles far behind the viewer and starts to load those that it came near, the nearest first. Call it in every frame. An update that changes no tile costs next to nothing.
+
+```lua
+function scene:update(dt)
+    stream:update(self.boat.position)
+end
+```
+
+### stream:on(event, listener, options)
+
+Listens to what happens to the tiles and returns a `Connection`. The optional table `options` takes `owner`, which ends the listener with its owner. Without one, the listener takes the default owner.
+
+```lua
+stream:on('failed', function(tile)
+    print(tile.column, tile.row, tile.error)
+end, {owner = self})
+```
+
+### stream:destroy()
+
+Ends the stream. The tiles that stand stay in the `TerrainTiles3D`, and those that load are dropped. The stream also ends with its owner.
+
+```lua
+stream:destroy()
+```
+
+### TerrainStream3D properties
+
+| Property | Type | Access | Description |
+| --- | --- | --- | --- |
+| `destroyed` | boolean | read | Whether the stream ended. |
+| `pendingCount` | integer | read | The tiles near the viewer that did not arrive yet, without those that failed. A loading screen waits until it is 0. |
+| `tiles` | `TerrainTiles3D` | read | The tiles that the stream loads. |
+
+### Events of the stream
+
+The listener receives one table with the `column` and the `row` of the tile.
+
+| Event | When |
+| --- | --- |
+| `failed` | The source did not fill the tile, for the reason in `error`. The log tells it too. The tile stays out until the viewer left it behind and comes back, and the other tiles go on. |
+| `placed` | The ground of the tile stands. |
+| `released` | The viewer left behind a tile that stood or failed. |
+
 ## TerrainSurface3D
 
 A `TerrainSurface3D` paints a terrain with the terrain surface shader of [`graphics3d.surfaceShader('terrain')`](graphics3d.md#graphics3dsurfaceshadername), as the [terrain guide](../3d/terrain.md#surfaces) explains. It keeps the weights of up to 16 paint layers on the GPU, blends the 8 strongest ones at each point, and gives a material the uniforms of the surface, while the app gives the material the texture arrays `terrain_colors`, with the height of each layer in its alpha channel, and `terrain_normals`.
@@ -940,6 +1008,10 @@ A `.tilemap3d` file is a JSON object that loads as the asset type `tileMap3d`. T
 | `The scatter placed more instances than a float buffer holds. Scatter a smaller region.` | Raised by `terrain:scatter` over a very large region with a small `spacing`. |
 | `Terrain tiles keep at most <limit> tiles around the viewer, so the "unloadRadius" of tiles of <size> meters reaches too far.` | Raised by `terrain3d.newTiles`. |
 | `The viewer of terrain tiles must be a finite point within 16777216 tiles of their position.` | Raised by `tiles:update`. |
+| `A stream of terrain tiles needs its "source", the name of what fills the tiles, such as "ocean-kit.sea-floor".` | Raised by `terrain3d.newStream` without a `source`. |
+| `No source of terrain tiles is named "<name>". Add the plugin that brings it to "plugins" in "haylen.json".` | Raised by `terrain3d.newStream`. |
+| `The "maxJobs" of a stream of terrain tiles is from 1 to 64.` | Raised by `terrain3d.newStream`. |
+| `The stream of terrain tiles was destroyed. Make a new one to load tiles again.` | Raised by `stream:update` after `stream:destroy` or the end of the owner. |
 | `The terrain of a tile takes the options that the tiles give it.` | Raised when a tile gets a terrain of another size, resolution or place than the one that `tiles:newTile` makes for its column and row. |
 | `A tile of a tileset needs a name.` | Raised by `tileset:addTile` and `tileset:setTile` for a tile without a name. |
 | `The tileset already has a tile named "<name>".` | Raised by `tileset:addTile`, `tileset:setTile` and `tileset:addModel`. |

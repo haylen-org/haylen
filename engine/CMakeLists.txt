@@ -2411,6 +2411,7 @@ haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast:
 )
 # The terrains draw through the 3D renderer and give their ground to the physics and the navigation meshes of an app that keeps them.
 haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEADER haylen/3d/terrain/Terrain3DPlugin.hpp NEEDS haylen.graphics3d CALLS haylen.physics3d haylen.navigation3d SOURCES
+    src/3d/terrain/ContractTileSource3D.cpp
     src/3d/terrain/Terrain3D.cpp
     src/3d/terrain/Terrain3DPlugin.cpp
     src/3d/terrain/TerrainChunks3D.cpp
@@ -2421,6 +2422,7 @@ haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEAD
     src/3d/terrain/TerrainMorph3D.cpp
     src/3d/terrain/TerrainScatter3D.cpp
     src/3d/terrain/TerrainSource3D.cpp
+    src/3d/terrain/TerrainStream3D.cpp
     src/3d/terrain/TerrainSurface3D.cpp
     src/3d/terrain/TerrainTiles3D.cpp
     src/3d/terrain/Terrains3DService.cpp
@@ -2431,6 +2433,8 @@ haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEAD
     src/3d/terrain/TileMapComponent3D.cpp
     src/3d/terrain/TileMapFile3D.cpp
     src/3d/terrain/TileOrientation3D.cpp
+    src/3d/terrain/TileSources3D.cpp
+    src/3d/terrain/TileSources3DService.cpp
     src/3d/terrain/Tileset3D.cpp
     src/3d/terrain/TilesetFile3D.cpp
 )

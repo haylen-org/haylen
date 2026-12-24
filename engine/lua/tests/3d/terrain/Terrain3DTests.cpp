@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "HillsPlugin.h"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::terrain3d {
@@ -28,7 +29,7 @@ class Terrain3DTest : public ::testing::Test {
         return fixture.lua(source);
     }
 
-    test::LuaFixture fixture;
+    test::LuaFixture fixture{{}, nullptr, {.appPlugins = {{.id = "c-hills", .entry = &haylen_plugin_c_hills}}}};
 };
 
 TEST_F(Terrain3DTest, AnswersHeightsNormalsAndRays) {
@@ -187,6 +188,25 @@ TEST_F(Terrain3DTest, StreamsTilesAroundAViewer) {
     )"), "5 0 1.0 true 4.0 5 0");
     // clang-format on
     EXPECT_EQ(lua("local tiles = terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells = 4}, loadRadius = 10, unloadRadius = 20}) local ok, message = pcall(tiles.place, tiles, 3, 3, tiles:newTile(3, 3)) return message"), "The terrain tiles do not wait for the tile at column 3 and row 3, which is placed or was let go while it loaded.");
+}
+
+// A script streams the ground of a plugin by the name of its source and hears of each tile, until it ends the stream.
+TEST_F(Terrain3DTest, StreamsTheTilesOfASourceOfAPlugin) {
+    // clang-format off
+    fixture.runLua(R"(
+        land = terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells = 4}, loadRadius = 10, unloadRadius = 20})
+        stream = terrain3d.newStream(land, {source = 'c-hills.hills', maxJobs = 2})
+        placed, failed, released = 0, {}, 0
+        stream:on('placed', function(tile) placed = placed + 1 end)
+        stream:on('failed', function(tile) failed[#failed + 1] = tile.column .. ' ' .. tile.row .. ' ' .. tile.error end)
+        stream:on('released', function(tile) released = released + 1 end)
+        stream:update({56, 0, 24})
+    )");
+    ASSERT_TRUE(fixture.frameUntil([&] { return lua("return stream.pendingCount == 0") == "true"; }));
+    EXPECT_EQ(lua("return placed .. ' ' .. land:heightAt(56, 24) .. ' ' .. table.concat(failed, ', ')"), "4 31.0 4 1 The hills end after column 3.");
+    EXPECT_EQ(lua("stream:update({1000, 0, 24}) stream:destroy() return released .. ' ' .. tostring(stream.destroyed) .. ' ' .. stream.tiles.tileCount"), "5 true 0");
+    // clang-format on
+    EXPECT_EQ(lua("local ok, message = pcall(terrain3d.newStream, land, {source = 'ocean-kit.sea-floor'}) return message"), "No source of terrain tiles is named \"ocean-kit.sea-floor\". Add the plugin that brings it to \"plugins\" in \"haylen.json\".");
 }
 
 // A surface paints the terrain with the terrain surface shader: it makes the array of the weights on its first update and gives the material its layers.

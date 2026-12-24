@@ -4,6 +4,49 @@
   "luaModules": [
     "haylen.terrain3d"
   ],
+  "interfaces": [
+    {
+      "name": "TileSource3D",
+      "documentation": "Where the ground of a large world comes from, such as the files of a survey, a format of a studio or a generator. The streams of an app ask it for the tiles around the viewer. The source stays valid while it is added.",
+      "lua": {
+        "reason": "Sources fill tiles on the workers of the task pool, where Lua never runs. Scripts load the tiles of a source with `terrain3d.newStream`, and fill tiles that they read themselves with `tiles:newTile` and `tiles:place`."
+      },
+      "functions": [
+        {
+          "name": "fill",
+          "documentation": "Writes the samples of a tile into its views, which stay valid for the call alone and hold a flat tile without holes that shows its first layer, so a source writes only the kinds that it has. Workers call it, several at once for tiles of their own, and it may read files and take its time. A tile whose call fails stays out until the viewer comes back to it, and the app hears the sentence.",
+          "thread": "worker",
+          "errors": [
+            "invalid",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "column",
+              "type": "i32",
+              "documentation": "The column of the tile, which grows along x."
+            },
+            {
+              "name": "row",
+              "type": "i32",
+              "documentation": "The row of the tile, which grows along z."
+            },
+            {
+              "name": "tile",
+              "type": "struct<Terrains3D.Options>",
+              "documentation": "How the tile is made, with its resolution, its size and its place."
+            },
+            {
+              "name": "samples",
+              "type": "struct<Terrains3D.Samples>",
+              "documentation": "The views of every sample of the tile. The view of the density is null for tiles without density maps."
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "services": [
     {
       "name": "Terrains3D",
@@ -659,6 +702,61 @@
               "name": "terrain",
               "type": "handle<Terrain3D>",
               "documentation": "The terrain."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TileSources3D",
+      "kind": "registry",
+      "documentation": "The sources of terrain tiles that plugins add by name, such as `ocean-kit.sea-floor`. An app streams the tiles of a source around its viewer with `terrain3d.newStream`, or with `terrain3d::TerrainStream3D` in C++.",
+      "lua": {
+        "reason": "Sources fill tiles on the workers of the task pool, where Lua never runs. Scripts load the tiles of a source with `terrain3d.newStream`, and fill tiles that they read themselves with `tiles:newTile` and `tiles:place`."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a source of tiles under a name and an owner. The source added last under a name answers for it, and the one before it answers again once that one left. The call that removes a source, or the end of its owner, returns once the calls that workers run inside it ended, and the tiles that it did not fill wait for the next source of the name.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that streams take the source by, which starts with the id of the plugin."
+            },
+            {
+              "name": "source",
+              "type": "object<TileSource3D>",
+              "documentation": "The source."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner, whose end removes the source."
+            }
+          ],
+          "returns": {
+            "type": "handle<TileSource>",
+            "documentation": "The handle that removes the source."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a source of tiles.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "source",
+              "type": "handle<TileSource>",
+              "documentation": "The handle that `add` returned."
             }
           ]
         }

@@ -285,6 +285,80 @@ stream({0, 0, 0})
 
 The component of a node takes the grid with `terrain3d.setTiles(component, land)`, and draws and collides with the tiles as they come and go.
 
+### Sources of tiles
+
+A source brings the ground of a large world in a form of its own, such as the files of a survey, the format of a studio or a generator. Its name lets any app stream it. A stream asks the source for the tiles around the viewer, and the source fills them on the worker threads, so reading and computing them never holds up a frame. Lua never runs on those threads, so a plugin or C++ code brings the source and a script names it:
+
+```lua
+local land = terrain3d.newTiles({tile = {resolution = 257, size = 256, height = 80}, loadRadius = 600, unloadRadius = 800})
+local stream = terrain3d.newStream(land, {source = 'ocean-kit.sea-floor', owner = self})
+stream:on('failed', function(tile)
+    print('No ground at ' .. tile.column .. ', ' .. tile.row .. '. ' .. tile.error)
+end, {owner = self})
+
+function scene:update(dt)
+    stream:update(self.boat.position)
+end
+```
+
+The tile nearest to the viewer loads next, and the option `maxJobs` bounds how many load at once. A tile that the viewer left behind while it loaded is dropped. A tile that fails stays out until the viewer left it behind and comes back, while the others go on. When the plugin of the source goes away, the tiles that stand stay, and the others wait until a source of that name is there again.
+
+A plugin of any language that calls C adds a source to the registry `haylen.terrain3d.TileSources3D` of the [plugin contract](../tools/contract.md). Its function `fill` takes the place of the tile, the options of its terrain and a view of each kind of sample, and writes the kinds that it has. This source of an engine part makes a sea floor out of waves:
+
+```cpp
+#include <cmath>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "haylen/3d/terrain/TileSource3DProvider.hpp"
+#include "haylen/platform/DataViewsClient.hpp"
+
+class SeaFloor final : public haylen::terrain3d::TileSource3DProvider {
+  public:
+    using Terrains = haylen::terrain3d::Terrains3DClient;
+
+    explicit SeaFloor(haylen::platform::DataViewsClient memory) : views(memory) {}
+
+    // Workers call it, several at once, so it keeps nothing of a tile.
+    void fill(std::int32_t, std::int32_t, const Terrains::Options& tile, const Terrains::Samples& samples) override {
+        const float spacing = tile.size / static_cast<float>(tile.resolution - 1);
+        std::vector<float> heights;
+        for (std::uint32_t row = 0; row < tile.resolution; ++row) {
+            for (std::uint32_t column = 0; column < tile.resolution; ++column) {
+                const float x = tile.position.x + static_cast<float>(column) * spacing;
+                const float z = tile.position.z + static_cast<float>(row) * spacing;
+                heights.push_back(-30.0F + 4.0F * std::sin(x * 0.02F) * std::cos(z * 0.015F));
+            }
+        }
+
+        views.write(samples.heights, 0, std::as_bytes(std::span(heights)));
+    }
+
+  private:
+    haylen::platform::DataViewsClient views;
+};
+```
+
+The plugin adds it as it starts, with `sources.add("ocean-kit.sea-floor", seaFloor.getClient(), owner)`. The call that removes it, or the end of its owner, returns once no worker is inside it.
+
+An app in C++ writes a `terrain3d::TileSource3D`, whose `fill` takes the terrain of the tile itself, and hands it to a `terrain3d::TerrainStream3D`, or adds it by name to `Terrain3DPlugin::getTileSources` for its scripts:
+
+```cpp
+#include "haylen/3d/terrain/TerrainStream3D.hpp"
+
+class Plateaus final : public haylen::terrain3d::TileSource3D {
+  public:
+    void fill(haylen::terrain3d::TerrainTiles3D::Key key, haylen::terrain3d::Terrain3D& tile) override {
+        const std::vector<float> heights(tile.getHeights().size(), static_cast<float>((key.column + key.row) % 3) * 5.0F);
+        tile.setHeights(heights);
+    }
+};
+
+const auto stream = std::make_unique<haylen::terrain3d::TerrainStream3D>(engine.getJobs(), land, std::make_shared<Plateaus>(), haylen::terrain3d::TerrainStream3D::Options{});
+stream->update(viewer);
+```
+
 What stands on the ground, such as houses, props and bodies, streams as the [cells of a world](world-cells.md).
 
 In a [large world](world-cells.md) whose origin moves, a grid without the component of a node moves with it through its `position`, and so does the `position` of a terrain that stands alone. The chunks that already draw are instances of the render world, which move by themselves.
@@ -299,7 +373,7 @@ end, {owner = self})
 
 A height query or a normal reads three samples. A ray cast walks only the cells under the ray, and the selection of chunks visits the quadtree once and keeps its storage between calls in C++, so picking the same chunks again allocates nothing. Building the mesh of a chunk reads its samples once, and brushes update only the chunks that hold the samples they changed. The command `haylen engine bench --suite terrain` times each of these parts on a terrain of 1025 samples on a side, as the [benchmarks of the build guide](../tools/build.md#engine-bench) list.
 
-From C++, `Terrain3D::readRegion` and `writeRegion` copy blocks of samples, and `applyBrush` and `writeRegion` take an edit to fill for a caller that undoes. The component is of the type `terrain3d::Terrain3DPlugin::getTerrainType`, whose plugin gives a component its terrain, tiles and material with `setTerrain`, `setTiles` and `setMaterial`. The other parts are `terrain3d::Terrain3D`, `terrain3d::TerrainLod3D`, `terrain3d::TerrainScatter3D` and `terrain3d::TerrainTiles3D`.
+From C++, `Terrain3D::readRegion` and `writeRegion` copy blocks of samples, and `applyBrush` and `writeRegion` take an edit to fill for a caller that undoes. The component is of the type `terrain3d::Terrain3DPlugin::getTerrainType`, whose plugin gives a component its terrain, tiles and material with `setTerrain`, `setTiles` and `setMaterial`. The other parts are `terrain3d::Terrain3D`, `terrain3d::TerrainLod3D`, `terrain3d::TerrainScatter3D`, `terrain3d::TerrainTiles3D` and `terrain3d::TerrainStream3D`.
 
 ```cpp
 #include "haylen/3d/terrain/Terrain3D.hpp"

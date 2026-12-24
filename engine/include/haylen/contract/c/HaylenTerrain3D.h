@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `167897d48a74602f4e049c744757ddc06796303d3713d7097d3c83f2c9ffb12e`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `57f076174d664f5180265d7163134f17272b29fe93fd31ef62111fb33ed78577`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -93,6 +93,12 @@ typedef struct HaylenTerrain3DTerrains3DHit {
 // The id of the type of `HaylenTerrain3DTerrains3DHit`, the hash of `haylen.terrain3d.Terrains3D.Hit`.
 static const uint64_t HAYLEN_TERRAIN3D_TERRAINS3D_HIT_TYPE = 0x0DEB8F1983387E00ULL;
 
+// Where the ground of a large world comes from, such as the files of a survey, a format of a studio or a generator. The streams of an app ask it for the tiles around the viewer. The source stays valid while it is added.
+typedef struct HaylenTerrain3DTileSource3DTable {
+    // Writes the samples of a tile into its views, which stay valid for the call alone and hold a flat tile without holes that shows its first layer, so a source writes only the kinds that it has. Workers call it, several at once for tiles of their own, and it may read files and take its time. A tile whose call fails stays out until the viewer comes back to it, and the app hears the sentence.
+    HaylenResult (*fill)(void* self, int32_t column, int32_t row, const HaylenTerrain3DTerrains3DOptions* tile, const HaylenTerrain3DTerrains3DSamples* samples, HaylenError* error);
+} HaylenTerrain3DTileSource3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenTerrain3DTerrains3DTable`.
 static const char HAYLEN_TERRAIN3D_TERRAINS3D_SERVICE[] = "haylen.terrain3d.Terrains3D";
 
@@ -131,6 +137,17 @@ typedef struct HaylenTerrain3DTerrains3DTable {
     // Lets a terrain go. The component that holds it keeps it.
     HaylenResult (*release)(void* self, HaylenHandle terrain, HaylenError* error);
 } HaylenTerrain3DTerrains3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenTerrain3DTileSources3DTable`.
+static const char HAYLEN_TERRAIN3D_TILE_SOURCES3D_SERVICE[] = "haylen.terrain3d.TileSources3D";
+
+// The sources of terrain tiles that plugins add by name, such as `ocean-kit.sea-floor`. An app streams the tiles of a source around its viewer with `terrain3d.newStream`, or with `terrain3d::TerrainStream3D` in C++.
+typedef struct HaylenTerrain3DTileSources3DTable {
+    // Adds a source of tiles under a name and an owner. The source added last under a name answers for it, and the one before it answers again once that one left. The call that removes a source, or the end of its owner, returns once the calls that workers run inside it ended, and the tiles that it did not fill wait for the next source of the name.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject source, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a source of tiles.
+    HaylenResult (*remove)(void* self, HaylenHandle source, HaylenError* error);
+} HaylenTerrain3DTileSources3DTable;
 
 #ifdef __cplusplus
 }

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 408 of the contract.
+The engine follows version 409 of the contract.
 
 ## The context ai
 
@@ -19717,6 +19717,16 @@ The terrains of 3D, which the built-in plugin `haylen.terrain3d` provides: groun
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.terrain3d`.
 
+### `haylen.terrain3d.TileSource3D`
+
+An interface. Where the ground of a large world comes from, such as the files of a survey, a format of a studio or a generator. The streams of an app ask it for the tiles around the viewer. The source stays valid while it is added. The C++ layer calls it through `terrain3d::TileSource3DClient` and implements it through `terrain3d::TileSource3DProvider`.
+
+In Lua: Sources fill tiles on the workers of the task pool, where Lua never runs. Scripts load the tiles of a source with `terrain3d.newStream`, and fill tiles that they read themselves with `tiles:newTile` and `tiles:place`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `fill(column: i32, row: i32, tile: struct<Terrains3D.Options>, samples: struct<Terrains3D.Samples>)` | Nothing | `worker` | `invalid`, `failed`, `unsupported` | Writes the samples of a tile into its views, which stay valid for the call alone and hold a flat tile without holes that shows its first layer, so a source writes only the kinds that it has. Workers call it, several at once for tiles of their own, and it may read files and take its time. A tile whose call fails stays out until the viewer comes back to it, and the app hears the sentence. |
+
 ### `haylen.terrain3d.Terrains3D`
 
 A singleton service. The terrains of plugins, each kept until it is released or its owner ends. The `terrain3d` component of a node draws a terrain and collides with it, and shows every change of its samples from the next frame. An asset type with the value `Terrain3D` hands one out as the asset `terrain3d` of a file of its own format. The C++ layer calls it through `terrain3d::Terrains3DClient` and implements it through `terrain3d::Terrains3DProvider`.
@@ -19830,6 +19840,17 @@ Where a ray meets a terrain.
 | `point` | `vec3` | The point of the ground. |
 | `normal` | `vec3` | The normal of the ground, which faces the ray. |
 | `distance` | `f32` | The meters from the origin of the ray to the point. |
+
+### `haylen.terrain3d.TileSources3D`
+
+A registry service. The sources of terrain tiles that plugins add by name, such as `ocean-kit.sea-floor`. An app streams the tiles of a source around its viewer with `terrain3d.newStream`, or with `terrain3d::TerrainStream3D` in C++. The C++ layer calls it through `terrain3d::TileSources3DClient` and implements it through `terrain3d::TileSources3DProvider`.
+
+In Lua: Sources fill tiles on the workers of the task pool, where Lua never runs. Scripts load the tiles of a source with `terrain3d.newStream`, and fill tiles that they read themselves with `tiles:newTile` and `tiles:place`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, source: object<TileSource3D>, owner: owner)` | `handle<TileSource>` | `frame` | `invalid`, `stale` | Adds a source of tiles under a name and an owner. The source added last under a name answers for it, and the one before it answers again once that one left. The call that removes a source, or the end of its owner, returns once the calls that workers run inside it ended, and the tiles that it did not fill wait for the next source of the name. |
+| `remove(source: handle<TileSource>)` | Nothing | `frame` | `stale` | Removes a source of tiles. |
 
 ## The context text
 

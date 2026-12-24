@@ -19,6 +19,7 @@
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/terrain/TerrainComponent3DBinding.hpp"
+#include "3d/terrain/TerrainStream3DBinding.hpp"
 #include "3d/terrain/TerrainSurface3DBinding.hpp"
 #include "3d/terrain/TerrainTiles3DBinding.hpp"
 #include "3d/terrain/TileMap3DBinding.hpp"
@@ -621,6 +622,7 @@ int Terrain3DBinding::open(lua_State* L) {
     });
     lua::Binding::newModule(L, functions.data());
     TerrainTiles3DBinding::addFunctions(L);
+    TerrainStream3DBinding::addFunctions(L);
     TerrainSurface3DBinding::addFunctions(L);
     Tileset3DBinding::addFunctions(L);
     TileMap3DBinding::addFunctions(L);
@@ -633,6 +635,7 @@ void Terrain3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Terrain3D::Edit>(L).property("column", &lua::Binding::native<&editColumn>).property("row", &lua::Binding::native<&editRow>).property("columns", &lua::Binding::native<&editColumns>).property("rows", &lua::Binding::native<&editRows>).function("heights", &lua::Binding::native<&editHeights>).function("weights", &lua::Binding::native<&editWeights>).function("densityValues", &lua::Binding::native<&editDensityValues>).function("holes", &lua::Binding::native<&editHoles>).install();
     lua::RegisteredObjects::add<Terrain3D>(L);
     TerrainTiles3DBinding::install(L);
+    TerrainStream3DBinding::install(L);
     TerrainSurface3DBinding::install(L);
     Tileset3DBinding::install(L);
     TileMap3DBinding::install(L);
