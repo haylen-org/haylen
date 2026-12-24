@@ -84,6 +84,8 @@ function Screen:open()
         local _, _, busy = demo.openScreenAsync():await()
         if busy and busy.code == 'busy' then
             self.results:set('busy', 'pass', Screen.rows[3].name, busy.message)
+        elseif busy and busy.code == 'unsupported' then
+            self.results:set('busy', 'skip', Screen.rows[3].name, 'No screen shows on this platform yet.')
         else
             self.results:set('busy', 'fail', Screen.rows[3].name, 'The second screen did not fail with "busy": "' .. tostring(busy and busy.code) .. '".')
         end
