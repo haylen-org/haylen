@@ -213,7 +213,17 @@ std::uint64_t LocalStore::getUnwrittenBytes() const {
 }
 
 void LocalStore::pin(const std::vector<Digest>& storedIds) {
+    {
+        std::scoped_lock lock(pinMutex);
+        pinned.insert(storedIds.begin(), storedIds.end());
+    }
+
     files->pin(getRanges(storedIds));
+}
+
+bool LocalStore::isPinned(const Digest& storedId) const {
+    std::scoped_lock lock(pinMutex);
+    return pinned.contains(storedId);
 }
 
 bool LocalStore::readRecord(const Digest& storedId, std::vector<std::uint8_t>& record, Digest& keyId) const {
@@ -377,10 +387,10 @@ LocalStore::Collection LocalStore::collect(const std::function<Retained(const St
         std::uint32_t segment = 0;
         std::from_chars(name.data(), name.data() + name.size(), segment);
         const std::uint64_t size = files->getSize(std::string(kSegmentFolder) + "/" + name);
+
         // A segment moves its live records only when it can read them now, which the web cannot for records it never read in.
         if (live[segment] == 0 || (segment != oldAppend && live[segment] < size / 2 && !unreadable.contains(segment))) {
             emptied.insert(segment);
-            collection.freedBytes += size;
         }
     }
 
@@ -391,15 +401,7 @@ LocalStore::Collection LocalStore::collect(const std::function<Retained(const St
     }
 
     if (moved > 0 && files->getAvailableSpace() < moved + kSafetyMargin) {
-        for (auto segment = emptied.begin(); segment != emptied.end();) {
-            if (live[*segment] == 0) {
-                ++segment;
-                continue;
-            }
-
-            collection.freedBytes -= files->getSize(getSegmentName(*segment));
-            segment = emptied.erase(segment);
-        }
+        std::erase_if(emptied, [&live](std::uint32_t segment) { return live[segment] > 0; });
     }
 
     if (emptied.contains(oldAppend)) {
@@ -407,9 +409,17 @@ LocalStore::Collection LocalStore::collect(const std::function<Retained(const St
         appendEnd = 0;
     }
 
+    // On the web the copies that move take memory, so a record that waits for its turn may leave memory meanwhile, and its segment stays for a later collection.
     std::vector<std::uint8_t> bytes;
+    std::set<std::uint32_t> stayed;
+    std::uint64_t movedBytes = 0;
     for (auto& [storedId, location] : kept) {
         if (!emptied.contains(location.segment)) {
+            continue;
+        }
+
+        if (!files->isResident(getSegmentName(location.segment), location.offset, location.size)) {
+            stayed.insert(location.segment);
             continue;
         }
 
@@ -420,11 +430,22 @@ LocalStore::Collection LocalStore::collect(const std::function<Retained(const St
         bytes.resize(static_cast<std::size_t>(location.size));
         files->readRange(getSegmentName(location.segment), location.offset, bytes);
         location = appendRecord(location.keyId, bytes);
-        collection.freedBytes -= std::min(collection.freedBytes, location.size);
+        if (isPinned(storedId)) {
+            files->pin({{.name = getSegmentName(location.segment), .offset = location.offset, .size = location.size}});
+        }
+
+        movedBytes += location.size;
         ++collection.movedRecords;
     }
 
     flush();
+    std::uint64_t emptiedBytes = 0;
+    std::erase_if(emptied, [&stayed](std::uint32_t segment) { return stayed.contains(segment); });
+    for (const std::uint32_t segment : emptied) {
+        emptiedBytes += files->getSize(getSegmentName(segment));
+    }
+
+    collection.freedBytes = emptiedBytes - std::min(emptiedBytes, movedBytes);
 
     // The new journal lists only the live records, and the new state switches to it before anything is deleted.
     const std::uint64_t journal = state.journal + 1;

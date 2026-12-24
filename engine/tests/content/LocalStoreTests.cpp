@@ -19,6 +19,7 @@
 #include "content/format/StoreEntry.hpp"
 #include "content/format/StoreState.hpp"
 #include "haylen/content/Error.hpp"
+#include "support/BrowserStoreFiles.hpp"
 #include "support/CrashingStoreFiles.hpp"
 #include "support/LimitedStoreFiles.hpp"
 #include "support/ReleaseFixture.hpp"
@@ -326,6 +327,47 @@ TEST_F(LocalStoreTest, MovesNoRecordsWithoutRoomForThem) {
     for (const std::vector<std::uint8_t>& record : records) {
         EXPECT_EQ(store->readRecord(idOf(record), read, keyId), live.contains(idOf(record)));
     }
+}
+
+// A page whose memory is full lets go of records while a collection moves others. The records that the app needs for the whole run stay readable where they moved to, and a segment whose record left memory stays whole for a later collection.
+TEST_F(LocalStoreTest, CollectsOnAPageWhoseMemoryIsFull) {
+    std::vector<std::vector<std::uint8_t>> records;
+    for (std::uint64_t seed = 0; seed < 12; ++seed) {
+        records.push_back(makeRecord(seed));
+    }
+
+    auto files = std::make_unique<test::BrowserStoreFiles>(folder.getPath());
+    test::BrowserStoreFiles& browser = *files;
+    LocalStore store(std::move(files), application, kAppBuild, 4 * records[0].size() + 16);
+    for (const std::vector<std::uint8_t>& record : records) {
+        store.addRecord(key.getId(), record);
+    }
+
+    // The first two segments keep one record of four each, and the third one, which takes the next records, keeps all of its own.
+    std::unordered_set<Digest, Digest::Hash> live;
+    for (const std::size_t index : {0U, 4U, 8U, 9U, 10U, 11U}) {
+        live.insert(idOf(records[index]));
+    }
+
+    store.pin({idOf(records[0])});
+    browser.dropUnpinnedOnAppend();
+    const LocalStore::Collection collection = store.collect(retaining({.records = live}), std::atomic<bool>(false));
+    EXPECT_EQ(collection.removedRecords, 6U);
+    EXPECT_TRUE(store.contains(idOf(records[0])));
+    for (const Digest& id : live) {
+        EXPECT_TRUE(store.holds(id));
+    }
+
+    // Nothing that stays readable leaves with the memory that a later download takes.
+    store.addRecord(key.getId(), makeRecord(20));
+    std::vector<std::uint8_t> read;
+    Digest keyId;
+    ASSERT_TRUE(store.readRecord(idOf(records[0]), read, keyId));
+    EXPECT_EQ(read, records[0]);
+    store.flush();
+    const std::unique_ptr<LocalStore> reopened = open();
+    ASSERT_TRUE(reopened->readRecord(idOf(records[4]), read, keyId));
+    EXPECT_EQ(read, records[4]);
 }
 
 TEST_F(LocalStoreTest, StopsACollectionAndLeavesTheStoreAsItWas) {

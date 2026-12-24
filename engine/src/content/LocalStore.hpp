@@ -79,7 +79,7 @@ class LocalStore final {
     // Reads records that the store holds in, and calls back with whether all of them came in, as `StoreFiles::load` does.
     void load(const std::vector<Digest>& storedIds, std::function<void(bool)> done);
 
-    // Keeps records readable for the whole run.
+    // Keeps records readable for the whole run, also once a collection moved them.
     void pin(const std::vector<Digest>& storedIds);
 
     // Reads a record whole into the buffer with the ID of the key that sealed it, and returns false when the store does not hold it. Throws `CacheCorrupt` when its segment lost it.
@@ -136,6 +136,7 @@ class LocalStore final {
     void writeState(StoreState next);
     void commitLocked(const std::function<void(StoreState&)>& change);
     Location appendRecord(const Digest& keyId, std::span<const std::uint8_t> record);
+    [[nodiscard]] bool isPinned(const Digest& storedId) const;
     [[nodiscard]] std::vector<StoreFiles::Range> getRanges(const std::vector<Digest>& storedIds) const;
 
     std::unique_ptr<StoreFiles> files;
@@ -143,6 +144,10 @@ class LocalStore final {
     std::mutex writeMutex;
     StoreState state;
     std::unordered_map<Digest, Location, Digest::Hash> records;
+
+    // The records that stay readable for the whole run, under a lock that no write to the disk holds, since the frame thread pins them.
+    mutable std::mutex pinMutex;
+    std::unordered_set<Digest, Digest::Hash> pinned;
     std::uint64_t target;
     std::uint32_t appendSegment = 1;
 
