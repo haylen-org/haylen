@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `3345af72816df0ce73317918776c0f6bc47526e937477ef7a6885b01a465549f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `6c0308658c2071eae7d2031d8be51b99d2f6a2a112db38a53b6f402ba2c1ce74`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -160,6 +160,9 @@ enum HaylenGraphics2DDrawLists2DBlurKind { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_K
 // What a progressive blur does at the edges of the shape.
 enum HaylenGraphics2DDrawLists2DBlurEdge { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_EDGE_UNBOUNDED = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_EDGE_BOUNDED = 1 };
 
+// Where each line of a block of text stands.
+enum HaylenGraphics2DDrawLists2DTextAlignment { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_ALIGNMENT_START = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_ALIGNMENT_END = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_ALIGNMENT_LEFT = 2, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_ALIGNMENT_CENTER = 3, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_ALIGNMENT_RIGHT = 4, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_ALIGNMENT_FILL = 5 };
+
 // How a list is made.
 typedef struct HaylenGraphics2DDrawLists2DOptions {
     HaylenStruct header;
@@ -296,6 +299,19 @@ typedef struct HaylenGraphics2DDrawLists2DText {
     float maxWidth;
     bool bold;
     bool italic;
+    uint32_t align;
+    float lineSpacing;
+    float outlineWidth;
+    HaylenColor outlineColor;
+    bool shadow;
+    HaylenVec2 shadowOffset;
+    HaylenColor shadowColor;
+    float shadowBlur;
+    bool underline;
+    bool strike;
+    HaylenVec2 anchor;
+    float rotation;
+    HaylenString language;
 } HaylenGraphics2DDrawLists2DText;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DText`, the hash of `haylen.graphics2d.DrawLists2D.Text`.
@@ -428,6 +444,8 @@ typedef struct HaylenGraphics2DDrawLists2DTable {
     HaylenResult (*addPolygon)(void* self, HaylenHandle list, const HaylenVec2* points, size_t pointsCount, HaylenColor color, HaylenError* error);
     // Records a line through points, whose segments meet in the joins of one stroke.
     HaylenResult (*addPolyline)(void* self, HaylenHandle list, const HaylenVec2* points, size_t pointsCount, const HaylenGraphics2DDrawLists2DLine* line, HaylenError* error);
+    // Returns the size that a block of text takes, its lines wrapped at the width of the text, before a list records it.
+    HaylenResult (*measureText)(void* self, HaylenString content, const HaylenGraphics2DDrawLists2DText* text, HaylenVec2* result, HaylenError* error);
     // Records a block of text, which the list lays out once as it records it.
     HaylenResult (*addText)(void* self, HaylenHandle list, HaylenString content, const HaylenGraphics2DDrawLists2DText* text, HaylenError* error);
     // Records a texture, which the list keeps after its handle ends and which shows every later change of its pixels without recording it again. The texture of a render target blends its colors as its canvases left them.

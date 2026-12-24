@@ -25,8 +25,10 @@
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
+#include "haylen/text/Alignment.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
 
 namespace haylen::graphics2d {
@@ -132,26 +134,8 @@ void DrawLists2DService::addPolyline(HaylenHandle list, std::span<const HaylenVe
 // The text lays out once as the list records it, through the family of its name in the font library of the text plugin, so the list draws it every frame without laying it out again.
 void DrawLists2DService::addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) {
     List& found = find(list);
-    text::FontLibrary* library = engine->findService<text::FontLibrary>();
-    if (library == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This app leaves out the text plugin \"haylen.text\", so a draw list draws no text.");
-    }
-
-    std::shared_ptr<text::FontFamily> family = library->findFamily(text.family);
-    if (!family) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("No font family is named \"{}\". Name \"default\", \"monospace\" or a family that the app or a plugin added.", text.family));
-    }
-
-    if (!(text.size > 0.0F)) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The size of a text of a draw list must be above 0.");
-    }
-
-    text::Style style;
-    style.size = text.size;
-    style.color = text.color;
-    style.maxWidth = text.maxWidth;
-    style.bold = text.bold;
-    style.italic = text.italic;
+    std::shared_ptr<text::FontFamily> family = findFamily(text.family);
+    const text::Style style = toStyle(text);
     std::shared_ptr<const text::Layout> layout = family->layout(content, style);
 
     DrawList2D::Text& recorded = found.draws.add<DrawList2D::Text>();
@@ -161,6 +145,10 @@ void DrawLists2DService::addText(HaylenHandle list, std::string_view content, co
     recorded.position = text.position;
     recorded.style = style;
     recorded.colors.clear();
+}
+
+math::Vec2 DrawLists2DService::measureText(std::string_view content, const DrawLists2DClient::Text& text) {
+    return findFamily(text.family)->layout(content, toStyle(text))->size;
 }
 
 void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) {
@@ -274,6 +262,49 @@ void DrawLists2DService::close(std::uint32_t& open, std::string_view push, std::
     }
 
     --open;
+}
+
+std::shared_ptr<text::FontFamily> DrawLists2DService::findFamily(std::string_view name) const {
+    text::FontLibrary* library = engine->findService<text::FontLibrary>();
+    if (library == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This app leaves out the text plugin \"haylen.text\", so a draw list draws no text.");
+    }
+
+    std::shared_ptr<text::FontFamily> family = library->findFamily(name);
+    if (!family) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("No font family is named \"{}\". Name \"default\", \"monospace\" or a family that the app or a plugin added.", name));
+    }
+
+    return family;
+}
+
+text::Style DrawLists2DService::toStyle(const DrawLists2DClient::Text& text) {
+    if (!(text.size > 0.0F)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The size of a text of a draw list must be above 0.");
+    }
+
+    text::Style style;
+    style.size = text.size;
+    style.color = text.color;
+    style.outlineWidth = text.outlineWidth;
+    style.outlineColor = text.outlineColor;
+    style.align = core::ContractEnums::convert<text::Alignment>(text.align, "text alignment");
+    style.maxWidth = text.maxWidth;
+    style.lineSpacing = text.lineSpacing > 0.0F ? text.lineSpacing : style.lineSpacing;
+    style.anchor = text.anchor;
+    style.rotation = text.rotation;
+    style.bold = text.bold;
+    style.italic = text.italic;
+    style.underline = text.underline;
+    style.strike = text.strike;
+    style.language = text.language;
+    if (text.shadow) {
+        style.shadowOffset = text.shadowOffset;
+        style.shadowColor = text.shadowColor;
+        style.shadowBlur = text.shadowBlur;
+    }
+
+    return style;
 }
 
 graphics::Texture DrawLists2DService::getStream(std::string_view plugin, std::string_view name) const {

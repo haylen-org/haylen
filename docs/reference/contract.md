@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 349 of the contract.
+The engine follows version 350 of the contract.
 
 ## The context ai
 
@@ -5433,6 +5433,7 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 | `addBox(list: handle<DrawList2D>, rect: rect, box: struct<Box>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a box. |
 | `addPolygon(list: handle<DrawList2D>, points: list<vec2>, color: color)` | Nothing | `frame` | `stale`, `invalid` | Records a filled polygon, whose outline fades over a fringe one pixel wide. |
 | `addPolyline(list: handle<DrawList2D>, points: list<vec2>, line: struct<Line>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a line through points, whose segments meet in the joins of one stroke. |
+| `measureText(content: string, text: struct<Text>)` | `vec2` | `frame` | `invalid`, `unsupported` | Returns the size that a block of text takes, its lines wrapped at the width of the text, before a list records it. |
 | `addText(list: handle<DrawList2D>, content: string, text: struct<Text>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a block of text, which the list lays out once as it records it. |
 | `addImage(list: handle<DrawList2D>, texture: handle<graphics.Textures.Texture>, image: struct<Image>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a texture, which the list keeps after its handle ends and which shows every later change of its pixels without recording it again. The texture of a render target blends its colors as its canvases left them. |
 | `addMesh(list: handle<DrawList2D>, texture: handle<graphics.Textures.Texture>, mesh: struct<Mesh>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records triangles, whose outline fades over one pixel. Fails with `invalid` for indices that name no vertex or make no whole triangle, and for coordinates or colors of another count than the points. |
@@ -5545,6 +5546,19 @@ What a progressive blur does at the edges of the shape.
 | --- | --- |
 | `unbounded` | It mixes with what lies past them. |
 | `bounded` | It reads nothing past them. |
+
+#### The enum `DrawLists2D.TextAlignment` of graphics2d
+
+Where each line of a block of text stands.
+
+| Value | Description |
+| --- | --- |
+| `start` | Where its paragraph starts, the left of left-to-right text. |
+| `end` | Where its paragraph ends. |
+| `left` | At the left. |
+| `center` | In the middle. |
+| `right` | At the right. |
+| `fill` | From edge to edge, with its spaces stretched. |
 
 #### The struct `DrawLists2D.Options` of graphics2d
 
@@ -5674,6 +5688,19 @@ How a block of text draws.
 | `maxWidth` | `f32` | The width that wraps the lines, or 0 for lines that never wrap. |
 | `bold` | `bool` | Whether the text takes the bold face of the family. |
 | `italic` | `bool` | Whether the text takes the italic face of the family. |
+| `align` | `enum<TextAlignment>` | Where each line of the block stands. |
+| `lineSpacing` | `f32` | The number that multiplies the height of a line, or 0 for the 1.2 of the engine. |
+| `outlineWidth` | `f32` | The width of the outline of the glyphs, which needs a font with a distance field, or 0 for none. |
+| `outlineColor` | `color` | The color of the outline. |
+| `shadow` | `bool` | Whether the glyphs cast a shadow. |
+| `shadowOffset` | `vec2` | How far the shadow moves. |
+| `shadowColor` | `color` | The color of the shadow. |
+| `shadowBlur` | `f32` | How far the shadow blurs, which needs a font with a distance field. |
+| `underline` | `bool` | Whether a line runs under the text. |
+| `strike` | `bool` | Whether a line runs through the text. |
+| `anchor` | `vec2` | The part of the block that lands on the position, from 0 to 1 along each side, such as 0.5 and 0.5 for its middle. |
+| `rotation` | `f32` | The turn of the block around the position, in radians. |
+| `language` | `string` | The language as a BCP 47 tag, such as `ja`, which picks its letter forms and line breaks, or an empty text for none. |
 
 #### The struct `DrawLists2D.Image` of graphics2d
 

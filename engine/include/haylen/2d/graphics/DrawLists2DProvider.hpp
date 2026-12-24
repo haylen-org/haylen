@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `96c4c2965829bd7664f144f184bc4c3335f711e451e3fe7306f51deb107ada63`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `70abe321e1e38dfeba235a937516a654071fdff90b37e474d85eafcf23a4fa09`.
 #pragma once
 
 #include <cstdint>
@@ -52,6 +52,7 @@ class DrawLists2DProvider {
     virtual void addBox(HaylenHandle list, haylen::math::Rect2D rect, const DrawLists2DClient::Box& box) = 0;
     virtual void addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, haylen::math::Color color) = 0;
     virtual void addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 measureText(std::string_view content, const DrawLists2DClient::Text& text) = 0;
     virtual void addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) = 0;
     virtual void addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) = 0;
     virtual void addMesh(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Mesh& mesh) = 0;
@@ -125,6 +126,15 @@ class DrawLists2DProvider {
         // clang-format on
     }
 
+    static HaylenResult measureTextEntry(void* self, HaylenString content, const HaylenGraphics2DDrawLists2DText* text, HaylenVec2* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawLists2DClient::kName, "measureText", {{text == nullptr ? nullptr : &text->header, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE, "haylen.graphics2d.DrawLists2D.Text"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(text->header.next, static_cast<DrawLists2DProvider*>(self)->getKnownChains(), DrawLists2DClient::kName, "measureText");
+            *result = haylen::core::ContractValues::toC(static_cast<DrawLists2DProvider*>(self)->measureText(haylen::core::ContractValues::fromC(content), DrawLists2DClient::Text::fromC(*text)));
+        });
+        // clang-format on
+    }
+
     static HaylenResult addTextEntry(void* self, HaylenHandle list, HaylenString content, const HaylenGraphics2DDrawLists2DText* text, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawLists2DClient::kName, "addText", {{text == nullptr ? nullptr : &text->header, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE, "haylen.graphics2d.DrawLists2D.Text"}}}, [&] {
@@ -191,7 +201,7 @@ class DrawLists2DProvider {
     }
 
     [[nodiscard]] static const HaylenGraphics2DDrawLists2DTable& getTable() noexcept {
-        static constexpr HaylenGraphics2DDrawLists2DTable table{.create = &DrawLists2DProvider::createEntry, .release = &DrawLists2DProvider::releaseEntry, .clear = &DrawLists2DProvider::clearEntry, .addShape = &DrawLists2DProvider::addShapeEntry, .addGlass = &DrawLists2DProvider::addGlassEntry, .addBox = &DrawLists2DProvider::addBoxEntry, .addPolygon = &DrawLists2DProvider::addPolygonEntry, .addPolyline = &DrawLists2DProvider::addPolylineEntry, .addText = &DrawLists2DProvider::addTextEntry, .addImage = &DrawLists2DProvider::addImageEntry, .addMesh = &DrawLists2DProvider::addMeshEntry, .addStream = &DrawLists2DProvider::addStreamEntry, .pushClip = &DrawLists2DProvider::pushClipEntry, .popClip = &DrawLists2DProvider::popClipEntry, .pushFade = &DrawLists2DProvider::pushFadeEntry, .popFade = &DrawLists2DProvider::popFadeEntry, .pushFilter = &DrawLists2DProvider::pushFilterEntry, .popFilter = &DrawLists2DProvider::popFilterEntry};
+        static constexpr HaylenGraphics2DDrawLists2DTable table{.create = &DrawLists2DProvider::createEntry, .release = &DrawLists2DProvider::releaseEntry, .clear = &DrawLists2DProvider::clearEntry, .addShape = &DrawLists2DProvider::addShapeEntry, .addGlass = &DrawLists2DProvider::addGlassEntry, .addBox = &DrawLists2DProvider::addBoxEntry, .addPolygon = &DrawLists2DProvider::addPolygonEntry, .addPolyline = &DrawLists2DProvider::addPolylineEntry, .measureText = &DrawLists2DProvider::measureTextEntry, .addText = &DrawLists2DProvider::addTextEntry, .addImage = &DrawLists2DProvider::addImageEntry, .addMesh = &DrawLists2DProvider::addMeshEntry, .addStream = &DrawLists2DProvider::addStreamEntry, .pushClip = &DrawLists2DProvider::pushClipEntry, .popClip = &DrawLists2DProvider::popClipEntry, .pushFade = &DrawLists2DProvider::pushFadeEntry, .popFade = &DrawLists2DProvider::popFadeEntry, .pushFilter = &DrawLists2DProvider::pushFilterEntry, .popFilter = &DrawLists2DProvider::popFilterEntry};
         return table;
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `55909f89eb4fe201378e7135d9501523b678240acc7c099755dc772431f04f91`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `c44050b8a89ccdef691ca2c7a9d676bd20f90cedfd1b7a851813019e62e210ef`.
 #pragma once
 
 #include <array>
@@ -94,6 +94,16 @@ class DrawLists2DClient final {
     enum class BlurEdge : std::uint32_t {
         Unbounded,
         Bounded,
+    };
+
+    // Where each line of a block of text stands.
+    enum class TextAlignment : std::uint32_t {
+        Start,
+        End,
+        Left,
+        Center,
+        Right,
+        Fill,
     };
 
     // How a list is made.
@@ -421,6 +431,19 @@ class DrawLists2DClient final {
         float maxWidth{};
         bool bold{};
         bool italic{};
+        DrawLists2DClient::TextAlignment align{};
+        float lineSpacing{};
+        float outlineWidth{};
+        haylen::math::Color outlineColor{};
+        bool shadow{};
+        haylen::math::Vec2 shadowOffset{};
+        haylen::math::Color shadowColor{};
+        float shadowBlur{};
+        bool underline{};
+        bool strike{};
+        haylen::math::Vec2 anchor{};
+        float rotation{};
+        std::string_view language{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DText toC(const Text& value) noexcept {
@@ -434,6 +457,19 @@ class DrawLists2DClient final {
             result.maxWidth = value.maxWidth;
             result.bold = value.bold;
             result.italic = value.italic;
+            result.align = static_cast<std::uint32_t>(value.align);
+            result.lineSpacing = value.lineSpacing;
+            result.outlineWidth = value.outlineWidth;
+            result.outlineColor = haylen::core::ContractValues::toC(value.outlineColor);
+            result.shadow = value.shadow;
+            result.shadowOffset = haylen::core::ContractValues::toC(value.shadowOffset);
+            result.shadowColor = haylen::core::ContractValues::toC(value.shadowColor);
+            result.shadowBlur = value.shadowBlur;
+            result.underline = value.underline;
+            result.strike = value.strike;
+            result.anchor = haylen::core::ContractValues::toC(value.anchor);
+            result.rotation = value.rotation;
+            result.language = haylen::core::ContractValues::toC(value.language);
             return result;
         }
         [[nodiscard]] static Text fromC(const HaylenGraphics2DDrawLists2DText& value) noexcept {
@@ -445,6 +481,19 @@ class DrawLists2DClient final {
             result.maxWidth = value.maxWidth;
             result.bold = value.bold;
             result.italic = value.italic;
+            result.align = static_cast<DrawLists2DClient::TextAlignment>(value.align);
+            result.lineSpacing = value.lineSpacing;
+            result.outlineWidth = value.outlineWidth;
+            result.outlineColor = haylen::core::ContractValues::fromC(value.outlineColor);
+            result.shadow = value.shadow;
+            result.shadowOffset = haylen::core::ContractValues::fromC(value.shadowOffset);
+            result.shadowColor = haylen::core::ContractValues::fromC(value.shadowColor);
+            result.shadowBlur = value.shadowBlur;
+            result.underline = value.underline;
+            result.strike = value.strike;
+            result.anchor = haylen::core::ContractValues::fromC(value.anchor);
+            result.rotation = value.rotation;
+            result.language = haylen::core::ContractValues::fromC(value.language);
             result.next = value.header.next;
             return result;
         }
@@ -659,6 +708,15 @@ class DrawLists2DClient final {
         failure.check(code, kName, "addPolyline");
     }
 
+    [[nodiscard]] haylen::math::Vec2 measureText(std::string_view content, const DrawLists2DClient::Text& text) const {
+        const HaylenGraphics2DDrawLists2DText textValue = DrawLists2DClient::Text::toC(text);
+        HaylenVec2 result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->measureText(self, haylen::core::ContractValues::toC(content), &textValue, &result, failure.getError());
+        failure.check(code, kName, "measureText");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
     void addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) const {
         const HaylenGraphics2DDrawLists2DText textValue = DrawLists2DClient::Text::toC(text);
         haylen::core::ContractGuard::Collector failure;
@@ -767,6 +825,10 @@ template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::BlurKind> : 
 
 template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::BlurEdge> : EnumTable<haylen::graphics2d::DrawLists2DClient::BlurEdge> {
     static constexpr std::array<Entry, 2> kNames{{{"unbounded", Value::Unbounded}, {"bounded", Value::Bounded}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::TextAlignment> : EnumTable<haylen::graphics2d::DrawLists2DClient::TextAlignment> {
+    static constexpr std::array<Entry, 6> kNames{{{"start", Value::Start}, {"end", Value::End}, {"left", Value::Left}, {"center", Value::Center}, {"right", Value::Right}, {"fill", Value::Fill}}};
 };
 
 } // namespace haylen::core

@@ -35,6 +35,7 @@
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
+#include "haylen/text/Alignment.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/MaterialShaders.hpp"
@@ -267,6 +268,12 @@ TEST_F(DrawLists2DTest, LaysTextOutOnceInAFamilyOfTheFontLibrary) {
     lists.addText(list, "Score 12", {.family = "default", .size = 24.0F, .color = math::Color::white(), .position = {8.0F, 8.0F}});
     EXPECT_THROW(lists.addText(list, "Score 12", {.family = "missing", .size = 24.0F}), core::ContractError);
 
+    // A plugin measures the text before it places what stands around it.
+    const math::Vec2 line = lists.measureText("Score 12", {.family = "default", .size = 24.0F});
+    const math::Vec2 wrapped = lists.measureText("Score 12", {.family = "default", .size = 24.0F, .maxWidth = line.x * 0.7F});
+    EXPECT_GT(line.x, 24.0F);
+    EXPECT_GT(wrapped.y, line.y);
+
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [this, list](core::Engine&) {
         canvases.beginScreen({});
@@ -373,6 +380,9 @@ TEST_F(DrawLists2DTest, ConvertsEveryValueOfTheContractEnums) {
     }
     for (const DrawLists2DClient::BorderAlign value : core::EnumNames<DrawLists2DClient::BorderAlign>::values()) {
         EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Box2D::BorderAlign>(value, "border alignment")));
+    }
+    for (const DrawLists2DClient::TextAlignment value : core::EnumNames<DrawLists2DClient::TextAlignment>::values()) {
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<text::Alignment>(value, "text alignment")));
     }
     for (const Canvases2DClient::Sort value : core::EnumNames<Canvases2DClient::Sort>::values()) {
         EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Renderer2D::SortMode>(value, "sort")));

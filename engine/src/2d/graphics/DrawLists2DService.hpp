@@ -21,9 +21,14 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/Style.hpp"
 
 namespace haylen::core {
 class Engine;
+}
+
+namespace haylen::text {
+class FontFamily;
 }
 
 namespace haylen::graphics2d {
@@ -56,6 +61,7 @@ class DrawLists2DService final : public DrawLists2DProvider {
     void addBox(HaylenHandle list, math::Rect2D rect, const DrawLists2DClient::Box& box) override;
     void addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, math::Color color) override;
     void addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) override;
+    [[nodiscard]] math::Vec2 measureText(std::string_view content, const DrawLists2DClient::Text& text) override;
     void addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) override;
     void addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) override;
     void addMesh(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Mesh& mesh) override;
@@ -81,6 +87,10 @@ class DrawLists2DService final : public DrawLists2DProvider {
 
     // Ends one of the scopes that a push opened, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` when none is open.
     static void close(std::uint32_t& open, std::string_view push, std::string_view pop);
+
+    // Returns a family of the font library, and throws `core::ContractError` for a name without one and for an app without the text plugin.
+    [[nodiscard]] std::shared_ptr<text::FontFamily> findFamily(std::string_view name) const;
+    [[nodiscard]] static text::Style toStyle(const DrawLists2DClient::Text& text);
 
     // Returns the frames of a video stream that a plugin opened, and throws `core::ContractError` for one that no plugin did.
     [[nodiscard]] graphics::Texture getStream(std::string_view plugin, std::string_view name) const;

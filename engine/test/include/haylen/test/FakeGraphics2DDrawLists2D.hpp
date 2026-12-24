@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `45ba03f3ae88d51e3abf2e9f44dc6f2f8a7fff2d86b949b33457a0efcd9f3f2b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `50e98cd6ad84ccbd126a6966c15aacc8eef4e64182bc49f46d6bd792240eae0e`.
 #pragma once
 
 #include <functional>
@@ -21,6 +21,7 @@ class FakeGraphics2DDrawLists2D final : public haylen::graphics2d::DrawLists2DPr
         std::function<void(HaylenHandle list, haylen::math::Rect2D rect, const haylen::graphics2d::DrawLists2DClient::Box& box)> addBox;
         std::function<void(HaylenHandle list, std::span<const HaylenVec2> points, haylen::math::Color color)> addPolygon;
         std::function<void(HaylenHandle list, std::span<const HaylenVec2> points, const haylen::graphics2d::DrawLists2DClient::Line& line)> addPolyline;
+        std::function<haylen::math::Vec2(std::string_view content, const haylen::graphics2d::DrawLists2DClient::Text& text)> measureText;
         std::function<void(HaylenHandle list, std::string_view content, const haylen::graphics2d::DrawLists2DClient::Text& text)> addText;
         std::function<void(HaylenHandle list, HaylenHandle texture, const haylen::graphics2d::DrawLists2DClient::Image& image)> addImage;
         std::function<void(HaylenHandle list, HaylenHandle texture, const haylen::graphics2d::DrawLists2DClient::Mesh& mesh)> addMesh;
@@ -91,6 +92,14 @@ class FakeGraphics2DDrawLists2D final : public haylen::graphics2d::DrawLists2DPr
         if (answers.addPolyline) {
             answers.addPolyline(list, points, line);
         }
+    }
+
+    [[nodiscard]] haylen::math::Vec2 measureText(std::string_view content, const haylen::graphics2d::DrawLists2DClient::Text& text) override {
+        calls.emplace_back("measureText");
+        if (answers.measureText) {
+            return answers.measureText(content, text);
+        }
+        return {};
     }
 
     void addText(HaylenHandle list, std::string_view content, const haylen::graphics2d::DrawLists2DClient::Text& text) override {

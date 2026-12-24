@@ -909,6 +909,36 @@
               "documentation": "It reads nothing past them."
             }
           ]
+        },
+        {
+          "name": "TextAlignment",
+          "documentation": "Where each line of a block of text stands.",
+          "values": [
+            {
+              "name": "start",
+              "documentation": "Where its paragraph starts, the left of left-to-right text."
+            },
+            {
+              "name": "end",
+              "documentation": "Where its paragraph ends."
+            },
+            {
+              "name": "left",
+              "documentation": "At the left."
+            },
+            {
+              "name": "center",
+              "documentation": "In the middle."
+            },
+            {
+              "name": "right",
+              "documentation": "At the right."
+            },
+            {
+              "name": "fill",
+              "documentation": "From edge to edge, with its spaces stretched."
+            }
+          ]
         }
       ],
       "structs": [
@@ -1293,6 +1323,71 @@
               "name": "italic",
               "type": "bool",
               "documentation": "Whether the text takes the italic face of the family."
+            },
+            {
+              "name": "align",
+              "type": "enum<TextAlignment>",
+              "documentation": "Where each line of the block stands."
+            },
+            {
+              "name": "lineSpacing",
+              "type": "f32",
+              "documentation": "The number that multiplies the height of a line, or 0 for the 1.2 of the engine."
+            },
+            {
+              "name": "outlineWidth",
+              "type": "f32",
+              "documentation": "The width of the outline of the glyphs, which needs a font with a distance field, or 0 for none."
+            },
+            {
+              "name": "outlineColor",
+              "type": "color",
+              "documentation": "The color of the outline."
+            },
+            {
+              "name": "shadow",
+              "type": "bool",
+              "documentation": "Whether the glyphs cast a shadow."
+            },
+            {
+              "name": "shadowOffset",
+              "type": "vec2",
+              "documentation": "How far the shadow moves."
+            },
+            {
+              "name": "shadowColor",
+              "type": "color",
+              "documentation": "The color of the shadow."
+            },
+            {
+              "name": "shadowBlur",
+              "type": "f32",
+              "documentation": "How far the shadow blurs, which needs a font with a distance field."
+            },
+            {
+              "name": "underline",
+              "type": "bool",
+              "documentation": "Whether a line runs under the text."
+            },
+            {
+              "name": "strike",
+              "type": "bool",
+              "documentation": "Whether a line runs through the text."
+            },
+            {
+              "name": "anchor",
+              "type": "vec2",
+              "documentation": "The part of the block that lands on the position, from 0 to 1 along each side, such as 0.5 and 0.5 for its middle."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The turn of the block around the position, in radians."
+            },
+            {
+              "name": "language",
+              "type": "string",
+              "documentation": "The language as a BCP 47 tag, such as `ja`, which picks its letter forms and line breaks, or an empty text for none."
             }
           ]
         },
@@ -1618,6 +1713,31 @@
               "documentation": "How the line draws."
             }
           ]
+        },
+        {
+          "name": "measureText",
+          "documentation": "Returns the size that a block of text takes, its lines wrapped at the width of the text, before a list records it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "content",
+              "type": "string",
+              "documentation": "The text in UTF-8."
+            },
+            {
+              "name": "text",
+              "type": "struct<Text>",
+              "documentation": "How the text draws."
+            }
+          ],
+          "returns": {
+            "type": "vec2",
+            "documentation": "The width and the height of the block."
+          }
         },
         {
           "name": "addText",
