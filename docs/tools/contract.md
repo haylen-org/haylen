@@ -154,6 +154,8 @@ class Log final : public haylen::core::LogProvider {
         // A context, when a plugin chained one, names the plugin that writes the line.
     }
 
+    void addSink(HaylenCallback sink, const haylen::core::LogClient::SinkOptions& options) override;
+
   private:
     static constexpr std::array<std::uint64_t, 1> kChains{HAYLEN_CORE_LOG_CONTEXT_TYPE};
 };
@@ -209,6 +211,7 @@ class Memory final : public haylen::core::MemoryProvider {
   public:
     void track(HaylenName category, std::int64_t bytes) noexcept override;
     haylen::core::MemoryClient::Usage getUsage(HaylenName category) override;
+    void listUsages(HaylenSink usages) noexcept override;
 };
 ```
 
@@ -253,6 +256,8 @@ A registry is a service whose many entries come from many plugins, each entry an
 ```cpp
 class Painters final : public haylen::core::Plugin, public haylen::test::PaintersProvider {
   public:
+    void define(haylen::core::PluginDefinition& definition) override;
+
     HaylenHandle add(haylen::test::PainterClient painter, HaylenOwner owner) override {
         return registry->add(painter, owner);
     }
@@ -260,6 +265,9 @@ class Painters final : public haylen::core::Plugin, public haylen::test::Painter
     void remove(HaylenHandle painter) override {
         registry->remove(painter);
     }
+
+    haylen::test::PaintersClient::Record getRecord() override;
+    std::uint32_t paintAll(std::uint32_t strokes, std::string_view label) override;
 
   private:
     // Made in the start of the plugin with the client of "haylen.core.Lifetimes" that the plugin requires.
