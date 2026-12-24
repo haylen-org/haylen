@@ -93,6 +93,11 @@ class HaylenEngineCalls {
         return Object.assign(new Error(message), { code });
     }
 
+    // The failure of a request in the form of the contract: one without a stable code, such as memory that cannot grow, takes the code `failed`.
+    static describe(error) {
+        return typeof error.code === "string" ? error : HaylenEngineCalls.failure("failed", error.message);
+    }
+
     // Requests of the engine that fail answer -1 and keep the error as JSON `{code, message}`, which the function that reads the last error of their part of the engine returns.
     static checked(result, lastError) {
         if (result < 0) {
@@ -130,9 +135,9 @@ class HaylenEditorHost {
                         throw HaylenEngineCalls.failure("invalidRequest", "The editor has no request \"" + method + "\".");
                     }
 
-                    Promise.resolve(this[method](request, params)).then((result) => resolve({ request, ...result }), reject);
+                    Promise.resolve(this[method](request, params)).then((result) => resolve({ request, ...result }), (error) => reject(HaylenEngineCalls.describe(error)));
                 } catch (error) {
-                    reject(error);
+                    reject(HaylenEngineCalls.describe(error));
                 }
             });
         });
