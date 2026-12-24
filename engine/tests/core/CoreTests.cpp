@@ -204,6 +204,17 @@ TEST_F(TimerSchedulerTest, RefusesSecondsThatAreNotFinite) {
     EXPECT_EQ(fired, 1);
 }
 
+TEST_F(TimerSchedulerTest, CountsTheTimersThatHaveNotEnded) {
+    LifetimeSource owner;
+    timers.after(1.0F, [] {});
+    Connection cancelled = timers.after(1.0F, [] {});
+    timers.after(1.0F, [] {}, {.owner = owner.getLifetime()});
+    EXPECT_EQ(timers.size(), 3U);
+    cancelled.disconnect();
+    owner.end();
+    EXPECT_EQ(timers.size(), 1U);
+}
+
 TEST_F(TimerSchedulerTest, PauseCancelAndClear) {
     int calls = 0;
     Connection timer = timers.every(0.1F, [&] { ++calls; });

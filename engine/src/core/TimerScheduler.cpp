@@ -204,6 +204,11 @@ void TimerScheduler::restore(const State& state) {
     }
 }
 
+std::size_t TimerScheduler::size() const noexcept {
+    const auto runs = [](const std::shared_ptr<Timer>& timer) { return !timer->isEnded(); };
+    return static_cast<std::size_t>(std::ranges::count_if(timers, runs) + std::ranges::count_if(pending, runs));
+}
+
 std::uint64_t TimerScheduler::computeStateHash() const {
     Fnv1a<std::uint64_t> hash;
     for (const std::shared_ptr<Timer>& timer : timers) {

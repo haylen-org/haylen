@@ -79,9 +79,8 @@ class TimerScheduler final {
     // The hash of the timers that run now, their times, counts and pauses in the order they were created, which is the same on every platform.
     [[nodiscard]] std::uint64_t computeStateHash() const;
 
-    [[nodiscard]] std::size_t size() const noexcept {
-        return timers.size() + pending.size();
-    }
+    // Counts the timers that have not ended.
+    [[nodiscard]] std::size_t size() const noexcept;
 
   private:
     struct Timer final : Connection::Link {
