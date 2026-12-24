@@ -251,7 +251,7 @@ void main() {
     vec4 surface = texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(texel), 0);
     vec3 world_normal = haylen_unfold_normal(surface.rg);
     vec3 n = normalize(vec3(dot(view_x.xyz, world_normal), dot(view_y.xyz, world_normal), dot(view_z.xyz, world_normal)));
-    vec3 v = normalize(-p);
+    vec3 v = haylen_view_toward(p, view_offsets);
     if (dot(n, v) < 0.0) {
         n = -n;
     }
