@@ -12,22 +12,12 @@
 #include "3d/graphics/MaterialPasses3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 
 namespace haylen::graphics3d {
 
-// The passes of the material, its values and what it keeps for each slot of a view: the images of the history of a shader that reads one, which take turns, one holding the frame before while the other takes the frame, those of the added light of a view that has it, the values that the slot drew last and the frames in a row that it drew while the view held still.
+// The passes of the material, its values and what it keeps for each slot of a view: the values that the slot drew last and the frames in a row that it drew while the view held still.
 struct AntialiasingMaterial3D::State {
     struct Slot {
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> images;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> added;
-        std::size_t index = 0;
-        int width = 0;
-        int height = 0;
-        int views = 0;
-        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
-        bool fresh = true;
-        bool addedKept = false;
         graphics::ShaderValues values;
         std::uint64_t parameters = 0;
         std::uint64_t still = 0;
@@ -45,10 +35,9 @@ struct AntialiasingMaterial3D::State {
 
     State(graphics::Device& graphics, Options settings) : device(graphics), options(std::move(settings)), passes(graphics, options.shader, options.passes, kKind) {}
 
-    [[nodiscard]] Slot& prepareSlot(const Frame& frame, bool keeps);
-    [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeImage(const Frame& frame, std::string_view label);
+    [[nodiscard]] Slot& getSlot(std::size_t view);
     [[nodiscard]] std::uint64_t getStillFrames() const noexcept;
-    void draw(const Frame& frame, const MaterialPasses3D::Frame& shared, const Slot& slot, bool added);
+    void draw(const Frame& frame, const MaterialPasses3D::Frame& shared, const EffectImages3D::Turns& history, bool added);
 
     graphics::Device& device;
     Options options;
@@ -57,49 +46,12 @@ struct AntialiasingMaterial3D::State {
     std::vector<Slot> slots;
 };
 
-// A slot keeps its images while the view keeps its size, its format and its count of eyes, and new images start the history over. A view whose frame before wrote no added light starts both histories over, so the two hold the same frames.
-AntialiasingMaterial3D::State::Slot& AntialiasingMaterial3D::State::prepareSlot(const Frame& frame, bool keeps) {
-    if (frame.view >= slots.size()) {
-        slots.resize(frame.view + 1);
+AntialiasingMaterial3D::State::Slot& AntialiasingMaterial3D::State::getSlot(std::size_t view) {
+    if (view >= slots.size()) {
+        slots.resize(view + 1);
     }
 
-    Slot& slot = slots[frame.view];
-    const bool adds = frame.additive.isValid();
-    if (!keeps) {
-        slot.images = {};
-        slot.added = {};
-        slot.fresh = true;
-        return slot;
-    }
-
-    const bool sized = slot.images[0].isValid() && slot.width == frame.width && slot.height == frame.height && slot.format == frame.format && slot.views == frame.getViews();
-    if (!sized) {
-        for (graphics::GpuObject<gpu::Device::Image>& image : slot.images) {
-            image = makeImage(frame, "haylen-antialiasing-material3d-history");
-        }
-
-        slot.added = {};
-        slot.width = frame.width;
-        slot.height = frame.height;
-        slot.views = frame.getViews();
-        slot.format = frame.format;
-        slot.fresh = true;
-    }
-
-    if (adds && !slot.added[0].isValid()) {
-        for (graphics::GpuObject<gpu::Device::Image>& image : slot.added) {
-            image = makeImage(frame, "haylen-antialiasing-material3d-added-history");
-        }
-    }
-
-    slot.fresh = slot.fresh || (adds && !slot.addedKept);
-    slot.addedKept = adds;
-    return slot;
-}
-
-graphics::GpuObject<gpu::Device::Image> AntialiasingMaterial3D::State::makeImage(const Frame& frame, std::string_view label) {
-    const gpu::Device::TextureType type = frame.getViews() > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    return device.makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = frame.getViews(), .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label});
+    return slots[view];
 }
 
 // The frames in a row that a still view gathers: whole turns of the jitter that hold every pattern of the noise of the effects.
@@ -109,16 +61,15 @@ std::uint64_t AntialiasingMaterial3D::State::getStillFrames() const noexcept {
 }
 
 // Draws the passes over the light of the view or over its added light, with the history of the same light.
-void AntialiasingMaterial3D::State::draw(const Frame& frame, const MaterialPasses3D::Frame& shared, const Slot& slot, bool added) {
-    const std::array<graphics::GpuObject<gpu::Device::Image>, 2>& kept = added ? slot.added : slot.images;
-    const bool keeps = kept[0].isValid();
+void AntialiasingMaterial3D::State::draw(const Frame& frame, const MaterialPasses3D::Frame& shared, const EffectImages3D::Turns& history, bool added) {
+    const bool keeps = history.current.isValid();
     const gpu::Device::Image source = added ? frame.additive : frame.light;
     const gpu::Device::Image output = added ? frame.additiveOutput : frame.output;
-    const MaterialPasses3D::Target target{.image = keeps ? kept[slot.index ^ 1U].get() : output, .width = frame.width, .height = frame.height, .format = frame.format};
+    const MaterialPasses3D::Target target{.image = keeps ? history.current : output, .width = frame.width, .height = frame.height, .format = frame.format};
     const std::array<MaterialPasses3D::ViewImage, 3> images{{
         {.slot = MaterialPasses3D::kDepthSlot, .image = frame.depth},
         {.slot = MaterialPasses3D::kMotionSlot, .image = frame.motion},
-        {.slot = kHistorySlot, .image = keeps ? kept[slot.index].get() : source, .filter = graphics::Texture::Filter::Linear},
+        {.slot = kHistorySlot, .image = keeps ? history.previous : source, .filter = graphics::Texture::Filter::Linear},
     }};
     MaterialPasses3D::Frame drawing = shared;
     drawing.images = images;
@@ -209,7 +160,10 @@ Antialiasing3D::Result AntialiasingMaterial3D::render(const Frame& frame) {
     State& current = *state;
     const bool keeps = current.passes.declares(State::kHistorySlot);
     const bool adds = frame.additive.isValid();
-    State::Slot& slot = current.prepareSlot(frame, keeps);
+    const EffectImages3D::Shape shape{.width = frame.width, .height = frame.height, .eyes = frame.getViews(), .format = frame.format};
+    const EffectImages3D::Image last = keeps ? frame.images.getLast("history", shape) : EffectImages3D::Image{};
+    const EffectImages3D::Image lastAdded = keeps && adds ? frame.images.getLast("added-history", shape) : EffectImages3D::Image{};
+    State::Slot& slot = current.getSlot(frame.view);
     const std::uint64_t parameters = current.passes.pack(current.values, frame.camera.parameters, frame.parameters);
     const bool changed = slot.values != current.values || slot.parameters != parameters;
     if (changed) {
@@ -217,11 +171,15 @@ Antialiasing3D::Result AntialiasingMaterial3D::render(const Frame& frame) {
         slot.parameters = parameters;
     }
 
-    const bool holds = frame.history && !slot.fresh;
+    // A view that starts to keep added light starts both histories over, so the two hold the same frames.
+    const bool holds = last.filled && lastAdded.filled == adds;
     slot.still = holds && !changed && frame.stillFrames > 0 ? slot.still + 1 : 0;
     if (slot.still > current.getStillFrames()) {
-        return {.light = slot.images[slot.index].get(), .additive = adds ? slot.added[slot.index].get() : gpu::Device::Image{}, .settling = false};
+        return {.light = last.image, .additive = lastAdded.image, .settling = false};
     }
+
+    const EffectImages3D::Turns light = keeps ? frame.images.getTurns("history", shape) : EffectImages3D::Turns{};
+    const EffectImages3D::Turns added = keeps && adds ? frame.images.getTurns("added-history", shape) : EffectImages3D::Turns{};
 
     const auto width = static_cast<float>(frame.width);
     const auto height = static_cast<float>(frame.height);
@@ -232,7 +190,7 @@ Antialiasing3D::Result AntialiasingMaterial3D::render(const Frame& frame) {
     const std::array<ScreenPass3D::Uniforms, 1> blocks{{{.slot = State::kBlockSlot, .bytes = std::as_bytes(std::span(&block, 1))}}};
     const MaterialPasses3D::Frame drawing{
         .composer = frame.composer,
-        .view = frame.view,
+        .passImages = frame.images,
         .width = frame.width,
         .height = frame.height,
         .format = frame.format,
@@ -245,18 +203,16 @@ Antialiasing3D::Result AntialiasingMaterial3D::render(const Frame& frame) {
         .images = {},
         .blocks = blocks,
     };
-    current.draw(frame, drawing, slot, false);
+    current.draw(frame, drawing, light, false);
     if (adds) {
-        current.draw(frame, drawing, slot, true);
+        current.draw(frame, drawing, added, true);
     }
 
     if (!keeps) {
         return {.light = frame.output, .additive = adds ? frame.additiveOutput : gpu::Device::Image{}, .settling = changed};
     }
 
-    slot.index ^= 1U;
-    slot.fresh = false;
-    return {.light = slot.images[slot.index].get(), .additive = adds ? slot.added[slot.index].get() : gpu::Device::Image{}, .settling = true};
+    return {.light = light.current, .additive = added.current, .settling = true};
 }
 
 } // namespace haylen::graphics3d

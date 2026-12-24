@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -32,8 +33,8 @@ class Denoiser3D final {
         float empty = 0.0F;
     };
 
-    // Throws `std::invalid_argument` for options that `Options::check` refuses and for a format that the device does not draw into and filter.
-    Denoiser3D(graphics::Device& device, gpu::Device::PixelFormat format, const Options& options);
+    // The name tells the images of the denoisers of one effect apart, which each view keeps for the effect. Throws `std::invalid_argument` for options that `Options::check` refuses and for a format that the device does not draw into and filter.
+    Denoiser3D(graphics::Device& device, gpu::Device::PixelFormat format, const Options& options, std::string_view name = "denoiser");
     ~Denoiser3D();
 
     Denoiser3D(const Denoiser3D&) = delete;

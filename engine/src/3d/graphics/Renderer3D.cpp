@@ -348,6 +348,10 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
         view.pictured = false;
     }
 
+    if (view.pyramidFrame + ViewState3D::kKeptFrames < shared.frame) {
+        view.pyramid = {};
+    }
+
     viewImages.prepareShadingRates(view);
     postChain.prepareAntialiasing(view);
     viewImages.prepareFrameData(view);

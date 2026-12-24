@@ -3,14 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -27,15 +25,8 @@
 
 namespace haylen::graphics3d {
 
-// The programs of the effect and the image of the flares that it keeps for each slot of a view.
+// The programs of the effect.
 struct LensFlares3D::State {
-    struct Flares {
-        graphics::GpuObject<gpu::Device::Image> image;
-        int width = 0;
-        int height = 0;
-        int views = 0;
-    };
-
     // A light that shows a flare in the view that draws, with its place on each eye of the view, or nothing on an eye that it lies behind.
     struct Flaring {
         const lighting3d::Light3D* light = nullptr;
@@ -104,7 +95,6 @@ struct LensFlares3D::State {
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader(const Shaders3D& shaders);
-    [[nodiscard]] Flares& prepareFlares(std::size_t view, int width, int height, int views);
     void prepareSeen(Seen& seen, int width, int views);
     void measureSeen(const Frame& frame, const Seen& seen, float occlusionRadius);
     [[nodiscard]] const std::string& getProgram(std::size_t index, int views);
@@ -114,7 +104,6 @@ struct LensFlares3D::State {
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
     Options options;
-    std::vector<Flares> slots;
 
     // The lights that show a flare in the view that draws, what a view sees of them, and what the whole image of the capture that draws in tiles sees of them, which the view that measures the capture writes and its tiles read, with the count of the lights that it measured.
     std::vector<Flaring> flaring;
@@ -165,25 +154,6 @@ void LensFlares3D::State::loadShader(const Shaders3D& shaders) {
 
     shader = shaders.get("flare3d");
     shader->prepare(device);
-}
-
-// The image of the flares of a view of two eyes is an array of a layer for each eye.
-LensFlares3D::State::Flares& LensFlares3D::State::prepareFlares(std::size_t view, int width, int height, int views) {
-    if (view >= slots.size()) {
-        slots.resize(view + 1);
-    }
-
-    Flares& flares = slots[view];
-    if (flares.image.isValid() && flares.width == width && flares.height == height && flares.views == views) {
-        return flares;
-    }
-
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    flares.image = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFlareFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flare3d"});
-    flares.width = width;
-    flares.height = height;
-    flares.views = views;
-    return flares;
 }
 
 // The image of what a view sees keeps its texels while the lights fit in them and the view keeps its count of eyes.
@@ -367,9 +337,9 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
         current.captureLights = current.flaring.size();
     }
 
-    const State::Flares& flares = current.prepareFlares(frame.view, frame.width, frame.height, views);
+    const gpu::Device::Image flares = frame.images.get("flares", {.width = frame.width, .height = frame.height, .eyes = views, .format = State::kFlareFormat}).image;
     gpu::Device& gpu = current.device.getGpu();
-    const gpu::Device::ColorAttachment cleared{.image = flares.image.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    const gpu::Device::ColorAttachment cleared{.image = flares, .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     frame.composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-flare3d-pass", .views = views});
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(frame.width), static_cast<float>(frame.height)};
     gpu.applyViewport(pixels);
@@ -449,7 +419,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     gpu::Device::Bindings combine;
     combine.textures[State::kLightSlot] = frame.light;
     combine.samplers[State::kLightSlot] = nearest;
-    combine.textures[State::kFlaresSlot] = flares.image.get();
+    combine.textures[State::kFlaresSlot] = flares;
     combine.samplers[State::kFlaresSlot] = nearest;
     const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(frame.composer, *current.shader, current.getProgram(1, views), frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
