@@ -21001,14 +21001,14 @@ Nas capturas da web com o tamanho de texto 1,75 do navegador, vários testes de 
 
 #### Description
 
-Em 2026-12-17 o dono testou o Car Dashboard num carro real com CarPlay e pediu que o CarPlay fique no Ride Hailing, que já tem o mapa da cidade, e não no Car Dashboard. No teste, a tela do carro mostrou o mapa só enquanto o app estava aberto no iPhone, ficando preta no resto do tempo, e os nomes das ruas trocavam de lado sem parar, porque o mapa do carro escolhe de novo a cada quadro o primeiro lado onde cada nome cabe enquanto a câmera gira com o carro. A permissão com.apple.developer.carplay-maps aprovada pela Apple vale hoje só para com.haylen.cardashboard: a assinatura de com.haylen.rides com ela falha com "Entitlement com.apple.developer.carplay-maps not found and could not be included in profile", então o App ID do Ride Hailing precisa dessa capacidade no portal da Apple antes do teste no carro.
+Em 2026-12-17 o dono testou o Car Dashboard num carro real com CarPlay e pediu que o CarPlay fique no Ride Hailing, que já tem o mapa da cidade, e não no Car Dashboard. No teste, a tela do carro mostrou o mapa só enquanto o app estava aberto no iPhone, ficando preta no resto do tempo, e os nomes das ruas trocavam de lado sem parar, porque o mapa do carro escolhe de novo a cada quadro o primeiro lado onde cada nome cabe enquanto a câmera gira com o carro. A permissão com.apple.developer.carplay-maps aprovada pela Apple vale hoje só para com.haylen.cardashboard: a assinatura de com.haylen.app.rides com ela falha com "Entitlement com.apple.developer.carplay-maps not found and could not be included in profile", então o App ID do Ride Hailing precisa dessa capacidade no portal da Apple antes do teste no carro.
 
 #### Acceptance criteria
 
 - [ ] O plugin local de CarPlay sai do Car Dashboard e passa a ser do Ride Hailing, que desenha o seu próprio mapa da cidade em tela cheia na tela do carro pelo motor, com as rotas das viagens nas prévias e as manobras da viagem que guia.
 - [ ] A tela do carro continua desenhando com o app do iPhone no fundo, com a tela do iPhone apagada e quando só o carro abre o app, provado no simulador de CarPlay e por um teste de UI.
 - [ ] Cada nome de rua fica onde está enquanto ainda cabe ali e só muda de lugar quando deixa de caber, sem trocar de lado entre quadros enquanto o carro gira, provado por um teste que compara quadros seguidos.
-- [ ] O App ID com.haylen.rides tem a capacidade de navegação do CarPlay e o app assinado traz com.apple.developer.carplay-maps, conferido com codesign.
+- [ ] O App ID com.haylen.app.rides tem a capacidade de navegação do CarPlay e o app assinado traz com.apple.developer.carplay-maps, conferido com codesign.
 - [ ] O dono vê o Ride Hailing no CarPlay do carro com o mapa sempre desenhado.
 
 #### Attachments
