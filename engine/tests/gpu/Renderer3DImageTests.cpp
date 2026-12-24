@@ -10195,6 +10195,33 @@ TEST_P(GpuRenderer3DTest, BlendsTheSplatsOfACloudInItsColorSpaceFromTheFarthestT
     }
 }
 
+// Two splats alike whose red changes with the side they are seen from show one color on both sides of an orthographic view, whose rays run parallel.
+TEST_P(GpuRenderer3DTest, ShowsTheSplatsOfAnOrthographicViewInTheColorOfItsRays) {
+    if (!holdsSplats()) {
+        GTEST_SKIP() << kNoSplats;
+    }
+
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 4.0F;
+    camera.position = {0.0F, 0.0F, 2.0F};
+    camera.lookAt({});
+
+    // The last coefficient of the first degree grows along x, so a splat at the left and one at the right of a camera that saw from one point would differ by it.
+    const math::Vec3 none{};
+    graphics3d::SplatData3D data;
+    data.degree = 1;
+    for (const float x : {-1.0F, 1.0F}) {
+        addSplat(data, {x, 0.0F, 0.0F}, 0.5F, {0.5F, 0.25F, 0.25F}, 1.0F);
+        data.harmonics.insert(data.harmonics.end(), {none, none, math::Vec3{1.0F, 0.0F, 0.0F}});
+    }
+    addCloud(data);
+
+    const graphics::Image image = readScene();
+    for (const int x : {kSize / 4, kSize * 3 / 4}) {
+        expectColor(image, x, kSize / 2, {.r = 0.5F, .g = 0.25F, .b = 0.25F, .a = 1.0F});
+    }
+}
+
 // A splat takes the fog in front of its center as light, in the color space of its cloud, and a cloud whose material takes no fog keeps its color.
 TEST_P(GpuRenderer3DTest, CoversTheSplatsOfACloudWithTheFogOfTheView) {
     if (!holdsSplats()) {

@@ -41,11 +41,11 @@ class SplatDrawer3D final {
         math::Vec3 position{};
     };
 
-    // The view that a pass draws: its eyes, two in a pass of two views, whether its rays run in parallel, its size in pixels, the numbers of its depth and of its logarithmic depth, whose first number is 0 without it, and the block of its lights, which holds its fog, with the cells of the grid of that fog on the modern tier, which the part `Color` reads.
+    // The view that a pass draws: its eyes, two in a pass of two views, the direction that its rays run along when they run in parallel, its size in pixels, the numbers of its depth and of its logarithmic depth, whose first number is 0 without it, and the block of its lights, which holds its fog, with the cells of the grid of that fog on the modern tier, which the part `Color` reads.
     struct Look {
         std::array<Eye, 2> eyes{};
         int views = 1;
-        bool parallel = false;
+        std::optional<math::Vec3> rays{};
         int width = 0;
         int height = 0;
         std::array<float, 4> depthNumbers{};
