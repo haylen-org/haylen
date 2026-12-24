@@ -31,6 +31,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
+#include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/FogVolumeInstance3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -4170,6 +4171,28 @@ TEST_F(Renderer3DTest, DrawsTheFlaresOfACaptureWhileTheScreenDrawsFlaresOfItsOwn
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     ASSERT_TRUE(captured.has_value()) << failure;
     EXPECT_EQ(captured->tiles, 2);
+}
+
+// The world lives on while a capture draws its tiles, so a light that begins to flare after the view of the whole image, and a preparation of the same view, leave the capture to go on to its end.
+TEST_F(Renderer3DTest, EndsACaptureWhoseWorldGainsAFlareBetweenItsTiles) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, -2.0F}, .lensFlare = true}));
+    camera.post.effects = {{"lensFlares"}};
+    std::optional<Renderer3D::Capture> captured;
+    std::string failure;
+    const core::LifetimeSource owner;
+    // clang-format off
+    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
+        captured = std::move(capture);
+        failure = error;
+    }, owner.getLifetime());
+    // clang-format on
+    fixture.frames(1);
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 1.0F, -2.0F}, .lensFlare = true}));
+    getRenderer().prepareWorld(world, camera, [](const std::string&) {}, owner.getLifetime());
+    ASSERT_TRUE(fixture.frameUntil([this, &captured, &failure] { return captured.has_value() || !failure.empty() || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_TRUE(captured.has_value()) << failure;
 }
 
 // A capture refuses what it cannot draw, and a capture whose owner ended draws no more and never answers.

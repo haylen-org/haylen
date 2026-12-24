@@ -116,11 +116,11 @@ struct LensFlares3D::State {
     Options options;
     std::vector<Flares> slots;
 
-    // The lights that show a flare in the view that draws, what a view sees of them, and what the whole image of the capture that draws in tiles sees of them, which the view that measures the capture writes and its tiles read.
+    // The lights that show a flare in the view that draws, what a view sees of them, and what the whole image of the capture that draws in tiles sees of them, which the view that measures the capture writes and its tiles read, with the count of the lights that it measured.
     std::vector<Flaring> flaring;
     Seen seen;
     Seen captureSeen;
-    std::uint64_t capture = 0;
+    std::size_t captureLights = 0;
 
     // The names of the programs for passes of one view and of two views, which the effect finds once.
     std::array<std::array<std::string, kPrograms.size()>, 2> programs;
@@ -326,6 +326,12 @@ std::vector<std::string> LensFlares3D::getTileChanges(int, const PostSettings3D&
 // Each element of the flare of each light that asks for one adds its light to the image of the flares, and the image joins the light of the view in its output, and the added light of a view that keeps it in the output of that light. A view without such a light keeps its light as it is. A view of two eyes places each light on each eye and draws both eyes in each pass of two views, and a light behind one eye flares in the other alone.
 PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     State& current = *state;
+    const ViewTile3D& tile = frame.tile;
+    const bool part = tile.reach > 0;
+    if (!part && tile.capture != 0) {
+        current.captureLights = 0;
+    }
+
     if (std::ranges::none_of(frame.lights, &State::isFlaring)) {
         return {.light = frame.light, .additive = frame.additive};
     }
@@ -349,27 +355,25 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
         }
     }
 
+    // The world lives on between the tiles of a capture, so a light that began to flare after the view of the whole image has no measure and flares in none of them.
+    if (part) {
+        current.flaring.resize(std::min(current.flaring.size(), current.captureLights));
+    }
+
     if (current.flaring.empty()) {
         return {.light = frame.light, .additive = frame.additive};
     }
 
     // A tile of a capture reads what the view of the whole image saw of each light, so a flare fades alike in every tile, and every other view measures it, a view of the screen into an image of its own, so the views that the app draws between the frames of a capture keep what the capture measured.
-    const ViewTile3D& tile = frame.tile;
-    const bool part = tile.reach > 0;
-    const int lights = static_cast<int>(current.flaring.size());
     const auto views = static_cast<int>(frame.eyes.size());
-    if (part && (current.capture != tile.capture || current.captureSeen.width < lights || current.captureSeen.views != views)) {
-        throw std::logic_error("A tile of a capture drew lens flares before the view of its whole image measured them.");
-    }
-
     State::Seen& seen = tile.capture != 0 ? current.captureSeen : current.seen;
     if (!part) {
-        current.prepareSeen(seen, lights, views);
+        current.prepareSeen(seen, static_cast<int>(current.flaring.size()), views);
         current.measureSeen(frame, seen, pickOptions(frame.settings, current.options).occlusionRadius);
     }
 
     if (!part && tile.capture != 0) {
-        current.capture = tile.capture;
+        current.captureLights = current.flaring.size();
     }
 
     const State::Flares& flares = current.prepareFlares(frame.view, frame.width, frame.height, views);

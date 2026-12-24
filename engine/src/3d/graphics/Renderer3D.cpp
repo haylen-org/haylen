@@ -14638,7 +14638,7 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
     }
 }
 
-// A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads, and the two eyes of a pair both draw there, since only what they compile counts.
+// A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads, and the two eyes of a pair both draw there, since only what they compile counts. Its tile names no capture, so its effects leave what they measured for the capture that runs as it is.
 void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSource& source) {
     if (!job.target.isValid()) {
         job.target = device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
@@ -14659,7 +14659,7 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
         .viewMatrix = job.camera.getViewMatrix(),
         .projection = job.camera.getProjectionMatrix({kSide, kSide}, depth.depthRange, depth.reversedDepth),
         .area = {0.0F, 0.0F, kSide, kSide},
-        .tile = {.width = kPreparedSide, .height = kPreparedSide, .capture = job.number},
+        .tile = {.width = kPreparedSide, .height = kPreparedSide},
         .capture = job.number,
         .prepares = true,
         .group = job.group ? &*job.group : nullptr,
