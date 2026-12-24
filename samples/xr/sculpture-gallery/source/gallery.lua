@@ -90,7 +90,7 @@ function Gallery:reflectHall(owner)
     local sky = lighting3d.newEnvironment({ambient = 'color', ambientIntensity = 0})
     local reflections, message = graphics3d.captureSkyAsync(self.world, probe, sky, {resolution = 256, owner = owner}):await()
     if not reflections then
-        log.warn('The metals of the gallery mirror nothing. ' .. message)
+        log.warning('The metals of the gallery mirror nothing. ' .. message)
         return
     end
     self.world.environment = reflections

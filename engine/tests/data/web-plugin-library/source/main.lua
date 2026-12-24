@@ -20,6 +20,6 @@ end)
 
 scene.push({update = function()
     if input.keyPressed('r') then
-        haylen.restart()
+        haylen.requestRestart()
     end
 end})

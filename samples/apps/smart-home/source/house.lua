@@ -23,7 +23,7 @@ function House:start()
     events.on('appBackground', function() self:keep() end, {owner = self})
     if watch.available() then
         watch.onRequest(function(request) return self:answer(request) end, {owner = self})
-        watch.onFailed(function(failure) log.warn(failure.message) end, {owner = self})
+        watch.onFailed(function(failure) log.warning(failure.message) end, {owner = self})
     end
     self:share()
 end
@@ -77,7 +77,7 @@ function House:answer(request)
             preferences.save()
             self:share()
         else
-            log.warn('The watch asked for the device "' .. request.device .. '", which the home does not have.')
+            log.warning('The watch asked for the device "' .. request.device .. '", which the home does not have.')
         end
     end
     return self:state()
