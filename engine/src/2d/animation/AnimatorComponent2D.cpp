@@ -164,7 +164,7 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     entry->holding = source.holding;
     if (source.playback.player) {
         const ClipPlayer2D& played = *source.playback.player;
-        entry->options = {.loop = played.getLoop(), .speed = played.getSpeed(), .paused = played.isPaused(), .time = played.getTime()};
+        entry->options = {.loop = played.getLoop(), .speed = played.getSpeed(), .paused = played.isPaused()};
     }
 
     entry->skeleton = source.skeleton;
@@ -177,12 +177,15 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     entries.push_back(std::move(entry));
     Entry& made = *entries.back();
     made.start();
+    if (made.playback.player && source.playback.player) {
+        made.playback.player->restore(source.playback.player->save());
+    }
     for (const Layer& layer : source.layers) {
         made.layers.push_back({.name = layer.name, .settings = layer.settings, .mask = layer.mask, .target = layer.target, .rate = layer.rate});
         Layer& copied = made.layers.back();
         made.startLayer(copied);
         if (copied.playback.player && layer.playback.player) {
-            copied.playback.player->setTime(layer.playback.player->getTime());
+            copied.playback.player->restore(layer.playback.player->save());
         }
     }
 
@@ -316,12 +319,14 @@ void AnimatorComponent2D::Entry::start() {
     options.time.reset();
 }
 
-// The clip that played goes on from its time in a player of its own, and the way it played carries over to the new clip as `start` carries it.
+// The clip that played goes on in a player of its own from where it stands, on its way back too for a clip that turns at its ends. That player stands still only while the animator is paused, and the way it played carries over to the new clip as `start` carries it.
 void AnimatorComponent2D::Entry::crossFade(std::string name, const animation::StateGraph::Fade& fade) {
     std::unique_ptr<ClipPlayer2D> leaving;
     if (fade.seconds > 0.0F && playback.player) {
         const ClipPlayer2D& played = *playback.player;
-        leaving = std::make_unique<ClipPlayer2D>(played.getSkeleton(), played.getClip().name, ClipPlayer2D::Options{.loop = played.getLoop(), .speed = played.getSpeed(), .paused = played.isPaused(), .time = played.getTime()});
+        leaving = std::make_unique<ClipPlayer2D>(played.getSkeleton(), played.getClip().name, ClipPlayer2D::Options{});
+        leaving->restore(played.save());
+        leaving->setPaused(false);
     }
 
     setClip(std::move(name));

@@ -330,6 +330,24 @@ TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
+// A clip that turns at its ends and stands on its way back goes on that way as it fades out, and in a copy of its animator.
+TEST_F(Animator2DTest, KeepsTheWayBackOfAClipThroughACrossfadeAndACopy) {
+    const nodes2d::Node2D character = getTree()->add({.name = "Hero"});
+    Animator2D animator = addAnimator(character, {{"clip", "lift"}, {"loop", "pingPong"}});
+    animator.setSkeleton(hero());
+    app.frames(75, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getTime(), 0.75F, 1e-3F);
+    const nodes2d::Node2D copy = character.clone();
+    const Animator2D copied(copy.findComponent(plugin().getAnimatorType()));
+
+    // The lift moves the body by ten units over its second, so at its half on the way back, half a fade later, it lifts the body by half of five.
+    Animator2D::StateGraphTarget target(animator);
+    target.play("wave", 0.0F, {.seconds = 0.5F});
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(boneOf(animator, "body").position.y, -34.5F, 2e-2F);
+    EXPECT_NEAR(copied.getTime(), 0.5F, 1e-3F);
+}
+
 // A fade along an easing that starts slowly gives the new clip less of the pose early on, and a clip that plays once without holding its last pose lets go of it at its end.
 TEST_F(Animator2DTest, FollowsTheCurveOfAFadeAndLetsGoOfAClipThatEndsWithoutHolding) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();

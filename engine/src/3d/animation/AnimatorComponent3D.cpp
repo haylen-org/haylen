@@ -226,7 +226,7 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     animator->options = source.options;
     animator->holding = source.holding;
     if (source.player) {
-        animator->options = {.loop = source.player->getLoop(), .speed = source.player->getSpeed(), .paused = source.player->isPaused(), .time = source.player->getTime()};
+        animator->options = {.loop = source.player->getLoop(), .speed = source.player->getSpeed(), .paused = source.player->isPaused()};
     }
 
     animator->speedTarget = source.speedTarget;
@@ -236,12 +236,15 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     animators.push_back(std::move(animator));
     Animator& made = *animators.back();
     made.start();
+    if (made.player && source.player) {
+        made.player->restore(source.player->save());
+    }
     for (const Layer& layer : source.layers) {
         made.layers.push_back({.name = layer.name, .settings = layer.settings, .target = layer.target, .rate = layer.rate});
         Layer& copied = made.layers.back();
         made.startLayer(copied);
         if (copied.player && layer.player) {
-            copied.player->setTime(layer.player->getTime());
+            copied.player->restore(layer.player->save());
         }
     }
 
@@ -617,7 +620,7 @@ void AnimatorComponent3D::Animator::start() {
     bind();
 }
 
-// The clip that fades out goes on in a player of its own, which no listener hears, and the way the clip before played carries over to the new clip as `start` carries it.
+// The clip that fades out goes on in a player of its own from where it stands, on its way back too for a clip that turns at its ends. No listener hears that player, which stands still only while the animator is paused, and the way the clip before played carries over to the new clip as `start` carries it.
 void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Animator3D::Crossfade& with) {
     const bool named = !with.from.empty();
     const bool goesOn = named && player && fading && clip == name && fading->getClip().getName() == with.from;
@@ -625,8 +628,11 @@ void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Anima
         std::unique_ptr<ClipPlayer3D> leaving;
         std::shared_ptr<const Clip3D> source = named ? findClip(with.from) : (player ? player->getClipPointer() : nullptr);
         if (with.seconds > 0.0F && source) {
-            const std::optional<float> reached = named ? std::nullopt : std::optional(player->getTime());
-            leaving = std::make_unique<ClipPlayer3D>(std::move(source), ClipPlayer3D::Options{.loop = getLoop(), .speed = getSpeed(), .paused = isPaused(), .time = reached});
+            leaving = std::make_unique<ClipPlayer3D>(std::move(source), ClipPlayer3D::Options{.loop = getLoop(), .speed = getSpeed()});
+            if (!named) {
+                leaving->restore(player->save());
+                leaving->setPaused(false);
+            }
         }
 
         setClip(std::string(name));

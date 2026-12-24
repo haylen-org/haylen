@@ -567,6 +567,27 @@ TEST_F(Animator3DTest, RollsBackHowTheNextClipStarts) {
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
+// A clip that turns at its ends and stands on its way back goes on that way as it fades out, and in a copy of its animator.
+TEST_F(Animator3DTest, KeepsTheWayBackOfAClipThroughACrossfadeAndACopy) {
+    const nodes3d::Node3D character = getTree()->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(pace("walk", 1.0F));
+    animator.addClip(hold("stand", {}));
+    animator.setLoop(animation::Loop::PingPong);
+    animator.setClip("walk");
+    app.frames(75, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getTime(), 0.75F, 1e-3F);
+    const nodes3d::Node3D copy = character.clone();
+    const Animator3D copied(copy.findComponent(plugin().getAnimatorType()));
+
+    // Half a fade later, the walk stands at its half on its way back and keeps half of the hand.
+    animator.crossfade("stand", {.seconds = 0.5F});
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(reachOf(animator), 0.25F, 2e-3F);
+    EXPECT_NEAR(copied.getTime(), 0.5F, 1e-3F);
+}
+
 // A tree that enters a fade gives its clips no weight in its first update, so the bones that no other clip moves rest.
 TEST_F(Animator3DTest, RestsTheBonesThatOnlyATreeClipWithoutWeightMoves) {
     Animator3D animator = addAnimator(getTree()->add({.name = "Character"}));
