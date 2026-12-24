@@ -51,6 +51,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "io/FileSystemsService.hpp"
+#include "io/FilesService.hpp"
 #include "io/MountedPackage.hpp"
 #include "io/MountsService.hpp"
 #include "platform/DisplaysService.hpp"
@@ -96,6 +97,7 @@ struct EngineState {
     platform::DisplaysService displaysService{providedDisplays};
     // The package of the app with the packages that plugins mount over it and the file systems they mount by scheme, which the engine plays.
     io::MountedPackage package;
+    std::unique_ptr<io::FilesService> filesService;
     std::unique_ptr<io::MountsService> mountsService;
     std::unique_ptr<io::FileSystemsService> fileSystemsService;
     AppConfig config;

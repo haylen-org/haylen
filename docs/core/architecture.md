@@ -1122,6 +1122,21 @@ Each app finds its package in a place that depends on the platform.
 
 The [distribution guide](../tools/distribution.md) explains how the backend of each target puts the package, or its protected release, into the project that it generates, and the [embedding guide](../tools/embedding.md) how `haylen_add_app` ships it with the binary of an app.
 
+### Reading files from a plugin
+
+A plugin of any language reads the files of the app through the service `haylen.io.Files` of the plugin contract, such as the banks of a sound engine or the scenes of an effects runtime. Its functions take the paths that every asset takes: a path relative to `content/`, a path under `@<id>/` for the content of a plugin, or the address of a [file system of a plugin](#file-systems-of-plugins). The function `open` returns a `haylen.io.PackageReader`, which reads any range of the file and which the plugin releases, and `exists`, `getSize` and `list` tell what the app holds. Every function runs on any thread, so a plugin reads its files in a job of the I/O pool. A path without a file fails with `notFound`, and a path that names no asset fails with `invalid`. An asset that the delivery rules left on the content server fails to open until a load or a preload brought it to the device.
+
+```cpp
+// Reads the header of a bank into memory of the plugin.
+const auto files = engine.getClient<io::FilesClient>();
+const io::PackageReaderClient bank = files.open("@city-sounds/banks/city.bank");
+const varn::dataview::DataView header = varn::dataview::DataView::allocate(64);
+const std::uint64_t count = bank.read(0, header.handle());
+bank.release();
+```
+
+The function `getPackage` returns the whole package as a `haylen.io.Package`, whose files go by their paths from the root of the package. A [language runtime](languages.md) opens the sources of its app there, such as `source/tiny/enemies.tiny`.
+
 ### Mounted packages
 
 A plugin mounts a package of its own over the package of the app through the service `haylen.io.Mounts` of the plugin contract, such as a mod or the content that a user made. The plugin implements the interface `haylen.io.Package`, which lists, checks and opens its files, and `Mounts.add` takes it with a name and an owner, or the owner 0 for a mount that stays until the plugin removes it. The engine reads every file from the package mounted last that holds it, then from the packages mounted before it and then from the package of the app, so a mounted `content/textures/hero.png` covers the hero of the app. A covered file counts as on the device, so a load never downloads the file of the app that it covers. Listings merge every package. A file that a mounted package covers is never Lua bytecode, so a mod runs its Lua modules only as text. The mount ends with `Mounts.remove` or with its owner, and the engine releases the package once no read reaches it anymore. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read, and a plugin mounts its packages before the scene that uses them loads.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `a1ca7e5e1185d207d34dabe515f6ea8292a3f66e8ce7610e720a02e6b23e721f`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `35b3e526a46779ce155864fcbe152b3388347fa0dfbe827b2ae511cefc756c62`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -44,6 +44,23 @@ typedef struct HaylenIoPackageReaderTable {
     // Lets the reader go, which closes the file once nothing else reads it.
     void (*release)(void* self);
 } HaylenIoPackageReaderTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenIoFilesTable`.
+static const char HAYLEN_IO_FILES_SERVICE[] = "haylen.io.Files";
+
+// The files of the app that plays, with the packages that plugins mount over it and the file systems that they mount by scheme, which plugins and language runtimes read in ranges from any thread, so a file of any size streams in bounded memory, such as the bank of a sound engine or the next source of a language. The content of a protected release arrives as it was before the release protected it.
+typedef struct HaylenIoFilesTable {
+    // Answers whether the app holds an asset, or fails with `invalid` for a path that names none.
+    HaylenResult (*exists)(void* self, HaylenString path, bool* result, HaylenError* error);
+    // Answers the size of an asset. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived.
+    HaylenResult (*getSize)(void* self, HaylenString path, uint64_t* result, HaylenError* error);
+    // Opens an asset for reads in ranges. An asset that the delivery rules left on the content server fails with `failed` until a load or a preload brought it, and a file system that cannot wait for the answer of its source fails with `waiting` until the answer arrived.
+    HaylenResult (*open)(void* self, HaylenString path, HaylenObject* result, HaylenError* error);
+    // Writes every asset under a folder, at any depth, in the order of their paths, or none for a folder that the app does not hold.
+    HaylenResult (*list)(void* self, HaylenString folder, HaylenSink files, HaylenError* error);
+    // Returns the whole package of the app with its mounts, whose files go by their paths from the root of the package, such as `source/tiny/enemies.tiny` for a source that the runtime of a language loads.
+    HaylenResult (*getPackage)(void* self, HaylenObject* result, HaylenError* error);
+} HaylenIoFilesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenIoMountsTable`.
 static const char HAYLEN_IO_MOUNTS_SERVICE[] = "haylen.io.Mounts";

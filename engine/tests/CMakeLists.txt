@@ -489,6 +489,7 @@ set(HAYLEN_TEST_SOURCES
   input/UsersTests.cpp
   io/ContractPackageTests.cpp
   io/FileSystemsServiceTests.cpp
+  io/FilesServiceTests.cpp
   io/MountsServiceTests.cpp
   io/IoTests.cpp
   io/ZipFileTests.cpp

@@ -111,6 +111,62 @@
   ],
   "services": [
     {
+      "name": "Files",
+      "kind": "singleton",
+      "documentation": "The files of the app that plays, with the packages that plugins mount over it and the file systems that they mount by scheme, which plugins and language runtimes read in ranges from any thread, so a file of any size streams in bounded memory, such as the bank of a sound engine or the next source of a language. The content of a protected release arrives as it was before the release protected it.",
+      "lua": {"reason": "A file reads from any thread, where Lua never runs, and scripts read the same files through `haylen.assets`."},
+      "functions": [
+        {
+          "name": "exists",
+          "documentation": "Answers whether the app holds an asset, or fails with `invalid` for a path that names none.",
+          "thread": "any",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the asset, such as `banks/city.bank`, of an asset of a plugin, such as `@city-sounds/banks/city.bank`, or the address of a file of a mounted file system."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the asset exists."}
+        },
+        {
+          "name": "getSize",
+          "documentation": "Answers the size of an asset. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived.",
+          "thread": "any",
+          "errors": ["invalid", "notFound", "failed", "waiting"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path or the address of the asset, as `exists` takes it."}
+          ],
+          "returns": {"type": "u64", "documentation": "The size of the asset in bytes."}
+        },
+        {
+          "name": "open",
+          "documentation": "Opens an asset for reads in ranges. An asset that the delivery rules left on the content server fails with `failed` until a load or a preload brought it, and a file system that cannot wait for the answer of its source fails with `waiting` until the answer arrived.",
+          "thread": "any",
+          "errors": ["invalid", "notFound", "failed", "waiting"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path or the address of the asset, as `exists` takes it."}
+          ],
+          "returns": {"type": "object<PackageReader>", "documentation": "The reader of the asset, which the caller releases."}
+        },
+        {
+          "name": "list",
+          "documentation": "Writes every asset under a folder, at any depth, in the order of their paths, or none for a folder that the app does not hold.",
+          "thread": "any",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "folder", "type": "string", "documentation": "The folder, such as `banks` or `@city-sounds/banks`, or an empty text for the whole content of the app."},
+            {"name": "files", "type": "sink<Package.File>", "documentation": "The sink that receives the path of each asset, which `open` takes."}
+          ]
+        },
+        {
+          "name": "getPackage",
+          "documentation": "Returns the whole package of the app with its mounts, whose files go by their paths from the root of the package, such as `source/tiny/enemies.tiny` for a source that the runtime of a language loads.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "object<Package>", "documentation": "The package, which stays valid while the engine runs, whose `release` does nothing."}
+        }
+      ]
+    },
+    {
       "name": "Mounts",
       "kind": "registry",
       "documentation": "The packages that plugins mount over the package of the app, such as a mod or the content that a user made, whose files cover the files of the same paths in the package of the app and in the packages mounted before them. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read.",

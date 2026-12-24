@@ -720,6 +720,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/DirectoryPackage.cpp
   src/io/FileReader.cpp
   src/io/FileSystemsService.cpp
+  src/io/FilesService.cpp
   src/io/LentPackageReader.cpp
   src/io/MemoryPackage.cpp
   src/io/MemoryReader.cpp

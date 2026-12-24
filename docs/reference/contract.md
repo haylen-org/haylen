@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 345 of the contract.
+The engine follows version 346 of the contract.
 
 ## The context ai
 
@@ -6983,6 +6983,20 @@ In Lua: A reader of a file reads its ranges from any thread, where Lua never run
 | `read(offset: u64, target: view)` | `u64` | `any` | `invalid`, `failed`, `waiting` | Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. A reader that cannot wait for its bytes, such as a file of the network on a page, fails with `waiting` for bytes that have not arrived, and the caller reads again once `isWaiting` answers false for the offset. |
 | `isWaiting(offset: u64)` | `bool` | `any` | None | Answers whether some of the 64 KiB after an offset, up to the end of the file, have not arrived yet, such as the bytes of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads at most that much at once and only once it is there. A file whose bytes are always there answers false. |
 | `release()` | Nothing | `any` | None | Lets the reader go, which closes the file once nothing else reads it. |
+
+### `haylen.io.Files`
+
+A singleton service. The files of the app that plays, with the packages that plugins mount over it and the file systems that they mount by scheme, which plugins and language runtimes read in ranges from any thread, so a file of any size streams in bounded memory, such as the bank of a sound engine or the next source of a language. The content of a protected release arrives as it was before the release protected it. The C++ layer calls it through `io::FilesClient` and implements it through `io::FilesProvider`.
+
+In Lua: A file reads from any thread, where Lua never runs, and scripts read the same files through `haylen.assets`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `exists(path: string)` | `bool` | `any` | `invalid`, `failed` | Answers whether the app holds an asset, or fails with `invalid` for a path that names none. |
+| `getSize(path: string)` | `u64` | `any` | `invalid`, `notFound`, `failed`, `waiting` | Answers the size of an asset. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived. |
+| `open(path: string)` | `object<PackageReader>` | `any` | `invalid`, `notFound`, `failed`, `waiting` | Opens an asset for reads in ranges. An asset that the delivery rules left on the content server fails with `failed` until a load or a preload brought it, and a file system that cannot wait for the answer of its source fails with `waiting` until the answer arrived. |
+| `list(folder: string, files: sink<Package.File>)` | Nothing | `any` | `invalid`, `failed` | Writes every asset under a folder, at any depth, in the order of their paths, or none for a folder that the app does not hold. |
+| `getPackage()` | `object<Package>` | `any` | `failed` | Returns the whole package of the app with its mounts, whose files go by their paths from the root of the package, such as `source/tiny/enemies.tiny` for a source that the runtime of a language loads. |
 
 ### `haylen.io.Mounts`
 
