@@ -64,7 +64,7 @@ Cinema.speedItems = {{id = '1', text = 'Forward'}, {id = '0.5', text = 'Half spe
 Cinema.viewItems = {{id = 'stage', text = 'Stage'}, {id = 'cut', text = 'Camera of the cut'}}
 
 function Cinema:enter()
-    self.view = 'stage'
+    self.seenFrom = 'stage'
     self.passed = {}
     self.scrubbed = false
     self.results = Results(self.entry.code)
@@ -107,7 +107,7 @@ function Cinema:enter()
             ui.formField{label = 'Time of the sequence (s)', ui.slider{id = 'time', min = 0, max = self.timeline.duration, step = 0.1, value = 0, showValue = true, decimals = 1, onChange = function(event) self:scrub(event.value) end}},
             ui.formField{label = 'Direction', ui.stepper{id = 'speed', items = Cinema.speedItems, selected = '1', wrap = true, onChange = function(event) self:setSpeed(tonumber(event.value)) end}},
             ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Cinema.loopItems, selected = 'once', wrap = true, onChange = function(event) self:setLoop(event.value) end}},
-            ui.formField{label = 'View', ui.stepper{id = 'view', items = Cinema.viewItems, selected = self.view, wrap = true, onChange = function(event) self.view = event.value end}},
+            ui.formField{label = 'View', ui.stepper{id = 'view', items = Cinema.viewItems, selected = self.seenFrom, wrap = true, onChange = function(event) self.seenFrom = event.value end}},
         },
     })
 end
@@ -240,7 +240,7 @@ end
 -- Draws the set through the camera of the cut while the view takes it, and from the stage otherwise.
 function Cinema:drawViews()
     local camera = self.player.camera
-    if self.view ~= 'cut' or not camera then
+    if self.seenFrom ~= 'cut' or not camera then
         Cinema.super.drawViews(self)
         return
     end
