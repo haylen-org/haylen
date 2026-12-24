@@ -48,7 +48,11 @@ class ClipPlayer3DBinding final {
     static int getLoop(lua_State* L);
     static int setLoop(lua_State* L);
     static int finished(lua_State* L);
+    static int elapsed(lua_State* L);
+    static int share(lua_State* L);
+    static int wraps(lua_State* L);
     static int update(lua_State* L);
+    static int follow(lua_State* L);
     static int readValues(lua_State* L);
     static int value(lua_State* L);
     static int on(lua_State* L);

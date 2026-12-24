@@ -66,7 +66,11 @@ float ClipPlayer2D::getShare() const noexcept {
     return clip->duration > 0.0F ? playhead.getTime() / clip->duration : 0.0F;
 }
 
-bool ClipPlayer2D::follow(float share) {
+bool ClipPlayer2D::advanceToShare(float share) {
+    if (!(share >= 0.0F && share <= 1.0F)) {
+        throw std::invalid_argument(std::format("A clip player follows a share of a pass from 0 to 1, while it was given {}.", share));
+    }
+
     if (paused) {
         playhead.hold();
         return false;
@@ -80,7 +84,18 @@ void ClipPlayer2D::update(float deltaSeconds) {
         throw std::logic_error("A clip player cannot update from a listener of its own events.");
     }
 
-    const bool completes = advance(deltaSeconds);
+    report(advance(deltaSeconds));
+}
+
+void ClipPlayer2D::follow(float share) {
+    if (emitting) {
+        throw std::logic_error("A clip player cannot follow another clip from a listener of its own events.");
+    }
+
+    report(advanceToShare(share));
+}
+
+void ClipPlayer2D::report(bool completes) {
     if (getPassed().empty() && !completes) {
         return;
     }

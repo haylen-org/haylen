@@ -74,6 +74,25 @@ TEST_F(Skeleton2DTest, PlaysOneClipIntoAPose) {
     // clang-format on
 }
 
+// A player that follows the share of another keeps step with it and reports the events that it passes.
+TEST_F(Skeleton2DTest, FollowsTheShareOfAnotherPlayer) {
+    test::LuaFixture fixture = makeFixture();
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local animation2d = require('haylen.animation2d')
+        local skeleton = require('haylen.assets').load('hero.skeleton')
+        local lead, follower = animation2d.newClipPlayer(skeleton, 'lift'), animation2d.newClipPlayer(skeleton, 'wave')
+        local heard = {}
+        follower:on('event', function(event) heard[#heard + 1] = event.name end)
+        for _, step in ipairs({0.4, 0.2}) do
+            lead:update(step)
+            follower:follow(lead.share)
+        end
+        return string.format('%.1f %.1f %.1f %s', follower.share, follower.time, follower.elapsed, table.concat(heard, ' '))
+    )"), "0.6 0.6 0.6 step");
+    // clang-format on
+}
+
 // A clip player adds its clip to a pose as its difference from the rest pose, by the share it is given.
 TEST_F(Skeleton2DTest, AddsAClipToAPose) {
     test::LuaFixture fixture = makeFixture();

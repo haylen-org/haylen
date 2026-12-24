@@ -117,7 +117,7 @@ class ClipPlayer3D final {
     // The share of one pass of the clip that its time reached, from 0 to 1, or 0 for a clip without length, which a clip that keeps step with this one follows.
     [[nodiscard]] float getShare() const noexcept;
 
-    // Moves the time to a share of one pass of the clip as `animation::Playhead::follow` does unless paused, samples the clip and reports what it passed as `update` does, so the clip keeps step with another clip. Throws `std::logic_error` when a listener of the player moves it.
+    // Moves the time to a share of one pass of the clip as `animation::Playhead::follow` does unless paused, samples the clip and reports what it passed as `update` does, so the clip keeps step with another clip. Throws `std::invalid_argument` for a share outside 0 to 1, and `std::logic_error` when a listener of the player moves it.
     void follow(float share);
 
     // Reports each event the player passes.

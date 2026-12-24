@@ -113,11 +113,34 @@ int ClipPlayer3DBinding::finished(lua_State* L) {
     return 1;
 }
 
+int ClipPlayer3DBinding::elapsed(lua_State* L) {
+    lua::Stack::push(L, check(L).getElapsed());
+    return 1;
+}
+
+int ClipPlayer3DBinding::share(lua_State* L) {
+    lua::Stack::push(L, check(L).getShare());
+    return 1;
+}
+
+int ClipPlayer3DBinding::wraps(lua_State* L) {
+    lua::Stack::push(L, check(L).getWraps());
+    return 1;
+}
+
 int ClipPlayer3DBinding::update(lua_State* L) {
     ClipPlayer3D& player = check(L);
     const float delta = lua::Stack::read<float>(L, 2);
     const lua::animation::AnimationEvents::UpdateScope scope(L);
     player.update(delta);
+    return 0;
+}
+
+int ClipPlayer3DBinding::follow(lua_State* L) {
+    ClipPlayer3D& player = check(L);
+    const float share = lua::Stack::read<float>(L, 2);
+    const lua::animation::AnimationEvents::UpdateScope scope(L);
+    player.follow(share);
     return 0;
 }
 
@@ -171,7 +194,7 @@ int ClipPlayer3DBinding::on(lua_State* L) {
 }
 
 void ClipPlayer3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ClipPlayer3D>(L).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).function("update", &lua::Binding::native<&update>).function("readValues", &lua::Binding::native<&readValues>).function("value", &lua::Binding::native<&value>).function("on", &lua::Binding::native<&on>).install();
+    lua::ClassBuilder<ClipPlayer3D>(L).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("elapsed", &lua::Binding::native<&elapsed>).property("share", &lua::Binding::native<&share>).property("wraps", &lua::Binding::native<&wraps>).function("update", &lua::Binding::native<&update>).function("follow", &lua::Binding::native<&follow>).function("readValues", &lua::Binding::native<&readValues>).function("value", &lua::Binding::native<&value>).function("on", &lua::Binding::native<&on>).install();
 }
 
 } // namespace haylen::lua::animation3d

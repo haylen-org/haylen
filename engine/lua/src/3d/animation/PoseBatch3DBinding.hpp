@@ -46,6 +46,7 @@ class PoseBatch3DBinding final {
     static int setTimes(lua_State* L);
     static int update(lua_State* L);
     static int readPalettes(lua_State* L);
+    static int modelMatrix(lua_State* L);
     static int count(lua_State* L);
     static int paletteSize(lua_State* L);
 };

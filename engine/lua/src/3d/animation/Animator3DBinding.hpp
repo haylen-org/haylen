@@ -68,6 +68,7 @@ class Animator3DBinding final {
     static int getLoop(lua_State* L);
     static int setLoop(lua_State* L);
     static int finished(lua_State* L);
+    static int elapsed(lua_State* L);
     static int getSkeleton(lua_State* L);
     static int setSkeleton(lua_State* L);
     static int clips(lua_State* L);

@@ -25,7 +25,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation3d.modifierKinds()`](#animation3dmodifierkinds) | The names of the kinds of skeleton modifiers | [SkeletonModifier3D](#skeletonmodifier3d) |
 | [`animation3d.newAnimatorGroup()`](#animation3dnewanimatorgroup) | An empty group of animators | [AnimatorGroup3D](#animatorgroup3d) |
 | [`animation3d.newSkeleton(bones)`](#animation3dnewskeletonbones) | A skeleton of a list of bones | [Skeleton3D](#skeleton3d) |
-| [`animation3d.skeletonFromGltf(document, skin)`](#animation3dskeletonfromgltfdocument-skin) | The skeleton of a glTF skin | [Skeleton3D](#skeleton3d) |
+| [`animation3d.skeletonFromGltf(document, skin)`](#animation3dskeletonfromgltfdocument-skin) | The skeleton of a glTF skin, or of every skin | [Skeleton3D](#skeleton3d) |
 | [`animation3d.newBoneMap(skeleton, bones)`](#animation3dnewbonemapskeleton-bones) | The bones of a skeleton that play the humanoid profile | [BoneMap3D](#bonemap3d) |
 | [`animation3d.newPose(skeleton)`](#animation3dnewposeskeleton) | A pose at the rest pose | [Pose3D](#pose3d) |
 | [`animation3d.newSkin(skeleton, joints)`](#animation3dnewskinskeleton-joints) | A skin of a list of joints | [Skin3D](#skin3d) |
@@ -335,6 +335,9 @@ A `ClipPlayer3D` plays one clip. Each update moves its time by the seconds times
 | `paused` | boolean | read and write | Whether updates leave it where it stands. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. |
 | `finished` | boolean | read | Whether a player of `'once'` reached the end it plays toward. |
+| `elapsed` | number | read | The seconds of the clip that played since it started or since its time was set, from that time on, which keep growing past the ends of the clip. |
+| `share` | number | read | The share of one pass of the clip that its time reached, from 0 to 1, or 0 for a clip without length, which another player [follows](#playerfollowshare). |
+| `wraps` | number | read | How many times the last update or `player:follow` went from the end of the clip to its start, negative while it played backward, so a measure of how far a walk goes adds one stride for each. |
 
 ### animation3d.newClipPlayer(clip, options)
 
@@ -351,6 +354,15 @@ local player = animation3d.newClipPlayer(animation3d.clipFromGltf(document, docu
 ### player:update(dt)
 
 Moves the player by `dt` seconds times its speed, samples its clip and reports what it passed. A player of `'loop'` starts again from the other end, a player of `'once'` stops at the end and reports `'complete'`, and a player of `'pingPong'` turns. An update far longer than the clip reports the events of the last three passes it makes. A negative or infinite step raises `A clip player updates by a finite time step of zero or more seconds, while it was given <dt>.`, and a listener that updates the player it listens to raises `A clip player cannot update from a listener of its own events.`. An error of a listener reaches the caller of `update`.
+
+### player:follow(share)
+
+Moves the player to a share of one pass of its clip, from 0 to 1, by the shorter way, around the ends of a clip that loops, samples the clip and reports what it passed as `update` does, unless the player is paused. So two clips of different lengths keep step, such as a walk and a run whose feet land together. A share outside 0 to 1 raises `A clip player follows a share of a pass from 0 to 1, while it was given <share>.`, and a listener that moves the player it listens to raises `A clip player cannot follow another clip from a listener of its own events.`.
+
+```lua
+walk:update(dt)
+run:follow(walk.share)
+```
 
 ### player:value(target, property)
 
@@ -391,6 +403,13 @@ A `Timeline3D` is a sequence of a cinema scene over the nodes under a root: the 
 | --- | --- | --- | --- |
 | `name` | string | read | The name of the sequence, `''` without one, which the `'complete'` event of its players carries. |
 | `duration` | number | read | The length of the sequence in seconds. |
+| `clips` | list | read | The tables `{node, segments}` of the nodes whose animators show clips, each segment with every value it holds. |
+| `cameras` | list | read | The cuts to camera nodes. |
+| `sounds` | list | read | The segments of sounds, whose `sound` is nil for one that names none. |
+| `events` | list | read | The events in order of their times, whose `data` is nil for one without any. |
+| `properties` | list | read | The tables `{node, property, keys}` of the properties that keys move, each key with every value it holds. |
+
+The lists hold the entries in the form that [`animation3d.newTimeline`](#animation3dnewtimelinedescription) takes them, and each read makes new tables, so a tool changes what it read and makes a new sequence of it, while the sequence stays as it is.
 
 ### animation3d.newTimeline(description)
 
@@ -499,6 +518,7 @@ An `Animator3D` is the handle of the `animator3d` component of a 3D node, which 
 | `holding` | boolean | read and write | Whether a clip of `'once'` holds its last pose once it ends, `true` by default, or lets go of the pose there, so the bones it moved go back to the rest pose under the layers, while the nodes of its subtree stay where it left them. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The property "loop" of the "animator3d" component takes the name of one of its values.` when set through the component. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
+| `elapsed` | number | read | The seconds of the clip that played since it started, as `ClipPlayer3D` counts them, or 0 while no clip plays. |
 | `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest and binds the [skeleton modifiers](#skeletonmodifier3d) to it, and nil takes the pose away. A skeleton that lacks a bone that a modifier names raises the error of that modifier and leaves the skeleton as it was. |
 | `modifiers` | list of strings | read | The names of the [skeleton modifiers](#animatoraddmodifiername-description-options), in the order they run. |
 | `clips` | list of Clip3D | read | The clips of the animator, in the order they joined it. |
@@ -851,7 +871,7 @@ print(arm.boneCount) -- 3
 
 ### animation3d.skeletonFromGltf(document, skin)
 
-Returns the [`Skeleton3D`](#skeleton3d) of a skin table of a `Document` of [`haylen.gltf`](gltf.md): the joints of the skin and every node above them, parents first, named after their nodes by the rule of [`animation3d.clipFromGltf`](#animation3dclipfromgltfdocument-animation), with the rest poses of the nodes.
+Without `skin`, it returns one skeleton of the joints of every skin of the document, so the skins of one model, such as a body and its clothes, bend by one pose, and a document without skins raises an error. With `skin`, it returns the [`Skeleton3D`](#skeleton3d) of a skin table of a `Document` of [`haylen.gltf`](gltf.md): the joints of the skin and every node above them, parents first, named after their nodes by the rule of [`animation3d.clipFromGltf`](#animation3dclipfromgltfdocument-animation), with the rest poses of the nodes.
 
 ### skeleton:findBone(name)
 
@@ -1065,6 +1085,10 @@ Moves the time of every character by `dt` seconds times its speed, wrapped into 
 ### batch:readPalettes(buffer, first)
 
 Writes the palettes of every character as of the last update into a `FloatBuffer`, the joints of each character one after another, twelve floats each.
+
+### batch:modelMatrix(character, bone)
+
+Returns the `Mat4` of a bone of a character in the space of its skeleton as of the last update, the bone by its name or by its place counted from 1, so a node such as a hat or a sword follows one character of a crowd. A place outside the characters raises the error of `batch:time`.
 
 ```lua
 local animation3d = require('haylen.animation3d')

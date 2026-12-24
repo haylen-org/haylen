@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "3d/animation/Clip3DBinding.hpp"
+#include "3d/animation/Skeleton3DBinding.hpp"
 #include "3d/animation/Skin3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -17,6 +18,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua::animation3d {
@@ -118,6 +120,14 @@ int PoseBatch3DBinding::readPalettes(lua_State* L) {
     return 0;
 }
 
+// Returns the matrix of a bone of a character in the space of its skeleton as of the last update with `modelMatrix(character, bone)`, the bone by its name or its place.
+int PoseBatch3DBinding::modelMatrix(lua_State* L) {
+    const PoseBatch3D& batch = check(L);
+    const haylen::animation3d::Pose3D& pose = batch.getPose(readCharacter(L, batch));
+    lua::Stack::push(L, pose.getModelMatrices()[Skeleton3DBinding::readBone(L, 3, pose.getSkeleton())]);
+    return 1;
+}
+
 int PoseBatch3DBinding::count(lua_State* L) {
     lua::Stack::push(L, check(L).getCount());
     return 1;
@@ -130,7 +140,7 @@ int PoseBatch3DBinding::paletteSize(lua_State* L) {
 }
 
 void PoseBatch3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<PoseBatch3D>(L).property("count", &lua::Binding::native<&count>).property("paletteSize", &lua::Binding::native<&paletteSize>).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("setClip", &lua::Binding::native<&setClip>).function("setTime", &lua::Binding::native<&setTime>).function("setSpeed", &lua::Binding::native<&setSpeed>).function("time", &lua::Binding::native<&time>).function("setTimes", &lua::Binding::native<&setTimes>).function("update", &lua::Binding::native<&update>).function("readPalettes", &lua::Binding::native<&readPalettes>).install();
+    lua::ClassBuilder<PoseBatch3D>(L).property("count", &lua::Binding::native<&count>).property("paletteSize", &lua::Binding::native<&paletteSize>).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("setClip", &lua::Binding::native<&setClip>).function("setTime", &lua::Binding::native<&setTime>).function("setSpeed", &lua::Binding::native<&setSpeed>).function("time", &lua::Binding::native<&time>).function("setTimes", &lua::Binding::native<&setTimes>).function("update", &lua::Binding::native<&update>).function("readPalettes", &lua::Binding::native<&readPalettes>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).install();
 }
 
 } // namespace haylen::lua::animation3d

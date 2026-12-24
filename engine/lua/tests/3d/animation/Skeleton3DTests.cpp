@@ -109,6 +109,11 @@ TEST_F(Skeleton3DTest, SkinWeightsBendVertices) {
     EXPECT_NE(lua("animation3d.skinWeightsFromGltf(document, document.meshes[1], skin, {influences = 6})").find("A vertex takes 4 or 8 influences, while 6 were asked for."), std::string::npos);
 }
 
+// A skeleton without a skin takes the joints of every skin of the document, which here is the one skin of the column.
+TEST_F(Skeleton3DTest, MakesOneSkeletonOfEverySkin) {
+    EXPECT_EQ(lua("local every = animation3d.skeletonFromGltf(document) return tostring(#every.bones == #skeleton.bones) .. ' ' .. every.bones[1].name"), lua("return 'true ' .. skeleton.bones[1].name"));
+}
+
 // A batch poses a crowd on the job system and reads every palette into one buffer, while a character of it matches a pose of its own.
 TEST_F(Skeleton3DTest, PoseBatchesPoseCrowds) {
     // clang-format off
@@ -128,6 +133,7 @@ TEST_F(Skeleton3DTest, PoseBatchesPoseCrowds) {
     // clang-format on
     EXPECT_EQ(lua("return crowd.count .. ' ' .. crowd.paletteSize .. ' ' .. string.format('%.2f', crowd:time(3))"), "12 36 0.40");
     EXPECT_EQ(lua("for index = 1, 36 do if math.abs(own[index] - palettes[72 + index]) > 1e-6 then return 'differs at ' .. index end end return 'same'"), "same");
+    EXPECT_EQ(lua("local place = {0, 1, 0} local own = pose:modelMatrix('Spine'):apply(place) return tostring((crowd:modelMatrix(3, 'Spine'):apply(place) - own):length() < 1e-5) .. ' ' .. tostring((crowd:modelMatrix(9, 'Spine'):apply(place) - own):length() < 1e-5)"), "true false");
     EXPECT_EQ(lua("crowd:remove(1) crowd:setSpeed(1, 2) crowd:setTimes(collections.newFloatBuffer(11, 0.5)) return crowd.count .. ' ' .. crowd:time(11)"), "11 0.5");
     EXPECT_NE(lua("crowd:time(12)").find("The pose batch holds 11 characters, counted from 1, so it has no character 12."), std::string::npos);
     EXPECT_NE(lua("crowd:add(wave, {pace = 2})").find("Unknown option \"pace\"."), std::string::npos);

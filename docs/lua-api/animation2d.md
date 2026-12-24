@@ -855,6 +855,7 @@ An `Animator2D` is the handle of the `animator2d` component of a 2D node, which 
 | `holding` | boolean | read and write | Whether a clip of `'once'` holds its last pose once it ends, `true` by default, or lets go of the pose there, so the parts it moved go back to the rest pose under the layers. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
+| `elapsed` | number | read | The seconds of the clip that played since it started, as `ClipPlayer2D` counts them, or 0 while no clip plays. |
 | `skeleton` | Skeleton2D or nil | read and write | The skeleton whose clips it plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and layers again, and nil takes the pose away. A skeleton whose clips key a track that no plugin added raises `No animation track is named "<name>". Add the plugin that provides it to the app.`. |
 | `pose` | Pose2D or nil | read | The pose it plays on, as of the last update, or nil without a skeleton. Its skin, attachments, colors and targets of inverse kinematics are the app's to set. |
 | `layers` | list of strings | read | The names of the [layers](#animatoraddlayername-options), from the lowest to the highest. |
@@ -979,10 +980,21 @@ scene.push({
 | `paused` | boolean | read and write | Whether updates leave the time where it is. |
 | `loop` | string | read and write | The [loop mode](animation.md#loop-modes). |
 | `finished` | boolean | read | Whether a clip that plays once reached its end. |
+| `elapsed` | number | read | The seconds of the clip that played since it started or since its time was set, from that time on, which keep growing past the ends of the clip. |
+| `share` | number | read | The share of one pass of the clip that its time reached, from 0 to 1, or 0 for a clip without length, which another player [follows](#playerfollowshare). |
 
 ### player:update(dt)
 
 Advances the clip by `dt` seconds times `speed` and reports the events it passed and the end of a clip that plays once. A time step that is negative or not finite raises `A clip player updates by a finite time step of zero or more seconds, while it was given <value>.`, and an update from a listener of the player raises `A clip player cannot update from a listener of its own events.`
+
+### player:follow(share)
+
+Moves the player to a share of one pass of its clip, from 0 to 1, by the shorter way, around the ends of a clip that loops, and reports what it passed as `update` does, unless the player is paused. So two clips of different lengths keep step, such as a walk and a run whose feet land together. A share outside 0 to 1 raises `A clip player follows a share of a pass from 0 to 1, while it was given <share>.`, and a listener that moves the player it listens to raises `A clip player cannot follow another clip from a listener of its own events.`.
+
+```lua
+walk:update(dt)
+run:follow(walk.share)
+```
 
 ### player:sample(pose, weight, mask)
 

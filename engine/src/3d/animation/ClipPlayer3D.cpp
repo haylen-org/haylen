@@ -82,6 +82,10 @@ void ClipPlayer3D::follow(float share) {
         throw std::logic_error("A clip player cannot follow another clip from a listener of its own events.");
     }
 
+    if (!(share >= 0.0F && share <= 1.0F)) {
+        throw std::invalid_argument(std::format("A clip player follows a share of a pass from 0 to 1, while it was given {}.", share));
+    }
+
     if (paused) {
         playhead.hold();
         return;

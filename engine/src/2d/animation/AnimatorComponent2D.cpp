@@ -577,7 +577,7 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, c
         return;
     }
 
-    const bool completes = leader != nullptr && step > 0.0F ? played.player->follow(leader->getShare()) : played.player->advance(step);
+    const bool completes = leader != nullptr && step > 0.0F ? played.player->advanceToShare(leader->getShare()) : played.player->advance(step);
     queuePassed(*played.player, completes);
 
     if (!played.fading) {
@@ -585,7 +585,7 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, c
     }
 
     if (played.sync && step > 0.0F) {
-        static_cast<void>(played.fading->follow(played.player->getShare()));
+        static_cast<void>(played.fading->advanceToShare(played.player->getShare()));
     } else {
         static_cast<void>(played.fading->advance(step));
     }
@@ -724,7 +724,7 @@ void AnimatorComponent2D::Entry::advanceTree(float step) {
 
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
         if (leaf->shows && leaf->leader != nullptr && step > 0.0F) {
-            static_cast<void>(leaf->player->follow(leaf->leader->player->getShare()));
+            static_cast<void>(leaf->player->advanceToShare(leaf->leader->player->getShare()));
         }
     }
 }

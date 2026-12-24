@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <memory>
+#include <span>
 #include <string_view>
 
 #include "haylen/3d/animation/Timeline3D.hpp"
@@ -49,6 +51,13 @@ class Timeline3DBinding final {
 
     static int name(lua_State* L);
     static int duration(lua_State* L);
+
+    // Each lists the entries of the sequence in the form that `newTimeline` takes them, so a tool changes a list and makes a new sequence of it.
+    static int clips(lua_State* L);
+    static int cameras(lua_State* L);
+    static int sounds(lua_State* L);
+    static int events(lua_State* L);
+    static int properties(lua_State* L);
     static int getTimeline(lua_State* L);
     static int getRoot(lua_State* L);
     static int getTime(lua_State* L);
@@ -65,6 +74,12 @@ class Timeline3DBinding final {
     static int stop(lua_State* L);
     static int update(lua_State* L);
     static int on(lua_State* L);
+    static void pushSegments(lua_State* L, std::span<const haylen::animation3d::Timeline3D::ClipSegment> segments);
+    static void pushKeys(lua_State* L, std::span<const haylen::animation3d::Timeline3D::Key> keys);
+
+    // Pushes an empty list for `count` entries, which `newTimeline` reads as a list even when it stays empty.
+    static void pushList(lua_State* L, std::size_t count);
+    template <typename T> static void setField(lua_State* L, const char* name, const T& value);
     static void pushCamera(lua_State* L, const haylen::nodes3d::Node3D& camera);
     static haylen::core::Connection listenForCuts(lua_State* L, haylen::animation3d::TimelinePlayer3D& player, const lua::Owners::Listener& listener);
 };

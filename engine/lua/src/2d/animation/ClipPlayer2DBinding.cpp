@@ -97,11 +97,29 @@ int ClipPlayer2DBinding::finished(lua_State* L) {
     return 1;
 }
 
+int ClipPlayer2DBinding::elapsed(lua_State* L) {
+    lua::Stack::push(L, check(L).getElapsed());
+    return 1;
+}
+
+int ClipPlayer2DBinding::share(lua_State* L) {
+    lua::Stack::push(L, check(L).getShare());
+    return 1;
+}
+
 int ClipPlayer2DBinding::update(lua_State* L) {
     haylen::animation2d::ClipPlayer2D& player = check(L);
     const float delta = lua::Stack::read<float>(L, 2);
     const lua::animation::AnimationEvents::UpdateScope scope(L);
     player.update(delta);
+    return 0;
+}
+
+int ClipPlayer2DBinding::follow(lua_State* L) {
+    haylen::animation2d::ClipPlayer2D& player = check(L);
+    const float share = lua::Stack::read<float>(L, 2);
+    const lua::animation::AnimationEvents::UpdateScope scope(L);
+    player.follow(share);
     return 0;
 }
 
@@ -151,7 +169,7 @@ int ClipPlayer2DBinding::on(lua_State* L) {
 }
 
 void ClipPlayer2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::animation2d::ClipPlayer2D>(L).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&isPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).function("update", &lua::Binding::native<&update>).function("sample", &lua::Binding::native<&sample>).function("sampleAdditive", &lua::Binding::native<&sampleAdditive>).function("on", &lua::Binding::native<&on>).install();
+    lua::ClassBuilder<haylen::animation2d::ClipPlayer2D>(L).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&isPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("elapsed", &lua::Binding::native<&elapsed>).property("share", &lua::Binding::native<&share>).function("update", &lua::Binding::native<&update>).function("follow", &lua::Binding::native<&follow>).function("sample", &lua::Binding::native<&sample>).function("sampleAdditive", &lua::Binding::native<&sampleAdditive>).function("on", &lua::Binding::native<&on>).install();
 }
 
 } // namespace haylen::lua::animation2d

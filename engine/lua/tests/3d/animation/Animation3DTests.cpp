@@ -120,6 +120,24 @@ TEST_F(Animation3DTest, PlayersReportEventsToOwnedListeners) {
     EXPECT_NE(lua("player.time = 4").find("The time 4 lies outside the clip \"walk\", which lasts 1 seconds."), std::string::npos);
 }
 
+// A run that follows the share of a walk of another length keeps step with it, and reports the events it passes and each pass that it ends.
+TEST_F(Animation3DTest, PlayersFollowTheShareOfAnother) {
+    // clang-format off
+    fixture.runLua(R"(
+        heard = {}
+        local stride = animation3d.newTrack({target = 'Hips', property = 'position', type = 'vec3', times = {0, 4}, values = {0, 0, 0, 4, 0, 0}})
+        lead = animation3d.newClipPlayer(walk)
+        follower = animation3d.newClipPlayer(animation3d.newClip({name = 'stroll', tracks = {stride}, events = {{time = 0.25, name = 'step'}}}))
+        follower:on('event', function(event) heard[#heard + 1] = event.name end)
+        lead:update(0.25)
+        follower:follow(lead.share)
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return lead.share .. ' ' .. follower.time .. ' ' .. follower:value('Hips', 'position').x"), "0.25 1.0 1.0");
+    EXPECT_EQ(lua("for _, step in ipairs({0.25, 0.25, 0.375}) do lead:update(step) follower:follow(lead.share) end return follower.time .. ' ' .. follower.wraps .. ' ' .. lead.elapsed .. ' ' .. follower.elapsed .. ' ' .. table.concat(heard, ' ')"), "0.5 1.0 1.125 4.5 step step");
+    EXPECT_NE(lua("follower:follow(1.5)").find("A clip player follows a share of a pass from 0 to 1, while it was given 1.5."), std::string::npos);
+}
+
 // An error of a listener reaches the caller of the update that ran it.
 TEST_F(Animation3DTest, ListenerErrorsReachTheUpdate) {
     fixture.runLua("failing = animation3d.newClipPlayer(walk) failing:on('event', function() error('Listener failed.') end, {owner = walk})");

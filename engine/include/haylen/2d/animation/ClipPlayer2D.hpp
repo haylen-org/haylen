@@ -115,14 +115,17 @@ class ClipPlayer2D final {
     // Moves the time as `update` does without reporting anything, and returns whether a clip that plays once reached its end, while `getPassed` lists the events of the clip it passed until the next move. Throws `std::invalid_argument` for a time step that is not finite or below zero.
     [[nodiscard]] bool advance(float deltaSeconds);
 
-    // Moves the time to a share of one pass of the clip as `animation::Playhead::follow` does unless paused, without reporting anything, as `advance` does, so the clip keeps step with another clip.
-    [[nodiscard]] bool follow(float share);
+    // Moves the time to a share of one pass of the clip as `animation::Playhead::follow` does unless paused, without reporting anything, as `advance` does. Throws `std::invalid_argument` for a share outside 0 to 1.
+    [[nodiscard]] bool advanceToShare(float share);
     [[nodiscard]] std::span<const std::size_t> getPassed() const noexcept {
         return playhead.getPassed();
     }
 
     // Advances, then reports the events passed and the end of a clip that plays once. Throws `std::logic_error` when a listener of the player updates it.
     void update(float deltaSeconds);
+
+    // Moves the time to a share of one pass of the clip as `advanceToShare` does, then reports what it passed as `update` does, so the clip keeps step with another clip. Throws `std::logic_error` when a listener of the player moves it.
+    void follow(float share);
 
     // Samples the clip at the time of the player into a pose, mixed over it by the share `weight` and the shares of the mask, with the errors of `Clip2D::sample`.
     void sample(Pose2D& pose, float weight, const BoneMask2D& mask = {}) const;
@@ -137,6 +140,9 @@ class ClipPlayer2D final {
     core::Signal<const animation::Event&> completed;
 
   private:
+    // Reports the events of the last move, and the end of a clip that plays once when the move completed it.
+    void report(bool completes);
+
     std::shared_ptr<const Skeleton2D> skeleton;
     const Clip2D* clip = nullptr;
     animation::Playhead playhead;

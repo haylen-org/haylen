@@ -2,7 +2,9 @@
 
 #include <lua.hpp>
 
+#include <cstddef>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -78,6 +80,128 @@ int Timeline3DBinding::name(lua_State* L) {
 int Timeline3DBinding::duration(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<Timeline3D>(L, 1).getDuration());
     return 1;
+}
+
+void Timeline3DBinding::pushList(lua_State* L, std::size_t count) {
+    lua_createtable(L, static_cast<int>(count), 0);
+    lua::JsonConverter::markArray(L, lua_gettop(L));
+}
+
+template <typename T> void Timeline3DBinding::setField(lua_State* L, const char* name, const T& value) {
+    lua::Stack::push(L, value);
+    lua_setfield(L, -2, name);
+}
+
+int Timeline3DBinding::clips(lua_State* L) {
+    const std::span<const Timeline3D::ClipTrack> tracks = lua::Userdata::check<Timeline3D>(L, 1).getClips();
+    pushList(L, tracks.size());
+    for (std::size_t index = 0; index < tracks.size(); ++index) {
+        lua_createtable(L, 0, 2);
+        setField(L, "node", tracks[index].node);
+        pushSegments(L, tracks[index].segments);
+        lua_setfield(L, -2, "segments");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+void Timeline3DBinding::pushSegments(lua_State* L, std::span<const Timeline3D::ClipSegment> segments) {
+    pushList(L, segments.size());
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        const Timeline3D::ClipSegment& segment = segments[index];
+        lua_createtable(L, 0, 6);
+        setField(L, "start", segment.start);
+        setField(L, "duration", segment.duration);
+        setField(L, "clip", segment.clip);
+        setField(L, "offset", segment.offset);
+        setField(L, "speed", segment.speed);
+        setField(L, "ease", segment.ease);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+}
+
+int Timeline3DBinding::cameras(lua_State* L) {
+    const std::span<const Timeline3D::CameraCut> cuts = lua::Userdata::check<Timeline3D>(L, 1).getCameras();
+    pushList(L, cuts.size());
+    for (std::size_t index = 0; index < cuts.size(); ++index) {
+        lua_createtable(L, 0, 2);
+        setField(L, "time", cuts[index].time);
+        setField(L, "node", cuts[index].node);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Timeline3DBinding::sounds(lua_State* L) {
+    const std::span<const Timeline3D::SoundSegment> segments = lua::Userdata::check<Timeline3D>(L, 1).getSounds();
+    pushList(L, segments.size());
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        const Timeline3D::SoundSegment& segment = segments[index];
+        lua_createtable(L, 0, 5);
+        setField(L, "start", segment.start);
+        setField(L, "duration", segment.duration);
+        setField(L, "node", segment.node);
+        setField(L, "offset", segment.offset);
+        if (!segment.sound.empty()) {
+            setField(L, "sound", segment.sound);
+        }
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Timeline3DBinding::events(lua_State* L) {
+    const std::span<const haylen::animation::Event> list = lua::Userdata::check<Timeline3D>(L, 1).getEvents();
+    pushList(L, list.size());
+    for (std::size_t index = 0; index < list.size(); ++index) {
+        lua_createtable(L, 0, 3);
+        setField(L, "time", list[index].time);
+        setField(L, "name", list[index].name);
+        if (!list[index].data.is_null()) {
+            setField(L, "data", list[index].data);
+        }
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Timeline3DBinding::properties(lua_State* L) {
+    const std::span<const Timeline3D::PropertyTrack> tracks = lua::Userdata::check<Timeline3D>(L, 1).getProperties();
+    pushList(L, tracks.size());
+    for (std::size_t index = 0; index < tracks.size(); ++index) {
+        const Timeline3D::PropertyTrack& track = tracks[index];
+        lua_createtable(L, 0, 3);
+        setField(L, "node", track.node);
+        if (track.target == Timeline3D::Target::Component) {
+            setField(L, "property", track.component + "." + track.property);
+        } else {
+            setField(L, "property", track.target);
+        }
+
+        pushKeys(L, track.keys);
+        lua_setfield(L, -2, "keys");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+void Timeline3DBinding::pushKeys(lua_State* L, std::span<const Timeline3D::Key> keys) {
+    pushList(L, keys.size());
+    for (std::size_t index = 0; index < keys.size(); ++index) {
+        lua_createtable(L, 0, 4);
+        setField(L, "time", keys[index].time);
+        setField(L, "value", keys[index].value);
+        setField(L, "interpolation", keys[index].interpolation);
+        setField(L, "ease", keys[index].ease);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
 }
 
 int Timeline3DBinding::getTimeline(lua_State* L) {
@@ -213,7 +337,7 @@ haylen::core::Connection Timeline3DBinding::listenForCuts(lua_State* L, Timeline
 }
 
 void Timeline3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Timeline3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).install();
+    lua::ClassBuilder<Timeline3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).property("clips", &lua::Binding::native<&clips>).property("cameras", &lua::Binding::native<&cameras>).property("sounds", &lua::Binding::native<&sounds>).property("events", &lua::Binding::native<&events>).property("properties", &lua::Binding::native<&properties>).install();
     lua::ClassBuilder<TimelinePlayer3D>(L).property("timeline", &lua::Binding::native<&getTimeline>).property("root", &lua::Binding::native<&getRoot>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("paused", &lua::Binding::native<&paused>).property("finished", &lua::Binding::native<&finished>).property("camera", &lua::Binding::native<&camera>).function("play", &lua::Binding::native<&play>).function("pause", &lua::Binding::native<&pause>).function("stop", &lua::Binding::native<&stop>).function("update", &lua::Binding::native<&update>).function("on", &lua::Binding::native<&on>).install();
 }
 

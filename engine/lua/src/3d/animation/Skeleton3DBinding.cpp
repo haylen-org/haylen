@@ -99,6 +99,11 @@ int Skeleton3DBinding::create(lua_State* L) {
 
 int Skeleton3DBinding::fromGltf(lua_State* L) {
     const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
+    if (lua_isnoneornil(L, 2)) {
+        push(L, std::make_shared<const Skeleton3D>(Skeleton3D::fromGltf(document)));
+        return 1;
+    }
+
     const std::size_t skin = lua::gltf::GltfBinding::checkObject(L, 2, "skins", document.skins.size());
     push(L, std::make_shared<const Skeleton3D>(Skeleton3D::fromGltf(document, skin)));
     return 1;

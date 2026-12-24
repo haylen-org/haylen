@@ -77,6 +77,23 @@ TEST_F(Timeline3DTest, ReportsItsCutsAndCrossfadesOverlaps) {
     EXPECT_EQ(lua("return animator.clip .. ' ' .. tostring(animator.crossfading)"), "again true");
 }
 
+// A tool reads the entries of a sequence, changes them and makes a new sequence of them, while the first one stays as it was.
+TEST_F(Timeline3DTest, ListsItsEntriesInTheFormThatMakesThem) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local properties = entrance.properties
+        properties[1].keys[2].value[1] = 5
+        copy = animation3d.newTimeline({name = 'copy', duration = 4, clips = entrance.clips, cameras = entrance.cameras, sounds = entrance.sounds, events = entrance.events, properties = properties})
+        local segment, key = copy.clips[1].segments[1], copy.properties[1].keys[2]
+        return table.concat({copy.clips[1].node, segment.clip, segment.speed, segment.ease, copy.cameras[2].node, #copy.sounds, copy.events[1].name, tostring(copy.events[1].data.loud), copy.properties[2].property, copy.properties[2].keys[2].interpolation, key.value[1], entrance.properties[1].keys[2].value[1]}, ' ')
+    )"), "Door open 0.5 linear Cameras/Close 0 knock true visible step 5 2");
+    EXPECT_EQ(lua(R"(
+        local lit = animation3d.newTimeline({duration = 2, sounds = {{start = 0, duration = 1, node = 'Lamp', sound = 'hum.ogg', offset = 0.5}, {start = 1, duration = 1, node = 'Lamp'}}, properties = {{node = 'Lamp', property = 'light3d.intensity', keys = {{time = 0, value = 3}}}}})
+        return lit.sounds[1].sound .. ' ' .. lit.sounds[1].offset .. ' ' .. tostring(lit.sounds[2].sound) .. ' ' .. lit.properties[1].property .. ' ' .. lit.properties[1].keys[1].value
+    )"), "hum.ogg 0.5 nil light3d.intensity 3");
+    // clang-format on
+}
+
 // A sequence loads from a `.timeline` file of the package, and the options of a player take effect.
 TEST_F(Timeline3DTest, LoadsASequenceFromItsFile) {
     EXPECT_EQ(lua("local t = animation3d.newTimeline('scenes/entrance.timeline') return t.name .. ' ' .. t.duration"), "file 2.0");

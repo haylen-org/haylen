@@ -34,7 +34,7 @@ class Skeleton3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates a skeleton with `newSkeleton(bones)`, a skeleton of a skin of a glTF document with `skeletonFromGltf(document, skin)` and a pose with `newPose(skeleton)`.
+    // Creates a skeleton with `newSkeleton(bones)`, a skeleton of a skin of a glTF document, or of all of them without one, with `skeletonFromGltf(document[, skin])` and a pose with `newPose(skeleton)`.
     static int create(lua_State* L);
     static int fromGltf(lua_State* L);
     static int createPose(lua_State* L);
