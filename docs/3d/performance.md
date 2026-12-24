@@ -291,6 +291,25 @@ The fade starts once the programs of every part are ready, so no part is ever mi
 
 The [cells of a world](world-cells.md) do all of this for the nodes of a place: they load it around the viewers, hold its far view until it stands and let it go behind them.
 
+### Levels of a batch
+
+The copies of a [batch](surfaces.md#batches) each stand at a distance of their own, so a forest in one batch shows its near trees in full and its far trees in their simplest level. A mesh with `lods` is all it takes, with no work for each tree in Lua.
+
+```lua
+local forest = world:add({mesh = treeMesh, materials = {bark, leaves}})
+world:setBatch(forest, trees)
+camera.lodFadeDuration = 0.4
+```
+
+The renderer cuts the copies into blocks of 16 neighbors and picks a level for each block, so a batch of 16384 trees takes 1024 choices and not 16384. A larger batch takes larger blocks, of 32 copies up to 32768 and of 64 up to 65536, the most that a batch holds, so a batch never holds more than about 1024 blocks. A block takes its level from its largest copy and from the point where it comes closest to the camera, so no copy looks simpler than it would alone. Its level fades like that of an instance, and the blocks that fade share a few steps of the fade, so a camera that flies over the forest costs a few draws for each level and never one for each block. The shadows cast every block at the level that the views drew it at last, and both eyes of a headset show the same levels.
+
+Some details follow from the blocks:
+
+- The numbers of the copies stay those of the app. The tints, the custom data, the attributes, the answers of picks and rays and the motion of the last frame all follow the number that the app gave a copy.
+- The property `lodLevel` of the instance reads the finest level among its blocks.
+- Copies that move keep their blocks while those stay compact. Copies that scatter in every frame soon take new blocks only once in 64 frames, and until then their wider blocks show more detail than they need. A crowd that crosses the whole map suits instances or smaller batches.
+- The copies of a blended surface, of a skinned or morphed mesh and of a batch that a compute program writes all draw at one level, since they have no blocks.
+
 ## Occluders
 
 An occluder is a shape that hides what lies behind it, such as a wall, a floor between two stories, a house or a large rock, so a camera skips the instances it cannot see through it. The app adds it with `world:addOccluder`, as a rectangle or as a mesh, and draws the wall or the rock itself with instances of its own, so an occluder never reaches the GPU. A rectangle has a `size` in meters on the plane of `x` and `y` of its `transform` and hides from both of its sides. The option `layers` limits an occluder to the cameras whose layers share a bit with its own.
@@ -327,25 +346,6 @@ These rules give the most out of occluders:
 - The views of a group camera and the two eyes of a stereo camera share their draws, so an instance leaves them only when it is hidden from every one of them.
 
 A camera whose `occlusionCulling` is `false` asks no occluder, which saves the test in a view where little hides, such as a map seen from above.
-
-### Levels of a batch
-
-The copies of a [batch](surfaces.md#batches) each stand at a distance of their own, so a forest in one batch shows its near trees in full and its far trees in their simplest level. A mesh with `lods` is all it takes, with no work for each tree in Lua.
-
-```lua
-local forest = world:add({mesh = treeMesh, materials = {bark, leaves}})
-world:setBatch(forest, trees)
-camera.lodFadeDuration = 0.4
-```
-
-The renderer cuts the copies into blocks of 16 neighbors and picks a level for each block, so a batch of 16384 trees takes 1024 choices and not 16384. A larger batch takes larger blocks, of 32 copies up to 32768 and of 64 up to 65536, the most that a batch holds, so a batch never holds more than about 1024 blocks. A block takes its level from its largest copy and from the point where it comes closest to the camera, so no copy looks simpler than it would alone. Its level fades like that of an instance, and the blocks that fade share a few steps of the fade, so a camera that flies over the forest costs a few draws for each level and never one for each block. The shadows cast every block at the level that the views drew it at last, and both eyes of a headset show the same levels.
-
-Some details follow from the blocks:
-
-- The numbers of the copies stay those of the app. The tints, the custom data, the attributes, the answers of picks and rays and the motion of the last frame all follow the number that the app gave a copy.
-- The property `lodLevel` of the instance reads the finest level among its blocks.
-- Copies that move keep their blocks while those stay compact. Copies that scatter in every frame soon take new blocks only once in 64 frames, and until then their wider blocks show more detail than they need. A crowd that crosses the whole map suits instances or smaller batches.
-- The copies of a blended surface, of a skinned or morphed mesh and of a batch that a compute program writes all draw at one level, since they have no blocks.
 
 ## Culling on the GPU
 
@@ -407,7 +407,7 @@ for index = 1, 64 do
 end
 local places = collections.newFloatBuffer(7 * 64)
 
-function scene:update()
+function Scene:update()
     physics:readTransforms(crates, places, 1, true)
     world:writeTransforms(meshes, places)
 end

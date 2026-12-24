@@ -832,6 +832,7 @@ The waves are the same Gerstner waves that the water of [3D physics](physics.md)
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
+local scene = require('haylen.scene')
 
 local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}, {direction = {-0.4, 1}, wavelength = 5, amplitude = 0.15}})
 local surface = graphics3d.newMaterial({preset = 'water'})
@@ -839,13 +840,16 @@ surface:set('water_color', {0.02, 0.12, 0.16, 0.85})
 surface:set('water_foam', {0.9, 0.95, 1, 0.3})
 surface:set('water_surface', {0.05, 0.2, 2, 0.5})
 
-local world = graphics3d.renderWorld(scene.world(self))
-world:add({mesh = grid, materials = {surface}, castsShadows = false})
-local sea = world:addWater({material = surface, waves = waves})
+local Lake = {}
 
-function scene:update(dt)
-    sea.time = field.time
+function Lake:enter()
+    local world = graphics3d.renderWorld(scene.world(self))
+    local grid = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(100, 100), widthSegments = 256, depthSegments = 256}))
+    world:add({mesh = grid, materials = {surface}, castsShadows = false})
+    self.water = world:addWater({material = surface, waves = waves})
 end
+
+return Lake
 ```
 
 #### Clear water and its shore
@@ -868,6 +872,10 @@ A few waves by hand make a calm lake. An open sea holds thousands, from the long
 local wind = m.waveSpectrum3d({direction = {1, 0.4}, windSpeed = 11})
 local sea = world:addWater({material = surface, spectrum = wind})
 local field = physics:addForceField({kind = 'buoyancy', position = {0, -10, 0}, size = {400, 20, 400}, waves = wind.waves})
+
+function Scene:update(dt)
+    sea.time = field.time -- The waves that show stand where the bodies float on them.
+end
 ```
 
 The water draws the 16 longest waves of the wind and adds the shorter ones on the GPU, with three squares of waves of different lengths that repeat without a pattern that shows. Their crests foam where they break, and the foam fades over the `foamLife` of the water. The floating bodies of the physics follow the 16 long waves alone, since the short ones live only on the GPU. The property `detailHeight` of the water tells how high those short waves are, about 6 centimeters in a light breeze of 4 meters per second, 25 at 8 and 57 in a gale of 20.
@@ -972,7 +980,7 @@ The pixels show wakes as small as a few texels, and the vertices of the grid fol
 ```lua
 local pond = world:addWater({material = surface, waves = waves, wakeArea = 12, wakeSize = 256, wakeCenter = {4, 0, -3}})
 
-function scene:update(dt)
+function Scene:update(dt)
     pond.pushers = {{center = duck.position, radius = 0.25, depth = 0.06}}
 end
 ```
@@ -991,7 +999,7 @@ physics:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {40, 4, 
 ```
 
 ```lua
-function scene:update(dt)
+function Scene:update(dt)
     sea.time = field.time
     sea.exclusions = field:exclusionBoxes()
     sea.pushers = {{center = hero.position, radius = 0.6, depth = 0.12}}
@@ -1027,7 +1035,7 @@ local treeMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('
 treeMaterial:set('foliage_color', {0.2, 0.45, 0.15, 1})
 treeMaterial:set('foliage_bend', {6, 0.3, 0.8, 0})
 
-function scene:update(dt)
+function Scene:update(dt)
     graphics3d.setSceneWind({direction = m.vec3(1, 0, 0.3), strength = 0.2, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
 end
 ```
@@ -1091,7 +1099,7 @@ paint:set('bend_color', {0.8, 0.2, 0.1, 1})
 paint:set('bend_settings', {0.4, 0, 0, 0})
 world:add({mesh = mesh, materials = {paint}})
 
-function scene:update(dt)
+function Scene:update(dt)
     self.distance = (self.distance or 0) + 5 * dt
     mesh:setBounds(graphics3d.setBend(paint, wagon.box, track, {offset = self.distance}))
 end
@@ -1144,7 +1152,7 @@ The alpha of the texture gives the length of the strands at each point as a shar
 Every coat leans in the [wind of the scene](#foliage-and-wind), which `graphics3d.setSceneWind(wind)` sets for the foliage too. Its benders comb the fur they touch, such as a hand that strokes a cat. The option `windInfluence` of a coat tells how much of that wind it takes, and a scene without a wind keeps the strands still.
 
 ```lua
-function scene:update(dt)
+function Scene:update(dt)
     graphics3d.setSceneWind({direction = m.vec3(1, 0, 0.2), strength = 0.4, frequency = 0.6, gustLength = 3, benders = {{center = hand.position, radius = 0.12}}})
 end
 ```

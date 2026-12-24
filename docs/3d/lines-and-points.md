@@ -67,7 +67,7 @@ Lines and points draw in their own colors. With `lit`, the lights of the world s
 ```lua
 local border = world:addLines({points = corners, closed = true, width = 2, dashes = {8, 5}})
 
-function scene:update(dt)
+function Scene:update(dt)
     border.dashOffset = border.dashOffset - 12 * dt
 end
 ```
@@ -96,7 +96,7 @@ local positions = collections.newFloatBuffer(500 * 3)
 local wave = world:addLines({width = 3})
 local time = 0
 
-function scene:update(dt)
+function Scene:update(dt)
     time = time + dt
     for index = 1, 500 do
         local x = index * 0.02

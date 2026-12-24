@@ -130,7 +130,7 @@ local assets = require('haylen.assets')
 world:addLight({type = 'spot', intensity = 900, position = m.vec3(0, 3, 4), direction = m.vec3(0, -1, -2), outerConeAngle = 0.5, range = 20, castsShadows = true, cookie = assets.load('light/window.png')})
 
 local clouds = world:addLight({type = 'directional', intensity = 4, direction = m.vec3(0.3, -1, 0.2), size = m.vec2(60, 60), cookie = assets.load('light/clouds.png')})
-function scene:update(dt)
+function Scene:update(dt)
     clouds.position = clouds.position + m.vec3(2 * dt, 0, 0)
 end
 ```
@@ -165,6 +165,14 @@ local sun = world:addLight({type = 'directional', intensity = 3, direction = m.v
 local torch = world:addLight({type = 'spot', intensity = 200, position = m.vec3(0, 3, 0), range = 12, outerConeAngle = 0.5, castsShadows = true})
 local window = world:add({mesh = pane, materials = {glass}, castsShadows = false})
 ```
+
+A few words of this page name the parts of shadows:
+
+- A shadow map is an image that the light draws of the scene. Each texel holds how far the light shines there until it meets something, so a surface behind that distance lies in shadow.
+- The shadow atlas is the one large image that holds the shadow maps of all lights.
+- A cascade is one of the shadow maps of a directional light. The first one covers the near part of the view, and the next ones cover larger parts farther away.
+- The penumbra is the soft edge of a shadow, where a surface sees a part of the light. A larger light and a caster farther away make it wider.
+- The moments of a shadow map are the mean depth of a small area and how much the depth varies there. The filters `'vsm'` and `'evsm'` blur them instead of the shadow.
 
 A light that casts shadows takes these options:
 
