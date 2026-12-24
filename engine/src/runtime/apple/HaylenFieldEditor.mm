@@ -9,6 +9,7 @@
 
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
+#import "runtime/apple/HaylenUndoManager.h"
 #import "runtime/apple/Strings.hpp"
 #import "runtime/apple/TextInput.hpp"
 
@@ -22,7 +23,7 @@ using haylen::platform::TextInput;
     BOOL choosing;
     BOOL rowMoves;
     BOOL applying;
-    NSUndoManager* history;
+    HaylenUndoManager* history;
     NSMenu* menu;
     std::uint64_t menuField;
 }
@@ -33,8 +34,8 @@ using haylen::platform::TextInput;
     self.alphaValue = 0.0;
     self.richText = NO;
     self.importsGraphics = NO;
-    self.allowsUndo = YES;
-    history = [NSUndoManager new];
+    self.allowsUndo = NO;
+    history = [HaylenUndoManager new];
     self.automaticQuoteSubstitutionEnabled = NO;
     self.automaticDashSubstitutionEnabled = NO;
     self.automaticSpellingCorrectionEnabled = NO;
@@ -93,14 +94,20 @@ using haylen::platform::TextInput;
     self.inputContext.allowedInputSourceLocales = secure ? @[ NSAllRomanInputSourcesLocaleIdentifier ] : nil;
     self.contentType = [HaylenFieldEditor contentType:value.options.contentType];
 
-    const BOOL another = value.id != field;
-    if (another || value.revision != revision) {
+    [history follow:value];
+    if (value.id != field || value.revision != revision) {
         field = value.id;
         revision = value.revision;
         applying = YES;
         NSString* text = haylen::platform::apple::Strings::toNSString(value.text);
-        if (another || self.hasMarkedText || ![self.string isEqualToString:text]) {
-            [self replaceText:text];
+        // The text of the UI ends a composition, such as an undo that takes it back, so the input method drops what it holds of it.
+        if (self.hasMarkedText) {
+            [self.inputContext discardMarkedText];
+            [self unmarkText];
+        }
+
+        if (![self.string isEqualToString:text]) {
+            self.string = text;
         }
 
         const NSUInteger start = haylen::platform::apple::TextInput::toUtf16(text, value.selectionStart);
@@ -113,16 +120,29 @@ using haylen::platform::TextInput;
     }
 }
 
-// The steps that the view can undo hold places of the text that they changed, so they go with it: in another text they would fail outside of its end or type what the person wrote in another field, such as a password.
-- (void)replaceText:(NSString*)text {
-    [self breakUndoCoalescing];
-    self.string = text;
-    [history removeAllActions];
+- (NSUndoManager*)undoManager {
+    return history;
 }
 
-// The view keeps its history to itself, so the window has nothing to undo once no field edits, and the keys of undo and redo reach the app.
-- (NSUndoManager*)undoManagerForTextView:(NSTextView*)textView {
-    return history;
+// The Edit menu reaches the first responder before the window, whose own undo manager has nothing to undo, so once no field edits, AppKit disables both items and the keys reach the app.
+- (void)undo:(id)sender {
+    [history undo];
+}
+
+- (void)redo:(id)sender {
+    [history redo];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+    if (item.action == @selector(undo:)) {
+        return history.canUndo;
+    }
+
+    if (item.action == @selector(redo:)) {
+        return history.canRedo;
+    }
+
+    return [super validateMenuItem:item];
 }
 
 // A selection that the program sets has no end that the next extension moves, so the last character of the selection joins it through the command that extends it, after which the keys go on from that end.
@@ -267,6 +287,7 @@ using haylen::platform::TextInput;
         [window makeFirstResponder:window.contentView];
     }
 
+    [history finish];
     field = TextInput::kKeyboardField;
     revision = 0;
 }

@@ -12,6 +12,7 @@
 #include "runtime/Player.hpp"
 #import "runtime/apple/HaylenTextField.h"
 #import "runtime/apple/HaylenTextView.h"
+#import "runtime/apple/HaylenUndoManager.h"
 #import "runtime/apple/Strings.hpp"
 #import "runtime/apple/TextInput.hpp"
 
@@ -56,6 +57,7 @@ using haylen::platform::TextInput;
 
 - (instancetype)init {
     self = [super init];
+    _history = [HaylenUndoManager new];
     for (HaylenTextField* __strong& view : textFields) {
         view = [self makeTextField];
     }
@@ -286,6 +288,7 @@ using haylen::platform::TextInput;
 #endif
     const BOOL reconfigured = [HaylenTextEditor configure:view options:value.options];
 
+    [_history follow:value];
     if (!editing || value.id != field || value.revision != revision) {
         field = value.id;
         revision = value.revision;
@@ -294,7 +297,6 @@ using haylen::platform::TextInput;
 #if TARGET_OS_TV
         static_cast<UITextField*>(view).text = text;
 #else
-        // A caret that moved alone leaves the text and what the person can undo in it as they are.
         const BOOL same = view.markedTextRange == nil && [[HaylenTextEditor textOf:view] isEqualToString:text];
         if (!same && [view isKindOfClass:UITextView.class]) {
             static_cast<UITextView*>(view).text = text;
@@ -329,6 +331,7 @@ using haylen::platform::TextInput;
 
 // The view of the app takes the keys of a hardware keyboard again once no field edits, since UIKit hands them to the first responder.
 - (void)finish {
+    [_history finish];
     editing = NO;
     finishing = YES;
     [current resignFirstResponder];

@@ -61,7 +61,8 @@ HaylenHandle TextInputSessionsService::add(const platform::TextInputClient::Fiel
 
     core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const std::optional<Session> replaced = take();
-    editing = {};
+    given.reset();
+    pluginKeepsHistory = false;
     follow(field);
     ui.addLayer(listener, pluginLifetime);
     const HaylenHandle added = sessions.add({.field = field.id, .client = session, .owner = std::move(lifetime)});
@@ -108,6 +109,7 @@ void TextInputSessionsService::leave(bool pluginEnded) {
 std::optional<TextInputSessionsService::Session> TextInputSessionsService::take() {
     std::optional<Session> left = sessions.remove(current);
     current = 0;
+    editing = {};
     if (!left) {
         return left;
     }
@@ -160,9 +162,16 @@ bool TextInputSessionsService::hear(const TextEvent& event) {
     switch (event.kind) {
     case TextEvent::Kind::Edit:
     case TextEvent::Kind::Autofill:
+        followNative(event.edit);
         client.edit(event.edit.text, event.edit.selectionStart, event.edit.selectionEnd);
+        offerHistory();
         return true;
     case TextEvent::Kind::Action:
+        if (event.action == platform::TextInput::Action::Undo || event.action == platform::TextInput::Action::Redo) {
+            travel(client, event.action == platform::TextInput::Action::Undo ? TextEditing::Command::Undo : TextEditing::Command::Redo);
+            return true;
+        }
+
         if (event.action == platform::TextInput::Action::Submit || event.action == platform::TextInput::Action::Next) {
             client.submit();
             return true;
@@ -219,6 +228,12 @@ bool TextInputSessionsService::hearKey(const KeyEvent& event) {
         return false;
     }
 
+    if (binding->command == TextEditing::Command::Undo || binding->command == TextEditing::Command::Redo) {
+        const TextInputSessionClient client = session->client;
+        travel(client, binding->command);
+        return true;
+    }
+
     const std::string clipboard = binding->command == TextEditing::Command::Paste ? system.getClipboard() : std::string();
     const TextEditing::Result result = editing.run(binding->command, binding->extend, {.clipboard = clipboard, .time = time});
     if (result.copied) {
@@ -235,17 +250,87 @@ void TextInputSessionsService::checkSelection(const platform::TextInputClient::F
     }
 }
 
+// The text that a field begins with is no step to take back. The plugin numbers the changes that it makes itself, while the session also changes the text with an undo and a redo, so the platform hears the numbers of the session.
 void TextInputSessionsService::follow(const platform::TextInputClient::Field& field) {
     platform::ContractTextInput::read(field, edited);
-    platform::TextInput& input = getInput();
-    input.edit(edited);
-    if (input.isNative()) {
+    const bool begins = !given.has_value();
+    if (given != field.revision) {
+        given = field.revision;
+        ++revision;
+    }
+
+    edited.revision = revision;
+    pluginKeepsHistory = pluginKeepsHistory || field.canUndo || field.canRedo;
+    const platform::TextInput::Options& options = edited.options;
+    editing.setOptions({.multiline = options.keyboard == platform::TextInput::Keyboard::Multiline, .secret = options.keyboard == platform::TextInput::Keyboard::Password, .maxLength = static_cast<std::size_t>(std::max(options.maxLength, 0))});
+    if (begins) {
+        editing.reset(edited.text);
+    }
+
+    editing.take(edited.text, static_cast<std::size_t>(edited.selectionStart), static_cast<std::size_t>(edited.selectionEnd), ui.getContext().getTime());
+    if (!pluginKeepsHistory) {
+        edited.options.canUndo = editing.getHistory().canUndo();
+        edited.options.canRedo = editing.getHistory().canRedo();
+    }
+
+    getInput().edit(edited);
+}
+
+void TextInputSessionsService::followNative(const platform::TextInput::Edit& edit) {
+    const bool composes = edit.isComposing();
+    if (composes) {
+        editing.setComposing(true);
+    }
+
+    editing.take(edit.text, static_cast<std::size_t>(std::max(edit.selectionStart, 0)), static_cast<std::size_t>(std::max(edit.selectionEnd, 0)), ui.getContext().getTime());
+    if (!composes) {
+        editing.setComposing(false);
+    }
+}
+
+// The plugin may have ended the session as it heard the edit, and a field that composes waits until the composition ends.
+void TextInputSessionsService::offerHistory() {
+    const text::History& history = editing.getHistory();
+    const bool offered = edited.options.canUndo == history.canUndo() && edited.options.canRedo == history.canRedo();
+    if (offered || pluginKeepsHistory || editing.isComposing() || findLiveSession() == nullptr) {
         return;
     }
 
-    const platform::TextInput::Options& options = edited.options;
-    editing.setOptions({.multiline = options.keyboard == platform::TextInput::Keyboard::Multiline, .secret = options.keyboard == platform::TextInput::Keyboard::Password, .maxLength = static_cast<std::size_t>(std::max(options.maxLength, 0))});
-    editing.take(edited.text, static_cast<std::size_t>(edited.selectionStart), static_cast<std::size_t>(edited.selectionEnd), ui.getContext().getTime());
+    publish();
+}
+
+void TextInputSessionsService::travel(const TextInputSessionClient& client, TextEditing::Command command) {
+    if (pluginKeepsHistory && command == TextEditing::Command::Undo) {
+        client.undo();
+        return;
+    }
+
+    if (pluginKeepsHistory) {
+        client.redo();
+        return;
+    }
+
+    const TextEditing::Result result = editing.run(command, false, {.time = ui.getContext().getTime()});
+    if (!result.isChanged()) {
+        return;
+    }
+
+    ++revision;
+    publish();
+    report(result);
+}
+
+void TextInputSessionsService::publish() {
+    const text::Document& document = editing.getDocument();
+    const text::Selection::Range& range = editing.getSelection().getMain();
+    edited.revision = revision;
+    edited.text = document.getText();
+    edited.selectionStart = static_cast<int>(document.convert(range.getFrom(), text::Document::Unit::Byte, text::Document::Unit::CodePoint));
+    edited.selectionEnd = static_cast<int>(document.convert(range.getTo(), text::Document::Unit::Byte, text::Document::Unit::CodePoint));
+    edited.selectionBackward = range.head < range.anchor;
+    edited.options.canUndo = editing.getHistory().canUndo();
+    edited.options.canRedo = editing.getHistory().canRedo();
+    getInput().edit(edited);
 }
 
 // The selection reaches the plugin in code points, from its first to the one after its last, whichever way the person extended it.

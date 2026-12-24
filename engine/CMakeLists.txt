@@ -2829,6 +2829,7 @@ elseif(APPLE)
     src/runtime/apple/HaylenTextEditor.mm
     src/runtime/apple/HaylenTextField.mm
     src/runtime/apple/HaylenTextView.mm
+    src/runtime/apple/HaylenUndoManager.mm
     src/runtime/apple/HaylenVideoLoader.mm
     src/runtime/apple/HaylenThemeView.mm
     src/runtime/apple/HaylenVideoStream.mm

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3ffeaa6a1c86fff26f258f6b9284a6e69c3036e1eeba8905d884ae1bb90e385f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7bcfad6e69683a7790f5697dfe099b0b41ad7712eecd4ec64e1e829fc5050bb3`.
 #pragma once
 
 #include <cstddef>
@@ -119,7 +119,7 @@ class ScriptedTextInputProvider final : public haylen::platform::TextInputProvid
     }
 
     static void pushPlatformTextInputField(lua_State* L, const haylen::platform::TextInputClient::Field& value) {
-        lua_createtable(L, 0, 18);
+        lua_createtable(L, 0, 20);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.revision);
@@ -156,6 +156,10 @@ class ScriptedTextInputProvider final : public haylen::platform::TextInputProvid
         lua_setfield(L, -2, "choosing");
         haylen::lua::Stack::push(L, value.rowMoves);
         lua_setfield(L, -2, "rowMoves");
+        haylen::lua::Stack::push(L, value.canUndo);
+        lua_setfield(L, -2, "canUndo");
+        haylen::lua::Stack::push(L, value.canRedo);
+        lua_setfield(L, -2, "canRedo");
     }
 
     static void pushPlatformTextInputFieldList(lua_State* L, std::span<const HaylenPlatformTextInputField> items) {

@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import org.json.JSONObject;
 
-// One of the two hidden fields that edit the focused text field of the engine, which `HaylenTextInput` hands them. The activity adds it over the surface of the app, the engine places it over the field it edits, and the software keyboard, every input method and hardware keyboards type into it while it has the focus. After each change its text, selection and composing span go back to the engine. Touches pass through it to the app, which places the caret itself, the sticks of controllers reach the app wherever the focus is, and the keys it leaves alone go on to the app.
+// One of the two hidden fields that edit the focused text field of the engine, which `HaylenTextInput` hands them. The activity adds it over the surface of the app, the engine places it over the field it edits, and the software keyboard, every input method and hardware keyboards type into it while it has the focus. After each change its text, selection and composing span go back to the engine, whose UI keeps the one history of the field, so the editor sends it each undo and redo. Touches pass through it to the app, which places the caret itself, the sticks of controllers reach the app wherever the focus is, and the keys it leaves alone go on to the app.
 final class HaylenEditText extends EditText {
     // The actions, keyboards, return keys and capitalizations follow the order of their enums in `haylen/platform/TextInput.hpp`.
     private static final int ACTION_SUBMIT = 0;
@@ -38,6 +38,8 @@ final class HaylenEditText extends EditText {
     private static final int ACTION_MOVE_PAGE_UP = 13;
     private static final int ACTION_MOVE_PAGE_DOWN = 14;
     private static final int ACTION_PREVIOUS = 23;
+    private static final int ACTION_UNDO = 24;
+    private static final int ACTION_REDO = 25;
 
     // The actions that extend the selection follow the ones that move the caret, in the same order.
     private static final int EXTENDING_ACTIONS = 8;
@@ -65,7 +67,7 @@ final class HaylenEditText extends EditText {
 
     // The editor tells the text that the person typed to the listener as well, which the autofill service hears through `HaylenAutofill` and not through the editor, so it sees each field once.
     HaylenEditText(Context context, BiConsumer<Long, String> typed) {
-        super(context);
+        super(context, null, 0, R.style.Widget_Haylen_EditText);
         methods = context.getSystemService(InputMethodManager.class);
         this.typed = typed;
         setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO);
@@ -219,7 +221,7 @@ final class HaylenEditText extends EditText {
         return replaced;
     }
 
-    // The text of the engine goes in whole, such as a negative number in a field with the keyboard of whole numbers, since the characters of the keyboard and the limit of the field hold only what the person types. The other filters are those of the system, which follow the text to undo what was typed.
+    // The text of the engine goes in whole, such as a negative number in a field with the keyboard of whole numbers, since the characters of the keyboard and the limit of the field hold only what the person types. The other filters are those of the system.
     private void replaceContent(Editable editable, String text) {
         InputFilter[] filters = editable.getFilters();
         List<InputFilter> limits = Arrays.asList(getFilters());
@@ -267,7 +269,7 @@ final class HaylenEditText extends EditText {
         typed.accept(field, text);
     }
 
-    // Hardware keyboards press tab to move on, tab with Shift to move back, escape to cancel and return to submit a single line, while the UI shows a list of choices at the caret, whose arrows move in it and whose return and tab keys accept the chosen one.
+    // Hardware keyboards press tab to move on, tab with Shift to move back, escape to cancel and return to submit a single line, while the UI shows a list of choices at the caret, whose arrows move in it and whose return and tab keys accept the chosen one. Undo and redo go to the UI.
     private boolean onEditKey(int code, KeyEvent event) {
         int action = -1;
         boolean backTab = code == KeyEvent.KEYCODE_TAB && event.isShiftPressed();
@@ -286,7 +288,11 @@ final class HaylenEditText extends EditText {
             action = ACTION_CANCEL;
         } else if ((code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) && !multiline) {
             action = ACTION_SUBMIT;
-        } else if (rowMoves && !isComposing()) {
+        } else {
+            action = readHistoryStep(code, event);
+        }
+
+        if (action < 0 && rowMoves && !isComposing()) {
             action = readMove(code, event);
         }
 
@@ -300,6 +306,32 @@ final class HaylenEditText extends EditText {
         }
 
         return true;
+    }
+
+    // The keyboards on the screen and the menus of the system undo and redo through the commands of the editor.
+    @Override
+    public boolean onTextContextMenuItem(int id) {
+        boolean undo = id == android.R.id.undo;
+        if (!undo && id != android.R.id.redo) {
+            return super.onTextContextMenuItem(id);
+        }
+
+        if (editing) {
+            flushReport();
+            nativeTextAction(field, undo ? ACTION_UNDO : ACTION_REDO);
+        }
+
+        return true;
+    }
+
+    // The keys of a hardware keyboard that undo, Control with Z, and redo, Control with Shift and Z or with Y, or -1 for another key.
+    private static int readHistoryStep(int code, KeyEvent event) {
+        if (code == KeyEvent.KEYCODE_Z && event.hasModifiers(KeyEvent.META_CTRL_ON)) {
+            return ACTION_UNDO;
+        }
+
+        boolean again = code == KeyEvent.KEYCODE_Z && event.hasModifiers(KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON);
+        return again || (code == KeyEvent.KEYCODE_Y && event.hasModifiers(KeyEvent.META_CTRL_ON)) ? ACTION_REDO : -1;
     }
 
     private boolean isComposing() {

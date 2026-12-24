@@ -148,6 +148,11 @@ TEST_F(CodeEditorTest, FollowsTheNativeField) {
     getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = published.id, .revision = published.revision, .text = "f(\n)", .selectionStart = 3, .selectionEnd = 3}});
     frames(2);
     EXPECT_EQ(getValue(*gui), "f(\n    \n)");
+
+    // The undo of the system takes back the line and the indentation that the editor added to it as the one step that they were for the person.
+    getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = published.id}, .textAction = platform::TextInput::Action::Undo});
+    frames(2);
+    EXPECT_EQ(getValue(*gui), "f()");
 }
 
 // The bracket after the caret and the one that matches it get outlines, which a bracket inside a string never takes.

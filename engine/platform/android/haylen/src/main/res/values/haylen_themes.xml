@@ -11,4 +11,9 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/haylen_splash_icon</item>
         <item name="postSplashScreenTheme">@style/Theme.Haylen</item>
     </style>
+
+    <!-- The hidden editors of `HaylenEditText`, which keep no steps to undo, since the UI of the engine keeps the history of every field. -->
+    <style name="Widget.Haylen.EditText" parent="android:Widget.Material.EditText">
+        <item name="android:allowUndo">false</item>
+    </style>
 </resources>

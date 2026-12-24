@@ -39,15 +39,15 @@ void TextSession::receiveEdit(platform::TextInput::Edit edit) {
 }
 
 void TextSession::receiveAction(platform::TextInput::Action value) {
-    if (const std::optional<TextEditing::Binding> move = findMove(value)) {
-        incoming.emplace_back(*move);
+    if (const std::optional<TextEditing::Binding> wanted = findNativeCommand(value)) {
+        incoming.emplace_back(*wanted);
         return;
     }
 
     actions.push_back(value);
 }
 
-std::optional<TextEditing::Binding> TextSession::findMove(platform::TextInput::Action value) noexcept {
+std::optional<TextEditing::Binding> TextSession::findNativeCommand(platform::TextInput::Action value) noexcept {
     using Action = platform::TextInput::Action;
     using Command = TextEditing::Command;
     switch (value) {
@@ -83,6 +83,10 @@ std::optional<TextEditing::Binding> TextSession::findMove(platform::TextInput::A
         return TextEditing::Binding{.command = Command::MovePageUp, .extend = true};
     case Action::ExtendPageDown:
         return TextEditing::Binding{.command = Command::MovePageDown, .extend = true};
+    case Action::Undo:
+        return TextEditing::Binding{.command = Command::Undo};
+    case Action::Redo:
+        return TextEditing::Binding{.command = Command::Redo};
     case Action::Submit:
     case Action::Next:
     case Action::Cancel:
@@ -255,32 +259,34 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
         advance(editing);
     }
 
+    // The commands of an edit menu wait for the edits and the commands of the native field that came before them.
     TextEditing::Result result = takeEdits(editing, time);
-    if (!incoming.empty()) {
-        return result;
+    if (incoming.empty() && !activated) {
+        const TextEditing::Result commanded = runCommand(editing, time);
+        if (commanded.isChanged()) {
+            advance(editing);
+        }
+
+        result.merge(commanded);
     }
 
-    const TextEditing::Result commanded = activated ? TextEditing::Result{} : runCommand(editing, time);
-    if (commanded.isChanged()) {
-        advance(editing);
-    }
-
-    result.merge(commanded);
+    options.canUndo = editing.getHistory().canUndo();
+    options.canRedo = editing.getHistory().canRedo();
     return result;
 }
 
-std::optional<TextEditing::Binding> TextSession::takeMove(ItemStack::Id id) {
-    const TextEditing::Binding* move = id == active && !incoming.empty() ? std::get_if<TextEditing::Binding>(&incoming.front()) : nullptr;
-    if (move == nullptr) {
+std::optional<TextEditing::Binding> TextSession::takeNativeCommand(ItemStack::Id id) {
+    const TextEditing::Binding* wanted = id == active && !incoming.empty() ? std::get_if<TextEditing::Binding>(&incoming.front()) : nullptr;
+    if (wanted == nullptr) {
         return std::nullopt;
     }
 
-    const TextEditing::Binding taken = *move;
+    const TextEditing::Binding taken = *wanted;
     incoming.erase(incoming.begin());
     return taken;
 }
 
-// The caret of a field that stops editing goes nowhere any more, so only what the person typed counts.
+// The caret of a field that stops editing goes nowhere any more, so only what the person typed, took back and brought back counts.
 TextEditing::Result TextSession::takeLastEdit(ItemStack::Id id, TextEditing& editing, bool changed, double time) {
     if (id != active) {
         return {};
@@ -290,8 +296,22 @@ TextEditing::Result TextSession::takeLastEdit(ItemStack::Id id, TextEditing& edi
         advance(editing);
     }
 
-    std::erase_if(incoming, [](const auto& item) { return std::holds_alternative<TextEditing::Binding>(item); });
-    return takeEdits(editing, time);
+    TextEditing::Result result = takeEdits(editing, time);
+    while (const std::optional<TextEditing::Binding> wanted = takeNativeCommand(id)) {
+        const bool steps = wanted->command == TextEditing::Command::Undo || wanted->command == TextEditing::Command::Redo;
+        if (steps) {
+            const TextEditing::Result stepped = editing.run(wanted->command, false, {.time = time});
+            if (stepped.isChanged()) {
+                advance(editing);
+            }
+
+            result.merge(stepped);
+        }
+
+        result.merge(takeEdits(editing, time));
+    }
+
+    return result;
 }
 
 TextEditing::Result TextSession::takeEdits(TextEditing& editing, double time) {
@@ -313,9 +333,18 @@ TextEditing::Result TextSession::takeEdits(TextEditing& editing, double time) {
 // An edit made on a revision that the UI replaced meanwhile still reaches the text, while one on a revision of another field or too old to know answers nothing.
 TextEditing::Result TextSession::takeEdit(TextEditing& editing, platform::TextInput::Edit edit, double time) {
     if (edit.revision == revision) {
+        const bool composes = edit.compositionStart >= 0 && edit.compositionEnd > edit.compositionStart;
+        if (composes) {
+            editing.setComposing(true);
+        }
+
         const auto start = static_cast<std::size_t>(std::max(0, edit.selectionStart));
         const auto end = static_cast<std::size_t>(std::max(0, edit.selectionEnd));
         TextEditing::Result result = editing.take(edit.text, start, end, window, time);
+        if (!composes) {
+            editing.setComposing(false);
+        }
+
         compositionStart = edit.compositionStart;
         compositionEnd = edit.compositionEnd;
         const int typedIn = windowStart;
@@ -339,22 +368,24 @@ TextEditing::Result TextSession::takeEdit(TextEditing& editing, platform::TextIn
     base->selectionStart = edit.selectionStart;
     base->selectionEnd = edit.selectionEnd;
     keepBase({.revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .windowStart = windowStart});
-    startRevision();
+    startRevision(editing);
     keepText(editing, true);
     return result;
 }
 
-void TextSession::advance(const TextEditing& editing) {
+void TextSession::advance(TextEditing& editing) {
     keepBase({.revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .windowStart = windowStart});
-    startRevision();
+    startRevision(editing);
     hideEditMenus();
     keepText(editing, true);
 }
 
-void TextSession::startRevision() noexcept {
+// The new text of the native field drops what the input method composed there.
+void TextSession::startRevision(TextEditing& editing) {
     revision = ++lastRevision;
     compositionStart = -1;
     compositionEnd = -1;
+    editing.setComposing(false);
 }
 
 void TextSession::keepBase(LateEdit::Base base) {

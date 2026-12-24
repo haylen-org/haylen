@@ -39,13 +39,20 @@ class EditableTextTest : public ::testing::Test, public test::UiFixture {
         return getCaret();
     }
 
-    // What the native field sends for a key that moves by rows, and for a letter that it typed on a revision.
+    // What the native field sends for a key that it leaves to the UI, and for a letter that it typed on a revision.
     void move(platform::TextInput::Action action) {
         getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = getField().id}, .textAction = action});
     }
 
     void typeNatively(std::uint64_t revision, std::string text, int caret) {
         getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = getField().id, .revision = revision, .text = std::move(text), .selectionStart = caret, .selectionEnd = caret}});
+    }
+
+    // What an input method composes from the start of the text on, which the native field reports on the revision it has.
+    void composeNatively(std::string text) {
+        const int end = static_cast<int>(text.size());
+        getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = getField().id, .revision = getField().revision, .text = std::move(text), .selectionStart = end, .selectionEnd = end, .compositionStart = 0, .compositionEnd = end}});
+        frames(1);
     }
 
     [[nodiscard]] const platform::TextInput::Field& getField() {
@@ -135,6 +142,87 @@ TEST_F(EditableTextTest, MovesTheCaretOfTheNativeFieldBetweenTheRowsOnScreen) {
     EXPECT_LT(getField().selectionStart, wrap);
     EXPECT_EQ(getField().selectionEnd, wrap + 2);
     EXPECT_TRUE(getField().selectionBackward);
+}
+
+// The UI keeps the one history of a field, so the native field asks it for each undo and redo, in the order of the edits around them, and hears what there is to undo and redo, which the menus of the system offer.
+TEST_F(EditableTextTest, UndoesAndRedoesForTheNativeField) {
+    using Action = platform::TextInput::Action;
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "width": 400, "value": "Ada"}]})");
+    click(getBounds(*gui, "name").getCenter());
+    frames(2);
+    EXPECT_FALSE(getField().options.canUndo);
+
+    typeNatively(getField().revision, "Ada L", 5);
+    frames(2);
+    EXPECT_TRUE(getField().options.canUndo);
+    EXPECT_FALSE(getField().options.canRedo);
+
+    move(Action::Undo);
+    frames(2);
+    EXPECT_EQ(getField().text, "Ada");
+    EXPECT_FALSE(getField().options.canUndo);
+    EXPECT_TRUE(getField().options.canRedo);
+    move(Action::Redo);
+    frames(2);
+    EXPECT_EQ(getField().text, "Ada L");
+
+    // The keys of one frame count in their order, also in the frame that ends the editing.
+    typeNatively(getField().revision, "Ada", 3);
+    move(Action::Undo);
+    move(Action::Submit);
+    frames(2);
+    EXPECT_EQ(getFixture().device().getPlatformTextInput().getVisibleFields().front().text, "Ada L");
+}
+
+// The edits of a composition are one step, however long it takes: an undo in the middle takes it back whole, one after it takes back the word that it left, and a composition that the person cancelled leaves nothing to undo.
+TEST_F(EditableTextTest, NeverLeavesHalfOfACompositionInTheHistory) {
+    using Action = platform::TextInput::Action;
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "width": 400}]})");
+    click(getBounds(*gui, "name").getCenter());
+    frames(2);
+
+    composeNatively("k");
+    frames(60);
+    composeNatively("ka");
+    move(Action::Undo);
+    frames(2);
+    EXPECT_EQ(getField().text, "");
+    EXPECT_FALSE(getField().options.canUndo);
+
+    composeNatively("k");
+    frames(60);
+    composeNatively("ka");
+    typeNatively(getField().revision, "\u304B", 1);
+    frames(2);
+    move(Action::Undo);
+    frames(2);
+    EXPECT_EQ(getField().text, "");
+    EXPECT_FALSE(getField().options.canUndo);
+
+    composeNatively("k");
+    typeNatively(getField().revision, "", 0);
+    frames(2);
+    EXPECT_FALSE(getField().options.canUndo);
+}
+
+// What the person typed into a password never comes back once the field let the editing go.
+TEST_F(EditableTextTest, ForgetsTheHistoryOfASecretOnceItsEditingEnds) {
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "secretField", "id": "password", "width": 400}, {"kind": "textField", "id": "name", "width": 400}]})");
+    click(getBounds(*gui, "password").getCenter());
+    frames(2);
+    typeNatively(getField().revision, "tide", 4);
+    frames(2);
+    ASSERT_TRUE(getField().options.canUndo);
+
+    click(getBounds(*gui, "name").getCenter());
+    frames(2);
+    click(getBounds(*gui, "password").getCenter());
+    frames(2);
+    EXPECT_EQ(getField().text, "tide");
+    EXPECT_FALSE(getField().options.canUndo);
 }
 
 } // namespace haylen::ui

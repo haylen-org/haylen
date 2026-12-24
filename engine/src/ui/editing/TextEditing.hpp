@@ -157,6 +157,15 @@ class TextEditing final {
         history.markSaved();
     }
 
+    // Drops every step of undo and redo, as a secret field does once its editing ends, so nothing that the person typed there comes back.
+    void forgetHistory() noexcept;
+
+    // Tells that an input method composes in the text or that it stopped. The edits of a composition join into one step of undo, so no step leaves half of a word that the person never typed, and every edit but those of the platform ends the composition.
+    void setComposing(bool value);
+    [[nodiscard]] bool isComposing() const noexcept {
+        return composing;
+    }
+
     // Types text over every range of the selection, within the length limit of the field.
     Result insert(std::string_view value, double time);
 
@@ -260,6 +269,7 @@ class TextEditing final {
     std::uint64_t textRevision = 0;
     text::Selection selection;
     text::History history;
+    bool composing = false;
     Unit dragUnit = Unit::Character;
     std::pair<std::size_t, std::size_t> dragOrigin{};
     std::optional<Goals> goals;

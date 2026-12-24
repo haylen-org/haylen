@@ -375,6 +375,7 @@ void TextEditor::end(Context& context) {
     }
 
     editingNow = false;
+    editing.setComposing(false);
 }
 
 // The changes of every edit wait for the view, which takes them before it lays the document out again.
@@ -680,17 +681,17 @@ void TextEditor::takeNative(Context& context, const TextEditing::Result& taken) 
     }
 }
 
-// Each move goes through the lines as they show after the edits before it, and the edits after it land where it left the carets.
-void TextEditor::moveByRows(Context& context, TextSession& session, ItemStack::Id editorId) {
-    while (const std::optional<TextEditing::Binding> move = session.takeMove(editorId)) {
+// Each command runs on the lines as they show after the edits before it, and the edits after it land where it left the carets.
+void TextEditor::runNativeCommands(Context& context, TextSession& session, ItemStack::Id editorId) {
+    while (const std::optional<TextEditing::Binding> wanted = session.takeNativeCommand(editorId)) {
         if (viewStale) {
             refresh(context);
         }
 
         session.getHandles().hide();
-        TextEditing::Result moved = runCommand(move->command, move->extend, {.view = &view, .page = area.height, .time = now});
-        const bool changed = moved.isChanged();
-        note(context, std::move(moved));
+        TextEditing::Result ran = runCommand(wanted->command, wanted->extend, {.view = &view, .page = area.height, .time = now});
+        const bool changed = ran.isChanged();
+        note(context, std::move(ran));
         takeNative(context, session.synchronize(editorId, editing, changed, now));
     }
 }
@@ -830,7 +831,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         applySteps(context);
         if (!readOnly) {
             takeNative(context, session.synchronize(editorId, editing, changedThisFrame, now));
-            moveByRows(context, session, editorId);
+            runNativeCommands(context, session, editorId);
             while (const std::optional<platform::TextInput::Action> action = session.takeAction(editorId)) {
                 act(context, *action);
             }

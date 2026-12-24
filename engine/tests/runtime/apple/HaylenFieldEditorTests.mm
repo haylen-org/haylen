@@ -1,9 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <cstdint>
-#include <string>
-#include <string_view>
+#include <vector>
 
+#include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/HaylenFieldEditor.h"
@@ -22,36 +21,56 @@ class HaylenFieldEditorTest : public ::testing::Test {
         process.setWindow(nullptr);
     }
 
-    static TextInput::Field describe(std::uint64_t id, std::uint64_t revision, std::string_view text) {
-        const int end = static_cast<int>(text.size());
-        return {.id = id, .revision = revision, .text = std::string(text), .selectionStart = end, .selectionEnd = end};
+    // The actions that the editor sent since the last call, which the engine takes with its next frame.
+    [[nodiscard]] std::vector<TextInput::Action> takeActions() {
+        std::vector<TextInput::Action> actions;
+        for (const Event& event : process.takePostedEvents()) {
+            if (event.type == Event::Type::TextAction) {
+                actions.push_back(event.textAction);
+            }
+        }
+
+        return actions;
     }
 
     Process process{test::MinimalRuntime::get()};
     test::ScaledWindow window;
 };
 
-// One view edits every field, and AppKit fails with an exception when it undoes a step outside of the text, or types there what the person wrote in the field before.
-TEST_F(HaylenFieldEditorTest, UndoesOnlyWhatThePersonTypedIntoTheTextThatShows) {
+// The UI keeps the one history of a field, so the view that edits every field of the app has no step of its own, which AppKit would take back in the text of another field, such as a password.
+TEST_F(HaylenFieldEditorTest, LeavesTheUndoAndTheRedoOfTheSystemToTheUi) {
     HaylenFieldEditor* editor = [HaylenFieldEditor new];
-    const auto type = [editor](NSString* text) { [editor insertText:text replacementRange:NSMakeRange(NSNotFound, 0)]; };
-
-    [editor edit:describe(1, 1, "")];
-    type(@"secret");
+    [editor edit:{.id = 1, .revision = 1}];
+    [editor insertText:@"secret" replacementRange:NSMakeRange(NSNotFound, 0)];
+    EXPECT_FALSE(editor.undoManager.canUndo);
     [editor.undoManager undo];
+    EXPECT_STREQ(editor.string.UTF8String, "secret");
+    EXPECT_TRUE(takeActions().empty());
+
+    [editor edit:{.id = 1, .revision = 1, .text = "secret", .options = {.canUndo = true}}];
+    ASSERT_TRUE(editor.undoManager.canUndo);
+    EXPECT_FALSE(editor.undoManager.canRedo);
+    [editor undo:nil];
+    EXPECT_EQ(takeActions(), std::vector{TextInput::Action::Undo});
+
+    [editor edit:{.id = 1, .revision = 2, .options = {.canRedo = true}}];
     EXPECT_STREQ(editor.string.UTF8String, "");
-    EXPECT_TRUE(editor.undoManager.canRedo);
+    [editor redo:nil];
+    EXPECT_EQ(takeActions(), std::vector{TextInput::Action::Redo});
 
-    [editor edit:describe(2, 1, "")];
-    EXPECT_FALSE(editor.undoManager.canRedo) << "the text of one field would come back in another";
+    [editor finish];
+    EXPECT_FALSE(editor.undoManager.canUndo || editor.undoManager.canRedo);
+}
 
-    type(@"harbor");
-    [editor edit:describe(2, 2, "ab")];
-    EXPECT_FALSE(editor.undoManager.canUndo) << "a step holds places of a text that the app replaced";
+// An undo in the middle of a composition takes the whole composition back, so the view keeps none of the text that the input method marked.
+TEST_F(HaylenFieldEditorTest, DropsACompositionThatTheUiTookBack) {
+    HaylenFieldEditor* editor = [HaylenFieldEditor new];
+    [editor edit:{.id = 1, .revision = 1, .text = "ab", .selectionStart = 2, .selectionEnd = 2}];
+    [editor setMarkedText:@"ni" selectedRange:NSMakeRange(2, 0) replacementRange:NSMakeRange(NSNotFound, 0)];
+    ASSERT_TRUE(editor.hasMarkedText);
 
-    type(@"c");
-    EXPECT_STREQ(editor.string.UTF8String, "abc");
-    [editor.undoManager undo];
+    [editor edit:{.id = 1, .revision = 2, .text = "ab", .selectionStart = 2, .selectionEnd = 2}];
+    EXPECT_FALSE(editor.hasMarkedText);
     EXPECT_STREQ(editor.string.UTF8String, "ab");
 }
 

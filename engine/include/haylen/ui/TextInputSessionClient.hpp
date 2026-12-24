@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `266a7e67d2adaec5dd92cd04372948e01ed899413aad29349a088c22c21cf788`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e2e6033c3b5e95760604565abbd3816dbd99ce376085debf210c277a8323bc35`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,18 @@ class TextInputSessionClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->end(self, failure.getError());
         failure.check(code, kName, "end");
+    }
+
+    void undo() const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->undo(self, failure.getError());
+        failure.check(code, kName, "undo");
+    }
+
+    void redo() const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->redo(self, failure.getError());
+        failure.check(code, kName, "redo");
     }
 
   private:

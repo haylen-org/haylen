@@ -368,12 +368,20 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
                 ended();
             }
         }
+        void undo() override {
+            ++undos;
+        }
+        void redo() override {
+            ++redos;
+        }
 
         std::function<void()> ended;
         std::string heard;
         std::int32_t caret = 0;
         int submits = 0;
         int ends = 0;
+        int undos = 0;
+        int redos = 0;
     };
 
     // Registers the type of the dials with the level as a property that tools write.
@@ -1011,6 +1019,47 @@ TEST_F(UiServicesTest, ASessionThatOpensAsAnotherOneEndsTakesTheInputInItsTurn) 
     EXPECT_EQ(resultOf([&] { sessions.remove(searching); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(next.ends, 0);
     sessions.remove(last);
+}
+
+// The session steps through the edits of the field of a plugin that keeps no history, also where a native field edits it, and hands the undo and the redo to a plugin that tells what it can undo itself, such as an editor of a whole document.
+TEST_F(UiServicesTest, UndoesInTheFieldOfAPluginOrLeavesItToThePlugin) {
+    using Action = platform::TextInput::Action;
+    getFixture().device().setNativeTextInput(true);
+    frames(1);
+    const auto sessions = getEngine().getClient<TextInputSessionsClient>();
+    Entry entry;
+    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), 0);
+    const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
+    EXPECT_FALSE(input.getPublished().back().options.canUndo);
+    // clang-format off
+    const auto act = [&](Action action) {
+        getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = 900}, .textAction = action});
+        frames();
+    };
+    // clang-format on
+
+    const std::uint64_t revision = input.getPublished().back().revision;
+    getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = 900, .revision = revision, .text = "Ada L", .selectionStart = 5, .selectionEnd = 5}});
+    frames();
+    EXPECT_TRUE(input.getPublished().back().options.canUndo);
+    EXPECT_EQ(input.getPublished().back().revision, revision);
+
+    act(Action::Undo);
+    EXPECT_EQ(entry.heard, "Ada");
+    EXPECT_EQ(input.getPublished().back().text, "Ada");
+    EXPECT_NE(input.getPublished().back().revision, revision);
+    act(Action::Redo);
+    EXPECT_EQ(entry.heard, "Ada L");
+    EXPECT_EQ(entry.undos + entry.redos, 0);
+
+    sessions.update(handle, {.id = 900, .revision = 2, .text = "Ada L", .selectionStart = 5, .selectionEnd = 5, .canUndo = true});
+    EXPECT_TRUE(input.getPublished().back().options.canUndo);
+    EXPECT_FALSE(input.getPublished().back().options.canRedo);
+    act(Action::Undo);
+    act(Action::Redo);
+    EXPECT_EQ(entry.undos, 1);
+    EXPECT_EQ(entry.redos, 1);
+    EXPECT_EQ(entry.heard, "Ada L");
 }
 
 // Where the platform has no native field, as on the desktops, a field of a plugin edits from the characters and the keys of the window, as a field of a GUI does.

@@ -589,7 +589,7 @@ TEST_F(InputTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     lua("events = {} input.on('textEdited', function(e) events[#events + 1] = e end)");
     fixture.frames(1);
 
-    lua("input.editText({text = 'Ana', x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done', contentType = 'username', choosing = true})");
+    lua("input.editText({text = 'Ana', x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done', contentType = 'username', choosing = true, canUndo = true})");
     const std::vector<haylen::platform::TextInput::Field>& published = fixture.device().getPlatformTextInput().getPublished();
     ASSERT_EQ(published.size(), 1U);
     EXPECT_EQ(published[0].id, haylen::input::AppTextField::kField);
@@ -599,6 +599,8 @@ TEST_F(InputTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     EXPECT_EQ(published[0].options.keyboard, haylen::platform::TextInput::Keyboard::Email);
     EXPECT_EQ(published[0].options.contentType, haylen::platform::TextInput::ContentType::Username);
     EXPECT_TRUE(published[0].options.choosing);
+    EXPECT_TRUE(published[0].options.canUndo);
+    EXPECT_FALSE(published[0].options.canRedo);
     EXPECT_EQ(lua("return tostring(input.editingText())"), "true");
 
     // What the user composes reaches the app, and showing it back keeps the native field as it is.
@@ -607,7 +609,7 @@ TEST_F(InputTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     fixture.engine().handleEvent(typed);
     fixture.frames(1);
     EXPECT_EQ(lua("local e = events[1] return e.field .. ' ' .. e.text .. ' ' .. e.selectionStart .. ' ' .. e.compositionStart .. ' ' .. e.compositionEnd"), "4294967296 Ana\xE3\x81\x82 4 3 4");
-    lua("input.editText({text = events[1].text, selectionStart = 4, x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done', contentType = 'username', choosing = true})");
+    lua("input.editText({text = events[1].text, selectionStart = 4, x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done', contentType = 'username', choosing = true, canUndo = true})");
     EXPECT_EQ(published.size(), 1U);
     lua("input.editText({text = '', x = 100, y = 200, width = 400, height = 60})");
     ASSERT_EQ(published.size(), 2U);

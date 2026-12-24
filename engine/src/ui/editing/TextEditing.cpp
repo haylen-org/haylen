@@ -22,13 +22,19 @@ bool TextEditing::reset(std::string_view value) {
     document = text::Document(prepared);
     ++textRevision;
     selection = text::Selection::cursor(document.size());
-    history.clear();
+    forgetHistory();
     dragUnit = Unit::Character;
     return true;
 }
 
+// The kept history holds a composition that still runs as the step that it is so far.
 TextEditing::State TextEditing::save() const {
-    return {.document = document, .selection = selection, .history = history};
+    State state{.document = document, .selection = selection, .history = history};
+    if (composing) {
+        state.history.endGroup();
+    }
+
+    return state;
 }
 
 void TextEditing::restore(State value) {
@@ -36,7 +42,26 @@ void TextEditing::restore(State value) {
     ++textRevision;
     selection = std::move(value.selection);
     history = std::move(value.history);
+    composing = false;
     dragUnit = Unit::Character;
+}
+
+void TextEditing::forgetHistory() noexcept {
+    history.clear();
+    composing = false;
+}
+
+void TextEditing::setComposing(bool value) {
+    if (value == composing) {
+        return;
+    }
+
+    composing = value;
+    if (composing) {
+        history.beginGroup();
+    } else {
+        history.endGroup();
+    }
 }
 
 TextEditing::Result TextEditing::insert(std::string_view value, double time) {
@@ -45,6 +70,7 @@ TextEditing::Result TextEditing::insert(std::string_view value, double time) {
 
 // The text replaces every range, and the room that the limit leaves is shared out from the first range on.
 TextEditing::Result TextEditing::write(std::string_view value, text::Transaction::Kind kind, double time) {
+    setComposing(false);
     std::vector<text::ChangeSet::Change> changes;
     std::size_t room = 0;
     if (options.maxLength != 0) {
@@ -124,6 +150,7 @@ TextEditing::Result TextEditing::replace(std::size_t from, std::size_t to, std::
 }
 
 TextEditing::Result TextEditing::replace(std::vector<text::ChangeSet::Change> changes, const text::Selection& after, text::Transaction::Kind kind, double time) {
+    setComposing(false);
     std::size_t reached = 0;
     for (text::ChangeSet::Change& change : changes) {
         if (change.from < reached || change.from > change.to || change.to > document.size() || !document.isBoundary(change.from) || !document.isBoundary(change.to)) {
@@ -599,6 +626,7 @@ TextEditing::Result TextEditing::move(Command command, bool extend, const Surrou
 
 // Each range that is empty grows to the character, word or line start it deletes toward, and ranges that already select text delete what they select. Two carets in one word or line reach for the same text, which goes once.
 TextEditing::Result TextEditing::erase(Command command, double time) {
+    setComposing(false);
     std::vector<text::ChangeSet::Change> changes;
     for (const text::Selection::Range& range : selection.getRanges()) {
         std::size_t from = range.getFrom();
@@ -674,6 +702,7 @@ TextEditing::Result TextEditing::copy(bool cut, double time) {
 
     Result result;
     if (cut) {
+        setComposing(false);
         std::vector<text::ChangeSet::Change> changes;
         for (const text::Selection::Range& range : selection.getRanges()) {
             if (!range.empty()) {
@@ -690,7 +719,13 @@ TextEditing::Result TextEditing::copy(bool cut, double time) {
     return result;
 }
 
+// A composition that still runs goes whole with the undo. A step that is not there leaves the text and the composition as they are.
 TextEditing::Result TextEditing::travel(bool undo) {
+    if (undo ? !history.canUndo() : !history.canRedo()) {
+        return {};
+    }
+
+    setComposing(false);
     const std::optional<text::Transaction> step = undo ? history.undo(document) : history.redo(document);
     if (!step) {
         return {};

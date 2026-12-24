@@ -16,6 +16,10 @@
 - (void)edit:(const haylen::platform::TextInput::Field&)field;
 - (void)finish;
 
+// What Undo and Redo of the Edit menu call while the view edits, which the UI carries out on the history of the field.
+- (void)undo:(id)sender;
+- (void)redo:(id)sender;
+
 // The kind of text that the password and autofill services of the system offer for a field.
 + (NSTextContentType)contentType:(haylen::platform::TextInput::ContentType)type;
 

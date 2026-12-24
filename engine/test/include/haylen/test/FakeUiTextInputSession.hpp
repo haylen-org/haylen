@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `06a075ff21894a6dd02a5446577845e21f2e1a6ababd167a6b15e44eb01fcd33`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `23f9fed98536b70392995548ebc43fc86d926275d057e77fbb0742c9b28de15e`.
 #pragma once
 
 #include <functional>
@@ -16,6 +16,8 @@ class FakeUiTextInputSession final : public haylen::ui::TextInputSessionProvider
         std::function<void(std::string_view text, std::int32_t selectionStart, std::int32_t selectionEnd)> edit;
         std::function<void()> submit;
         std::function<void()> end;
+        std::function<void()> undo;
+        std::function<void()> redo;
     };
 
     Answers answers;
@@ -39,6 +41,20 @@ class FakeUiTextInputSession final : public haylen::ui::TextInputSessionProvider
         calls.emplace_back("end");
         if (answers.end) {
             answers.end();
+        }
+    }
+
+    void undo() override {
+        calls.emplace_back("undo");
+        if (answers.undo) {
+            answers.undo();
+        }
+    }
+
+    void redo() override {
+        calls.emplace_back("redo");
+        if (answers.redo) {
+            answers.redo();
         }
     }
 };

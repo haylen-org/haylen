@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `38e798bc82d8c285eec612add79562523a101b09571d3139f93219b762ab46d2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `463c9374cfd37c6ab05fa1ccaf03ca21cd5ac6f2b898bb3a8008a4def585ff23`.
 #pragma once
 
 #include <array>
@@ -94,6 +94,8 @@ class EventQueueClient final {
         ExtendPageUp,
         ExtendPageDown,
         Previous,
+        Undo,
+        Redo,
     };
 
     // What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
@@ -324,7 +326,7 @@ template <> struct EnumNames<haylen::platform::EventQueueClient::MouseButton> : 
 };
 
 template <> struct EnumNames<haylen::platform::EventQueueClient::TextAction> : EnumTable<haylen::platform::EventQueueClient::TextAction> {
-    static constexpr std::array<Entry, 24> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}, {"moveRowUp", Value::MoveRowUp}, {"moveRowDown", Value::MoveRowDown}, {"moveRowLeft", Value::MoveRowLeft}, {"moveRowRight", Value::MoveRowRight}, {"moveRowStart", Value::MoveRowStart}, {"moveRowEnd", Value::MoveRowEnd}, {"movePageUp", Value::MovePageUp}, {"movePageDown", Value::MovePageDown}, {"extendRowUp", Value::ExtendRowUp}, {"extendRowDown", Value::ExtendRowDown}, {"extendRowLeft", Value::ExtendRowLeft}, {"extendRowRight", Value::ExtendRowRight}, {"extendRowStart", Value::ExtendRowStart}, {"extendRowEnd", Value::ExtendRowEnd}, {"extendPageUp", Value::ExtendPageUp}, {"extendPageDown", Value::ExtendPageDown}, {"previous", Value::Previous}}};
+    static constexpr std::array<Entry, 26> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}, {"moveRowUp", Value::MoveRowUp}, {"moveRowDown", Value::MoveRowDown}, {"moveRowLeft", Value::MoveRowLeft}, {"moveRowRight", Value::MoveRowRight}, {"moveRowStart", Value::MoveRowStart}, {"moveRowEnd", Value::MoveRowEnd}, {"movePageUp", Value::MovePageUp}, {"movePageDown", Value::MovePageDown}, {"extendRowUp", Value::ExtendRowUp}, {"extendRowDown", Value::ExtendRowDown}, {"extendRowLeft", Value::ExtendRowLeft}, {"extendRowRight", Value::ExtendRowRight}, {"extendRowStart", Value::ExtendRowStart}, {"extendRowEnd", Value::ExtendRowEnd}, {"extendPageUp", Value::ExtendPageUp}, {"extendPageDown", Value::ExtendPageDown}, {"previous", Value::Previous}, {"undo", Value::Undo}, {"redo", Value::Redo}}};
 };
 
 } // namespace haylen::core

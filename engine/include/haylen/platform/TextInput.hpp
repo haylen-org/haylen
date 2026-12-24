@@ -73,7 +73,7 @@ class TextInput {
         SelectAll,
     };
 
-    // What the user asks for with the return, tab and escape keys, or by closing the keyboard, where tab moves to the next field and tab with shift to the one before, and, while the field chooses, with the arrow keys that move in the list of choices at the caret and the return and tab keys that accept the chosen one. A field that leaves the moves between its rows to the UI asks for them too, each one to move the caret or to extend the selection: to the row above or below, to the left or the right end of the row, to its start or its end, and by a page.
+    // What the user asks for with the return, tab and escape keys, or by closing the keyboard, where tab moves to the next field and tab with shift to the one before, and, while the field chooses, with the arrow keys that move in the list of choices at the caret and the return and tab keys that accept the chosen one. A field that leaves the moves between its rows to the UI asks for them too, each one to move the caret or to extend the selection: to the row above or below, to the left or the right end of the row, to its start or its end, and by a page. The keys, the gestures and the menus of the system that undo and redo ask every field for them, since the UI keeps the history of the text.
     enum class Action : std::uint8_t {
         Submit,
         Next,
@@ -99,6 +99,8 @@ class TextInput {
         ExtendPageUp,
         ExtendPageDown,
         Previous,
+        Undo,
+        Redo,
     };
 
     struct Options {
@@ -114,6 +116,10 @@ class TextInput {
 
         // Whether the UI moves the caret between the rows of the text, which wrap where the UI wraps them and not where the hidden native field does, so the field leaves the keys that depend on rows to it.
         bool rowMoves = false;
+
+        // Whether the UI has an edit of the field to take back or to bring back, which the menus and the gestures of the system offer. The native field keeps no steps of its own.
+        bool canUndo = false;
+        bool canRedo = false;
 
         [[nodiscard]] bool operator==(const Options&) const noexcept = default;
     };
@@ -260,8 +266,8 @@ template <> struct EnumNames<haylen::platform::TextInput::EditCommand> : EnumTab
 };
 
 template <> struct EnumNames<platform::TextInput::Action> : EnumTable<platform::TextInput::Action> {
-    static constexpr std::array<Entry, 24> kNames{{
-        {"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}, {"moveRowUp", Value::MoveRowUp}, {"moveRowDown", Value::MoveRowDown}, {"moveRowLeft", Value::MoveRowLeft}, {"moveRowRight", Value::MoveRowRight}, {"moveRowStart", Value::MoveRowStart}, {"moveRowEnd", Value::MoveRowEnd}, {"movePageUp", Value::MovePageUp}, {"movePageDown", Value::MovePageDown}, {"extendRowUp", Value::ExtendRowUp}, {"extendRowDown", Value::ExtendRowDown}, {"extendRowLeft", Value::ExtendRowLeft}, {"extendRowRight", Value::ExtendRowRight}, {"extendRowStart", Value::ExtendRowStart}, {"extendRowEnd", Value::ExtendRowEnd}, {"extendPageUp", Value::ExtendPageUp}, {"extendPageDown", Value::ExtendPageDown}, {"previous", Value::Previous},
+    static constexpr std::array<Entry, 26> kNames{{
+        {"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}, {"moveRowUp", Value::MoveRowUp}, {"moveRowDown", Value::MoveRowDown}, {"moveRowLeft", Value::MoveRowLeft}, {"moveRowRight", Value::MoveRowRight}, {"moveRowStart", Value::MoveRowStart}, {"moveRowEnd", Value::MoveRowEnd}, {"movePageUp", Value::MovePageUp}, {"movePageDown", Value::MovePageDown}, {"extendRowUp", Value::ExtendRowUp}, {"extendRowDown", Value::ExtendRowDown}, {"extendRowLeft", Value::ExtendRowLeft}, {"extendRowRight", Value::ExtendRowRight}, {"extendRowStart", Value::ExtendRowStart}, {"extendRowEnd", Value::ExtendRowEnd}, {"extendPageUp", Value::ExtendPageUp}, {"extendPageDown", Value::ExtendPageDown}, {"previous", Value::Previous}, {"undo", Value::Undo}, {"redo", Value::Redo},
     }};
 };
 

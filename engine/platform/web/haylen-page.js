@@ -2662,7 +2662,7 @@ class HaylenForms {
     }
 }
 
-// Native text editing. A hidden textarea, or a password input, lies over the focused field next to the canvas, so phones open their keyboard and browsers bring their input methods, paste, copy and undo. The engine also lists the fields on screen, because Safari on iOS opens the keyboard only when an element takes the focus inside a user gesture. A tap on a field hands its element to that field at once, in `tapped`, and the element keeps what the person types there until the engine edits the field.
+// Native text editing. A hidden textarea, or a password input, lies over the focused field next to the canvas, so phones open their keyboard and browsers bring their input methods, paste and copy, while the UI keeps the history of the field. The engine also lists the fields on screen, because Safari on iOS opens the keyboard only when an element takes the focus inside a user gesture. A tap on a field hands its element to that field at once, in `tapped`, and the element keeps what the person types there until the engine edits the field.
 class HaylenTextFields {
     static kKeyboardGlideMilliseconds = 250;
 
@@ -2753,7 +2753,7 @@ class HaylenTextFields {
         this.page.callEngine("haylen_web_text_edited", ["number", "number", "string", "number", "number", "number", "number"], values);
     }
 
-    // Actions are 0 for submit, 1 for next, 2 for cancel, 3 for a keyboard the user closed, and, while the field chooses in the list at its caret, 4 and 5 for the arrows that move up and down in it and 6 for the return and tab keys that accept the chosen choice. Tab with Shift is 23, for the field before. A field whose UI moves the caret between the rows sends the moves of `readRowMove`.
+    // Actions are 0 for submit, 1 for next, 2 for cancel, 3 for a keyboard the user closed, and, while the field chooses in the list at its caret, 4 and 5 for the arrows that move up and down in it and 6 for the return and tab keys that accept the chosen choice. Tab with Shift is 23, for the field before, and `readHistoryStep` reads the undo and the redo. A field whose UI moves the caret between the rows sends the moves of `readRowMove`.
     static readAction(event, field) {
         if (event.type !== "keydown" || event.isComposing || event.keyCode === 229) {
             return -1;
@@ -2780,7 +2780,43 @@ class HaylenTextFields {
             return 2;
         }
 
+        const step = HaylenTextFields.readHistoryStep(event);
+        if (step >= 0) {
+            return step;
+        }
+
         return field.rowMoves ? HaylenTextFields.readRowMove(event) : -1;
+    }
+
+    // The UI keeps the one history of a field, so the page takes the keys of undo, 24, and redo, 25, before the browser steps through its own: Z with Command on Apple systems and with Control elsewhere, with Shift for redo, and Y with Control elsewhere.
+    static readHistoryStep(event) {
+        const apple = HaylenTextFields.runsOnApple();
+        const primary = apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+        if (!primary || event.altKey) {
+            return -1;
+        }
+
+        const key = HaylenTextFields.readKey(event);
+        if (key === "z") {
+            return event.shiftKey ? 25 : 24;
+        }
+
+        return key === "y" && !apple && !event.shiftKey ? 25 : -1;
+    }
+
+    // The menus of the browser and the gestures of a phone undo and redo without a key, which the element hears before its text changes.
+    stepHistory(event) {
+        const undo = event.inputType === "historyUndo";
+        const steps = undo || event.inputType === "historyRedo";
+        if (!steps || !this.field || this.field.id === 0) {
+            return;
+        }
+
+        event.preventDefault();
+        if (!this.tapped) {
+            this.report(event.target);
+            this.act(undo ? 24 : 25);
+        }
     }
 
     // The browser tells no script which command it gives a key, so the page reads the keys that move by the rows and the pages of a text by the system that the browser runs on. The numbers are 7 and 8 for the row above and below, 9 and 10 for the left and the right end of the row, 11 and 12 for its start and its end, 13 and 14 for a page up and down, and 8 more for each while Shift extends the selection. Home, End and the page keys scroll on Apple systems and move nothing there.
@@ -2908,6 +2944,7 @@ class HaylenTextFields {
 
         // A font of 16 pixels keeps Safari on iOS from zooming into the page when the element takes the focus.
         target.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;color:transparent;caret-color:transparent;background:transparent;border:0;margin:0;padding:0;outline:none;resize:none;overflow:hidden;font-size:16px;pointer-events:none;z-index:1;";
+        target.addEventListener("beforeinput", (event) => this.stepHistory(event));
         target.addEventListener("input", () => this.report(target));
         target.addEventListener("selectionchange", () => this.report(target));
         target.addEventListener("compositionstart", () => {
@@ -3042,7 +3079,6 @@ class HaylenTextFields {
         const start = HaylenTextFields.toUtf16(field.text, field.selectionStart);
         const end = HaylenTextFields.toUtf16(field.text, field.selectionEnd);
         const value = field.text.slice(0, start) + typed + field.text.slice(end);
-        // A caret that moved alone leaves the text and what the person can undo in it as they are.
         if (target.value !== value) {
             target.value = value;
         }

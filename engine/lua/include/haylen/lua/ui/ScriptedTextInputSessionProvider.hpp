@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `10d5cba624d35be780b82dd08795e9b28c5321c33c55ef12b186c3a07682a956`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5f6335b9de3dee0ded7a5751bd05bd10198eacec4698ec26a0681e6f075c3197`.
 #pragma once
 
 #include <lua.hpp>
@@ -44,6 +44,22 @@ class ScriptedTextInputSessionProvider final : public haylen::ui::TextInputSessi
     void end() override {
         // clang-format off
         runMethod("end", [&](lua_State* L) {
+            callMethod(L, 0, 0);
+        });
+        // clang-format on
+    }
+
+    void undo() override {
+        // clang-format off
+        runMethod("undo", [&](lua_State* L) {
+            callMethod(L, 0, 0);
+        });
+        // clang-format on
+    }
+
+    void redo() override {
+        // clang-format off
+        runMethod("redo", [&](lua_State* L) {
             callMethod(L, 0, 0);
         });
         // clang-format on

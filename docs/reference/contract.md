@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 436 of the contract.
+The engine follows version 437 of the contract.
 
 ## The context ai
 
@@ -17372,6 +17372,8 @@ What the person asked for with a key of a native text field or by closing its ke
 | `extendPageUp` | The person extended the selection a page up in a field that leaves the moves between its rows to the UI. |
 | `extendPageDown` | The person extended the selection a page down in a field that leaves the moves between its rows to the UI. |
 | `previous` | The person moved to the field before. |
+| `undo` | The person took back the last edit, with a key, a gesture or a menu of the system. |
+| `redo` | The person brought back the edit that was taken back last. |
 
 #### The struct `EventQueue.Pen` of platform
 
@@ -18510,6 +18512,8 @@ A text field as the UI shows it. The revision grows whenever the UI itself chang
 | `windowStart` | `i32` | The code point of the document where the text of the field starts, when the field shows a window of the paragraphs of a longer document, or 0 for a field that shows its whole text. |
 | `choosing` | `bool` | Whether the UI shows a list of choices at the caret, such as the suggestions of a code editor, so the field sends the arrow keys up and down as `previousChoice` and `nextChoice` and the return and tab keys as `choose`, and the escape key as `cancel`, instead of acting on them. |
 | `rowMoves` | `bool` | Whether the UI moves the caret between the rows of the text, which wrap where the UI shows them, so the field sends the keys that move by rows and by pages as the actions from `moveRowUp` to `extendPageDown` instead of acting on them, by the meaning that the system gives each key. A field never sends one while an input method composes. |
+| `canUndo` | `bool` | Whether the UI has an edit of the field to take back, so the menus and the gestures of the system offer it. The UI keeps the only history of the field, so the text input keeps no steps of its own and sends `undo` and `redo` instead of acting on them. |
+| `canRedo` | `bool` | Whether the UI has an edit of the field to bring back. |
 
 ### `haylen.platform.Outputs`
 
@@ -21969,9 +21973,11 @@ In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `edit(text: string, selectionStart: i32, selectionEnd: i32)` | Nothing | `frame` | `failed` | Hears the text and the selection of the field after the person typed, composed, pasted or moved the caret. |
+| `edit(text: string, selectionStart: i32, selectionEnd: i32)` | Nothing | `frame` | `failed` | Hears the text and the selection of the field after the person typed, composed, pasted, took an edit back or moved the caret. |
 | `submit()` | Nothing | `frame` | `failed` | Hears that the person pressed the return key of a field of one line. |
 | `end()` | Nothing | `frame` | `failed` | Hears that the editing ended without the plugin, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field. |
+| `undo()` | Nothing | `frame` | `failed` | Hears that the person asked to take back the last edit of a field whose plugin keeps its history, which the plugin tells with `canUndo` or `canRedo` of the field. |
+| `redo()` | Nothing | `frame` | `failed` | Hears that the person asked to bring back the edit that was taken back last in a field whose plugin keeps its history. |
 
 ### `haylen.ui.LanguageProvider`
 
@@ -22717,7 +22723,7 @@ In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(field: struct<platform.TextInput.Field>, session: object<TextInputSession>, owner: owner)` | `handle<TextInputSession>` | `frame` | `invalid`, `stale`, `unsupported` | Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. |
+| `add(field: struct<platform.TextInput.Field>, session: object<TextInputSession>, owner: owner)` | `handle<TextInputSession>` | `frame` | `invalid`, `stale`, `unsupported` | Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. The session keeps the history of the field, so an undo and a redo of the person reach the plugin as an edit, until the plugin tells `canUndo` or `canRedo` in the field. From then on the history is the one of the plugin, and the undo and the redo reach it as `undo` and `redo` of its session. |
 | `update(session: handle<TextInputSession>, field: struct<platform.TextInput.Field>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place. |
 | `remove(session: handle<TextInputSession>)` | Nothing | `frame` | `stale` | Ends a session, which closes the text input of the platform while the field of the session still holds it. |
 

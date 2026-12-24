@@ -18,7 +18,7 @@ Event ContractEvents::toEvent(const EventQueueClient::Event& value) {
     static_assert(static_cast<int>(EventQueueClient::Type::Rotary) == static_cast<int>(Event::Type::Rotary));
     static_assert(static_cast<int>(EventQueueClient::MouseButton::Middle) == static_cast<int>(input::MouseButton::Middle));
     static_assert(static_cast<int>(DisplaysClient::ScrollPhase::Momentum) == static_cast<int>(Event::ScrollPhase::Momentum));
-    static_assert(static_cast<int>(EventQueueClient::TextAction::Previous) == static_cast<int>(TextInput::Action::Previous));
+    static_assert(static_cast<int>(EventQueueClient::TextAction::Redo) == static_cast<int>(TextInput::Action::Redo));
     static_assert(static_cast<int>(TextInputClient::EditCommand::SelectAll) == static_cast<int>(TextInput::EditCommand::SelectAll));
     static_assert(static_cast<int>(SystemStateClient::MemoryLevel::Critical) == static_cast<int>(Event::MemoryLevel::Critical));
     requireKnown(value.type, "type");

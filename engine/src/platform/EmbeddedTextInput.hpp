@@ -54,6 +54,8 @@ class EmbeddedTextInput final : public TextInput {
         void edit(std::string_view text, std::int32_t selectionStart, std::int32_t selectionEnd) override;
         void submit() override;
         void end() override;
+        void undo() override;
+        void redo() override;
 
       private:
         EmbeddedTextInput& input;

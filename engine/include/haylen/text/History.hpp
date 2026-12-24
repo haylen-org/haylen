@@ -31,7 +31,7 @@ class History final {
     [[nodiscard]] std::optional<Transaction> undo(const Document& current);
     [[nodiscard]] std::optional<Transaction> redo(const Document& current);
 
-    // Joins every edit until the matching end into one group, and lets nested groups join the outermost one. An undo or a redo inside the group ends the step, and the edits after it make another.
+    // Joins every edit until the matching end into one group, and lets nested groups join the outermost one. An undo or a redo inside the group ends the step, and the edits after it make another. A group whose edits took each other back, such as a composition that the person cancelled, leaves no step.
     void beginGroup();
     void endGroup();
 

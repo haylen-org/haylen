@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fa74a7c58fcabade22daed3763c97344a4a629be0348b258b0ccd204c5aeadf5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6372245eb02d2dbe71e41d1462d14e96d53628ef7184c079be7edfbf4724585`.
 #pragma once
 
 #include <array>
@@ -96,6 +96,8 @@ class TextInputSessionsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "windowStart", [&] { result.windowStart = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "choosing", [&] { result.choosing = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "rowMoves", [&] { result.rowMoves = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "canUndo", [&] { result.canUndo = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "canRedo", [&] { result.canRedo = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

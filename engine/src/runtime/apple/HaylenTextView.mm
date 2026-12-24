@@ -2,8 +2,14 @@
 
 #if !TARGET_OS_OSX && !TARGET_OS_TV
 #import "runtime/apple/HaylenTextEditor.h"
+#import "runtime/apple/HaylenUndoManager.h"
 
 @implementation HaylenTextView
+
+// The menus, the keys and the gestures of the system that undo and redo ask the undo manager of the view that edits.
+- (NSUndoManager*)undoManager {
+    return self.editor.history;
+}
 
 // While the UI shows a list of choices at the caret, the arrows of a hardware keyboard move in it and the return and tab keys accept the chosen one.
 - (NSArray<UIKeyCommand*>*)keyCommands {

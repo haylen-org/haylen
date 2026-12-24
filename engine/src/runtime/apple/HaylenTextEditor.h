@@ -10,12 +10,17 @@
 
 #include "haylen/platform/TextInput.hpp"
 
+@class HaylenUndoManager;
+
 // Edits the focused field on iOS, tvOS and Mac Catalyst with a hidden text field, or a hidden text view for text areas, placed over the field in the view of the app. It keeps their text, selection and marked text in step with the engine and reports the frame of the software keyboard. Each kind of view comes twice, so a field that takes over from the field that edits gets the view that does not edit, and the first responder moves between the two as it moves between two native fields, which keeps the keyboard open with the traits of the new field. On tvOS the field presents the fullscreen keyboard. On iOS and visionOS it shows the edit menu of the system for the field that edits.
 @interface HaylenTextEditor : NSObject
 
 - (void)edit:(const haylen::platform::TextInput::Field&)field;
 - (void)finish;
 - (void)act:(haylen::platform::TextInput::Action)action;
+
+// The undo manager that the views answer the system with, which reads what the UI can undo and redo and sends it what the person asks for.
+@property(nonatomic, readonly) HaylenUndoManager* history;
 
 // Whether the field that edits shows a list of choices at its caret, whose keys its view leaves to the UI.
 @property(nonatomic, readonly) BOOL choosing;

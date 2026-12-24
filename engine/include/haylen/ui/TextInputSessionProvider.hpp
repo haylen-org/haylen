@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `0e3847c5774d17860f8e681439d1473f857055b992eca1c6878a48b5e26967a9`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `41f196b659f120f40f4bbc62192cc82ef8d9a4d70a0a66e05d384a04a71d5146`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,8 @@ class TextInputSessionProvider {
     virtual void edit(std::string_view text, std::int32_t selectionStart, std::int32_t selectionEnd) = 0;
     virtual void submit() = 0;
     virtual void end() = 0;
+    virtual void undo() = 0;
+    virtual void redo() = 0;
 
   protected:
     TextInputSessionProvider() = default;
@@ -60,8 +62,16 @@ class TextInputSessionProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "end", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->end(); });
     }
 
+    static HaylenResult undoEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "undo", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->undo(); });
+    }
+
+    static HaylenResult redoEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "redo", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->redo(); });
+    }
+
     [[nodiscard]] static const HaylenUiTextInputSessionTable& getTable() noexcept {
-        static constexpr HaylenUiTextInputSessionTable table{.edit = &TextInputSessionProvider::editEntry, .submit = &TextInputSessionProvider::submitEntry, .end = &TextInputSessionProvider::endEntry};
+        static constexpr HaylenUiTextInputSessionTable table{.edit = &TextInputSessionProvider::editEntry, .submit = &TextInputSessionProvider::submitEntry, .end = &TextInputSessionProvider::endEntry, .undo = &TextInputSessionProvider::undoEntry, .redo = &TextInputSessionProvider::redoEntry};
         return table;
     }
 };

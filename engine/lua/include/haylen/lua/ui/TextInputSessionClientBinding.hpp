@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e60f4dbf18fe4a4fbf131832b21ed7dade1b1cc9b00f4b9890625a98da0beaab`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `01bb112aecb2db0e1c52d46b739dcb374c7814b2914a3c1a2f5923f6048ce4d5`.
 #pragma once
 
 #include <array>
@@ -18,10 +18,12 @@ class TextInputSessionClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 4> methods{{
+        static constexpr std::array<luaL_Reg, 6> methods{{
             {"edit", &edit},
             {"submit", &submit},
             {"end", &end},
+            {"undo", &undo},
+            {"redo", &redo},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -57,6 +59,26 @@ class TextInputSessionClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::ui::TextInputSessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.end();
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int undo(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::TextInputSessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            client.undo();
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int redo(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::TextInputSessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            client.redo();
             return 0;
         });
         // clang-format on

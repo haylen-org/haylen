@@ -2434,7 +2434,9 @@
             {"name": "extendRowEnd", "documentation": "The person extended the selection to the end of the row, and from there to the end of its line, in a field that leaves the moves between its rows to the UI."},
             {"name": "extendPageUp", "documentation": "The person extended the selection a page up in a field that leaves the moves between its rows to the UI."},
             {"name": "extendPageDown", "documentation": "The person extended the selection a page down in a field that leaves the moves between its rows to the UI."},
-            {"name": "previous", "documentation": "The person moved to the field before."}
+            {"name": "previous", "documentation": "The person moved to the field before."},
+            {"name": "undo", "documentation": "The person took back the last edit, with a key, a gesture or a menu of the system."},
+            {"name": "redo", "documentation": "The person brought back the edit that was taken back last."}
           ]
         }
       ],
@@ -4360,7 +4362,9 @@
             {"name": "form", "type": "u64", "documentation": "The form of the field, which the system fills and keeps together with the other fields of the form, or 0 for a field of no form."},
             {"name": "windowStart", "type": "i32", "documentation": "The code point of the document where the text of the field starts, when the field shows a window of the paragraphs of a longer document, or 0 for a field that shows its whole text."},
             {"name": "choosing", "type": "bool", "documentation": "Whether the UI shows a list of choices at the caret, such as the suggestions of a code editor, so the field sends the arrow keys up and down as `previousChoice` and `nextChoice` and the return and tab keys as `choose`, and the escape key as `cancel`, instead of acting on them."},
-            {"name": "rowMoves", "type": "bool", "documentation": "Whether the UI moves the caret between the rows of the text, which wrap where the UI shows them, so the field sends the keys that move by rows and by pages as the actions from `moveRowUp` to `extendPageDown` instead of acting on them, by the meaning that the system gives each key. A field never sends one while an input method composes."}
+            {"name": "rowMoves", "type": "bool", "documentation": "Whether the UI moves the caret between the rows of the text, which wrap where the UI shows them, so the field sends the keys that move by rows and by pages as the actions from `moveRowUp` to `extendPageDown` instead of acting on them, by the meaning that the system gives each key. A field never sends one while an input method composes."},
+            {"name": "canUndo", "type": "bool", "documentation": "Whether the UI has an edit of the field to take back, so the menus and the gestures of the system offer it. The UI keeps the only history of the field, so the text input keeps no steps of its own and sends `undo` and `redo` instead of acting on them."},
+            {"name": "canRedo", "type": "bool", "documentation": "Whether the UI has an edit of the field to bring back."}
           ]
         }
       ],

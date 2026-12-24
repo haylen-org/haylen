@@ -55,7 +55,7 @@ class TextSession final {
     // Replaces the text of a field that does not edit with the value that the system filled into it, and returns whether it did.
     [[nodiscard]] bool takeAutofill(ItemStack::Id id, std::string& value);
 
-    // Keeps a submit, cancel or dismiss of the platform for the focused field until its editor applies it, and a move of the caret among the edits of the native field, in the order they came.
+    // Keeps a submit, cancel or dismiss of the platform for the focused field until its editor applies it, and a move of the caret, an undo or a redo among the edits of the native field, in the order they came.
     void receiveAction(platform::TextInput::Action value);
 
     // Keeps a command of an edit menu for the field being edited, which it carries out as it draws next: cut and copy put the selection on the clipboard, and the cut takes it out of the text, while select all selects the whole text. A secret field hands nothing to the clipboard.
@@ -168,13 +168,13 @@ class TextSession final {
         return id != 0 && id == submittedForm;
     }
 
-    // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies the edits of the native field up to the next move of the caret that `takeMove` hands out, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
+    // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies the edits of the native field up to the next command that `takeNativeCommand` hands out, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
     TextEditing::Result synchronize(ItemStack::Id id, TextEditing& editing, bool changed, double time);
 
-    // Returns the next move of the caret between the rows that the person asked of the native field, once `synchronize` applied the edits before it, which the field makes in the text as it shows and then synchronizes again. A move while nothing waits is nothing.
-    [[nodiscard]] std::optional<TextEditing::Binding> takeMove(ItemStack::Id id);
+    // Returns the next command that the person asked of the native field and that the UI carries out, a move of the caret between the rows, an undo or a redo, once `synchronize` applied the edits before it. The field runs it on the text as it shows and then synchronizes again. A command while nothing waits is nothing.
+    [[nodiscard]] std::optional<TextEditing::Binding> takeNativeCommand(ItemStack::Id id);
 
-    // Applies the edits of the native field that still wait to a field whose editing ends in this frame, such as the letters typed just before Tab, also after the field changed its text itself, and drops the moves between the rows.
+    // Applies the edits of the native field that still wait to a field whose editing ends in this frame, such as the letters typed just before Tab, also after the field changed its text itself, with each undo and redo in its place, and drops the moves between the rows.
     TextEditing::Result takeLastEdit(ItemStack::Id id, TextEditing& editing, bool changed, double time);
 
     // Records that the player pressed the focused field, which the platform hears as a change of the field, so a field whose keyboard hid shows it again, as a tap on a native field does.
@@ -286,18 +286,18 @@ class TextSession final {
 
     [[nodiscard]] static TextEditing::Command toCommand(platform::TextInput::EditCommand command) noexcept;
 
-    // The move of the caret that an action asks for, or nothing for an action that ends the editing or picks a choice.
-    [[nodiscard]] static std::optional<TextEditing::Binding> findMove(platform::TextInput::Action value) noexcept;
+    // The command that an action asks the UI to run on the text, or nothing for an action that ends the editing or picks a choice.
+    [[nodiscard]] static std::optional<TextEditing::Binding> findNativeCommand(platform::TextInput::Action value) noexcept;
 
-    // Applies the edits that came before the next move of the caret.
+    // Applies the edits that came before the next command.
     TextEditing::Result takeEdits(TextEditing& editing, double time);
 
     // Puts the text and the selection that the native field reported into the window of the field, at the selection of the UI when it moved since the revision that the edit answers.
     TextEditing::Result takeEdit(TextEditing& editing, platform::TextInput::Edit edit, double time);
 
     // Takes the text and the selection that the UI changed itself, as a revision of its own.
-    void advance(const TextEditing& editing);
-    void startRevision() noexcept;
+    void advance(TextEditing& editing);
+    void startRevision(TextEditing& editing);
     void keepBase(LateEdit::Base base);
 
     // Carries out the paste and the command of an edit menu that wait for the field being edited.

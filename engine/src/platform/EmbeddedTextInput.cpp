@@ -133,4 +133,17 @@ void EmbeddedTextInput::Session::end() {
     }
 }
 
+// The UI of the embedded app keeps the history of its field.
+void EmbeddedTextInput::Session::undo() {
+    if (input.handle != 0 && input.field) {
+        input.pushAction(Action::Undo);
+    }
+}
+
+void EmbeddedTextInput::Session::redo() {
+    if (input.handle != 0 && input.field) {
+        input.pushAction(Action::Redo);
+    }
+}
+
 } // namespace haylen::platform

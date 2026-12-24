@@ -238,8 +238,8 @@ class EditableText final : public LoupeSource {
     // Applies the inputs that wait in order, and returns whether one submitted the field or cancelled its editing.
     void applySteps(Context& context, bool& submitted, bool& cancelled);
 
-    // Makes the moves by rows that the person asked of the native field, in the text or in the list that the field leads.
-    void moveByRows(Context& context, TextSession& session);
+    // Runs the commands that the person asked of the native field: the moves by rows, in the text or in the list that the field leads, and undo and redo.
+    void runNativeCommands(Context& context, TextSession& session);
 
     // Brings back the text the field had when the editing started, as a cancel does.
     void restore(Context& context);
@@ -294,6 +294,9 @@ class EditableText final : public LoupeSource {
     bool multiline = false;
     bool leadsList = false;
     bool nativeInput = false;
+
+    // Whether the field holds a password, also while it shows it, whose history goes once the editing ends.
+    bool secure = false;
 
     // The rows that the up and down keys and actions moved by in the list of the field since it last drew.
     int listSteps = 0;

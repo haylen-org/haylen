@@ -284,6 +284,10 @@ void EditableText::end(Context& context) {
     }
 
     editingNow = false;
+    editing.setComposing(false);
+    if (secure) {
+        editing.forgetHistory();
+    }
 }
 
 void EditableText::note(Context& context, const TextEditing::Result& result) {
@@ -363,11 +367,11 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
     }
 }
 
-// Each move goes through the text as it shows after the edits before it, and the edits after it land where it left the caret.
-void EditableText::moveByRows(Context& context, TextSession& session) {
-    while (const std::optional<TextEditing::Binding> move = session.takeMove(item)) {
-        if (leadsList && (move->command == TextEditing::Command::MoveUp || move->command == TextEditing::Command::MoveDown)) {
-            listSteps += move->command == TextEditing::Command::MoveUp ? -1 : 1;
+// Each command runs on the text as it shows after the edits before it, and the edits after it land where it left the caret.
+void EditableText::runNativeCommands(Context& context, TextSession& session) {
+    while (const std::optional<TextEditing::Binding> wanted = session.takeNativeCommand(item)) {
+        if (leadsList && (wanted->command == TextEditing::Command::MoveUp || wanted->command == TextEditing::Command::MoveDown)) {
+            listSteps += wanted->command == TextEditing::Command::MoveUp ? -1 : 1;
             note(context, session.synchronize(item, editing, false, now));
             continue;
         }
@@ -378,9 +382,9 @@ void EditableText::moveByRows(Context& context, TextSession& session) {
         }
 
         session.getHandles().hide();
-        const TextEditing::Result moved = editing.run(move->command, move->extend, {.view = &view, .page = area.height, .time = now});
-        note(context, moved);
-        note(context, session.synchronize(item, editing, moved.isChanged(), now));
+        const TextEditing::Result ran = editing.run(wanted->command, wanted->extend, {.view = &view, .page = area.height, .time = now});
+        note(context, ran);
+        note(context, session.synchronize(item, editing, ran.isChanged(), now));
     }
 }
 
@@ -597,6 +601,8 @@ math::Rect2D EditableText::getMenuTarget(const Look& shown, const math::Rect2D& 
 EditableText::Result EditableText::update(Context& context, const math::Rect2D& bounds, math::Vec2 offset, std::string& value, const Options& options) {
     const ItemStack::Id id = context.getId("##field");
     const bool secret = options.input.keyboard == platform::TextInput::Keyboard::Password;
+    const platform::TextInput::ContentType content = options.input.contentType;
+    secure = secret || content == platform::TextInput::ContentType::Password || content == platform::TextInput::ContentType::NewPassword;
     item = id;
     multiline = options.input.keyboard == platform::TextInput::Keyboard::Multiline;
     leadsList = options.leadsList;
@@ -701,7 +707,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         press(context, bounds, pressed, menuPoint, menuStarts);
         applySteps(context, submitted, cancelled);
         note(context, session.synchronize(id, editing, changedThisFrame, now));
-        moveByRows(context, session);
+        runNativeCommands(context, session);
         if (const std::optional<platform::TextInput::Action> action = session.takeAction(id)) {
             if (action == platform::TextInput::Action::Cancel) {
                 restore(context);

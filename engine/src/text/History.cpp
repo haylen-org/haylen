@@ -83,9 +83,15 @@ void History::endGroup() {
     }
 
     --groupDepth;
-    if (groupDepth == 0) {
-        breakGroup();
+    if (groupDepth > 0) {
+        return;
     }
+
+    if (groupStarted && !undone.empty() && undone.back().kind != Transaction::Kind::Format && undone.back().changes.empty()) {
+        undone.pop_back();
+    }
+
+    breakGroup();
 }
 
 void History::breakGroup() noexcept {

@@ -43,7 +43,7 @@ class InputBinding final {
     [[nodiscard]] static bool isHearing(const lua::WeakReference* owner, lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 16> kTextFieldOptions{"text", "selectionStart", "selectionEnd", "selectionBackward", "x", "y", "width", "height", "keyboard", "returnKey", "autocapitalize", "autocorrect", "maxLength", "contentType", "choosing", "rowMoves"};
+    static constexpr std::array<std::string_view, 18> kTextFieldOptions{"text", "selectionStart", "selectionEnd", "selectionBackward", "x", "y", "width", "height", "keyboard", "returnKey", "autocapitalize", "autocorrect", "maxLength", "contentType", "choosing", "rowMoves", "canUndo", "canRedo"};
     static constexpr std::array<std::string_view, 3> kRumbleOptions{"low", "high", "seconds"};
     static constexpr float kRumbleSeconds = 0.2F;
     static constexpr std::array<std::string_view, 1> kGlyphOptions{"gamepad"};

@@ -2,8 +2,14 @@
 
 #if !TARGET_OS_OSX
 #import "runtime/apple/HaylenTextEditor.h"
+#import "runtime/apple/HaylenUndoManager.h"
 
 @implementation HaylenTextField
+
+// The menus, the keys and the gestures of the system that undo and redo ask the undo manager of the view that edits.
+- (NSUndoManager*)undoManager {
+    return self.editor.history;
+}
 
 - (NSArray<UIKeyCommand*>*)keyCommands {
     UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(next:)];

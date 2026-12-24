@@ -1013,6 +1013,10 @@ class ChatLine final : public haylen::ui::TextInputSessionProvider {
         handle = 0;
     }
 
+    // The session keeps the history of a field that never gives `canUndo` or `canRedo`, so its undo and its redo come as edits and these two never run.
+    void undo() override {}
+    void redo() override {}
+
     std::string text;
     std::string sent;
 
