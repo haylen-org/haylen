@@ -730,6 +730,18 @@ void Fluid2D::findNeighbors(std::size_t begin, std::size_t end) {
     }
 }
 
+// Two particles at one place, such as two that an app spawned there in one frame, move apart along a direction that only their places in the fluid choose, so every platform and every run agree on it.
+math::Vec2 Fluid2D::getOffset(std::size_t index, std::size_t other, float inverse) const noexcept {
+    const math::Vec2 offset = (positions[index] - positions[other]) * inverse;
+    if (offset.getLengthSquared() > 0.0F) {
+        return offset;
+    }
+
+    const std::size_t pair = std::min(index, other) * 31 + std::max(index, other);
+    const math::Vec2 apart = math::Vec2::fromAngle(kGoldenAngle * static_cast<float>(pair % 1024), kTouchingDistance);
+    return index < other ? apart : -apart;
+}
+
 // Finds how strongly each compressed particle must push its neighbors away to bring its density back to rest: the density error over the squared slopes of the error, which keeps the push in proportion to the compression whatever the number of neighbors. Particles below the rest density do not pull, so the surface stays free. A compressed particle always has a neighbor within the smoothing radius, so the slopes never sum to zero.
 void Fluid2D::solveDensity(std::size_t begin, std::size_t end) {
     const float inverse = 1.0F / options.smoothingRadius;
@@ -739,9 +751,9 @@ void Fluid2D::solveDensity(std::size_t begin, std::size_t end) {
         float others = 0.0F;
         const std::uint32_t* list = &neighbors[index * kMaxNeighbors];
         for (std::size_t item = 0; item < neighborCounts[index]; ++item) {
-            const math::Vec2 offset = (positions[index] - positions[list[item]]) * inverse;
+            const math::Vec2 offset = getOffset(index, list[item], inverse);
             const float distance = offset.getLength();
-            if (distance >= 1.0F || distance <= 0.0F) {
+            if (distance >= 1.0F) {
                 continue;
             }
 
@@ -764,9 +776,9 @@ void Fluid2D::separate(std::size_t begin, std::size_t end, float limit) {
         const std::uint32_t* list = &neighbors[index * kMaxNeighbors];
         for (std::size_t item = 0; item < neighborCounts[index]; ++item) {
             const std::uint32_t other = list[item];
-            const math::Vec2 offset = (positions[index] - positions[other]) * inverse;
+            const math::Vec2 offset = getOffset(index, other, inverse);
             const float distance = offset.getLength();
-            if (distance >= 1.0F || distance <= 0.0F) {
+            if (distance >= 1.0F) {
                 continue;
             }
 

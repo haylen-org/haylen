@@ -107,6 +107,25 @@ TEST_F(Fluid2DTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
     EXPECT_TRUE(std::isfinite(fluid.getPositions()[0].x) && std::isfinite(fluid.getPositions()[0].y));
 }
 
+// A tap spawns several particles at one point in one frame, which spread into a drop instead of staying one particle.
+TEST_F(Fluid2DTest, ParticlesSpawnedAtOnePointSpreadApart) {
+    World2D still({.gravity = {0.0F, 0.0F}}, backend);
+    Fluid2D fluid(still, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 8});
+    for (int index = 0; index < 8; ++index) {
+        ASSERT_TRUE(fluid.spawn({10.0F, 10.0F}));
+    }
+
+    for (int step = 0; step < 60; ++step) {
+        still.step(1.0F / 60.0F);
+    }
+
+    for (std::size_t index = 0; index < fluid.size(); ++index) {
+        for (std::size_t other = index + 1; other < fluid.size(); ++other) {
+            EXPECT_GT(math::Vec2::distance(fluid.getPositions()[index], fluid.getPositions()[other]), 1.0F) << index << " and " << other;
+        }
+    }
+}
+
 TEST_F(Fluid2DTest, RestsWithoutGainingEnergyOrVolume) {
     // A deep tank settles and stays still: the bottom holds the weight of the column without squeezing the liquid to half its depth, and no particle is thrown out through the floor.
     tank(300.0F, 400.0F);

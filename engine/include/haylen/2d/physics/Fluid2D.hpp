@@ -89,6 +89,9 @@ class Fluid2D final : public WorldHelper2D {
     // A push that grows as two particles come closer than `kClumpDistance` smoothing radii keeps them from collapsing onto one point, such as in the corners of a container.
     static constexpr float kClumpStrength = 0.1F;
     static constexpr float kClumpDistance = 0.3F;
+    // Two particles at one place count as this many smoothing radii apart.
+    static constexpr float kTouchingDistance = 1e-3F;
+    static constexpr float kGoldenAngle = 2.3999632F;
 
     // The kernel of the density and its slope, for distances in smoothing radii.
     [[nodiscard]] static float kernel(float distance) noexcept;
@@ -97,6 +100,8 @@ class Fluid2D final : public WorldHelper2D {
     void step(float deltaSeconds);
     void buildGrid();
     void findNeighbors(std::size_t begin, std::size_t end);
+    // Returns the way from the other particle to this one in smoothing radii, which is never zero.
+    [[nodiscard]] math::Vec2 getOffset(std::size_t index, std::size_t other, float inverse) const noexcept;
     void solveDensity(std::size_t begin, std::size_t end);
     void separate(std::size_t begin, std::size_t end, float limit);
     void smooth(std::size_t begin, std::size_t end);
