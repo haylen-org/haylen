@@ -11,6 +11,7 @@
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
+#include "runtime/NativeWindow.hpp"
 #import "runtime/apple/Bridge.hpp"
 #import "runtime/apple/HaylenNativeViewsLayer.h"
 #import "runtime/apple/HaylenViewRequest+Runtime.h"
@@ -24,6 +25,7 @@
 using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeViewClient;
 using haylen::platform::NativeViewsClient;
+using haylen::platform::NativeWindow;
 using haylen::platform::apple::Strings;
 
 #if !TARGET_OS_OSX && !TARGET_OS_TV
@@ -296,6 +298,9 @@ using haylen::platform::apple::Strings;
 }
 
 - (void)close {
+#if !TARGET_OS_OSX
+    [self returnKeys];
+#endif
     if ([shown respondsToSelector:@selector(dispose)]) {
         [shown dispose];
     }
@@ -311,6 +316,9 @@ using haylen::platform::apple::Strings;
 }
 
 - (void)closeWithOutput {
+#if !TARGET_OS_OSX
+    [self returnKeys];
+#endif
     if ([shown respondsToSelector:@selector(dispose)]) {
         [shown dispose];
     }
@@ -418,9 +426,36 @@ using haylen::platform::apple::Strings;
     [system updateFocusIfNeeded];
 }
 
+// UIKit hands the presses of a keyboard to the first responder alone, so once a field of the plugin ended its editing the view of the app takes that place, as it does after a text field of the GUI, unless another view of the window holds it by now.
+- (void)returnKeys {
+    [self endEditing:YES];
+#if !TARGET_OS_TV
+    UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
+    if (![HaylenNativeViewHost holdsFirstResponder:window]) {
+        [window.rootViewController.view becomeFirstResponder];
+    }
+#endif
+}
+
+#if !TARGET_OS_TV
++ (BOOL)holdsFirstResponder:(UIView*)view {
+    if (view.isFirstResponder) {
+        return YES;
+    }
+
+    for (UIView* child in view.subviews) {
+        if ([HaylenNativeViewHost holdsFirstResponder:child]) {
+            return YES;
+        }
+    }
+
+    return NO;
+}
+#endif
+
 - (void)blur {
     focusAsked = NO;
-    [self endEditing:YES];
+    [self returnKeys];
     UIView* content = views.content;
     UIFocusSystem* system = [UIFocusSystem focusSystemForEnvironment:self];
     if (!holdsFocus || content == nil || system == nil) {
