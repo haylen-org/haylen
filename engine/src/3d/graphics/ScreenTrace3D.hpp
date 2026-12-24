@@ -7,12 +7,10 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 
 namespace haylen::graphics3d {
@@ -47,14 +45,6 @@ class ScreenTrace3D final {
     [[nodiscard]] static std::array<std::array<float, 4>, 4> getReprojection(const ViewEffect3D::Eye& eye, const ViewEffect3D::Eye& previous);
 
   private:
-    // The image of half the size of a view, an array of a layer for each eye of a view of two eyes, which keeps its size and count of views while the view does.
-    struct Half {
-        graphics::GpuObject<gpu::Device::Image> image;
-        int width = 0;
-        int height = 0;
-        int views = 0;
-    };
-
     // The block of the programs, laid out under the std140 rules, whose rows `reflection3d.glsl` describes.
     struct Block {
         ViewEffect3D::Reconstruction reconstruction;
@@ -106,7 +96,6 @@ class ScreenTrace3D final {
     [[nodiscard]] static std::span<const std::string_view> getFeatures(Program program) noexcept;
     [[nodiscard]] Program getGathering() const noexcept;
     [[nodiscard]] bool hasSource(const ViewEffect3D::Surfaces& surfaces) const noexcept;
-    [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, int views);
     [[nodiscard]] gpu::Device::Pipeline getPipeline(graphics::FrameComposer& composer, Program program, int views, ScreenPass3D::Layering layering = ScreenPass3D::Layering::Replace);
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ViewEffect3D::Eye> previousEyes);
 
@@ -116,7 +105,6 @@ class ScreenTrace3D final {
     std::optional<graphics::Shader> shader;
     Denoiser3D denoiser;
     std::optional<Settings> traced;
-    std::vector<Half> halves;
     // The names of the variants of the programs, for one view and for two, which the trace finds the first time a view of that count draws.
     std::array<std::array<std::string, kProgramCount>, 2> programs;
 };

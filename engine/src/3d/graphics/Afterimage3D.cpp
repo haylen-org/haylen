@@ -3,7 +3,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -11,41 +10,25 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics3d {
 
-// The program of the effect and the images that it keeps for each slot of a view: two images of the light, which take turns, one with the trail of the frame before while the other takes that of the frame, and two of the added light of a view that keeps it.
+// The program of the effect and the time that the view of each slot held still.
 struct Afterimage3D::State {
-    using Images = std::array<graphics::GpuObject<gpu::Device::Image>, 2>;
-
-    struct Trail {
-        Images light;
-        Images added;
-        std::size_t index = 0;
-        int width = 0;
-        int height = 0;
-        std::size_t eyes = 0;
-        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
-        std::uint64_t frame = 0;
-        float stillTime = 0.0F;
-    };
-
     // The times of the persistence after which nothing of a trail is left on a screen.
     static constexpr float kFadeTimes = 4.0F;
 
     State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
 
-    [[nodiscard]] bool prepare(const Frame& frame, Trail& trail);
-    void makeImages(const Frame& frame, Images& images);
-    void fade(const Frame& frame, const Images& images, std::size_t index, gpu::Device::Image light, float share, std::string_view label);
+    [[nodiscard]] float& getStillTime(std::size_t view);
+    void fade(const Frame& frame, const EffectImages3D::Turns& trail, gpu::Device::Image light, float share, std::string_view label);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
     Options options;
-    std::vector<Trail> trails;
+    std::vector<float> stillTimes;
 };
 
 void Afterimage3D::Options::check() const {
@@ -54,48 +37,26 @@ void Afterimage3D::Options::check() const {
     }
 }
 
-void Afterimage3D::State::makeImages(const Frame& frame, Images& images) {
-    const auto views = static_cast<int>(frame.eyes.size());
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    for (graphics::GpuObject<gpu::Device::Image>& image : images) {
-        image = device.makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = views, .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-afterimage3d"});
-    }
-}
-
-// The images follow the size, the format and the eyes of the view, and tell whether they hold the trail of the frame before.
-bool Afterimage3D::State::prepare(const Frame& frame, Trail& trail) {
-    const bool adds = frame.additive.isValid();
-    const bool kept = trail.width == frame.width && trail.height == frame.height && trail.eyes == frame.eyes.size() && trail.format == frame.format && trail.added[0].isValid() == adds;
-    if (!kept) {
-        makeImages(frame, trail.light);
-        trail.added = {};
-        if (adds) {
-            makeImages(frame, trail.added);
-        }
-
-        trail.width = frame.width;
-        trail.height = frame.height;
-        trail.eyes = frame.eyes.size();
-        trail.format = frame.format;
+float& Afterimage3D::State::getStillTime(std::size_t view) {
+    if (view >= stillTimes.size()) {
+        stillTimes.resize(view + 1);
     }
 
-    const bool holds = kept && frame.history && trail.frame + 1 == frame.frame;
-    trail.frame = frame.frame;
-    return holds;
+    return stillTimes[view];
 }
 
-void Afterimage3D::State::fade(const Frame& frame, const Images& images, std::size_t index, gpu::Device::Image light, float share, std::string_view label) {
-    const std::array<float, 4> trail{share, 0.0F, 0.0F, 0.0F};
+void Afterimage3D::State::fade(const Frame& frame, const EffectImages3D::Turns& trail, gpu::Device::Image light, float share, std::string_view label) {
+    const std::array<float, 4> settings{share, 0.0F, 0.0F, 0.0F};
     const auto views = static_cast<int>(frame.eyes.size());
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = light;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
-    bindings.textures[1] = images[index ^ 1U].get();
+    bindings.textures[1] = trail.previous;
     bindings.samplers[1] = bindings.samplers[0];
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, *shader, "afterimage3d", {}, frame.format, gpu::Device::ColorMask::All, views);
-    const gpu::Device::ColorAttachment output{.image = images[index].get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&trail, 1)), label, views);
+    const gpu::Device::ColorAttachment output{.image = trail.current, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), label, views);
 }
 
 Afterimage3D::Afterimage3D(graphics::Device& device) : Afterimage3D(device, Options{}) {}
@@ -149,21 +110,21 @@ Afterimage3D::Result Afterimage3D::render(const Frame& frame) {
         current.shader->prepare(current.device);
     }
 
-    if (frame.view >= current.trails.size()) {
-        current.trails.resize(frame.view + 1);
-    }
-
-    State::Trail& trail = current.trails[frame.view];
-    const bool holds = current.prepare(frame, trail);
+    // A view that starts to keep added light starts both trails over, so the two fade the same frames.
+    const bool adds = frame.additive.isValid();
+    const EffectImages3D::Shape shape{.width = frame.width, .height = frame.height, .eyes = static_cast<int>(frame.eyes.size()), .format = frame.format};
+    const EffectImages3D::Turns light = frame.images.getTurns("light", shape);
+    const EffectImages3D::Turns added = adds ? frame.images.getTurns("added", shape) : EffectImages3D::Turns{};
+    const bool holds = light.filled && added.filled == adds;
     const float share = holds ? std::pow(0.1F, frame.seconds / options.persistence) : 0.0F;
-    trail.stillTime = !holds ? options.persistence * State::kFadeTimes : frame.stillFrames == 0 ? 0.0F : trail.stillTime + frame.seconds;
-    trail.index ^= 1U;
-    current.fade(frame, trail.light, trail.index, frame.light, share, "haylen-afterimage3d-pass");
-    if (frame.additive.isValid()) {
-        current.fade(frame, trail.added, trail.index, frame.additive, share, "haylen-afterimage3d-added-pass");
+    float& stillTime = current.getStillTime(frame.view);
+    stillTime = !holds ? options.persistence * State::kFadeTimes : frame.stillFrames == 0 ? 0.0F : stillTime + frame.seconds;
+    current.fade(frame, light, frame.light, share, "haylen-afterimage3d-pass");
+    if (adds) {
+        current.fade(frame, added, frame.additive, share, "haylen-afterimage3d-added-pass");
     }
 
-    return {.light = trail.light[trail.index].get(), .additive = frame.additive.isValid() ? trail.added[trail.index].get() : gpu::Device::Image{}, .settling = trail.stillTime < options.persistence * State::kFadeTimes};
+    return {.light = light.current, .additive = added.current, .settling = stillTime < options.persistence * State::kFadeTimes};
 }
 
 } // namespace haylen::graphics3d

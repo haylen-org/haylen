@@ -15,26 +15,16 @@
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics3d {
 
-// The program of the method and the two images of the history that it keeps for each slot of a view, which take turns: one holds the frame before while the other takes the frame, with the frames that the history weighs as and the frames in a row that it gathered while the view held still. A view that keeps added light keeps a history of that light in two images of its own, which take the same turns, and `addedKept` tells that the frame before wrote it.
+// The program of the method and, for each slot of a view, the frames that its history weighs as and the frames in a row that it gathered while the view held still.
 struct TemporalAntialiasing3D::State {
     struct History {
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> images;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> added;
-        std::size_t index = 0;
-        int width = 0;
-        int height = 0;
-        int views = 0;
-        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
         std::uint64_t gathered = 0;
         std::uint64_t still = 0;
-        bool fresh = true;
-        bool addedKept = false;
     };
 
     // The block of the program, laid out under the std140 rules, whose rows `taa3d.glsl` describes.
@@ -55,8 +45,7 @@ struct TemporalAntialiasing3D::State {
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader(const Shaders3D& shaders);
-    [[nodiscard]] History& prepareHistory(const Frame& frame, bool adds);
-    [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeImage(const Frame& frame, std::string_view label);
+    [[nodiscard]] History& getHistory(std::size_t view);
     [[nodiscard]] std::uint64_t getGatheringFrames() const noexcept;
     [[nodiscard]] static float getRadicalInverse(std::uint64_t index, std::uint64_t base) noexcept;
 
@@ -87,45 +76,12 @@ void TemporalAntialiasing3D::State::loadShader(const Shaders3D& shaders) {
     shader->prepare(device);
 }
 
-// A slot keeps its images while the light that it returns keeps its size, its format and its count of views, and new images start the history over. A view with added light whose frame before wrote none starts both histories over, so the two gather the same frames.
-TemporalAntialiasing3D::State::History& TemporalAntialiasing3D::State::prepareHistory(const Frame& frame, bool adds) {
-    if (frame.view >= histories.size()) {
-        histories.resize(frame.view + 1);
+TemporalAntialiasing3D::State::History& TemporalAntialiasing3D::State::getHistory(std::size_t view) {
+    if (view >= histories.size()) {
+        histories.resize(view + 1);
     }
 
-    History& history = histories[frame.view];
-    const bool sized = history.images[0].isValid() && history.width == frame.outputWidth && history.height == frame.outputHeight && history.format == frame.format && history.views == frame.getViews();
-    if (!sized) {
-        for (graphics::GpuObject<gpu::Device::Image>& image : history.images) {
-            image = makeImage(frame, "haylen-taa3d-history");
-        }
-
-        history.added = {};
-        history.width = frame.outputWidth;
-        history.height = frame.outputHeight;
-        history.views = frame.getViews();
-        history.format = frame.format;
-        history.fresh = true;
-    }
-
-    if (adds && !history.added[0].isValid()) {
-        for (graphics::GpuObject<gpu::Device::Image>& image : history.added) {
-            image = makeImage(frame, "haylen-taa3d-added-history");
-        }
-    }
-
-    if (adds && !history.addedKept) {
-        history.fresh = true;
-    }
-
-    history.addedKept = adds;
-    return history;
-}
-
-// An image of the history of the size and format of the light that the method returns, with a layer for each eye of a view of two eyes.
-graphics::GpuObject<gpu::Device::Image> TemporalAntialiasing3D::State::makeImage(const Frame& frame, std::string_view label) {
-    const gpu::Device::TextureType type = frame.getViews() > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    return device.makeImage({.type = type, .width = frame.outputWidth, .height = frame.outputHeight, .layers = frame.getViews(), .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label});
+    return histories[view];
 }
 
 // A history that keeps the share of the feedback in every frame weighs as much as the feedback over 1 minus the feedback frames, 9 for 0.9, which a view that starts holding still gathers on from.
@@ -196,12 +152,17 @@ Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
     const bool adds = frame.additive.isValid();
-    State::History& history = current.prepareHistory(frame, adds);
-    const bool kept = frame.history && !history.fresh;
+    const EffectImages3D::Shape shape{.width = frame.outputWidth, .height = frame.outputHeight, .eyes = frame.getViews(), .format = frame.format};
+    const EffectImages3D::Image last = frame.images.getLast("history", shape);
+    const EffectImages3D::Image lastAdded = adds ? frame.images.getLast("added-history", shape) : EffectImages3D::Image{};
+    State::History& history = current.getHistory(frame.view);
+
+    // A view that starts to keep added light starts both histories over, so the two gather the same frames.
+    const bool kept = last.filled && lastAdded.filled == adds;
     const bool holds = kept && frame.stillFrames > 0 && current.options.feedback > 0.0F;
     if (holds && history.still >= ViewEffect3D::kNoiseFrames) {
         ++history.still;
-        return {.light = history.images[history.index].get(), .additive = adds ? history.added[history.index].get() : gpu::Device::Image{}, .settling = false};
+        return {.light = last.image, .additive = lastAdded.image, .settling = false};
     }
 
     float share = 0.0F;
@@ -220,7 +181,8 @@ Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
         history.still = 0;
     }
 
-    const std::size_t next = history.index ^ 1U;
+    const EffectImages3D::Turns light = frame.images.getTurns("history", shape);
+    const EffectImages3D::Turns added = adds ? frame.images.getTurns("added-history", shape) : EffectImages3D::Turns{};
     const std::size_t program = frame.upscales() ? 1 : 0;
     const State::Block block{
         .settings = {share, current.options.varianceClip, kept ? 1.0F : 0.0F, frame.farDepth < 0.5F ? 1.0F : 0.0F},
@@ -232,26 +194,24 @@ Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
     gpu::Device::Bindings bindings;
     bindings.textures[State::kLightSlot] = frame.light;
     bindings.samplers[State::kLightSlot] = nearest;
-    bindings.textures[State::kHistorySlot] = history.images[history.index].get();
+    bindings.textures[State::kHistorySlot] = light.previous;
     bindings.samplers[State::kHistorySlot] = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     bindings.textures[State::kMotionSlot] = frame.motion;
     bindings.samplers[State::kMotionSlot] = nearest;
     bindings.textures[State::kDepthSlot] = frame.depth;
     bindings.samplers[State::kDepthSlot] = nearest;
 
-    const gpu::Device::ColorAttachment output{.image = history.images[next].get(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment output{.image = light.current, .load = gpu::Device::Load::DontCare};
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, *current.shader, State::kPrograms[program], {}, frame.format, gpu::Device::ColorMask::All, frame.getViews());
     ScreenPass3D::draw(current.device, frame.composer, output, frame.outputWidth, frame.outputHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-pass", frame.getViews());
     if (adds) {
         bindings.textures[State::kLightSlot] = frame.additive;
-        bindings.textures[State::kHistorySlot] = history.added[history.index].get();
-        const gpu::Device::ColorAttachment added{.image = history.added[next].get(), .load = gpu::Device::Load::DontCare};
-        ScreenPass3D::draw(current.device, frame.composer, added, frame.outputWidth, frame.outputHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-added-pass", frame.getViews());
+        bindings.textures[State::kHistorySlot] = added.previous;
+        const gpu::Device::ColorAttachment addedOutput{.image = added.current, .load = gpu::Device::Load::DontCare};
+        ScreenPass3D::draw(current.device, frame.composer, addedOutput, frame.outputWidth, frame.outputHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-added-pass", frame.getViews());
     }
 
-    history.index = next;
-    history.fresh = false;
-    return {.light = history.images[next].get(), .additive = adds ? history.added[next].get() : gpu::Device::Image{}, .settling = history.still < ViewEffect3D::kNoiseFrames};
+    return {.light = light.current, .additive = added.current, .settling = history.still < ViewEffect3D::kNoiseFrames};
 }
 
 } // namespace haylen::graphics3d

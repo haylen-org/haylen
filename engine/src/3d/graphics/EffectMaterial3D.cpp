@@ -1,6 +1,5 @@
 #include "haylen/3d/graphics/EffectMaterial3D.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <utility>
@@ -10,18 +9,13 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics3d {
 
-// The passes of the material, its values, its denoiser and what it keeps for each slot of a view: the image that the last pass measures for the denoiser, the values that the slot drew last and the frames in a row that it drew them while the view held still.
+// The passes of the material, its values, its denoiser and what it keeps for each slot of a view: the values that the slot drew last and the frames in a row that it drew them while the view held still.
 struct EffectMaterial3D::State {
     struct Slot {
-        graphics::GpuObject<gpu::Device::Image> measured;
-        int width = 0;
-        int height = 0;
-        int views = 0;
         graphics::ShaderValues values;
         std::uint64_t parameters = 0;
         std::uint64_t still = 0;
@@ -42,7 +36,7 @@ struct EffectMaterial3D::State {
 
     [[nodiscard]] bool gathers() const noexcept;
     [[nodiscard]] Denoiser3D& getDenoiser();
-    [[nodiscard]] MaterialPasses3D::Target prepareMeasured(const Surfaces& surfaces);
+    [[nodiscard]] MaterialPasses3D::Target prepareMeasured(const Surfaces& surfaces) const;
     [[nodiscard]] bool takeChange(const Surfaces& surfaces);
     [[nodiscard]] std::span<const std::array<float, 4>> writeBlock(const Surfaces& surfaces);
     [[nodiscard]] Denoiser3D::Target getOutput(const Surfaces& surfaces) const noexcept;
@@ -72,21 +66,13 @@ Denoiser3D& EffectMaterial3D::State::getDenoiser() {
 }
 
 // The image that the last pass measures has the size of the view divided by the scale of that pass, rounded up, with a layer for each eye of a view of two eyes.
-MaterialPasses3D::Target EffectMaterial3D::State::prepareMeasured(const Surfaces& surfaces) {
-    Slot& slot = slots[surfaces.view];
+MaterialPasses3D::Target EffectMaterial3D::State::prepareMeasured(const Surfaces& surfaces) const {
     const int scale = options.passes.empty() ? 1 : options.passes.back().scale;
     const int width = (surfaces.width + scale - 1) / scale;
     const int height = (surfaces.height + scale - 1) / scale;
     const int views = static_cast<int>(surfaces.eyes.size());
-    if (!slot.measured.isValid() || slot.width != width || slot.height != height || slot.views != views) {
-        const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-        slot.measured = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kLightFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-effect-material3d"});
-        slot.width = width;
-        slot.height = height;
-        slot.views = views;
-    }
-
-    return {.image = slot.measured.get(), .width = width, .height = height, .format = kLightFormat};
+    const EffectImages3D::Image measured = surfaces.images.get("measured", {.width = width, .height = height, .eyes = views, .format = kLightFormat});
+    return {.image = measured.image, .width = width, .height = height, .format = kLightFormat};
 }
 
 // Packs the values of the material and the parameters it reads for the draws of the view, and tells whether they changed since the slot drew last.
@@ -157,7 +143,7 @@ void EffectMaterial3D::State::draw(const Surfaces& surfaces, const MaterialPasse
     const std::array<ScreenPass3D::Uniforms, 1> blocks{{{.slot = kBlockSlot, .bytes = std::as_bytes(writeBlock(surfaces))}}};
     const MaterialPasses3D::Frame frame{
         .composer = surfaces.composer,
-        .view = surfaces.view,
+        .passImages = surfaces.images,
         .width = surfaces.width,
         .height = surfaces.height,
         .format = floats.render && floats.filter ? kLightFormat : gpu::Device::PixelFormat::Rgba8,

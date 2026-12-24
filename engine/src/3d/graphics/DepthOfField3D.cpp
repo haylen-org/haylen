@@ -3,7 +3,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
@@ -14,21 +13,15 @@
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics3d {
 
-// The programs of the effect and the four images of half the size of a view that it keeps for each slot: the light with the blur of each pixel, which then holds the filled light behind the front, the gathered light behind the front, the gathered front with the share that it covers and the filled front, with a layer for each eye of a view of two eyes.
+// The programs of the effect and the four images of half the size of a view that it draws into: the light with the blur of each pixel, which then holds the filled light behind the front, the gathered light behind the front, the gathered front with the share that it covers and the filled front, with a layer for each eye of a view of two eyes.
 struct DepthOfField3D::State {
-    struct Images {
-        std::array<graphics::GpuObject<gpu::Device::Image>, 4> images{};
-        int width = 0;
-        int height = 0;
-        int views = 0;
-    };
+    using Images = std::array<gpu::Device::Image, 4>;
 
     // The blocks of the programs, laid out under the std140 rules, whose rows `camera3d.glsl` describes. The block of the blur holds the numbers of each eye, of which the program of one view reads the first.
     struct BlurBlock {
@@ -51,18 +44,17 @@ struct DepthOfField3D::State {
     static constexpr std::size_t kGatheredBackImage = 1;
     static constexpr std::size_t kGatheredFrontImage = 2;
     static constexpr std::size_t kFilledFrontImage = 3;
+    static constexpr std::array<std::string_view, 4> kImageNames{"blur", "gathered-back", "gathered-front", "filled-front"};
     static constexpr float kMillimeters = 0.001F;
 
     State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
 
-    [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height, int views);
     [[nodiscard]] static BlurBlock makeBlurBlock(const Frame& frame, const Options& drawn, float most);
     void blur(const Frame& frame, const Options& drawn, graphics::Shader& program, gpu::Device::Image source, gpu::Device::Image target);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
     Options options;
-    std::vector<Images> images;
 };
 
 void DepthOfField3D::Options::check() const {
@@ -87,28 +79,6 @@ void DepthOfField3D::Options::check() const {
     if (!band) {
         throw std::invalid_argument("The band center and width of a depth of field must be shares from 0 to 1 of the height of the image, and its transition a share above 0 and of at most 1.");
     }
-}
-
-// A slot keeps its images while the view keeps its size and its count of views.
-DepthOfField3D::State::Images& DepthOfField3D::State::prepareImages(std::size_t view, int width, int height, int views) {
-    if (view >= images.size()) {
-        images.resize(view + 1);
-    }
-
-    Images& kept = images[view];
-    if (kept.images[0].isValid() && kept.width == width && kept.height == height && kept.views == views) {
-        return kept;
-    }
-
-    kept.width = width;
-    kept.height = height;
-    kept.views = views;
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    for (graphics::GpuObject<gpu::Device::Image>& image : kept.images) {
-        image = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-dof3d"});
-    }
-
-    return kept;
 }
 
 // The physical mode measures the circle that a point blurs into on the sensor from the focal length and the width of the aperture, both in meters, and the height of the sensor.
@@ -150,7 +120,12 @@ void DepthOfField3D::State::blur(const Frame& frame, const Options& drawn, graph
     const int halfWidth = std::max(1, (frame.width + 1) / 2);
     const int halfHeight = std::max(1, (frame.height + 1) / 2);
     const int views = CameraEffect3D::getViews(frame);
-    Images& kept = prepareImages(frame.view, halfWidth, halfHeight, views);
+    const EffectImages3D::Shape half{.width = halfWidth, .height = halfHeight, .eyes = views, .format = kFormat};
+    Images images;
+    for (std::size_t index = 0; index < images.size(); ++index) {
+        images[index] = frame.images.get(kImageNames[index], half).image;
+    }
+
     const float most = CameraEffect3D::bound(drawn.maxBlur * static_cast<float>(frame.tile.height), frame.tile.reach) * 0.5F;
     const gpu::Device::Sampler linear = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
@@ -165,29 +140,29 @@ void DepthOfField3D::State::blur(const Frame& frame, const Options& drawn, graph
     measuring.samplers[0] = nearest;
     measuring.textures[1] = frame.depth;
     measuring.samplers[1] = nearest;
-    const gpu::Device::ColorAttachment blurred{.image = kept.images[kBlurImage].get(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment blurred{.image = images[kBlurImage], .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, frame.composer, blurred, halfWidth, halfHeight, ScreenPass3D::getPipeline(frame.composer, program, "dof3d_coc", {}, kFormat, gpu::Device::ColorMask::All, views), measuring, measured, "haylen-dof3d-blur-pass", views);
 
     const GatherBlock gather{.settings = {1.0F / static_cast<float>(halfWidth), 1.0F / static_cast<float>(halfHeight), most, static_cast<float>(drawn.blades)}};
     const std::span<const std::byte> settings = std::as_bytes(std::span(&gather, 1));
     gpu::Device::Bindings gathering;
-    gathering.textures[0] = kept.images[kBlurImage].get();
+    gathering.textures[0] = images[kBlurImage];
     gathering.samplers[0] = nearest;
     const std::array<gpu::Device::ColorAttachment, 2> gathered{{
-        {.image = kept.images[kGatheredBackImage].get(), .load = gpu::Device::Load::DontCare},
-        {.image = kept.images[kGatheredFrontImage].get(), .load = gpu::Device::Load::DontCare},
+        {.image = images[kGatheredBackImage], .load = gpu::Device::Load::DontCare},
+        {.image = images[kGatheredFrontImage], .load = gpu::Device::Load::DontCare},
     }};
     ScreenPass3D::draw(device, frame.composer, gathered, halfWidth, halfHeight, ScreenPass3D::getPipeline(frame.composer, program, "dof3d_gather", {}, kFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Replace, 2), gathering, settings, "haylen-dof3d-gather-pass", views);
 
     // Nothing reads the blur once the gather took it, so its image takes the filled light behind the front.
     gpu::Device::Bindings filling;
-    filling.textures[0] = kept.images[kGatheredBackImage].get();
+    filling.textures[0] = images[kGatheredBackImage];
     filling.samplers[0] = linear;
-    filling.textures[1] = kept.images[kGatheredFrontImage].get();
+    filling.textures[1] = images[kGatheredFrontImage];
     filling.samplers[1] = linear;
     const std::array<gpu::Device::ColorAttachment, 2> filled{{
-        {.image = kept.images[kBlurImage].get(), .load = gpu::Device::Load::DontCare},
-        {.image = kept.images[kFilledFrontImage].get(), .load = gpu::Device::Load::DontCare},
+        {.image = images[kBlurImage], .load = gpu::Device::Load::DontCare},
+        {.image = images[kFilledFrontImage], .load = gpu::Device::Load::DontCare},
     }};
     ScreenPass3D::draw(device, frame.composer, filled, halfWidth, halfHeight, ScreenPass3D::getPipeline(frame.composer, program, "dof3d_fill", {}, kFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Replace, 2), filling, settings, "haylen-dof3d-fill-pass", views);
 
@@ -196,9 +171,9 @@ void DepthOfField3D::State::blur(const Frame& frame, const Options& drawn, graph
     combining.samplers[0] = nearest;
     combining.textures[1] = frame.depth;
     combining.samplers[1] = nearest;
-    combining.textures[2] = kept.images[kBlurImage].get();
+    combining.textures[2] = images[kBlurImage];
     combining.samplers[2] = linear;
-    combining.textures[3] = kept.images[kFilledFrontImage].get();
+    combining.textures[3] = images[kFilledFrontImage];
     combining.samplers[3] = linear;
     const gpu::Device::ColorAttachment output{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, frame.composer, output, frame.width, frame.height, ScreenPass3D::getPipeline(frame.composer, program, "dof3d_combine", {}, frame.format, gpu::Device::ColorMask::All, views), combining, measured, "haylen-dof3d-combine-pass", views);
