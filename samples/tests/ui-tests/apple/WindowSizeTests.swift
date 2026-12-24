@@ -1,8 +1,10 @@
 import XCTest
 
 #if os(iOS)
-// The framebuffer of the app follows its window through the sizes of iPadOS: a window that fills the screen, tiled to each half and resized there, and resized by its corner in Stage Manager. The test "Window and device" shows the framebuffer, and the Debug engine checks at every frame that the view and its drawable cover the window, logging an error that fails the run when they part.
+// The framebuffer of the app follows its window through the sizes of iPadOS: a window that fills the screen, tiled to each half and resized there, and resized by its corner in Stage Manager. The test "Window and device" shows the framebuffer, and the Debug engine checks at every frame that the view and its drawable cover the window, logging an error that fails the run when they part. In Split View the test then opens P3D-004, so the targets of a view of 3D take the new sizes too.
 class WindowSizeTests: TestProjectCase {
+    static let viewCode = "P3D-004"
+
     override var code: String {
         "PLT-003"
     }
@@ -26,6 +28,8 @@ class WindowSizeTests: TestProjectCase {
         expectFramebufferFollowsWindow("left-wide")
         arrangeWindow("Right")
         expectFramebufferFollowsWindow("right-half")
+
+        try expectViewSurvivesNewSizes()
     }
 
     func testTheFramebufferFollowsTheWindowInStageManager() throws {
@@ -35,6 +39,23 @@ class WindowSizeTests: TestProjectCase {
             resizeWindow(by: distance)
             expectFramebufferFollowsWindow("stage-manager-\(index + 1)")
         }
+    }
+
+    // Opens a view of 3D, whose targets take the size of the window, and gives its window new sizes. The error screen stays once it shows, so one look at the end covers them all.
+    func expectViewSurvivesNewSizes() throws {
+        app.launchArguments = ["--", "--test", Self.viewCode]
+        app.launch()
+        waitFor(element(Self.viewCode))
+
+        arrangeWindow("Left")
+        try saveScreenshot("view-left-half")
+        resizeWindow(by: CGVector(dx: -160, dy: 0))
+        try saveScreenshot("view-left-narrow")
+        resizeWindow(by: CGVector(dx: 320, dy: 0))
+        try saveScreenshot("view-left-wide")
+
+        XCTAssertFalse(element("Copy report").waitForExistence(timeout: 5), "The app shows its error screen after its window took a new size.")
+        waitFor(element(Self.viewCode))
     }
 
     // Waits until the app reports a framebuffer of the pixels of its window, its frame in points times its scale cut to whole pixels, and saves a screenshot of the window.
