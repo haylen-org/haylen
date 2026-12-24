@@ -60,7 +60,7 @@ void LinkValidator::validateMeshes() {
     }
 }
 
-// The primitives of a manifold mesh draw indexed triangles whose indices share one buffer view and whose attributes of one name share one accessor, and its manifold draws triangles over their positions alone, without a material or morph targets, with merges of one count.
+// The primitives of a manifold mesh draw indexed triangles whose indices share one buffer view, which have positions and whose attributes of one name share one accessor, and its manifold draws triangles over their positions alone, without a material or morph targets, with merges of one count.
 void LinkValidator::validateManifold(const Mesh& mesh, const std::string& owner) {
     const Mesh::Manifold& manifold = *mesh.manifold;
     const std::string manifoldOwner = "the manifold of " + owner;
@@ -74,6 +74,10 @@ void LinkValidator::validateManifold(const Mesh& mesh, const std::string& owner)
 
         if (document.accessors[*primitive.indices].bufferView != document.accessors[*first.indices].bufferView) {
             diagnostics.invalid(Problem::InvalidValue, "the indices of " + primitiveOwner + " of a manifold mesh lie in another buffer view than those of its first primitive");
+        }
+
+        if (!primitive.findAttribute("POSITION")) {
+            diagnostics.invalid(Problem::InvalidAttribute, primitiveOwner + " of a manifold mesh has no positions");
         }
 
         for (const Mesh::Attribute& attribute : primitive.attributes) {

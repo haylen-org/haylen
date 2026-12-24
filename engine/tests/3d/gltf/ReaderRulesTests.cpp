@@ -403,6 +403,12 @@ TEST_F(ReaderRulesTest, RefusesManifoldsThatBreakTheirRules) {
         manifold(file).erase("mergeIndices");
         manifold(file).erase("mergeValues");
     };
+    const auto withoutPositions = [manifold](test::GltfFiles::File& file) {
+        const core::Json normals{{"NORMAL", 1}};
+        file.document["meshes"][0]["primitives"][0]["attributes"] = normals;
+        file.document["meshes"][0]["primitives"][1]["attributes"] = normals;
+        manifold(file)["manifoldPrimitive"]["attributes"] = normals;
+    };
     // clang-format on
     EXPECT_EQ(solids([](test::GltfFiles::File&) {}), std::nullopt);
     EXPECT_EQ(solids([manifold](test::GltfFiles::File& file) { manifold(file)["manifoldPrimitive"]["attributes"]["NORMAL"] = 1; }), Problem::InvalidAttribute);
@@ -410,6 +416,8 @@ TEST_F(ReaderRulesTest, RefusesManifoldsThatBreakTheirRules) {
     EXPECT_EQ(solids([manifold](test::GltfFiles::File& file) { manifold(file).erase("mergeValues"); }), Problem::MissingProperty);
     EXPECT_EQ(solids([](test::GltfFiles::File& file) { file.document["meshes"][0]["primitives"][1]["attributes"]["NORMAL"] = 0; }), Problem::InvalidAttribute);
     EXPECT_EQ(solids([manifold](test::GltfFiles::File& file) { manifold(file)["mergeIndices"] = manifold(file)["mergeValues"]; }), Problem::InvalidValue);
+    EXPECT_EQ(solids([](test::GltfFiles::File& file) { file.document["meshes"][0]["primitives"][1]["attributes"].erase("POSITION"); }), Problem::InvalidAttribute);
+    EXPECT_EQ(solids(withoutPositions), Problem::InvalidAttribute);
     EXPECT_EQ(solids(unmerged), Problem::NotManifold);
 }
 
