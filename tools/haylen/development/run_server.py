@@ -2,6 +2,7 @@ import dataclasses
 import threading
 from collections.abc import Callable, Sequence
 
+from haylen.core.errors.file_access_error import FileAccessError
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.labeled_terminal import LabeledTerminal
 from haylen.development.run_builds import RunBuilds
@@ -66,9 +67,10 @@ class RunServer(CompanionServer):
         product, report = self.built
         try:
             self.builds.play(product, report, self.launch)
-        except HaylenError as error:
-            self.failure = error.message
-            self.terminal.error(error.message, error.details)
+        except (HaylenError, OSError) as error:
+            failure = FileAccessError.of(error) if isinstance(error, OSError) else error
+            self.failure = failure.message
+            self.terminal.error(failure.message, failure.details)
         with self.lock:
             stop = None if self.ending else self.stop_app
         if stop is not None:
