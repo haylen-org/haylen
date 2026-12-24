@@ -56,9 +56,8 @@ class HaylenLoader {
         }
 
         // The page shows the error screen of the runtime once the app runs, so only failures before that replace the splash, which fades out once the runtime ends it.
-        this.splash.follow(Module.haylen);
-
         try {
+            this.splash.follow(Module.haylen, new URL(this.addressOf(this.runtimeScript()), document.baseURI).href);
             await this.startRuntime();
         } catch (error) {
             this.splash.fail("The app could not be loaded.", String(error.message || error));
@@ -200,14 +199,16 @@ class HaylenLoader {
         return Promise.all(files.map((file, index) => this.download(file, index, received, totals)));
     }
 
+    // The page side alone starts the Worker mode, and the runtime script holds both sides.
+    runtimeScript() {
+        return Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js";
+    }
+
+    // The splash shows why a script does not load or run.
     static loadScript(url) {
-        return new Promise((resolve, reject) => {
-            const script = document.createElement("script");
-            script.src = url;
-            script.onload = resolve;
-            script.onerror = () => reject(new Error("The script \"" + url + "\" could not be loaded."));
-            document.body.appendChild(script);
-        });
+        const script = document.createElement("script");
+        script.src = url;
+        document.body.appendChild(script);
     }
 
     // A protected release downloads only its manifests and its app domain before the app starts, and the content streams in as the app needs it, while development downloads the zipped package. The runtime compiles the bytes of the module downloaded here, so the browser fetches it only once, and in the Worker mode the bytes go to the worker, which compiles them.
@@ -274,7 +275,7 @@ class HaylenLoader {
             Module.haylen.serviceWorker = config.serviceWorker;
         }
         HaylenLoader.step("The page starts the runtime.");
-        await HaylenLoader.loadScript(this.addressOf(Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js"));
+        HaylenLoader.loadScript(this.addressOf(this.runtimeScript()));
     }
 
     // In a run of the app in development, the page follows the build of the site that the run serves. Once a native part of the app changed and the site built again, the server of the new build tells the page, which loads again with the same address, so the new build plays in development as the old one did.
