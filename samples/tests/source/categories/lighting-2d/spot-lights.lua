@@ -59,7 +59,7 @@ function SpotLights:update(dt)
     lamp.innerAngle = self.cone * self.softness
     self.searchlights[1].rotation = math.pi * 0.25 + math.sin(self.time * 0.7) * 0.35
     self.searchlights[2].rotation = math.pi * 0.75 + math.sin(self.time * 0.9 + 1) * 0.35
-    self:status(string.format('The lantern shines fully within %.0f degrees of its aim and fades out by %.0f degrees.', math.deg(lamp.innerAngle), math.deg(lamp.outerAngle)))
+    self:status(string.format('The lantern shines fully across a cone of %.0f degrees and fades out at the edge of one of %.0f degrees.', math.deg(lamp.innerAngle), math.deg(lamp.outerAngle)))
 end
 
 -- Draws a searchlight seen from above: a round iron base and a barrel that turns with the light, outlined like the props, with its lens glowing in the color of the light. The housing keeps its colors whatever the light.
