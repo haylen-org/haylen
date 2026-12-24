@@ -192,7 +192,7 @@ Returns the value whose bounds lie closest to the point `point`, or `nil` when n
 | `maxDistance` | number | `math.huge` | How far the value may lie at most. A negative distance raises `A spatial query radius must not be negative.` |
 | `accept` | function | `nil` | A function that the structure calls with the candidates from the closest one on, until it returns a true value, skipping the candidates for which it returns a false value. |
 
-The function `accept` may remove values from the structure or clear it, such as objects it cleans up, and a removed value is not offered again. An error raised in `accept` leaves the call.
+A search with `accept` first sorts every value within `maxDistance`, so give one that is no larger than the search needs in a structure of many values. The function `accept` may remove values from the structure or clear it, such as objects it cleans up, and a removed value is not offered again. An error raised in `accept` leaves the call.
 
 ```lua
 local m = require('haylen.math')
