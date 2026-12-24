@@ -763,6 +763,9 @@ void ActionMap::play(std::shared_ptr<const Playback> value, std::size_t player) 
     refreshSequences();
     for (State& state : actions) {
         if (state.played) {
+            state.pendingPress = false;
+            state.pendingRelease = false;
+            state.releaseAfterPress = false;
             state.buffered = false;
         }
     }

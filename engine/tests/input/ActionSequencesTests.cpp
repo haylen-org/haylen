@@ -207,4 +207,21 @@ TEST_F(ActionSequencesTest, SavesAndRejectsSequences) {
     EXPECT_FALSE(map.save().contains("directions"));
 }
 
+// The press that starts a replay in its frame belongs to the time before it, so no step after the replay finds it.
+TEST_F(ActionSequencesTest, AReplayDropsThePressThatStartedIt) {
+    auto recording = std::make_shared<Recording>(Recording::Header{.buttons = {"attack"}});
+    recording->write(0, 0U);
+    recording->advance();
+
+    virtualInput.setButton("attack", true);
+    map.update(input, virtualInput, false);
+    map.play(std::make_shared<Playback>(recording), 0);
+    step({});
+    map.stop();
+    step({});
+    EXPECT_FALSE(map.isStepPressed("attack"));
+    EXPECT_FALSE(map.isStepReleased("attack"));
+    EXPECT_FALSE(map.consumePress("attack"));
+}
+
 } // namespace haylen::input
