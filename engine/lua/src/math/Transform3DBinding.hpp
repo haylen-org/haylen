@@ -28,6 +28,7 @@ class Transform3DBinding final {
     [[nodiscard]] static haylen::math::Vec3 applyNormal(const haylen::math::Transform3D& self, haylen::math::Vec3 normal);
     [[nodiscard]] static haylen::math::Vec3 applyInverse(const haylen::math::Transform3D& self, haylen::math::Vec3 point);
     [[nodiscard]] static haylen::math::Vec3 applyInverseVector(const haylen::math::Transform3D& self, haylen::math::Vec3 vector);
+    [[nodiscard]] static haylen::math::Quat applyInverseRotation(const haylen::math::Transform3D& self, haylen::math::Quat rotation);
     [[nodiscard]] static haylen::math::Transform3D inverse(const haylen::math::Transform3D& self);
     [[nodiscard]] static bool transformApproximately(const haylen::math::Transform3D& self, const haylen::math::Transform3D& other, std::optional<float> epsilon);
     static int dualQuatMultiply(lua_State* L);

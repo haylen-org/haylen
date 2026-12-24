@@ -39,20 +39,26 @@ void NodePlacer3D::place(Node3D node, const Node3D& space, const math::Mat4& tar
 
     // A node right under the space takes the matrix as it is, and any other one takes it through the space of its parent.
     const math::Transform3D held = node.getTransform();
+    const math::Quat facing = held.foldMirrors().rotation;
     math::Transform3D placed;
     if (parent == space) {
-        placed = split(target, held.rotation);
+        placed = split(target, facing);
     } else {
         const math::Mat4 world = space.getWorldMatrix() * target;
-        placed = split(parent.isValid() ? parent.getWorldMatrix().getAffineInverse() * world : world, held.rotation);
+        placed = split(parent.isValid() ? parent.getWorldMatrix().getAffineInverse() * world : world, facing);
     }
 
     // A part that the node does not inherit is where it sits in the world.
     if (const Inheritance3D inherited = node.getInheritance(); parent.isValid() && !inherited.isFull()) {
-        const math::Transform3D world = split(space.getWorldMatrix() * target, held.rotation);
+        const math::Transform3D world = split(space.getWorldMatrix() * target, facing);
         placed.position = inherited.position ? placed.position : world.position;
         placed.rotation = inherited.rotation ? placed.rotation : world.rotation;
         placed.scale = inherited.scale ? placed.scale : world.scale;
+    }
+
+    // A node that keeps its own scale keeps the half turn of its mirrors with it, so its rotation leaves that turn out.
+    if (!parts.scale) {
+        placed.rotation = placed.rotation * math::Transform3D{.scale = held.scale}.foldMirrors().rotation.getInverse();
     }
 
     placed.position = parts.position ? placed.position : held.position;

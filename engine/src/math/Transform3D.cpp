@@ -42,6 +42,22 @@ Vec3 Transform3D::applyInverseVector(Vec3 vector) const {
     return back.rotate(vector) / scale;
 }
 
+Quat Transform3D::applyInverseRotation(Quat turn) const {
+    return mirror(rotation.getInverse() * turn);
+}
+
+// The half turn runs around the axis that keeps its sign: x while both y and z mirror, z while only y does and y while only z does, and the sign that is left of the three goes to x.
+Transform3D Transform3D::foldMirrors() const noexcept {
+    const bool mirrorsY = std::signbit(scale.y);
+    const bool mirrorsZ = std::signbit(scale.z);
+    if (!mirrorsY && !mirrorsZ) {
+        return *this;
+    }
+
+    const Quat halfTurn{mirrorsY && mirrorsZ ? 1.0F : 0.0F, mirrorsY ? 0.0F : 1.0F, mirrorsZ ? 0.0F : 1.0F, 0.0F};
+    return {position, rotation * halfTurn, {mirrorsY == mirrorsZ ? scale.x : -scale.x, std::fabs(scale.y), std::fabs(scale.z)}};
+}
+
 Transform3D Transform3D::getInverse() const {
     checkScale();
     const Vec3 size{std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z)};

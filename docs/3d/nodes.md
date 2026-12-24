@@ -60,7 +60,7 @@ The world matrix places a node exactly. A parent that is scaled more along one a
 
 The world rotation and the world scale combine the rotations and the scales of the chain of the node and leave the shear out, since a rotation and a scale cannot hold one. They are what a camera, a light or a sound needs: the direction a node faces and how large it is.
 
-A negative scale mirrors a node along the axis that carries the minus, and the mirror stays there: `worldScale` keeps the minus on that axis, and `worldRotation` is always a plain turn without a mirror in it. The children of a mirrored node turn the other way around the two other axes and the same way around the mirrored one, so the world position, the world rotation and the world scale of a child give its world matrix again. A camera, a light, a sound or a body on a child therefore points where the model draws it:
+A negative scale mirrors a node along the axis that carries the minus, and you can mirror a node along `x`, `y`, `z` or several of them. The world parts say it in one form: `worldScale` holds at most one minus, which stands on `x`, and `worldRotation` holds the rest as a turn, so its forward and its up are always the ones that you see. The world position, the world rotation and the world scale give the world matrix again, up to the shear. A camera, a light, a sound or a body on a mirrored node or on a child of one therefore points where the model draws it:
 
 ```lua
 local hero = tree:add({scale = m.vec3(-1, 1, 1)})
@@ -68,7 +68,14 @@ local lamp = hero:add({rotation = m.fromAxisAngle(m.up(), 0.5)})
 
 -- The lamp turned to the left of the hero, which the mirror along `x` shows as a turn to the right.
 print(lamp.worldRotation:rotate(m.forward()).x > 0)
+
+-- A mirror along `z` turns the front of a node to its back.
+local reflection = tree:add({scale = m.vec3(1, 1, -1)})
+print(reflection.worldRotation:rotate(m.forward()).z > 0)
+print(reflection.worldScale) -- Vec3(-1.0, 1.0, 1.0)
 ```
+
+The own `rotation` and `scale` of a node always stay as you set them. So a node with its own minus on `y` or `z` reads another `worldRotation` than its `rotation`, even without a parent. A node that leaves a part of its parent out takes the other parts in this form too.
 
 You can also set the world position and the world rotation. The tree then sets the local position or rotation that gives it. Under a parent scaled to nothing on an axis, the local position has no answer, so setting the world position raises an error.
 

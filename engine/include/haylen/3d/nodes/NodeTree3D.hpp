@@ -206,6 +206,9 @@ class NodeTree3D final : public nodes::NodeTree {
 
     void updateNode(std::uint32_t index) noexcept;
 
+    // Keeps the rotation and the scale of a node in the world with its mirrors folded onto x, so the rotation shows where the node faces.
+    static void placeInWorld(Slot& slot, const math::Transform3D& placed) noexcept;
+
     // Under a parent that a negative scale mirrors, a turn runs the other way in the world, and turning it back takes the same change.
     [[nodiscard]] math::Quat mirrorUnder(std::uint32_t index, math::Quat rotation) const noexcept;
 

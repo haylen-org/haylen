@@ -34,6 +34,14 @@ class NodeTree3DTest : public ::testing::Test {
   protected:
     static constexpr float kTolerance = 1e-4F;
 
+    // A turn of 120 degrees around no axis of the space and no diagonal of it, so no mirror leaves it as it is.
+    static constexpr math::Quat kUneven{0.1F, 0.5F, 0.7F, 0.5F};
+
+    // The signs of a scale, a minus on x, y and z for each of the three bits.
+    [[nodiscard]] static math::Vec3 mirror(int bits) {
+        return {(bits & 1) != 0 ? -1.0F : 1.0F, (bits & 2) != 0 ? -1.0F : 1.0F, (bits & 4) != 0 ? -1.0F : 1.0F};
+    }
+
     [[nodiscard]] static math::Quat turn(math::Vec3 axis, float angle) {
         return math::Quat::fromAxisAngle(axis, angle);
     }
@@ -373,16 +381,51 @@ TEST_F(NodeTree3DTest, SetsWorldPlacesAndLooksAtATarget) {
     EXPECT_THROW(child.setRotation({0.0F, 0.0F, 0.0F, 0.0F}), std::invalid_argument);
 }
 
-// The lamp of a character that faces left through a negative scale shines to the side where its model draws it.
-TEST_F(NodeTree3DTest, TurnsTheChildrenOfAMirroredNodeWithTheModel) {
-    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
-    const Node3D hero = tree->add({.rotation = turn(math::Vec3::up(), 0.4F), .scale = {-2.0F, 2.0F, 2.0F}});
-    const Node3D arm = hero.add({.rotation = turn(math::Vec3::up(), 0.7F)});
-    Node3D lamp = arm.add({.position = {0.0F, 1.0F, 0.0F}, .rotation = turn(math::Vec3::right(), 0.3F)});
-    expectNear(math::Mat4::compose(lamp.getWorldPosition(), lamp.getWorldRotation(), lamp.getWorldScale()), lamp.getWorldMatrix());
+// Whatever axes a node and its parent mirror, the world parts of the node face where its matrix draws it, and setting what they read moves nothing.
+TEST_F(NodeTree3DTest, FacesWhereAMirroredNodeDraws) {
+    for (int signs = 0; signs < 64; ++signs) {
+        SCOPED_TRACE(signs);
+        const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+        const Node3D hero = tree->add({.position = {3.0F, -1.0F, 2.0F}, .rotation = kUneven, .scale = mirror(signs & 7) * 2.0F});
+        Node3D lamp = hero.add({.position = {0.5F, 1.0F, -2.0F}, .rotation = kUneven * kUneven, .scale = mirror(signs >> 3) * math::Vec3{1.0F, 2.0F, 3.0F}});
+        const math::Transform3D own = lamp.getTransform();
+        for (const Node3D& node : {hero, lamp}) {
+            const math::Mat4 world = node.getWorldMatrix();
+            const math::Vec3 scale = node.getWorldScale();
+            expectNear(math::Mat4::compose(node.getWorldPosition(), node.getWorldRotation(), scale), world);
+            expectNear(node.getWorldRotation().rotate(math::Vec3::forward()), world.applyVector(math::Vec3::forward()).getNormalized());
+            expectNear(node.getWorldRotation().rotate(math::Vec3::up()), world.applyVector(math::Vec3::up()).getNormalized());
+            EXPECT_TRUE(scale.y > 0.0F && scale.z > 0.0F);
+        }
 
-    lamp.lookAt({5.0F, 1.0F, -3.0F});
-    expectNear(lamp.getWorldMatrix().applyVector(math::Vec3::forward()).getNormalized(), (math::Vec3{5.0F, 1.0F, -3.0F} - lamp.getWorldPosition()).getNormalized());
+        const math::Mat4 drawn = lamp.getWorldMatrix();
+        lamp.setWorldPosition(lamp.getWorldPosition());
+        lamp.setWorldRotation(lamp.getWorldRotation());
+        expectNear(lamp.getWorldMatrix(), drawn);
+        expectNear(lamp.getRotation(), own.rotation);
+        EXPECT_EQ(lamp.getScale(), own.scale);
+
+        lamp.lookAt({5.0F, 1.0F, -3.0F});
+        expectNear(lamp.getWorldMatrix().applyVector(math::Vec3::forward()).getNormalized(), (math::Vec3{5.0F, 1.0F, -3.0F} - lamp.getWorldPosition()).getNormalized());
+
+        // A lamp that leaves the hero for the world and comes back keeps its place each time.
+        const math::Mat4 aimed = lamp.getWorldMatrix();
+        lamp.setParent({}, true);
+        expectNear(lamp.getWorldMatrix(), aimed);
+        lamp.setParent(hero, true);
+        expectNear(lamp.getWorldMatrix(), aimed);
+    }
+}
+
+// A node squashed to nothing on an axis still faces somewhere, so what stands on it, such as a light, keeps a direction.
+TEST_F(NodeTree3DTest, KeepsTheDirectionOfAMirroredNodeSquashedFlat) {
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    for (const math::Vec3 scale : {math::Vec3{0.0F, -1.0F, 1.0F}, math::Vec3{1.0F, 0.0F, -1.0F}, math::Vec3{-1.0F, -1.0F, 0.0F}, math::Vec3{-0.0F, -0.0F, -0.0F}}) {
+        const Node3D flat = tree->add({.rotation = kUneven, .scale = scale});
+        for (const Node3D& node : {flat, flat.add({.rotation = kUneven, .scale = {1.0F, -1.0F, 1.0F}})}) {
+            EXPECT_NEAR(node.getWorldRotation().getLength(), 1.0F, 1e-6F);
+        }
+    }
 }
 
 TEST_F(NodeTree3DTest, TellsTheListenersOfANodeUntilTheirOwnerGoes) {

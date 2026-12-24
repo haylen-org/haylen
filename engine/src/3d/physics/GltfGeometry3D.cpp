@@ -63,7 +63,7 @@ std::vector<math::Vec3> GltfGeometry3D::readPositions(const gltf::GltfDocument3D
 
 GltfGeometry3D::Placement GltfGeometry3D::place(const Placement& parent, const gltf::GltfNode3D& node) {
     const math::Transform3D local{.position = node.translation, .rotation = node.rotation.getNormalized(), .scale = node.scale};
-    Placement placement{.matrix = parent.matrix * node.getLocalMatrix(), .transform = parent.transform * local};
+    Placement placement{.matrix = parent.matrix * node.getLocalMatrix(), .transform = (parent.transform * local).foldMirrors()};
     const math::Mat3 linear = placement.matrix.getLinear();
     math::Vec3& scale = placement.transform.scale;
     scale = {std::copysign(linear.getColumn(0).getLength(), scale.x), std::copysign(linear.getColumn(1).getLength(), scale.y), std::copysign(linear.getColumn(2).getLength(), scale.z)};

@@ -3803,6 +3803,30 @@ local m = require('haylen.math')
 print(m.transform3d({0, 0, 0}, nil, {2, 2, 2}):applyInverseVector({2, 0, 0})) -- Vec3(1.0, 0.0, 0.0)
 ```
 
+### transform:applyInverseRotation(rotation)
+
+Returns the rotation of a child that the transform turns into `rotation`, whatever axes the transform mirrors, so it undoes the rotation of `parent * child`. A rotation of the transform that is all zero raises `The quaternion has no inverse, because its length is zero or not a finite number.`
+
+```lua
+local m = require('haylen.math')
+
+local ship = m.transform3d({0, 0, 0}, m.fromAxisAngle(m.up(), 0.5), {-1, 1, 1})
+local turret = m.transform3d({0, 0, 0}, m.fromAxisAngle(m.right(), 0.3))
+print(ship:applyInverseRotation((ship * turret).rotation):approximately(turret.rotation)) -- true
+```
+
+### transform:foldMirrors()
+
+Returns the same placement with at most one negative scale, which stands on `x`. Two mirrored axes make a half turn, which the rotation takes, so the forward and the up of the rotation are those that the object shows. This is the form of `mat4:decompose` and of the world parts of a [3D node](../3d/nodes.md#world-matrices-rotations-and-scales).
+
+```lua
+local m = require('haylen.math')
+
+local flipped = m.transform3d({0, 0, 0}, nil, {1, 1, -1}):foldMirrors()
+print(flipped.scale) -- Vec3(-1.0, 1.0, 1.0)
+print(flipped.rotation:rotate(m.forward()).z) -- 1.0, since the object faces the other way
+```
+
 ### transform:inverse()
 
 Returns the transform that undoes this one. Its scale must have the same size on every axis, up to the rounding of the numbers, and may mirror some of them, since the undoing of a scale that differs between axes after a rotation is no transform of this form. Such a scale raises `A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.`, and a scale of zero raises the error of `transform:applyNormal`.

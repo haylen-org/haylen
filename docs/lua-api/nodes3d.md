@@ -369,8 +369,8 @@ The properties `position`, `x`, `y`, `z`, `rotation`, `scale`, `worldPosition` a
 | `data` | table | read | A table for the app, the same for every handle of the node, which goes with the node. A node that C++ made with data starts it from that data, and data that is neither a JSON object nor an array raises an error that names the node. |
 | `worldMatrix` | Mat4 | read | The matrix that places the node in the world exactly. |
 | `worldPosition` | Vec3 | read and write | The position in the world. Setting it under a parent scaled to nothing raises `A node under a parent scaled to nothing has no local position for a world position.`. |
-| `worldRotation` | Quat | read and write | The rotation in the world, the rotations of the chain combined, each mirrored with the negative scales above it. |
-| `worldScale` | Vec3 | read | The scales of the chain combined. |
+| `worldRotation` | Quat | read and write | The rotation in the world, the rotations of the chain combined, with the forward and the up that the node shows under every [negative scale](../3d/nodes.md#world-matrices-rotations-and-scales) of the chain. Setting it keeps the scale of the node. |
+| `worldScale` | Vec3 | read | The scales of the chain combined, with at most one minus, which stands on `x`. |
 | `worldVisible` | boolean | read | Whether the node and every ancestor are visible and on. |
 | `worldEnabled` | boolean | read | Whether the node and every ancestor are on. |
 | `key` | integer | read | A number that names the node among every node its tree has held. |

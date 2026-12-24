@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/math/Transform3D.hpp"
+
 namespace haylen::math {
 
 Mat4 Mat4::compose(Vec3 translation, const Quat& rotation, Vec3 scale) noexcept {
@@ -161,12 +163,14 @@ Mat4::Decomposition Mat4::decompose() const {
         throw std::invalid_argument("The matrix scales an axis to zero or to infinity, so it holds no rotation.");
     }
 
+    // A matrix that mirrors is a turn after a mirror along all three axes, which folds into the one form that every placement takes.
     if (linear.getDeterminant() < 0.0F) {
-        scale.x = -scale.x;
+        scale = -scale;
     }
 
     const Mat3 rotation = Mat3::fromColumns(linear.getColumn(0) / scale.x, linear.getColumn(1) / scale.y, linear.getColumn(2) / scale.z);
-    return {getTranslation(), Quat::fromMatrix(rotation), scale};
+    const Transform3D placed = Transform3D{getTranslation(), Quat::fromMatrix(rotation), scale}.foldMirrors();
+    return {placed.position, placed.rotation, placed.scale};
 }
 
 // The new near plane keeps the points in front of `plane`, and the far plane tilts so it still passes through the far corner of the view that the plane faces, which keeps as much of the range of depth as the plane allows.

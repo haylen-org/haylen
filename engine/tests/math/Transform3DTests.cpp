@@ -85,6 +85,24 @@ TEST_F(Transform3DTest, InvertsUniformScaleAndRefusesTheRest) {
     EXPECT_THROW(static_cast<void>(flat.applyNormal(Vec3::up())), std::invalid_argument);
 }
 
+TEST_F(Transform3DTest, FoldsEveryMirrorOntoX) {
+    const Quat turn = Quat{0.1F, 0.5F, 0.7F, 0.5F};
+    for (const float x : {-1.0F, 1.0F}) {
+        for (const float y : {-2.0F, 2.0F}) {
+            for (const float z : {-3.0F, 3.0F}) {
+                const Transform3D placement{{1.0F, 2.0F, 3.0F}, turn, {x, y, z}};
+                const Transform3D folded = placement.foldMirrors();
+                EXPECT_EQ(folded.scale, Vec3(x * y * z < 0.0F ? -1.0F : 1.0F, 2.0F, 3.0F));
+                EXPECT_TRUE(Mat4::approximately(folded.toMatrix(), placement.toMatrix(), 1e-5F));
+                EXPECT_TRUE(Transform3D::approximately(Transform3D::fromMatrix(placement.toMatrix()), folded, 1e-5F));
+
+                const Transform3D child{{}, Quat::fromAxisAngle(Vec3::up(), 0.6F)};
+                EXPECT_TRUE(Quat::approximately(placement.applyInverseRotation((placement * child).rotation), child.rotation, 1e-5F));
+            }
+        }
+    }
+}
+
 TEST_F(Transform3DTest, ConvertsToAndFromMatricesAndInterpolates) {
     const Transform3D placement{{1.0F, 2.0F, 3.0F}, Quat::fromAxisAngle(Vec3::up(), 0.7F), {-1.0F, 2.0F, 3.0F}};
     EXPECT_TRUE(Transform3D::approximately(Transform3D::fromMatrix(placement.toMatrix()), placement, 1e-5F));

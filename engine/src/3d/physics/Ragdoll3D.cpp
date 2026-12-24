@@ -398,8 +398,7 @@ void Ragdoll3D::readParts(std::span<math::Transform3D> local, const math::Transf
         }
 
         worlds[bone] = toBone(parts[*part], worlds[bone].scale);
-        const math::Transform3D turned{.rotation = parent.rotation.getInverse() * worlds[bone].rotation};
-        local[bone].rotation = (math::Transform3D{.scale = parent.scale} * turned).rotation;
+        local[bone].rotation = parent.applyInverseRotation(worlds[bone].rotation);
         if (parent.scale.x != 0.0F && parent.scale.y != 0.0F && parent.scale.z != 0.0F) {
             local[bone].position = parent.applyInverse(worlds[bone].position);
         }

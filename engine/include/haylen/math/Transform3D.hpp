@@ -38,6 +38,12 @@ struct Transform3D {
     [[nodiscard]] Vec3 applyInverse(Vec3 point) const;
     [[nodiscard]] Vec3 applyInverseVector(Vec3 vector) const;
 
+    // Returns the rotation of a child that this transform turns into `turn`, which undoes the rotation of the product with a child, whatever axes this transform mirrors. Throws `std::invalid_argument` when the rotation of this transform has a length of zero.
+    [[nodiscard]] Quat applyInverseRotation(Quat turn) const;
+
+    // Returns the same placement with at most one negative scale, which stands on x. Two mirrored axes make a half turn, which the rotation takes, so its forward and its up are those that the object shows. A transform without a negative scale on y or z comes back as it is.
+    [[nodiscard]] Transform3D foldMirrors() const noexcept;
+
     // Returns the transform that undoes this one. Throws `std::invalid_argument` when the scale is zero on an axis or differs in size between axes by more than the rounding of floats, `kScaleRounding`, since the undoing of such a scale has no exact transform of this form and needs the inverse of `toMatrix`.
     [[nodiscard]] Transform3D getInverse() const;
 

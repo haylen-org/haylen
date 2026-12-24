@@ -78,6 +78,10 @@ haylen::math::Vec3 Transform3DBinding::applyInverseVector(const haylen::math::Tr
     return self.applyInverseVector(vector);
 }
 
+haylen::math::Quat Transform3DBinding::applyInverseRotation(const haylen::math::Transform3D& self, haylen::math::Quat rotation) {
+    return self.applyInverseRotation(rotation);
+}
+
 haylen::math::Transform3D Transform3DBinding::inverse(const haylen::math::Transform3D& self) {
     return self.getInverse();
 }
@@ -113,7 +117,7 @@ void Transform3DBinding::install(lua_State* L) {
     using haylen::math::Transform3D;
     using haylen::math::Vec3;
 
-    lua::ClassBuilder<Transform3D>(L).field<&Transform3D::position>("position").field<&Transform3D::rotation>("rotation").field<&Transform3D::scale>("scale").nestedField<&Transform3D::position, &Vec3::x>("x").nestedField<&Transform3D::position, &Vec3::y>("y").nestedField<&Transform3D::position, &Vec3::z>("z").method<&Transform3D::apply>("apply").method<&Transform3D::applyVector>("applyVector").function("applyNormal", &lua::Binding::function<&applyNormal>).function("applyInverse", &lua::Binding::function<&applyInverse>).function("applyInverseVector", &lua::Binding::function<&applyInverseVector>).function("inverse", &lua::Binding::function<&inverse>).method<&Transform3D::toMatrix>("matrix").function("lerp", &lua::Binding::function<&Transform3D::lerp>).function("approximately", &lua::Binding::function<&transformApproximately>).meta("__mul", &lua::Binding::native<&transformMultiply>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Transform3D>>).meta("__tostring", &lua::Binding::native<&transformToString>).install();
+    lua::ClassBuilder<Transform3D>(L).field<&Transform3D::position>("position").field<&Transform3D::rotation>("rotation").field<&Transform3D::scale>("scale").nestedField<&Transform3D::position, &Vec3::x>("x").nestedField<&Transform3D::position, &Vec3::y>("y").nestedField<&Transform3D::position, &Vec3::z>("z").method<&Transform3D::apply>("apply").method<&Transform3D::applyVector>("applyVector").function("applyNormal", &lua::Binding::function<&applyNormal>).function("applyInverse", &lua::Binding::function<&applyInverse>).function("applyInverseVector", &lua::Binding::function<&applyInverseVector>).function("applyInverseRotation", &lua::Binding::function<&applyInverseRotation>).method<&Transform3D::foldMirrors>("foldMirrors").function("inverse", &lua::Binding::function<&inverse>).method<&Transform3D::toMatrix>("matrix").function("lerp", &lua::Binding::function<&Transform3D::lerp>).function("approximately", &lua::Binding::function<&transformApproximately>).meta("__mul", &lua::Binding::native<&transformMultiply>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Transform3D>>).meta("__tostring", &lua::Binding::native<&transformToString>).install();
 
     lua::ClassBuilder<DualQuat>(L).method<&DualQuat::getRotation>("rotation").method<&DualQuat::getTranslation>("translation").method<&DualQuat::apply>("apply").function("normalized", &lua::Binding::function<&dualQuatNormalized>).method<&DualQuat::toMatrix>("matrix").function("approximately", &lua::Binding::function<&dualQuatApproximately>).meta("__mul", &lua::Binding::native<&dualQuatMultiply>).meta("__tostring", &lua::Binding::native<&dualQuatToString>).install();
 }

@@ -20,6 +20,8 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/SensorEvent3D.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "support/GltfFiles.hpp"
 
 namespace haylen::physics3d {
@@ -117,16 +119,24 @@ TEST_F(PhysicsGltf3DTest, MakesTheBodiesOfTheNodesWithTheirShapesMaterialsAndFil
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 
-// A cone that a negative scale turns over stands on its tip as the model does, while its body keeps the turn of its node.
+// A cone that a negative scale turns over stands on its tip as the model does, whatever axes the scale mirrors.
 TEST_F(PhysicsGltf3DTest, MirrorsTheShapeOfANodeWithANegativeScale) {
     PhysicsWorld3D world({}, backend);
+    const math::Quat turn{0.1F, 0.5F, 0.7F, 0.5F};
     const GltfPhysics3D upright(world, read(), {.categories = &categories});
-    const GltfPhysics3D mirrored(world, read([](core::Json& document) { document["nodes"][8]["scale"] = {1.0F, -1.0F, 1.0F}; }), {.categories = &categories});
-    const Body3D cone = *upright.findBody(8);
-    const Body3D turned = *mirrored.findBody(8);
-    ASSERT_GT(std::abs(cone.getShape()->getCenterOfMass().y), 0.01F);
-    EXPECT_NEAR(turned.getShape()->getCenterOfMass().y, -cone.getShape()->getCenterOfMass().y, 1.0e-4F);
-    EXPECT_NEAR(math::Quat::dot(turned.getTransform().rotation, cone.getTransform().rotation), 1.0F, 1.0e-4F);
+    const math::Vec3 center = upright.findBody(8)->getShape()->getCenterOfMass();
+    ASSERT_GT(std::abs(center.y), 0.01F);
+    for (const math::Vec3 scale : {math::Vec3{-1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, -1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, -1.0F}, math::Vec3{-1.0F, -1.0F, -1.0F}}) {
+        // clang-format off
+        const GltfPhysics3D mirrored(world, read([&](core::Json& document) {
+            document["nodes"][8]["rotation"] = {turn.x, turn.y, turn.z, turn.w};
+            document["nodes"][8]["scale"] = {scale.x, scale.y, scale.z};
+        }), {.categories = &categories});
+        // clang-format on
+        const Body3D body = *mirrored.findBody(8);
+        const math::Vec3 shown = body.getTransform().rotation.rotate(body.getShape()->getCenterOfMass());
+        EXPECT_TRUE(math::Vec3::approximately(shown, turn.rotate(scale * center), 1.0e-4F)) << scale.x << " " << scale.y << " " << scale.z;
+    }
 }
 
 // The cart lands on the ground on its box and its wheel, and the trigger that rides it stays a meter above its middle.

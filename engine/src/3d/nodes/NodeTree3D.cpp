@@ -105,8 +105,7 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
     const std::int32_t above = parents[index];
     if (above == kNone) {
         slot.world = shown.toMatrix();
-        slot.worldRotation = shown.rotation;
-        slot.worldScale = shown.scale;
+        placeInWorld(slot, shown);
         slot.worldEnabled = on;
         slot.worldVisible = slot.visible && on;
         return;
@@ -115,8 +114,10 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
     const Slot& parent = slots[static_cast<std::size_t>(above)];
     slot.worldEnabled = on && parent.worldEnabled;
     slot.worldVisible = slot.visible && slot.worldEnabled && parent.worldVisible;
-    slot.worldRotation = slot.inheritance.rotation ? parent.worldRotation * mirrorUnder(index, shown.rotation) : shown.rotation;
-    slot.worldScale = slot.inheritance.scale ? parent.worldScale * shown.scale : shown.scale;
+    placeInWorld(slot, {
+                           .rotation = slot.inheritance.rotation ? parent.worldRotation * mirrorUnder(index, shown.rotation) : shown.rotation,
+                           .scale = slot.inheritance.scale ? parent.worldScale * shown.scale : shown.scale,
+                       });
     if (slot.inheritance.isFull()) {
         slot.world = parent.world * shown.toMatrix();
         return;
@@ -126,10 +127,15 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
     slot.world = math::Mat4::compose(position, slot.worldRotation, slot.worldScale);
 }
 
+void NodeTree3D::placeInWorld(Slot& slot, const math::Transform3D& placed) noexcept {
+    const math::Transform3D folded = placed.foldMirrors();
+    slot.worldRotation = folded.rotation;
+    slot.worldScale = folded.scale;
+}
+
 math::Quat NodeTree3D::mirrorUnder(std::uint32_t index, math::Quat rotation) const noexcept {
     const math::Vec3 scale = slots[static_cast<std::size_t>(parents[index])].worldScale;
-    const bool mirrored = std::signbit(scale.x) || std::signbit(scale.y) || std::signbit(scale.z);
-    if (!mirrored || !slots[index].inheritance.scale) {
+    if (!std::signbit(scale.x) || !slots[index].inheritance.scale) {
         return rotation;
     }
 
@@ -409,8 +415,8 @@ void NodeTree3D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWor
     steps.settle(index);
     if (keepWorld) {
         setWorldPosition(index, worldPosition);
-        setWorldRotation(index, worldRotation);
         setWorldScale(index, worldScale);
+        setWorldRotation(index, worldRotation);
     }
 }
 
@@ -437,9 +443,14 @@ void NodeTree3D::setWorldPosition(std::uint32_t index, math::Vec3 value) {
     markChanged(index);
 }
 
+// The world rotation holds the half turn that the mirrors of the node itself fold into, which leaves it again here, so the node keeps its own scale.
 void NodeTree3D::setWorldRotation(std::uint32_t index, math::Quat value) {
     Slot& slot = slots[index];
-    const math::Quat rotation = value.getNormalized();
+    math::Quat rotation = value.getNormalized();
+    if (std::signbit(slot.scale.y) || std::signbit(slot.scale.z)) {
+        rotation = rotation * math::Transform3D{.scale = slot.scale}.foldMirrors().rotation.getInverse();
+    }
+
     const std::int32_t parent = parents[index];
     if (parent == kNone || !slot.inheritance.rotation) {
         slot.rotation = rotation;
@@ -451,10 +462,13 @@ void NodeTree3D::setWorldRotation(std::uint32_t index, math::Quat value) {
     markChanged(index);
 }
 
+// The world scale holds its mirror on x alone, so the node keeps the mirrors of its own y and z, and x takes the one that is left.
 void NodeTree3D::setWorldScale(std::uint32_t index, math::Vec3 value) {
     Slot& slot = slots[index];
     const std::int32_t parent = parents[index];
-    slot.scale = parent == kNone || !slot.inheritance.scale ? value : value / slots[static_cast<std::size_t>(parent)].worldScale;
+    const math::Vec3 scale = parent == kNone || !slot.inheritance.scale ? value : value / slots[static_cast<std::size_t>(parent)].worldScale;
+    const bool turns = std::signbit(slot.scale.y) == std::signbit(slot.scale.z);
+    slot.scale = {turns ? scale.x : -scale.x, std::copysign(scale.y, slot.scale.y), std::copysign(scale.z, slot.scale.z)};
     markChanged(index);
 }
 
