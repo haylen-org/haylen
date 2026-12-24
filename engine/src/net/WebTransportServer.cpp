@@ -135,7 +135,7 @@ void WebTransportServer::hear(std::uint32_t player, Peer::Channel stream, std::s
 void WebTransportServer::hearDatagram(std::uint32_t player, std::span<const std::byte> datagram) {
     Client& client = clients.at(player);
     try {
-        const MessageFraming::Message message = MessageFraming::readPacket(datagram, getMaxMessageSize(Peer::Channel::Unreliable));
+        const MessageFraming::Message message = MessageFraming::readPacket(datagram, WebTransportSession::kMaxDatagramSize);
         client.receivedBytes += message.data.size();
         events->add(Peer::EventKind::Received, player, message.channel, message.data);
     } catch (const MessageFraming::Error& error) {

@@ -611,4 +611,15 @@ TEST_F(WebTransportSessionTest, SendsAnUnreliableMessageInOneDatagramAndRefusesO
     EXPECT_NO_THROW(peer.send(Transports::kServerPlayer, Peer::Channel::ReliableOrdered, larger));
 }
 
+// Each side measures the room of its own datagrams, so a server whose path carries more than the one of the client keeps its player.
+TEST_F(WebTransportSessionTest, ReceivesAnUnreliableMessageLargerThanTheOnesItSends) {
+    transports.setDatagramSize(100);
+    const auto [session, peer] = open();
+    transports.setDatagramSize(200);
+    transports.getServer().send(2, Peer::Channel::Unreliable, std::vector<std::byte>(150, std::byte{1}));
+    transports.step();
+    EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Received});
+    EXPECT_TRUE(readEvents(*session).empty());
+}
+
 } // namespace haylen::net

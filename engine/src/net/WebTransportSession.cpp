@@ -215,7 +215,7 @@ void WebTransportSession::hear(const platform::WebTransportsClient::Event& event
 void WebTransportSession::readDatagram(std::span<const std::byte> data) {
     receivedBytes += data.size();
     try {
-        const MessageFraming::Message message = MessageFraming::readPacket(data, getMaxMessageSize(Peer::Channel::Unreliable));
+        const MessageFraming::Message message = MessageFraming::readPacket(data, kMaxDatagramSize);
         arrivals.add({.kind = Peer::EventKind::Received, .channel = message.channel}, message.data);
     } catch (const MessageFraming::Error& error) {
         fail(Failure::Code::BadData, error.what());

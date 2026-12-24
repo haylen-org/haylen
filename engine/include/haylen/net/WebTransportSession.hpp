@@ -64,6 +64,8 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     // The largest message of the reliable channels, and the room of a datagram until the connection reports its own.
     static constexpr std::uint64_t kMaxReliableSize = 262144;
     static constexpr std::uint64_t kDefaultDatagramSize = 1200;
+    // The largest datagram that either side takes, which is the largest of UDP, since each side measures the room of the datagrams that it sends alone.
+    static constexpr std::uint64_t kMaxDatagramSize = 65535;
 
     // Connects through the function of the fallback where the service is absent and the options name a fallback address. Throws `core::ContractError` with `unsupported` on a platform without the service and without a fallback address, `std::invalid_argument` for an address that does not start with `https://`, a fallback address that does not start with `ws://` or `wss://`, the server ID 0, a hash that is not 64 hexadecimal digits and a keep-alive that does not come before the idle timeout of `WebTransport`, and `std::logic_error` for a fallback that it needs without the function that connects it.
     [[nodiscard]] static std::shared_ptr<WebTransportSession> create(platform::WebTransportsClient service, Options options, const ConnectFallback& connectFallback = {});
