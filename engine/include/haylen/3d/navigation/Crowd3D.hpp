@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -115,7 +116,7 @@ class Crowd3D final : public std::enable_shared_from_this<Crowd3D> {
     std::size_t addFilter(const NavQueryFilter3D& filter);
     void setFilter(std::size_t index, const NavQueryFilter3D& filter);
 
-    // The index of the filter of the crowd that equals this one, which it adds when none does, so agents that walk alike share one.
+    // The index of the filter of the crowd that equals this one, which it adds when none does, so agents that walk alike share one. Once the crowd holds 16 filters, a new one takes the place of one that this function added and that no agent walks by any more. Throws `std::invalid_argument` when agents walk by all of them.
     std::size_t shareFilter(const NavQueryFilter3D& filter);
 
     // The filters by their indices, the default one first.
@@ -189,6 +190,7 @@ class Crowd3D final : public std::enable_shared_from_this<Crowd3D> {
     Options options;
     std::vector<std::string> areas;
     std::vector<NavQueryFilter3D> filters{NavQueryFilter3D{}};
+    std::bitset<kMaxFilters> shared;
     std::unordered_map<AgentId, AgentOptions> agents;
     std::unique_ptr<CrowdBackend3D> backend;
 };

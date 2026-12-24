@@ -167,9 +167,9 @@ bool AgentComponent3D::update(Agent& agent) {
     Crowd3D& crowd = *agent.place->crowd;
     if (agent.changed) {
         Crowd3D::AgentOptions options = agent.settings.toOptions();
-        options.filter = crowd.shareFilter(agent.filter);
         agent.changed = false;
         try {
+            options.filter = crowd.shareFilter(agent.filter);
             crowd.setAgent(agent.id, options);
         } catch (const std::invalid_argument& error) {
             throw std::invalid_argument("The agent of the node \"" + agent.node.getPath() + "\" does not take its new values. " + error.what());

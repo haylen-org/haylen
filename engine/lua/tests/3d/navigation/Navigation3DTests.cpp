@@ -100,9 +100,10 @@ TEST_F(Navigation3DTest, WeighsAndSkipsAreasByTheirNames) {
     EXPECT_EQ(lua("return table.concat(field.areas, ' ') .. ' ' .. mesh:area('road') .. ' ' .. slow:cost('grass') .. ' ' .. tostring(noRoad:excluded('road'))"), "ground grass road 3 10.0 true");
     EXPECT_EQ(lua("return tostring(mesh:findPath({-12, 0, 0}, {12, 0, 0}, {filter = slow}).length > 28)"), "true");
 
-    // A crowd gives every agent that walks with a filter another one at once.
-    fixture.runLua("crowd = navigation3d.newCrowd(mesh, {maxAgents = 2}) walker = crowd:addAgent({position = {-10, 0, 0}, filter = slow}) crowd:setFilter(slow, noRoad) crowd:setFilter(nil, slow)");
-    EXPECT_NE(lua("crowd:setFilter(nil, noRoad)").find("No agent of the crowd walks with this filter."), std::string::npos);
+    // A crowd gives every agent that walks with a filter another one at once, also once two filters became one.
+    fixture.runLua("crowd = navigation3d.newCrowd(mesh, {maxAgents = 2}) walker = crowd:addAgent({position = {-10, 0, 0}, filter = slow}) other = crowd:addAgent({position = {10, 0, 0}, filter = noRoad}) crowd:setFilter(slow, noRoad) crowd:setFilter(noRoad, slow) crowd:setFilter(nil, noRoad) crowd:setFilter(nil, slow)");
+    EXPECT_EQ(lua("return crowd:agentOptions(walker).filter:cost('grass') .. ' ' .. crowd:agentOptions(other).filter:cost('grass')"), "10.0 10.0");
+    EXPECT_NE(lua("crowd:setFilter(noRoad, slow)").find("No agent of the crowd walks with this filter."), std::string::npos);
     EXPECT_EQ(lua("return tostring(mesh:findNearest({0, 0, 7.5}, {filter = noRoad, searchExtents = {0.5, 1, 0.5}}))"), "nil");
 }
 

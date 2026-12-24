@@ -319,4 +319,31 @@ TEST_F(Crowd2DTest, ChangesTheValuesOfAnAgentOnItsWay) {
     EXPECT_FLOAT_EQ(crowd.getAgentOptions(id).maxSpeed, 10.0F);
 }
 
+// An agent that changes its filter again and again uses one place of the crowd, and only different filters that agents walk by at once fill it.
+TEST_F(Crowd2DTest, GivesThePlaceOfAFilterThatNoAgentWalksByToANewOne) {
+    const NavMesh2D mesh = plaza();
+    Crowd2D crowd(mesh);
+    // clang-format off
+    const auto costing = [](int cost) {
+        NavQueryFilter2D filter;
+        filter.setCost(1, static_cast<float>(cost));
+        return filter;
+    };
+    // clang-format on
+
+    Crowd2D::AgentOptions options{.position = {-200.0F, 300.0F}};
+    const Crowd2D::AgentId id = crowd.addAgent(options);
+    for (int cost = 2; cost < 50; ++cost) {
+        options.filter = crowd.shareFilter(costing(cost));
+        crowd.setAgent(id, options);
+        EXPECT_EQ(crowd.getFilters()[crowd.getAgentOptions(id).filter], costing(cost));
+    }
+
+    for (int cost = 100; cost < 114; ++cost) {
+        options.filter = crowd.shareFilter(costing(cost));
+        static_cast<void>(crowd.addAgent(options));
+    }
+    EXPECT_THROW(static_cast<void>(crowd.shareFilter(costing(200))), std::invalid_argument);
+}
+
 } // namespace haylen::navigation2d

@@ -55,7 +55,29 @@ void Crowd3D::setFilter(std::size_t index, const NavQueryFilter3D& filter) {
 
 std::size_t Crowd3D::shareFilter(const NavQueryFilter3D& filter) {
     const auto found = std::ranges::find(filters, filter);
-    return found != filters.end() ? static_cast<std::size_t>(found - filters.begin()) : addFilter(filter);
+    if (found != filters.end()) {
+        return static_cast<std::size_t>(found - filters.begin());
+    }
+
+    if (filters.size() < kMaxFilters) {
+        const std::size_t index = addFilter(filter);
+        shared.set(index);
+        return index;
+    }
+
+    // A filter that this function added and that no agent walks by any more gives its place to the new one.
+    std::bitset<kMaxFilters> walked;
+    for (const auto& [id, agent] : agents) {
+        walked.set(agent.filter);
+    }
+    for (std::size_t index = 0; index < kMaxFilters; ++index) {
+        if (shared.test(index) && !walked.test(index)) {
+            setFilter(index, filter);
+            return index;
+        }
+    }
+
+    throw std::invalid_argument("The agents of a crowd walk by at most 16 different filters at once, the one of the agents that name none included.");
 }
 
 Crowd3D::AgentId Crowd3D::addAgent(const AgentOptions& value) {

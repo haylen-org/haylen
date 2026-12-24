@@ -534,7 +534,7 @@ print(crowd:agentOptions(guard).maxSpeed) -- 1.5
 
 ### crowd:setFilter(filter, replacement)
 
-Gives every agent that walks with the [`NavQueryFilter3D`](#navqueryfilter3d) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that named none. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
+Gives every agent that walks with the [`NavQueryFilter3D`](#navqueryfilter3d) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that name none, those that join later too. The agents of one crowd walk by at most 16 different filters at once, and a filter that no agent walks by any more leaves its place to a new one. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
 
 ```lua
 local careful = mesh:newFilter({excluded = {'bridge'}})
@@ -735,7 +735,7 @@ The point that `agent:walkTo` sent the agent to, or `nil` once it arrived or sto
 
 ### agent.filter
 
-The [`NavQueryFilter3D`](#navqueryfilter3d) of the areas that the agent walks, which an app also sets, such as `agent.filter = mesh:newFilter({costs = {mud = 4}})`. The agents of one crowd share up to 16 filters.
+The [`NavQueryFilter3D`](#navqueryfilter3d) of the areas that the agent walks, which an app also sets, such as `agent.filter = mesh:newFilter({costs = {mud = 4}})`. The agents of one crowd walk by at most 16 different filters at once.
 
 ### agent.component, agent.mesh, agent.crowd and agent.id
 
@@ -1394,7 +1394,7 @@ An [`Agent3D`](#agent3d) sends these events after the update that causes them. A
 | `The radius of an agent cannot pass the largest radius of the agents of its crowd.` | The `radius` of an agent is above the `maxAgentRadius` of its crowd. |
 | `The target of an agent must be a point of finite numbers.` | A target of `crowd:setTarget` or `agent:walkTo` is not finite. |
 | `The velocity of an agent must be a vector of finite numbers.` | A velocity of `crowd:setVelocity` or `agent:steer` is not finite. |
-| `A crowd holds at most 16 filters.` | The agents of a crowd walk with more than 16 filters. |
+| `The agents of a crowd walk by at most 16 different filters at once, the one of the agents that name none included.` | The agents of a crowd walk with more than 16 different filters at the same time. |
 | `The agent of the node "<path>" does not join the crowd of its mesh. <reason>` | An `agent3d` component is larger than the `maxAgentRadius` of its crowd, or the crowd is full or has no room for its filter. |
 | `The agent of the node "<path>" does not take its new values. <reason>` | A property of a walking `agent3d` component went out of the range of its crowd. |
 | `The property "turnSpeed" of the "agent3d" component takes a finite number of radians per second of at least zero.` | The `turnSpeed` of an agent is out of range. |

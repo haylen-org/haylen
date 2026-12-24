@@ -2,7 +2,7 @@
 
 #include <lua.hpp>
 
-#include <algorithm>
+#include <bitset>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -68,18 +68,33 @@ haylen::navigation3d::Crowd3D::AgentOptions CrowdBinding::readAgent(lua_State* L
     return options;
 }
 
-// Gives every agent that walks with a filter another one with `setFilter(filter, replacement)`, where a nil filter is the one of the agents that named none.
+// Gives every agent that walks with a filter another one with `setFilter(filter, replacement)`, where a nil filter is the one of the agents that name none, now and later.
 int CrowdBinding::setFilter(lua_State* L) {
-    ScriptedCrowd3D& self = checkSelf(L);
-    const haylen::navigation3d::NavQueryFilter3D current = lua_isnoneornil(L, 2) ? haylen::navigation3d::NavQueryFilter3D{} : lua::Userdata::check<ScriptedQueryFilter3D>(L, 2).filter;
+    haylen::navigation3d::Crowd3D& crowd = *checkSelf(L).crowd;
     const haylen::navigation3d::NavQueryFilter3D& replacement = lua::Userdata::check<ScriptedQueryFilter3D>(L, 3).filter;
-    const std::vector<haylen::navigation3d::NavQueryFilter3D>& filters = self.crowd->getFilters();
-    const auto found = std::ranges::find(filters, current);
-    if (found == filters.end()) {
+    if (lua_isnoneornil(L, 2)) {
+        crowd.setFilter(0, replacement);
+        return 0;
+    }
+
+    // Two places of the crowd hold equal filters once a filter took the value of another one, so each one that agents walk by changes.
+    const haylen::navigation3d::NavQueryFilter3D current = lua::Userdata::check<ScriptedQueryFilter3D>(L, 2).filter;
+    std::bitset<haylen::navigation3d::Crowd3D::kMaxFilters> found;
+    for (const haylen::navigation3d::Crowd3D::AgentId id : crowd.getAgents()) {
+        const std::size_t index = crowd.getAgentOptions(id).filter;
+        if (crowd.getFilters()[index] == current) {
+            found.set(index);
+        }
+    }
+    if (found.none()) {
         throw std::invalid_argument("No agent of the crowd walks with this filter. Name a filter that \"addAgent\" or \"setFilter\" gave the agents.");
     }
 
-    self.crowd->setFilter(static_cast<std::size_t>(found - filters.begin()), replacement);
+    for (std::size_t index = 0; index < found.size(); ++index) {
+        if (found.test(index)) {
+            crowd.setFilter(index, replacement);
+        }
+    }
     return 0;
 }
 

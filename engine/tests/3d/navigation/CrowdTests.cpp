@@ -318,4 +318,31 @@ TEST_F(Crowd3DTest, StopsAnAgentWhoseTargetGoesAway) {
     EXPECT_EQ(crowd.getVelocity(id), math::Vec3{});
 }
 
+// An agent that changes its filter again and again uses one place of the crowd, and only different filters that agents walk by at once fill it.
+TEST_F(Crowd3DTest, GivesThePlaceOfAFilterThatNoAgentWalksByToANewOne) {
+    const NavMesh3D mesh = plaza();
+    Crowd3D crowd(mesh);
+    // clang-format off
+    const auto costing = [](int cost) {
+        NavQueryFilter3D filter;
+        filter.setCost(1, static_cast<float>(cost));
+        return filter;
+    };
+    // clang-format on
+
+    Crowd3D::AgentOptions options{.position = {-20.0F, 0.0F, 30.0F}};
+    const Crowd3D::AgentId id = crowd.addAgent(options);
+    for (int cost = 2; cost < 50; ++cost) {
+        options.filter = crowd.shareFilter(costing(cost));
+        crowd.setAgent(id, options);
+        EXPECT_EQ(crowd.getFilters()[crowd.getAgentOptions(id).filter], costing(cost));
+    }
+
+    for (int cost = 100; cost < 114; ++cost) {
+        options.filter = crowd.shareFilter(costing(cost));
+        static_cast<void>(crowd.addAgent(options));
+    }
+    EXPECT_THROW(static_cast<void>(crowd.shareFilter(costing(200))), std::invalid_argument);
+}
+
 } // namespace haylen::navigation3d

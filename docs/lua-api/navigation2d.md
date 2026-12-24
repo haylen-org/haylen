@@ -1263,7 +1263,7 @@ print(crowd:agentOptions(guard).maxSpeed) -- 40.0
 
 ### crowd:setFilter(filter, replacement)
 
-Gives every agent that walks with the [`NavQueryFilter2D`](#navqueryfilter2d) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that named none. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
+Gives every agent that walks with the [`NavQueryFilter2D`](#navqueryfilter2d) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that name none, those that join later too. The agents of one crowd walk by at most 16 different filters at once, and a filter that no agent walks by any more leaves its place to a new one. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
 
 ```lua
 local careful = mesh:newFilter({excluded = {'bridge'}})
@@ -1884,7 +1884,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `The position of an agent must be a point of finite numbers.` | The position of an agent of a crowd is not finite. |
 | `The target of an agent must be a point of finite numbers.` | The target of an agent of a crowd is not finite. |
 | `The velocity of an agent must be a vector of finite numbers.` | The velocity of an agent of a crowd is not finite. |
-| `A crowd holds at most 16 filters.` | The agents of a crowd walk with more than 16 filters. |
+| `The agents of a crowd walk by at most 16 different filters at once, the one of the agents that name none included.` | The agents of a crowd walk with more than 16 different filters at the same time. |
 | `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.` | The method `crowd:setFilter` named a filter that no agent walks with. |
 | `The positions of <count> agents need <numbers> numbers, but there is room for <size>.` | The buffer of `crowd:readPositions` is too short, and the same sentence names the velocities of `crowd:readVelocities`. |
 | `The targets of <count> agents need <numbers> numbers, but there are <size>.` | The buffer of `crowd:setTargets` is too short. |
