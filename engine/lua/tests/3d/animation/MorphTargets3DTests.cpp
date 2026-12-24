@@ -51,7 +51,7 @@ TEST_F(MorphTargets3DTest, FindsTargetsByNameAndFaceExpression) {
     )");
     // clang-format on
     EXPECT_EQ(lua("return face:find('jawOpen') .. ' ' .. face:find(animation3d.faceExpressions[1]) .. ' ' .. tostring(face:find('cheekPuff')) .. ' ' .. #animation3d.faceExpressions .. ' ' .. animation3d.faceExpressions[18]"), "1 2 nil 52 jawOpen");
-    EXPECT_NE(lua("animation3d.newMorphTargets(4, {{name = 'smile', vertices = {5}, positions = {0, 0, 0}}})").find("The morph target \"smile\" names vertex 4 at place 0"), std::string::npos);
+    EXPECT_NE(lua("animation3d.newMorphTargets(4, {{name = 'smile', vertices = {5}, positions = {0, 0, 0}}})").find("Morph target 1 names vertex 5 at place 1"), std::string::npos);
     EXPECT_NE(lua("animation3d.newMorphTargets(4, {{name = 'smile', vertices = {0.5}}})").find("The vertices of morph target 1 are whole numbers counted from 1, while one of them is 0.5."), std::string::npos);
     EXPECT_NE(lua("animation3d.newMorphTargets(4, {{name = 'smile', colors = {}}})").find("Unknown option \"colors\"."), std::string::npos);
 }

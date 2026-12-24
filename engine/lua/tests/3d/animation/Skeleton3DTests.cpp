@@ -129,7 +129,7 @@ TEST_F(Skeleton3DTest, PoseBatchesPoseCrowds) {
     EXPECT_EQ(lua("return crowd.count .. ' ' .. crowd.paletteSize .. ' ' .. string.format('%.2f', crowd:time(3))"), "12 36 0.40");
     EXPECT_EQ(lua("for index = 1, 36 do if math.abs(own[index] - palettes[72 + index]) > 1e-6 then return 'differs at ' .. index end end return 'same'"), "same");
     EXPECT_EQ(lua("crowd:remove(1) crowd:setSpeed(1, 2) crowd:setTimes(collections.newFloatBuffer(11, 0.5)) return crowd.count .. ' ' .. crowd:time(11)"), "11 0.5");
-    EXPECT_NE(lua("crowd:time(0)").find("characters are numbered from one"), std::string::npos);
+    EXPECT_NE(lua("crowd:time(12)").find("The pose batch holds 11 characters, counted from 1, so it has no character 12."), std::string::npos);
     EXPECT_NE(lua("crowd:add(wave, {pace = 2})").find("Unknown option \"pace\"."), std::string::npos);
 }
 

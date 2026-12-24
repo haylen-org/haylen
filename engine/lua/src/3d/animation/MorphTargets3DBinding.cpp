@@ -57,7 +57,12 @@ int MorphTargets3DBinding::create(lua_State* L) {
                 throw std::invalid_argument(std::format("The vertices of morph target {} are whole numbers counted from 1, while one of them is {}.", place, vertex));
             }
 
-            target.vertices.push_back(static_cast<std::uint32_t>(vertex) - 1);
+            const auto number = static_cast<std::uint32_t>(vertex);
+            if (number > vertexCount || (!target.vertices.empty() && number <= target.vertices.back() + 1)) {
+                throw std::invalid_argument(std::format("Morph target {} names vertex {} at place {}, while the vertices of a target grow and lie among the {} vertices of the mesh.", place, number, target.vertices.size() + 1, vertexCount));
+            }
+
+            target.vertices.push_back(number - 1);
         }
 
         for (const auto& [key, list] : {std::pair{"positions", &target.positions}, std::pair{"normals", &target.normals}, std::pair{"tangents", &target.tangents}}) {

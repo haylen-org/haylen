@@ -34,8 +34,8 @@ class PoseBatch3DBinding final {
 
     [[nodiscard]] static haylen::animation3d::PoseBatch3D& check(lua_State* L);
 
-    // Reads the character at the stack index, counted from 1.
-    [[nodiscard]] static std::size_t readCharacter(lua_State* L, int index);
+    // Reads the place of a character of the batch at the second argument, counted from 1.
+    [[nodiscard]] static std::size_t readCharacter(lua_State* L, const haylen::animation3d::PoseBatch3D& batch);
 
     static int add(lua_State* L);
     static int remove(lua_State* L);

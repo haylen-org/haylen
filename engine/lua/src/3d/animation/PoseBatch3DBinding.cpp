@@ -27,9 +27,12 @@ PoseBatch3D& PoseBatch3DBinding::check(lua_State* L) {
     return lua::Userdata::check<PoseBatch3D>(L, 1);
 }
 
-std::size_t PoseBatch3DBinding::readCharacter(lua_State* L, int index) {
-    const lua_Integer character = lua::Stack::read<lua_Integer>(L, index);
-    luaL_argcheck(L, character >= 1, index, "characters are numbered from one");
+std::size_t PoseBatch3DBinding::readCharacter(lua_State* L, const PoseBatch3D& batch) {
+    const lua_Integer character = lua::Stack::read<lua_Integer>(L, 2);
+    if (character < 1 || static_cast<std::size_t>(character) > batch.getCount()) {
+        throw std::invalid_argument(std::format("The pose batch holds {} characters, counted from 1, so it has no character {}.", batch.getCount(), character));
+    }
+
     return static_cast<std::size_t>(character - 1);
 }
 
@@ -57,27 +60,32 @@ int PoseBatch3DBinding::add(lua_State* L) {
 }
 
 int PoseBatch3DBinding::remove(lua_State* L) {
-    check(L).remove(readCharacter(L, 2));
+    PoseBatch3D& batch = check(L);
+    batch.remove(readCharacter(L, batch));
     return 0;
 }
 
 int PoseBatch3DBinding::setClip(lua_State* L) {
-    check(L).setClip(readCharacter(L, 2), lua::Userdata::checkShared<haylen::animation3d::Clip3D>(L, 3));
+    PoseBatch3D& batch = check(L);
+    batch.setClip(readCharacter(L, batch), lua::Userdata::checkShared<haylen::animation3d::Clip3D>(L, 3));
     return 0;
 }
 
 int PoseBatch3DBinding::setTime(lua_State* L) {
-    check(L).setTime(readCharacter(L, 2), lua::Stack::read<float>(L, 3));
+    PoseBatch3D& batch = check(L);
+    batch.setTime(readCharacter(L, batch), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
 int PoseBatch3DBinding::setSpeed(lua_State* L) {
-    check(L).setSpeed(readCharacter(L, 2), lua::Stack::read<float>(L, 3));
+    PoseBatch3D& batch = check(L);
+    batch.setSpeed(readCharacter(L, batch), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
 int PoseBatch3DBinding::time(lua_State* L) {
-    lua::Stack::push(L, check(L).getTime(readCharacter(L, 2)));
+    const PoseBatch3D& batch = check(L);
+    lua::Stack::push(L, batch.getTime(readCharacter(L, batch)));
     return 1;
 }
 

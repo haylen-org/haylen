@@ -82,6 +82,10 @@ int Skeleton3DBinding::create(lua_State* L) {
                 throw std::invalid_argument(std::format("The parent of the bone \"{}\" is the place of a bone counted from 1, while it was given {}.", bone.name, parent));
             }
 
+            if (parent >= place) {
+                throw std::invalid_argument(std::format("The bone \"{}\" names the parent {}, while the parent of a bone comes before it.", bone.name, parent));
+            }
+
             bone.parent = static_cast<std::size_t>(parent - 1);
         }
 

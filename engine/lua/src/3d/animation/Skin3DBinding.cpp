@@ -49,6 +49,10 @@ int Skin3DBinding::create(lua_State* L) {
             throw std::invalid_argument(std::format("Joint {} of a skin names its bone by its place counted from 1, while it was given {}.", place, bone));
         }
 
+        if (static_cast<std::size_t>(bone) > skeleton->getBoneCount()) {
+            throw std::invalid_argument(std::format("Joint {} of a skin names bone {} of a skeleton of {} bones.", place, bone, skeleton->getBoneCount()));
+        }
+
         Skin3D::Joint joint{.bone = static_cast<std::size_t>(bone - 1)};
         fields.read("inverseBindMatrix", joint.inverseBindMatrix);
         lua_pop(L, 1);

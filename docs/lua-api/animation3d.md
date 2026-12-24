@@ -1052,7 +1052,7 @@ Adds a character that loops a clip and returns its place. The optional table `op
 
 ### batch:remove(character), batch:setClip(character, clip), batch:setTime(character, time), batch:setSpeed(character, speed) and batch:time(character)
 
-Remove a character, give it another clip, set its time or its speed, and read its time. A place past the characters raises `The pose batch holds <count> characters, so it has no character <index>.`, with the index counted from zero.
+Remove a character, give it another clip, set its time or its speed, and read its time. A place below 1 or past the characters raises `The pose batch holds <count> characters, counted from 1, so it has no character <place>.`.
 
 ### batch:setTimes(buffer, first)
 
@@ -1160,7 +1160,7 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `Vertex <index> of the skin weights names joint <joint> of a skin with <count> joints.` | A vertex names a joint the skin lacks. |
 | `The weights of vertex <index> of the skin weights add up to <sum> and not to 1.` | The weights of a vertex do not add up to one. |
 | `A vertex takes 4 or 8 influences, while <count> were asked for.` | `skinWeightsFromGltf` got other influences. |
-| `The morph target "<name>" names vertex <vertex> at place <place>, while the vertices of a target grow and stay below the <count> vertices of the mesh.` | The vertices of a target are out of order or past the mesh. |
+| `Morph target <index> names vertex <vertex> at place <place>, while the vertices of a target grow and lie among the <count> vertices of the mesh.` | The vertices of a target are out of order or past the mesh. |
 | `The morph target "<name>" holds <count> differences of an attribute for its <vertices> vertices.` | The differences of a target do not match its vertices. |
 | `The morph target "<name>" has the name of another target, while each target needs a name of its own.` | Two targets share a name. |
 | `The options "normals" and "morphedNormals" come together, and so do "tangents" and "morphedTangents".` | `targets:apply` got one of a pair. |
