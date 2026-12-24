@@ -169,7 +169,7 @@ class DebugPlugin final : public core::Plugin {
     [[nodiscard]] std::vector<std::string> getDrawings() const;
     void readDrawingNames(std::vector<std::string>& names) const;
 
-    // Adds a drawer to a drawing by name, which several drawers may share, and disconnecting the connection removes it. A drawer whose owner ended draws no more and leaves after the next drawing pass.
+    // Adds a drawer to a drawing by name, which several drawers may share, and disconnecting the connection removes it. A drawer whose owner ended draws no more, and its drawing goes with its last drawer.
     core::Connection addDrawer(std::string name, Drawer drawer, core::Lifetime lifetime = {});
 
     // Hands a debug drawing that a renderer opens, such as a canvas of 2D or a view of 3D, to every drawer of every drawing that is on.
@@ -416,6 +416,8 @@ class DebugPlugin final : public core::Plugin {
 
     // Draws the labels of the frame over the screen and forgets them, keeping the room they took for the next frame.
     void drawLabels(core::Engine& engine);
+
+    void removeEndedDrawers();
 
     // Removes the entries that match, ending their connections.
     bool removeMonitors(const std::function<bool(const MonitorEntry&)>& matches);

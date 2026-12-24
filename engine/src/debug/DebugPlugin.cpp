@@ -218,7 +218,9 @@ void DebugPlugin::readDrawingNames(std::vector<std::string>& names) const {
     // clang-format on
     add(kBoundsDrawing);
     for (const std::shared_ptr<DrawerEntry>& entry : drawers) {
-        add(entry->name);
+        if (entry->isConnected()) {
+            add(entry->name);
+        }
     }
 
     names.resize(count);
@@ -233,6 +235,7 @@ void DebugPlugin::DrawerEntry::disconnect() {
 }
 
 core::Connection DebugPlugin::addDrawer(std::string name, Drawer drawer, core::Lifetime lifetime) {
+    removeEndedDrawers();
     auto entry = std::make_shared<DrawerEntry>();
     entry->plugin = this;
     entry->name = std::move(name);
@@ -273,7 +276,11 @@ void DebugPlugin::draw(const debug::DebugDrawClient& target) {
 
     snapshot.clear();
     drawerSnapshot = std::move(snapshot);
+    removeEndedDrawers();
+}
 
+// A drawer that comes takes the ones that ended out too, since no drawing pass runs while every drawing is off.
+void DebugPlugin::removeEndedDrawers() {
     // clang-format off
     std::erase_if(drawers, [](const std::shared_ptr<DrawerEntry>& entry) {
         if (!entry->owner.isEnded()) {

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -113,12 +114,15 @@ TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) 
     const haylen::core::Connection ownedDrawer = plugin.addDrawer("marks", [&owned](const haylen::debug::DebugDrawClient&) { ++owned; }, owner.getLifetime());
     haylen::core::Connection unownedDrawer = plugin.addDrawer("marks", [&unowned](const haylen::debug::DebugDrawClient&) { ++unowned; });
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
+    const haylen::core::Connection routes = plugin.addDrawer("routes", [](const haylen::debug::DebugDrawClient&) {}, owner.getLifetime());
     plugin.setDrawing("marks", true);
     static_cast<void>(drawFrame(texture));
     EXPECT_GT(owned, 0);
     EXPECT_GT(unowned, 0);
 
     owner.end();
+    const std::vector<std::string> names = readDrawingNames();
+    EXPECT_EQ(std::ranges::find(names, "routes"), names.end());
     const int ownedBefore = owned;
     const int unownedBefore = unowned;
     static_cast<void>(drawFrame(texture));
