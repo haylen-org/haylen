@@ -40,6 +40,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.device import Device
 from haylen.model.device_group import DeviceGroup
 from haylen.model.engine_target import EngineTarget
+from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
 from haylen.model.platform_description import PlatformDescription
@@ -54,6 +55,7 @@ from haylen.model.shader_features import ShaderFeatures
 from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from haylen.model.tool_status import ToolStatus
 from haylen.model.ui_test_request import UiTestRequest
 from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.app_pipeline import AppPipeline
@@ -166,6 +168,14 @@ class CommandsTest:
         def build_sdk(self, request: SdkRequest) -> SdkManifest:
             self.requests.append(request)
             return self.fixture.sdk(architectures=request.architectures)
+
+    class LackingPort(FakePort):
+        """The fake engine port on a machine without its compiler."""
+
+        PROBLEM = 'The command "fakecc" was not found. Install it.'
+
+        def check_environment(self, target: str) -> EnvironmentReport:
+            return EnvironmentReport(tools=(ToolStatus(name="fakecc", role=ToolStatus.Role.HOST, version=None, path=None, problem=self.PROBLEM),), problems=())
 
     class HostBackend(FakeBackend):
         """The fake backend with a target of this machine as well."""
@@ -529,6 +539,20 @@ class CommandsTest:
         ]
         assert lines[7] == "Problems  2"
         assert lines[8].startswith('  \u2717 No installed engine port builds the engine for "fake"')
+
+    def test_the_doctor_shows_what_the_engine_port_of_a_target_needs_beside_the_tools_of_its_backend(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        fixture.sdk()
+        session = CommandSession(fixture.context, False)
+        session.registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("LackingPort", lambda: CommandsTest.LackingPort)])
+
+        CommandsTest.run(session, ["doctor", "--target", "fake"])
+        lines = fixture.output.getvalue().splitlines()
+
+        assert lines[4].split()[-1] == "Problems"
+        assert "  \u2717 fakecc  \u2014        \u2014" in lines
+        assert f"  \u2717 {CommandsTest.LackingPort.PROBLEM}" in lines
 
     def test_the_doctor_lists_blender_as_an_optional_tool_with_how_to_install_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

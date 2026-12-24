@@ -43,9 +43,9 @@ from haylen.platforms.apple.background_asset_packs import BackgroundAssetPacks
 from haylen.platforms.apple.immersive_spaces import ImmersiveSpaces
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.xcode_target import XcodeTarget
-from haylen.platforms.apple.xcode_tools import XcodeTools
 from haylen.resolution.toolchain_requirements import ToolchainRequirements
 from haylen.toolchains.apple_devices import AppleDevices
+from haylen.toolchains.xcode_tools import XcodeTools
 
 
 class AppleBackend(PlatformBackend):

@@ -22,14 +22,14 @@ class EmscriptenTest:
 
     def test_the_pinned_version_is_used_as_it_is(self, tmp_path, monkeypatch):
         assert EmscriptenTest.installed(tmp_path, monkeypatch, Emscripten.VERSION) == []
-        assert Emscripten.status().ready
+        assert Emscripten.status().path == Emscripten.emcmake()
 
     def test_another_version_takes_the_newest_releases_and_installs_the_pinned_one(self, tmp_path, monkeypatch):
         (tmp_path / "emsdk" / ".git").mkdir(parents=True)
         commands = EmscriptenTest.installed(tmp_path, monkeypatch, "1.0.0")
         assert commands[0][:2] == ["git", "fetch"]
         assert [command[1:] for command in commands[2:]] == [["install", Emscripten.VERSION], ["activate", Emscripten.VERSION]]
-        assert "Emscripten 1.0.0" in Emscripten.status().problem
+        assert Emscripten.status().path is None
 
     def test_a_folder_without_its_checkout_is_cloned_again_and_never_resets_the_checkout_around_it(self, tmp_path, monkeypatch):
         commands = EmscriptenTest.installed(tmp_path, monkeypatch, "1.0.0")

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from haylen.core.process import Process
-from haylen.platforms.apple.xcode_tools import XcodeTools
+from haylen.toolchains.xcode_tools import XcodeTools
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -75,3 +75,11 @@ class XcodeToolsTest:
         status = XcodeTools.sdk(XcodeToolsTest.process(tmp_path), "xros", "visionOS")
 
         assert status.problem == 'Xcode has no SDK "xros". Install the platform "visionOS" in the components of the settings of Xcode, or with "xcodebuild -downloadPlatform visionOS".'
+
+    def test_an_xcode_without_the_metal_toolchain_names_the_command_that_installs_it(self, monkeypatch, tmp_path):
+        said = b"error: cannot execute tool 'metal' due to missing Metal Toolchain; use: xcodebuild -downloadComponent MetalToolchain\n"
+        XcodeToolsTest.answer(monkeypatch, {"xcrun": subprocess.CompletedProcess([], 1, b"", said)})
+
+        status = XcodeTools.metal(XcodeToolsTest.process(tmp_path), "macosx")
+
+        assert status.problem == 'Xcode has no Metal toolchain for the SDK "macosx", which precompiles the shaders of the engine. Install it with "xcodebuild -downloadComponent MetalToolchain".'

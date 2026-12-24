@@ -41,15 +41,9 @@ class Emscripten:
 
     @staticmethod
     def status() -> ToolStatus:
-        """Tells whether the pinned version is installed, without installing it, for `doctor`."""
-        version = Emscripten.installed_version()
-        if version == Emscripten.VERSION:
-            return ToolStatus(name="Emscripten", role=ToolStatus.Role.HOST, version=version, path=Emscripten.emcmake(), problem=None)
-        found = f"holds Emscripten {version}" if version else "holds no Emscripten"
-        problem = (
-            f'The folder `{Repository.shown(Emscripten.ROOT)}` {found}. The first web build installs Emscripten {Emscripten.VERSION} there, and "haylen engine tools --emscripten" installs it now.'
-        )
-        return ToolStatus(name="Emscripten", role=ToolStatus.Role.HOST, version=version, path=None, problem=problem)
+        """Tells whether the pinned version is installed without installing it. A missing one is no problem, since the first web build installs it."""
+        installed = Emscripten.installed_version() == Emscripten.VERSION
+        return ToolStatus(name="Emscripten", role=ToolStatus.Role.HOST, version=Emscripten.VERSION, path=Emscripten.emcmake() if installed else None, problem=None)
 
     @staticmethod
     def install(context: ToolingContext) -> Path:

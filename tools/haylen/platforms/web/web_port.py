@@ -21,6 +21,7 @@ from haylen.platforms.web.web_platform import WebPlatform
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.emscripten import Emscripten
+from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class WebPort(EnginePort):
@@ -46,8 +47,10 @@ class WebPort(EnginePort):
         )
 
     def check_environment(self, target: str) -> EnvironmentReport:
-        """Needs CMake and Ninja on the path. Emscripten installs on the first build, so its absence is no problem here."""
-        return EnvironmentReport(tools=(BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), problems=())
+        """Needs CMake, Ninja and git, through which the first build installs Emscripten."""
+        process = self.context.process
+        tools = (BuildTools.CMAKE.status(process), BuildTools.NINJA.status(process), BuildTools.GIT.status(process), Emscripten.status(), ShaderCompiler.status(self.context))
+        return EnvironmentReport(tools=tools, problems=())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         architectures = request.architectures or (WebPlatform.ARCHITECTURE,)

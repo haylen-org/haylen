@@ -1,6 +1,7 @@
 import argparse
 import re
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from haylen.cli.command import Command
@@ -64,6 +65,8 @@ class DoctorCommand(Command):
         Terminal.Column("Targets", shrink=1),
         Terminal.Column("Path", shrink=2, cut=True, stacks=True),
     )
+    # The targets that the doctor examines at the same time.
+    CHECKS_AT_ONCE = 4
     # The most targets that the row of a tool names one by one, past which it counts them.
     NAMED_TARGETS = 3
     # The version number in the first line that a tool prints of itself, such as "4.4.3" in "cmake version 4.4.3".
@@ -77,7 +80,9 @@ class DoctorCommand(Command):
         targets = [registry.target(arguments.target)] if arguments.target else registry.targets()
         survey = session.sdks.survey()
         revision = Repository.engine_revision()
-        examinations = [DoctorCommand.examine(registry.entry(target.name), target, registry, survey, revision) for target in targets]
+        # Each check waits for the tools of the system, such as Xcode, to answer, so several targets wait at once.
+        with ThreadPoolExecutor(DoctorCommand.CHECKS_AT_ONCE) as checks:
+            examinations = list(checks.map(lambda target: DoctorCommand.examine(registry.entry(target.name), target, registry, survey, revision), targets))
         blender = Blender.status(session.context.process, session.context.environment)
         if not session.structured:
             problems = [*registry.problems, *(unusable.sentence(registry.targets_named_by(unusable.slices)) for unusable in survey.unusable)]
@@ -194,6 +199,7 @@ class DoctorCommand(Command):
     @staticmethod
     def examine(backend: BackendRegistry.Entry, target: AppTarget, registry: BackendRegistry, survey: SdkCatalog.Survey, revision: str) -> DoctorCommand.Examination:
         system = target.target
+        found: BackendRegistry.Port | None = None
         port = port_version = port_target = port_problem = ""
         try:
             found, matched = registry.port_for(target)
@@ -214,9 +220,13 @@ class DoctorCommand(Command):
         if not builds_here:
             problems.append(f'The target "{target.name}" builds only on {", ".join(sorted(target.hosts))}, and this machine runs "{Host.system()}".')
         else:
-            report = backend.backend.check_environment(system.of_architecture(target.default_architectures[0]))
-            tools = tuple(tool.describe() for tool in report.tools)
-            problems += report.problems
+            reports = [backend.backend.check_environment(system.of_architecture(target.default_architectures[0]))]
+            # The first app build compiles the engine too, so what its engine port needs belongs to the target.
+            if found is not None:
+                reports.append(found.port.check_environment(port_target))
+            needed = {tool.name: tool for report in reports for tool in report.tools}
+            tools = tuple(tool.describe() for tool in needed.values())
+            problems = list(dict.fromkeys([*problems, *(problem for report in reports for problem in report.problems)]))
         return DoctorCommand.Examination(
             backend, target, port, port_version, port_target, port_problem, current, bool(slices) and not current, unusable, sentences, builds_here, tools, tuple(problems)
         )

@@ -1,8 +1,10 @@
+import json
 import tempfile
 from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.tool_status import ToolStatus
@@ -11,6 +13,7 @@ from haylen.model.tool_status import ToolStatus
 class ShaderCompiler:
     """The Haylen shader compiler, a host tool: the build that `HAYLEN_SHADER_COMPILER` names, or the release that `engine/cmake/haylen-shader-compiler.json` pins, which the script of the engine downloads into `.tools` where the release has a binary for this machine and builds from its commit elsewhere."""
 
+    NAME = "haylen-shaderc"
     VARIABLE = "HAYLEN_SHADER_COMPILER"
     SCRIPT = Repository.ENGINE / "cmake" / "haylen-shader-compiler.cmake"
     PIN = Repository.ENGINE / "cmake" / "haylen-shader-compiler.json"
@@ -61,9 +64,15 @@ class ShaderCompiler:
             return Path(result.read_text(encoding="utf-8"))
 
     @staticmethod
-    def status() -> ToolStatus:
-        """Tells whether the pinned compiler is in `.tools` without fetching it, for `doctor`."""
-        found = sorted(Repository.TOOLS.glob("haylen-shaderc*/**/haylen-shaderc*"))
-        executable = next((path for path in found if path.is_file()), None)
-        problem = None if executable else 'The Haylen shader compiler is not in ".tools" yet. The first build that compiles shaders downloads the pinned release.'
-        return ToolStatus(name="haylen-shaderc", role=ToolStatus.Role.HOST, version=None, path=executable, problem=problem)
+    def status(context: ToolingContext) -> ToolStatus:
+        """Tells whether the pinned compiler is in `.tools` without fetching it, or whether the build that `HAYLEN_SHADER_COMPILER` names is there. A missing pinned compiler is no problem, since the first build fetches it."""
+        if context.environment.get(ShaderCompiler.VARIABLE):
+            try:
+                return ToolStatus(name=ShaderCompiler.NAME, role=ToolStatus.Role.HOST, version=None, path=ShaderCompiler.locate(context), problem=None)
+            except MissingToolchainError as error:
+                return ToolStatus(name=ShaderCompiler.NAME, role=ToolStatus.Role.HOST, version=None, path=None, problem=error.message)
+
+        # The script of the engine keeps each commit in a folder named after its first seven characters.
+        pin = json.loads(ShaderCompiler.PIN.read_text(encoding="utf-8"))
+        executable = Repository.TOOLS / f"{ShaderCompiler.NAME}-{pin['commit'][:7]}" / Host.executable(ShaderCompiler.NAME)
+        return ToolStatus(name=ShaderCompiler.NAME, role=ToolStatus.Role.HOST, version=pin["version"], path=executable if executable.exists() else None, problem=None)

@@ -20,6 +20,8 @@ from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.linux_toolchain import LinuxToolchain
+from haylen.toolchains.shader_compiler import ShaderCompiler
+from haylen.toolchains.xcode_tools import XcodeTools
 
 
 class DesktopPort(EnginePort):
@@ -55,11 +57,14 @@ class DesktopPort(EnginePort):
         tools = [BuildTools.CMAKE.status(self.context.process)]
         if engine is not None and engine.target.system == "linux":
             tools.extend(LinuxToolchain.statuses(self.context.process))
+        if engine is not None and engine.target.system == Host.system() == "macos":
+            tools.extend((XcodeTools.xcode(self.context.process), XcodeTools.metal(self.context.process, AppleSdk.SLICE_SDKS["macos"])))
         # The build of Windows runs through Visual Studio, and the OpenSSL of its network configures itself with Perl and assembles with NASM, which other systems do not need.
         if Host.system() == "windows":
-            tools.extend((BuildTools.PERL.status(self.context.process), BuildTools.NASM.status(self.context.process)))
+            tools.extend((BuildTools.GIT.status(self.context.process), BuildTools.PERL.status(self.context.process), BuildTools.NASM.status(self.context.process)))
         else:
             tools.append(BuildTools.NINJA.status(self.context.process))
+        tools.append(ShaderCompiler.status(self.context))
         return EnvironmentReport(tools=tuple(tools), problems=tuple(problems))
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:

@@ -69,6 +69,7 @@ class AndroidPort(EnginePort):
             Gradle.status(),
             BuildTools.CMAKE.status(self.context.process),
             BuildTools.NINJA.status(self.context.process),
+            ShaderCompiler.status(self.context),
         )
         return EnvironmentReport(tools=tools, problems=())
 

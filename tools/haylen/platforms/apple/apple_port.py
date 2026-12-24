@@ -28,9 +28,10 @@ from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_symbol_check import AppleSymbolCheck
 from haylen.platforms.apple.xcode_target import XcodeTarget
-from haylen.platforms.apple.xcode_tools import XcodeTools
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.apple_sdk import AppleSdk
+from haylen.toolchains.shader_compiler import ShaderCompiler
+from haylen.toolchains.xcode_tools import XcodeTools
 
 
 class ApplePort(EnginePort):
@@ -64,8 +65,15 @@ class ApplePort(EnginePort):
         if Host.system() != "macos":
             return EnvironmentReport(tools=(), problems=(f'The engine port "{ApplePort.NAME}" builds the Apple SDK only on macOS, and this machine runs "{Host.system()}".',))
         apple = ApplePlatform.of_slice(target)
-        tools = [XcodeTools.xcode(self.context.process), XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform), *XcodeTools.host_tools(self.context.process)]
-        return EnvironmentReport(tools=tuple(tools), problems=())
+        process = self.context.process
+        tools = (
+            XcodeTools.xcode(process),
+            XcodeTools.sdk(process, apple.sdk, apple.xcode_platform),
+            XcodeTools.metal(process, apple.sdk),
+            *XcodeTools.host_tools(process),
+            ShaderCompiler.status(self.context),
+        )
+        return EnvironmentReport(tools=tools, problems=())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         targets = [ApplePlatform.of_slice(name) for name in request.targets]

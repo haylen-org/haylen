@@ -10,5 +10,6 @@ class BuildTools:
     CTEST = PathTool("ctest", LOCKED)
     NINJA = PathTool("ninja", LOCKED)
     CLANG_FORMAT = PathTool("clang-format", LOCKED)
+    GIT = PathTool("git", "Install git, on Windows Git for Windows, whose `patch` also applies the patches of the dependencies of the engine.")
     PERL = PathTool("perl", "Install Strawberry Perl from `https://strawberryperl.com`, with which OpenSSL configures its build on Windows.")
     NASM = PathTool("nasm", "Install NASM, which Strawberry Perl carries in its folder `c/bin` and which assembles OpenSSL on Windows, and put its folder on the path.")

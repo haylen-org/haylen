@@ -10,8 +10,8 @@ from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
 from haylen.platforms.apple.ios_devices import IosDevices
-from haylen.platforms.apple.xcode_tools import XcodeTools
 from haylen.resolution.toolchain_requirements import ToolchainRequirements
+from haylen.toolchains.xcode_tools import XcodeTools
 
 
 class AppleContributions:

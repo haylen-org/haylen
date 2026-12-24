@@ -527,9 +527,9 @@ Result: `app`, `profile`, which is `null` without one and otherwise holds its `n
 haylen doctor [--target <name>]
 ```
 
-Shows, for every target or for one, its backend, the engine port that builds its engine, its installed SDKs and every tool it needs with its version and path, and what is missing with how to get it. It downloads nothing and accepts no license.
+Shows, for every target or for one, its backend, the engine port that builds its engine, its installed SDKs and every tool it needs with its version and path, and what is missing with how to get it. The tools are those that build the app and those that its engine port builds the engine with, such as the Metal toolchain of Xcode for every Apple target and for the player on a Mac, since the first build of an app also builds its engine SDK. It downloads nothing and accepts no license.
 
-The group `Targets` holds a table of the targets with their state: ready, without an SDK yet, which the first app build builds, with an SDK built by an older Haylen or unreadable, which a new build replaces, with problems, or of another host. The group `Tools` lists each tool once, with the targets that need it, and the group `Problems` lists every problem once. With `--target`, the description of the target and the operations of its backend follow its row. The group `Optional tools` lists the tools that no target needs and that some commands run, Blender for `haylen app import` and `app export`, with what each one is for, and a hollow dot with how to install the ones that this machine lacks, which is no problem of the machine.
+The group `Targets` holds a table of the targets with their state: ready, without an SDK yet, which the first app build builds, with an SDK built by an older Haylen or unreadable, which a new build replaces, with problems, or of another host. The group `Tools` lists each tool once, with the targets that need it, and a tool that the tooling brings itself, such as Gradle, shows a hollow dot until the first build downloads it, and the group `Problems` lists every problem once. With `--target`, the description of the target and the operations of its backend follow its row. The group `Optional tools` lists the tools that no target needs and that some commands run, Blender for `haylen app import` and `app export`, with what each one is for, and a hollow dot with how to install the ones that this machine lacks, which is no problem of the machine.
 
 ```text
 Haylen 0.0.1 on macos arm64
@@ -543,14 +543,16 @@ Targets  13
   windows             desktop  desktop as desktop-windows  —        × Other host
   web                 web      web                         Release  ● Ready
 
-Tools  16
+Tools  21
   Tool                    Version        Targets             Path
   ● Android SDK           —              android             /Users/me/Library/Android/sdk
   ● Android NDK           30.0.16248370  android             /Users/me/Library/Android/sdk/ndk/30.0.16248370
   ● Android platform      37.2           android             /Users/me/Library/Android/sdk/platforms/android-37.2
   ○ bundletool            1.18.3         android             Downloads with the first build
-  ● cmake                 4.5.1          10 targets          /Users/me/haylen/.venv/bin/cmake
-  ● Xcode                 27.2           8 targets           /Applications/Xcode.app/Contents/Developer
+  ● cmake                 4.5.1          12 targets          /Users/me/haylen/.venv/bin/cmake
+  ● haylen-shaderc        1.0.0          12 targets          /Users/me/haylen/.tools/haylen-shaderc-5a30998/haylen-shaderc
+  ● Xcode                 27.2           10 targets          /Applications/Xcode.app/Contents/Developer
+  ● Metal toolchain       32023.928      10 targets          /private/var/run/…/Metal.xctoolchain/usr/metal/current/bin
 
 Problems  2
   ✗ The target "windows" builds only on windows, and this machine runs "macos".
