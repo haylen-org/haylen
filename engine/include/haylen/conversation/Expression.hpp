@@ -73,7 +73,9 @@ class Expression final {
         Reader(std::string_view source, std::vector<Term>& output) : text(source), terms(output) {}
 
         [[nodiscard]] std::size_t read();
-        [[nodiscard]] bool isDone();
+
+        // Throws for text that follows the expression.
+        void finish();
 
       private:
         // An operator that waits for its right operand, or an open parenthesis, which keeps whether the comparison around it already compared. The parenthesis of a call keeps the name of its function and the place of its first argument among the operands.

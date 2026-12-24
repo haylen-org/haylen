@@ -126,7 +126,7 @@ TEST_F(ExpressionTest, EvaluatesWithTheTruthOfLua) {
     // clang-format on
     EXPECT_EQ(refusal("gold >"), "The expression \"gold >\" ends where a value belongs at character 7.");
     EXPECT_EQ(refusal("(gold"), "The expression \"(gold\" misses a closing parenthesis at character 6.");
-    EXPECT_EQ(refusal("gold 5"), "The expression \"gold 5\" has text after its end.");
+    EXPECT_EQ(refusal("gold 5"), "The expression \"gold 5\" has text after its end at character 6.");
     EXPECT_EQ(refusal("'open"), "The expression \"'open\" has a string that is not closed at character 1.");
     EXPECT_THROW(static_cast<void>(Expression::parse("title + 1").evaluate(lookup, noCall)), std::invalid_argument);
 }
@@ -181,9 +181,9 @@ TEST_F(ExpressionTest, BindsOperatorsAsLuaDoes) {
         return {};
     };
     // clang-format on
-    EXPECT_EQ(refusal("1 < 2 < 3"), "The expression \"1 < 2 < 3\" has text after its end.");
+    EXPECT_EQ(refusal("1 < 2 < 3"), "The expression \"1 < 2 < 3\" has text after its end at character 7.");
     EXPECT_EQ(refusal("(1 < 2 < 3)"), "The expression \"(1 < 2 < 3)\" misses a closing parenthesis at character 8.");
-    EXPECT_EQ(refusal("1 < (2) < 3"), "The expression \"1 < (2) < 3\" has text after its end.");
+    EXPECT_EQ(refusal("1 < (2) < 3"), "The expression \"1 < (2) < 3\" has text after its end at character 9.");
     EXPECT_EQ(refusal("1 == not 2"), "The expression \"1 == not 2\" has \"not\" where a value belongs at character 6.");
     EXPECT_EQ(refusal("-not 2"), "The expression \"-not 2\" has \"not\" where a value belongs at character 2.");
     EXPECT_EQ(refusal("((1)"), "The expression \"((1)\" misses a closing parenthesis at character 5.");

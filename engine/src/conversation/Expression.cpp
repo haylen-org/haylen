@@ -17,11 +17,7 @@ Expression Expression::parse(std::string_view text) {
     expression.text = std::string(text);
     Reader reader(expression.text, expression.terms);
     expression.root = reader.read();
-
-    if (!reader.isDone()) {
-        throw std::invalid_argument(std::format("The expression \"{}\" has text after its end.", text));
-    }
-
+    reader.finish();
     return expression;
 }
 
@@ -169,9 +165,11 @@ core::Json Expression::combine(const std::string& operation, const core::Json& l
     return a >= b;
 }
 
-bool Expression::Reader::isDone() {
+void Expression::Reader::finish() {
     skipSpaces();
-    return position == text.size();
+    if (position != text.size()) {
+        throw fail("has text after its end");
+    }
 }
 
 // Operators wait in a list until an operator that binds as loosely or more loosely arrives, and a closing parenthesis applies those of its level. A comparison takes no second comparison beside it, and `not` stands only where a whole condition begins: at the start, after `(`, `and`, `or` and another `not`.
