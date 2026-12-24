@@ -21,12 +21,17 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app and of every plugin of its package, wherever the plugin comes from, into `.shader` packages in the import cache of the app with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/3d/surface3d.glsl` or a library of particles, skies or fog on it, whose library declares its program, a sky of 3D that includes `haylen/3d/sky3d.glsl`, whose library declares its program too, a raw shader of 3D that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, or a material graph of 3D, a `.materialgraph` file that the compiler turns into a shader on the library of its output, for every shader language of the engine, a surface, a sky, a raw shader or a graph without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
+    """Compiles the shaders under `content/shaders` of an app and of every plugin of its package, wherever the plugin comes from, into `.shader` packages in the import cache of the app with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/3d/surface3d.glsl` or a library of particles, skies or fog on it, whose library declares its program, a sky of 3D that includes `haylen/3d/sky3d.glsl`, whose library declares its program too, a raw shader of 3D that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, a simulation in textures that includes `haylen/screen.glsl` and whose programs take its vertex stage `screen_vs`, a compute shader, whose programs name one compute stage each, or a material graph of 3D, a `.materialgraph` file that the compiler turns into a shader on the library of its output, for every shader language of the engine, a surface, a sky, a raw shader or a graph without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # The vertex stages that name the kinds of sources, a material of 2D, a tone mapping of 3D and a post material of 3D, whose libraries declare the variants of the program of a source.
     KINDS: ClassVar[tuple[str, ...]] = ("haylen_vs", "haylen_output3d_vs", "haylen_post3d_vs")
-    PROGRAM = re.compile(r"^\s*@program\s+(\w+)\s+(\w+)\s+(\w+)", re.MULTILINE)
+    PROGRAM = re.compile(r"^[ \t]*@program[ \t]+(\w+)[ \t]+(\w+)[ \t]+(\w+)", re.MULTILINE)
+    # The programs of the compute shaders, which name one stage alone.
+    COMPUTE = re.compile(r"^[ \t]*@program[ \t]+\w+[ \t]+\w+[ \t]*$", re.MULTILINE)
+    # The include of the simulations in textures, whose programs all pair the vertex stage of its library with a fragment stage of the source.
+    SCREEN = re.compile(r"^\s*@include\s+haylen/screen\.glsl\s*$", re.MULTILINE)
+    SCREEN_STAGE = "screen_vs"
     # The include of the surface contract of 3D, or of a library of particles, skies or fog on it, whose library declares the program of every surface shader.
     SURFACE = re.compile(r"^\s*@include\s+haylen/3d/(?:surface3d|particles3d|skydome3d|fog3d)\.glsl\s*$", re.MULTILINE)
     # The include of the sky shaders of 3D, whose library declares the program `sky3d` of every sky.
@@ -238,6 +243,19 @@ class AppShaders:
                 self.context.terminal.success(f"Compiled `{Repository.shown(source)}` into `{Repository.shown(output)}`.")
 
     @staticmethod
+    def is_known(text: str) -> bool:
+        """Whether a source is of a kind that the engine runs, by the libraries that it includes and the vertex stages of its programs."""
+        if any(library.search(text) is not None for library in (AppShaders.SURFACE, AppShaders.SKY, AppShaders.RAW)):
+            return True
+        stages = [stage for _, stage, _ in AppShaders.PROGRAM.findall(text)]
+        computes = AppShaders.COMPUTE.search(text) is not None
+        if not stages:
+            return computes
+        if all(stage == AppShaders.SCREEN_STAGE for stage in stages):
+            return AppShaders.SCREEN.search(text) is not None
+        return len(stages) == 1 and stages[0] in AppShaders.KINDS and not computes
+
+    @staticmethod
     def check_source(source: Path, text: str, owner: str, path: str) -> None:
         """Refuses a source that declares no program of a kind that the engine draws with, or another program than its library asks for, and a material graph beside a source of the same name, which would write the same package."""
         if source.suffix == AppShaders.GRAPH:
@@ -257,8 +275,8 @@ class AppShaders:
         if raw and (len(declared) != 1 or declared[0][0] != AppShaders.RAW_PROGRAM):
             rule = 'must declare exactly one "@program", named "raw3d", that pairs its vertex and fragment stages.'
             raise ShaderError(f"The raw shader `{Repository.shown(source)}`{owner} {rule}", path=path, line=0, problem=f"The raw shader {rule}")
-        if not raw and not sky and not AppShaders.SURFACE.search(text) and (len(declared) != 1 or declared[0][1] not in AppShaders.KINDS):
-            kinds = 'exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/3d/output3d.glsl" or "haylen_post3d_vs" from "haylen/3d/post3d.glsl", include "haylen/3d/surface3d.glsl" for a surface of 3D or "haylen/3d/sky3d.glsl" for a sky of 3D, or include "haylen/3d/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.'
+        if not AppShaders.is_known(text):
+            kinds = 'exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/3d/output3d.glsl" or "haylen_post3d_vs" from "haylen/3d/post3d.glsl", include "haylen/3d/surface3d.glsl" for a surface of 3D or "haylen/3d/sky3d.glsl" for a sky of 3D, include "haylen/3d/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D, include "haylen/screen.glsl" and give every "@program" its vertex shader "screen_vs" for a simulation in textures, or declare programs of one compute stage each, such as "@program sort sort_cs", for a compute shader.'
             raise ShaderError(f"The shader `{Repository.shown(source)}`{owner} must declare {kinds}", path=path, line=0, problem=f"The shader must declare {kinds}")
 
     def compile(self, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:

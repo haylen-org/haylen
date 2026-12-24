@@ -281,6 +281,24 @@ class AppShadersTest:
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "misnamed.glsl", shaders / "misnamed.shader", None, "", "content/shaders/test.glsl")
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_a_simulation_in_textures_and_the_programs_of_a_compute_shader_compile_beside_no_program_of_another_vertex_stage(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        shaders = app / "content" / "shaders"
+        shaders.mkdir(parents=True)
+        (shaders / "ripples.glsl").write_text("@include haylen/screen.glsl\n@program velocity screen_vs velocity_fs\n@program height screen_vs height_fs\n", encoding="utf-8")
+        (shaders / "sorting.glsl").write_text("@program scatter scatter_cs\n@program paint paint_cs\n", encoding="utf-8")
+        (shaders / "mixed.glsl").write_text("@program scatter scatter_cs\n@program points points_vs points_fs\n", encoding="utf-8")
+        recorded: list[str] = []
+        monkeypatch.setattr(fixture.context.process, "attempt", functools.partial(AppShadersTest.record_command, recorded))
+        monkeypatch.setattr(ShaderCompiler, "path", staticmethod(AppShadersTest.compiler_path))
+
+        for name in ("ripples", "sorting"):
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None, "", "content/shaders/test.glsl")
+            assert str((shaders / f"{name}.glsl").resolve()) in recorded
+        with pytest.raises(BuildError, match=re.escape('"screen_vs" for a simulation in textures, or declare programs of one compute stage each')):
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "mixed.glsl", shaders / "mixed.shader", None, "", "content/shaders/test.glsl")
+
     def test_the_shaders_of_3d_leave_out_the_variants_of_the_features_of_3d_that_the_app_lacks(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)
