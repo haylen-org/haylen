@@ -211,6 +211,10 @@ function Parents:pick()
         self:log(string.format('The hook hangs %.2f m from the top of the crate. Lower it onto the crate first.', gap))
         return
     end
+    if self.fall then
+        self.fall:cancel()
+        self.fall = nil
+    end
     local before = self.crate.worldPosition
     self.crate:reparent(self.hook, {keepWorld = self.keepWorld})
     if self.keepWorld then
@@ -225,7 +229,7 @@ function Parents:release()
     self.crate:reparent(nil, {keepWorld = true})
     local place = self.crate.worldPosition
     local ground = m.vec3(place.x, Parents.crateSize / 2 * self.crate.worldScale.y, place.z)
-    tween.to(self.crate, Parents.fallTime, {worldPosition = ground}, {ease = 'bounceOut', owner = self})
+    self.fall = tween.to(self.crate, Parents.fallTime, {worldPosition = ground}, {ease = 'bounceOut', owner = self})
     self:setCode(self:source())
 end
 
