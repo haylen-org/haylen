@@ -590,6 +590,15 @@ TEST_F(CollectionTest, PinsTheCurrentSectionHeader) {
     frames(3);
     EXPECT_NEAR(getItemBounds(list, 40).y, area.y + 20.0F, 0.5F);
     EXPECT_NEAR(getItemBounds(list, 20).getBottom(), getItemBounds(list, 40).y, 0.5F);
+
+    // An item that a scroll brings to the start of the view comes to rest below the header of its section, from either side.
+    for (const Collection::ScrollAlign align : {Collection::ScrollAlign::Start, Collection::ScrollAlign::Nearest}) {
+        list.scrollTo(70, {.align = align, .offset = 0.0F, .animated = false});
+        frames(10);
+        EXPECT_NEAR(getItemBounds(list, 70).y, area.y + 40.0F, 0.5F);
+        list.scrollTo(110, {.align = Collection::ScrollAlign::Start, .offset = 0.0F, .animated = false});
+        frames(10);
+    }
 }
 
 TEST_F(CollectionTest, KeepsSelectionAndFocusThroughAReorder) {

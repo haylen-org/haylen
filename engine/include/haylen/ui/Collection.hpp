@@ -549,6 +549,7 @@ class Collection : public Component {
     void requestScroll(std::size_t index, ScrollRequest request);
     void checkFinite(double value, std::string_view what) const;
     void refreshRange();
+    [[nodiscard]] double getStickyLength(std::size_t index) const;
     [[nodiscard]] double findScrollTarget(const PendingScroll& pending) const;
     void resolveScroll();
     void settle();

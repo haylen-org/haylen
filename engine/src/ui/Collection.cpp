@@ -1860,6 +1860,16 @@ void Collection::requestScroll(std::size_t index, ScrollRequest request) {
     pendingScroll = PendingScroll{.index = index, .request = request, .distance = std::nullopt, .target = -1.0, .stableFrames = 0};
 }
 
+// The length at the start of the view that the sticky item before an item covers while the view shows the item.
+double Collection::getStickyLength(std::size_t index) const {
+    const auto after = std::ranges::upper_bound(stickyItems, index);
+    if (after == stickyItems.begin() || *(after - 1) == index) {
+        return 0.0;
+    }
+
+    return placement->getExtent(*(after - 1));
+}
+
 double Collection::findScrollTarget(const PendingScroll& pending) const {
     const double start = getItemStart(pending.index);
     if (pending.distance) {
@@ -1869,7 +1879,7 @@ double Collection::findScrollTarget(const PendingScroll& pending) const {
     const double length = placement->getExtent(pending.index);
     const double view = getMainLength();
     const double inset = pending.request.offset;
-    const double toStart = start - getPaddingStart() - inset;
+    const double toStart = start - getPaddingStart() - inset - getStickyLength(pending.index);
     const double toEnd = start + length - view + getPaddingEnd() + inset;
     switch (pending.request.align) {
     case ScrollAlign::Start:

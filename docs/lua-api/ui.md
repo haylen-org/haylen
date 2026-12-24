@@ -5995,7 +5995,7 @@ Scrolls to an item. It keeps aiming every frame while the items on the way are m
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `align` | string | `'nearest'` | The value `'nearest'` scrolls the least that shows the whole item, and nothing when it already shows. The values `'start'`, `'center'` and `'end'` align that part of the item with that part of the view. |
+| `align` | string | `'nearest'` | The value `'nearest'` scrolls the least that shows the whole item, and nothing when it already shows. The values `'start'`, `'center'` and `'end'` align that part of the item with that part of the view, where the start of the view lies after the sticky item that covers it. |
 | `offset` | number | `0` | How far inside the aligned edge the item stays. |
 | `animated` | boolean | `true` | Follows the item with a spring, and jumps close to a far item first. |
 
