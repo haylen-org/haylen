@@ -25,6 +25,7 @@
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/BlendTree.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Signal.hpp"
@@ -588,7 +589,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     }
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
-    // Writes the properties and hands the tracks of plugins the values that the animators of every tree keyed in the phase, once no animator moves.
+    // Writes the properties and hands the tracks of plugins the values that the animators of every tree keyed in the phase, once no animator moves. A property or a track that fails keeps no other from its value, and the first failure is thrown once they all took theirs.
     void finishPhase(nodes::Phase phase, float seconds) const override;
 
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
@@ -598,8 +599,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     void applyModifiers(const ModifierPose3D::Surroundings& around) const;
 
   private:
-    void writeProperties() const;
-    void writeTracks() const;
+    void writeProperties(core::FailureList& failures) const;
+    void writeTracks(core::FailureList& failures) const;
     static void writeProperty(const PropertyValue& written);
 
     // Runs the modifiers of one animator over a pose of their own and hands that pose to the animator.

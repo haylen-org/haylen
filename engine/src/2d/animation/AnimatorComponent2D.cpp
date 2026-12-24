@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/FailureList.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
@@ -42,18 +43,20 @@ std::unique_ptr<nodes::ComponentPool> AnimatorComponent2D::createPool(nodes::Nod
     return std::make_unique<Pool>(*this, queue);
 }
 
-// A track of a plugin may run code of the app, which may give an animator another skeleton or remove it, so nothing walks the animators or their tracks while the tracks take their values. A track that a plugin removes meanwhile hears nothing more, and an animator that still plays it fails in its next update.
+// A track of a plugin may run code of the app, which may give an animator another skeleton or remove it, so nothing walks the animators or their tracks while the tracks take their values. A track that a plugin removes meanwhile hears nothing more, and an animator that still plays it fails in its next update. A track that fails keeps no other from its value.
 void AnimatorComponent2D::finishPhase(nodes::Phase, float) const {
+    core::FailureList failures;
     queue->writingTracks.clear();
     std::swap(queue->writingTracks, queue->trackValues);
     for (const TrackValue& written : queue->writingTracks) {
         const animation::AnimationPlugin::Track& track = (*written.tracks)[written.channel];
         if (written.listeners->alive && !track.lifetime.isEnded()) {
-            track.client.apply({.tree = written.node.getTree().getKey(), .node = written.node.getKey(), .target = written.skeleton->getChannels()[written.channel].target, .value = written.value});
+            failures.attempt([&] { track.client.apply({.tree = written.node.getTree().getKey(), .node = written.node.getKey(), .target = written.skeleton->getChannels()[written.channel].target, .value = written.value}); });
         }
     }
 
     queue->writingTracks.clear();
+    failures.raise();
 }
 
 // A listener may add events for the next delivery, so the delivery walks the events that waited when it began.

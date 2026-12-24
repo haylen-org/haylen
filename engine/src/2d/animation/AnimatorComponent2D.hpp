@@ -336,7 +336,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
     }
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
-    // Hands the tracks of plugins the values that the animators of every tree posed in the phase, once no animator moves.
+    // Hands the tracks of plugins the values that the animators of every tree posed in the phase, once no animator moves. A track that fails keeps no other from its value, and the first failure is thrown once they all took theirs.
     void finishPhase(nodes::Phase phase, float seconds) const override;
 
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.

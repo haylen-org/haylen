@@ -636,6 +636,26 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     EXPECT_EQ(animator.getLayers(), std::vector<std::string>{"walk"});
 }
 
+// A character whose track fails, such as an aura whose effect is gone, reports the failure and keeps no other character from its glow.
+TEST_F(Animator2DTest, HandsEveryTrackItsValueWhenOneFails) {
+    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    const std::shared_ptr<const Skeleton2D> glowing = test::SkeletonFiles::load(app.engine().getGraphics(), test::SkeletonFiles::kGlowingSkeleton);
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    std::vector<Animator2D> characters;
+    for (const char* name : {"First", "Second"}) {
+        Animator2D& animator = characters.emplace_back(addAnimator(tree->add({.name = name}), {{"clip", "idle"}}));
+        animator.setSkeleton(glowing);
+    }
+
+    glow.change = [] { throw std::runtime_error("The aura is gone."); };
+    EXPECT_EQ(resultOf([this, &tree] { update(*tree, 0.25F); }), HAYLEN_RESULT_FAILED);
+    EXPECT_EQ(glow.samples, 2);
+    EXPECT_EQ(glow.node, characters[1].getComponent().getNode().getKey());
+    EXPECT_NEAR(glow.value.x, 0.25F, 1e-5F);
+    update(*tree, 0.25F);
+    EXPECT_EQ(glow.samples, 4);
+}
+
 // A track of a plugin may run code of the app, which may take the skeleton of the animator that hands it a value or remove an animator, and every other animator still moves.
 TEST_F(Animator2DTest, LetsATrackOfAPluginChangeTheAnimatorThatPlaysIt) {
     static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));

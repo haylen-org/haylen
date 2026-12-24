@@ -20,7 +20,6 @@
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/nodes/OriginShift3D.hpp"
-#include "haylen/core/FailureList.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
@@ -56,18 +55,20 @@ std::unique_ptr<nodes::ComponentPool> AnimatorComponent3D::createPool(nodes::Nod
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree), queue);
 }
 
-// A property may belong to an animator and a track of a plugin may run code of the app, and both may start another clip or remove an animator, so nothing walks the animators or their tracks while they take their values.
+// A property may belong to an animator and a track of a plugin may run code of the app, and both may start another clip or remove an animator, so nothing walks the animators or their tracks while they take their values. A value that fails keeps no other from its place.
 void AnimatorComponent3D::finishPhase(nodes::Phase, float) const {
-    writeProperties();
-    writeTracks();
+    core::FailureList failures;
+    writeProperties(failures);
+    writeTracks(failures);
+    failures.raise();
 }
 
-void AnimatorComponent3D::writeProperties() const {
+void AnimatorComponent3D::writeProperties(core::FailureList& failures) const {
     queue->writingProperties.clear();
     std::swap(queue->writingProperties, queue->propertyValues);
     for (const PropertyValue& written : queue->writingProperties) {
         if (written.listeners->alive && written.component.isValid()) {
-            writeProperty(written);
+            failures.attempt([&written] { writeProperty(written); });
         }
     }
 
@@ -85,12 +86,12 @@ void AnimatorComponent3D::writeProperty(const PropertyValue& written) {
 }
 
 // A track that a plugin removes while the tracks take their values hears nothing more, and an animator that still plays it fails in its next update.
-void AnimatorComponent3D::writeTracks() const {
+void AnimatorComponent3D::writeTracks(core::FailureList& failures) const {
     queue->writingTracks.clear();
     std::swap(queue->writingTracks, queue->trackValues);
     for (const TrackValue& written : queue->writingTracks) {
         if (written.listeners->alive && !written.track->track.lifetime.isEnded()) {
-            written.track->track.client.apply({.tree = written.node.getTree().getKey(), .node = written.node.getKey(), .target = written.track->target, .value = written.value});
+            failures.attempt([&written] { written.track->track.client.apply({.tree = written.node.getTree().getKey(), .node = written.node.getKey(), .target = written.track->target, .value = written.value}); });
         }
     }
 
