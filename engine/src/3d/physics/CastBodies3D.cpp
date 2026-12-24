@@ -26,4 +26,11 @@ void CastBodies3D::collect(const std::optional<Body>& body, std::span<const Body
     }
 }
 
+void CastBodies3D::dropGone(std::vector<Body>& ignore, std::vector<Body>& skipped) {
+    const auto isGone = [](const Body& each) { return !each.isValid(); };
+    if (std::erase_if(skipped, isGone) > 0) {
+        std::erase_if(ignore, isGone);
+    }
+}
+
 } // namespace haylen::physics3d

@@ -71,7 +71,9 @@ void Raycast3D::update() {
         return;
     }
 
-    hit = world.raycast(getRay(), {.mask = options.mask, .sensors = options.sensors, .ignore = skipped});
+    const math::Ray3D ray = getRay();
+    CastBodies3D::dropGone(options.ignore, skipped);
+    hit = world.raycast(ray, {.mask = options.mask, .sensors = options.sensors, .ignore = skipped});
 }
 
 void Raycast3D::setEnabled(bool value) {

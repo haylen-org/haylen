@@ -65,6 +65,7 @@ void ShapeCast3D::update() {
         motion = transform.rotation.rotate(options.motion);
     }
 
+    CastBodies3D::dropGone(options.ignore, skipped);
     hit = world.castShape(*options.shape, start, motion, {.mask = options.mask, .sensors = options.sensors, .ignore = skipped});
 }
 

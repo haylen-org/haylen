@@ -408,6 +408,21 @@ TEST_F(PhysicsQuery3DTest, KeepsTheHitOfAShapeCastAfterEveryStep) {
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(ShapeCast3D(world, {})); }), "A shape cast needs a shape.");
 }
 
+TEST_F(PhysicsQuery3DTest, KeepsCastingOnceABodyThatItIgnoresIsGone) {
+    World world({}, backend);
+    const Body floor = addFloor(world);
+    Body guard = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, 2.0F, 0.0F}});
+    Raycast3D ray(world, {.origin = {0.0F, 5.0F, 0.0F}, .length = 10.0F, .ignore = {guard}});
+    ShapeCast3D probe(world, {.shape = ball, .position = {0.0F, 5.0F, 0.0F}, .motion = {0.0F, -10.0F, 0.0F}, .ignore = {guard}});
+    guard.destroy();
+    world.step(kStep);
+    ASSERT_TRUE(ray.getHit());
+    EXPECT_EQ(ray.getHit()->body, floor);
+    ASSERT_TRUE(probe.getHit());
+    EXPECT_EQ(probe.getHit()->body, floor);
+    EXPECT_TRUE(ray.getOptions().ignore.empty());
+}
+
 // The values that a script could hand a query either reach the backend as a query it answers or meet a sentence, and never a trap of the physics.
 TEST_F(PhysicsQuery3DTest, AnswersOrRefusesHostileQueriesWithASentence) {
     const float infinity = std::numeric_limits<float>::infinity();

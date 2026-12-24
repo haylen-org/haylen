@@ -19,6 +19,9 @@ class CastBodies3D final {
 
     // Fills `skipped` with the bodies to ignore and the body the cast moves with.
     static void collect(const std::optional<Body>& body, std::span<const Body> ignore, std::vector<Body>& skipped);
+
+    // Takes the bodies to ignore that the world destroyed since out of both lists, since they hide nothing.
+    static void dropGone(std::vector<Body>& ignore, std::vector<Body>& skipped);
 };
 
 } // namespace haylen::physics3d

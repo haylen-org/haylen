@@ -942,7 +942,7 @@ feet:destroy()
 | `hit` | table or nil | read | The [hit](#hit-tables) of the last cast, or `nil`. |
 | `ray` | Ray3D | read | The ray in the world as it stands now. |
 | `origin`, `direction`, `length` and `enabled` | | read and write | The options of the same names. |
-| `mask`, `sensors` and `ignore` | | read and write | The filter of the ray. |
+| `mask`, `sensors` and `ignore` | | read and write | The filter of the ray. A body to ignore that is destroyed leaves the list by itself. |
 | `valid` | boolean | read | Whether the cast and its world live. |
 
 ## ShapeCast3D
@@ -975,7 +975,7 @@ The methods `cast:update()` and `cast:destroy()` work as those of a [`Raycast3D`
 | --- | --- | --- | --- |
 | `hit` | table or nil | read | The [hit](#hit-tables) of the last cast, or `nil`. |
 | `shape`, `position`, `rotation`, `motion` and `enabled` | | read and write | The options of the same names. |
-| `mask`, `sensors` and `ignore` | | read and write | The filter of the cast. |
+| `mask`, `sensors` and `ignore` | | read and write | The filter of the cast. A body to ignore that is destroyed leaves the list by itself. |
 | `valid` | boolean | read | Whether the cast and its world live. |
 
 ## ForceField3D
