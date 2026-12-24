@@ -1031,6 +1031,35 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     EXPECT_STREQ(fixture.engine().getError()->what(), "A preloaded scene keeps the \"parameters\" of its preload.");
 }
 
+// A change that takes a scene while it still loads takes the preload along, which hears that the scene unloaded when the change fails first.
+TEST_F(SceneManagerTest, SettlesThePreloadOfASceneThatAFailedChangeLetGo) {
+    std::vector<std::string> log;
+    std::vector<scenes::Outcome> outcomes;
+    test::EngineFixture fixture;
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
+    auto menu = std::make_shared<test::RecordingScene>("menu", log);
+    // clang-format off
+    menu->onHook = [](const std::string& entry) {
+        if (entry == "menu:exitTransitionStarted") {
+            throw core::AppError("the leave broke");
+        }
+    };
+    // clang-format on
+    scenes.push(menu);
+    fixture.frames(1);
+
+    std::optional<SceneLoad::Deferral> deferral;
+    auto level = std::make_shared<LoadScene>([&](SceneLoad& context) { deferral.emplace(context.defer()); });
+    scenes.preload(level, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, owner.getLifetime());
+    scenes.push(level, {.transition = graphics2d::SceneTransition::fade(0.2F)});
+    fixture.frames(1);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_STREQ(fixture.engine().getError()->what(), "the leave broke");
+    EXPECT_EQ(level->getState(), Scene::State::Unloaded);
+    EXPECT_EQ(outcomes, std::vector<scenes::Outcome>{scenes::Outcome::Dropped});
+}
+
 TEST_F(SceneManagerTest, SettlesPreloadsWhoseSceneFailsToUnload) {
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;

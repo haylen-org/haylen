@@ -500,7 +500,7 @@ void SceneManager::abandon(Change& change) {
     const std::shared_ptr<Scene>& next = change.scene;
     const bool waiting = next && (next->state == Scene::State::Loading || next->state == Scene::State::Loaded);
     if (waiting && !isPreloaded(*next)) {
-        failures.attempt([this, &next] { unloadScene(next); });
+        failures.attempt([this, &next] { unloadNotifying(next, {.outcome = scenes::Outcome::Dropped}); });
     }
 
     for (const std::exception_ptr& failure : failures.take()) {
