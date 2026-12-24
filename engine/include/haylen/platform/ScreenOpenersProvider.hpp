@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5b85a2ceb13c417160de07cfcbb362ebf8f84a7bfc88ce61bf1195b795f6b678`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `137fd682e335fec23d1238f5f63cd62cb6d4d6d4e055ab4caff239176907b726`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class ScreenOpenersProvider {
     static HaylenResult addEntry(void* self, HaylenString plugin, HaylenString screen, HaylenObject opener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScreenOpenersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(opener, ScreenOpenersClient::kName, "add", "opener");
+            haylen::core::ContractArguments::requireWhole<ScreenOpenerClient>(opener, ScreenOpenersClient::kName, "add", "opener");
             haylen::core::ContractArguments::requireOwner(owner, ScreenOpenersClient::kName, "add", "owner");
             *result = static_cast<ScreenOpenersProvider*>(self)->add(haylen::core::ContractValues::fromC(plugin), haylen::core::ContractValues::fromC(screen), ScreenOpenerClient(opener), owner);
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `2a1bf2339f19b26f645205269e67b6e31c0c8f6c083f66b05d436766e6c694e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `d68fe642c24ea6c9ec16117be0696498e8eafdc2d45ab16d7fb1cf91173194d5`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class BlendNodesProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject node, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BlendNodesClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(node, BlendNodesClient::kName, "add", "node");
+            haylen::core::ContractArguments::requireWhole<BlendNodeClient>(node, BlendNodesClient::kName, "add", "node");
             haylen::core::ContractArguments::requireOwner(owner, BlendNodesClient::kName, "add", "owner");
             *result = static_cast<BlendNodesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), BlendNodeClient(node), owner);
         });

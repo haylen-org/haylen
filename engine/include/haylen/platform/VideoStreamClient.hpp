@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7c4ff91e7e04fdfa8ffa5730a1f4a2136bc066d3afe773dba3a84a487229170e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ffbe67014c914a175ea0149391cb3156b08a01d049119c5b65fbb767b856460e`.
 #pragma once
 
 #include <cstddef>
@@ -81,6 +81,20 @@ class VideoStreamClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->push == nullptr) {
+            return "the function \"push\"";
+        }
+        if (table->pushGpuFrame == nullptr) {
+            return "the function \"pushGpuFrame\"";
+        }
+        if (table->importsGpuFrames == nullptr) {
+            return "the function \"importsGpuFrames\"";
+        }
+        return {};
     }
 
     void push(const VideoStreamClient::Frame& frame) const {

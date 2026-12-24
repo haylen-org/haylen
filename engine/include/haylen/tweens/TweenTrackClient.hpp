@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `52797bc615f8df730b206053c0cbabc1b511eaed2be2ca4e7621464f1a80e3e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `9e13dfbacb0cd71f9f0bc1477599a18d05c3a7a1303805a992960a2a1821e838`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,26 @@ class TweenTrackClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->begin == nullptr) {
+            return "the function \"begin\"";
+        }
+        if (table->render == nullptr) {
+            return "the function \"render\"";
+        }
+        if (table->isAlive == nullptr) {
+            return "the function \"isAlive\"";
+        }
+        if (table->getDistance == nullptr) {
+            return "the function \"getDistance\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void begin() const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->begin(self, failure.getError());
@@ -46,6 +66,9 @@ class TweenTrackClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

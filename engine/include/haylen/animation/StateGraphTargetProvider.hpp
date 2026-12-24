@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `d3665301c7ead54ec043e18be36e051f3233ca061aed739e477b372430eed59d`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `82d10cf575c3177f6e0ab0d42194063b5630163a37734a25a69812f29a44340d`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -42,11 +43,15 @@ class StateGraphTargetProvider {
     }
 
     [[nodiscard]] virtual bool hasClip(std::string_view clip) = 0;
-    [[nodiscard]] virtual bool canBlend() = 0;
+    [[nodiscard]] virtual bool canBlend() {
+        return false;
+    }
     [[nodiscard]] virtual float getDuration(std::string_view clip) = 0;
     [[nodiscard]] virtual StateGraphTargetClient::Playback getPlayback() = 0;
     virtual void play(const StateGraphTargetClient::Play& options) = 0;
-    virtual void blend(const StateGraphTargetClient::Blend& blend) = 0;
+    virtual void blend(const StateGraphTargetClient::Blend& /*blend*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The character blends no clips.");
+    }
 
   protected:
     StateGraphTargetProvider() = default;

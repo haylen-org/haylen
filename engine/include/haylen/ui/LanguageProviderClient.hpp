@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `acf25957554699daff46e14eeae5c58550c68c4b8ed92e9d70b8dfbd2bffda67`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b033e6ce89f9d99133926595c8bcb0a1a5a04a8ab0b6f6e3adb67cabd2b73595`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,8 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenUi.h"
+#include "haylen/core/ContractArguments.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -415,49 +417,111 @@ class LanguageProviderClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        return {};
+    }
+
     void suggest(const LanguageProviderClient::Request& request, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        if (table->suggest == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no suggestions.");
+        }
         const HaylenUiLanguageProviderRequest requestValue = LanguageProviderClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->suggest(self, &requestValue, done, failure.getError());
         failure.check(code, kName, "suggest");
     }
 
     void hover(const LanguageProviderClient::Request& request, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        if (table->hover == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no hints.");
+        }
         const HaylenUiLanguageProviderRequest requestValue = LanguageProviderClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->hover(self, &requestValue, done, failure.getError());
         failure.check(code, kName, "hover");
     }
 
     void signature(const LanguageProviderClient::Request& request, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        if (table->signature == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no signatures.");
+        }
         const HaylenUiLanguageProviderRequest requestValue = LanguageProviderClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->signature(self, &requestValue, done, failure.getError());
         failure.check(code, kName, "signature");
     }
 
     void findActions(const LanguageProviderClient::Request& request, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        if (table->findActions == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no code actions.");
+        }
         const HaylenUiLanguageProviderRequest requestValue = LanguageProviderClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->findActions(self, &requestValue, done, failure.getError());
         failure.check(code, kName, "findActions");
     }
 
     void format(const LanguageProviderClient::Request& request, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        if (table->format == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language formats no text.");
+        }
         const HaylenUiLanguageProviderRequest requestValue = LanguageProviderClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->format(self, &requestValue, done, failure.getError());
         failure.check(code, kName, "format");
     }
 
     void diagnose(const LanguageProviderClient::Request& request, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        if (table->diagnose == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no diagnostics.");
+        }
         const HaylenUiLanguageProviderRequest requestValue = LanguageProviderClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->diagnose(self, &requestValue, done, failure.getError());
         failure.check(code, kName, "diagnose");
     }
 
     void cancel(std::uint64_t id) const {
+        if (table->cancel == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->cancel(self, id, failure.getError());
         failure.check(code, kName, "cancel");

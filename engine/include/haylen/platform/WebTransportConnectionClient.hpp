@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `96d870dd6461ee7bf2caf2f737830c62d025324e6fe1649d8e9129ce532fff01`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9610f12cbe10fdd8b579dff0be21bdff9df210c9214e16c5ff6c06f3afcc21e7`.
 #pragma once
 
 #include <cstddef>
@@ -26,6 +26,35 @@ class WebTransportConnectionClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->openStream == nullptr) {
+            return "the function \"openStream\"";
+        }
+        if (table->write == nullptr) {
+            return "the function \"write\"";
+        }
+        if (table->finishStream == nullptr) {
+            return "the function \"finishStream\"";
+        }
+        if (table->resetStream == nullptr) {
+            return "the function \"resetStream\"";
+        }
+        if (table->sendDatagram == nullptr) {
+            return "the function \"sendDatagram\"";
+        }
+        if (table->getBufferedAmount == nullptr) {
+            return "the function \"getBufferedAmount\"";
+        }
+        if (table->close == nullptr) {
+            return "the function \"close\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::int64_t openStream(bool bidirectional) const {
@@ -69,6 +98,9 @@ class WebTransportConnectionClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

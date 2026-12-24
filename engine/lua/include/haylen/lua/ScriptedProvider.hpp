@@ -7,6 +7,7 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -62,6 +63,13 @@ class ScriptedProvider : public std::enable_shared_from_this<ScriptedProvider> {
 
     // Calls the method `function` of the table in a protected call on the main thread of its state, where `body` pushes the arguments, calls `callMethod` and reads the result, so a failure of the method or of the reading of its result throws `core::AppError` with its stack. A table without the method throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED`, so a caller that can do without it goes on.
     template <typename Body> void runMethod(const char* function, Body&& body) const {
+        if (!tryMethod(function, std::forward<Body>(body))) {
+            failMissing(function);
+        }
+    }
+
+    // Calls the method like `runMethod` and returns whether the table has it, for a function that the interface lets a provider leave out.
+    template <typename Body> [[nodiscard]] bool tryMethod(const char* function, Body&& body) const {
         lua_State* L = requireState(function);
         const Call call(*this);
         bool given = false;
@@ -74,10 +82,11 @@ class ScriptedProvider : public std::enable_shared_from_this<ScriptedProvider> {
             }
         });
         // clang-format on
-        if (!given) {
-            failMissing(function);
-        }
+        return given;
     }
+
+    // Whether the table at the index has the method.
+    [[nodiscard]] static bool hasMethod(lua_State* L, int index, const char* function);
 
     // Calls the method that `runMethod` pushed, with the table as its first argument before the arguments that the body pushed.
     static void callMethod(lua_State* L, int arguments, int results);

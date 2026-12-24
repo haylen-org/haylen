@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `bcaa4bac53848a5bd13dbd0dd961aadb0154ba28596abf6da5866ed2c6eeb11f`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `8ebff66d7201f04790f194731abcfb2494896f8975ae0d4ecbe2c8168caaebe9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -155,10 +155,13 @@ static const uint64_t HAYLEN_PARTICLES3D_EMITTERS3D_FACTS_TYPE = 0xDA058504C76A7
 // A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`.
 typedef struct HaylenParticles3DModule3DTable {
     // Changes the particles of an emitter for one update.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The module runs on the GPU alone."
     HaylenResult (*update)(void* self, const HaylenParticles3DModule3DStep* step, HaylenError* error);
     // Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it.
+    // The pointer may be null. The module runs on the CPU alone, and an emitter that simulates on the GPU refuses it.
     HaylenBytes (*getKernel)(void* self);
     // Returns the name of the compute program of the module in the shader package that `getKernel` returns.
+    // The pointer may be null. The module has no compute program.
     HaylenString (*getKernelProgram)(void* self);
 } HaylenParticles3DModule3DTable;
 

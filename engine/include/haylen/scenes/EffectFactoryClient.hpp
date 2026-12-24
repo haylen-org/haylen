@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8ca7220d212eef9accb2150779f3cf767e44aedecfde32de376fe64227b22bc4`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `a0ce30b551c3ca0db84854641d7ab61daf1290baa61df7c62e95e51cd7459d66`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,14 @@ class EffectFactoryClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->make == nullptr) {
+            return "the function \"make\"";
+        }
+        return {};
     }
 
     [[nodiscard]] TransitionClient make(const ScenesClient::EffectOptions& options) const {

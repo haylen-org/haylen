@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `52eaed50b6f8a53501c85375aa32b5f7d1dda81dbff1d6731b65fd0a2ccbec4e`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1cbdf8267e702854eadb943a9e9ef93c5dbeeb81bd40e27dd40008f9214b1384`.
 #pragma once
 
 #include <cstdint>
@@ -48,6 +48,29 @@ class TapClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->read == nullptr) {
+            return "the function \"read\"";
+        }
+        if (table->getDroppedFrames == nullptr) {
+            return "the function \"getDroppedFrames\"";
+        }
+        if (table->getFormat == nullptr) {
+            return "the function \"getFormat\"";
+        }
+        if (table->getAvailableFrames == nullptr) {
+            return "the function \"getAvailableFrames\"";
+        }
+        if (table->isOpen == nullptr) {
+            return "the function \"isOpen\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] std::uint64_t read(varn_dataview* target) const noexcept {
         return table->read(self, target);
     }
@@ -71,6 +94,9 @@ class TapClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

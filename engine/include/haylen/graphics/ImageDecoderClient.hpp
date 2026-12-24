@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `05b2ce6745d2dd4fbb74be91628e88a9dabbeb5c9ebf1a920367ddb7857e65cf`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `61daa7205cc0a141690edb4fceac3a7f42a81e71f1f8d35e40956f0530462b51`.
 #pragma once
 
 #include <array>
@@ -80,6 +80,23 @@ class ImageDecoderClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->listExtensions == nullptr) {
+            return "the function \"listExtensions\"";
+        }
+        if (table->recognizes == nullptr) {
+            return "the function \"recognizes\"";
+        }
+        if (table->measure == nullptr) {
+            return "the function \"measure\"";
+        }
+        if (table->decode == nullptr) {
+            return "the function \"decode\"";
+        }
+        return {};
     }
 
     void listExtensions(HaylenSink extensions) const noexcept {

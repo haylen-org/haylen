@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `e075208f431cb98f5638e52d6b2233560aee1ea61557accac6b0dd14da0bae5d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `9911c9ed31fc8e803a49d3b086dc7290369056f1597eba75d30d9372f598e1f2`.
 #pragma once
 
 #include <string_view>
@@ -24,7 +24,18 @@ class SoftBodyShape3DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

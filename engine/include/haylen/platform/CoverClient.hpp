@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3d0b1bc5bf97c9c184c5030b635c9637bf5a9a97cfdb997740b79583c06f9178`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0e015fb80c37730818c9a12e94f928d70096117f5b898853a9ee7cd999dbf93d`.
 #pragma once
 
 #include <string_view>
@@ -24,7 +24,18 @@ class CoverClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

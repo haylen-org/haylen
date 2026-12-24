@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `05c1873d67a505f1d7eb1172eb0a658a774600c8e150117d3fbcc3b2416c585f`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `b6f90c0c04eec7add799c60daaaa790de384fb20702816fb9d0f9822d488534f`.
 #pragma once
 
 #include <cstdint>
@@ -54,7 +54,7 @@ class SettingsSectionsProvider {
     static HaylenResult addEntry(void* self, HaylenString key, HaylenObject section, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(section, SettingsSectionsClient::kName, "add", "section");
+            haylen::core::ContractArguments::requireWhole<SettingsSectionClient>(section, SettingsSectionsClient::kName, "add", "section");
             haylen::core::ContractArguments::requireOwner(owner, SettingsSectionsClient::kName, "add", "owner");
             *result = static_cast<SettingsSectionsProvider*>(self)->add(haylen::core::ContractValues::fromC(key), SettingsSectionClient(section), owner);
         });

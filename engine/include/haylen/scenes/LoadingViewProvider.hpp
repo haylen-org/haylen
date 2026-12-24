@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `9ccc7f37df90dcfd6cc0fceaed244eec9e9a2c712e79ef717c0be4e9c6b57d31`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `55420b15d92c78e6809d8aac913db4d895e9124f87bb947370155689a21aecb9`.
 #pragma once
 
 #include <cstdint>
@@ -39,11 +39,11 @@ class LoadingViewProvider {
         return {};
     }
 
-    virtual void enter() = 0;
-    virtual void exit() = 0;
-    virtual void update(float delta, const LoadingViewClient::Progress& progress) = 0;
+    virtual void enter() {}
+    virtual void exit() {}
+    virtual void update(float /*delta*/, const LoadingViewClient::Progress& /*progress*/) {}
     virtual void render(const LoadingViewClient::Progress& progress) = 0;
-    virtual void ui(const LoadingViewClient::Progress& progress) = 0;
+    virtual void ui(const LoadingViewClient::Progress& /*progress*/) {}
     virtual void release() noexcept = 0;
 
   protected:

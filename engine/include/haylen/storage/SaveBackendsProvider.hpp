@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `d232c8d1cc8ebb1c136228a18c485de7ee94f0d0b1c8c3dcea41137d25cce254`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `0d88793582c7fa15bb3f499bcde5bb07ed5421559b7f8caac1986db6ae167205`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class SaveBackendsProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject backend, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveBackendsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(backend, SaveBackendsClient::kName, "add", "backend");
+            haylen::core::ContractArguments::requireWhole<SaveBackendClient>(backend, SaveBackendsClient::kName, "add", "backend");
             haylen::core::ContractArguments::requireOwner(owner, SaveBackendsClient::kName, "add", "owner");
             *result = static_cast<SaveBackendsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), SaveBackendClient(backend), owner);
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `b3f3587fb30f214eb3bc9e7b0dc94a0fbce64f0249f0ec3fb65173dc6c1610ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2eb713c8bbe66fa9d024dbf0a60fc8c4882abebafc18d3af7320f4eca11b0d98`.
 #pragma once
 
 #include <string_view>
@@ -22,6 +22,14 @@ class StepHook2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->run == nullptr) {
+            return "the function \"run\"";
+        }
+        return {};
     }
 
     void run(HaylenHandle world, float deltaSeconds) const {

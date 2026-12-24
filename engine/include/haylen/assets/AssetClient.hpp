@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3313e1b254ff4c794c680aef7702b0e22249e1d2aceb404de3bc70a8e8ea8b15`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `9f7df33fd5c6d1cf77db92c1615425e876800680f6acc1604933a11e73272ac8`.
 #pragma once
 
 #include <cstdint>
@@ -75,6 +75,26 @@ class AssetClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->listDependencies == nullptr) {
+            return "the function \"listDependencies\"";
+        }
+        if (table->finalize == nullptr) {
+            return "the function \"finalize\"";
+        }
+        if (table->reload == nullptr) {
+            return "the function \"reload\"";
+        }
+        if (table->getValue == nullptr) {
+            return "the function \"getValue\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void listDependencies(HaylenSink dependencies) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listDependencies(self, dependencies, failure.getError());
@@ -105,6 +125,9 @@ class AssetClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

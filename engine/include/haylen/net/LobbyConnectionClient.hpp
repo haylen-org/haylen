@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1ec6a0f986b7c148e16c69e648e073aacf95db934365592d7186eb731145ac1d`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `911c423f5def05802bc331703ac76f9d6b0383543120c8e918ab8a23239c5efa`.
 #pragma once
 
 #include <array>
@@ -35,6 +35,20 @@ class LobbyConnectionClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getState == nullptr) {
+            return "the function \"getState\"";
+        }
+        if (table->getMessage == nullptr) {
+            return "the function \"getMessage\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] LobbyConnectionClient::State getState() const noexcept {
         return static_cast<LobbyConnectionClient::State>(table->getState(self));
     }
@@ -44,6 +58,9 @@ class LobbyConnectionClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

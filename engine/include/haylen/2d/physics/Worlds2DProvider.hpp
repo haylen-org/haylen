@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `12f95961a7abf82a4f36f9cd88d7d942b5f852c310a689dceab2c96fa82262ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fd51fece8f83761ffc15327ea8287080ec15f0dfa0c3ddca4e4b3a12e5b360c4`.
 #pragma once
 
 #include <cstdint>
@@ -224,7 +224,7 @@ class Worlds2DProvider {
     static HaylenResult addStepHookEntry(void* self, HaylenHandle world, uint32_t phase, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "addStepHook", {}}, [&] {
-            haylen::core::ContractArguments::require(hook, Worlds2DClient::kName, "addStepHook", "hook");
+            haylen::core::ContractArguments::requireWhole<StepHook2DClient>(hook, Worlds2DClient::kName, "addStepHook", "hook");
             *result = static_cast<Worlds2DProvider*>(self)->addStepHook(world, static_cast<Worlds2DClient::StepPhase>(phase), StepHook2DClient(hook), owner);
         });
         // clang-format on
@@ -237,7 +237,7 @@ class Worlds2DProvider {
     static HaylenResult addHelperEntry(void* self, HaylenHandle world, HaylenObject helper, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "addHelper", {}}, [&] {
-            haylen::core::ContractArguments::require(helper, Worlds2DClient::kName, "addHelper", "helper");
+            haylen::core::ContractArguments::requireWhole<WorldHelper2DClient>(helper, Worlds2DClient::kName, "addHelper", "helper");
             *result = static_cast<Worlds2DProvider*>(self)->addHelper(world, WorldHelper2DClient(helper), owner);
         });
         // clang-format on

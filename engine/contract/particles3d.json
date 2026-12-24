@@ -22,9 +22,12 @@
           ]
         }
       ],
+      "requiresOne": [["update", "getKernel"]],
+      "together": [["getKernel", "getKernelProgram"]],
       "functions": [
         {
           "name": "update",
+          "optional": {"fails": "The module runs on the GPU alone."},
           "documentation": "Changes the particles of an emitter for one update.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],
@@ -34,6 +37,7 @@
         },
         {
           "name": "getKernel",
+          "optional": {"answers": null, "documentation": "The module runs on the CPU alone, and an emitter that simulates on the GPU refuses it."},
           "documentation": "Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it.",
           "thread": "frame",
           "errors": [],
@@ -42,6 +46,7 @@
         },
         {
           "name": "getKernelProgram",
+          "optional": {"answers": null, "documentation": "The module has no compute program."},
           "documentation": "Returns the name of the compute program of the module in the shader package that `getKernel` returns.",
           "thread": "frame",
           "errors": [],

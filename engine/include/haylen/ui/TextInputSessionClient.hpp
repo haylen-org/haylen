@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `92189612cdbe85a68afd934036353c88f355944d405c4fd0cf104dca3e2dd060`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1d5fc911e18ddcde175b8ec695606f3f80aca1f931c74ed71b0462187f9cf835`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,20 @@ class TextInputSessionClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->edit == nullptr) {
+            return "the function \"edit\"";
+        }
+        if (table->act == nullptr) {
+            return "the function \"act\"";
+        }
+        if (table->end == nullptr) {
+            return "the function \"end\"";
+        }
+        return {};
     }
 
     void edit(std::string_view text, std::int32_t selectionStart, std::int32_t selectionEnd) const {

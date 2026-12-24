@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8e56ba9dd46f875aae91aa049262ce9b3856490f304245a00cbc1069b5597b92`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `03372db1cb5d50056bfb20966956d1bb449b5d7d612b65435d602bf973f96966`.
 #pragma once
 
 #include <cstdint>
@@ -41,13 +41,15 @@ class ScreenProvider {
     }
 
     [[nodiscard]] virtual const haylen::core::Variant& build() = 0;
-    virtual void appear() noexcept = 0;
-    virtual void appeared() noexcept = 0;
-    virtual void disappear() noexcept = 0;
-    virtual void disappeared() noexcept = 0;
-    virtual void update(float deltaSeconds) noexcept = 0;
-    [[nodiscard]] virtual bool back() noexcept = 0;
-    virtual void remove() noexcept = 0;
+    virtual void appear() noexcept {}
+    virtual void appeared() noexcept {}
+    virtual void disappear() noexcept {}
+    virtual void disappeared() noexcept {}
+    virtual void update(float /*deltaSeconds*/) noexcept {}
+    [[nodiscard]] virtual bool back() noexcept {
+        return false;
+    }
+    virtual void remove() noexcept {}
 
   protected:
     ScreenProvider() = default;

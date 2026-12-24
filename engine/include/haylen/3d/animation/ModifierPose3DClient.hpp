@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `1a4899dda36fbf859e4565f97aece64f682431d1d5c184ea1aeaade0d9e16a43`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `dfe12cb1045d534e30541a8c0f6eabb2c8010a530bbdebb08898c1a8eae5f7b3`.
 #pragma once
 
 #include <cstdint>
@@ -106,6 +106,53 @@ class ModifierPose3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getDeltaSeconds == nullptr) {
+            return "the function \"getDeltaSeconds\"";
+        }
+        if (table->getWorld == nullptr) {
+            return "the function \"getWorld\"";
+        }
+        if (table->getLocal == nullptr) {
+            return "the function \"getLocal\"";
+        }
+        if (table->setLocal == nullptr) {
+            return "the function \"setLocal\"";
+        }
+        if (table->getModel == nullptr) {
+            return "the function \"getModel\"";
+        }
+        if (table->setModel == nullptr) {
+            return "the function \"setModel\"";
+        }
+        if (table->rotateModel == nullptr) {
+            return "the function \"rotateModel\"";
+        }
+        if (table->getBoneAxis == nullptr) {
+            return "the function \"getBoneAxis\"";
+        }
+        if (table->getTarget == nullptr) {
+            return "the function \"getTarget\"";
+        }
+        if (table->toSkeleton == nullptr) {
+            return "the function \"toSkeleton\"";
+        }
+        if (table->castGround == nullptr) {
+            return "the function \"castGround\"";
+        }
+        if (table->readHand == nullptr) {
+            return "the function \"readHand\"";
+        }
+        if (table->readBody == nullptr) {
+            return "the function \"readBody\"";
+        }
+        if (table->readFace == nullptr) {
+            return "the function \"readFace\"";
+        }
+        return {};
     }
 
     [[nodiscard]] float getDeltaSeconds() const noexcept {

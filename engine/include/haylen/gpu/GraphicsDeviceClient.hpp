@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `763eba597497ecda17a002eaa6a7fe576d43c28b5147a86b15fc75c887c25007`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `0b48e532b42709dc43f39804c23bfd53733a85577f183461eaf6b72ef2db7f5c`.
 #pragma once
 
 #include <array>
@@ -1722,6 +1722,284 @@ class GraphicsDeviceClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getApi == nullptr) {
+            return "the function \"getApi\"";
+        }
+        if (table->getLanguage == nullptr) {
+            return "the function \"getLanguage\"";
+        }
+        if (table->getCapabilities == nullptr) {
+            return "the function \"getCapabilities\"";
+        }
+        if (table->getFormatSupport == nullptr) {
+            return "the function \"getFormatSupport\"";
+        }
+        if (table->getNativeHandles == nullptr) {
+            return "the function \"getNativeHandles\"";
+        }
+        if (table->getNativeImage == nullptr) {
+            return "the function \"getNativeImage\"";
+        }
+        if (table->getNativeBuffer == nullptr) {
+            return "the function \"getNativeBuffer\"";
+        }
+        if (table->beginNativeScope == nullptr) {
+            return "the function \"beginNativeScope\"";
+        }
+        if (table->endNativeScope == nullptr) {
+            return "the function \"endNativeScope\"";
+        }
+        if (table->getAdapterName == nullptr) {
+            return "the function \"getAdapterName\"";
+        }
+        if (table->getFrameTime == nullptr) {
+            return "the function \"getFrameTime\"";
+        }
+        if (table->setPassTiming == nullptr) {
+            return "the function \"setPassTiming\"";
+        }
+        if (table->readPassTimes == nullptr) {
+            return "the function \"readPassTimes\"";
+        }
+        if (table->getInputAge == nullptr) {
+            return "the function \"getInputAge\"";
+        }
+        if (table->readPools == nullptr) {
+            return "the function \"readPools\"";
+        }
+        if (table->getSpareBytes == nullptr) {
+            return "the function \"getSpareBytes\"";
+        }
+        if (table->isLost == nullptr) {
+            return "the function \"isLost\"";
+        }
+        if (table->makeBuffer == nullptr) {
+            return "the function \"makeBuffer\"";
+        }
+        if (table->makeImage == nullptr) {
+            return "the function \"makeImage\"";
+        }
+        if (table->makeSampler == nullptr) {
+            return "the function \"makeSampler\"";
+        }
+        if (table->makeProgram == nullptr) {
+            return "the function \"makeProgram\"";
+        }
+        if (table->makePipeline == nullptr) {
+            return "the function \"makePipeline\"";
+        }
+        if (table->makeComputePipeline == nullptr) {
+            return "the function \"makeComputePipeline\"";
+        }
+        if (table->makeView == nullptr) {
+            return "the function \"makeView\"";
+        }
+        if (table->importImage == nullptr) {
+            return "the function \"importImage\"";
+        }
+        if (table->importFrame == nullptr) {
+            return "the function \"importFrame\"";
+        }
+        if (table->prepareProgram == nullptr) {
+            return "the function \"prepareProgram\"";
+        }
+        if (table->getPipelineState == nullptr) {
+            return "the function \"getPipelineState\"";
+        }
+        if (table->getPipelineCounts == nullptr) {
+            return "the function \"getPipelineCounts\"";
+        }
+        if (table->keepPipelines == nullptr) {
+            return "the function \"keepPipelines\"";
+        }
+        if (table->makeQuerySet == nullptr) {
+            return "the function \"makeQuerySet\"";
+        }
+        if (table->getOcclusion == nullptr) {
+            return "the function \"getOcclusion\"";
+        }
+        if (table->continueHandles == nullptr) {
+            return "the function \"continueHandles\"";
+        }
+        if (table->getLastSlot == nullptr) {
+            return "the function \"getLastSlot\"";
+        }
+        if (table->destroyBuffer == nullptr) {
+            return "the function \"destroyBuffer\"";
+        }
+        if (table->destroyImage == nullptr) {
+            return "the function \"destroyImage\"";
+        }
+        if (table->destroySampler == nullptr) {
+            return "the function \"destroySampler\"";
+        }
+        if (table->destroyProgram == nullptr) {
+            return "the function \"destroyProgram\"";
+        }
+        if (table->destroyPipeline == nullptr) {
+            return "the function \"destroyPipeline\"";
+        }
+        if (table->destroyBundle == nullptr) {
+            return "the function \"destroyBundle\"";
+        }
+        if (table->destroyQuerySet == nullptr) {
+            return "the function \"destroyQuerySet\"";
+        }
+        if (table->writeBuffer == nullptr) {
+            return "the function \"writeBuffer\"";
+        }
+        if (table->copyBuffer == nullptr) {
+            return "the function \"copyBuffer\"";
+        }
+        if (table->copyBlocks == nullptr) {
+            return "the function \"copyBlocks\"";
+        }
+        if (table->writeImages == nullptr) {
+            return "the function \"writeImages\"";
+        }
+        if (table->generateMipmaps == nullptr) {
+            return "the function \"generateMipmaps\"";
+        }
+        if (table->beginPass == nullptr) {
+            return "the function \"beginPass\"";
+        }
+        if (table->getPassTurns == nullptr) {
+            return "the function \"getPassTurns\"";
+        }
+        if (table->applyViewport == nullptr) {
+            return "the function \"applyViewport\"";
+        }
+        if (table->applyScissor == nullptr) {
+            return "the function \"applyScissor\"";
+        }
+        if (table->applyPipeline == nullptr) {
+            return "the function \"applyPipeline\"";
+        }
+        if (table->applyBindings == nullptr) {
+            return "the function \"applyBindings\"";
+        }
+        if (table->applyUniforms == nullptr) {
+            return "the function \"applyUniforms\"";
+        }
+        if (table->applyStencilReference == nullptr) {
+            return "the function \"applyStencilReference\"";
+        }
+        if (table->applyBlendColor == nullptr) {
+            return "the function \"applyBlendColor\"";
+        }
+        if (table->draw == nullptr) {
+            return "the function \"draw\"";
+        }
+        if (table->drawIndirect == nullptr) {
+            return "the function \"drawIndirect\"";
+        }
+        if (table->endPass == nullptr) {
+            return "the function \"endPass\"";
+        }
+        if (table->beginOcclusionQuery == nullptr) {
+            return "the function \"beginOcclusionQuery\"";
+        }
+        if (table->endOcclusionQuery == nullptr) {
+            return "the function \"endOcclusionQuery\"";
+        }
+        if (table->beginBundle == nullptr) {
+            return "the function \"beginBundle\"";
+        }
+        if (table->endBundle == nullptr) {
+            return "the function \"endBundle\"";
+        }
+        if (table->runBundle == nullptr) {
+            return "the function \"runBundle\"";
+        }
+        if (table->beginComputePass == nullptr) {
+            return "the function \"beginComputePass\"";
+        }
+        if (table->applyComputePipeline == nullptr) {
+            return "the function \"applyComputePipeline\"";
+        }
+        if (table->applyComputeBindings == nullptr) {
+            return "the function \"applyComputeBindings\"";
+        }
+        if (table->dispatch == nullptr) {
+            return "the function \"dispatch\"";
+        }
+        if (table->dispatchIndirect == nullptr) {
+            return "the function \"dispatchIndirect\"";
+        }
+        if (table->endComputePass == nullptr) {
+            return "the function \"endComputePass\"";
+        }
+        if (table->pushDebugGroup == nullptr) {
+            return "the function \"pushDebugGroup\"";
+        }
+        if (table->popDebugGroup == nullptr) {
+            return "the function \"popDebugGroup\"";
+        }
+        if (table->commit == nullptr) {
+            return "the function \"commit\"";
+        }
+        if (table->presentWithWindow == nullptr) {
+            return "the function \"presentWithWindow\"";
+        }
+        if (table->waitForDisplay == nullptr) {
+            return "the function \"waitForDisplay\"";
+        }
+        if (table->canTakeFrame == nullptr) {
+            return "the function \"canTakeFrame\"";
+        }
+        if (table->paceWindow == nullptr) {
+            return "the function \"paceWindow\"";
+        }
+        if (table->trim == nullptr) {
+            return "the function \"trim\"";
+        }
+        if (table->resizeSurface == nullptr) {
+            return "the function \"resizeSurface\"";
+        }
+        if (table->setVsync == nullptr) {
+            return "the function \"setVsync\"";
+        }
+        if (table->detachSurface == nullptr) {
+            return "the function \"detachSurface\"";
+        }
+        if (table->attachSurface == nullptr) {
+            return "the function \"attachSurface\"";
+        }
+        if (table->addSurface == nullptr) {
+            return "the function \"addSurface\"";
+        }
+        if (table->removeSurface == nullptr) {
+            return "the function \"removeSurface\"";
+        }
+        if (table->readImage == nullptr) {
+            return "the function \"readImage\"";
+        }
+        if (table->readBuffer == nullptr) {
+            return "the function \"readBuffer\"";
+        }
+        if (table->getCaptureSupport == nullptr) {
+            return "the function \"getCaptureSupport\"";
+        }
+        if (table->getDynamicRange == nullptr) {
+            return "the function \"getDynamicRange\"";
+        }
+        if (table->getGamut == nullptr) {
+            return "the function \"getGamut\"";
+        }
+        if (table->beginCapture == nullptr) {
+            return "the function \"beginCapture\"";
+        }
+        if (table->endCapture == nullptr) {
+            return "the function \"endCapture\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] Api getApi() const noexcept {
         return static_cast<Api>(table->getApi(self));
     }
@@ -2302,6 +2580,9 @@ class GraphicsDeviceClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

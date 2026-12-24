@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38b687c247334df8bccecb8c99e69b5b49e7f09d1cc0e26bb127744afbf77f65`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a24e7712b80e39f7a99f676d321f5e44d23450dee1dc29a24c46eeae9c1de097`.
 #pragma once
 
 #include <exception>
@@ -42,11 +42,14 @@ class ScriptedComponentKindProvider final : public haylen::ui::ComponentKindProv
     void destroy(HaylenInstance node) noexcept override {
         try {
             // clang-format off
-            runMethod("destroy", [&](lua_State* L) {
+            const bool given = tryMethod("destroy", [&](lua_State* L) {
                 haylen::lua::ContractValues::pushInstance(L, node);
                 callMethod(L, 1, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::ui::ComponentKindProvider::destroy(node);
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -56,7 +59,7 @@ class ScriptedComponentKindProvider final : public haylen::ui::ComponentKindProv
         haylen::lua::ContractValues::Lent lent;
         haylen::math::Vec2 result{};
         // clang-format off
-        runMethod("measure", [&](lua_State* L) {
+        const bool given = tryMethod("measure", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             haylen::lua::Stack::push(L, available);
             haylen::lua::ContractValues::pushObject(L, children.getObject(), "haylen.ui.ComponentChildren", &lent);
@@ -64,19 +67,25 @@ class ScriptedComponentKindProvider final : public haylen::ui::ComponentKindProv
             result = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::ComponentKindProvider::measure(node, available, children);
+        }
         return result;
     }
 
     void arrange(HaylenInstance node, haylen::math::Rect2D bounds, haylen::ui::ComponentChildrenClient children) override {
         haylen::lua::ContractValues::Lent lent;
         // clang-format off
-        runMethod("arrange", [&](lua_State* L) {
+        const bool given = tryMethod("arrange", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             haylen::lua::Stack::push(L, bounds);
             haylen::lua::ContractValues::pushObject(L, children.getObject(), "haylen.ui.ComponentChildren", &lent);
             callMethod(L, 3, 0);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::ComponentKindProvider::arrange(node, bounds, children);
+        }
     }
 
     void paint(HaylenInstance node, haylen::ui::PainterClient painter, haylen::math::Rect2D bounds) override {

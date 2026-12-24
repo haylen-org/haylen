@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e7758a624ac05e486d0ac92b315daaa5938b6052169599c4227f4b757b18714d`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `98111f7bd0eb47b5a423753924d8d529304b1044b22e269eda3a7dbf79ccfa19`.
 #pragma once
 
 #include <cstdint>
@@ -23,6 +23,17 @@ class WindowTransactionsListenerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->released == nullptr) {
+            return "the function \"released\"";
+        }
+        if (table->committed == nullptr) {
+            return "the function \"committed\"";
+        }
+        return {};
     }
 
     void released(std::uint32_t id, std::int32_t fence) const noexcept {

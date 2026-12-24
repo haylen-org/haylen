@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `19f32a7d0e59655e0157c6db33e69531d43bd27be22f78590de3081d4a02106b`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `7ae37a17b47c694ffe8529db429fd7781fba5a7070d629868bab3084a2715e0e`.
 #pragma once
 
 #include <cstddef>
@@ -46,6 +46,44 @@ class StoreFilesClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->exists == nullptr) {
+            return "the function \"exists\"";
+        }
+        if (table->getSize == nullptr) {
+            return "the function \"getSize\"";
+        }
+        if (table->readRange == nullptr) {
+            return "the function \"readRange\"";
+        }
+        if (table->write == nullptr) {
+            return "the function \"write\"";
+        }
+        if (table->append == nullptr) {
+            return "the function \"append\"";
+        }
+        if (table->sync == nullptr) {
+            return "the function \"sync\"";
+        }
+        if (table->truncate == nullptr) {
+            return "the function \"truncate\"";
+        }
+        if (table->remove == nullptr) {
+            return "the function \"remove\"";
+        }
+        if (table->list == nullptr) {
+            return "the function \"list\"";
+        }
+        if (table->getAvailableSpace == nullptr) {
+            return "the function \"getAvailableSpace\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
     }
 
     [[nodiscard]] bool exists(std::string_view name) const {
@@ -117,6 +155,9 @@ class StoreFilesClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

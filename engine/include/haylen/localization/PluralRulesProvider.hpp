@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `5db14f83b2aac42804c496396ebacdd094a68a3185f07ae4d0df5fe29fb6bb7e`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `ed31a1a016c8c3055f0500429661024307db80bf16972ae9bde3d1bd6d4283f4`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class PluralRulesProvider {
     static HaylenResult addEntry(void* self, HaylenString language, HaylenObject rule, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PluralRulesClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(rule, PluralRulesClient::kName, "add", "rule");
+            haylen::core::ContractArguments::requireWhole<PluralRuleClient>(rule, PluralRulesClient::kName, "add", "rule");
             haylen::core::ContractArguments::requireOwner(owner, PluralRulesClient::kName, "add", "owner");
             *result = static_cast<PluralRulesProvider*>(self)->add(haylen::core::ContractValues::fromC(language), PluralRuleClient(rule), owner);
         });

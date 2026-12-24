@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `06f72c1ba6a1c98847734916026c157bf95a068b9a6ac4da9076c7429e923d90`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0980ebe98416192085d3017cc3137da54054a338c24bc6b15b15242610362d52`.
 #pragma once
 
 #include <exception>
@@ -30,12 +30,15 @@ class ScriptedLayerProvider final : public haylen::ui::LayerProvider, public hay
         bool result{};
         try {
             // clang-format off
-            runMethod("hitTest", [&](lua_State* L) {
+            const bool given = tryMethod("hitTest", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, point);
                 callMethod(L, 1, 1);
                 result = haylen::lua::Stack::read<bool>(L, -1);
             });
             // clang-format on
+            if (!given) {
+                return haylen::ui::LayerProvider::hitTest(point);
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -45,36 +48,45 @@ class ScriptedLayerProvider final : public haylen::ui::LayerProvider, public hay
     [[nodiscard]] bool handlePointer(const haylen::ui::LayerClient::Pointer& event) override {
         bool result{};
         // clang-format off
-        runMethod("handlePointer", [&](lua_State* L) {
+        const bool given = tryMethod("handlePointer", [&](lua_State* L) {
             pushUiLayerPointer(L, event);
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::LayerProvider::handlePointer(event);
+        }
         return result;
     }
 
     [[nodiscard]] bool handleKey(const haylen::ui::LayerClient::Key& event) override {
         bool result{};
         // clang-format off
-        runMethod("handleKey", [&](lua_State* L) {
+        const bool given = tryMethod("handleKey", [&](lua_State* L) {
             pushUiLayerKey(L, event);
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::LayerProvider::handleKey(event);
+        }
         return result;
     }
 
     [[nodiscard]] bool handleAction(const haylen::ui::LayerClient::Action& event) override {
         bool result{};
         // clang-format off
-        runMethod("handleAction", [&](lua_State* L) {
+        const bool given = tryMethod("handleAction", [&](lua_State* L) {
             pushUiLayerAction(L, event);
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::LayerProvider::handleAction(event);
+        }
         return result;
     }
 
@@ -92,11 +104,14 @@ class ScriptedLayerProvider final : public haylen::ui::LayerProvider, public hay
         bool result{};
         try {
             // clang-format off
-            runMethod("isAnimating", [&](lua_State* L) {
+            const bool given = tryMethod("isAnimating", [&](lua_State* L) {
                 callMethod(L, 0, 1);
                 result = haylen::lua::Stack::read<bool>(L, -1);
             });
             // clang-format on
+            if (!given) {
+                return haylen::ui::LayerProvider::isAnimating();
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }

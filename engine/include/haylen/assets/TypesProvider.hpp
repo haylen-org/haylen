@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `892df246d093f9d14c0bbc10e4727a99db853460a11c663482edb83dc4379cd7`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `dd4df5310b91c9b18c2f700535b6cbdceae730b806eb60ab6e189ad1751dd84c`.
 #pragma once
 
 #include <cstdint>
@@ -56,7 +56,7 @@ class TypesProvider {
     static HaylenResult addEntry(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TypesClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(type, TypesClient::kName, "add", "type");
+            haylen::core::ContractArguments::requireWhole<TypeClient>(type, TypesClient::kName, "add", "type");
             haylen::core::ContractArguments::requireOwner(owner, TypesClient::kName, "add", "owner");
             *result = static_cast<TypesProvider*>(self)->add(TypeClient(type), owner);
         });
@@ -66,7 +66,7 @@ class TypesProvider {
     static HaylenResult replaceEntry(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TypesClient::kName, "replace", {}}, [&] {
-            haylen::core::ContractArguments::require(type, TypesClient::kName, "replace", "type");
+            haylen::core::ContractArguments::requireWhole<TypeClient>(type, TypesClient::kName, "replace", "type");
             haylen::core::ContractArguments::requireOwner(owner, TypesClient::kName, "replace", "owner");
             *result = static_cast<TypesProvider*>(self)->replace(TypeClient(type), owner);
         });
@@ -85,7 +85,7 @@ class TypesProvider {
     static HaylenResult addConverterEntry(void* self, HaylenString type, const HaylenString* extensions, size_t extensionsCount, HaylenObject converter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TypesClient::kName, "addConverter", {}}, [&] {
-            haylen::core::ContractArguments::require(converter, TypesClient::kName, "addConverter", "converter");
+            haylen::core::ContractArguments::requireWhole<ConverterClient>(converter, TypesClient::kName, "addConverter", "converter");
             haylen::core::ContractArguments::requireOwner(owner, TypesClient::kName, "addConverter", "owner");
             *result = static_cast<TypesProvider*>(self)->addConverter(haylen::core::ContractValues::fromC(type), extensionsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(extensions, extensionsCount), ConverterClient(converter), owner);
         });

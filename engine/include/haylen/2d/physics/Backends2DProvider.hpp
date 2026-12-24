@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `5067dbd72141b0c6f4b4ac48255451cd27b3d61d49d4a198b5e865ef6d56fe00`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `04f439a0d1f9bbd41f395e2e9cde06b2b6f80a06546b8ee08ffd19ad2089b5d4`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class Backends2DProvider {
     static HaylenResult addEntry(void* self, HaylenObject backend, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends2DClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(backend, Backends2DClient::kName, "add", "backend");
+            haylen::core::ContractArguments::requireWhole<Backend2DClient>(backend, Backends2DClient::kName, "add", "backend");
             haylen::core::ContractArguments::requireOwner(owner, Backends2DClient::kName, "add", "owner");
             *result = static_cast<Backends2DProvider*>(self)->add(Backend2DClient(backend), owner);
         });

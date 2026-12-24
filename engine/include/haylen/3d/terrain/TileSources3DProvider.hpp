@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `e87879f19a0d6629aef60e32abcb1e5ccfb6de18964f404d69188b39ebe8a0d2`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `c1a0466402914af14115ad1c986cb221a3a7eb73f9ce6389b90ff70fe29e7be2`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class TileSources3DProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject source, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileSources3DClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(source, TileSources3DClient::kName, "add", "source");
+            haylen::core::ContractArguments::requireWhole<TileSource3DClient>(source, TileSources3DClient::kName, "add", "source");
             haylen::core::ContractArguments::requireOwner(owner, TileSources3DClient::kName, "add", "owner");
             *result = static_cast<TileSources3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TileSource3DClient(source), owner);
         });

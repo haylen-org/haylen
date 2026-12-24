@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `6446ca041f0ceb87e67f5bed3d3cbedad71251fd8c50916226b7d93623e6c7e0`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e1b7af06bd8270b66f743e64934e743f8d3002c294f3a9d1cbb31ec7ecf601c6`.
 #pragma once
 
 #include <array>
@@ -250,6 +250,14 @@ class SpatializerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->spatialize == nullptr) {
+            return "the function \"spatialize\"";
+        }
+        return {};
     }
 
     [[nodiscard]] SpatializerClient::SpatialMix spatialize(const SpatializerClient::Listener& listener, const SpatializerClient::Emitter& emitter, haylen::math::Vec3 velocity, const SpatializerClient::Spatialization& settings) const {

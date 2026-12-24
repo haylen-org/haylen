@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `51dd3cb011647b19ec595dea9a157db11336e490e03459f1b7280c8b29b048af`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `08200b78117dabcbaf15a71be60e03048642a3812a06969bc244c1f64e224338`.
 #pragma once
 
 #include <array>
@@ -35,6 +35,17 @@ class PluralRuleClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->select == nullptr) {
+            return "the function \"select\"";
+        }
+        if (table->selectOrdinal == nullptr) {
+            return "the function \"selectOrdinal\"";
+        }
+        return {};
     }
 
     [[nodiscard]] PluralRuleClient::Category select(double count) const {

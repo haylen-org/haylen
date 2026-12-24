@@ -5,6 +5,25 @@
     {
       "name": "Painter",
       "documentation": "Paints strokes for the registry of painters, which a plugin implements and adds under an owner.",
+      "requiresOne": [["drawOutline", "fillArea"]],
+      "together": [["save", "restore"]],
+      "enums": [
+        {
+          "name": "Finish",
+          "documentation": "How paint shines once it is dry.",
+          "values": [
+            {"name": "matte", "documentation": "It does not shine."},
+            {"name": "gloss", "documentation": "It shines."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Stroke",
+          "documentation": "A stroke of a painter.",
+          "fields": [{"name": "width", "type": "f32", "documentation": "The width of the stroke."}]
+        }
+      ],
       "functions": [
         {
           "name": "paint",
@@ -22,6 +41,100 @@
             "type": "u32",
             "documentation": "The strokes that the painter painted."
           }
+        },
+        {
+          "name": "drawOutline",
+          "documentation": "Draws the outline of the strokes.",
+          "optional": {"answers": null},
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "fillArea",
+          "documentation": "Fills the area of the strokes.",
+          "optional": {"answers": null},
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "isWet",
+          "documentation": "Tells whether the paint is still wet.",
+          "optional": {"answers": false, "documentation": "The registry paints the next round at once."},
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the paint is wet."
+          }
+        },
+        {
+          "name": "getThinning",
+          "documentation": "Returns how much the painter thins its paint.",
+          "optional": {"answers": 1, "documentation": "The strokes keep their whole color."},
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "f32",
+            "documentation": "The share of the color that stays."
+          }
+        },
+        {
+          "name": "getFinish",
+          "documentation": "Returns how the paint shines once it is dry.",
+          "optional": {"answers": "gloss", "documentation": "The strokes shine."},
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "enum<Finish>",
+            "documentation": "The finish."
+          }
+        },
+        {
+          "name": "save",
+          "documentation": "Writes the state of the painter.",
+          "optional": {"answers": null},
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "strokes",
+              "type": "sink<Stroke>",
+              "documentation": "The strokes that the painter keeps."
+            }
+          ]
+        },
+        {
+          "name": "restore",
+          "documentation": "Takes the painter back to a state that `save` wrote.",
+          "optional": {"answers": null},
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {
+              "name": "strokes",
+              "type": "u32",
+              "documentation": "How many strokes the state holds."
+            }
+          ]
+        },
+        {
+          "name": "dry",
+          "documentation": "Dries the paint and answers once with the last stroke.",
+          "optional": {"fails": "The painter dries no paint."},
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {
+              "name": "done",
+              "type": "callback<Stroke>",
+              "documentation": "The callback of the end."
+            }
+          ]
         }
       ]
     },

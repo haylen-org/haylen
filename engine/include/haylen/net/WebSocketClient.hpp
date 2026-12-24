@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `975e3b701c2b68f0dbbb91af505be94cdbf20c19e76a6c772585370750d29b97`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `28f90f9fa13294319f2eabb8b1c38e3a30d4b675e8b426976e0aad8da91906b6`.
 #pragma once
 
 #include <array>
@@ -98,6 +98,32 @@ class WebSocketClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getState == nullptr) {
+            return "the function \"getState\"";
+        }
+        if (table->send == nullptr) {
+            return "the function \"send\"";
+        }
+        if (table->ping == nullptr) {
+            return "the function \"ping\"";
+        }
+        if (table->getRoundTrip == nullptr) {
+            return "the function \"getRoundTrip\"";
+        }
+        if (table->getBufferedAmount == nullptr) {
+            return "the function \"getBufferedAmount\"";
+        }
+        if (table->close == nullptr) {
+            return "the function \"close\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] WebSocketClient::State getState() const noexcept {
         return static_cast<WebSocketClient::State>(table->getState(self));
     }
@@ -129,6 +155,9 @@ class WebSocketClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

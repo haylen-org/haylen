@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `3336e69e562ce02e9026fb290f7cfda811afdd27500ed52805170b33f1d3f927`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `65687108df20d278768402ea0d5c177002c7b1678e2b566ab73819e17dc7ea3d`.
 #pragma once
 
 #include <cstdint>
@@ -52,6 +52,7 @@ class Extensions3DProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject reader, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Extensions3DClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::requireWholeOrNone<ExtensionReader3DClient>(reader, Extensions3DClient::kName, "add", "reader");
             haylen::core::ContractArguments::requireOwner(owner, Extensions3DClient::kName, "add", "owner");
             *result = static_cast<Extensions3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ExtensionReader3DClient(reader), owner);
         });

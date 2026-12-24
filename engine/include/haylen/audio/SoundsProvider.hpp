@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `59196c43a1022dd368527de2e277a77b37ab952190b1f6879fede23223cfc557`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `5a283fc67e84621cd4308ce4dfb6df9a84dfaf260764d230caa6f88cb9ba38be`.
 #pragma once
 
 #include <cstdint>
@@ -62,7 +62,7 @@ class SoundsProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SoundsProvider*>(self)->getKnownChains(), SoundsClient::kName, "open");
-            haylen::core::ContractArguments::require(file, SoundsClient::kName, "open", "file");
+            haylen::core::ContractArguments::requireWhole<haylen::io::PackageReaderClient>(file, SoundsClient::kName, "open", "file");
             const auto optionsValue = SoundsClient::Options::fromC(*options);
             handed.pass();
             *result = static_cast<SoundsProvider*>(self)->open(haylen::io::PackageReaderClient(file), optionsValue).getObject();

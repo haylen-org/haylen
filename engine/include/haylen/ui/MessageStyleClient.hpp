@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2076f6fdf2b53c98c40b73a082587fc7621f6e090b6f794f6f46f94edadb8051`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e93679db61fca3dd99f1d0769327a1e0e669af12842512d6f8fd2e67428ed9f3`.
 #pragma once
 
 #include <array>
@@ -89,6 +89,14 @@ class MessageStyleClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->describe == nullptr) {
+            return "the function \"describe\"";
+        }
+        return {};
     }
 
     [[nodiscard]] MessageStyleClient::Traits describe() const {

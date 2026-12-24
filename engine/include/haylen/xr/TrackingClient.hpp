@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `82168796cddba75990776c9f51379921764956fffe6d4dde6b61d8435d79f7dc`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `12d38f2732a9ee4900ca02bce8f840ea4f4f4dac66e3df50396c410d2b774af0`.
 #pragma once
 
 #include <array>
@@ -411,6 +411,71 @@ class TrackingClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->setHand == nullptr) {
+            return "the function \"setHand\"";
+        }
+        if (table->removeHand == nullptr) {
+            return "the function \"removeHand\"";
+        }
+        if (table->setPlane == nullptr) {
+            return "the function \"setPlane\"";
+        }
+        if (table->removePlane == nullptr) {
+            return "the function \"removePlane\"";
+        }
+        if (table->setMesh == nullptr) {
+            return "the function \"setMesh\"";
+        }
+        if (table->removeMesh == nullptr) {
+            return "the function \"removeMesh\"";
+        }
+        if (table->setAnchor == nullptr) {
+            return "the function \"setAnchor\"";
+        }
+        if (table->removeAnchor == nullptr) {
+            return "the function \"removeAnchor\"";
+        }
+        if (table->setHits == nullptr) {
+            return "the function \"setHits\"";
+        }
+        if (table->setCamera == nullptr) {
+            return "the function \"setCamera\"";
+        }
+        if (table->setCameraPixels == nullptr) {
+            return "the function \"setCameraPixels\"";
+        }
+        if (table->removeCamera == nullptr) {
+            return "the function \"removeCamera\"";
+        }
+        if (table->setLight == nullptr) {
+            return "the function \"setLight\"";
+        }
+        if (table->removeLight == nullptr) {
+            return "the function \"removeLight\"";
+        }
+        if (table->setDepth == nullptr) {
+            return "the function \"setDepth\"";
+        }
+        if (table->removeDepth == nullptr) {
+            return "the function \"removeDepth\"";
+        }
+        if (table->setBody == nullptr) {
+            return "the function \"setBody\"";
+        }
+        if (table->removeBody == nullptr) {
+            return "the function \"removeBody\"";
+        }
+        if (table->setFace == nullptr) {
+            return "the function \"setFace\"";
+        }
+        if (table->removeFace == nullptr) {
+            return "the function \"removeFace\"";
+        }
+        return {};
     }
 
     void setHand(const TrackingClient::Hand& hand, std::span<const HaylenXrTrackingJoint> joints) const {

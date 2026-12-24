@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d5cb76e1a371ef1efd6a0bc5b02ad523ec2df04f46960483177569a7e90720a3`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1b14cadedf2bec4a3f60e5dfe3a166197826f6b1ac0a102f3066e98c00cdba2f`.
 #pragma once
 
 #include <functional>
@@ -36,35 +36,45 @@ class FakeUiScreen final : public haylen::ui::ScreenProvider {
         calls.emplace_back("appear");
         if (answers.appear) {
             answers.appear();
+            return;
         }
+        haylen::ui::ScreenProvider::appear();
     }
 
     void appeared() noexcept override {
         calls.emplace_back("appeared");
         if (answers.appeared) {
             answers.appeared();
+            return;
         }
+        haylen::ui::ScreenProvider::appeared();
     }
 
     void disappear() noexcept override {
         calls.emplace_back("disappear");
         if (answers.disappear) {
             answers.disappear();
+            return;
         }
+        haylen::ui::ScreenProvider::disappear();
     }
 
     void disappeared() noexcept override {
         calls.emplace_back("disappeared");
         if (answers.disappeared) {
             answers.disappeared();
+            return;
         }
+        haylen::ui::ScreenProvider::disappeared();
     }
 
     void update(float deltaSeconds) noexcept override {
         calls.emplace_back("update");
         if (answers.update) {
             answers.update(deltaSeconds);
+            return;
         }
+        haylen::ui::ScreenProvider::update(deltaSeconds);
     }
 
     [[nodiscard]] bool back() noexcept override {
@@ -72,14 +82,16 @@ class FakeUiScreen final : public haylen::ui::ScreenProvider {
         if (answers.back) {
             return answers.back();
         }
-        return {};
+        return haylen::ui::ScreenProvider::back();
     }
 
     void remove() noexcept override {
         calls.emplace_back("remove");
         if (answers.remove) {
             answers.remove();
+            return;
         }
+        haylen::ui::ScreenProvider::remove();
     }
 
   private:

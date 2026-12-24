@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8ba6b4313aa54e1053ad575fbec6c8ad993a9b3013c9e0735ecd4cf1f079f76f`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `d4ebb13583c82ba7ed205b1555ee66f3db524deeb322d1f9c4c3028ada151d4e`.
 #pragma once
 
 #include <cstdint>
@@ -28,7 +28,18 @@ class SceneTypeClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->render == nullptr && table->ui == nullptr && table->update == nullptr && table->enter == nullptr) {
+            return "one of the functions \"render\", \"ui\", \"update\" and \"enter\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] bool load(HaylenHandle scene, const haylen::core::Variant& parameters) const {
+        if (table->load == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->load(self, scene, haylen::core::ContractValues::toC(parameters), &result, failure.getError());
@@ -37,90 +48,135 @@ class SceneTypeClient final {
     }
 
     void enter(HaylenHandle scene, const haylen::core::Variant& parameters) const {
+        if (table->enter == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->enter(self, scene, haylen::core::ContractValues::toC(parameters), failure.getError());
         failure.check(code, kName, "enter");
     }
 
     void enterTransitionFinished(HaylenHandle scene) const {
+        if (table->enterTransitionFinished == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->enterTransitionFinished(self, scene, failure.getError());
         failure.check(code, kName, "enterTransitionFinished");
     }
 
     void exitTransitionStarted(HaylenHandle scene) const {
+        if (table->exitTransitionStarted == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->exitTransitionStarted(self, scene, failure.getError());
         failure.check(code, kName, "exitTransitionStarted");
     }
 
     void exit(HaylenHandle scene) const {
+        if (table->exit == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->exit(self, scene, failure.getError());
         failure.check(code, kName, "exit");
     }
 
     void unload(HaylenHandle scene) const {
+        if (table->unload == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->unload(self, scene, failure.getError());
         failure.check(code, kName, "unload");
     }
 
     void pause(HaylenHandle scene) const {
+        if (table->pause == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pause(self, scene, failure.getError());
         failure.check(code, kName, "pause");
     }
 
     void resume(HaylenHandle scene) const {
+        if (table->resume == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->resume(self, scene, failure.getError());
         failure.check(code, kName, "resume");
     }
 
     void paused(HaylenHandle scene) const {
+        if (table->paused == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->paused(self, scene, failure.getError());
         failure.check(code, kName, "paused");
     }
 
     void unpaused(HaylenHandle scene) const {
+        if (table->unpaused == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->unpaused(self, scene, failure.getError());
         failure.check(code, kName, "unpaused");
     }
 
     void fixedUpdate(HaylenHandle scene, float step) const {
+        if (table->fixedUpdate == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->fixedUpdate(self, scene, step, failure.getError());
         failure.check(code, kName, "fixedUpdate");
     }
 
     void update(HaylenHandle scene, float delta) const {
+        if (table->update == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, scene, delta, failure.getError());
         failure.check(code, kName, "update");
     }
 
     void lateUpdate(HaylenHandle scene, float delta) const {
+        if (table->lateUpdate == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->lateUpdate(self, scene, delta, failure.getError());
         failure.check(code, kName, "lateUpdate");
     }
 
     void render(HaylenHandle scene) const {
+        if (table->render == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->render(self, scene, failure.getError());
         failure.check(code, kName, "render");
     }
 
     void ui(HaylenHandle scene) const {
+        if (table->ui == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->ui(self, scene, failure.getError());
         failure.check(code, kName, "ui");
     }
 
     [[nodiscard]] bool isTransparent(HaylenHandle scene) const {
+        if (table->isTransparent == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->isTransparent(self, scene, &result, failure.getError());
@@ -129,6 +185,9 @@ class SceneTypeClient final {
     }
 
     [[nodiscard]] haylen::core::ProcessMode getProcessMode(HaylenHandle scene) const {
+        if (table->getProcessMode == nullptr) {
+            return haylen::core::ProcessMode::Inherit;
+        }
         uint32_t result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getProcessMode(self, scene, &result, failure.getError());

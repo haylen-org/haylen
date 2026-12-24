@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `14f7c898a6d31e672e926ffaeab6739a0bbc3c79e933b9aebb52326a317df917`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f6ded042794d24397c13294805773d56ecf00de875cbbda4a6b1dac02ab1dba1`.
 #pragma once
 
 #include <lua.hpp>
@@ -27,49 +27,61 @@ class ScriptedComponentControlProvider final : public haylen::ui::ComponentContr
 
     void handlePointer(HaylenInstance node, const haylen::ui::LayerClient::Pointer& event) override {
         // clang-format off
-        runMethod("handlePointer", [&](lua_State* L) {
+        const bool given = tryMethod("handlePointer", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             pushUiLayerPointer(L, event);
             callMethod(L, 2, 0);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::ComponentControlProvider::handlePointer(node, event);
+        }
     }
 
     [[nodiscard]] bool handleKey(HaylenInstance node, const haylen::ui::LayerClient::Key& event) override {
         bool result{};
         // clang-format off
-        runMethod("handleKey", [&](lua_State* L) {
+        const bool given = tryMethod("handleKey", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             pushUiLayerKey(L, event);
             callMethod(L, 2, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::ComponentControlProvider::handleKey(node, event);
+        }
         return result;
     }
 
     [[nodiscard]] bool handleAction(HaylenInstance node, const haylen::ui::LayerClient::Action& event) override {
         bool result{};
         // clang-format off
-        runMethod("handleAction", [&](lua_State* L) {
+        const bool given = tryMethod("handleAction", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             pushUiLayerAction(L, event);
             callMethod(L, 2, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::ComponentControlProvider::handleAction(node, event);
+        }
         return result;
     }
 
     [[nodiscard]] std::uint32_t getStates(HaylenInstance node) override {
         std::uint32_t result{};
         // clang-format off
-        runMethod("getStates", [&](lua_State* L) {
+        const bool given = tryMethod("getStates", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::ComponentControlProvider::getStates(node);
+        }
         return result;
     }
 
@@ -77,13 +89,16 @@ class ScriptedComponentControlProvider final : public haylen::ui::ComponentContr
         haylen::lua::ContractValues::Lent lent;
         bool result{};
         // clang-format off
-        runMethod("describe", [&](lua_State* L) {
+        const bool given = tryMethod("describe", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             haylen::lua::ContractValues::pushObject(L, elements.getObject(), "haylen.ui.AccessibilityElements", &lent);
             callMethod(L, 2, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::ComponentControlProvider::describe(node, elements);
+        }
         return result;
     }
 

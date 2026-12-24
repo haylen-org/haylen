@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `d330afd3cc1be6af7fc49a399dac36dab3775ba0a94c0b5f0bbd917b1adda71e`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `e686ae339e1a9127c1ef06bdd4017947efbcccef3f7ef82f7901932980fce722`.
 #pragma once
 
 #include <string_view>
@@ -23,6 +23,17 @@ class SettingsSectionClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->capture == nullptr) {
+            return "the function \"capture\"";
+        }
+        if (table->apply == nullptr) {
+            return "the function \"apply\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view capture(std::string_view stored) const {

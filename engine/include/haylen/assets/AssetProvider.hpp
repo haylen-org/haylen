@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f35c18f69ac1a582a1bbc62e785326a12971e3df40ce60e23ba027f16d3ee5e5`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `935d334e17dc3f3027572efc503dd28111f42747e6908e47990e91c5673e9eaf`.
 #pragma once
 
 #include <cstdint>
@@ -71,7 +71,7 @@ class AssetProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(request->header.next, static_cast<AssetProvider*>(self)->getKnownChains(), AssetClient::kName, "reload");
-            haylen::core::ContractArguments::require(file, AssetClient::kName, "reload", "file");
+            haylen::core::ContractArguments::requireWhole<haylen::io::PackageReaderClient>(file, AssetClient::kName, "reload", "file");
             const auto requestValue = AssetClient::Request::fromC(*request);
             handed.pass();
             static_cast<AssetProvider*>(self)->reload(haylen::io::PackageReaderClient(file), requestValue);

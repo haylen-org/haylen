@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `be52fc032070c45b0d768e454bdcfb595b3441c437549dab0a64364329736b18`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4671f047d89b333769361d19f7a32c68de3ab07cb1dcc14c3b907c364b8037eb`.
 #pragma once
 
 #include <cstddef>
@@ -26,6 +26,14 @@ class AudioStreamClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->push == nullptr) {
+            return "the function \"push\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::uint64_t push(std::span<const std::byte> samples) const {

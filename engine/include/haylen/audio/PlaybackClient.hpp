@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b38550756ed6c5b791a1e616192f1bc0a27366b3bdc0f31ec964403b90943bce`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `8a836d7a04105ed22fee1bf80a05e9789a86de6ac22fad1851858bc780bf896a`.
 #pragma once
 
 #include <cstdint>
@@ -55,6 +55,29 @@ class PlaybackClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getFormat == nullptr) {
+            return "the function \"getFormat\"";
+        }
+        if (table->start == nullptr) {
+            return "the function \"start\"";
+        }
+        if (table->stop == nullptr) {
+            return "the function \"stop\"";
+        }
+        if (table->isLocked == nullptr) {
+            return "the function \"isLocked\"";
+        }
+        if (table->getFailure == nullptr) {
+            return "the function \"getFailure\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] PlaybackClient::Format getFormat() const noexcept {
         HaylenAudioPlaybackFormat result{};
         table->getFormat(self, &result);
@@ -78,6 +101,9 @@ class PlaybackClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

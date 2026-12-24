@@ -96,11 +96,6 @@ class LanguageServicesTest : public ::testing::Test, public test::UiFixture {
             requests.emplace_back(request.id, std::string(request.text));
             waiting.emplace_back(done);
         }
-        void hover(const LanguageProviderClient::Request&, HaylenCallback) override {}
-        void signature(const LanguageProviderClient::Request&, HaylenCallback) override {}
-        void findActions(const LanguageProviderClient::Request&, HaylenCallback) override {}
-        void format(const LanguageProviderClient::Request&, HaylenCallback) override {}
-        void diagnose(const LanguageProviderClient::Request&, HaylenCallback) override {}
         void cancel(std::uint64_t id) override {
             cancelled.push_back(id);
         }

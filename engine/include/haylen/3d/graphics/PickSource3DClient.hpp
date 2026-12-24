@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `a509a1ac01273a40144de7425896dda08933091f7325f9185c50e7b2e32e52b6`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `a0c1be6e53bdd51a0a70a651c38ec1cc4c785195b21d5c4369f023a2dc49b207`.
 #pragma once
 
 #include <cstdint>
@@ -54,6 +54,17 @@ class PickSource3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->place == nullptr) {
+            return "the function \"place\"";
+        }
+        if (table->move == nullptr) {
+            return "the function \"move\"";
+        }
+        return {};
     }
 
     [[nodiscard]] PickSource3DClient::Placement place(HaylenHandle instance) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `edea0955c5bb29ee5e12336cffdf1e46634ccfd3a9be62629aaf21116180744b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `d4434e35e2effc3c21d8d5592e38147edf4174179a210d6d11fb2dd58a760d63`.
 #pragma once
 
 #include <string_view>
@@ -22,6 +22,20 @@ class MachineStateClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->enter == nullptr) {
+            return "the function \"enter\"";
+        }
+        if (table->update == nullptr) {
+            return "the function \"update\"";
+        }
+        if (table->exit == nullptr) {
+            return "the function \"exit\"";
+        }
+        return {};
     }
 
     void enter() const {

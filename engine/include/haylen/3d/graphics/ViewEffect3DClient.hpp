@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9f6acb4979be6f7115b5384cb7378084315b43237f674860134f018031f268c4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `48d0da513872a859d94d990542dd4de2bb495e732e3ea5d00cbf77ab63a1bf0d`.
 #pragma once
 
 #include <array>
@@ -392,6 +392,26 @@ class ViewEffect3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getSupport == nullptr) {
+            return "the function \"getSupport\"";
+        }
+        if (table->getNeeds == nullptr) {
+            return "the function \"getNeeds\"";
+        }
+        if (table->getOutputs == nullptr) {
+            return "the function \"getOutputs\"";
+        }
+        if (table->render == nullptr) {
+            return "the function \"render\"";
+        }
+        if (table->listTileChanges == nullptr) {
+            return "the function \"listTileChanges\"";
+        }
+        return {};
     }
 
     [[nodiscard]] ViewEffect3DClient::Support getSupport(ViewEffect3DClient::Tier tier) const {

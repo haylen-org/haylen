@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8e1c7990b72e46785b32b73f8b634330217144ad583552ac104dea949caa01f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `feca3402c57f247ebf7199f913467d3b6ad69ed8ab3b8570ae0634f8a73648d2`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,7 @@ class LayersProvider {
     static HaylenResult addEntry(void* self, HaylenObject layer, int32_t order, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LayersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(layer, LayersClient::kName, "add", "layer");
+            haylen::core::ContractArguments::requireWhole<LayerClient>(layer, LayersClient::kName, "add", "layer");
             haylen::core::ContractArguments::requireOwner(owner, LayersClient::kName, "add", "owner");
             *result = static_cast<LayersProvider*>(self)->add(LayerClient(layer), order, owner);
         });

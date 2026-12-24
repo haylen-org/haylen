@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2ce802c08322f5394e04e627a2cd7b3de81ad1a1f63c233eadd11072d2d81f00`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1781f2f77646a4f37142ebbfc1bada0ccca7e75220369fc8e27dd575c32ae3b3`.
 #pragma once
 
 #include <string_view>
@@ -26,6 +26,47 @@ class PainterClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->fillRect == nullptr) {
+            return "the function \"fillRect\"";
+        }
+        if (table->strokeRect == nullptr) {
+            return "the function \"strokeRect\"";
+        }
+        if (table->fillCircle == nullptr) {
+            return "the function \"fillCircle\"";
+        }
+        if (table->drawLine == nullptr) {
+            return "the function \"drawLine\"";
+        }
+        if (table->drawText == nullptr) {
+            return "the function \"drawText\"";
+        }
+        if (table->drawImage == nullptr) {
+            return "the function \"drawImage\"";
+        }
+        if (table->pushClip == nullptr) {
+            return "the function \"pushClip\"";
+        }
+        if (table->popClip == nullptr) {
+            return "the function \"popClip\"";
+        }
+        if (table->drawBox == nullptr) {
+            return "the function \"drawBox\"";
+        }
+        if (table->getTextColor == nullptr) {
+            return "the function \"getTextColor\"";
+        }
+        if (table->getStyleColor == nullptr) {
+            return "the function \"getStyleColor\"";
+        }
+        if (table->getStyleNumber == nullptr) {
+            return "the function \"getStyleNumber\"";
+        }
+        return {};
     }
 
     void fillRect(haylen::math::Rect2D bounds, float radius, haylen::math::Color color) const noexcept {

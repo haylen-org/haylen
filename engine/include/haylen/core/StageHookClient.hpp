@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `635d88df7c850aedd820074a7bd37e110c67c2c3ece3da1bf601819fb99a32ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e3f4efe2233cb57b765933090132b81aacf936d965a9e9a987f04ff1235ec885`.
 #pragma once
 
 #include <cstdint>
@@ -52,6 +52,14 @@ class StageHookClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->run == nullptr) {
+            return "the function \"run\"";
+        }
+        return {};
     }
 
     void run(const StageHookClient::Context& context) const {

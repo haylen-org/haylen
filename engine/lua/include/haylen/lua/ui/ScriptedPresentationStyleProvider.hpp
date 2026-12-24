@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eadcb662eb2184e57be25581ab0018b23a016055134ec32f50143990be17577a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b81f29ff058df5ce7827493c57e83515b7415bda592f7544315a7e19d37f2590`.
 #pragma once
 
 #include <lua.hpp>
@@ -40,12 +40,15 @@ class ScriptedPresentationStyleProvider final : public haylen::ui::PresentationS
         results.clear();
         std::string_view result{};
         // clang-format off
-        runMethod("adapt", [&](lua_State* L) {
+        const bool given = tryMethod("adapt", [&](lua_State* L) {
             pushUiPresentationStyleFrame(L, frame);
             callMethod(L, 1, 1);
             result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         });
         // clang-format on
+        if (!given) {
+            return haylen::ui::PresentationStyleProvider::adapt(frame);
+        }
         return result;
     }
 

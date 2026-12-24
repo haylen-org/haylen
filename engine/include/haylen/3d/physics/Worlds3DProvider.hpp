@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ab56cc91ff7ff9b75df764198a1e0ca1ea62cb6f489bd71f648bc776ed7a5761`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `9218ce1e88fa3eb301aee28cc9aa3e948755fb34616bbe195d60ae9c78eb0a93`.
 #pragma once
 
 #include <cstdint>
@@ -223,7 +223,7 @@ class Worlds3DProvider {
     static HaylenResult addStepHookEntry(void* self, HaylenHandle world, uint32_t phase, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "addStepHook", {}}, [&] {
-            haylen::core::ContractArguments::require(hook, Worlds3DClient::kName, "addStepHook", "hook");
+            haylen::core::ContractArguments::requireWhole<StepHook3DClient>(hook, Worlds3DClient::kName, "addStepHook", "hook");
             *result = static_cast<Worlds3DProvider*>(self)->addStepHook(world, static_cast<Worlds3DClient::StepPhase>(phase), StepHook3DClient(hook), owner);
         });
         // clang-format on

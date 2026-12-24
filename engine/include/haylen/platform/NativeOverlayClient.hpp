@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `08ba08f29b53d12c058fef7c6042022fd111fc77dd4ec4a6a419a6cf18f0e719`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1586c0b873b9d8c19cf3f38f487feade5bbee2d2bd7bcdb0b1ef4fe78ad0115b`.
 #pragma once
 
 #include <cstdint>
@@ -54,6 +54,20 @@ class NativeOverlayClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->update == nullptr) {
+            return "the function \"update\"";
+        }
+        if (table->getSurface == nullptr) {
+            return "the function \"getSurface\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void update(const NativeOverlayClient::Frame& frame) const {
         const HaylenPlatformNativeOverlayFrame frameValue = NativeOverlayClient::Frame::toC(frame);
         haylen::core::ContractGuard::Collector failure;
@@ -68,6 +82,9 @@ class NativeOverlayClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

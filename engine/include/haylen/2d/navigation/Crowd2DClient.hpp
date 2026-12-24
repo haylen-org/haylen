@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `91ff2c35e9200c296fcc634d44bb946b7d9c85bb17cd851ec4501ba689dfadf1`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `ef3e3ce0c7a57f6c529c296f9cafaa3b3eeeee5c8f923ee23f4f855ca496f306`.
 #pragma once
 
 #include <array>
@@ -234,6 +234,62 @@ class Crowd2DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->addFilter == nullptr) {
+            return "the function \"addFilter\"";
+        }
+        if (table->setFilter == nullptr) {
+            return "the function \"setFilter\"";
+        }
+        if (table->addAgent == nullptr) {
+            return "the function \"addAgent\"";
+        }
+        if (table->setAgent == nullptr) {
+            return "the function \"setAgent\"";
+        }
+        if (table->removeAgent == nullptr) {
+            return "the function \"removeAgent\"";
+        }
+        if (table->hasAgent == nullptr) {
+            return "the function \"hasAgent\"";
+        }
+        if (table->readAgents == nullptr) {
+            return "the function \"readAgents\"";
+        }
+        if (table->setTarget == nullptr) {
+            return "the function \"setTarget\"";
+        }
+        if (table->setVelocity == nullptr) {
+            return "the function \"setVelocity\"";
+        }
+        if (table->clearTarget == nullptr) {
+            return "the function \"clearTarget\"";
+        }
+        if (table->setPosition == nullptr) {
+            return "the function \"setPosition\"";
+        }
+        if (table->completeLink == nullptr) {
+            return "the function \"completeLink\"";
+        }
+        if (table->step == nullptr) {
+            return "the function \"step\"";
+        }
+        if (table->getAgent == nullptr) {
+            return "the function \"getAgent\"";
+        }
+        if (table->readLinkEntries == nullptr) {
+            return "the function \"readLinkEntries\"";
+        }
+        if (table->drawDebug == nullptr) {
+            return "the function \"drawDebug\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] std::uint32_t addFilter(const AreaCosts2D& filter) const {
         const HaylenNavigation2DAreaCosts2D filterValue = AreaCosts2D::toC(filter);
         uint32_t result{};
@@ -341,6 +397,9 @@ class Crowd2DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

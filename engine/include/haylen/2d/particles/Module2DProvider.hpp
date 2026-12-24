@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `bfe92e9dc7acf6138a87ee5f81246b730fb3c0f24de14ce37e47beda3b777ffb`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `0910ac0ac7febff021b904b96bbf8ff6a2da695f95fee49087bde791cda3811d`.
 #pragma once
 
 #include <cstddef>
@@ -10,6 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -42,9 +43,15 @@ class Module2DProvider {
         return {};
     }
 
-    virtual void update(const Module2DClient::Step& step) = 0;
-    [[nodiscard]] virtual std::span<const std::byte> getKernel() noexcept = 0;
-    [[nodiscard]] virtual std::string_view getKernelProgram() noexcept = 0;
+    virtual void update(const Module2DClient::Step& /*step*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The module runs on the GPU alone.");
+    }
+    [[nodiscard]] virtual std::span<const std::byte> getKernel() noexcept {
+        return {};
+    }
+    [[nodiscard]] virtual std::string_view getKernelProgram() noexcept {
+        return {};
+    }
 
   protected:
     Module2DProvider() = default;

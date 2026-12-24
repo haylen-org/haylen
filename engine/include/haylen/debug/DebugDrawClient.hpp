@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `369b118155b4df62beddf4ea0d7e7d9783b5af9e8ecf7fed40aaa883ae11c6c6`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `524400ae7260b375fd0ff61e4ebd076f8bb5751d618f2b597cd2c66f19531989`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,41 @@ class DebugDrawClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getDestination == nullptr) {
+            return "the function \"getDestination\"";
+        }
+        if (table->getUnitSize == nullptr) {
+            return "the function \"getUnitSize\"";
+        }
+        if (table->drawLine == nullptr) {
+            return "the function \"drawLine\"";
+        }
+        if (table->drawPolyline == nullptr) {
+            return "the function \"drawPolyline\"";
+        }
+        if (table->drawOutline == nullptr) {
+            return "the function \"drawOutline\"";
+        }
+        if (table->drawCircle == nullptr) {
+            return "the function \"drawCircle\"";
+        }
+        if (table->drawRing == nullptr) {
+            return "the function \"drawRing\"";
+        }
+        if (table->drawArc == nullptr) {
+            return "the function \"drawArc\"";
+        }
+        if (table->drawText == nullptr) {
+            return "the function \"drawText\"";
+        }
+        if (table->setDepthTest == nullptr) {
+            return "the function \"setDepthTest\"";
+        }
+        return {};
     }
 
     [[nodiscard]] DrawingDestination getDestination() const noexcept {

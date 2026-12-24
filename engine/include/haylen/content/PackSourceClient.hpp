@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `81d9119190434141e52236f0977f29f3d92675f277c8a90cc8f6f83b2a2bfba8`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `7e27bee3a6a11a9037a3cb71fb861a5025740288bdd39a007183a700b9751653`.
 #pragma once
 
 #include <array>
@@ -68,6 +68,17 @@ class PackSourceClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->acquire == nullptr) {
+            return "the function \"acquire\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void acquire(std::string_view pack, HaylenCallback events) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->acquire(self, haylen::core::ContractValues::toC(pack), events, failure.getError());
@@ -75,6 +86,9 @@ class PackSourceClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

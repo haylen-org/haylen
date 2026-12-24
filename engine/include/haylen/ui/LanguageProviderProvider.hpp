@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `daa63aec7160ad39f3d42a988aeec4d5bef49ccd54cdb87ca8e1a85958fef6ae`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `cabe15e56de5a5beb40bc4f0b62e1f42fdc7063d5d60f35909f5a0371a5501ae`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/ui/LanguageProviderClient.hpp"
 
@@ -43,13 +44,31 @@ class LanguageProviderProvider {
     // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
     virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
-    virtual void suggest(const LanguageProviderClient::Request& request, HaylenCallback done) = 0;
-    virtual void hover(const LanguageProviderClient::Request& request, HaylenCallback done) = 0;
-    virtual void signature(const LanguageProviderClient::Request& request, HaylenCallback done) = 0;
-    virtual void findActions(const LanguageProviderClient::Request& request, HaylenCallback done) = 0;
-    virtual void format(const LanguageProviderClient::Request& request, HaylenCallback done) = 0;
-    virtual void diagnose(const LanguageProviderClient::Request& request, HaylenCallback done) = 0;
-    virtual void cancel(std::uint64_t id) = 0;
+    virtual void suggest(const LanguageProviderClient::Request& /*request*/, HaylenCallback done) {
+        haylen::core::ContractArguments::release(done);
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no suggestions.");
+    }
+    virtual void hover(const LanguageProviderClient::Request& /*request*/, HaylenCallback done) {
+        haylen::core::ContractArguments::release(done);
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no hints.");
+    }
+    virtual void signature(const LanguageProviderClient::Request& /*request*/, HaylenCallback done) {
+        haylen::core::ContractArguments::release(done);
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no signatures.");
+    }
+    virtual void findActions(const LanguageProviderClient::Request& /*request*/, HaylenCallback done) {
+        haylen::core::ContractArguments::release(done);
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no code actions.");
+    }
+    virtual void format(const LanguageProviderClient::Request& /*request*/, HaylenCallback done) {
+        haylen::core::ContractArguments::release(done);
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language formats no text.");
+    }
+    virtual void diagnose(const LanguageProviderClient::Request& /*request*/, HaylenCallback done) {
+        haylen::core::ContractArguments::release(done);
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The language gives no diagnostics.");
+    }
+    virtual void cancel(std::uint64_t /*id*/) {}
 
   protected:
     LanguageProviderProvider() = default;

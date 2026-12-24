@@ -7,7 +7,7 @@ from haylen.contract.cpp_layer_writer import CppLayerWriter
 
 
 class FakeWriter:
-    """Writes the fakes of the test kit `haylen::test`, one for every service and interface of the description: a final class that derives the provider of the C++ layer, records the name of every call in `calls` in the order of the calls and answers each call through the function of `answers` of the same name, which the test sets and which receives the arguments of the call. A call that the test sets no answer for returns the empty value of its type, and releases the callbacks that it received, so a test hands a fake to a registry or a plugin and checks what reached it."""
+    """Writes the fakes of the test kit `haylen::test`, one for every service and interface of the description: a final class that derives the provider of the C++ layer, records the name of every call in `calls` in the order of the calls and answers each call through the function of `answers` of the same name, which the test sets and which receives the arguments of the call. A call that the test sets no answer for returns what a provider without the function answers, or the empty value of its type for a function that every provider gives, and releases the callbacks that it received, so a test hands a fake to a registry or a plugin and checks what reached it."""
 
     FOLDER = "haylen/test"
     NAMESPACE = "test"
@@ -83,6 +83,10 @@ class FakeWriter:
         if FakeWriter.returns_variant(function):
             return [*lines, f"        {name}Result = answers.{name} ? {call} : haylen::core::Variant();", f"        return {name}Result;", "    }"]
         returning = "return " if "returns" in function else ""
+        if "optional" in function:
+            base = f"haylen::{context}::{ContractNames.provider(owner)}::{name}({arguments})"
+            leaving = [] if returning else ["            return;"]
+            return [*lines, f"        if (answers.{name}) {{", f"            {returning}{call};", *leaving, "        }", f"        {returning}{base};", "    }"]
         callbacks = [parameter["name"] for parameter in function["parameters"] if ContractType.parse(parameter["type"]).kind == "callback"]
         lines += [f"        if (answers.{name}) {{", f"            {returning}{call};"]
         if callbacks and not returning:

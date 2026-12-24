@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5f50ddd7afa6f685c73c233281b750c2d25f223f4d7a76120e0fc2b623a3f09b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `3dcedafb3501662b0742424e8913a63314fe12256dd74cd583586ba2861158af`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class CameraControls3DProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject control, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CameraControls3DClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(control, CameraControls3DClient::kName, "add", "control");
+            haylen::core::ContractArguments::requireWhole<CameraControl3DClient>(control, CameraControls3DClient::kName, "add", "control");
             haylen::core::ContractArguments::requireOwner(owner, CameraControls3DClient::kName, "add", "owner");
             *result = static_cast<CameraControls3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), CameraControl3DClient(control), owner);
         });

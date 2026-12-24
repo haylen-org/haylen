@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2563730693b8f44b292d381700a58602dc0529e8be44fbace0b55864d5463463`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `bd7a015f238a27500e4fbc0137e6762ded5581587c2e598ad489017f6268dd93`.
 #pragma once
 
 #include <array>
@@ -434,6 +434,29 @@ class WheeledVehicleMotion3DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->setInput == nullptr) {
+            return "the function \"setInput\"";
+        }
+        if (table->getEngineRPM == nullptr) {
+            return "the function \"getEngineRPM\"";
+        }
+        if (table->getGear == nullptr) {
+            return "the function \"getGear\"";
+        }
+        if (table->setGear == nullptr) {
+            return "the function \"setGear\"";
+        }
+        if (table->getWheel == nullptr) {
+            return "the function \"getWheel\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void setInput(const WheeledVehicleMotion3DClient::Input& value) const {
         const HaylenPhysics3DWheeledVehicleMotion3DInput valueValue = WheeledVehicleMotion3DClient::Input::toC(value);
         haylen::core::ContractGuard::Collector failure;
@@ -460,6 +483,9 @@ class WheeledVehicleMotion3DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

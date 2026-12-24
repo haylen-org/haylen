@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `b2ad3f722a019678257219cbbf969201dddc4d0899f903d8b4770c0b045c18e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `4d20be69788f8edfa342829bab72e1043ec58a5ecec2d2348437755e091035d8`.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,14 @@ class TileSource3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->fill == nullptr) {
+            return "the function \"fill\"";
+        }
+        return {};
     }
 
     void fill(std::int32_t column, std::int32_t row, const Terrains3DClient::Options& tile, const Terrains3DClient::Samples& samples) const {

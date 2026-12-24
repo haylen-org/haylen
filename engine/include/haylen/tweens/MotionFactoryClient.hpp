@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `3f543821941918aeb1db6cde576740be2b19d1ee42c4e93cecb68d3e9b1e63ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `e99d18a09aca69ce766e45f4942da024a16c74c7944fd8c67a81016d4cae34e3`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,14 @@ class MotionFactoryClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->make == nullptr) {
+            return "the function \"make\"";
+        }
+        return {};
     }
 
     [[nodiscard]] MotionClient make(const haylen::core::Variant& parameters) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `07f73e89d04aaef28df89d8101a8ec766adbb657d10aecf8b112db3f4eb21261`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `17fe99116182f44ef4e0c51307cb996838244f02f23d8d923ef314fcc78646ba`.
 #pragma once
 
 #include <array>
@@ -77,6 +77,29 @@ class UdpSocketClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getState == nullptr) {
+            return "the function \"getState\"";
+        }
+        if (table->getPort == nullptr) {
+            return "the function \"getPort\"";
+        }
+        if (table->send == nullptr) {
+            return "the function \"send\"";
+        }
+        if (table->getBufferedAmount == nullptr) {
+            return "the function \"getBufferedAmount\"";
+        }
+        if (table->close == nullptr) {
+            return "the function \"close\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] UdpSocketClient::State getState() const noexcept {
         return static_cast<UdpSocketClient::State>(table->getState(self));
     }
@@ -100,6 +123,9 @@ class UdpSocketClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

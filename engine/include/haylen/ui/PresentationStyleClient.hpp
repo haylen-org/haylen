@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ae709662ea03d4ce6baaf318128230c3b1c45c2104120b744f8c71cd79b161ce`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a7835ea28018e95b65dfcccb0108732dd07d9bb5eea9ff8c07462165ea7ed341`.
 #pragma once
 
 #include <array>
@@ -192,6 +192,17 @@ class PresentationStyleClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->describe == nullptr) {
+            return "the function \"describe\"";
+        }
+        if (table->layout == nullptr) {
+            return "the function \"layout\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] PresentationStyleClient::Traits describe() const {
         HaylenUiPresentationStyleTraits result{};
         haylen::core::ContractGuard::Collector failure;
@@ -201,6 +212,9 @@ class PresentationStyleClient final {
     }
 
     [[nodiscard]] std::string_view adapt(const PresentationStyleClient::Frame& frame) const {
+        if (table->adapt == nullptr) {
+            return {};
+        }
         const HaylenUiPresentationStyleFrame frameValue = PresentationStyleClient::Frame::toC(frame);
         HaylenString result{};
         haylen::core::ContractGuard::Collector failure;

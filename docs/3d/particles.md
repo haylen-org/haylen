@@ -420,21 +420,12 @@ class Wind final : public haylen::particles3d::Module3DProvider {
             velocity.x += 2.0F * step.deltaSeconds;
         }
     }
-
-    // A module without a compute program serves the emitters on the CPU alone.
-    [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
-        return {};
-    }
-
-    [[nodiscard]] std::string_view getKernelProgram() noexcept override {
-        return {};
-    }
 };
 ```
 
 ### Modules on the GPU
 
-An emitter on the [GPU](#gpu-simulation) runs the compute program of each module instead of its `update`. A module gives the bytes of a shader package with `getKernel` and the name of its compute program with `getKernelProgram`, and an emitter that asks for the GPU refuses a module that gives none with a sentence that names the module and its plugin. The program includes the block `particles3d_module` of `haylen/3d/particlekernel3d.glsl` from the [shader library](../graphics/shaders.md#the-shader-library), runs workgroups of 128 invocations, one for each particle, and reads and writes the particles with `particles3d_load` and `particles3d_store`. The block `particles3d_record` declares the fields of a particle, its position, age, velocity, lifetime, sizes, rotation, spin, accelerations, aspect, axis, tint, frame and flags.
+An emitter on the [GPU](#gpu-simulation) runs the compute program of each module instead of its `update`. A module gives the bytes of a shader package with `getKernel` and the name of its compute program with `getKernelProgram`, while one that serves the CPU alone, such as the one above, leaves both out, and one that serves the GPU alone leaves out `update`. An emitter that asks for the GPU refuses a module that gives none with a sentence that names the module and its plugin. The program includes the block `particles3d_module` of `haylen/3d/particlekernel3d.glsl` from the [shader library](../graphics/shaders.md#the-shader-library), runs workgroups of 128 invocations, one for each particle, and reads and writes the particles with `particles3d_load` and `particles3d_store`. The block `particles3d_record` declares the fields of a particle, its position, age, velocity, lifetime, sizes, rotation, spin, accelerations, aspect, axis, tint, frame and flags.
 
 ```glsl
 // The updraft of the weather plugin, which lifts every particle of an emitter on the GPU the more, the closer it is to the axis of the emitter.

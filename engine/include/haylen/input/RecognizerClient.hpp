@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `089db253378a915fd47c36a91c516a3a47b76e40b921f09fe85340cb1c7b694d`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2c8052e62a93f4829f7865c7dea141cb6d3d94b89c702183f031ea9eec4605f7`.
 #pragma once
 
 #include <cstdint>
@@ -89,6 +89,17 @@ class RecognizerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->update == nullptr) {
+            return "the function \"update\"";
+        }
+        if (table->cancel == nullptr) {
+            return "the function \"cancel\"";
+        }
+        return {};
     }
 
     void update(const RecognizerClient::Frame& frame) const {

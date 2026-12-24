@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 464 of the contract.
+The engine follows version 465 of the contract.
 
 ## The context ai
 
@@ -401,7 +401,7 @@ In Lua: Every animator hands its tracks their values in every update, which a ca
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `apply(sample: struct<Sample>)` | Nothing | `frame` | `failed`, `unsupported` | Applies the value of a target of the track for one update of an animator. |
-| `getRest(tree: u64, node: u64, target: string)` | `vec4` | `frame` | `failed`, `unsupported` | Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play. |
+| `getRest(tree: u64, node: u64, target: string)` | `vec4` | `frame` | `failed`, `unsupported` | Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play. **Optional.** Without it, a call answers an empty value. The animator blends the target from zero, and a target that no clip keys anymore goes to zero. |
 
 #### The struct `Track.Sample` of animation
 
@@ -446,11 +446,13 @@ In Lua: A player asks its target for the time of the clip in every update, which
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `hasClip(clip: string)` | `bool` | `frame` | `failed`, `unsupported` | Whether the character has a clip, which the player asks for every clip of its graph as it starts and as the graph is replaced. |
-| `canBlend()` | `bool` | `frame` | `failed`, `unsupported` | Whether the target blends the clips of blend trees. A graph with a state that plays a tree needs one that does. |
+| `canBlend()` | `bool` | `frame` | `failed`, `unsupported` | Whether the target blends the clips of blend trees. A graph with a state that plays a tree needs one that does. **Optional.** Without it, a call answers `false`. A graph with a state that plays a tree is refused. |
 | `getDuration(clip: string)` | `f32` | `frame` | `failed`, `unsupported` | Returns the seconds of one pass of a clip. |
 | `getPlayback()` | `struct<Playback>` | `frame` | `failed`, `unsupported` | Returns where the clip that `play` played last stands. |
 | `play(options: struct<Play>)` | Nothing | `frame` | `failed`, `unsupported` | Plays a clip in a loop as the player enters a state. |
-| `blend(blend: struct<Blend>)` | Nothing | `frame` | `failed`, `unsupported` | Blends the clips of the trees that play over the clip that `play` played last, in every update of the player while a tree plays, and once more without a clip when the last tree ended. Only a target that blends gets the call. |
+| `blend(blend: struct<Blend>)` | Nothing | `frame` | `failed`, `unsupported` | Blends the clips of the trees that play over the clip that `play` played last, in every update of the player while a tree plays, and once more without a clip when the last tree ended. Only a target that blends gets the call. **Optional.** Without it, a call fails with `unsupported`: "The character blends no clips." |
+
+A provider gives all of `canBlend`, `blend` or none of them.
 
 #### The struct `StateGraphTarget.Playback` of animation
 
@@ -694,13 +696,15 @@ In Lua: A script adds a kind of its own with `animation2d.addModifierKind`, whos
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Options>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take. |
-| `bind(modifier: u64, skeleton: object<Skeleton2D>)` | Nothing | `frame` | `invalid`, `failed` | Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it. |
+| `bind(modifier: u64, skeleton: object<Skeleton2D>)` | Nothing | `frame` | `invalid`, `failed` | Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it. **Optional.** Without it, a call does nothing. |
 | `apply(modifier: u64, pose: object<ModifierPose2D>)` | Nothing | `frame` | `failed`, `invalid` | Moves the bones of the pose for one update. |
-| `isMoving(modifier: u64)` | `bool` | `frame` | None | Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a cape that swings on, so an app that draws only what changed draws its next frame. |
-| `reset(modifier: u64)` | Nothing | `frame` | `failed` | Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place. |
-| `save(modifier: u64, values: sink<Values>)` | Nothing | `frame` | `failed` | Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none. |
-| `restore(modifier: u64, values: list<f32>)` | Nothing | `frame` | `invalid`, `failed` | Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote. |
-| `destroy(modifier: u64)` | Nothing | `frame` | None | Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed. |
+| `isMoving(modifier: u64)` | `bool` | `frame` | None | Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a cape that swings on, so an app that draws only what changed draws its next frame. **Optional.** Without it, a call answers `false`. The pose counts as still once its clips and its target rest, so an app that draws only what changed stops drawing it. |
+| `reset(modifier: u64)` | Nothing | `frame` | `failed` | Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place. **Optional.** Without it, a call does nothing. |
+| `save(modifier: u64, values: sink<Values>)` | Nothing | `frame` | `failed` | Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none. **Optional.** Without it, a call does nothing. |
+| `restore(modifier: u64, values: list<f32>)` | Nothing | `frame` | `invalid`, `failed` | Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote. **Optional.** Without it, a call does nothing. |
+| `destroy(modifier: u64)` | Nothing | `frame` | None | Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed. **Optional.** Without it, a call does nothing. |
+
+A provider gives all of `save`, `restore` or none of them.
 
 #### The struct `SkeletonModifier2D.Options` of animation2d
 
@@ -1065,14 +1069,16 @@ In Lua: A script adds a kind of its own with `animation3d.addModifierKind`, whos
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Options>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take. |
-| `bind(modifier: u64, skeleton: object<Skeleton3D>)` | Nothing | `frame` | `invalid`, `failed` | Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it. |
+| `bind(modifier: u64, skeleton: object<Skeleton3D>)` | Nothing | `frame` | `invalid`, `failed` | Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it. **Optional.** Without it, a call does nothing. |
 | `apply(modifier: u64, pose: object<ModifierPose3D>)` | Nothing | `frame` | `failed`, `invalid` | Moves the bones of the pose for one update. |
-| `isMoving(modifier: u64)` | `bool` | `frame` | None | Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a spring that swings on, so an app that draws only what changed draws its next frame. |
-| `reset(modifier: u64)` | Nothing | `frame` | `failed` | Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place. |
-| `save(modifier: u64, values: sink<Values>)` | Nothing | `frame` | `failed` | Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none. |
-| `restore(modifier: u64, values: list<f32>)` | Nothing | `frame` | `invalid`, `failed` | Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote. |
-| `shiftOrigin(modifier: u64, offset: dvec3)` | Nothing | `frame` | `failed` | Moves the points of the world that a modifier keeps, such as those of a swinging chain, to an origin moved by the offset, so each one becomes smaller by it, as the origin of a tree of 3D nodes moves. |
-| `destroy(modifier: u64)` | Nothing | `frame` | None | Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed. |
+| `isMoving(modifier: u64)` | `bool` | `frame` | None | Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a spring that swings on, so an app that draws only what changed draws its next frame. **Optional.** Without it, a call answers `false`. The pose counts as still once its clips and its target rest, so an app that draws only what changed stops drawing it. |
+| `reset(modifier: u64)` | Nothing | `frame` | `failed` | Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place. **Optional.** Without it, a call does nothing. |
+| `save(modifier: u64, values: sink<Values>)` | Nothing | `frame` | `failed` | Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none. **Optional.** Without it, a call does nothing. |
+| `restore(modifier: u64, values: list<f32>)` | Nothing | `frame` | `invalid`, `failed` | Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote. **Optional.** Without it, a call does nothing. |
+| `shiftOrigin(modifier: u64, offset: dvec3)` | Nothing | `frame` | `failed` | Moves the points of the world that a modifier keeps, such as those of a swinging chain, to an origin moved by the offset, so each one becomes smaller by it, as the origin of a tree of 3D nodes moves. **Optional.** Without it, a call does nothing. |
+| `destroy(modifier: u64)` | Nothing | `frame` | None | Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed. **Optional.** Without it, a call does nothing. |
+
+A provider gives all of `save`, `restore` or none of them.
 
 #### The struct `SkeletonModifier3D.Options` of animation3d
 
@@ -12116,9 +12122,13 @@ In Lua: An emitter runs its modules in every update over the arrays of its parti
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `update(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Changes the particles of an emitter for one update. |
-| `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/2d/particles.md` describes, and which includes `haylen/particles2d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
-| `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. |
+| `update(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Changes the particles of an emitter for one update. **Optional.** Without it, a call fails with `unsupported`: "The module runs on the GPU alone." |
+| `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/2d/particles.md` describes, and which includes `haylen/particles2d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. **Optional.** Without it, a call answers an empty value. The module runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
+| `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. **Optional.** Without it, a call answers an empty value. The module has no compute program. |
+
+A provider gives at least one of `update`, `getKernel`.
+
+A provider gives all of `getKernel`, `getKernelProgram` or none of them.
 
 #### The struct `Module2D.Step` of particles2d
 
@@ -12196,9 +12206,13 @@ In Lua: An emitter runs its modules in every update over the arrays of its parti
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `update(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Changes the particles of an emitter for one update. |
-| `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
-| `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. |
+| `update(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Changes the particles of an emitter for one update. **Optional.** Without it, a call fails with `unsupported`: "The module runs on the GPU alone." |
+| `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. **Optional.** Without it, a call answers an empty value. The module runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
+| `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. **Optional.** Without it, a call answers an empty value. The module has no compute program. |
+
+A provider gives at least one of `update`, `getKernel`.
+
+A provider gives all of `getKernel`, `getKernelProgram` or none of them.
 
 #### The struct `Module3D.Step` of particles3d
 
@@ -19781,23 +19795,25 @@ In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `load(scene: handle<Scene>, parameters: variant)` | `bool` | `frame` | `failed` | Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. It never blocks the frame: a load that takes longer starts its work, such as a job or a download, answers that it goes on and ends with `Scenes.completeLoad` or `Scenes.failLoad`. A failure fails the load, which the change reports. |
-| `enter(scene: handle<Scene>, parameters: variant)` | Nothing | `frame` | `failed` | The scene enters the stack with the parameters of the change. |
-| `enterTransitionFinished(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The transition that brought the scene on top finished, and input reaches the scene again. |
-| `exitTransitionStarted(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The transition that takes the scene off the top of the screen starts. |
-| `exit(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scene leaves the stack. |
-| `unload(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Releases what the scene loaded. Every scene that started loading unloads once, also after a failed load, so it releases a partial load too. |
-| `pause(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Another scene covers the scene. |
-| `resume(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scenes that covered the scene left. |
-| `paused(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The game pause, or its end, stops the scene by its process mode. |
-| `unpaused(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The end of the game pause, or its start, lets the scene run again by its process mode. |
-| `fixedUpdate(scene: handle<Scene>, step: f32)` | Nothing | `frame` | `failed` | Takes one fixed step while the scene runs on top. |
-| `update(scene: handle<Scene>, delta: f32)` | Nothing | `frame` | `failed` | Updates the scene once in each frame that updates the app while it runs on top. |
-| `lateUpdate(scene: handle<Scene>, delta: f32)` | Nothing | `frame` | `failed` | Updates the scene once more after the plugins updated in the stage `haylen.stage.lateUpdate`. |
-| `render(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the world of the scene in each view of the frame that shows it. |
-| `ui(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the interface of the scene in each view of the frame that shows it, after the world. |
-| `isTransparent(scene: handle<Scene>)` | `bool` | `frame` | `failed` | Tells whether the scenes below the scene still draw, as under a pause menu. The engine asks in every frame. |
-| `getProcessMode(scene: handle<Scene>)` | `enum<core.ProcessMode>` | `frame` | `failed` | Tells when the scene runs in the game pause. The engine asks in every frame. |
+| `load(scene: handle<Scene>, parameters: variant)` | `bool` | `frame` | `failed` | Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. It never blocks the frame: a load that takes longer starts its work, such as a job or a download, answers that it goes on and ends with `Scenes.completeLoad` or `Scenes.failLoad`. A failure fails the load, which the change reports. **Optional.** Without it, a call answers `false`. The scene has nothing to load and enters at once. |
+| `enter(scene: handle<Scene>, parameters: variant)` | Nothing | `frame` | `failed` | The scene enters the stack with the parameters of the change. **Optional.** Without it, a call does nothing. |
+| `enterTransitionFinished(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The transition that brought the scene on top finished, and input reaches the scene again. **Optional.** Without it, a call does nothing. |
+| `exitTransitionStarted(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The transition that takes the scene off the top of the screen starts. **Optional.** Without it, a call does nothing. |
+| `exit(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scene leaves the stack. **Optional.** Without it, a call does nothing. |
+| `unload(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Releases what the scene loaded. Every scene that started loading unloads once, also after a failed load, so it releases a partial load too. **Optional.** Without it, a call does nothing. |
+| `pause(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Another scene covers the scene. **Optional.** Without it, a call does nothing. |
+| `resume(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scenes that covered the scene left. **Optional.** Without it, a call does nothing. |
+| `paused(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The game pause, or its end, stops the scene by its process mode. **Optional.** Without it, a call does nothing. |
+| `unpaused(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The end of the game pause, or its start, lets the scene run again by its process mode. **Optional.** Without it, a call does nothing. |
+| `fixedUpdate(scene: handle<Scene>, step: f32)` | Nothing | `frame` | `failed` | Takes one fixed step while the scene runs on top. **Optional.** Without it, a call does nothing. |
+| `update(scene: handle<Scene>, delta: f32)` | Nothing | `frame` | `failed` | Updates the scene once in each frame that updates the app while it runs on top. **Optional.** Without it, a call does nothing. |
+| `lateUpdate(scene: handle<Scene>, delta: f32)` | Nothing | `frame` | `failed` | Updates the scene once more after the plugins updated in the stage `haylen.stage.lateUpdate`. **Optional.** Without it, a call does nothing. |
+| `render(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the world of the scene in each view of the frame that shows it. **Optional.** Without it, a call does nothing. |
+| `ui(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the interface of the scene in each view of the frame that shows it, after the world. **Optional.** Without it, a call does nothing. |
+| `isTransparent(scene: handle<Scene>)` | `bool` | `frame` | `failed` | Tells whether the scenes below the scene still draw, as under a pause menu. The engine asks in every frame. **Optional.** Without it, a call answers `false`. The scene hides the scenes below it, which do not draw. |
+| `getProcessMode(scene: handle<Scene>)` | `enum<core.ProcessMode>` | `frame` | `failed` | Tells when the scene runs in the game pause. The engine asks in every frame. **Optional.** Without it, a call answers `inherit`. The scene takes the mode of the scene below it, so the game pause stops it where it stops that scene. |
+
+A provider gives at least one of `render`, `ui`, `update`, `enter`.
 
 ### `haylen.scenes.Scene`
 
@@ -19851,11 +19867,11 @@ In Lua: Scripts give their loading views in the options of `haylen.scene`, which
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `enter()` | Nothing | `frame` | `failed` | The view appears. |
-| `exit()` | Nothing | `frame` | `failed` | The view leaves, once the next scene loaded and the view faded out. |
-| `update(delta: f32, progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Updates the view once in each frame that shows it. |
+| `enter()` | Nothing | `frame` | `failed` | The view appears. **Optional.** Without it, a call does nothing. |
+| `exit()` | Nothing | `frame` | `failed` | The view leaves, once the next scene loaded and the view faded out. **Optional.** Without it, a call does nothing. |
+| `update(delta: f32, progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Updates the view once in each frame that shows it. **Optional.** Without it, a call does nothing. |
 | `render(progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the view. |
-| `ui(progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the interface of the view, after `render`. |
+| `ui(progress: struct<Progress>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the interface of the view, after `render`. **Optional.** Without it, a call does nothing. |
 | `release()` | Nothing | `frame` | None | Lets go of the view, which the service calls once it refused the view or the change that shows it ended. |
 
 #### The struct `LoadingView.Progress` of scenes
@@ -21557,9 +21573,9 @@ In Lua: the module `haylen.ui` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Node>)` | `instance` | `frame` | `failed`, `unsupported` | Makes the object of a new node. |
-| `destroy(node: instance)` | Nothing | `frame` | None | Destroys the object of a node that left its GUI. |
-| `measure(node: instance, available: vec2, children: object<ComponentChildren>)` | `vec2` | `frame` | `failed`, `invalid` | Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`. |
-| `arrange(node: instance, bounds: rect, children: object<ComponentChildren>)` | Nothing | `frame` | `failed`, `invalid` | Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content. |
+| `destroy(node: instance)` | Nothing | `frame` | None | Destroys the object of a node that left its GUI. **Optional.** Without it, a call does nothing. |
+| `measure(node: instance, available: vec2, children: object<ComponentChildren>)` | `vec2` | `frame` | `failed`, `invalid` | Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`. **Optional.** Without it, a call answers an empty value. The node takes only the room that its properties and its parent give it. |
+| `arrange(node: instance, bounds: rect, children: object<ComponentChildren>)` | Nothing | `frame` | `failed`, `invalid` | Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content. **Optional.** Without it, a call does nothing. |
 | `paint(node: instance, painter: object<Painter>, bounds: rect)` | Nothing | `frame` | `failed`, `invalid` | Paints the content of the node under its children, which the UI records again only after a property of the node changed, its states changed or its layout moved it. |
 
 #### The struct `ComponentKind.Node` of ui
@@ -21590,11 +21606,11 @@ In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `handlePointer(node: instance, event: struct<Layer.Pointer>)` | Nothing | `frame` | `failed`, `unsupported` | Hears a pointer that the node won, from its press to its release, and the mouse or a pen that enters and leaves it. A node of a control wins the tap of a pointer that goes down on it, while an area that scrolls around it takes a pointer that travels past the slop. |
-| `handleKey(node: instance, event: struct<Layer.Key>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a key while the focus is on the node or on a node inside it, which goes on to the node around it unless the node takes it. |
-| `handleAction(node: instance, event: struct<Layer.Action>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a navigation action while the focus is on the node or on a node inside it, such as `accept` from a key, a gamepad, a remote or a screen reader that activates the node. |
-| `getStates(node: instance)` | `u32` | `frame` | `failed` | Returns the states of the node that the kind decides, such as `checked` or `loading`, which the UI reads as it draws the node and which pick the styles of its parts with the states that the UI sets. |
-| `describe(node: instance, elements: object<AccessibilityElements>)` | `bool` | `frame` | `invalid`, `unsupported`, `failed` | Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds. |
+| `handlePointer(node: instance, event: struct<Layer.Pointer>)` | Nothing | `frame` | `failed`, `unsupported` | Hears a pointer that the node won, from its press to its release, and the mouse or a pen that enters and leaves it. A node of a control wins the tap of a pointer that goes down on it, while an area that scrolls around it takes a pointer that travels past the slop. **Optional.** Without it, a call does nothing. |
+| `handleKey(node: instance, event: struct<Layer.Key>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a key while the focus is on the node or on a node inside it, which goes on to the node around it unless the node takes it. **Optional.** Without it, a call answers `false`. The key goes on to the node around it. |
+| `handleAction(node: instance, event: struct<Layer.Action>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a navigation action while the focus is on the node or on a node inside it, such as `accept` from a key, a gamepad, a remote or a screen reader that activates the node. **Optional.** Without it, a call answers `false`. The action goes on to the node around it, and a direction moves the focus. |
+| `getStates(node: instance)` | `u32` | `frame` | `failed` | Returns the states of the node that the kind decides, such as `checked` or `loading`, which the UI reads as it draws the node and which pick the styles of its parts with the states that the UI sets. **Optional.** Without it, a call answers `0`. The node shows only the states that the UI sets, such as `hovered` and `focused`. |
+| `describe(node: instance, elements: object<AccessibilityElements>)` | `bool` | `frame` | `invalid`, `unsupported`, `failed` | Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds. **Optional.** Without it, a call answers `false`. Screen readers find no element for the node, and its children join the element around it. |
 
 ### `haylen.ui.Screen`
 
@@ -21605,13 +21621,13 @@ In Lua: the module `haylen.plugins` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `build()` | `variant` | `frame` | `failed` | Returns the tree of nodes of the GUI of the screen, which the navigation builds the first time the screen shows. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it. |
-| `appear()` | Nothing | `frame` | None | The screen starts to show, as it comes on top of its stack, its presentation opens or its tab shows again. |
-| `appeared()` | Nothing | `frame` | None | The transition that showed the screen ended, and input reaches it. |
-| `disappear()` | Nothing | `frame` | None | The screen starts to leave the screen. |
-| `disappeared()` | Nothing | `frame` | None | The screen no longer shows. |
-| `update(deltaSeconds: f32)` | Nothing | `frame` | None | Runs every frame in which the screen draws, on real time. |
-| `back()` | `bool` | `frame` | None | Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft. |
-| `remove()` | Nothing | `frame` | None | The screen left its stack or its presentation for good, and its GUI unmounts right after. |
+| `appear()` | Nothing | `frame` | None | The screen starts to show, as it comes on top of its stack, its presentation opens or its tab shows again. **Optional.** Without it, a call does nothing. |
+| `appeared()` | Nothing | `frame` | None | The transition that showed the screen ended, and input reaches it. **Optional.** Without it, a call does nothing. |
+| `disappear()` | Nothing | `frame` | None | The screen starts to leave the screen. **Optional.** Without it, a call does nothing. |
+| `disappeared()` | Nothing | `frame` | None | The screen no longer shows. **Optional.** Without it, a call does nothing. |
+| `update(deltaSeconds: f32)` | Nothing | `frame` | None | Runs every frame in which the screen draws, on real time. **Optional.** Without it, a call does nothing. |
+| `back()` | `bool` | `frame` | None | Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft. **Optional.** Without it, a call answers `false`. The system back takes the screen away at once. |
+| `remove()` | Nothing | `frame` | None | The screen left its stack or its presentation for good, and its GUI unmounts right after. **Optional.** Without it, a call does nothing. |
 
 ### `haylen.ui.RouteScreens`
 
@@ -21666,7 +21682,7 @@ In Lua: the module `haylen.ui` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `describe()` | `struct<Traits>` | `frame` | `failed` | Returns the traits of the style. |
-| `adapt(frame: struct<Frame>)` | `string` | `frame` | `failed`, `unsupported` | Returns the name of the style that a presentation takes on a frame instead of this one, such as `sheet` on a compact screen, or an empty name to keep this style. The navigation follows one change of style. |
+| `adapt(frame: struct<Frame>)` | `string` | `frame` | `failed`, `unsupported` | Returns the name of the style that a presentation takes on a frame instead of this one, such as `sheet` on a compact screen, or an empty name to keep this style. The navigation follows one change of style. **Optional.** Without it, a call answers an empty value. The presentation keeps this style on every frame. |
 | `layout(frame: struct<Frame>)` | `struct<Layout>` | `frame` | `failed`, `unsupported` | Returns where a presentation lays out its screen and how it looks on a frame. |
 
 #### The enum `PresentationStyle.Drag` of ui
@@ -21850,12 +21866,12 @@ In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `hitTest(point: vec2)` | `bool` | `frame` | None | Returns whether what the layer drew in the last frame covers a point, which is what the person saw. |
-| `handlePointer(event: struct<Pointer>)` | `bool` | `frame` | `failed`, `unsupported` | Hears an event of a pointer and returns whether the layer takes it. A layer that lets a press pass sends it on to the layers below. |
-| `handleKey(event: struct<Key>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a key and returns whether the layer takes it. |
-| `handleAction(event: struct<Action>)` | `bool` | `frame` | `failed`, `unsupported` | Hears an action of the navigation and returns whether the layer takes it. |
+| `hitTest(point: vec2)` | `bool` | `frame` | None | Returns whether what the layer drew in the last frame covers a point, which is what the person saw. **Optional.** Without it, a call answers `false`. The layer covers no point, so the pointer reaches the layers below it. |
+| `handlePointer(event: struct<Pointer>)` | `bool` | `frame` | `failed`, `unsupported` | Hears an event of a pointer and returns whether the layer takes it. A layer that lets a press pass sends it on to the layers below. **Optional.** Without it, a call answers `false`. The event goes on to the layers below. |
+| `handleKey(event: struct<Key>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a key and returns whether the layer takes it. **Optional.** Without it, a call answers `false`. The key goes on to the layers below. |
+| `handleAction(event: struct<Action>)` | `bool` | `frame` | `failed`, `unsupported` | Hears an action of the navigation and returns whether the layer takes it. **Optional.** Without it, a call answers `false`. The action goes on to the layers below. |
 | `draw(painter: object<Painter>)` | Nothing | `frame` | `failed`, `invalid` | Draws the layer in its turn, after the layers under it. |
-| `isAnimating()` | `bool` | `frame` | None | Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames. |
+| `isAnimating()` | `bool` | `frame` | None | Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames. **Optional.** Without it, a call answers `false`. An app that redraws on change draws the layer again only when something else asks for a frame. |
 
 #### The enum `Layer.PointerPhase` of ui
 
@@ -22013,13 +22029,13 @@ In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `suggest(request: struct<Request>, done: callback<SuggestionsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the suggestions that complete the word at the caret. The provider calls the callback once on the frame thread, in the call or in a later frame. |
-| `hover(request: struct<Request>, done: callback<HoverAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the hint of the place. The provider calls the callback once on the frame thread, in the call or in a later frame. |
-| `signature(request: struct<Request>, done: callback<SignatureAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the signature of the call around the caret. The provider calls the callback once on the frame thread, in the call or in a later frame. |
-| `findActions(request: struct<Request>, done: callback<ActionsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the code actions of the selection. The provider calls the callback once on the frame thread, in the call or in a later frame. |
-| `format(request: struct<Request>, done: callback<EditsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the edits that format the text. The provider calls the callback once on the frame thread, in the call or in a later frame. |
-| `diagnose(request: struct<Request>, done: callback<DiagnosticsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the diagnostics of the text. The provider calls the callback once on the frame thread, in the call or in a later frame. |
-| `cancel(id: u64)` | Nothing | `frame` | `failed` | Hears that the editor no longer wants the answer to a request, so the provider may stop its work, which the editor calls only for a provider whose capabilities say that it cancels. |
+| `suggest(request: struct<Request>, done: callback<SuggestionsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the suggestions that complete the word at the caret. The provider calls the callback once on the frame thread, in the call or in a later frame. **Optional.** Without it, a call fails with `unsupported`: "The language gives no suggestions." |
+| `hover(request: struct<Request>, done: callback<HoverAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the hint of the place. The provider calls the callback once on the frame thread, in the call or in a later frame. **Optional.** Without it, a call fails with `unsupported`: "The language gives no hints." |
+| `signature(request: struct<Request>, done: callback<SignatureAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the signature of the call around the caret. The provider calls the callback once on the frame thread, in the call or in a later frame. **Optional.** Without it, a call fails with `unsupported`: "The language gives no signatures." |
+| `findActions(request: struct<Request>, done: callback<ActionsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the code actions of the selection. The provider calls the callback once on the frame thread, in the call or in a later frame. **Optional.** Without it, a call fails with `unsupported`: "The language gives no code actions." |
+| `format(request: struct<Request>, done: callback<EditsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the edits that format the text. The provider calls the callback once on the frame thread, in the call or in a later frame. **Optional.** Without it, a call fails with `unsupported`: "The language formats no text." |
+| `diagnose(request: struct<Request>, done: callback<DiagnosticsAnswer>)` | Nothing | `frame` | `unsupported`, `failed` | Answers with the diagnostics of the text. The provider calls the callback once on the frame thread, in the call or in a later frame. **Optional.** Without it, a call fails with `unsupported`: "The language gives no diagnostics." |
+| `cancel(id: u64)` | Nothing | `frame` | `failed` | Hears that the editor no longer wants the answer to a request, so the provider may stop its work, which the editor calls only for a provider whose capabilities say that it cancels. **Optional.** Without it, a call does nothing. |
 
 #### The enum `LanguageProvider.Service` of ui
 

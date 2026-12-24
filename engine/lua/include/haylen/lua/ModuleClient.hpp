@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `e0a66be6097a4fa402d4d54cbf6a6f128c484b4bb5b0bc909a72aa6683112e94`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `a3b8eb9599ff2fd7e06fa33af4f6a9ae5d259e81ff67bda811a7002a9750ffb1`.
 #pragma once
 
 #include <cstdint>
@@ -47,6 +47,20 @@ class ModuleClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getSource == nullptr) {
+            return "the function \"getSource\"";
+        }
+        if (table->getFieldCount == nullptr) {
+            return "the function \"getFieldCount\"";
+        }
+        if (table->getField == nullptr) {
+            return "the function \"getField\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view getSource() const noexcept {

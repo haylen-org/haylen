@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `333ab637b1c59fa1a9ac2997e5819bb7224807f34ddfc484e0cabbee6549d993`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e52a6ea60022eba078492c3fca17cca5f06d186fd5f6fba3f3748cd7f9a631ca`.
 #pragma once
 
 #include <cstdint>
@@ -55,7 +55,7 @@ class RecognizersProvider {
     static HaylenResult addEntry(void* self, HaylenObject recognizer, const HaylenString* types, size_t typesCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(recognizer, RecognizersClient::kName, "add", "recognizer");
+            haylen::core::ContractArguments::requireWhole<RecognizerClient>(recognizer, RecognizersClient::kName, "add", "recognizer");
             haylen::core::ContractArguments::requireOwner(owner, RecognizersClient::kName, "add", "owner");
             *result = static_cast<RecognizersProvider*>(self)->add(RecognizerClient(recognizer), typesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(types, typesCount), owner);
         });

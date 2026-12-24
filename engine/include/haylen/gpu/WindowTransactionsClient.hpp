@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `2b3026ab3e038415b7e8c0c215ef4fb550e05758605ea4bdec49a590e3bd03a5`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `d6c79fc7d1ae484e56f1d5120d74d72f939e15f0d9ef0ad422fd439e2746df42`.
 #pragma once
 
 #include <array>
@@ -74,6 +74,26 @@ class WindowTransactionsClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->isAvailable == nullptr) {
+            return "the function \"isAvailable\"";
+        }
+        if (table->listen == nullptr) {
+            return "the function \"listen\"";
+        }
+        if (table->isCommitted == nullptr) {
+            return "the function \"isCommitted\"";
+        }
+        if (table->present == nullptr) {
+            return "the function \"present\"";
+        }
+        if (table->preparePlainPresent == nullptr) {
+            return "the function \"preparePlainPresent\"";
+        }
+        return {};
     }
 
     [[nodiscard]] bool isAvailable() const {

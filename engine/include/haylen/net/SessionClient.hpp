@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b8389d1c25549d046a32702f8e80d20eeb0799aaa55ab6503d46ff5cc2216b25`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `608b2ede4f0838cfee06be517afaa616901478be863d12bc6955d6b699407440`.
 #pragma once
 
 #include <array>
@@ -69,6 +69,35 @@ class SessionClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->addPeer == nullptr) {
+            return "the function \"addPeer\"";
+        }
+        if (table->getPort == nullptr) {
+            return "the function \"getPort\"";
+        }
+        if (table->getCertificateHash == nullptr) {
+            return "the function \"getCertificateHash\"";
+        }
+        if (table->getTokenData == nullptr) {
+            return "the function \"getTokenData\"";
+        }
+        if (table->connect == nullptr) {
+            return "the function \"connect\"";
+        }
+        if (table->signal == nullptr) {
+            return "the function \"signal\"";
+        }
+        if (table->receive == nullptr) {
+            return "the function \"receive\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] PeerClient addPeer() const {
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
@@ -111,6 +140,9 @@ class SessionClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

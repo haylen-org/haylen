@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9b69e6c4af53b74d0782471ef87ae86e49ee65192e8d08313bc418489dc0aa7c`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9e98ffe578ff39bdf3f13ba46e1b54eb2a0fffd9d454205f070dc33507199d6a`.
 #pragma once
 
 #include <string_view>
@@ -23,6 +23,23 @@ class InspectorRootClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->summarize == nullptr) {
+            return "the function \"summarize\"";
+        }
+        if (table->list == nullptr) {
+            return "the function \"list\"";
+        }
+        if (table->set == nullptr) {
+            return "the function \"set\"";
+        }
+        if (table->highlight == nullptr) {
+            return "the function \"highlight\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view summarize() const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4c144c78dd4957179a0578b4fcabb61c2c1f9fbc276652ff5fda8d7a036e3e7f`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e147fe2310129b3daad91a6b289aad9f3a74277a4203f6d6e4625d7439522cdc`.
 #pragma once
 
 #include <cstdint>
@@ -54,7 +54,7 @@ class StageHooksProvider {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, StageHooksClient::kName, "add", {{placement == nullptr ? nullptr : &placement->header, HAYLEN_CORE_STAGE_HOOKS_PLACEMENT_TYPE, "haylen.core.StageHooks.Placement"}}}, [&] {
             core::ContractChain::requireKnown(placement->header.next, static_cast<StageHooksProvider*>(self)->getKnownChains(), StageHooksClient::kName, "add");
-            core::ContractArguments::require(hook, StageHooksClient::kName, "add", "hook");
+            core::ContractArguments::requireWhole<StageHookClient>(hook, StageHooksClient::kName, "add", "hook");
             core::ContractArguments::requireOwner(owner, StageHooksClient::kName, "add", "owner");
             *result = static_cast<StageHooksProvider*>(self)->add(core::ContractValues::fromC(stage), StageHooksClient::Placement::fromC(*placement), StageHookClient(hook), owner);
         });

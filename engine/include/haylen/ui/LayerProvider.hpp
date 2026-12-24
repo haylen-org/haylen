@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `366fd7bf4117d1a32c01d5563e41a1e16a0f86411ed6bbd2de57efec2f9eebc8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `82d03ae0dcfc316d85ebe060e9b4962fe04c05685fe5c8aae1eb95f5726538f6`.
 #pragma once
 
 #include <cstdint>
@@ -43,12 +43,22 @@ class LayerProvider {
         return {};
     }
 
-    [[nodiscard]] virtual bool hitTest(haylen::math::Vec2 point) noexcept = 0;
-    [[nodiscard]] virtual bool handlePointer(const LayerClient::Pointer& event) = 0;
-    [[nodiscard]] virtual bool handleKey(const LayerClient::Key& event) = 0;
-    [[nodiscard]] virtual bool handleAction(const LayerClient::Action& event) = 0;
+    [[nodiscard]] virtual bool hitTest(haylen::math::Vec2 /*point*/) noexcept {
+        return false;
+    }
+    [[nodiscard]] virtual bool handlePointer(const LayerClient::Pointer& /*event*/) {
+        return false;
+    }
+    [[nodiscard]] virtual bool handleKey(const LayerClient::Key& /*event*/) {
+        return false;
+    }
+    [[nodiscard]] virtual bool handleAction(const LayerClient::Action& /*event*/) {
+        return false;
+    }
     virtual void draw(PainterClient painter) = 0;
-    [[nodiscard]] virtual bool isAnimating() noexcept = 0;
+    [[nodiscard]] virtual bool isAnimating() noexcept {
+        return false;
+    }
 
   protected:
     LayerProvider() = default;

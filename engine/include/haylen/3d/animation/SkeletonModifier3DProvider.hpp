@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `43736ea4a3f588f33c02a8b19e6e13d8727bbf73a204613ebaa6928acdcfeada`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `5c65a61020b6298406d47ec3d88a78093b1a9245280517748b7ae00c88b4ccea`.
 #pragma once
 
 #include <cstdint>
@@ -45,14 +45,16 @@ class SkeletonModifier3DProvider {
     }
 
     [[nodiscard]] virtual std::uint64_t create(const SkeletonModifier3DClient::Options& options) = 0;
-    virtual void bind(std::uint64_t modifier, Skeleton3DClient skeleton) = 0;
+    virtual void bind(std::uint64_t /*modifier*/, Skeleton3DClient /*skeleton*/) {}
     virtual void apply(std::uint64_t modifier, ModifierPose3DClient pose) = 0;
-    [[nodiscard]] virtual bool isMoving(std::uint64_t modifier) noexcept = 0;
-    virtual void reset(std::uint64_t modifier) = 0;
-    virtual void save(std::uint64_t modifier, HaylenSink values) = 0;
-    virtual void restore(std::uint64_t modifier, std::span<const float> values) = 0;
-    virtual void shiftOrigin(std::uint64_t modifier, haylen::math::DVec3 offset) = 0;
-    virtual void destroy(std::uint64_t modifier) noexcept = 0;
+    [[nodiscard]] virtual bool isMoving(std::uint64_t /*modifier*/) noexcept {
+        return false;
+    }
+    virtual void reset(std::uint64_t /*modifier*/) {}
+    virtual void save(std::uint64_t /*modifier*/, HaylenSink /*values*/) {}
+    virtual void restore(std::uint64_t /*modifier*/, std::span<const float> /*values*/) {}
+    virtual void shiftOrigin(std::uint64_t /*modifier*/, haylen::math::DVec3 /*offset*/) {}
+    virtual void destroy(std::uint64_t /*modifier*/) noexcept {}
 
   protected:
     SkeletonModifier3DProvider() = default;

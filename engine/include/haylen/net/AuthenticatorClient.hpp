@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1702d98e88dc4ff6b521bce81e3b712913fd14b130f8f5f918d086a99bb93c13`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6bd24c1bcc5f6f7952b96d34e9f91c623cfc0f84366965aa341557a0f4eea7cb`.
 #pragma once
 
 #include <array>
@@ -69,6 +69,17 @@ class AuthenticatorClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->signIn == nullptr) {
+            return "the function \"signIn\"";
+        }
+        if (table->signOut == nullptr) {
+            return "the function \"signOut\"";
+        }
+        return {};
     }
 
     void signIn(const haylen::core::Variant& options, HaylenCallback done) const {

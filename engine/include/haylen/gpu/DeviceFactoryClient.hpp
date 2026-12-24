@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `4be78cff1e8d0254223364222e389413a8e21a9c5900cde88948d4b400d725bd`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `fa29e9596b441ab0387f5e0fb75703827096c592195ad03e0d89bfdc95866c3c`.
 #pragma once
 
 #include <cstdint>
@@ -98,6 +98,20 @@ class DeviceFactoryClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->prepare == nullptr) {
+            return "the function \"prepare\"";
+        }
+        if (table->create == nullptr) {
+            return "the function \"create\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] bool prepare(const DeviceFactoryClient::Options& options) const {
         const HaylenGpuDeviceFactoryOptions optionsValue = DeviceFactoryClient::Options::toC(options);
         bool result{};
@@ -119,6 +133,9 @@ class DeviceFactoryClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `572afcbcc740113ad1ca1400176adee4614d5f7875c729554209bace44e178cc`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ad2e21f81f0727b427a5b5007f71d59795976e6208f179c53e6a0df8c7e33b4e`.
 #pragma once
 
 #include <cstdint>
@@ -127,6 +127,26 @@ class CameraControl3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->create == nullptr) {
+            return "the function \"create\"";
+        }
+        if (table->attach == nullptr) {
+            return "the function \"attach\"";
+        }
+        if (table->shiftOrigin == nullptr) {
+            return "the function \"shiftOrigin\"";
+        }
+        if (table->update == nullptr) {
+            return "the function \"update\"";
+        }
+        if (table->destroy == nullptr) {
+            return "the function \"destroy\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::uint64_t create(const CameraControl3DClient::Pose& pose, const CameraControl3DClient::Options& options) const {

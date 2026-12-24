@@ -176,14 +176,6 @@ static HaylenResult followRestore(void* self, uint64_t modifier, const float* va
 }
 
 // The bone keeps its place in the space of the skeleton, so the kind keeps no point of the world.
-static HaylenResult followShiftOrigin(void* self, uint64_t modifier, HaylenDVec3 offset, HaylenError* error) {
-    (void)self;
-    (void)modifier;
-    (void)offset;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
 static void followDestroy(void* self, uint64_t modifier) {
     FollowState* state = (FollowState*)self;
     FollowModifier* follow = followModifier(modifier);
@@ -198,7 +190,7 @@ static void followDestroy(void* self, uint64_t modifier) {
 }
 
 static HaylenResult followStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static const HaylenAnimation3DSkeletonModifier3DTable kindTable = {followCreate, followBind, followApply, followIsMoving, followReset, followSave, followRestore, followShiftOrigin, followDestroy};
+    static const HaylenAnimation3DSkeletonModifier3DTable kindTable = {.create = followCreate, .bind = followBind, .apply = followApply, .isMoving = followIsMoving, .reset = followReset, .save = followSave, .restore = followRestore, .destroy = followDestroy};
     FollowState* state = (FollowState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
     const HaylenAnimation3DSkeletonModifiers3DTable* modifiers = (const HaylenAnimation3DSkeletonModifiers3DTable*)state->modifiers.table;

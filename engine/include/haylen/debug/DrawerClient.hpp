@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `e32b07f662fb50d11f0e44846704d6671e782c53a1d2b7ebc471027fa7a4c65e`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `a77e59f2b5627a7a29cd6d8a4cc8a33f7a1fde1dfe7763daffe5a51b05963ba9`.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,14 @@ class DrawerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->draw == nullptr) {
+            return "the function \"draw\"";
+        }
+        return {};
     }
 
     void draw(DebugDrawClient target) const {

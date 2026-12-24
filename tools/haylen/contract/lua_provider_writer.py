@@ -113,6 +113,7 @@ class LuaProviderWriter:
             "    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {",
             "        return getObject();",
             "    }",
+            *LuaProviderWriter.group_lines(holder),
             *body,
         ]
         private = [*[line for name in sorted(failures) for line in ("", *failures[name])], *values.helper_lines("    ")]
@@ -131,6 +132,28 @@ class LuaProviderWriter:
                 lines += [f"    {member}" for member in members]
         lines += ["};", "", f"}} // namespace {LuaValues.namespace(context)}"]
         return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def group_lines(holder: dict[str, Any]) -> list[str]:
+        """The function that names what a table does not give of the lists `requiresOne` and `together` of its interface, for an interface that has one."""
+        groups = [(key, group) for key in ("requiresOne", "together") for group in holder.get(key, [])]
+        if not groups:
+            return []
+        lines = [
+            "",
+            "    // What the table at the index needs of the functions that belong together and does not give, as a sentence names it, or an empty text for a table that is whole.",
+            "    [[nodiscard]] static std::string_view findMissing(lua_State* L, int index) {",
+        ]
+        for key, group in groups:
+            tests = [f'hasMethod(L, index, "{name}")' for name in group]
+            if key == "requiresOne":
+                condition = " && ".join(f"!{test}" for test in tests)
+                missing = f"one of the functions {CppLayerWriter.quoted(group)}"
+            else:
+                condition = " || ".join(f"{tests[0]} != {test}" for test in tests[1:])
+                missing = f"all of the functions {CppLayerWriter.quoted(group)} or none of them"
+            lines += [f"        if ({condition}) {{", f"            return {LuaValues.literal(missing)};", "        }"]
+        return [*lines, "        return {};", "    }"]
 
     @staticmethod
     def returned(function: dict[str, Any]) -> ContractType | None:
@@ -218,7 +241,13 @@ class LuaProviderWriter:
                 qualified = ContractNames.qualified(context, None, owner)
                 statements.append(LuaValues.hand_over("-1", (), f'the caller of "{name}" of "{qualified}", which the function returned it to'))
 
-        run = ["// clang-format off", f'runMethod("{name}", [&](lua_State* L) {{', *[f"    {statement}" for statement in statements], "});", "// clang-format on"]
+        body = [f"    {statement}" for statement in statements]
+        if "optional" in function:
+            base = f"haylen::{context}::{ContractNames.provider(owner)}::{name}({', '.join(parameter['name'] for parameter in function['parameters'])})"
+            leaving = [f"    return {base};"] if returned is not None else [f"    {base};"]
+            run = ["// clang-format off", f'const bool given = tryMethod("{name}", [&](lua_State* L) {{', *body, "});", "// clang-format on", "if (!given) {", *leaving, "}"]
+        else:
+            run = ["// clang-format off", f'runMethod("{name}", [&](lua_State* L) {{', *body, "});", "// clang-format on"]
         lines = [head]
         indent = "        "
         releases = name == "release" and not function["parameters"]

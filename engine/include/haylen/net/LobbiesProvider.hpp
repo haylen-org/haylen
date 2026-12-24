@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4be7290c5b7e1fd264437b200932a6080b98573fbb2d3191a5406565d86d00de`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `20cc5def43734891cbf2c220afaa68b391ffc48f5d0a02eef7d02211348261d5`.
 #pragma once
 
 #include <cstdint>
@@ -64,7 +64,7 @@ class LobbiesProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<LobbiesProvider*>(self)->getKnownChains(), LobbiesClient::kName, "connect");
-            haylen::core::ContractArguments::require(peer, LobbiesClient::kName, "connect", "peer");
+            haylen::core::ContractArguments::requireWhole<PeerClient>(peer, LobbiesClient::kName, "connect", "peer");
             const auto optionsValue = LobbiesClient::ConnectOptions::fromC(*options);
             handed.pass();
             *result = static_cast<LobbiesProvider*>(self)->connect(haylen::core::ContractValues::fromC(name), PeerClient(peer), optionsValue).getObject();

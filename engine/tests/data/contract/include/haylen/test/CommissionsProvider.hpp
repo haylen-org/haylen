@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `37085681b88947b49cd7ef7ff16bb88d179cfafb843eec22a59c4532ca079136`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `443fc5364a102fe8ec4a4c86e6552e85815649610dc652a101ef40697c3508b8`.
 #pragma once
 
 #include <cstdint>
@@ -63,7 +63,7 @@ class CommissionsProvider {
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(order->header.next, static_cast<CommissionsProvider*>(self)->getKnownChains(), CommissionsClient::kName, "commission");
             haylen::core::ContractArguments::require(painter, CommissionsClient::kName, "commission", "painter");
-            haylen::core::ContractArguments::require(canvas, CommissionsClient::kName, "commission", "canvas");
+            haylen::core::ContractArguments::requireWhole<CanvasClient>(canvas, CommissionsClient::kName, "commission", "canvas");
             const auto orderValue = CommissionsClient::Order::fromC(*order);
             handed.pass();
             static_cast<CommissionsProvider*>(self)->commission(PainterClient(painter), CanvasClient(canvas), orderValue, finished);

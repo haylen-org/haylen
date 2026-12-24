@@ -143,11 +143,9 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
             dials.emplace_back();
             return {.type = type, .pointer = &dials.back()};
         }
-        void destroy(HaylenInstance) noexcept override {}
         [[nodiscard]] math::Vec2 measure(HaylenInstance, math::Vec2, ComponentChildrenClient) override {
             return {100.0F, 20.0F};
         }
-        void arrange(HaylenInstance, math::Rect2D, ComponentChildrenClient) override {}
         void paint(HaylenInstance, PainterClient painter, math::Rect2D bounds) override {
             painter.drawBox("track", bounds);
             const float width = painter.getStyleNumber("", "needleWidth");
@@ -208,9 +206,6 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         void handlePointer(HaylenInstance node, const LayerClient::Pointer& event) override {
             static_cast<Shelf*>(node.pointer)->phases.push_back(event.phase);
         }
-        [[nodiscard]] bool handleKey(HaylenInstance, const LayerClient::Key&) override {
-            return false;
-        }
         [[nodiscard]] bool handleAction(HaylenInstance node, const LayerClient::Action& event) override {
             if (event.down) {
                 pressed.push_back(event.action);
@@ -265,10 +260,6 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         void disappeared() noexcept override {
             log.push_back(name + " disappeared");
         }
-        void update(float) noexcept override {}
-        [[nodiscard]] bool back() noexcept override {
-            return false;
-        }
         void remove() noexcept override {
             log.push_back(name + " remove");
         }
@@ -295,9 +286,6 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
       public:
         [[nodiscard]] PresentationStyleClient::Traits describe() override {
             return {.effect = "fade", .duration = 0.0F, .modeless = true, .anchored = false};
-        }
-        [[nodiscard]] std::string_view adapt(const PresentationStyleClient::Frame&) override {
-            return {};
         }
         [[nodiscard]] PresentationStyleClient::Layout layout(const PresentationStyleClient::Frame& frame) override {
             const float width = frame.width > 0.0F ? frame.width : 300.0F;
@@ -326,18 +314,12 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
             phases.push_back(event.phase);
             return area.contains(event.position);
         }
-        [[nodiscard]] bool handleKey(const LayerClient::Key&) override {
-            return false;
-        }
         [[nodiscard]] bool handleAction(const LayerClient::Action&) override {
             return takesActions;
         }
         void draw(PainterClient painter) override {
             painter.fillRect(area, 0.0F, kColor);
             ++draws;
-        }
-        [[nodiscard]] bool isAnimating() noexcept override {
-            return false;
         }
 
         static constexpr math::Color kColor{0.9F, 0.3F, 0.1F, 1.0F};

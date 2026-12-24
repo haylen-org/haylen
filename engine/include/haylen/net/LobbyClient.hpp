@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `dec7297a70cda02cc9a7408a60891af01470a6827aa36c575f850f0e7ee022d0`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `fbe76caa71ebc23ecc720ef9c099243896790e5144edfa98366ae99f9988a745`.
 #pragma once
 
 #include <array>
@@ -81,6 +81,17 @@ class LobbyClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->setData == nullptr) {
+            return "the function \"setData\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void setData(const haylen::core::Variant& data) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setData(self, haylen::core::ContractValues::toC(data), failure.getError());
@@ -88,6 +99,9 @@ class LobbyClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `83f24d608b33519791fc89a1be6e9147c860baf1f04ca0406052c8a87535c0d3`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `326f41e5189445684eff22411539b2c79fdcc997093e8510229c47e345fd9914`.
 #pragma once
 
 #include <cstddef>
@@ -49,6 +49,14 @@ class ConverterClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->convert == nullptr) {
+            return "the function \"convert\"";
+        }
+        return {};
     }
 
     void convert(haylen::io::PackageReaderClient file, const AssetClient::Request& request, HaylenSink chunks) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `3aaf039291d48fe471dbcf8ca1ece565e6b48e777e817587036f291d119bd313`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `03a31914b28d465969e7a9a497168b429375ae03db0db153c1bc7cd9f7e6265e`.
 #pragma once
 
 #include <string_view>
@@ -24,6 +24,23 @@ class EffectParametersClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->has == nullptr) {
+            return "the function \"has\"";
+        }
+        if (table->getText == nullptr) {
+            return "the function \"getText\"";
+        }
+        if (table->getNumber == nullptr) {
+            return "the function \"getNumber\"";
+        }
+        if (table->getColor == nullptr) {
+            return "the function \"getColor\"";
+        }
+        return {};
     }
 
     [[nodiscard]] bool has(std::string_view key) const noexcept {

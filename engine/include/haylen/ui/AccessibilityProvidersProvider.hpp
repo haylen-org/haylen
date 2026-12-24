@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `252854368a05804c67ccc46e31d77fc656f4516dc066acc62e0a0221157eb0f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5a511b28fc90b3c5d1bb79480e060570c3620821d00655ae21c085de41d5c0a4`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class AccessibilityProvidersProvider {
     static HaylenResult addEntry(void* self, HaylenString label, HaylenObject provider, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityProvidersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(provider, AccessibilityProvidersClient::kName, "add", "provider");
+            haylen::core::ContractArguments::requireWhole<AccessibilityProviderClient>(provider, AccessibilityProvidersClient::kName, "add", "provider");
             haylen::core::ContractArguments::requireOwner(owner, AccessibilityProvidersClient::kName, "add", "owner");
             *result = static_cast<AccessibilityProvidersProvider*>(self)->add(haylen::core::ContractValues::fromC(label), AccessibilityProviderClient(provider), owner);
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `3dac8d1577533cb17ab1f58fa8ba6d6b885016752292dc565da10a17540691fd`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `556d3ccbe32fc89c7d0add85b2cbb26dd448cfd30ea3dae35de8d798ea722632`.
 #pragma once
 
 #include <cstddef>
@@ -26,6 +26,23 @@ class WorldHelper2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->saveState == nullptr) {
+            return "the function \"saveState\"";
+        }
+        if (table->restoreState == nullptr) {
+            return "the function \"restoreState\"";
+        }
+        if (table->hashLayout == nullptr) {
+            return "the function \"hashLayout\"";
+        }
+        if (table->hashState == nullptr) {
+            return "the function \"hashState\"";
+        }
+        return {};
     }
 
     void saveState(HaylenSink bytes) const noexcept {

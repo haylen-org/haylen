@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2cd73d526ecbf54041e688bcdb850c68e078852c291cd4574d0c987d3be46d22`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `52b83c9fe4178deffe8648c3f3b24eaedb2333fdf97447dbd7be0444a79f5b24`.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,17 @@ class BridgeHandlerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->call == nullptr) {
+            return "the function \"call\"";
+        }
+        if (table->cancel == nullptr) {
+            return "the function \"cancel\"";
+        }
+        return {};
     }
 
     void call(const NativeCallsClient::Call& call) const {

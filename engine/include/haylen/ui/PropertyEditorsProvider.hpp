@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `4dcb094dae35fb4b482f86ec4eea78b650cb413b9aa691974240e013a7231b6f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `57403d85e9975a5ddf03ed9f2470752a3013babfc4514dcf676a077666f24341`.
 #pragma once
 
 #include <cstdint>
@@ -54,7 +54,7 @@ class PropertyEditorsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PropertyEditorsClient::kName, "add", {{match == nullptr ? nullptr : &match->header, HAYLEN_UI_PROPERTY_EDITORS_MATCH_TYPE, "haylen.ui.PropertyEditors.Match"}}}, [&] {
             haylen::core::ContractChain::requireKnown(match->header.next, static_cast<PropertyEditorsProvider*>(self)->getKnownChains(), PropertyEditorsClient::kName, "add");
-            haylen::core::ContractArguments::require(editor, PropertyEditorsClient::kName, "add", "editor");
+            haylen::core::ContractArguments::requireWhole<PropertyEditorClient>(editor, PropertyEditorsClient::kName, "add", "editor");
             haylen::core::ContractArguments::requireOwner(owner, PropertyEditorsClient::kName, "add", "owner");
             *result = static_cast<PropertyEditorsProvider*>(self)->add(PropertyEditorsClient::Match::fromC(*match), haylen::core::ContractValues::fromC(cell), PropertyEditorClient(editor), owner);
         });

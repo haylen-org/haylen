@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8d82befd082e7de375415bd2081348f3ab8d9621c46f2e9158b2e8b964709575`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b1f384eb968d5a2ee0449dfa7d533966f7f8ed1fb4d6acd1226786df80f7b136`.
 #pragma once
 
 #include <string_view>
@@ -24,7 +24,18 @@ class BackgroundHoldClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

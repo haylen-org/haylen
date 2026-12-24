@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `aac08773f0b8bf077b9598d78c99d3b63e0b3f84222acb293f3b8ae74583fb95`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `7c343b3fd1101b7b4324822ddeb520fffb7072680e30b4917171581f1fe1413c`.
 #pragma once
 
 #include <array>
@@ -109,6 +109,14 @@ class Boolean3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->combine == nullptr) {
+            return "the function \"combine\"";
+        }
+        return {};
     }
 
     void combine(const Boolean3DClient::Solid& first, const Boolean3DClient::Solid& second, Boolean3DClient::Operation operation, HaylenSink points, HaylenSink faces) const {

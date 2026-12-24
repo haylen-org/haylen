@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `eacfa204f0fba156d759097c73db1c62f645cae8b41bde4640bf4cedbd51a48d`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `a4565163decf4a6c7a65d50732f88af92dc260b0a8141e6adc3dba86516e24cf`.
 #pragma once
 
 #include <cstdint>
@@ -67,6 +67,7 @@ class TimersProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "after");
+            haylen::core::ContractArguments::requireWholeOrNone<haylen::core::ProcessModeSourceClient>(options->parent, TimersClient::kName, "after", "options.parent");
             const auto optionsValue = TimersClient::Options::fromC(*options);
             handed.pass();
             *result = static_cast<TimersProvider*>(self)->after(seconds, fired, optionsValue);
@@ -84,6 +85,7 @@ class TimersProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "every");
+            haylen::core::ContractArguments::requireWholeOrNone<haylen::core::ProcessModeSourceClient>(options->parent, TimersClient::kName, "every", "options.parent");
             const auto optionsValue = TimersClient::Options::fromC(*options);
             handed.pass();
             *result = static_cast<TimersProvider*>(self)->every(seconds, fired, optionsValue);

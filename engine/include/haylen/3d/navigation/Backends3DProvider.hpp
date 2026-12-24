@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `c2b501b805a6b26c9f88c3dff5d1e7df7dab735fbcdacb52d99c7010b051d878`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `94098956c3d915ef749a1e8a892e2cd267c957c391aa5ead3924e2262d1409b6`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class Backends3DProvider {
     static HaylenResult addEntry(void* self, HaylenObject backend, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends3DClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(backend, Backends3DClient::kName, "add", "backend");
+            haylen::core::ContractArguments::requireWhole<Backend3DClient>(backend, Backends3DClient::kName, "add", "backend");
             haylen::core::ContractArguments::requireOwner(owner, Backends3DClient::kName, "add", "owner");
             *result = static_cast<Backends3DProvider*>(self)->add(Backend3DClient(backend), owner);
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `88bcca03aa23e6dc830cad103bea70257168cc59c47ca5d43d227683772ba8f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7a3b964062180d13e4ba0999667b7631343e7b55c246af53bc7475184edb5e2f`.
 #pragma once
 
 #include <cstdint>
@@ -50,6 +50,17 @@ class ComponentKindClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->create == nullptr) {
+            return "the function \"create\"";
+        }
+        if (table->paint == nullptr) {
+            return "the function \"paint\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] HaylenInstance create(const ComponentKindClient::Node& options) const {
         const HaylenUiComponentKindNode optionsValue = ComponentKindClient::Node::toC(options);
         HaylenInstance result{};
@@ -60,10 +71,16 @@ class ComponentKindClient final {
     }
 
     void destroy(HaylenInstance node) const noexcept {
+        if (table->destroy == nullptr) {
+            return;
+        }
         table->destroy(self, node);
     }
 
     [[nodiscard]] haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available, ComponentChildrenClient children) const {
+        if (table->measure == nullptr) {
+            return {};
+        }
         HaylenVec2 result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->measure(self, node, haylen::core::ContractValues::toC(available), children.getObject(), &result, failure.getError());
@@ -72,6 +89,9 @@ class ComponentKindClient final {
     }
 
     void arrange(HaylenInstance node, haylen::math::Rect2D bounds, ComponentChildrenClient children) const {
+        if (table->arrange == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->arrange(self, node, haylen::core::ContractValues::toC(bounds), children.getObject(), failure.getError());
         failure.check(code, kName, "arrange");

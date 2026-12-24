@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `64170af36a5131c53fa642baeb79235d3cc1b7aa8fba404127879d6d93f66286`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `ba367f5368732d23d4b76ee99c67e9b740079181281867d8e7f44b1232c52193`.
 #pragma once
 
 #include <cstdint>
@@ -74,6 +74,20 @@ class PrefabKindClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->check == nullptr) {
+            return "the function \"check\"";
+        }
+        if (table->getDimension == nullptr) {
+            return "the function \"getDimension\"";
+        }
+        if (table->build == nullptr) {
+            return "the function \"build\"";
+        }
+        return {};
     }
 
     void check(const haylen::core::Variant& options) const {

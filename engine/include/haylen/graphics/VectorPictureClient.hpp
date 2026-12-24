@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b2645b8a56d523e86e8080e325e61b37a9fb64f9a1a9e7c9cdc3636add0f6646`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `346ff73be139c956e2c4bf05269e2bd0846121e0779b1dae5c74131bafbf3cf7`.
 #pragma once
 
 #include <cstdint>
@@ -53,6 +53,23 @@ class VectorPictureClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getSize == nullptr) {
+            return "the function \"getSize\"";
+        }
+        if (table->rasterize == nullptr) {
+            return "the function \"rasterize\"";
+        }
+        if (table->listAreas == nullptr) {
+            return "the function \"listAreas\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] haylen::math::Vec2 getSize() const noexcept {
         return haylen::core::ContractValues::fromC(table->getSize(self));
     }
@@ -70,6 +87,9 @@ class VectorPictureClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

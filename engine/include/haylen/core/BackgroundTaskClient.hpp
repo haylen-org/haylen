@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8dd02983b19dd449f76669dcd53c461cf4bee210433fd8249e48b10221e6fff1`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fdd868a2628931334cec3695dcff1598867775e0dd8d260c71a9c503c89440ed`.
 #pragma once
 
 #include <string_view>
@@ -22,6 +22,14 @@ class BackgroundTaskClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->finish == nullptr) {
+            return "the function \"finish\"";
+        }
+        return {};
     }
 
     void finish(bool succeeded) const {

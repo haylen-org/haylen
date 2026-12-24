@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `6c17e72cceff6fe8a777e5439b08b25682561902ed68a5ee76eaff25ffbc247a`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `bd90affe299dd6e892b6388a88fc1c0ff89ffbf81ae1813c90addd8df0f16ba6`.
 #pragma once
 
 #include <cstdint>
@@ -60,7 +60,7 @@ class ConverterProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(request->header.next, static_cast<ConverterProvider*>(self)->getKnownChains(), ConverterClient::kName, "convert");
-            haylen::core::ContractArguments::require(file, ConverterClient::kName, "convert", "file");
+            haylen::core::ContractArguments::requireWhole<haylen::io::PackageReaderClient>(file, ConverterClient::kName, "convert", "file");
             const auto requestValue = AssetClient::Request::fromC(*request);
             handed.pass();
             static_cast<ConverterProvider*>(self)->convert(haylen::io::PackageReaderClient(file), requestValue, chunks);

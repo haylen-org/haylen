@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `1b9c80074e71bad5124ba01ed122a336854ab83ddb1317b3b3b9d9992e3b670d`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `bd07510f99bbc513c99605353f76c523e586caac77a90c07518f51d797b810d9`.
 #pragma once
 
 #include <cstddef>
@@ -68,6 +68,23 @@ class KeyProviderClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getKeyIds == nullptr) {
+            return "the function \"getKeyIds\"";
+        }
+        if (table->getKey == nullptr) {
+            return "the function \"getKey\"";
+        }
+        if (table->requestKey == nullptr) {
+            return "the function \"requestKey\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void getKeyIds(HaylenSink ids) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getKeyIds(self, ids, failure.getError());
@@ -89,6 +106,9 @@ class KeyProviderClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

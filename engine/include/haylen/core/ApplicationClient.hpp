@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8b6eebfedc4a2fc008439d31c0e9ad46f3f49f65157c48efd2bbb76061f800dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `25f7b16506e7617cc6ae740170b8861ed0d01b571ebd5344b9587542f9a44ea6`.
 #pragma once
 
 #include <array>
@@ -41,6 +41,29 @@ class ApplicationClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->start == nullptr) {
+            return "the function \"start\"";
+        }
+        if (table->reload == nullptr) {
+            return "the function \"reload\"";
+        }
+        if (table->receiveDebugMessage == nullptr) {
+            return "the function \"receiveDebugMessage\"";
+        }
+        if (table->disconnectDebugger == nullptr) {
+            return "the function \"disconnectDebugger\"";
+        }
+        if (table->isHalted == nullptr) {
+            return "the function \"isHalted\"";
+        }
+        if (table->stop == nullptr) {
+            return "the function \"stop\"";
+        }
+        return {};
     }
 
     void start(std::span<const std::byte> entry, ApplicationClient::Form form, const HaylenKernel* engine) const {

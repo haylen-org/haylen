@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `bc21659553d63b6f18afe669b174110e59d41a6a019238325212670d9a74162b`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `03a761dabf70348daf0b770a7af8ee5bd05e4c3a52779f92b1f5ce58d7957317`.
 #pragma once
 
 #include <cstdint>
@@ -60,6 +60,14 @@ class BlendNodeClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->evaluate == nullptr) {
+            return "the function \"evaluate\"";
+        }
+        return {};
     }
 
     void evaluate(const BlendNodeClient::Step& step) const {

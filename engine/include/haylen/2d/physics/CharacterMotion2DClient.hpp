@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `1eb13b04f50cd540faa3667283980a9124eb6c2d738ee799893f40680bcbbe13`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4c9796a2986fcdecd7b8771acf20b98b02d3803bb22bddf6ddbf68eeea195e90`.
 #pragma once
 
 #include <array>
@@ -122,6 +122,41 @@ class CharacterMotion2DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->move == nullptr) {
+            return "the function \"move\"";
+        }
+        if (table->setPosition == nullptr) {
+            return "the function \"setPosition\"";
+        }
+        if (table->clip == nullptr) {
+            return "the function \"clip\"";
+        }
+        if (table->leaveGround == nullptr) {
+            return "the function \"leaveGround\"";
+        }
+        if (table->getGround == nullptr) {
+            return "the function \"getGround\"";
+        }
+        if (table->configure == nullptr) {
+            return "the function \"configure\"";
+        }
+        if (table->saveState == nullptr) {
+            return "the function \"saveState\"";
+        }
+        if (table->restoreState == nullptr) {
+            return "the function \"restoreState\"";
+        }
+        if (table->hashState == nullptr) {
+            return "the function \"hashState\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] CharacterMotion2DClient::State move(haylen::math::Vec2 delta) const noexcept {
         HaylenPhysics2DCharacterMotion2DState result{};
         table->move(self, haylen::core::ContractValues::toC(delta), &result);
@@ -172,6 +207,9 @@ class CharacterMotion2DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `7d14a1c596963acf1a9b5f40613eefa339683744d48fee3d1dfa477d94b07383`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `78fd1e222d4a945ade8d5767d6331900b8413bc8b5ec7c9835c7248b3b36f29c`.
 #pragma once
 
 #include <cstddef>
@@ -88,6 +88,38 @@ class ExtensionDocument3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getFile == nullptr) {
+            return "the function \"getFile\"";
+        }
+        if (table->getBytes == nullptr) {
+            return "the function \"getBytes\"";
+        }
+        if (table->getAccessor == nullptr) {
+            return "the function \"getAccessor\"";
+        }
+        if (table->getIndices == nullptr) {
+            return "the function \"getIndices\"";
+        }
+        if (table->listAttributes == nullptr) {
+            return "the function \"listAttributes\"";
+        }
+        if (table->readFloats == nullptr) {
+            return "the function \"readFloats\"";
+        }
+        if (table->addBufferView == nullptr) {
+            return "the function \"addBufferView\"";
+        }
+        if (table->setAccessorView == nullptr) {
+            return "the function \"setAccessorView\"";
+        }
+        if (table->setData == nullptr) {
+            return "the function \"setData\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view getFile() const noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a4b6087a03248776dc89e03ca745640ecf0783f1e2b992b842faf727d6cd6bc4`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d4533a712e9ff4efebbd2f936d0573d49bdc7bc903099d274faff974df251e76`.
 #pragma once
 
 #include <array>
@@ -162,11 +162,25 @@ class LayerClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->draw == nullptr) {
+            return "the function \"draw\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] bool hitTest(haylen::math::Vec2 point) const noexcept {
+        if (table->hitTest == nullptr) {
+            return false;
+        }
         return table->hitTest(self, haylen::core::ContractValues::toC(point));
     }
 
     [[nodiscard]] bool handlePointer(const LayerClient::Pointer& event) const {
+        if (table->handlePointer == nullptr) {
+            return false;
+        }
         const HaylenUiLayerPointer eventValue = LayerClient::Pointer::toC(event);
         bool result{};
         haylen::core::ContractGuard::Collector failure;
@@ -176,6 +190,9 @@ class LayerClient final {
     }
 
     [[nodiscard]] bool handleKey(const LayerClient::Key& event) const {
+        if (table->handleKey == nullptr) {
+            return false;
+        }
         const HaylenUiLayerKey eventValue = LayerClient::Key::toC(event);
         bool result{};
         haylen::core::ContractGuard::Collector failure;
@@ -185,6 +202,9 @@ class LayerClient final {
     }
 
     [[nodiscard]] bool handleAction(const LayerClient::Action& event) const {
+        if (table->handleAction == nullptr) {
+            return false;
+        }
         const HaylenUiLayerAction eventValue = LayerClient::Action::toC(event);
         bool result{};
         haylen::core::ContractGuard::Collector failure;
@@ -200,6 +220,9 @@ class LayerClient final {
     }
 
     [[nodiscard]] bool isAnimating() const noexcept {
+        if (table->isAnimating == nullptr) {
+            return false;
+        }
         return table->isAnimating(self);
     }
 

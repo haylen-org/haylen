@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3111bfde0f8141faf72ee41beb52ca54178c999db7355cd503c6d8ddfdc41003`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `be0e3efda8a441556a407ab95885eb606e0ed8de115f3f80a77398517a6b47f1`.
 #pragma once
 
 #include <exception>
@@ -38,10 +38,13 @@ class ScriptedScreenProvider final : public haylen::ui::ScreenProvider, public h
     void appear() noexcept override {
         try {
             // clang-format off
-            runMethod("appear", [&](lua_State* L) {
+            const bool given = tryMethod("appear", [&](lua_State* L) {
                 callMethod(L, 0, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::ui::ScreenProvider::appear();
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -50,10 +53,13 @@ class ScriptedScreenProvider final : public haylen::ui::ScreenProvider, public h
     void appeared() noexcept override {
         try {
             // clang-format off
-            runMethod("appeared", [&](lua_State* L) {
+            const bool given = tryMethod("appeared", [&](lua_State* L) {
                 callMethod(L, 0, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::ui::ScreenProvider::appeared();
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -62,10 +68,13 @@ class ScriptedScreenProvider final : public haylen::ui::ScreenProvider, public h
     void disappear() noexcept override {
         try {
             // clang-format off
-            runMethod("disappear", [&](lua_State* L) {
+            const bool given = tryMethod("disappear", [&](lua_State* L) {
                 callMethod(L, 0, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::ui::ScreenProvider::disappear();
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -74,10 +83,13 @@ class ScriptedScreenProvider final : public haylen::ui::ScreenProvider, public h
     void disappeared() noexcept override {
         try {
             // clang-format off
-            runMethod("disappeared", [&](lua_State* L) {
+            const bool given = tryMethod("disappeared", [&](lua_State* L) {
                 callMethod(L, 0, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::ui::ScreenProvider::disappeared();
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -86,11 +98,14 @@ class ScriptedScreenProvider final : public haylen::ui::ScreenProvider, public h
     void update(float deltaSeconds) noexcept override {
         try {
             // clang-format off
-            runMethod("update", [&](lua_State* L) {
+            const bool given = tryMethod("update", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, deltaSeconds);
                 callMethod(L, 1, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::ui::ScreenProvider::update(deltaSeconds);
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -100,11 +115,14 @@ class ScriptedScreenProvider final : public haylen::ui::ScreenProvider, public h
         bool result{};
         try {
             // clang-format off
-            runMethod("back", [&](lua_State* L) {
+            const bool given = tryMethod("back", [&](lua_State* L) {
                 callMethod(L, 0, 1);
                 result = haylen::lua::Stack::read<bool>(L, -1);
             });
             // clang-format on
+            if (!given) {
+                return haylen::ui::ScreenProvider::back();
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
@@ -114,10 +132,13 @@ class ScriptedScreenProvider final : public haylen::ui::ScreenProvider, public h
     void remove() noexcept override {
         try {
             // clang-format off
-            runMethod("remove", [&](lua_State* L) {
+            const bool given = tryMethod("remove", [&](lua_State* L) {
                 callMethod(L, 0, 0);
             });
             // clang-format on
+            if (!given) {
+                haylen::ui::ScreenProvider::remove();
+            }
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }

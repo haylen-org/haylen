@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `c9d304b5c21be7a18ef97828319ca477c9b464a8dece64f4d230b15ab2338255`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `dee3ac5a8f3c081611c238c3249e9b5aace36d300ade4476192d25a281ebb624`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class EffectsProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject effect, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EffectsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(effect, EffectsClient::kName, "add", "effect");
+            haylen::core::ContractArguments::requireWhole<EffectClient>(effect, EffectsClient::kName, "add", "effect");
             haylen::core::ContractArguments::requireOwner(owner, EffectsClient::kName, "add", "owner");
             *result = static_cast<EffectsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), EffectClient(effect), owner);
         });

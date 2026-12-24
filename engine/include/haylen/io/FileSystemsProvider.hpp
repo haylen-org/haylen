@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `74d0a68804ae7540c9de05ec6b23ea7bf1bd27c49706d4bea34c09382ba62834`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `c03ea2f53b835f7ee853ed996ef02fd6cb723505c25814b7edaaeb599c6d4ce2`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class FileSystemsProvider {
     static HaylenResult addEntry(void* self, HaylenString scheme, HaylenString name, HaylenObject fileSystem, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FileSystemsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(fileSystem, FileSystemsClient::kName, "add", "fileSystem");
+            haylen::core::ContractArguments::requireWhole<PackageClient>(fileSystem, FileSystemsClient::kName, "add", "fileSystem");
             haylen::core::ContractArguments::requireOwner(owner, FileSystemsClient::kName, "add", "owner");
             *result = static_cast<FileSystemsProvider*>(self)->add(haylen::core::ContractValues::fromC(scheme), haylen::core::ContractValues::fromC(name), PackageClient(fileSystem), owner);
         });

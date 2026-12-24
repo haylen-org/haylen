@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `8c3e32dfb2101edef3e8689fdca6da960696ad82da0cd40ffdc368ac85e4b3e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `56cca8ccd5dfe6f2c7df9d4e020da5ed9f223dc2d3026fc145cc9cda2384561c`.
 #pragma once
 
 #include <cstdint>
@@ -52,6 +52,14 @@ class CurveShapeClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->evaluate == nullptr) {
+            return "the function \"evaluate\"";
+        }
+        return {};
     }
 
     [[nodiscard]] float evaluate(float input, const CurveShapeClient::Curve& curve) const {

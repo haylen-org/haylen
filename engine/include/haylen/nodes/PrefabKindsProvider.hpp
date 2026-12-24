@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `2a8205c685d977bbd7ac1bb24dc660faddb156e2914d8c5b696ccb8dfeb5a669`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `28c096a7fa04e8a52375aa14e03a824f430b5dd84e816d0f8b88de8a1a267249`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class PrefabKindsProvider {
     static HaylenResult addEntry(void* self, HaylenString assetType, HaylenObject kind, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabKindsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(kind, PrefabKindsClient::kName, "add", "kind");
+            haylen::core::ContractArguments::requireWhole<PrefabKindClient>(kind, PrefabKindsClient::kName, "add", "kind");
             haylen::core::ContractArguments::requireOwner(owner, PrefabKindsClient::kName, "add", "owner");
             *result = static_cast<PrefabKindsProvider*>(self)->add(haylen::core::ContractValues::fromC(assetType), PrefabKindClient(kind), owner);
         });

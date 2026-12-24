@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `13b1c36a756ae65894516d772bdfd6203242e841bf69013f467e70b1421962df`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d3dcdc0eda22db4508b9dd12ef055edd2ac1db96b6d759a5b9bdc9fcadfbc583`.
 #pragma once
 
 #include <cstdint>
@@ -66,7 +66,7 @@ class DecoderProvider {
         return haylen::core::ContractGuard::run(error, [&]() noexcept {
             haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
         }, [&](auto& handed) {
-            haylen::core::ContractArguments::require(file, DecoderClient::kName, "open", "file");
+            haylen::core::ContractArguments::requireWhole<haylen::io::PackageReaderClient>(file, DecoderClient::kName, "open", "file");
             handed.pass();
             *result = static_cast<DecoderProvider*>(self)->open(haylen::io::PackageReaderClient(file)).getObject();
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e6b281c1576485fc5cf1a1f903255dee96806823416e71ecfe2e1d8175f5835c`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ee60470656bd9283198988a8a3be874efd28f4d79a5d0b99037b4325741c66b2`.
 #pragma once
 
 #include <cstdint>
@@ -91,6 +91,14 @@ class FilterClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->filter == nullptr) {
+            return "the function \"filter\"";
+        }
+        return {};
     }
 
     [[nodiscard]] bool filter(const FilterClient::Input& input) const {

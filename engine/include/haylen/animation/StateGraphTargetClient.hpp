@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `d8e1f838f7127c689dc4585cc9d53081498a7d4f106ef560b6d9d412e2ce2c52`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `1c32269653fecf71fdb07a6a047d31d9a5d2cc3bc56bfae15b3da662d176f95e`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/animation/Loop.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAnimation.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -162,6 +163,26 @@ class StateGraphTargetClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->hasClip == nullptr) {
+            return "the function \"hasClip\"";
+        }
+        if (table->getDuration == nullptr) {
+            return "the function \"getDuration\"";
+        }
+        if (table->getPlayback == nullptr) {
+            return "the function \"getPlayback\"";
+        }
+        if (table->play == nullptr) {
+            return "the function \"play\"";
+        }
+        if ((table->canBlend == nullptr) != (table->blend == nullptr)) {
+            return "all of the functions \"canBlend\" and \"blend\" or none of them";
+        }
+        return {};
+    }
+
     [[nodiscard]] bool hasClip(std::string_view clip) const {
         bool result{};
         haylen::core::ContractGuard::Collector failure;
@@ -171,6 +192,9 @@ class StateGraphTargetClient final {
     }
 
     [[nodiscard]] bool canBlend() const {
+        if (table->canBlend == nullptr) {
+            return false;
+        }
         bool result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->canBlend(self, &result, failure.getError());
@@ -202,6 +226,9 @@ class StateGraphTargetClient final {
     }
 
     void blend(const StateGraphTargetClient::Blend& blend) const {
+        if (table->blend == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The character blends no clips.");
+        }
         const HaylenAnimationStateGraphTargetBlend blendValue = StateGraphTargetClient::Blend::toC(blend);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->blend(self, &blendValue, failure.getError());

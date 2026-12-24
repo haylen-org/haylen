@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `7fb3cc4eeff225c1a61bedf8e795df0005808cd0ac917c97dd297149a9fdc596`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `222b62027abe9caa6b9fea258cdb11eff8020dbd7a75f72850b4151819d625de`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class MountsProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject package, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(package, MountsClient::kName, "add", "package");
+            haylen::core::ContractArguments::requireWhole<PackageClient>(package, MountsClient::kName, "add", "package");
             haylen::core::ContractArguments::requireOwner(owner, MountsClient::kName, "add", "owner");
             *result = static_cast<MountsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PackageClient(package), owner);
         });

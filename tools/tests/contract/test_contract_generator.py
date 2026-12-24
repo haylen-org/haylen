@@ -172,6 +172,40 @@ class ContractGeneratorTest:
             'The file `test.json` describes the function "Shapes.addLate", which registers something under an owner, without the errors "invalid" and "stale". A call without an owner that it needs fails with the first and one with an owner that has ended with the second, so add both to its errors.',
         ]
 
+    def test_an_optional_function_without_a_fitting_answer_is_refused(self, tmp_path):
+        document = ContractFixture.document()
+        function = {"documentation": "Does it.", "thread": "frame", "errors": [], "parameters": []}
+        answer = {"documentation": "The painter paints."}
+        cases = [
+            ({"answers": False, **answer}, None, "and gives the answer false, while it returns nothing. Give the answer null."),
+            ({"answers": None, **answer}, "bool", 'and gives the answer null, which is no value of the type "bool". Give true or false.'),
+            ({"answers": True, **answer}, "u32", 'and gives the answer true, which is no value of the type "u32". Give a number.'),
+            ({"answers": "up", **answer}, "enum<Side>", 'and gives the answer "up", which is no value of the type "enum<Side>". Name one of its values.'),
+            ({"answers": "a", **answer}, "string", 'and gives the answer "a", which is no value of the type "string". Give null, the empty value of its kind.'),
+            ({"answers": 1}, "u32", 'but does not say what an app sees then. Add "documentation" to "optional" with a sentence.'),
+            ({"answers": None, **answer}, "variant", 'which returns a variant that its provider keeps. Remove "optional", or give the sentence of the failure in "fails".'),
+            (
+                {"answers": None, **answer},
+                "object<Painter>",
+                'and its answer then lacks an object that the description does not mark as one that may be missing. Mark the object as "optional", or give the sentence of the failure in "fails".',
+            ),
+            ({"fails": "It cannot."}, "u32", 'whose call then fails, without the error "unsupported". Add "unsupported" to its errors.'),
+        ]
+        document["interfaces"][0]["requiresOne"] = [["case0", "paint"]]
+        document["interfaces"][0]["functions"] += [
+            {**function, "name": f"case{index}", "optional": optional, "errors": ["invalid", "failed"] if returned in ("variant", "object<Painter>") else []}
+            | ({"returns": {"type": returned, "documentation": "The answer."}} if returned is not None else {})
+            for index, (optional, returned, _) in enumerate(cases)
+        ]
+        document["interfaces"][0]["functions"].append({**function, "name": "release", "optional": {"answers": None}})
+        document["services"][0]["functions"][3]["optional"] = {"answers": None}
+        assert ContractRules(ContractFixture.description(tmp_path, [document])).problems() == [
+            *(f'The file `test.json` lets a provider leave out the function "Painter.case{index}", {problem}' for index, (_, _, problem) in enumerate(cases)),
+            'The file `test.json` lets a provider leave out the function "Painter.release", which ends the object. Remove "optional", so every object lets go of what it holds.',
+            'The file `test.json` names "paint" in "requiresOne" of the interface "Painter", which is no function that a provider may leave out. Name functions with the key "optional".',
+            'The file `test.json` lets a provider leave out the function "Shapes.fill", but it belongs to a service, whose provider gives every function. Remove "optional", or say in "absent" what calls do without a provider.',
+        ]
+
     def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):
         folder = ContractFixture.folder(tmp_path, [{"context": "Wrong", "documentation": "A context."}])
         with pytest.raises(InvalidManifestError) as raised:

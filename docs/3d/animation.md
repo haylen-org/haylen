@@ -516,7 +516,7 @@ animator:addModifier('plant', {kind = 'plant', bone = 'RightHand'}, {target = ra
 
 ### Modifiers of plugins
 
-A plugin with an engine part adds a kind to the registry `haylen.animation3d.SkeletonModifiers3D` of the [plugin contract](../tools/contract.md) from any language that calls C, such as a solver of a studio or the poses of a motion capture suit. The name of the kind starts with the id of the plugin and a dot. The plugin implements the interface `SkeletonModifier3D`, whose `create` makes a modifier from the description and answers its number, which every other function takes. `bind` finds the bones of the modifier in the skeleton, and `apply` moves them in every update through a `ModifierPose3D` with the transforms of the bones, the target, the ground under the character and the hands, the body and the face that XR tracks. The skeleton and the pose are valid during the call alone. This kind moves a bone toward the target by a share of the way in every update. Its struct `DriftSettings` reads the name `bone` and the number `share` from the JSON of the description and keeps the index of the bone:
+A plugin with an engine part adds a kind to the registry `haylen.animation3d.SkeletonModifiers3D` of the [plugin contract](../tools/contract.md) from any language that calls C, such as a solver of a studio or the poses of a motion capture suit. The name of the kind starts with the id of the plugin and a dot. The plugin implements the interface `SkeletonModifier3D`, whose `create` makes a modifier from the description and answers its number, which every other function takes. `bind` finds the bones of the modifier in the skeleton, and `apply` moves them in every update through a `ModifierPose3D` with the transforms of the bones, the target, the ground under the character and the hands, the body and the face that XR tracks. The skeleton and the pose are valid during the call alone. This kind moves a bone toward the target by a share of the way in every update. Its struct `DriftSettings` reads the name `bone` and the number `share` from the JSON of the description and keeps the index of the bone. It leaves out the functions that it has no use for, such as `reset` and `isMoving`:
 
 ```cpp
 #include "haylen/3d/animation/SkeletonModifier3DProvider.hpp"
@@ -545,13 +545,6 @@ class Drift final : public haylen::animation3d::SkeletonModifier3DProvider {
         drifts.erase(modifier);
     }
 
-    // The kind keeps nothing between updates.
-    bool isMoving(std::uint64_t) noexcept override { return false; }
-    void reset(std::uint64_t) override {}
-    void save(std::uint64_t, HaylenSink) override {}
-    void restore(std::uint64_t, std::span<const float>) override {}
-    void shiftOrigin(std::uint64_t, haylen::math::DVec3) override {}
-
   private:
     std::unordered_map<std::uint64_t, DriftSettings> drifts;
     std::uint64_t last = 0;
@@ -567,7 +560,7 @@ void StudioPlugin::start(haylen::core::Engine&) {
 animator:addModifier('drift', {kind = 'studio.drift', bone = 'RightHand', share = 0.5}, {target = railGrip})
 ```
 
-A modifier that keeps values between updates, such as the swing of a chain, writes them in `save` and takes them back in `restore`, so the character [rolls back](#rolling-an-animator-back) with the rest of the game, and it answers `isMoving` with `true` while it swings on. A failure of a function reaches the app with the words of the plugin, and the character keeps the pose of its clips. Once the kind is removed or its owner ends, its modifiers move nothing, and the plugin lets go of those that are left.
+A modifier that keeps values between updates, such as the swing of a chain, writes them in `save` and takes them back in `restore`, which go together, so the character [rolls back](#rolling-an-animator-back) with the rest of the game, and it answers `isMoving` with `true` while it swings on. A failure of a function reaches the app with the words of the plugin, and the character keeps the pose of its clips. Once the kind is removed or its owner ends, its modifiers move nothing, and the plugin lets go of those that are left.
 
 ### Animators from plugins
 

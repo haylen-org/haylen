@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b60873560ec6e3c36c4840ea0922d3cc4be0098f741b6645004d214fbc7c39d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `06d82871f1e1f5ca19febe3f44d5d6bd541404f31873ea174a9a460f30314283`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class BehaviorOperations3DProvider {
     static HaylenResult addEntry(void* self, HaylenString extension, HaylenString name, HaylenObject operation, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BehaviorOperations3DClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(operation, BehaviorOperations3DClient::kName, "add", "operation");
+            haylen::core::ContractArguments::requireWhole<BehaviorOperation3DClient>(operation, BehaviorOperations3DClient::kName, "add", "operation");
             haylen::core::ContractArguments::requireOwner(owner, BehaviorOperations3DClient::kName, "add", "owner");
             *result = static_cast<BehaviorOperations3DProvider*>(self)->add(haylen::core::ContractValues::fromC(extension), haylen::core::ContractValues::fromC(name), BehaviorOperation3DClient(operation), owner);
         });

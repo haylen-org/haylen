@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `11852c337d773d28e7a8ff82f770102f06d329bbd273862a78c5d028178544ae`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `036378fbf43f4d6d9ec99936bb77d41ad9228fd5f70fe48a4b8c6f10a74ab24a`.
 #pragma once
 
 #include <cstdint>
@@ -55,6 +55,20 @@ class LobbyServerClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->addPeer == nullptr) {
+            return "the function \"addPeer\"";
+        }
+        if (table->getStats == nullptr) {
+            return "the function \"getStats\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void addPeer(PeerClient peer) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addPeer(self, peer.getObject(), failure.getError());
@@ -68,6 +82,9 @@ class LobbyServerClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

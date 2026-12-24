@@ -109,9 +109,11 @@
       "lua": {
         "module": "haylen.plugins"
       },
+      "requiresOne": [["render", "ui", "update", "enter"]],
       "functions": [
         {
           "name": "load",
+          "optional": {"answers": false, "documentation": "The scene has nothing to load and enters at once."},
           "documentation": "Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. It never blocks the frame: a load that takes longer starts its work, such as a job or a download, answers that it goes on and ends with `Scenes.completeLoad` or `Scenes.failLoad`. A failure fails the load, which the change reports.",
           "thread": "frame",
           "errors": [
@@ -136,6 +138,7 @@
         },
         {
           "name": "enter",
+          "optional": {"answers": null},
           "documentation": "The scene enters the stack with the parameters of the change.",
           "thread": "frame",
           "errors": [
@@ -156,6 +159,7 @@
         },
         {
           "name": "enterTransitionFinished",
+          "optional": {"answers": null},
           "documentation": "The transition that brought the scene on top finished, and input reaches the scene again.",
           "thread": "frame",
           "errors": [
@@ -171,6 +175,7 @@
         },
         {
           "name": "exitTransitionStarted",
+          "optional": {"answers": null},
           "documentation": "The transition that takes the scene off the top of the screen starts.",
           "thread": "frame",
           "errors": [
@@ -186,6 +191,7 @@
         },
         {
           "name": "exit",
+          "optional": {"answers": null},
           "documentation": "The scene leaves the stack.",
           "thread": "frame",
           "errors": [
@@ -201,6 +207,7 @@
         },
         {
           "name": "unload",
+          "optional": {"answers": null},
           "documentation": "Releases what the scene loaded. Every scene that started loading unloads once, also after a failed load, so it releases a partial load too.",
           "thread": "frame",
           "errors": [
@@ -216,6 +223,7 @@
         },
         {
           "name": "pause",
+          "optional": {"answers": null},
           "documentation": "Another scene covers the scene.",
           "thread": "frame",
           "errors": [
@@ -231,6 +239,7 @@
         },
         {
           "name": "resume",
+          "optional": {"answers": null},
           "documentation": "The scenes that covered the scene left.",
           "thread": "frame",
           "errors": [
@@ -246,6 +255,7 @@
         },
         {
           "name": "paused",
+          "optional": {"answers": null},
           "documentation": "The game pause, or its end, stops the scene by its process mode.",
           "thread": "frame",
           "errors": [
@@ -261,6 +271,7 @@
         },
         {
           "name": "unpaused",
+          "optional": {"answers": null},
           "documentation": "The end of the game pause, or its start, lets the scene run again by its process mode.",
           "thread": "frame",
           "errors": [
@@ -276,6 +287,7 @@
         },
         {
           "name": "fixedUpdate",
+          "optional": {"answers": null},
           "documentation": "Takes one fixed step while the scene runs on top.",
           "thread": "frame",
           "errors": [
@@ -296,6 +308,7 @@
         },
         {
           "name": "update",
+          "optional": {"answers": null},
           "documentation": "Updates the scene once in each frame that updates the app while it runs on top.",
           "thread": "frame",
           "errors": [
@@ -316,6 +329,7 @@
         },
         {
           "name": "lateUpdate",
+          "optional": {"answers": null},
           "documentation": "Updates the scene once more after the plugins updated in the stage `haylen.stage.lateUpdate`.",
           "thread": "frame",
           "errors": [
@@ -336,6 +350,7 @@
         },
         {
           "name": "render",
+          "optional": {"answers": null},
           "documentation": "Draws the world of the scene in each view of the frame that shows it.",
           "thread": "frame",
           "errors": [
@@ -351,6 +366,7 @@
         },
         {
           "name": "ui",
+          "optional": {"answers": null},
           "documentation": "Draws the interface of the scene in each view of the frame that shows it, after the world.",
           "thread": "frame",
           "errors": [
@@ -366,6 +382,7 @@
         },
         {
           "name": "isTransparent",
+          "optional": {"answers": false, "documentation": "The scene hides the scenes below it, which do not draw."},
           "documentation": "Tells whether the scenes below the scene still draw, as under a pause menu. The engine asks in every frame.",
           "thread": "frame",
           "errors": [
@@ -385,6 +402,7 @@
         },
         {
           "name": "getProcessMode",
+          "optional": {"answers": "inherit", "documentation": "The scene takes the mode of the scene below it, so the game pause stops it where it stops that scene."},
           "documentation": "Tells when the scene runs in the game pause. The engine asks in every frame.",
           "thread": "frame",
           "errors": [
@@ -560,6 +578,7 @@
       "functions": [
         {
           "name": "enter",
+          "optional": {"answers": null},
           "documentation": "The view appears.",
           "thread": "frame",
           "errors": [
@@ -569,6 +588,7 @@
         },
         {
           "name": "exit",
+          "optional": {"answers": null},
           "documentation": "The view leaves, once the next scene loaded and the view faded out.",
           "thread": "frame",
           "errors": [
@@ -578,6 +598,7 @@
         },
         {
           "name": "update",
+          "optional": {"answers": null},
           "documentation": "Updates the view once in each frame that shows it.",
           "thread": "frame",
           "errors": [
@@ -615,6 +636,7 @@
         },
         {
           "name": "ui",
+          "optional": {"answers": null},
           "documentation": "Draws the interface of the view, after `render`.",
           "thread": "frame",
           "errors": [

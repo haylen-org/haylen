@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `aa572159ba9e82c1f76d75b8e448a8402c153f8611593be67de96f6173900cc1`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `f030c5b9ff4c8f8c6a9418d92ac99a89c574b3d23ec966810119799be2e6c8bd`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,23 @@ class TypeAccessorsClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->read == nullptr) {
+            return "the function \"read\"";
+        }
+        if (table->write == nullptr) {
+            return "the function \"write\"";
+        }
+        if (table->invoke == nullptr) {
+            return "the function \"invoke\"";
+        }
+        if (table->isValid == nullptr) {
+            return "the function \"isValid\"";
+        }
+        return {};
     }
 
     [[nodiscard]] core::Variant read(HaylenInstance target, std::uint32_t property) const {

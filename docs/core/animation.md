@@ -297,7 +297,7 @@ A plugin with a character runtime of its own, such as one that plays the rigs of
 - The functions `hasClip`, `canBlend` and `getDuration` tell what the character can play. The player asks for every clip of the graph as it starts, so a graph that names a missing clip fails at once with the name.
 - The function `getPlayback` tells where the clip that plays stands, which the exit times of the transitions read.
 - The function `play` starts the clip of a state in a loop, with the seconds and the curve of its fade.
-- The function `blend` hands over the clips of the [blend trees](#blend-trees) with their weights in every update while a tree plays, and an empty list once the last tree ended. Each clip carries a `key` that stays the same from one update to the next, by which the plugin keeps the time of the clip. A target whose `canBlend` answers `false` never gets the call.
+- The function `blend` hands over the clips of the [blend trees](#blend-trees) with their weights in every update while a tree plays, and an empty list once the last tree ended. Each clip carries a `key` that stays the same from one update to the next, by which the plugin keeps the time of the clip. A target that shows one clip at a time leaves out `canBlend` and `blend`, and a graph with a blend tree is refused for it.
 
 This character of a plugin in C++ shows one clip at a time:
 
@@ -312,9 +312,6 @@ class RigTarget final : public haylen::animation::StateGraphTargetProvider {
     bool hasClip(std::string_view clip) override {
         return rig.hasMotion(clip);
     }
-    bool canBlend() override {
-        return false;
-    }
     float getDuration(std::string_view clip) override {
         return rig.getMotionSeconds(clip);
     }
@@ -324,7 +321,6 @@ class RigTarget final : public haylen::animation::StateGraphTargetProvider {
     void play(const haylen::animation::StateGraphTargetClient::Play& options) override {
         rig.playMotion(options.clip, options.share, options.fadeSeconds);
     }
-    void blend(const haylen::animation::StateGraphTargetClient::Blend&) override {}
 
   private:
     Rig& rig;

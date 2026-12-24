@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `afa8337fc94e1f6a629e016af5c6cf31c906ecabe7e3a9a13e8ad50a74e1a013`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7f43a1f9eab0484fa82ef340a771ce7d31f3af5b33744be24c516814411a9d37`.
 #pragma once
 
 #include <array>
@@ -115,6 +115,35 @@ class PeerClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getLocalPlayer == nullptr) {
+            return "the function \"getLocalPlayer\"";
+        }
+        if (table->getRole == nullptr) {
+            return "the function \"getRole\"";
+        }
+        if (table->getMaxMessageSize == nullptr) {
+            return "the function \"getMaxMessageSize\"";
+        }
+        if (table->send == nullptr) {
+            return "the function \"send\"";
+        }
+        if (table->receive == nullptr) {
+            return "the function \"receive\"";
+        }
+        if (table->getStats == nullptr) {
+            return "the function \"getStats\"";
+        }
+        if (table->disconnect == nullptr) {
+            return "the function \"disconnect\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] std::uint32_t getLocalPlayer() const noexcept {
         return table->getLocalPlayer(self);
     }
@@ -152,6 +181,9 @@ class PeerClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

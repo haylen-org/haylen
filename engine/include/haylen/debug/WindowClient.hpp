@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `eef71a4408d3ae63b2c8e8d242ffef29b35dc44a9322d67bb315917c040d6f78`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `ac7d2f504fca97da401602ae23da49d10d3de4535ceb8f5e2bdd3fe76445423c`.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,29 @@ class WindowClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getTitle == nullptr) {
+            return "the function \"getTitle\"";
+        }
+        if (table->isShown == nullptr) {
+            return "the function \"isShown\"";
+        }
+        if (table->getRevision == nullptr) {
+            return "the function \"getRevision\"";
+        }
+        if (table->getBody == nullptr) {
+            return "the function \"getBody\"";
+        }
+        if (table->hear == nullptr) {
+            return "the function \"hear\"";
+        }
+        if (table->close == nullptr) {
+            return "the function \"close\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view getTitle() const noexcept {

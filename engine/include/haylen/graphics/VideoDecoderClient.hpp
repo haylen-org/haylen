@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `81c2ae473f6c4c8d4d0f91fb206d6795a4b9de814ec756bc57b9c1b5faca46fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a325ad548b552318924537d1d77ccf2f45206cf1f727964e13f89352d8d05ab2`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,20 @@ class VideoDecoderClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->listExtensions == nullptr) {
+            return "the function \"listExtensions\"";
+        }
+        if (table->recognizes == nullptr) {
+            return "the function \"recognizes\"";
+        }
+        if (table->open == nullptr) {
+            return "the function \"open\"";
+        }
+        return {};
     }
 
     void listExtensions(HaylenSink extensions) const noexcept {

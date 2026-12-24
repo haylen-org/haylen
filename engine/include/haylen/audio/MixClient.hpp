@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `624a7f65aa936a10ccbc98864e27edc650459181ee2b340014e083a88915d328`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `6da26a22f8d773585fa7c0bef94078c3be0f36bcc6561965b997a08aed60c4e2`.
 #pragma once
 
 #include <cstddef>
@@ -26,6 +26,14 @@ class MixClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->render == nullptr) {
+            return "the function \"render\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::span<const std::byte> render(std::uint32_t frames) const noexcept {

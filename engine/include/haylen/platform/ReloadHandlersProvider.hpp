@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c7c37bc693e994a8022e70f6b6124bdfe17251041413d40186f3a5c8768afc1e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6cc579fc91568e4cf876d1d3879a8e90bcdbe737bc6c4dd80c273597e56ae97a`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class ReloadHandlersProvider {
     static HaylenResult addEntry(void* self, HaylenString folder, HaylenString extension, HaylenObject handler, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ReloadHandlersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(handler, ReloadHandlersClient::kName, "add", "handler");
+            haylen::core::ContractArguments::requireWhole<ReloadHandlerClient>(handler, ReloadHandlersClient::kName, "add", "handler");
             haylen::core::ContractArguments::requireOwner(owner, ReloadHandlersClient::kName, "add", "owner");
             *result = static_cast<ReloadHandlersProvider*>(self)->add(haylen::core::ContractValues::fromC(folder), haylen::core::ContractValues::fromC(extension), ReloadHandlerClient(handler), owner);
         });

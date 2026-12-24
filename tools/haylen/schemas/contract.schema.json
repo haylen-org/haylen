@@ -88,6 +88,17 @@
       "properties": {
         "name": {"$ref": "#/$defs/memberName"},
         "documentation": {"$ref": "#/$defs/documentation"},
+        "optional": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "What a call of a function that its provider may leave out does: it answers a value, null for the empty value of its kind, or fails with `unsupported` and a sentence.",
+          "oneOf": [{"required": ["answers"]}, {"required": ["fails"]}],
+          "properties": {
+            "answers": {"type": ["boolean", "number", "string", "null"]},
+            "fails": {"$ref": "#/$defs/documentation"},
+            "documentation": {"$ref": "#/$defs/documentation"}
+          }
+        },
         "registration": {
           "enum": ["object", "service"],
           "description": "What something that the function registers under an owner belongs to: the object that the first parameter names, whose end ends it too, or the service, where only its owner ends it."
@@ -103,6 +114,11 @@
         }
       }
     },
+    "functionGroups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "array", "minItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/memberName"}}
+    },
     "interface": {
       "type": "object",
       "additionalProperties": false,
@@ -110,6 +126,14 @@
       "properties": {
         "name": {"$ref": "#/$defs/typeName"},
         "documentation": {"$ref": "#/$defs/documentation"},
+        "requiresOne": {
+          "description": "Lists of functions that a provider may leave out, of each of which it gives at least one.",
+          "$ref": "#/$defs/functionGroups"
+        },
+        "together": {
+          "description": "Lists of functions that a provider may leave out, of each of which it gives all or none.",
+          "$ref": "#/$defs/functionGroups"
+        },
         "lua": {"$ref": "#/$defs/interfaceLua"},
         "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
         "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},

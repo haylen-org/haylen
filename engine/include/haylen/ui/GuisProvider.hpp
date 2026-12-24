@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ab44f25d2dea2652339da289b15f44b25b5e7114e2d453cb32f470f602dad4fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8f89a1ef6afea3e2b3613f72b13c7447e193641fab2aa59a41f6982fdb7247f8`.
 #pragma once
 
 #include <cstdint>
@@ -111,7 +111,7 @@ class GuisProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "setAnchor", {}}, [&]() noexcept {
             haylen::core::ContractArguments::release<GuiAnchorClient>(anchor);
         }, [&](auto& handed) {
-            haylen::core::ContractArguments::require(anchor, GuisClient::kName, "setAnchor", "anchor");
+            haylen::core::ContractArguments::requireWhole<GuiAnchorClient>(anchor, GuisClient::kName, "setAnchor", "anchor");
             handed.pass();
             static_cast<GuisProvider*>(self)->setAnchor(gui, GuiAnchorClient(anchor));
         });

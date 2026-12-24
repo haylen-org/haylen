@@ -45,6 +45,20 @@ class ContractArguments final {
         }
     }
 
+    // Throws `ContractError` with `HAYLEN_RESULT_INVALID` for a call that keeps an object, such as a registration, whose argument holds no object or one whose table leaves out a function that the interface requires.
+    template <typename Client> static void requireWhole(HaylenObject object, std::string_view holder, std::string_view function, std::string_view argument) {
+        require(object, holder, function, argument);
+        requireWholeOrNone<Client>(object, holder, function, argument);
+    }
+
+    // Checks the table of an object that the description marks as one that may be missing like `requireWhole`.
+    template <typename Client> static void requireWholeOrNone(HaylenObject object, std::string_view holder, std::string_view function, std::string_view argument) {
+        const std::string_view missing = object.table == nullptr ? std::string_view() : Client(object).findMissing();
+        if (!missing.empty()) {
+            throw ContractError(HAYLEN_RESULT_INVALID, "The object for \"" + std::string(argument) + "\" of the call \"" + std::string(function) + "\" of \"" + std::string(holder) + "\" is not whole. Its table needs " + std::string(missing) + " of \"" + std::string(Client::kName) + "\".");
+        }
+    }
+
     // Throws `ContractError` with `HAYLEN_RESULT_INVALID` for a call of `function` of `holder` that registers something without an owner in its argument, which nothing would end.
     static void requireOwner(HaylenOwner owner, std::string_view holder, std::string_view function, std::string_view argument) {
         if (owner == 0) {

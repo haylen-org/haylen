@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4d02c7047d46e0d121e51362c569ad6017bfdeb46b2e2af9908c732271aae463`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8e260cd58272f1a8e93e9e4a54085d74b03035bd5f76ddafdce97a8b5aa60fcd`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class MatchmakersProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject matchmaker, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(matchmaker, MatchmakersClient::kName, "add", "matchmaker");
+            haylen::core::ContractArguments::requireWhole<MatchmakerClient>(matchmaker, MatchmakersClient::kName, "add", "matchmaker");
             haylen::core::ContractArguments::requireOwner(owner, MatchmakersClient::kName, "add", "owner");
             *result = static_cast<MatchmakersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MatchmakerClient(matchmaker), owner);
         });

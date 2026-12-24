@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `bf69db645b6977c942be2025b0345f29f7341e10356dbcc5648485e149e53e75`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `8790756858651bef18b7d71c7c0d56b69cc685f0a982d2d80a1b15852c72e823`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,7 @@ class StoresProvider {
     static HaylenResult addEntry(void* self, HaylenObject store, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StoresClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(store, StoresClient::kName, "add", "store");
+            haylen::core::ContractArguments::requireWhole<StoreClient>(store, StoresClient::kName, "add", "store");
             haylen::core::ContractArguments::requireOwner(owner, StoresClient::kName, "add", "owner");
             *result = static_cast<StoresProvider*>(self)->add(StoreClient(store), owner);
         });

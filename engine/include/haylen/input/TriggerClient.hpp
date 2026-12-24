@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `b95db1e0fa8833aebb0e8e76dad7df42ab0a58452f1e8ba5dfbd4e67bd9d02b5`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d2a5f2ac159ccb44f01c727a1be5c061f256382ccb8d5452b7c5f6a4e8060fc9`.
 #pragma once
 
 #include <cstdint>
@@ -82,6 +82,14 @@ class TriggerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->press == nullptr) {
+            return "the function \"press\"";
+        }
+        return {};
     }
 
     [[nodiscard]] TriggerClient::Press press(const TriggerClient::Frame& frame) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `49ed3b3f37b9852bf672f809ff2e9d6455ae10718b2e2f60c5cf9102271f2f4b`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `681820835e09794ef34d2d2317293b2e5614f996f1b6a1f86a8186f2caeb03dd`.
 #pragma once
 
 #include <array>
@@ -35,6 +35,50 @@ class TweenClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getTag == nullptr) {
+            return "the function \"getTag\"";
+        }
+        if (table->getProcessMode == nullptr) {
+            return "the function \"getProcessMode\"";
+        }
+        if (table->getTimeSource == nullptr) {
+            return "the function \"getTimeSource\"";
+        }
+        if (table->getMotionReduction == nullptr) {
+            return "the function \"getMotionReduction\"";
+        }
+        if (table->isPlaying == nullptr) {
+            return "the function \"isPlaying\"";
+        }
+        if (table->isAlive == nullptr) {
+            return "the function \"isAlive\"";
+        }
+        if (table->isOwnerEnded == nullptr) {
+            return "the function \"isOwnerEnded\"";
+        }
+        if (table->advance == nullptr) {
+            return "the function \"advance\"";
+        }
+        if (table->complete == nullptr) {
+            return "the function \"complete\"";
+        }
+        if (table->cancel == nullptr) {
+            return "the function \"cancel\"";
+        }
+        if (table->pause == nullptr) {
+            return "the function \"pause\"";
+        }
+        if (table->resume == nullptr) {
+            return "the function \"resume\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view getTag() const noexcept {
@@ -92,6 +136,9 @@ class TweenClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

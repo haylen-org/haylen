@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `55fe952991656d76dc6a5cb796d1452bc61db606f5fd00adff64afd060fc496a`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `6046399821381c1468be1071e1d2abc842034ee4aa5ebc55b0391275d71bfe85`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class TracksProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject track, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TracksClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(track, TracksClient::kName, "add", "track");
+            haylen::core::ContractArguments::requireWhole<TrackClient>(track, TracksClient::kName, "add", "track");
             haylen::core::ContractArguments::requireOwner(owner, TracksClient::kName, "add", "owner");
             *result = static_cast<TracksProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TrackClient(track), owner);
         });

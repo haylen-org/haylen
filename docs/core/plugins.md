@@ -509,6 +509,22 @@ void define(haylen::core::PluginDefinition& definition) override {
 
 The C++ layer gives every service of the contract a client class that calls its table and a provider class that implements it, such as `core::LogClient` and `core::LogProvider`. A plugin of C++ takes the client of a service of the engine with `Engine::getClient<T>()`, such as `engine.getClient<haylen::storage::ResumeStoreClient>()`, which throws when no plugin provides the service. A plugin of C++ also provides the object of a class as a source-only service named by the `kService` of the class, which only plugins built from the source of the engine find, through `Engine::getService<T>()`, which throws when no plugin provides it, or `Engine::findService<T>()`, which returns a null pointer. A plugin that finds a service which its definition does not declare copes with every answer, since the provider may start later than the plugin or be missing from the app, and it looks the service up when it uses it. Every built-in plugin is such a service, named after what it offers and never after the plugin, such as `haylen.graphics2d.Graphics2D`, which `engine.getService<haylen::graphics2d::Graphics2DPlugin>()` finds. A Lua binding reaches the engine of its state through `lua::Runtime::getEngine(L)` and finds a service from there.
 
+Many services take objects of the plugin, such as a type of scenes, a layer of the UI or a module of particles, whose interface the plugin implements. A plugin writes only the functions that it has something to say about. The [contract reference](../reference/contract.md) marks each function that a provider may leave out as optional, with what the engine goes on with then, so a type of scenes that only draws holds one function:
+
+```cpp
+class CreditsScene final : public haylen::scenes::SceneTypeProvider {
+  public:
+    void render(HaylenHandle) override {
+        painter.drawCredits();
+    }
+
+  private:
+    CreditsPainter painter;
+};
+```
+
+A provider in C leaves the pointer of such a function null, and one in Lua has no method of that name. The service refuses an object of C that lacks a function that it needs, with a sentence that names the function, while a call of a method that an object of Lua lacks fails with `unsupported`, as the [contract guide](../tools/contract.md) explains.
+
 The kernel provides these services, which no plugin removes:
 
 | Service | What it offers |

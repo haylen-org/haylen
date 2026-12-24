@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `6c5a336f9bbb399167bf425427cd43e68f90f5784419e68611012eef593be665`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `d1ee9f3fbe80965cec5c4ae940690553bf5a722cfcbc5061db987e82192fa051`.
 #pragma once
 
 #include <string_view>
@@ -26,6 +26,20 @@ class MotionClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->evaluate == nullptr) {
+            return "the function \"evaluate\"";
+        }
+        if (table->getDistance == nullptr) {
+            return "the function \"getDistance\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] haylen::core::Variant evaluate(const haylen::core::Variant& from, const haylen::core::Variant& to, float progress) const {
         HaylenVariant result{};
         haylen::core::ContractGuard::Collector failure;
@@ -43,6 +57,9 @@ class MotionClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

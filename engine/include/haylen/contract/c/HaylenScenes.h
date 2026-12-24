@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `69041212f97dfc493d831ffedc4525031e6a764baa882922d181a8bd010226dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `6119ff0e4b28f91a947bcff4d0287b6a9af01e91791b500e63e3d73acb7f5b2c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -132,38 +132,55 @@ static const uint64_t HAYLEN_SCENES_VIEWS_VIEW_TYPE = 0x2C36E2AC7A9F6762ULL;
 // A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads.
 typedef struct HaylenScenesSceneTypeTable {
     // Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. It never blocks the frame: a load that takes longer starts its work, such as a job or a download, answers that it goes on and ends with `Scenes.completeLoad` or `Scenes.failLoad`. A failure fails the load, which the change reports.
+    // The pointer may be null. The scene has nothing to load and enters at once.
     HaylenResult (*load)(void* self, HaylenHandle scene, HaylenVariant parameters, bool* result, HaylenError* error);
     // The scene enters the stack with the parameters of the change.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*enter)(void* self, HaylenHandle scene, HaylenVariant parameters, HaylenError* error);
     // The transition that brought the scene on top finished, and input reaches the scene again.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*enterTransitionFinished)(void* self, HaylenHandle scene, HaylenError* error);
     // The transition that takes the scene off the top of the screen starts.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*exitTransitionStarted)(void* self, HaylenHandle scene, HaylenError* error);
     // The scene leaves the stack.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*exit)(void* self, HaylenHandle scene, HaylenError* error);
     // Releases what the scene loaded. Every scene that started loading unloads once, also after a failed load, so it releases a partial load too.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*unload)(void* self, HaylenHandle scene, HaylenError* error);
     // Another scene covers the scene.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*pause)(void* self, HaylenHandle scene, HaylenError* error);
     // The scenes that covered the scene left.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*resume)(void* self, HaylenHandle scene, HaylenError* error);
     // The game pause, or its end, stops the scene by its process mode.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*paused)(void* self, HaylenHandle scene, HaylenError* error);
     // The end of the game pause, or its start, lets the scene run again by its process mode.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*unpaused)(void* self, HaylenHandle scene, HaylenError* error);
     // Takes one fixed step while the scene runs on top.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*fixedUpdate)(void* self, HaylenHandle scene, float step, HaylenError* error);
     // Updates the scene once in each frame that updates the app while it runs on top.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*update)(void* self, HaylenHandle scene, float delta, HaylenError* error);
     // Updates the scene once more after the plugins updated in the stage `haylen.stage.lateUpdate`.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*lateUpdate)(void* self, HaylenHandle scene, float delta, HaylenError* error);
     // Draws the world of the scene in each view of the frame that shows it.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*render)(void* self, HaylenHandle scene, HaylenError* error);
     // Draws the interface of the scene in each view of the frame that shows it, after the world.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*ui)(void* self, HaylenHandle scene, HaylenError* error);
     // Tells whether the scenes below the scene still draw, as under a pause menu. The engine asks in every frame.
+    // The pointer may be null. The scene hides the scenes below it, which do not draw.
     HaylenResult (*isTransparent)(void* self, HaylenHandle scene, bool* result, HaylenError* error);
     // Tells when the scene runs in the game pause. The engine asks in every frame.
+    // The pointer may be null. The scene takes the mode of the scene below it, so the game pause stops it where it stops that scene.
     HaylenResult (*getProcessMode)(void* self, HaylenHandle scene, uint32_t* result, HaylenError* error);
 } HaylenScenesSceneTypeTable;
 
@@ -188,14 +205,18 @@ typedef struct HaylenScenesTransitionTable {
 // A view that its maker built whole, which shows while the next scene of a change loads, such as a view of a plugin or of scripts. It runs on real time, so it animates while the game is paused, and draws over the covered screen or over the scenes that still show.
 typedef struct HaylenScenesLoadingViewTable {
     // The view appears.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*enter)(void* self, HaylenError* error);
     // The view leaves, once the next scene loaded and the view faded out.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*exit)(void* self, HaylenError* error);
     // Updates the view once in each frame that shows it.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*update)(void* self, float delta, const HaylenScenesLoadingViewProgress* progress, HaylenError* error);
     // Draws the view.
     HaylenResult (*render)(void* self, const HaylenScenesLoadingViewProgress* progress, HaylenError* error);
     // Draws the interface of the view, after `render`.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*ui)(void* self, const HaylenScenesLoadingViewProgress* progress, HaylenError* error);
     // Lets go of the view, which the service calls once it refused the view or the change that shows it ended.
     void (*release)(void* self);

@@ -1,3 +1,4 @@
+import json
 from typing import Any, ClassVar
 
 from haylen.contract.contract_description import ContractDescription
@@ -6,7 +7,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a function that takes an object fails with `invalid` without it, a function that registers something under an owner says whether that belongs to the service or to the object of its first parameter, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a function that takes an object fails with `invalid` without it, a function that registers something under an owner says whether that belongs to the service or to the object of its first parameter, a stage has one name, only a function of an interface may be left out and says what a call of it does then, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -20,10 +21,12 @@ class ContractRules:
     RESERVED: ClassVar[frozenset[str]] = frozenset({"header", "next", "self", "error", "result"})
     CLIENT_LOCALS: ClassVar[frozenset[str]] = frozenset({"failure", "code"})
     # The names of the functions that every generated client and provider gives itself.
-    OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains"})
+    OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains", "findMissing"})
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
     # The keys whose text becomes a comment, a cell of the reference or a message, by what each one says.
-    SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider"}
+    SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider", "fails": "failure without the function"}
+    # The kinds of numbers, by the Python types of a value of each.
+    NUMBERS: ClassVar[dict[str, type]] = {**dict.fromkeys(("i32", "u32", "i64", "u64"), int), **dict.fromkeys(("f32", "f64"), (int, float))}
     # The kinds of the first parameter that names the object of a registration, a handle or the number of a node tree.
     OBJECTS: ClassVar[frozenset[str]] = frozenset({"handle", "u64"})
     # The kinds of the fields of an event, which the type registry holds as the values of its properties.
@@ -48,6 +51,7 @@ class ContractRules:
             found += ContractRules.stage_problems(file, document)
             found += ContractRules.documentation_problems(file, document, document["context"])
             found += ContractRules.absent_problems(file, document)
+            found += self.left_out_problems(file, document)
             for _, holder in self.description.holders(document):
                 for function in holder.get("functions", []):
                     found += ContractRules.function_problems(file, holder["name"], function)
@@ -101,7 +105,7 @@ class ContractRules:
         if not isinstance(node, dict):
             return found
         named = f"{place}.{node['name']}" if isinstance(node.get("name"), str) else place
-        parsed = ContractType.parse(node["type"]) if "optional" in node else None
+        parsed = ContractType.parse(node["type"]) if "optional" in node and "type" in node else None
         if parsed is not None and parsed.kind != "object":
             found.append(
                 f'The file `{file}` marks "{named}" of the type "{node["type"]}" as "optional", which only an object is. Remove the mark, and say in the documentation which value stands for none.'
@@ -297,6 +301,61 @@ class ContractRules:
                     )
         return found
 
+    def left_out_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        """Only a function of an interface may be left out, since a service without a provider says so in `absent`. The description gives what a call of it does then, and what an app sees when that is a value, and the lists `requiresOne` and `together` hold optional functions of the interface."""
+        found = []
+        for category, holder in self.description.holders(document):
+            optional = {function["name"] for function in holder.get("functions", []) if "optional" in function}
+            for function in holder.get("functions", []):
+                if "optional" in function:
+                    place = f'the function "{holder["name"]}.{function["name"]}"'
+                    problem = self.left_out_problem(document["context"], category, holder["name"], function)
+                    found += [f"The file `{file}` lets a provider leave out {place}, {problem}"] if problem is not None else []
+            for key in ("requiresOne", "together"):
+                for group in holder.get(key, []):
+                    found += [
+                        f'The file `{file}` names "{name}" in "{key}" of the interface "{holder["name"]}", which is no function that a provider may leave out. Name functions with the key "optional".'
+                        for name in group
+                        if name not in optional
+                    ]
+        return found
+
+    def left_out_problem(self, context: str, category: str, holder: str, function: dict[str, Any]) -> str | None:
+        """What is wrong with the key `optional` of a function, or nothing."""
+        optional = function["optional"]
+        if category == "service":
+            return 'but it belongs to a service, whose provider gives every function. Remove "optional", or say in "absent" what calls do without a provider.'
+        if function["name"] == "release":
+            return 'which ends the object. Remove "optional", so every object lets go of what it holds.'
+        if "fails" in optional:
+            return None if "unsupported" in function.get("errors", []) else 'whose call then fails, without the error "unsupported". Add "unsupported" to its errors.'
+        answer = optional["answers"]
+        if "returns" not in function:
+            return None if answer is None else f"and gives the answer {json.dumps(answer)}, while it returns nothing. Give the answer null."
+        returned = ContractType.parse(function["returns"]["type"])
+        if returned is None:
+            return None
+        if returned.kind in ContractType.VARIANTS:
+            return 'which returns a variant that its provider keeps. Remove "optional", or give the sentence of the failure in "fails".'
+        if self.description.required_objects(context, holder, function["returns"]):
+            return 'and its answer then lacks an object that the description does not mark as one that may be missing. Mark the object as "optional", or give the sentence of the failure in "fails".'
+        if "documentation" not in optional:
+            return 'but does not say what an app sees then. Add "documentation" to "optional" with a sentence.'
+        return self.answer_problem(context, holder, returned, answer)
+
+    def answer_problem(self, context: str, holder: str, returned: ContractType, answer: Any) -> str | None:
+        """Why a value is no answer of a type, or nothing for one that is. A boolean, a number and an enum write their value out, and every other kind answers its empty value."""
+        named = f'and gives the answer {json.dumps(answer)}, which is no value of the type "{returned.text()}".'
+        if returned.kind == "bool":
+            return None if isinstance(answer, bool) else f"{named} Give true or false."
+        if returned.kind in ContractRules.NUMBERS:
+            return None if isinstance(answer, ContractRules.NUMBERS[returned.kind]) and not isinstance(answer, bool) else f"{named} Give a number."
+        if returned.kind == "enum":
+            entry = self.description.resolve(context, holder, returned.argument or "")
+            names = [value["name"] for value in entry.data.get("values", [])] if entry is not None else []
+            return None if answer in names else f"{named} Name one of its values."
+        return None if answer is None else f"{named} Give null, the empty value of its kind."
+
     @staticmethod
     def stage_problems(file: str, document: dict[str, Any]) -> list[str]:
         names = [stage["name"] for stage in document.get("stages", [])]
@@ -342,10 +401,12 @@ class ContractRules:
         return found
 
     def argument_problems(self, file: str, context: str, holder: str, function: dict[str, Any]) -> list[str]:
-        """A provider refuses a call without an object that the description does not mark as one that may be missing with "invalid", unless the function cannot fail."""
+        """A provider refuses a call without an object that the description does not mark as one that may be missing with "invalid", and one that keeps an object whose table lacks a function, unless the function cannot fail."""
         if not function.get("errors") or "invalid" in function["errors"]:
             return []
-        if not any(self.description.required_objects(context, holder, parameter, lists=True) for parameter in function["parameters"]):
+        required = any(self.description.required_objects(context, holder, parameter, lists=True) for parameter in function["parameters"])
+        kept = any(parameter["type"].startswith("object<") and ("taken" in parameter or "registration" in function) for parameter in function["parameters"])
+        if not required and not kept:
             return []
         return [
             f'The file `{file}` describes the function "{holder}.{function["name"]}", which takes an object, without the error "invalid". A call without the object fails with it, so add "invalid" to its errors, or mark the object as "optional" when it may be missing.'

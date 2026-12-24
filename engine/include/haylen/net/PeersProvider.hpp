@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `173ef9af74e7cda9635527b902bc247dd7af0c33a66edb85d3a5091816d9e05d`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `10baa4ebe8628c61b58a53eb202dd79207fb8974591a4fe9efa2b39656518d62`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class PeersProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject peer, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(peer, PeersClient::kName, "add", "peer");
+            haylen::core::ContractArguments::requireWhole<PeerClient>(peer, PeersClient::kName, "add", "peer");
             haylen::core::ContractArguments::requireOwner(owner, PeersClient::kName, "add", "owner");
             *result = static_cast<PeersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PeerClient(peer), owner);
         });

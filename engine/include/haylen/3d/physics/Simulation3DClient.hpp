@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `008e9fc84fbddbde12ea41dfde66d4c037ba60dd10318012a91bb86f5434b313`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ce562dad056b133aebe6e31478fdc735d02024a7fa6553276c18d07a275d80de`.
 #pragma once
 
 #include <array>
@@ -1409,6 +1409,377 @@ class Simulation3DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->step == nullptr) {
+            return "the function \"step\"";
+        }
+        if (table->readEvents == nullptr) {
+            return "the function \"readEvents\"";
+        }
+        if (table->setContactFilter == nullptr) {
+            return "the function \"setContactFilter\"";
+        }
+        if (table->configure == nullptr) {
+            return "the function \"configure\"";
+        }
+        if (table->getStats == nullptr) {
+            return "the function \"getStats\"";
+        }
+        if (table->drawDebug == nullptr) {
+            return "the function \"drawDebug\"";
+        }
+        if (table->shiftOrigin == nullptr) {
+            return "the function \"shiftOrigin\"";
+        }
+        if (table->computeStateHash == nullptr) {
+            return "the function \"computeStateHash\"";
+        }
+        if (table->saveState == nullptr) {
+            return "the function \"saveState\"";
+        }
+        if (table->restoreState == nullptr) {
+            return "the function \"restoreState\"";
+        }
+        if (table->computeLayoutHash == nullptr) {
+            return "the function \"computeLayoutHash\"";
+        }
+        if (table->addBody == nullptr) {
+            return "the function \"addBody\"";
+        }
+        if (table->destroyBody == nullptr) {
+            return "the function \"destroyBody\"";
+        }
+        if (table->isBodyValid == nullptr) {
+            return "the function \"isBodyValid\"";
+        }
+        if (table->getBodyOwner == nullptr) {
+            return "the function \"getBodyOwner\"";
+        }
+        if (table->setBodyOwner == nullptr) {
+            return "the function \"setBodyOwner\"";
+        }
+        if (table->getBodySlot == nullptr) {
+            return "the function \"getBodySlot\"";
+        }
+        if (table->getBodyType == nullptr) {
+            return "the function \"getBodyType\"";
+        }
+        if (table->setBodyType == nullptr) {
+            return "the function \"setBodyType\"";
+        }
+        if (table->getMotionQuality == nullptr) {
+            return "the function \"getMotionQuality\"";
+        }
+        if (table->setMotionQuality == nullptr) {
+            return "the function \"setMotionQuality\"";
+        }
+        if (table->getMotionLocks == nullptr) {
+            return "the function \"getMotionLocks\"";
+        }
+        if (table->setMotionLocks == nullptr) {
+            return "the function \"setMotionLocks\"";
+        }
+        if (table->getBodyTransform == nullptr) {
+            return "the function \"getBodyTransform\"";
+        }
+        if (table->setBodyTransform == nullptr) {
+            return "the function \"setBodyTransform\"";
+        }
+        if (table->moveBody == nullptr) {
+            return "the function \"moveBody\"";
+        }
+        if (table->readBodyTransforms == nullptr) {
+            return "the function \"readBodyTransforms\"";
+        }
+        if (table->writeBodyTransforms == nullptr) {
+            return "the function \"writeBodyTransforms\"";
+        }
+        if (table->getBodyVector == nullptr) {
+            return "the function \"getBodyVector\"";
+        }
+        if (table->setBodyVector == nullptr) {
+            return "the function \"setBodyVector\"";
+        }
+        if (table->getBodyValue == nullptr) {
+            return "the function \"getBodyValue\"";
+        }
+        if (table->setBodyValue == nullptr) {
+            return "the function \"setBodyValue\"";
+        }
+        if (table->hasBodyFlag == nullptr) {
+            return "the function \"hasBodyFlag\"";
+        }
+        if (table->enableBodyFlag == nullptr) {
+            return "the function \"enableBodyFlag\"";
+        }
+        if (table->disableBodyFlag == nullptr) {
+            return "the function \"disableBodyFlag\"";
+        }
+        if (table->getCombineRule == nullptr) {
+            return "the function \"getCombineRule\"";
+        }
+        if (table->setCombineRule == nullptr) {
+            return "the function \"setCombineRule\"";
+        }
+        if (table->resetMass == nullptr) {
+            return "the function \"resetMass\"";
+        }
+        if (table->getVelocityAt == nullptr) {
+            return "the function \"getVelocityAt\"";
+        }
+        if (table->getBodyInverseInertia == nullptr) {
+            return "the function \"getBodyInverseInertia\"";
+        }
+        if (table->pushBody == nullptr) {
+            return "the function \"pushBody\"";
+        }
+        if (table->getBodyBounds == nullptr) {
+            return "the function \"getBodyBounds\"";
+        }
+        if (table->applyBuoyancy == nullptr) {
+            return "the function \"applyBuoyancy\"";
+        }
+        if (table->takeBodyForces == nullptr) {
+            return "the function \"takeBodyForces\"";
+        }
+        if (table->addIgnoredPair == nullptr) {
+            return "the function \"addIgnoredPair\"";
+        }
+        if (table->removeIgnoredPair == nullptr) {
+            return "the function \"removeIgnoredPair\"";
+        }
+        if (table->readJointRows == nullptr) {
+            return "the function \"readJointRows\"";
+        }
+        if (table->markJointSolved == nullptr) {
+            return "the function \"markJointSolved\"";
+        }
+        if (table->getBodyEvents == nullptr) {
+            return "the function \"getBodyEvents\"";
+        }
+        if (table->setBodyEvents == nullptr) {
+            return "the function \"setBodyEvents\"";
+        }
+        if (table->getBodyFilter == nullptr) {
+            return "the function \"getBodyFilter\"";
+        }
+        if (table->setBodyFilter == nullptr) {
+            return "the function \"setBodyFilter\"";
+        }
+        if (table->getBodyShape == nullptr) {
+            return "the function \"getBodyShape\"";
+        }
+        if (table->setBodyShape == nullptr) {
+            return "the function \"setBodyShape\"";
+        }
+        if (table->getChildCount == nullptr) {
+            return "the function \"getChildCount\"";
+        }
+        if (table->addChild == nullptr) {
+            return "the function \"addChild\"";
+        }
+        if (table->removeChild == nullptr) {
+            return "the function \"removeChild\"";
+        }
+        if (table->setChildTransform == nullptr) {
+            return "the function \"setChildTransform\"";
+        }
+        if (table->addJoint == nullptr) {
+            return "the function \"addJoint\"";
+        }
+        if (table->destroyJoint == nullptr) {
+            return "the function \"destroyJoint\"";
+        }
+        if (table->isJointValid == nullptr) {
+            return "the function \"isJointValid\"";
+        }
+        if (table->getJointType == nullptr) {
+            return "the function \"getJointType\"";
+        }
+        if (table->getJointBodies == nullptr) {
+            return "the function \"getJointBodies\"";
+        }
+        if (table->isJointEnabled == nullptr) {
+            return "the function \"isJointEnabled\"";
+        }
+        if (table->enableJoint == nullptr) {
+            return "the function \"enableJoint\"";
+        }
+        if (table->disableJoint == nullptr) {
+            return "the function \"disableJoint\"";
+        }
+        if (table->getJointPriority == nullptr) {
+            return "the function \"getJointPriority\"";
+        }
+        if (table->setJointPriority == nullptr) {
+            return "the function \"setJointPriority\"";
+        }
+        if (table->getJointLoad == nullptr) {
+            return "the function \"getJointLoad\"";
+        }
+        if (table->getJointValue == nullptr) {
+            return "the function \"getJointValue\"";
+        }
+        if (table->setJointValue == nullptr) {
+            return "the function \"setJointValue\"";
+        }
+        if (table->setJointLimits == nullptr) {
+            return "the function \"setJointLimits\"";
+        }
+        if (table->getLimitSpring == nullptr) {
+            return "the function \"getLimitSpring\"";
+        }
+        if (table->setLimitSpring == nullptr) {
+            return "the function \"setLimitSpring\"";
+        }
+        if (table->getJointMotor == nullptr) {
+            return "the function \"getJointMotor\"";
+        }
+        if (table->setJointMotor == nullptr) {
+            return "the function \"setJointMotor\"";
+        }
+        if (table->getTargetRotation == nullptr) {
+            return "the function \"getTargetRotation\"";
+        }
+        if (table->setTargetRotation == nullptr) {
+            return "the function \"setTargetRotation\"";
+        }
+        if (table->getTargetAngularVelocity == nullptr) {
+            return "the function \"getTargetAngularVelocity\"";
+        }
+        if (table->setTargetAngularVelocity == nullptr) {
+            return "the function \"setTargetAngularVelocity\"";
+        }
+        if (table->getJointAxis == nullptr) {
+            return "the function \"getJointAxis\"";
+        }
+        if (table->setJointAxis == nullptr) {
+            return "the function \"setJointAxis\"";
+        }
+        if (table->createCharacter == nullptr) {
+            return "the function \"createCharacter\"";
+        }
+        if (table->createRigidCharacter == nullptr) {
+            return "the function \"createRigidCharacter\"";
+        }
+        if (table->createWheeledVehicle == nullptr) {
+            return "the function \"createWheeledVehicle\"";
+        }
+        if (table->createTrackedVehicle == nullptr) {
+            return "the function \"createTrackedVehicle\"";
+        }
+        if (table->addSoftBody == nullptr) {
+            return "the function \"addSoftBody\"";
+        }
+        if (table->destroySoftBody == nullptr) {
+            return "the function \"destroySoftBody\"";
+        }
+        if (table->isSoftBodyValid == nullptr) {
+            return "the function \"isSoftBodyValid\"";
+        }
+        if (table->getSoftBodyBounds == nullptr) {
+            return "the function \"getSoftBodyBounds\"";
+        }
+        if (table->isSoftBodyAwake == nullptr) {
+            return "the function \"isSoftBodyAwake\"";
+        }
+        if (table->wakeSoftBody == nullptr) {
+            return "the function \"wakeSoftBody\"";
+        }
+        if (table->sleepSoftBody == nullptr) {
+            return "the function \"sleepSoftBody\"";
+        }
+        if (table->getSoftBodyIterations == nullptr) {
+            return "the function \"getSoftBodyIterations\"";
+        }
+        if (table->setSoftBodyIterations == nullptr) {
+            return "the function \"setSoftBodyIterations\"";
+        }
+        if (table->getSoftBodyValue == nullptr) {
+            return "the function \"getSoftBodyValue\"";
+        }
+        if (table->setSoftBodyValue == nullptr) {
+            return "the function \"setSoftBodyValue\"";
+        }
+        if (table->getSoftBodyFilter == nullptr) {
+            return "the function \"getSoftBodyFilter\"";
+        }
+        if (table->setSoftBodyFilter == nullptr) {
+            return "the function \"setSoftBodyFilter\"";
+        }
+        if (table->readSoftBodyVertices == nullptr) {
+            return "the function \"readSoftBodyVertices\"";
+        }
+        if (table->writeSoftBodyVelocities == nullptr) {
+            return "the function \"writeSoftBodyVelocities\"";
+        }
+        if (table->isSoftBodyVertexPinned == nullptr) {
+            return "the function \"isSoftBodyVertexPinned\"";
+        }
+        if (table->pinSoftBodyVertex == nullptr) {
+            return "the function \"pinSoftBodyVertex\"";
+        }
+        if (table->unpinSoftBodyVertex == nullptr) {
+            return "the function \"unpinSoftBodyVertex\"";
+        }
+        if (table->moveSoftBodyVertex == nullptr) {
+            return "the function \"moveSoftBodyVertex\"";
+        }
+        if (table->blowSoftBody == nullptr) {
+            return "the function \"blowSoftBody\"";
+        }
+        if (table->skinSoftBody == nullptr) {
+            return "the function \"skinSoftBody\"";
+        }
+        if (table->collectSoftBodies == nullptr) {
+            return "the function \"collectSoftBodies\"";
+        }
+        if (table->collectActiveBodies == nullptr) {
+            return "the function \"collectActiveBodies\"";
+        }
+        if (table->collectBodies == nullptr) {
+            return "the function \"collectBodies\"";
+        }
+        if (table->collectJoints == nullptr) {
+            return "the function \"collectJoints\"";
+        }
+        if (table->getBounds == nullptr) {
+            return "the function \"getBounds\"";
+        }
+        if (table->castRay == nullptr) {
+            return "the function \"castRay\"";
+        }
+        if (table->castRayAll == nullptr) {
+            return "the function \"castRayAll\"";
+        }
+        if (table->castShape == nullptr) {
+            return "the function \"castShape\"";
+        }
+        if (table->castShapeAll == nullptr) {
+            return "the function \"castShapeAll\"";
+        }
+        if (table->collideShape == nullptr) {
+            return "the function \"collideShape\"";
+        }
+        if (table->collideContacts == nullptr) {
+            return "the function \"collideContacts\"";
+        }
+        if (table->queryPoint == nullptr) {
+            return "the function \"queryPoint\"";
+        }
+        if (table->querySphere == nullptr) {
+            return "the function \"querySphere\"";
+        }
+        if (table->queryBox == nullptr) {
+            return "the function \"queryBox\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] Simulation3DClient::StepReport step(float deltaSeconds) const noexcept {
         HaylenPhysics3DSimulation3DStepReport result{};
         table->step(self, deltaSeconds, &result);
@@ -2060,6 +2431,9 @@ class Simulation3DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

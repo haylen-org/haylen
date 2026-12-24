@@ -134,13 +134,38 @@ class ReferenceWriter:
                 parameters = ", ".join(f"{parameter['name']}: {ReferenceWriter.value_type(parameter)}" for parameter in function["parameters"])
                 returned = f"`{ReferenceWriter.value_type(function['returns'])}`" if "returns" in function else "Nothing"
                 errors = ", ".join(f"`{error}`" for error in function.get("errors", [])) or "None"
-                lines.append(f"| `{function['name']}({parameters})` | {returned} | `{function.get('thread', '')}` | {errors} | {function['documentation']} |")
+                lines.append(f"| `{function['name']}({parameters})` | {returned} | `{function.get('thread', '')}` | {errors} | {function['documentation']}{ReferenceWriter.left_out(function)} |")
+            lines += ReferenceWriter.groups(holder)
         for enum in holder.get("enums", []):
             lines += self.enum(context, name, enum)
         for struct in holder.get("structs", []):
             lines += self.struct(context, name, struct)
         for event in holder.get("events", []):
             lines += self.struct(context, name, event, "event")
+        return lines
+
+    @staticmethod
+    def left_out(function: dict[str, Any]) -> str:
+        """What a call does where the provider leaves the function out, for a function that it may leave out."""
+        if "optional" not in function:
+            return ""
+        optional = function["optional"]
+        if "fails" in optional:
+            return f' **Optional.** Without it, a call fails with `unsupported`: "{optional["fails"]}"'
+        if "returns" not in function:
+            return " **Optional.** Without it, a call does nothing."
+        answer = optional["answers"]
+        shown = "an empty value" if answer is None else f"`{answer if isinstance(answer, str) else json.dumps(answer)}`"
+        return f" **Optional.** Without it, a call answers {shown}. {optional['documentation']}"
+
+    @staticmethod
+    def groups(holder: dict[str, Any]) -> list[str]:
+        """The sentences of the functions of an interface of which a provider gives at least one, or all or none."""
+        lines = []
+        for group in holder.get("requiresOne", []):
+            lines += ["", f"A provider gives at least one of {', '.join(f'`{name}`' for name in group)}."]
+        for group in holder.get("together", []):
+            lines += ["", f"A provider gives all of {', '.join(f'`{name}`' for name in group)} or none of them."]
         return lines
 
     @staticmethod

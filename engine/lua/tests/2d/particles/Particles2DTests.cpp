@@ -76,14 +76,6 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
             particles += step.count;
         }
 
-        [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
-            return {};
-        }
-
-        [[nodiscard]] std::string_view getKernelProgram() noexcept override {
-            return {};
-        }
-
         unsigned particles = 0;
     };
 

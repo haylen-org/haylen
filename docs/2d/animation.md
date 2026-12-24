@@ -398,7 +398,7 @@ C++ that compiles with the engine derives a class from `animation2d::SkeletonMod
 
 Plugins of every language that calls C work on the characters of an app through four services of the [plugin contract](../tools/contract.md).
 
-The registry `haylen.animation2d.SkeletonModifiers2D` adds a kind of skeleton modifier, such as a cape or the poses of a motion capture. The name of the kind starts with the id of the plugin and a dot, and a script names it in `animator:addModifier` like any other kind. The plugin implements the interface `SkeletonModifier2D`:
+The registry `haylen.animation2d.SkeletonModifiers2D` adds a kind of skeleton modifier, such as a cape or the poses of a motion capture. The name of the kind starts with the id of the plugin and a dot, and a script names it in `animator:addModifier` like any other kind. The plugin implements the interface `SkeletonModifier2D`, of which it always writes `create` and `apply`. This kind also finds its bone in `bind` and frees its values in `destroy`. A kind that keeps values between updates writes `reset` and the pair `save` and `restore` too, and answers `isMoving` with `true` while it moves on by itself:
 
 - `create` makes a modifier from the description and answers its number, which every other function takes.
 - `bind` finds the bones of the modifier in the skeleton.
@@ -436,12 +436,6 @@ class Aim final : public haylen::animation2d::SkeletonModifier2DProvider {
     void destroy(std::uint64_t modifier) noexcept override {
         aims.erase(modifier);
     }
-
-    // The kind keeps nothing between updates.
-    bool isMoving(std::uint64_t) noexcept override { return false; }
-    void reset(std::uint64_t) override {}
-    void save(std::uint64_t, HaylenSink) override {}
-    void restore(std::uint64_t, std::span<const float>) override {}
 
   private:
     std::unordered_map<std::uint64_t, AimSettings> aims;

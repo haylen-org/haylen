@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `2acf4ee15cb6319304004d8d4544cfd4c86411ee97369f85e68ebe02ef018ed9`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `3e61e981bfd90a4e72802624436114450836e7f146425471e9fc6fcea7dacb3d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,6 +9,18 @@ extern "C" {
 #endif
 
 // A context of the tests of the engine, which proves the events that a description generates, the registries that take the objects of an interface that plugins implement and the release of what a refused call hands over.
+
+// How paint shines once it is dry.
+enum HaylenTestPainterFinish { HAYLEN_TEST_PAINTER_FINISH_MATTE = 0, HAYLEN_TEST_PAINTER_FINISH_GLOSS = 1 };
+
+// A stroke of a painter.
+typedef struct HaylenTestPainterStroke {
+    HaylenStruct header;
+    float width;
+} HaylenTestPainterStroke;
+
+// The id of the type of `HaylenTestPainterStroke`, the hash of `haylen.test.Painter.Stroke`.
+static const uint64_t HAYLEN_TEST_PAINTER_STROKE_TYPE = 0x62190F425273AF7BULL;
 
 // The most strokes that a painter painted.
 typedef struct HaylenTestPaintersRecord {
@@ -61,6 +73,30 @@ static const uint64_t HAYLEN_TEST_COMMISSIONS_ORDER_TYPE = 0x37DBB06CBB4C1654ULL
 typedef struct HaylenTestPainterTable {
     // Paints strokes.
     HaylenResult (*paint)(void* self, uint32_t strokes, uint32_t* result, HaylenError* error);
+    // Draws the outline of the strokes.
+    // The pointer may be null. A call then does nothing.
+    void (*drawOutline)(void* self);
+    // Fills the area of the strokes.
+    // The pointer may be null. A call then does nothing.
+    void (*fillArea)(void* self);
+    // Tells whether the paint is still wet.
+    // The pointer may be null. The registry paints the next round at once.
+    bool (*isWet)(void* self);
+    // Returns how much the painter thins its paint.
+    // The pointer may be null. The strokes keep their whole color.
+    float (*getThinning)(void* self);
+    // Returns how the paint shines once it is dry.
+    // The pointer may be null. The strokes shine.
+    uint32_t (*getFinish)(void* self);
+    // Writes the state of the painter.
+    // The pointer may be null. A call then does nothing.
+    void (*save)(void* self, HaylenSink strokes);
+    // Takes the painter back to a state that `save` wrote.
+    // The pointer may be null. A call then does nothing.
+    HaylenResult (*restore)(void* self, uint32_t strokes, HaylenError* error);
+    // Dries the paint and answers once with the last stroke.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The painter dries no paint."
+    HaylenResult (*dry)(void* self, HaylenCallback done, HaylenError* error);
 } HaylenTestPainterTable;
 
 // What a commission is painted on, which the call that takes it hands over.

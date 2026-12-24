@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2c4dc7ebad6dc3d52dbdd5a9a20a359e028d796597d948441f98661fc5769bda`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d064580dfcdc4c8039b26984319e25e2ee8ac6c7292c76a5124b1ea20f0585ef`.
 #pragma once
 
 #include <functional>
@@ -27,7 +27,9 @@ class FakeUiComponentControl final : public haylen::ui::ComponentControlProvider
         calls.emplace_back("handlePointer");
         if (answers.handlePointer) {
             answers.handlePointer(node, event);
+            return;
         }
+        haylen::ui::ComponentControlProvider::handlePointer(node, event);
     }
 
     [[nodiscard]] bool handleKey(HaylenInstance node, const haylen::ui::LayerClient::Key& event) override {
@@ -35,7 +37,7 @@ class FakeUiComponentControl final : public haylen::ui::ComponentControlProvider
         if (answers.handleKey) {
             return answers.handleKey(node, event);
         }
-        return {};
+        return haylen::ui::ComponentControlProvider::handleKey(node, event);
     }
 
     [[nodiscard]] bool handleAction(HaylenInstance node, const haylen::ui::LayerClient::Action& event) override {
@@ -43,7 +45,7 @@ class FakeUiComponentControl final : public haylen::ui::ComponentControlProvider
         if (answers.handleAction) {
             return answers.handleAction(node, event);
         }
-        return {};
+        return haylen::ui::ComponentControlProvider::handleAction(node, event);
     }
 
     [[nodiscard]] std::uint32_t getStates(HaylenInstance node) override {
@@ -51,7 +53,7 @@ class FakeUiComponentControl final : public haylen::ui::ComponentControlProvider
         if (answers.getStates) {
             return answers.getStates(node);
         }
-        return {};
+        return haylen::ui::ComponentControlProvider::getStates(node);
     }
 
     [[nodiscard]] bool describe(HaylenInstance node, haylen::ui::AccessibilityElementsClient elements) override {
@@ -59,7 +61,7 @@ class FakeUiComponentControl final : public haylen::ui::ComponentControlProvider
         if (answers.describe) {
             return answers.describe(node, elements);
         }
-        return {};
+        return haylen::ui::ComponentControlProvider::describe(node, elements);
     }
 };
 

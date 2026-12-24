@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b704b0a308ba09e1ff802d50daf82a30277b53049735b17c270d26a22e1393c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `32d75b02523f90dd6d2a3c7e421f17930db5c8d1a5d85a5e195b61744b48784b`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,32 @@ class GlContextClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->makeCurrent == nullptr) {
+            return "the function \"makeCurrent\"";
+        }
+        if (table->swapBuffers == nullptr) {
+            return "the function \"swapBuffers\"";
+        }
+        if (table->setSwapInterval == nullptr) {
+            return "the function \"setSwapInterval\"";
+        }
+        if (table->getProcAddress == nullptr) {
+            return "the function \"getProcAddress\"";
+        }
+        if (table->getLossCount == nullptr) {
+            return "the function \"getLossCount\"";
+        }
+        if (table->showDisplayP3 == nullptr) {
+            return "the function \"showDisplayP3\"";
+        }
+        if (table->getNativeHandles == nullptr) {
+            return "the function \"getNativeHandles\"";
+        }
+        return {};
     }
 
     void makeCurrent() const {

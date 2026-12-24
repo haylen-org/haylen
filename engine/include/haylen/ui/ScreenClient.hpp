@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1c7fe289f58856279bf4ad94d534a64c8d76bbc8f1d80a28d10336ae85e19f42`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `9676d14d449ee095b0f468c566eb3a890b3c2f8b7a499fc23276f435849403e6`.
 #pragma once
 
 #include <string_view>
@@ -26,6 +26,14 @@ class ScreenClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->build == nullptr) {
+            return "the function \"build\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] haylen::core::Variant build() const {
         HaylenVariant result{};
         haylen::core::ContractGuard::Collector failure;
@@ -35,30 +43,51 @@ class ScreenClient final {
     }
 
     void appear() const noexcept {
+        if (table->appear == nullptr) {
+            return;
+        }
         table->appear(self);
     }
 
     void appeared() const noexcept {
+        if (table->appeared == nullptr) {
+            return;
+        }
         table->appeared(self);
     }
 
     void disappear() const noexcept {
+        if (table->disappear == nullptr) {
+            return;
+        }
         table->disappear(self);
     }
 
     void disappeared() const noexcept {
+        if (table->disappeared == nullptr) {
+            return;
+        }
         table->disappeared(self);
     }
 
     void update(float deltaSeconds) const noexcept {
+        if (table->update == nullptr) {
+            return;
+        }
         table->update(self, deltaSeconds);
     }
 
     [[nodiscard]] bool back() const noexcept {
+        if (table->back == nullptr) {
+            return false;
+        }
         return table->back(self);
     }
 
     void remove() const noexcept {
+        if (table->remove == nullptr) {
+            return;
+        }
         table->remove(self);
     }
 

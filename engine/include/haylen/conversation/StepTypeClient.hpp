@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `9b9ffe8f635c3d91c18e7793c68a693b0abb832666b448991cb3628a5ad9fe9c`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `7806cc2b925408e0c05df22d58809f6d2b57d8b935fba1af185e50a2480f2992`.
 #pragma once
 
 #include <string_view>
@@ -24,6 +24,14 @@ class StepTypeClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->run == nullptr) {
+            return "the function \"run\"";
+        }
+        return {};
     }
 
     [[nodiscard]] haylen::core::Variant run(const haylen::core::Variant& arguments, const haylen::core::Variant& variables) const {

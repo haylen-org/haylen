@@ -289,10 +289,6 @@ class Wind final : public haylen::particles2d::Module2DProvider {
         }
     }
 
-    // This module runs on the CPU alone, so it brings no compute program.
-    std::span<const std::byte> getKernel() noexcept override { return {}; }
-    std::string_view getKernelProgram() noexcept override { return {}; }
-
     float strength = 80.0F;
 };
 
@@ -314,7 +310,7 @@ local leaves = particles2d.newEmitter({texture = graphics.whiteTexture(), rate =
 
 ### Modules on the GPU
 
-An emitter on the GPU runs the compute program of each module instead of its `update`. A module gives the bytes of a shader package with `getKernel` and the name of its compute program with `getKernelProgram`, and an emitter on the GPU refuses a module that gives none with a sentence that names the module and its plugin. The program includes the block `particles2d_module` of `haylen/particles2d.glsl` from the [shader library](../graphics/shaders.md#the-shader-library), runs workgroups of 128 invocations, one for each particle, and reads and writes the particles with `particles2d_load` and `particles2d_store`. The block `particles2d_record` declares the fields of a particle, its position, velocity, age, lifetime, sizes, rotation, spin, accelerations, tint, aspect, frame and flags.
+An emitter on the GPU runs the compute program of each module instead of its `update`. A module gives the bytes of a shader package with `getKernel` and the name of its compute program with `getKernelProgram`, while one that serves the CPU alone, such as the wind above, leaves both out, and one that serves the GPU alone leaves out `update`. An emitter on the GPU refuses a module that gives none with a sentence that names the module and its plugin. The program includes the block `particles2d_module` of `haylen/particles2d.glsl` from the [shader library](../graphics/shaders.md#the-shader-library), runs workgroups of 128 invocations, one for each particle, and reads and writes the particles with `particles2d_load` and `particles2d_store`. The block `particles2d_record` declares the fields of a particle, its position, velocity, age, lifetime, sizes, rotation, spin, accelerations, tint, aspect, frame and flags.
 
 ```glsl
 // The wind of the weather plugin, which pushes every particle of an emitter on the GPU to the right.
@@ -357,8 +353,6 @@ namespace weather_plugin {
 class GpuWind final : public haylen::particles2d::Module2DProvider {
   public:
     explicit GpuWind(haylen::core::Engine& engine) : kernel(engine.getPackage().read("plugins/weather/content/shaders/wind.shader")) {}
-
-    void update(const haylen::particles2d::Module2DClient::Step&) override {}
 
     [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
         return std::as_bytes(std::span(kernel));

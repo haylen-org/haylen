@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `775811d4caebc1923529c1149e0f148eb2ab03877a96f9c0514c3d6c5ce48604`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `b17f9d2113b8218ddfac5fbbe1bfd933fa77d7750587f2aa8679e573b9118024`.
 #pragma once
 
 #include <cstdint>
@@ -80,6 +80,20 @@ class Shape3DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getFacts == nullptr) {
+            return "the function \"getFacts\"";
+        }
+        if (table->readTriangles == nullptr) {
+            return "the function \"readTriangles\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] Shape3DClient::Facts getFacts() const noexcept {
         HaylenPhysics3DShape3DFacts result{};
         table->getFacts(self, &result);
@@ -91,6 +105,9 @@ class Shape3DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

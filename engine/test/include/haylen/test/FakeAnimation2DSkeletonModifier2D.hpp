@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `afbd98cb0e56d32ec7a38dfdfb1d4373e886fc47517a9825bbc78993bd6f5463`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `5f8e6d16b95e64e8db913e299b0eb378dcc908c8f600751df1a2fc8381f30da8`.
 #pragma once
 
 #include <functional>
@@ -38,7 +38,9 @@ class FakeAnimation2DSkeletonModifier2D final : public haylen::animation2d::Skel
         calls.emplace_back("bind");
         if (answers.bind) {
             answers.bind(modifier, skeleton);
+            return;
         }
+        haylen::animation2d::SkeletonModifier2DProvider::bind(modifier, skeleton);
     }
 
     void apply(std::uint64_t modifier, haylen::animation2d::ModifierPose2DClient pose) override {
@@ -53,35 +55,43 @@ class FakeAnimation2DSkeletonModifier2D final : public haylen::animation2d::Skel
         if (answers.isMoving) {
             return answers.isMoving(modifier);
         }
-        return {};
+        return haylen::animation2d::SkeletonModifier2DProvider::isMoving(modifier);
     }
 
     void reset(std::uint64_t modifier) override {
         calls.emplace_back("reset");
         if (answers.reset) {
             answers.reset(modifier);
+            return;
         }
+        haylen::animation2d::SkeletonModifier2DProvider::reset(modifier);
     }
 
     void save(std::uint64_t modifier, HaylenSink values) override {
         calls.emplace_back("save");
         if (answers.save) {
             answers.save(modifier, values);
+            return;
         }
+        haylen::animation2d::SkeletonModifier2DProvider::save(modifier, values);
     }
 
     void restore(std::uint64_t modifier, std::span<const float> values) override {
         calls.emplace_back("restore");
         if (answers.restore) {
             answers.restore(modifier, values);
+            return;
         }
+        haylen::animation2d::SkeletonModifier2DProvider::restore(modifier, values);
     }
 
     void destroy(std::uint64_t modifier) noexcept override {
         calls.emplace_back("destroy");
         if (answers.destroy) {
             answers.destroy(modifier);
+            return;
         }
+        haylen::animation2d::SkeletonModifier2DProvider::destroy(modifier);
     }
 };
 

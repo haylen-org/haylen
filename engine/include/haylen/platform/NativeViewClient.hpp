@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f593400a2bd6f5d0262f2e386cfc4d571b4055682f47d856f596d5ebb41e423a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fc6326795bb62cb9e61e8c033b7ce14ecb94c0ef92c6c9aa6cd838b347cab3e2`.
 #pragma once
 
 #include <array>
@@ -213,6 +213,35 @@ class NativeViewClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->update == nullptr) {
+            return "the function \"update\"";
+        }
+        if (table->setParams == nullptr) {
+            return "the function \"setParams\"";
+        }
+        if (table->pointer == nullptr) {
+            return "the function \"pointer\"";
+        }
+        if (table->key == nullptr) {
+            return "the function \"key\"";
+        }
+        if (table->text == nullptr) {
+            return "the function \"text\"";
+        }
+        if (table->focus == nullptr) {
+            return "the function \"focus\"";
+        }
+        if (table->blur == nullptr) {
+            return "the function \"blur\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void update(const NativeViewClient::Frame& frame) const {
         const HaylenPlatformNativeViewFrame frameValue = NativeViewClient::Frame::toC(frame);
         haylen::core::ContractGuard::Collector failure;
@@ -251,6 +280,9 @@ class NativeViewClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

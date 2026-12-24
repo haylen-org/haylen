@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `c6c20f31218373fe8f015a9f5a4d847d571b323520f95b156fa0b9db53a51c4d`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `df0f2568533b5f011a4f1a5bddeda9a523ff52d35440062d51941d85a4abafc7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -252,18 +252,24 @@ typedef struct HaylenAnimation2DSkeletonModifier2DTable {
     // Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take.
     HaylenResult (*create)(void* self, const HaylenAnimation2DSkeletonModifier2DOptions* options, uint64_t* result, HaylenError* error);
     // Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*bind)(void* self, uint64_t modifier, HaylenObject skeleton, HaylenError* error);
     // Moves the bones of the pose for one update.
     HaylenResult (*apply)(void* self, uint64_t modifier, HaylenObject pose, HaylenError* error);
     // Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a cape that swings on, so an app that draws only what changed draws its next frame.
+    // The pointer may be null. The pose counts as still once its clips and its target rest, so an app that draws only what changed stops drawing it.
     bool (*isMoving)(void* self, uint64_t modifier);
     // Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*reset)(void* self, uint64_t modifier, HaylenError* error);
     // Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*save)(void* self, uint64_t modifier, HaylenSink values, HaylenError* error);
     // Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*restore)(void* self, uint64_t modifier, const float* values, size_t valuesCount, HaylenError* error);
     // Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed.
+    // The pointer may be null. A call then does nothing.
     void (*destroy)(void* self, uint64_t modifier);
 } HaylenAnimation2DSkeletonModifier2DTable;
 

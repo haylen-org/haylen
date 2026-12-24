@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `ea5e0d8c06cd5b0167f3618537ecc6241ee9e41f84ef3ef626d75e138e1db83c`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `8765cbb1927f6a141067d82d97eb5a130bb6663b72c32eb983190efecfaba128`.
 #pragma once
 
 #include <array>
@@ -458,6 +458,86 @@ class NavMesh2DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->encode == nullptr) {
+            return "the function \"encode\"";
+        }
+        if (table->getFacts == nullptr) {
+            return "the function \"getFacts\"";
+        }
+        if (table->readAreas == nullptr) {
+            return "the function \"readAreas\"";
+        }
+        if (table->getCounts == nullptr) {
+            return "the function \"getCounts\"";
+        }
+        if (table->findNearest == nullptr) {
+            return "the function \"findNearest\"";
+        }
+        if (table->findPath == nullptr) {
+            return "the function \"findPath\"";
+        }
+        if (table->raycast == nullptr) {
+            return "the function \"raycast\"";
+        }
+        if (table->moveAlongSurface == nullptr) {
+            return "the function \"moveAlongSurface\"";
+        }
+        if (table->findDistanceToWall == nullptr) {
+            return "the function \"findDistanceToWall\"";
+        }
+        if (table->findRandomPoint == nullptr) {
+            return "the function \"findRandomPoint\"";
+        }
+        if (table->findRandomPointAround == nullptr) {
+            return "the function \"findRandomPointAround\"";
+        }
+        if (table->addObstacle == nullptr) {
+            return "the function \"addObstacle\"";
+        }
+        if (table->setObstacle == nullptr) {
+            return "the function \"setObstacle\"";
+        }
+        if (table->removeObstacle == nullptr) {
+            return "the function \"removeObstacle\"";
+        }
+        if (table->getObstacle == nullptr) {
+            return "the function \"getObstacle\"";
+        }
+        if (table->addLink == nullptr) {
+            return "the function \"addLink\"";
+        }
+        if (table->removeLink == nullptr) {
+            return "the function \"removeLink\"";
+        }
+        if (table->getLink == nullptr) {
+            return "the function \"getLink\"";
+        }
+        if (table->rebuild == nullptr) {
+            return "the function \"rebuild\"";
+        }
+        if (table->update == nullptr) {
+            return "the function \"update\"";
+        }
+        if (table->whenUpToDate == nullptr) {
+            return "the function \"whenUpToDate\"";
+        }
+        if (table->readTriangles == nullptr) {
+            return "the function \"readTriangles\"";
+        }
+        if (table->drawDebug == nullptr) {
+            return "the function \"drawDebug\"";
+        }
+        if (table->createCrowd == nullptr) {
+            return "the function \"createCrowd\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void encode(HaylenSink pieces) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->encode(self, pieces, failure.getError());
@@ -636,6 +716,9 @@ class NavMesh2DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

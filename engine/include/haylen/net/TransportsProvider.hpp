@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `baa68c26430348f73aa479e248b2f07dbb6492e31484443eb3e6c1bb04dca573`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `a98bfe145680eb96ea3116455bb49996b014fa9bd73b8785acd7f858266a75a1`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class TransportsProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject transport, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(transport, TransportsClient::kName, "add", "transport");
+            haylen::core::ContractArguments::requireWhole<TransportClient>(transport, TransportsClient::kName, "add", "transport");
             haylen::core::ContractArguments::requireOwner(owner, TransportsClient::kName, "add", "owner");
             *result = static_cast<TransportsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TransportClient(transport), owner);
         });

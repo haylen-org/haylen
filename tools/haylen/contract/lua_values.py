@@ -342,8 +342,15 @@ class LuaValues:
                     f"            return {cpp}(kept->getProvidedObject());",
                     "        }",
                 ]
+            scripted = f"{LuaValues.namespace(entry.context)}::{ContractNames.scripted(entry.name)}"
+            if entry.data.get("requiresOne") or entry.data.get("together"):
+                lines += [
+                    f"        if (const std::string_view missing = {scripted}::findMissing(L, index); !missing.empty()) {{",
+                    f'            haylen::lua::ContractValues::refuseIncomplete(L, index, "{qualified}", missing);',
+                    "        }",
+                ]
             lines += [
-                f"        auto provider = std::make_unique<{LuaValues.namespace(entry.context)}::{ContractNames.scripted(entry.name)}>();",
+                f"        auto provider = std::make_unique<{scripted}>();",
                 "        provider->bindTable(haylen::lua::Reference(L, index));",
                 "        const HaylenObject made = provider->getProvidedObject();",
                 f"        storage.{'keepUntilRelease' if self.lasting and self.releases(entry.data) else 'keepProvider'}(std::move(provider));",

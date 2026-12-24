@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d1e437252d93d0f5b47055ffa0751eb22407277eed211636fba9079e249bb05e`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `eb13c422089a227b1a5174f71d5c7f13b91ef7b3a1f1e07a805918e6b079562b`.
 #pragma once
 
 #include <array>
@@ -128,6 +128,17 @@ class ContactFilter3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->validate == nullptr) {
+            return "the function \"validate\"";
+        }
+        if (table->adjust == nullptr) {
+            return "the function \"adjust\"";
+        }
+        return {};
     }
 
     [[nodiscard]] bool validate(HaylenHandle first, HaylenHandle second) const noexcept {

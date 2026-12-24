@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `ef2a92ecaf3ebe1cb1c3493d07a13d22a8127bee47985d36de672f8a0ed526a1`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `397dcf87bf884b4f3eb66873cbd4eec6db24da1481bda10d870ef1898fbc56ca`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -190,6 +190,7 @@ typedef struct HaylenAnimationTrackTable {
     // Applies the value of a target of the track for one update of an animator.
     HaylenResult (*apply)(void* self, const HaylenAnimationTrackSample* sample, HaylenError* error);
     // Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play.
+    // The pointer may be null. The animator blends the target from zero, and a target that no clip keys anymore goes to zero.
     HaylenResult (*getRest)(void* self, uint64_t tree, uint64_t node, HaylenString target, HaylenVec4* result, HaylenError* error);
 } HaylenAnimationTrackTable;
 
@@ -204,6 +205,7 @@ typedef struct HaylenAnimationStateGraphTargetTable {
     // Whether the character has a clip, which the player asks for every clip of its graph as it starts and as the graph is replaced.
     HaylenResult (*hasClip)(void* self, HaylenString clip, bool* result, HaylenError* error);
     // Whether the target blends the clips of blend trees. A graph with a state that plays a tree needs one that does.
+    // The pointer may be null. A graph with a state that plays a tree is refused.
     HaylenResult (*canBlend)(void* self, bool* result, HaylenError* error);
     // Returns the seconds of one pass of a clip.
     HaylenResult (*getDuration)(void* self, HaylenString clip, float* result, HaylenError* error);
@@ -212,6 +214,7 @@ typedef struct HaylenAnimationStateGraphTargetTable {
     // Plays a clip in a loop as the player enters a state.
     HaylenResult (*play)(void* self, const HaylenAnimationStateGraphTargetPlay* options, HaylenError* error);
     // Blends the clips of the trees that play over the clip that `play` played last, in every update of the player while a tree plays, and once more without a clip when the last tree ended. Only a target that blends gets the call.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The character blends no clips."
     HaylenResult (*blend)(void* self, const HaylenAnimationStateGraphTargetBlend* blend, HaylenError* error);
 } HaylenAnimationStateGraphTargetTable;
 

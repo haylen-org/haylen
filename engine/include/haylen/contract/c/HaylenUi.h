@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2927a62b56618679399912391e51821568ef2284dc0f6c52a4978fd2b6265867`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a4069cd07a7f742c37b0a5d5e4b6815b1710b192f8409e923cee1cb4d7d9d9da`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -762,10 +762,13 @@ typedef struct HaylenUiComponentKindTable {
     // Makes the object of a new node.
     HaylenResult (*create)(void* self, const HaylenUiComponentKindNode* options, HaylenInstance* result, HaylenError* error);
     // Destroys the object of a node that left its GUI.
+    // The pointer may be null. A call then does nothing.
     void (*destroy)(void* self, HaylenInstance node);
     // Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`.
+    // The pointer may be null. The node takes only the room that its properties and its parent give it.
     HaylenResult (*measure)(void* self, HaylenInstance node, HaylenVec2 available, HaylenObject children, HaylenVec2* result, HaylenError* error);
     // Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*arrange)(void* self, HaylenInstance node, HaylenRect bounds, HaylenObject children, HaylenError* error);
     // Paints the content of the node under its children, which the UI records again only after a property of the node changed, its states changed or its layout moved it.
     HaylenResult (*paint)(void* self, HaylenInstance node, HaylenObject painter, HaylenRect bounds, HaylenError* error);
@@ -784,14 +787,19 @@ typedef struct HaylenUiComponentChildrenTable {
 // What makes the nodes of a kind of a plugin a control: the pointers, keys and navigation actions that reach them, the states that pick the styles of their parts and what screen readers read of them. The focus reaches a node of a kind whose description makes it focusable, the screen readers act on it through the focus as a keyboard does, and a press, a hover and the focus set their states by themselves.
 typedef struct HaylenUiComponentControlTable {
     // Hears a pointer that the node won, from its press to its release, and the mouse or a pen that enters and leaves it. A node of a control wins the tap of a pointer that goes down on it, while an area that scrolls around it takes a pointer that travels past the slop.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*handlePointer)(void* self, HaylenInstance node, const HaylenUiLayerPointer* event, HaylenError* error);
     // Hears a key while the focus is on the node or on a node inside it, which goes on to the node around it unless the node takes it.
+    // The pointer may be null. The key goes on to the node around it.
     HaylenResult (*handleKey)(void* self, HaylenInstance node, const HaylenUiLayerKey* event, bool* result, HaylenError* error);
     // Hears a navigation action while the focus is on the node or on a node inside it, such as `accept` from a key, a gamepad, a remote or a screen reader that activates the node.
+    // The pointer may be null. The action goes on to the node around it, and a direction moves the focus.
     HaylenResult (*handleAction)(void* self, HaylenInstance node, const HaylenUiLayerAction* event, bool* result, HaylenError* error);
     // Returns the states of the node that the kind decides, such as `checked` or `loading`, which the UI reads as it draws the node and which pick the styles of its parts with the states that the UI sets.
+    // The pointer may be null. The node shows only the states that the UI sets, such as `hovered` and `focused`.
     HaylenResult (*getStates)(void* self, HaylenInstance node, uint32_t* result, HaylenError* error);
     // Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds.
+    // The pointer may be null. Screen readers find no element for the node, and its children join the element around it.
     HaylenResult (*describe)(void* self, HaylenInstance node, HaylenObject elements, bool* result, HaylenError* error);
 } HaylenUiComponentControlTable;
 
@@ -800,18 +808,25 @@ typedef struct HaylenUiScreenTable {
     // Returns the tree of nodes of the GUI of the screen, which the navigation builds the first time the screen shows. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it.
     HaylenResult (*build)(void* self, HaylenVariant* result, HaylenError* error);
     // The screen starts to show, as it comes on top of its stack, its presentation opens or its tab shows again.
+    // The pointer may be null. A call then does nothing.
     void (*appear)(void* self);
     // The transition that showed the screen ended, and input reaches it.
+    // The pointer may be null. A call then does nothing.
     void (*appeared)(void* self);
     // The screen starts to leave the screen.
+    // The pointer may be null. A call then does nothing.
     void (*disappear)(void* self);
     // The screen no longer shows.
+    // The pointer may be null. A call then does nothing.
     void (*disappeared)(void* self);
     // Runs every frame in which the screen draws, on real time.
+    // The pointer may be null. A call then does nothing.
     void (*update)(void* self, float deltaSeconds);
     // Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft.
+    // The pointer may be null. The system back takes the screen away at once.
     bool (*back)(void* self);
     // The screen left its stack or its presentation for good, and its GUI unmounts right after.
+    // The pointer may be null. A call then does nothing.
     void (*remove)(void* self);
 } HaylenUiScreenTable;
 
@@ -834,6 +849,7 @@ typedef struct HaylenUiPresentationStyleTable {
     // Returns the traits of the style.
     HaylenResult (*describe)(void* self, HaylenUiPresentationStyleTraits* result, HaylenError* error);
     // Returns the name of the style that a presentation takes on a frame instead of this one, such as `sheet` on a compact screen, or an empty name to keep this style. The navigation follows one change of style.
+    // The pointer may be null. The presentation keeps this style on every frame.
     HaylenResult (*adapt)(void* self, const HaylenUiPresentationStyleFrame* frame, HaylenString* result, HaylenError* error);
     // Returns where a presentation lays out its screen and how it looks on a frame.
     HaylenResult (*layout)(void* self, const HaylenUiPresentationStyleFrame* frame, HaylenUiPresentationStyleLayout* result, HaylenError* error);
@@ -856,16 +872,21 @@ typedef struct HaylenUiGuiAnchorTable {
 // A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
 typedef struct HaylenUiLayerTable {
     // Returns whether what the layer drew in the last frame covers a point, which is what the person saw.
+    // The pointer may be null. The layer covers no point, so the pointer reaches the layers below it.
     bool (*hitTest)(void* self, HaylenVec2 point);
     // Hears an event of a pointer and returns whether the layer takes it. A layer that lets a press pass sends it on to the layers below.
+    // The pointer may be null. The event goes on to the layers below.
     HaylenResult (*handlePointer)(void* self, const HaylenUiLayerPointer* event, bool* result, HaylenError* error);
     // Hears a key and returns whether the layer takes it.
+    // The pointer may be null. The key goes on to the layers below.
     HaylenResult (*handleKey)(void* self, const HaylenUiLayerKey* event, bool* result, HaylenError* error);
     // Hears an action of the navigation and returns whether the layer takes it.
+    // The pointer may be null. The action goes on to the layers below.
     HaylenResult (*handleAction)(void* self, const HaylenUiLayerAction* event, bool* result, HaylenError* error);
     // Draws the layer in its turn, after the layers under it.
     HaylenResult (*draw)(void* self, HaylenObject painter, HaylenError* error);
     // Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames.
+    // The pointer may be null. An app that redraws on change draws the layer again only when something else asks for a frame.
     bool (*isAnimating)(void* self);
 } HaylenUiLayerTable;
 
@@ -906,18 +927,25 @@ typedef struct HaylenUiTextInputSessionTable {
 // A source of the language services of the code editors of a language, such as a client of the Language Server Protocol that a plugin brings: the suggestions that complete the word at the caret, the hint of a word, the signature of a call, the code actions of a selection, the edits that format the text and the diagnostics of the text. The editor asks it only for the services that its capabilities name, each request with an id, the revision of the text and the whole text, and the provider answers each request once through its callback on the frame thread, in the call or in a later frame. The editor cancels a request that a newer one or an edit left behind and drops its answer.
 typedef struct HaylenUiLanguageProviderTable {
     // Answers with the suggestions that complete the word at the caret. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The language gives no suggestions."
     HaylenResult (*suggest)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
     // Answers with the hint of the place. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The language gives no hints."
     HaylenResult (*hover)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
     // Answers with the signature of the call around the caret. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The language gives no signatures."
     HaylenResult (*signature)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
     // Answers with the code actions of the selection. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The language gives no code actions."
     HaylenResult (*findActions)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
     // Answers with the edits that format the text. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The language formats no text."
     HaylenResult (*format)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
     // Answers with the diagnostics of the text. The provider calls the callback once on the frame thread, in the call or in a later frame.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The language gives no diagnostics."
     HaylenResult (*diagnose)(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error);
     // Hears that the editor no longer wants the answer to a request, so the provider may stop its work, which the editor calls only for a provider whose capabilities say that it cancels.
+    // The pointer may be null. A call then does nothing.
     HaylenResult (*cancel)(void* self, uint64_t id, HaylenError* error);
 } HaylenUiLanguageProviderTable;
 

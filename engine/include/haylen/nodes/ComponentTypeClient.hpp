@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `470ef14ec20c2fb720d99482edb9fb5865c3f10e9377bc7c79a275c8b374fed4`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `65767da2fe9cb0916f42078f9d602e466dca5e48f338e0d5753721eb3ea3d0e4`.
 #pragma once
 
 #include <cstdint>
@@ -74,6 +74,23 @@ class ComponentTypeClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->create == nullptr) {
+            return "the function \"create\"";
+        }
+        if (table->destroy == nullptr) {
+            return "the function \"destroy\"";
+        }
+        if (table->run == nullptr) {
+            return "the function \"run\"";
+        }
+        if (table->isAnimating == nullptr) {
+            return "the function \"isAnimating\"";
+        }
+        return {};
     }
 
     [[nodiscard]] HaylenInstance create(const ComponentTypeClient::Component& options) const {

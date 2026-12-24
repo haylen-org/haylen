@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `06e1fac5769ed4377919db54495a6dda55abc7be35a27ed3d170d8b484345875`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `73ebd6909470cc35a963459c176e265ed632f01958dab49d482744703e4386b8`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class ModulesProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModulesClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(module, ModulesClient::kName, "add", "module");
+            haylen::core::ContractArguments::requireWhole<ModuleClient>(module, ModulesClient::kName, "add", "module");
             haylen::core::ContractArguments::requireOwner(owner, ModulesClient::kName, "add", "owner");
             *result = static_cast<ModulesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ModuleClient(module), owner);
         });
@@ -63,7 +63,7 @@ class ModulesProvider {
     static HaylenResult replaceEntry(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModulesClient::kName, "replace", {}}, [&] {
-            haylen::core::ContractArguments::require(module, ModulesClient::kName, "replace", "module");
+            haylen::core::ContractArguments::requireWhole<ModuleClient>(module, ModulesClient::kName, "replace", "module");
             haylen::core::ContractArguments::requireOwner(owner, ModulesClient::kName, "replace", "owner");
             *result = static_cast<ModulesProvider*>(self)->replace(haylen::core::ContractValues::fromC(name), ModuleClient(module), owner);
         });

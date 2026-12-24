@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `a9209117d7ec9994dce454d626cd5d4faca170e66aa7344f1c951a1beff3c505`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `33848a76a8271388449bb9b620d4d7e7ea80f85a19cfc15c61ece9db848650d2`.
 #pragma once
 
 #include <cstddef>
@@ -29,6 +29,20 @@ class Backend2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getName == nullptr) {
+            return "the function \"getName\"";
+        }
+        if (table->bake == nullptr) {
+            return "the function \"bake\"";
+        }
+        if (table->decode == nullptr) {
+            return "the function \"decode\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view getName() const noexcept {

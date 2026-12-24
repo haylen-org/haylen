@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `481a0526c878aaad92529a230a5712a39690b38c03c8bc4496e4ac4646c04c87`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `beb54c121e0618cb912a4d7bd710b9773d96341c34bc8a5ac2d90d41a16b302e`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,14 @@ class GraphicsQueueClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->post == nullptr) {
+            return "the function \"post\"";
+        }
+        return {};
     }
 
     void post(HaylenCallback work) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `363150324a60a4e8e44af93d8af3b84e7d06c196c04eb531ac7d2f49a5a3e67f`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `585600f87538e9ce185d8f43a57c7ba513515782b73fa8089caef10094117463`.
 #pragma once
 
 #include <cstddef>
@@ -10,6 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -42,9 +43,15 @@ class Module3DProvider {
         return {};
     }
 
-    virtual void update(const Module3DClient::Step& step) = 0;
-    [[nodiscard]] virtual std::span<const std::byte> getKernel() noexcept = 0;
-    [[nodiscard]] virtual std::string_view getKernelProgram() noexcept = 0;
+    virtual void update(const Module3DClient::Step& /*step*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The module runs on the GPU alone.");
+    }
+    [[nodiscard]] virtual std::span<const std::byte> getKernel() noexcept {
+        return {};
+    }
+    [[nodiscard]] virtual std::string_view getKernelProgram() noexcept {
+        return {};
+    }
 
   protected:
     Module3DProvider() = default;

@@ -1,3 +1,4 @@
+import re
 from typing import Any, ClassVar
 
 from haylen.contract.c_header_writer import CHeaderWriter
@@ -9,7 +10,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
 
 class CppLayerWriter:
-    """Writes the C++ layer of a context of the description: the class `Stages` with the names of its stages, for each service and interface a client class that calls its table and a provider base that fills one, with the enums, structs and events of the holder nested in its client, and a file of its own for each enum and struct of the context. Every event has the accessors that read its fields for the type registry, `addType`, which registers its type through `haylen.core.Types`, and `emit`, which publishes it through `haylen.core.Events`. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard` with the development checks of `core::ContractChecks` for the thread of each function that runs on the frame thread and the type of each struct that a call passes."""
+    """Writes the C++ layer of a context of the description: the class `Stages` with the names of its stages, for each service and interface a client class that calls its table and a provider base that fills one, with the enums, structs and events of the holder nested in its client, and a file of its own for each enum and struct of the context. Every event has the accessors that read its fields for the type registry, `addType`, which registers its type through `haylen.core.Types`, and `emit`, which publishes it through `haylen.core.Events`. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, answers a function that a provider left out as the description says, and every provider runs its functions through `core::ContractGuard` with the development checks of `core::ContractChecks` for the thread of each function that runs on the frame thread and the type of each struct that a call passes."""
 
     # The kinds that the C++ layer passes by reference instead of by value.
     BY_REFERENCE: ClassVar[frozenset[str]] = frozenset({"struct", "mat3", "mat4", *ContractType.VARIANTS})
@@ -115,7 +116,7 @@ class CppLayerWriter:
         if holder.get("enums"):
             uses |= {"<array>", "<cstdint>", '"haylen/core/EnumTable.hpp"'}
         for function in holder.get("functions", []):
-            uses |= self.function_uses(context, name, function)
+            uses |= self.function_uses(context, name, function) | CppLayerWriter.left_out_uses(function)
             if self.guarded_releases(context, name, function, "absent" in holder):
                 uses.add('"haylen/core/ContractArguments.hpp"')
                 uses |= self.taken_uses(context, name, function)
@@ -160,6 +161,7 @@ class CppLayerWriter:
             "    [[nodiscard]] HaylenObject getObject() const noexcept {",
             "        return {table, self};",
             "    }",
+            *(CppLayerWriter.missing_lines(holder) if category == "interface" else []),
         ]
         for function in holder.get("functions", []):
             lines.append("")
@@ -184,15 +186,15 @@ class CppLayerWriter:
         table = ContractNames.c_type(context, name, "Table")
         uses = {"<cstdint>", "<span>", '"haylen/contract/HaylenContract.h"', '"haylen/core/ContractGuard.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.client(name)}.hpp"'}
         for function in holder.get("functions", []):
-            uses |= self.function_uses(context, name, function)
+            uses |= self.function_uses(context, name, function) | CppLayerWriter.left_out_uses(function)
             if self.checked(context, name, function):
                 uses.add('"haylen/core/ContractChecks.hpp"')
             if self.chained(context, name, function):
                 uses.add('"haylen/core/ContractChain.hpp"')
             refused = self.object_checks(context, name, function) or self.owner_checks(context, name, function)
-            if refused or self.refusable(context, name, provider, function):
+            if refused or self.refusable(context, name, provider, function) or ("optional" in function and self.releases(context, name, function)):
                 uses.add('"haylen/core/ContractArguments.hpp"')
-                uses |= self.taken_uses(context, name, function)
+                uses |= {f'"{argument.interface.cpp_header()}"' for argument in self.arguments(context, name, function) if argument.interface is not None}
         lines = [
             "#pragma once",
             "",
@@ -477,6 +479,10 @@ class CppLayerWriter:
         if answers_absent:
             answer = f"throw {core}ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));" if fails else ("return {};" if returned is not None else "return;")
             lines += ["        if (table == nullptr) {", f"            {answer}", "        }"]
+        if function["name"] == "release" and not function["parameters"]:
+            lines += ["        if (table->release == nullptr) {", "            return;", "        }"]
+        if "optional" in function:
+            lines += [f"        if (table->{function['name']} == nullptr) {{", f"            {self.left_out(context, owner, function)}", "        }"]
 
         arguments = ["self"]
         for parameter in function["parameters"]:
@@ -518,6 +524,52 @@ class CppLayerWriter:
         return lines
 
     @staticmethod
+    def left_out_uses(function: dict[str, Any]) -> set[str]:
+        """The headers that a client or a provider needs for the answer of a function that the provider left out."""
+        return {'"haylen/core/ContractError.hpp"'} if "fails" in function.get("optional", {}) else set()
+
+    def left_out(self, context: str, owner: str, function: dict[str, Any]) -> str:
+        """The statement that answers a call of a function that its provider left out."""
+        optional = function["optional"]
+        if "fails" in optional:
+            return f"throw {ContractNames.scope(context, 'core')}ContractError(HAYLEN_RESULT_UNSUPPORTED, {CppLayerWriter.literal(optional['fails'])});"
+        if "returns" not in function:
+            return "return;"
+        returned = ContractType.parse(function["returns"]["type"])
+        answer = optional["answers"]
+        if returned.kind == "bool":
+            return f"return {'true' if answer else 'false'};"
+        if returned.kind == "enum":
+            return f"return {self.cpp_type(context, owner, returned)}::{ContractNames.pascal(answer)};"
+        if answer is None:
+            return "return {};"
+        return f"return {float(answer)}{'F' if returned.kind == 'f32' else ''};" if returned.kind in ("f32", "f64") else f"return {answer};"
+
+    @staticmethod
+    def missing_lines(holder: dict[str, Any]) -> list[str]:
+        """The function of a client that names what the table of its object needs and does not give, a function that the interface requires, one of each list of `requiresOne` or a part of a list of `together`."""
+        checks = [(f"table->{function['name']} == nullptr", f'the function "{function["name"]}"') for function in holder.get("functions", []) if "optional" not in function]
+        for group in holder.get("requiresOne", []):
+            checks.append((" && ".join(f"table->{name} == nullptr" for name in group), f"one of the functions {CppLayerWriter.quoted(group)}"))
+        for first, *others in holder.get("together", []):
+            parts = " || ".join(f"(table->{first} == nullptr) != (table->{other} == nullptr)" for other in others)
+            checks.append((parts, f"all of the functions {CppLayerWriter.quoted([first, *others])} or none of them"))
+        lines = [
+            "",
+            "    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.",
+            "    [[nodiscard]] std::string_view findMissing() const noexcept {",
+        ]
+        for condition, missing in checks:
+            lines += [f"        if ({condition}) {{", f"            return {CppLayerWriter.literal(missing)};", "        }"]
+        return [*lines, "        return {};", "    }"]
+
+    @staticmethod
+    def quoted(names: list[str]) -> str:
+        """The names as a sentence lists them, such as `"render", "ui" and "update"`."""
+        *first, last = (f'"{name}"' for name in names)
+        return f"{', '.join(first)} and {last}" if first else last
+
+    @staticmethod
     def literal(text: str) -> str:
         """A C++ string literal of a sentence of the description."""
         escaped = text.replace("\\", "\\\\").replace('"', '\\"')
@@ -549,7 +601,19 @@ class CppLayerWriter:
     def provider_declaration(self, context: str, owner: str, function: dict[str, Any]) -> str:
         result_type, parameters, qualifier = self.provider_signature(context, owner, function)
         nodiscard = CppLayerWriter.nodiscard(function)
-        return f"{nodiscard}virtual {result_type} {function['name']}({parameters}){qualifier} = 0;"
+        if "optional" not in function:
+            return f"{nodiscard}virtual {result_type} {function['name']}({parameters}){qualifier} = 0;"
+        # The body names only the parameters that it releases.
+        releases = self.releases(context, owner, function)
+        text = " ".join(releases)
+        named = [self.parameter(context, owner, parameter) for parameter in function["parameters"]]
+        shown = [
+            declared if re.search(rf"\b{parameter['name']}\b", text) else f"{declared.removesuffix(parameter['name'])}/*{parameter['name']}*/"
+            for parameter, declared in zip(function["parameters"], named, strict=True)
+        ]
+        answer = self.left_out(context, owner, function)
+        body = " ".join([*releases, *([] if answer == "return;" else [answer])])
+        return f"{nodiscard}virtual {result_type} {function['name']}({', '.join(shown)}){qualifier} {{ {body} }}"
 
     def provider_entry(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
         core = ContractNames.scope(context, "core")
@@ -696,8 +760,8 @@ class CppLayerWriter:
         return ends and bool(self.releases(context, owner, function))
 
     def guarded_releases(self, context: str, owner: str, function: dict[str, Any], answers_absent: bool) -> list[str]:
-        """The releases of a call of a client that may end before it reaches the table, for a service that answers without a provider or an argument whose conversion may fail, and nothing for any other call."""
-        return self.releases(context, owner, function) if answers_absent or self.converts(context, owner, function) else []
+        """The releases of a call of a client that may end before it reaches the table, for a service that answers without a provider, a function that a provider may leave out or an argument whose conversion may fail, and nothing for any other call."""
+        return self.releases(context, owner, function) if answers_absent or "optional" in function or self.converts(context, owner, function) else []
 
     def releases(self, context: str, owner: str, function: dict[str, Any]) -> list[str]:
         """The statements that release the callbacks and the objects that a call of a client hands over, as arguments, in the fields of its structs and in the items of its lists."""
@@ -742,10 +806,17 @@ class CppLayerWriter:
         core = ContractNames.scope(context, "core")
         checks = []
         for argument in self.arguments(context, owner, function):
-            if argument.interface is None or argument.value.get("optional"):
+            if argument.interface is None:
                 continue
             named = f'{argument.expression}, {ContractNames.client(owner)}::kName, "{function["name"]}", "{argument.path}"'
-            if function.get("errors"):
+            # A call that keeps the object, a registration or one that takes it over, refuses a table that lacks a function, which would only fail at a later call.
+            keeps = "registration" in function or "taken" in argument.value
+            if function.get("errors") and keeps:
+                checked = "requireWhole" if not argument.value.get("optional") else "requireWholeOrNone"
+                checks += argument.looped(f"{core}ContractArguments::{checked}<{argument.interface.cpp_type(context)}>({named});")
+            elif argument.value.get("optional"):
+                continue
+            elif function.get("errors"):
                 checks += argument.looped(f"{core}ContractArguments::require({named});")
             else:
                 checks += argument.looped(f"if (!{core}ContractArguments::admit({named})) {{", f"    return{' {}' if 'returns' in function else ''};", "}")

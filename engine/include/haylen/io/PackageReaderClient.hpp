@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `b6cbde19459d56bbb0710bc5de673d2c910d85571f31ee80488fd221ad3bd001`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `104d8cd4736d0e5d962749808bab11e8d380b58438c06d74713623d6ac3e6433`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,23 @@ class PackageReaderClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getSize == nullptr) {
+            return "the function \"getSize\"";
+        }
+        if (table->read == nullptr) {
+            return "the function \"read\"";
+        }
+        if (table->isWaiting == nullptr) {
+            return "the function \"isWaiting\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] std::uint64_t getSize() const noexcept {
         return table->getSize(self);
     }
@@ -42,6 +59,9 @@ class PackageReaderClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

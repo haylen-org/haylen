@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3149b8b524d72b08ba3150a91aff5dce51d1f05f0014a6ce5cdb92692dd6a939`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d6e4d1ccc27a3b3bcc85a263b38a91ae1af52a6897040fd2c05e7009c8f36e71`.
 #pragma once
 
 #include <string_view>
@@ -22,6 +22,14 @@ class DeviceClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->rumble == nullptr) {
+            return "the function \"rumble\"";
+        }
+        return {};
     }
 
     void rumble(float low, float high, float seconds) const {

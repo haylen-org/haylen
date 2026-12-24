@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `81321b40926e70172a773d712f122c1422d705493a6544201b0e600a20f62708`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `65b419d648e4f0bcaf59b8aacbf160ace03b84a70aa20160682ce3c40923e979`.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,20 @@ class HttpInterceptorClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->prepare == nullptr) {
+            return "the function \"prepare\"";
+        }
+        if (table->hearsContent == nullptr) {
+            return "the function \"hearsContent\"";
+        }
+        if (table->complete == nullptr) {
+            return "the function \"complete\"";
+        }
+        return {};
     }
 
     void prepare(std::uint64_t request, const HttpClient::Request& info) const {

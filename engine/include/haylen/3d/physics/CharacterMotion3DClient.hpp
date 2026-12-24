@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1b5d61b4249d43f4a3e7279dc9d1a95a89277543af73d3a6404af91b4ed15786`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `edbfd726e06b7b99a4c44d7d4250a5c47c9581eb1d40fe853403f7dd3ed107aa`.
 #pragma once
 
 #include <array>
@@ -169,6 +169,38 @@ class CharacterMotion3DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->move == nullptr) {
+            return "the function \"move\"";
+        }
+        if (table->refreshGround == nullptr) {
+            return "the function \"refreshGround\"";
+        }
+        if (table->getTransform == nullptr) {
+            return "the function \"getTransform\"";
+        }
+        if (table->setTransform == nullptr) {
+            return "the function \"setTransform\"";
+        }
+        if (table->getGround == nullptr) {
+            return "the function \"getGround\"";
+        }
+        if (table->setShape == nullptr) {
+            return "the function \"setShape\"";
+        }
+        if (table->configure == nullptr) {
+            return "the function \"configure\"";
+        }
+        if (table->getBodyId == nullptr) {
+            return "the function \"getBodyId\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] haylen::math::Vec3 move(const CharacterMotion3DClient::Move& motion) const {
         const HaylenPhysics3DCharacterMotion3DMove motionValue = CharacterMotion3DClient::Move::toC(motion);
         HaylenVec3 result{};
@@ -221,6 +253,9 @@ class CharacterMotion3DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

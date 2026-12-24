@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `72b7e66d820d49db9e2a945ac4b26aff6b00e2e77cfe9eb51c2c067c4d83c4f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `46c3a9fe48b9e01a669a49f3d717d05cb8f7d4f9b7e810e2610ff95c1c856539`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class CurveShapesProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject entry, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CurveShapesClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(entry, CurveShapesClient::kName, "add", "entry");
+            haylen::core::ContractArguments::requireWhole<CurveShapeClient>(entry, CurveShapesClient::kName, "add", "entry");
             haylen::core::ContractArguments::requireOwner(owner, CurveShapesClient::kName, "add", "owner");
             *result = static_cast<CurveShapesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), CurveShapeClient(entry), owner);
         });

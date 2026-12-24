@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `00992db5cabf84e9f368a9421f593e5849bd6a2649cc61023c60064d413ec963`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `784c9738dd99199f917dc3e912dd56abfcf76f48251cb86ce54b052e84e165fb`.
 #pragma once
 
 #include <cstdint>
@@ -42,11 +42,19 @@ class ComponentControlProvider {
         return {};
     }
 
-    virtual void handlePointer(HaylenInstance node, const LayerClient::Pointer& event) = 0;
-    [[nodiscard]] virtual bool handleKey(HaylenInstance node, const LayerClient::Key& event) = 0;
-    [[nodiscard]] virtual bool handleAction(HaylenInstance node, const LayerClient::Action& event) = 0;
-    [[nodiscard]] virtual std::uint32_t getStates(HaylenInstance node) = 0;
-    [[nodiscard]] virtual bool describe(HaylenInstance node, AccessibilityElementsClient elements) = 0;
+    virtual void handlePointer(HaylenInstance /*node*/, const LayerClient::Pointer& /*event*/) {}
+    [[nodiscard]] virtual bool handleKey(HaylenInstance /*node*/, const LayerClient::Key& /*event*/) {
+        return false;
+    }
+    [[nodiscard]] virtual bool handleAction(HaylenInstance /*node*/, const LayerClient::Action& /*event*/) {
+        return false;
+    }
+    [[nodiscard]] virtual std::uint32_t getStates(HaylenInstance /*node*/) {
+        return 0;
+    }
+    [[nodiscard]] virtual bool describe(HaylenInstance /*node*/, AccessibilityElementsClient /*elements*/) {
+        return false;
+    }
 
   protected:
     ComponentControlProvider() = default;

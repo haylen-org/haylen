@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `31ba7dbf23e63cd375ccc3c226f53d79eca0e86afeea2d979d362422dddd16fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `077ae47f72e63165b6ec38fbc77256372721d57bdd460b5d84de77add8113168`.
 #pragma once
 
 #include <cstdint>
@@ -85,6 +85,7 @@ class ScenesProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "push");
+            haylen::core::ContractArguments::requireWholeOrNone<TransitionClient>(options->custom, ScenesClient::kName, "push", "options.custom");
             const auto optionsValue = ScenesClient::Change::fromC(*options);
             handed.pass();
             *result = static_cast<ScenesProvider*>(self)->push(haylen::core::ContractValues::fromC(type), optionsValue);
@@ -102,6 +103,7 @@ class ScenesProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "replace");
+            haylen::core::ContractArguments::requireWholeOrNone<TransitionClient>(options->custom, ScenesClient::kName, "replace", "options.custom");
             const auto optionsValue = ScenesClient::Change::fromC(*options);
             handed.pass();
             *result = static_cast<ScenesProvider*>(self)->replace(haylen::core::ContractValues::fromC(type), optionsValue);
@@ -131,6 +133,7 @@ class ScenesProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "pop");
+            haylen::core::ContractArguments::requireWholeOrNone<TransitionClient>(options->custom, ScenesClient::kName, "pop", "options.custom");
             const auto optionsValue = ScenesClient::Change::fromC(*options);
             handed.pass();
             static_cast<ScenesProvider*>(self)->pop(optionsValue);
@@ -165,7 +168,8 @@ class ScenesProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "pushScene");
-            haylen::core::ContractArguments::require(scene, ScenesClient::kName, "pushScene", "scene");
+            haylen::core::ContractArguments::requireWhole<SceneClient>(scene, ScenesClient::kName, "pushScene", "scene");
+            haylen::core::ContractArguments::requireWholeOrNone<TransitionClient>(options->custom, ScenesClient::kName, "pushScene", "options.custom");
             const auto optionsValue = ScenesClient::Change::fromC(*options);
             handed.pass();
             static_cast<ScenesProvider*>(self)->pushScene(SceneClient(scene), optionsValue);
@@ -184,7 +188,8 @@ class ScenesProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "replaceScene");
-            haylen::core::ContractArguments::require(scene, ScenesClient::kName, "replaceScene", "scene");
+            haylen::core::ContractArguments::requireWhole<SceneClient>(scene, ScenesClient::kName, "replaceScene", "scene");
+            haylen::core::ContractArguments::requireWholeOrNone<TransitionClient>(options->custom, ScenesClient::kName, "replaceScene", "options.custom");
             const auto optionsValue = ScenesClient::Change::fromC(*options);
             handed.pass();
             static_cast<ScenesProvider*>(self)->replaceScene(SceneClient(scene), optionsValue);
@@ -219,6 +224,7 @@ class ScenesProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "popTo");
+            haylen::core::ContractArguments::requireWholeOrNone<TransitionClient>(options->custom, ScenesClient::kName, "popTo", "options.custom");
             const auto optionsValue = ScenesClient::Change::fromC(*options);
             handed.pass();
             static_cast<ScenesProvider*>(self)->popTo(level, optionsValue);
@@ -237,7 +243,8 @@ class ScenesProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "preload");
-            haylen::core::ContractArguments::require(scene, ScenesClient::kName, "preload", "scene");
+            haylen::core::ContractArguments::requireWhole<SceneClient>(scene, ScenesClient::kName, "preload", "scene");
+            haylen::core::ContractArguments::requireWholeOrNone<TransitionClient>(options->custom, ScenesClient::kName, "preload", "options.custom");
             const auto optionsValue = ScenesClient::Change::fromC(*options);
             handed.pass();
             static_cast<ScenesProvider*>(self)->preload(SceneClient(scene), optionsValue);

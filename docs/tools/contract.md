@@ -141,6 +141,27 @@ An object that may be missing carries the key `optional` with `true` on its fiel
 }
 ```
 
+A function of an interface that a provider may leave out carries the key `optional`, which says what a call of it does then:
+
+- With `answers`, the call answers that value: a boolean, a number, a name of the enum, or `null` for the empty value of any other kind and for a function that returns nothing. A function that returns something also says in `documentation` what an app sees then, since the value alone does not tell what the engine draws or keeps.
+- With `fails`, the call fails with `unsupported` and that sentence.
+
+```json
+{
+  "name": "Painter",
+  "documentation": "Paints strokes.",
+  "requiresOne": [["drawOutline", "fillArea"]],
+  "together": [["save", "restore"]],
+  "functions": [
+    {"name": "isWet", "optional": {"answers": false, "documentation": "The registry paints the next round at once."}, "documentation": "Tells whether the paint is still wet.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the paint is wet."}}
+  ]
+}
+```
+
+A provider in C leaves the pointer of its table null, one in C++ does not override the function, and one in Lua has no method of that name. The client answers without a call, and the callbacks and the objects that the call hands over are released.
+
+The key `requiresOne` of an interface lists functions of which a provider gives at least one, and `together` functions of which it gives all or none. A registration, and a call that takes an object over, refuses a table that lacks a function that is not optional or that breaks one of the lists, with `invalid` and a sentence that names what is missing. An object of Lua that lacks a method that is not optional fails the call of that method with `unsupported`. In C++, the compiler asks for every function that is not optional, and no check of the lists runs, since the base class fills the whole table.
+
 An object that the receiver of a call takes over carries the key `taken` with `true` on its parameter, or on its field of the struct that the call takes, and the reference writes `taken` before its type. The receiver releases such an object exactly once, whenever it no longer needs it and also when the call fails, so the caller never uses or releases it again. Only an object whose interface has the function `release` takes the key. Every other object stays with the caller, which a receiver that keeps one asks to stay valid in the documentation, such as the scene of `isPreloaded`, which the question leaves where it was.
 
 ```json
@@ -184,13 +205,14 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - Every function names its thread and its errors, an empty list when it cannot fail.
 - Every type parses as a kind and names an entry that exists.
 - No field and no parameter takes a name that the C form of a struct or a function keeps for itself: `header`, `next`, `self`, `error` and `result`, and no parameter of a function that can fail is named `failure` or `code`.
-- No function is named `getObject`, `getClient`, `isPresent` or `getKnownChains`, which the clients and the providers of the C++ layer have themselves.
+- No function is named `getObject`, `getClient`, `isPresent`, `findMissing` or `getKnownChains`, which the clients and the providers of the C++ layer have themselves.
 - A function returns no list, sink or callback, which it takes as a parameter instead.
 - A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
 - A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
 - A registration says with the key `registration` what it belongs to, `object` only where its first parameter names an object and `service` only where it names none, and names the errors `invalid` and `stale`.
+- Only a function of an interface is `optional`, and never `release`. Its answer is a value of its type, one that returns something says what an app sees then, one with `fails` names the error `unsupported`, and one that returns a variant takes only `fails`. The lists `requiresOne` and `together` name optional functions alone.
 - A service with `absent` names the error `unsupported` in every function that can fail, which its client throws where no plugin provides the service.
-- Every documentation, and the sentence of `absent`, is a sentence that starts with a capital letter or a backtick and ends with a period.
+- Every documentation, and the sentences of `absent` and `fails`, is a sentence that starts with a capital letter or a backtick and ends with a period.
 - Every field of an event takes a kind that a property of the type registry holds: `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`, `string`, `vec2`, `vec3`, `vec4`, `dvec3`, `quat` or `color`.
 - No two events of the description share a name, which names one type of the type registry, and no two contexts name one Lua module.
 

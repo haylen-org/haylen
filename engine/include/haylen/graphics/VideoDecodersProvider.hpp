@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `3bfaf9a6354a3e9fbabdaa4d6cbfc0c4246ede56ce285299a83329e52536ee69`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `ffb93306557b5415063884ad348bc2be1fdc17584e8c3bb5c2a4f0f0244c2a67`.
 #pragma once
 
 #include <cstdint>
@@ -55,7 +55,7 @@ class VideoDecodersProvider {
     static HaylenResult addEntry(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoDecodersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(decoder, VideoDecodersClient::kName, "add", "decoder");
+            haylen::core::ContractArguments::requireWhole<VideoDecoderClient>(decoder, VideoDecodersClient::kName, "add", "decoder");
             haylen::core::ContractArguments::requireOwner(owner, VideoDecodersClient::kName, "add", "owner");
             *result = static_cast<VideoDecodersProvider*>(self)->add(VideoDecoderClient(decoder), owner);
         });
@@ -71,7 +71,7 @@ class VideoDecodersProvider {
         return haylen::core::ContractGuard::run(error, [&]() noexcept {
             haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
         }, [&](auto& handed) {
-            haylen::core::ContractArguments::require(file, VideoDecodersClient::kName, "open", "file");
+            haylen::core::ContractArguments::requireWhole<haylen::io::PackageReaderClient>(file, VideoDecodersClient::kName, "open", "file");
             handed.pass();
             *result = static_cast<VideoDecodersProvider*>(self)->open(haylen::io::PackageReaderClient(file), haylen::core::ContractValues::fromC(path)).getObject();
         });

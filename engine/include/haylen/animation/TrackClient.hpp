@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `77a78b6cac0fd02cc3f799fc9c377e7f49b68190754f78c41c19306e5b1ce1d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `01ddfc87886a54457bed962f0142bc150ba656b70036dc94c11c1e3a56ff3d82`.
 #pragma once
 
 #include <cstdint>
@@ -56,6 +56,14 @@ class TrackClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->apply == nullptr) {
+            return "the function \"apply\"";
+        }
+        return {};
+    }
+
     void apply(const TrackClient::Sample& sample) const {
         const HaylenAnimationTrackSample sampleValue = TrackClient::Sample::toC(sample);
         haylen::core::ContractGuard::Collector failure;
@@ -64,6 +72,9 @@ class TrackClient final {
     }
 
     [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t tree, std::uint64_t node, std::string_view target) const {
+        if (table->getRest == nullptr) {
+            return {};
+        }
         HaylenVec4 result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getRest(self, tree, node, haylen::core::ContractValues::toC(target), &result, failure.getError());

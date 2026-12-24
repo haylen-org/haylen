@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `1402029a896369b796e9c708b5092c902f9063d24ddb0f67dfca25a1ca9663fa`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `a5bbe7fc030365ec69e667a598e3ce6fb1b3d04c9858f9187297766a27444155`.
 #pragma once
 
 #include <cstdint>
@@ -49,19 +49,39 @@ class LoadingViewClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->render == nullptr) {
+            return "the function \"render\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void enter() const {
+        if (table->enter == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->enter(self, failure.getError());
         failure.check(code, kName, "enter");
     }
 
     void exit() const {
+        if (table->exit == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->exit(self, failure.getError());
         failure.check(code, kName, "exit");
     }
 
     void update(float delta, const LoadingViewClient::Progress& progress) const {
+        if (table->update == nullptr) {
+            return;
+        }
         const HaylenScenesLoadingViewProgress progressValue = LoadingViewClient::Progress::toC(progress);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, delta, &progressValue, failure.getError());
@@ -76,6 +96,9 @@ class LoadingViewClient final {
     }
 
     void ui(const LoadingViewClient::Progress& progress) const {
+        if (table->ui == nullptr) {
+            return;
+        }
         const HaylenScenesLoadingViewProgress progressValue = LoadingViewClient::Progress::toC(progress);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->ui(self, &progressValue, failure.getError());
@@ -83,6 +106,9 @@ class LoadingViewClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

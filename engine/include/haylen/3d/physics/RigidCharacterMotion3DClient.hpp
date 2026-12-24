@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2ff7c9f0c41670b3985bc4001d5ad48ba4797cc10ba31830cf110c10949735be`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8d34b3dfe1dac004a22174b3c8c81261fb43d752cc8af2a923bbfd1c8e1579d6`.
 #pragma once
 
 #include <cstdint>
@@ -78,6 +78,41 @@ class RigidCharacterMotion3DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->findGround == nullptr) {
+            return "the function \"findGround\"";
+        }
+        if (table->getVelocity == nullptr) {
+            return "the function \"getVelocity\"";
+        }
+        if (table->setVelocity == nullptr) {
+            return "the function \"setVelocity\"";
+        }
+        if (table->getTransform == nullptr) {
+            return "the function \"getTransform\"";
+        }
+        if (table->setTransform == nullptr) {
+            return "the function \"setTransform\"";
+        }
+        if (table->getGround == nullptr) {
+            return "the function \"getGround\"";
+        }
+        if (table->setShape == nullptr) {
+            return "the function \"setShape\"";
+        }
+        if (table->configure == nullptr) {
+            return "the function \"configure\"";
+        }
+        if (table->getBodyId == nullptr) {
+            return "the function \"getBodyId\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void findGround() const noexcept {
         table->findGround(self);
     }
@@ -129,6 +164,9 @@ class RigidCharacterMotion3DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

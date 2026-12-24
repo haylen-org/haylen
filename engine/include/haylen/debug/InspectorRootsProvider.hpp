@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `bb65c59bd2f8a84d1b93ee5be1c8f7932e24586eb0e74b22b1080d32e6263180`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `7ca25eb03fc2770c34f3ff2f1104a1045c7a41c30aff638cf0b22cdd64ec741c`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class InspectorRootsProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject root, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InspectorRootsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(root, InspectorRootsClient::kName, "add", "root");
+            haylen::core::ContractArguments::requireWhole<InspectorRootClient>(root, InspectorRootsClient::kName, "add", "root");
             haylen::core::ContractArguments::requireOwner(owner, InspectorRootsClient::kName, "add", "owner");
             *result = static_cast<InspectorRootsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), InspectorRootClient(root), owner);
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `5276ce8cd160fc5535eabeafb57f756e9cf7cb063cc05078765d79a9a3604b76`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b4b4a9887e32dcc1fb119ec69ad963a3bbb60e22e988761bfc1063cfb416d4e9`.
 #pragma once
 
 #include <cstdint>
@@ -10,7 +10,10 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/gpu/DeviceFactoryClient.hpp"
+#include "haylen/gpu/DeviceRequesterClient.hpp"
+#include "haylen/gpu/GlContextClient.hpp"
 #include "haylen/gpu/GraphicsDeviceClient.hpp"
+#include "haylen/gpu/WindowTransactionsClient.hpp"
 
 namespace haylen::gpu {
 

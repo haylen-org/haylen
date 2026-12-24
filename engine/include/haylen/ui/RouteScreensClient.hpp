@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f993f92d08b83471d785a9e01ad94cdf2f00045681a81c44670548213da1aa34`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b4186ebb886d7a37d68e05f631daa130a2dc58c3d6de0abcdc9f26fa8d3be322`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,17 @@ class RouteScreensClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->makeScreen == nullptr) {
+            return "the function \"makeScreen\"";
+        }
+        if (table->unmatched == nullptr) {
+            return "the function \"unmatched\"";
+        }
+        return {};
     }
 
     [[nodiscard]] ScreenClient makeScreen(std::string_view route, const haylen::core::Variant& parameters) const {

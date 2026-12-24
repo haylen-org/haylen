@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `165e393efa8a2dca895253357cbbdc1c7b98afb4cbc0608e0c50adb24aa55436`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `1c196bd79ede7a93d47f12ee984dea29d27cfe786511c9c4669e05c814adc3d6`.
 #pragma once
 
 #include <cstdint>
@@ -71,6 +71,20 @@ class SkeletonModifier2DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->create == nullptr) {
+            return "the function \"create\"";
+        }
+        if (table->apply == nullptr) {
+            return "the function \"apply\"";
+        }
+        if ((table->save == nullptr) != (table->restore == nullptr)) {
+            return "all of the functions \"save\" and \"restore\" or none of them";
+        }
+        return {};
+    }
+
     [[nodiscard]] std::uint64_t create(const SkeletonModifier2DClient::Options& options) const {
         const HaylenAnimation2DSkeletonModifier2DOptions optionsValue = SkeletonModifier2DClient::Options::toC(options);
         uint64_t result{};
@@ -81,6 +95,9 @@ class SkeletonModifier2DClient final {
     }
 
     void bind(std::uint64_t modifier, Skeleton2DClient skeleton) const {
+        if (table->bind == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->bind(self, modifier, skeleton.getObject(), failure.getError());
         failure.check(code, kName, "bind");
@@ -93,28 +110,43 @@ class SkeletonModifier2DClient final {
     }
 
     [[nodiscard]] bool isMoving(std::uint64_t modifier) const noexcept {
+        if (table->isMoving == nullptr) {
+            return false;
+        }
         return table->isMoving(self, modifier);
     }
 
     void reset(std::uint64_t modifier) const {
+        if (table->reset == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->reset(self, modifier, failure.getError());
         failure.check(code, kName, "reset");
     }
 
     void save(std::uint64_t modifier, HaylenSink values) const {
+        if (table->save == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->save(self, modifier, values, failure.getError());
         failure.check(code, kName, "save");
     }
 
     void restore(std::uint64_t modifier, std::span<const float> values) const {
+        if (table->restore == nullptr) {
+            return;
+        }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->restore(self, modifier, values.data(), values.size(), failure.getError());
         failure.check(code, kName, "restore");
     }
 
     void destroy(std::uint64_t modifier) const noexcept {
+        if (table->destroy == nullptr) {
+            return;
+        }
         table->destroy(self, modifier);
     }
 

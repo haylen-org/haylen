@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bb03f028d53e3a7a84d21d187ef97ef63171d835913a5dbbd16b45b44b161dcb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `136d0f2082f59a1d4f56892f6f81a56eef40dc561ccfa834e4341fb983a9e224`.
 #pragma once
 
 #include <cstddef>
@@ -28,71 +28,92 @@ class ScriptedLanguageProviderProvider final : public haylen::ui::LanguageProvid
 
     void suggest(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
         // clang-format off
-        runMethod("suggest", [&](lua_State* L) {
+        const bool given = tryMethod("suggest", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderSuggestionsAnswer);
             callCompleting(L, "suggest", 2);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::LanguageProviderProvider::suggest(request, done);
+        }
     }
 
     void hover(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
         // clang-format off
-        runMethod("hover", [&](lua_State* L) {
+        const bool given = tryMethod("hover", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderHoverAnswer);
             callCompleting(L, "hover", 2);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::LanguageProviderProvider::hover(request, done);
+        }
     }
 
     void signature(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
         // clang-format off
-        runMethod("signature", [&](lua_State* L) {
+        const bool given = tryMethod("signature", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderSignatureAnswer);
             callCompleting(L, "signature", 2);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::LanguageProviderProvider::signature(request, done);
+        }
     }
 
     void findActions(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
         // clang-format off
-        runMethod("findActions", [&](lua_State* L) {
+        const bool given = tryMethod("findActions", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderActionsAnswer);
             callCompleting(L, "findActions", 2);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::LanguageProviderProvider::findActions(request, done);
+        }
     }
 
     void format(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
         // clang-format off
-        runMethod("format", [&](lua_State* L) {
+        const bool given = tryMethod("format", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderEditsAnswer);
             callCompleting(L, "format", 2);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::LanguageProviderProvider::format(request, done);
+        }
     }
 
     void diagnose(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
         // clang-format off
-        runMethod("diagnose", [&](lua_State* L) {
+        const bool given = tryMethod("diagnose", [&](lua_State* L) {
             pushUiLanguageProviderRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, done, &callUiLanguageProviderDiagnosticsAnswer);
             callCompleting(L, "diagnose", 2);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::LanguageProviderProvider::diagnose(request, done);
+        }
     }
 
     void cancel(std::uint64_t id) override {
         // clang-format off
-        runMethod("cancel", [&](lua_State* L) {
+        const bool given = tryMethod("cancel", [&](lua_State* L) {
             haylen::lua::Stack::push(L, id);
             callMethod(L, 1, 0);
         });
         // clang-format on
+        if (!given) {
+            haylen::ui::LanguageProviderProvider::cancel(id);
+        }
     }
 
   private:

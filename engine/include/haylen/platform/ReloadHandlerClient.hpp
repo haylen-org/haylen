@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `79aa1ec5f81e8c991b1f1099d8074c83c348a833d0ef2605dfaa5387e839531c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6bd2ee7b624f0b692bf3593d9516367af32224a46ce33255169066d69bd161df`.
 #pragma once
 
 #include <array>
@@ -56,6 +56,14 @@ class ReloadHandlerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->reload == nullptr) {
+            return "the function \"reload\"";
+        }
+        return {};
     }
 
     [[nodiscard]] ReloadHandlerClient::Result reload(std::string_view path) const {

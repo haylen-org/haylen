@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `41f824567b772cf838f2667bcad867e104249687a413a6d23cacb549c352bd69`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `2c1d3e7ab3159b1f16e5c43ec1188b908048953cc4b3c73b4d8eab5c1f05bb29`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,7 @@ class FontFormatsProvider {
     static HaylenResult addEntry(void* self, HaylenObject format, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FontFormatsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(format, FontFormatsClient::kName, "add", "format");
+            haylen::core::ContractArguments::requireWhole<FontFormatClient>(format, FontFormatsClient::kName, "add", "format");
             haylen::core::ContractArguments::requireOwner(owner, FontFormatsClient::kName, "add", "owner");
             *result = static_cast<FontFormatsProvider*>(self)->add(FontFormatClient(format), owner);
         });

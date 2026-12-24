@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `411c40713b0957a8732c0eef81bcbc0f31ce0517ca19f405dd2471dd7d84f116`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c2821e631a1d66e3c748052c2a837088436c7c7ac4a351c5c7a568a883d43910`.
 #pragma once
 
 #include <array>
@@ -142,6 +142,35 @@ class VideoReaderClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getInfo == nullptr) {
+            return "the function \"getInfo\"";
+        }
+        if (table->readFrame == nullptr) {
+            return "the function \"readFrame\"";
+        }
+        if (table->readAudio == nullptr) {
+            return "the function \"readAudio\"";
+        }
+        if (table->seek == nullptr) {
+            return "the function \"seek\"";
+        }
+        if (table->play == nullptr) {
+            return "the function \"play\"";
+        }
+        if (table->pause == nullptr) {
+            return "the function \"pause\"";
+        }
+        if (table->getTime == nullptr) {
+            return "the function \"getTime\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] VideoReaderClient::Info getInfo() const noexcept {
         HaylenPlatformVideoReaderInfo result{};
         table->getInfo(self, &result);
@@ -183,6 +212,9 @@ class VideoReaderClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

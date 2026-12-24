@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3aafdd20d6634658c34cc02dab114ec41af4f7dc7baae25813d2c5bf2a89a75d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2bd7d4ddb472751f07adcfd4db09ad370092f2ad956564ce3f4ef8e3cebcdbe0`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,38 @@ class NativeViewContentClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getWindow == nullptr) {
+            return "the function \"getWindow\"";
+        }
+        if (table->getAccessible == nullptr) {
+            return "the function \"getAccessible\"";
+        }
+        if (table->setParams == nullptr) {
+            return "the function \"setParams\"";
+        }
+        if (table->setVisible == nullptr) {
+            return "the function \"setVisible\"";
+        }
+        if (table->pointer == nullptr) {
+            return "the function \"pointer\"";
+        }
+        if (table->key == nullptr) {
+            return "the function \"key\"";
+        }
+        if (table->text == nullptr) {
+            return "the function \"text\"";
+        }
+        if (table->focus == nullptr) {
+            return "the function \"focus\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::uint64_t getWindow() const noexcept {
@@ -66,6 +98,9 @@ class NativeViewContentClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

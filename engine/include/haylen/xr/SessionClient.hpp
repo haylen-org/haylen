@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `9b93023cd9a8772e1622af74d5239de27790c5a2dadc93ffa538248aa3b949c5`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c05a4938e7d931377320dd7512e56644757961ca14ea6572fade49b083e6962a`.
 #pragma once
 
 #include <array>
@@ -539,6 +539,149 @@ class SessionClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getState == nullptr) {
+            return "the function \"getState\"";
+        }
+        if (table->beginFrame == nullptr) {
+            return "the function \"beginFrame\"";
+        }
+        if (table->getView == nullptr) {
+            return "the function \"getView\"";
+        }
+        if (table->getTarget == nullptr) {
+            return "the function \"getTarget\"";
+        }
+        if (table->addLayer == nullptr) {
+            return "the function \"addLayer\"";
+        }
+        if (table->updateLayer == nullptr) {
+            return "the function \"updateLayer\"";
+        }
+        if (table->getLayerTarget == nullptr) {
+            return "the function \"getLayerTarget\"";
+        }
+        if (table->removeLayer == nullptr) {
+            return "the function \"removeLayer\"";
+        }
+        if (table->locate == nullptr) {
+            return "the function \"locate\"";
+        }
+        if (table->getBoundsCount == nullptr) {
+            return "the function \"getBoundsCount\"";
+        }
+        if (table->getBoundsPoint == nullptr) {
+            return "the function \"getBoundsPoint\"";
+        }
+        if (table->getInputCount == nullptr) {
+            return "the function \"getInputCount\"";
+        }
+        if (table->getInputSource == nullptr) {
+            return "the function \"getInputSource\"";
+        }
+        if (table->getInputProfile == nullptr) {
+            return "the function \"getInputProfile\"";
+        }
+        if (table->pulse == nullptr) {
+            return "the function \"pulse\"";
+        }
+        if (table->requestModels == nullptr) {
+            return "the function \"requestModels\"";
+        }
+        if (table->getModelCount == nullptr) {
+            return "the function \"getModelCount\"";
+        }
+        if (table->getModel == nullptr) {
+            return "the function \"getModel\"";
+        }
+        if (table->getModelData == nullptr) {
+            return "the function \"getModelData\"";
+        }
+        if (table->getModelNodeName == nullptr) {
+            return "the function \"getModelNodeName\"";
+        }
+        if (table->getModelNode == nullptr) {
+            return "the function \"getModelNode\"";
+        }
+        if (table->getActionCount == nullptr) {
+            return "the function \"getActionCount\"";
+        }
+        if (table->getActionName == nullptr) {
+            return "the function \"getActionName\"";
+        }
+        if (table->getActionState == nullptr) {
+            return "the function \"getActionState\"";
+        }
+        if (table->getFeatureCount == nullptr) {
+            return "the function \"getFeatureCount\"";
+        }
+        if (table->getFeature == nullptr) {
+            return "the function \"getFeature\"";
+        }
+        if (table->getBlendModeCount == nullptr) {
+            return "the function \"getBlendModeCount\"";
+        }
+        if (table->getOfferedBlendMode == nullptr) {
+            return "the function \"getOfferedBlendMode\"";
+        }
+        if (table->getBlendMode == nullptr) {
+            return "the function \"getBlendMode\"";
+        }
+        if (table->setBlendMode == nullptr) {
+            return "the function \"setBlendMode\"";
+        }
+        if (table->addAnchor == nullptr) {
+            return "the function \"addAnchor\"";
+        }
+        if (table->removeAnchor == nullptr) {
+            return "the function \"removeAnchor\"";
+        }
+        if (table->addHitTest == nullptr) {
+            return "the function \"addHitTest\"";
+        }
+        if (table->removeHitTest == nullptr) {
+            return "the function \"removeHitTest\"";
+        }
+        if (table->getNative == nullptr) {
+            return "the function \"getNative\"";
+        }
+        if (table->endFrame == nullptr) {
+            return "the function \"endFrame\"";
+        }
+        if (table->getFrameRateCount == nullptr) {
+            return "the function \"getFrameRateCount\"";
+        }
+        if (table->getOfferedFrameRate == nullptr) {
+            return "the function \"getOfferedFrameRate\"";
+        }
+        if (table->getFrameRate == nullptr) {
+            return "the function \"getFrameRate\"";
+        }
+        if (table->requestFrameRate == nullptr) {
+            return "the function \"requestFrameRate\"";
+        }
+        if (table->requestViewScale == nullptr) {
+            return "the function \"requestViewScale\"";
+        }
+        if (table->getFoveation == nullptr) {
+            return "the function \"getFoveation\"";
+        }
+        if (table->setFoveation == nullptr) {
+            return "the function \"setFoveation\"";
+        }
+        if (table->setDepthRange == nullptr) {
+            return "the function \"setDepthRange\"";
+        }
+        if (table->close == nullptr) {
+            return "the function \"close\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] SessionClient::State getState() const noexcept {
         return static_cast<SessionClient::State>(table->getState(self));
     }
@@ -830,6 +973,9 @@ class SessionClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

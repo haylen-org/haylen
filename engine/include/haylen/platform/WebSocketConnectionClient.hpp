@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0873a240e4489fcf4b78d2fe927ecd356969a0ce8db42e864fbf7410280b8b87`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `95802b35585d8346ac114a3ac6fc5abae3db97b6cf9bb428a76e94a9f67e3778`.
 #pragma once
 
 #include <array>
@@ -36,6 +36,23 @@ class WebSocketConnectionClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->send == nullptr) {
+            return "the function \"send\"";
+        }
+        if (table->close == nullptr) {
+            return "the function \"close\"";
+        }
+        if (table->getBufferedAmount == nullptr) {
+            return "the function \"getBufferedAmount\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void send(std::span<const std::byte> data, WebSocketConnectionClient::MessageKind kind) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->send(self, haylen::core::ContractValues::toC(data), static_cast<std::uint32_t>(kind), failure.getError());
@@ -51,6 +68,9 @@ class WebSocketConnectionClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

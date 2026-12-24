@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `bf0cd191a4adf8cb5b29d1b246b66766092d97aa8a1763434fb83adbcd69bf85`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d02ae214be196aa56df5c89e97bb47cb1030c9285b14a170195ced0598b9ad8a`.
 #pragma once
 
 #include <cstdint>
@@ -215,6 +215,29 @@ class TrackedVehicleMotion3DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->setInput == nullptr) {
+            return "the function \"setInput\"";
+        }
+        if (table->getEngineRPM == nullptr) {
+            return "the function \"getEngineRPM\"";
+        }
+        if (table->getGear == nullptr) {
+            return "the function \"getGear\"";
+        }
+        if (table->setGear == nullptr) {
+            return "the function \"setGear\"";
+        }
+        if (table->getWheel == nullptr) {
+            return "the function \"getWheel\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void setInput(const TrackedVehicleMotion3DClient::Input& value) const {
         const HaylenPhysics3DTrackedVehicleMotion3DInput valueValue = TrackedVehicleMotion3DClient::Input::toC(value);
         haylen::core::ContractGuard::Collector failure;
@@ -241,6 +264,9 @@ class TrackedVehicleMotion3DClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

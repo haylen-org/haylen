@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `cd1009ae26d8f81b7968dbedc9a5a349d7e95893a81374cda0534fb2e77f2993`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `57c3a35b4666e0c8829812ff585c19aa42f0b4e6ad51f08186e117c34d06a8bb`.
 #pragma once
 
 #include <string_view>
@@ -24,11 +24,25 @@ class GraphicsPreparationClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->isDone == nullptr) {
+            return "the function \"isDone\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] bool isDone() const noexcept {
         return table->isDone(self);
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

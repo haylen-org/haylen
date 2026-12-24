@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `57bd6381401920bc6ab4e2cfbb4132b70c697da79eaad06ca59b789e8f682bc7`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6851e45394672aec3f031ebcc6132d712d3e8868491603a5babdff58f3b6fb6a`.
 #pragma once
 
 #include <array>
@@ -79,6 +79,29 @@ class SocketClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getState == nullptr) {
+            return "the function \"getState\"";
+        }
+        if (table->send == nullptr) {
+            return "the function \"send\"";
+        }
+        if (table->shutdownSend == nullptr) {
+            return "the function \"shutdownSend\"";
+        }
+        if (table->getBufferedAmount == nullptr) {
+            return "the function \"getBufferedAmount\"";
+        }
+        if (table->close == nullptr) {
+            return "the function \"close\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] SocketClient::State getState() const noexcept {
         return static_cast<SocketClient::State>(table->getState(self));
     }
@@ -104,6 +127,9 @@ class SocketClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

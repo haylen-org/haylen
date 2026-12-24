@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `d516de6ac85fee1a6cae4fe62f171afae0be02cb027e2581b01dffc7050081e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `1bb91d53a86afb7c3243a014a1b69f853655270e39f849133bf08d9a2637899b`.
 #pragma once
 
 #include <functional>
@@ -37,7 +37,7 @@ class FakeAnimationStateGraphTarget final : public haylen::animation::StateGraph
         if (answers.canBlend) {
             return answers.canBlend();
         }
-        return {};
+        return haylen::animation::StateGraphTargetProvider::canBlend();
     }
 
     [[nodiscard]] float getDuration(std::string_view clip) override {
@@ -67,7 +67,9 @@ class FakeAnimationStateGraphTarget final : public haylen::animation::StateGraph
         calls.emplace_back("blend");
         if (answers.blend) {
             answers.blend(blend);
+            return;
         }
+        haylen::animation::StateGraphTargetProvider::blend(blend);
     }
 };
 

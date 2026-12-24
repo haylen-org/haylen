@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dff4eea1c64cdfddf97bb02b3500078faa40eb3d33773f6229915b33c15c91b0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6dd2f0493fcfa2af852f62aed258cf584660bd12dec6f16960c336c22f9eee7a`.
 #pragma once
 
 #include <cstdint>
@@ -78,6 +78,7 @@ class EmbeddedAppsProvider {
             haylen::core::ContractArguments::release(listener);
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddedAppsProvider*>(self)->getKnownChains(), EmbeddedAppsClient::kName, "open");
+            haylen::core::ContractArguments::requireWholeOrNone<haylen::io::PackageClient>(options->package, EmbeddedAppsClient::kName, "open", "options.package");
             const auto optionsValue = EmbeddedAppsClient::Options::fromC(*options);
             handed.pass();
             *result = static_cast<EmbeddedAppsProvider*>(self)->open(optionsValue, listener, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `731422dbf4c5b1a09e960cd6838ada069026032c5ec13e0018fe0b66ad8551ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `7a9b89a12d50d25b5305765648c0b9b4194178aaa5f24167887720b7718cf191`.
 #pragma once
 
 #include <cstdint>
@@ -51,6 +51,14 @@ class OutputTapClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->tap == nullptr) {
+            return "the function \"tap\"";
+        }
+        return {};
     }
 
     void tap(const OutputTapClient::Image& image) const {

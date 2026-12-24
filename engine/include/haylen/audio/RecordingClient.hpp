@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `182b8435f4ed17c6ff056d30985ec40b7cc97fca36ec527841401ed919cdabc8`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0aad42ffa3bfcf3624b59fb5a3e20b7fae830ba23bc5ff4c8451886b4e62f61f`.
 #pragma once
 
 #include <cstdint>
@@ -49,6 +49,26 @@ class RecordingClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getFormat == nullptr) {
+            return "the function \"getFormat\"";
+        }
+        if (table->start == nullptr) {
+            return "the function \"start\"";
+        }
+        if (table->stop == nullptr) {
+            return "the function \"stop\"";
+        }
+        if (table->getFailure == nullptr) {
+            return "the function \"getFailure\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] RecordingClient::Format getFormat() const noexcept {
         HaylenAudioRecordingFormat result{};
         table->getFormat(self, &result);
@@ -68,6 +88,9 @@ class RecordingClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

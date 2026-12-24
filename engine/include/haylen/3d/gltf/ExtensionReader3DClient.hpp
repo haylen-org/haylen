@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `81023c7d9dc133af193515ab8acdb6e6bbb88f20eb49592b289e877806b5b933`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `60bf36a16ebd14593dce77f3ea112e015de2bad8cf6ca346a66b3ddb3af5c948`.
 #pragma once
 
 #include <cstdint>
@@ -52,6 +52,14 @@ class ExtensionReader3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->read == nullptr) {
+            return "the function \"read\"";
+        }
+        return {};
     }
 
     void read(const ExtensionReader3DClient::Use& use, ExtensionDocument3DClient document) const {

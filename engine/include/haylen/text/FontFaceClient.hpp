@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `12cc96a1f940c71b9bf1808b93fd321ef459f8ed081d714e8de4eab0c8b94601`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `4a5979d5caa2f27a3f25d3288499bfe7d92d1acacb1d748f1d6abd3e8229c4c8`.
 #pragma once
 
 #include <array>
@@ -133,6 +133,29 @@ class FontFaceClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getMetrics == nullptr) {
+            return "the function \"getMetrics\"";
+        }
+        if (table->findGlyph == nullptr) {
+            return "the function \"findGlyph\"";
+        }
+        if (table->measure == nullptr) {
+            return "the function \"measure\"";
+        }
+        if (table->drawOutline == nullptr) {
+            return "the function \"drawOutline\"";
+        }
+        if (table->paint == nullptr) {
+            return "the function \"paint\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] FontFaceClient::Metrics getMetrics() const {
         HaylenTextFontFaceMetrics result{};
         haylen::core::ContractGuard::Collector failure;
@@ -170,6 +193,9 @@ class FontFaceClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

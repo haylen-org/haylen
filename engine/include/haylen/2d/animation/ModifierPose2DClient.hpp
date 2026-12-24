@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `2026d7ee183cda96c13da0861bbd4a17cad444ca6c97d5a475cb64109e1dad5c`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `a8155c7fd18bb5694c60dea481daaff65ce7d8c5bf60e68337928ba2cbeeecdb`.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,38 @@ class ModifierPose2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getDeltaSeconds == nullptr) {
+            return "the function \"getDeltaSeconds\"";
+        }
+        if (table->getWorld == nullptr) {
+            return "the function \"getWorld\"";
+        }
+        if (table->getLocal == nullptr) {
+            return "the function \"getLocal\"";
+        }
+        if (table->setLocal == nullptr) {
+            return "the function \"setLocal\"";
+        }
+        if (table->getModel == nullptr) {
+            return "the function \"getModel\"";
+        }
+        if (table->setModel == nullptr) {
+            return "the function \"setModel\"";
+        }
+        if (table->rotateModel == nullptr) {
+            return "the function \"rotateModel\"";
+        }
+        if (table->getTarget == nullptr) {
+            return "the function \"getTarget\"";
+        }
+        if (table->toSkeleton == nullptr) {
+            return "the function \"toSkeleton\"";
+        }
+        return {};
     }
 
     [[nodiscard]] float getDeltaSeconds() const noexcept {

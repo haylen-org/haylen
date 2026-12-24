@@ -71,14 +71,6 @@ class Particles2DTest : public ::testing::Test {
             }
         }
 
-        [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
-            return {};
-        }
-
-        [[nodiscard]] std::string_view getKernelProgram() noexcept override {
-            return {};
-        }
-
         int updates = 0;
     };
 

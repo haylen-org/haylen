@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `6e5bcb852f1e74207621b74327ecea9259c42fd18051172ba7313f55b2a73e34`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `5890fe68458ff4959ee8d1ff6349790aeff8b952b7fc6093eb4b954e8de8ad1c`.
 #pragma once
 
 #include <functional>
@@ -25,7 +25,9 @@ class FakeParticles3DModule3D final : public haylen::particles3d::Module3DProvid
         calls.emplace_back("update");
         if (answers.update) {
             answers.update(step);
+            return;
         }
+        haylen::particles3d::Module3DProvider::update(step);
     }
 
     [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
@@ -33,7 +35,7 @@ class FakeParticles3DModule3D final : public haylen::particles3d::Module3DProvid
         if (answers.getKernel) {
             return answers.getKernel();
         }
-        return {};
+        return haylen::particles3d::Module3DProvider::getKernel();
     }
 
     [[nodiscard]] std::string_view getKernelProgram() noexcept override {
@@ -41,7 +43,7 @@ class FakeParticles3DModule3D final : public haylen::particles3d::Module3DProvid
         if (answers.getKernelProgram) {
             return answers.getKernelProgram();
         }
-        return {};
+        return haylen::particles3d::Module3DProvider::getKernelProgram();
     }
 };
 

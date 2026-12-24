@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `63d8d688a061301eb8686475069b54430f84274c7b39ac1c07f3854a9ebb55b3`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `6a9c18a5097c4e28fbcb9e0106fdca7ba60cd471b69d096a04685608c46813ee`.
 #pragma once
 
 #include <string_view>
@@ -24,6 +24,20 @@ class TransferClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->cancel == nullptr) {
+            return "the function \"cancel\"";
+        }
+        if (table->isActive == nullptr) {
+            return "the function \"isActive\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void cancel() const noexcept {
         table->cancel(self);
     }
@@ -33,6 +47,9 @@ class TransferClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

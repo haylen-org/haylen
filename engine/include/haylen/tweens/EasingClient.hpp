@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `967926659c400fabca23b443cd65fb1f01f707af601934017e3f6286d2ce7c7b`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `a984d5bb4252370098248341c0232f4192d9736a402d06a6dbb8a8030f2104ed`.
 #pragma once
 
 #include <string_view>
@@ -22,6 +22,14 @@ class EasingClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->apply == nullptr) {
+            return "the function \"apply\"";
+        }
+        return {};
     }
 
     [[nodiscard]] float apply(float progress) const noexcept {

@@ -108,6 +108,12 @@ bool ScriptedProvider::pushMethod(lua_State* L, const char* function) const {
     return true;
 }
 
+bool ScriptedProvider::hasMethod(lua_State* L, int index, const char* function) {
+    const bool given = lua_getfield(L, index, function) == LUA_TFUNCTION;
+    lua_pop(L, 1);
+    return given;
+}
+
 void ScriptedProvider::failMissing(const char* function) const {
     throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The table that gives \"{}\" has no function \"{}\". Give the table every function of \"{}\".", serviceName, function, serviceName));
 }

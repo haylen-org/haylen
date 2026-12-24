@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `67c29d8856b3b1ead4a98e8fb4940590bd8b1cccf536967c3fc42056925aedd8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `944614c4b85c31fcaf34cecd85500862ff8c49766ef3e6407f28cf553b808726`.
 #pragma once
 
 #include <functional>
@@ -32,7 +32,7 @@ class FakeUiLanguageProvider final : public haylen::ui::LanguageProviderProvider
             answers.suggest(request, done);
             return;
         }
-        haylen::core::ContractCallback(done).release();
+        haylen::ui::LanguageProviderProvider::suggest(request, done);
     }
 
     void hover(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
@@ -41,7 +41,7 @@ class FakeUiLanguageProvider final : public haylen::ui::LanguageProviderProvider
             answers.hover(request, done);
             return;
         }
-        haylen::core::ContractCallback(done).release();
+        haylen::ui::LanguageProviderProvider::hover(request, done);
     }
 
     void signature(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
@@ -50,7 +50,7 @@ class FakeUiLanguageProvider final : public haylen::ui::LanguageProviderProvider
             answers.signature(request, done);
             return;
         }
-        haylen::core::ContractCallback(done).release();
+        haylen::ui::LanguageProviderProvider::signature(request, done);
     }
 
     void findActions(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
@@ -59,7 +59,7 @@ class FakeUiLanguageProvider final : public haylen::ui::LanguageProviderProvider
             answers.findActions(request, done);
             return;
         }
-        haylen::core::ContractCallback(done).release();
+        haylen::ui::LanguageProviderProvider::findActions(request, done);
     }
 
     void format(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
@@ -68,7 +68,7 @@ class FakeUiLanguageProvider final : public haylen::ui::LanguageProviderProvider
             answers.format(request, done);
             return;
         }
-        haylen::core::ContractCallback(done).release();
+        haylen::ui::LanguageProviderProvider::format(request, done);
     }
 
     void diagnose(const haylen::ui::LanguageProviderClient::Request& request, HaylenCallback done) override {
@@ -77,14 +77,16 @@ class FakeUiLanguageProvider final : public haylen::ui::LanguageProviderProvider
             answers.diagnose(request, done);
             return;
         }
-        haylen::core::ContractCallback(done).release();
+        haylen::ui::LanguageProviderProvider::diagnose(request, done);
     }
 
     void cancel(std::uint64_t id) override {
         calls.emplace_back("cancel");
         if (answers.cancel) {
             answers.cancel(id);
+            return;
         }
+        haylen::ui::LanguageProviderProvider::cancel(id);
     }
 };
 

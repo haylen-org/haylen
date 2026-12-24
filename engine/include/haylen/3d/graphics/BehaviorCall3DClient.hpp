@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `a1ca0c6d7010682cb5d8c64b3248005fa9f57dc241bde188047cdf5538cd6a61`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e0e9b0ae48d4da50758516dbe87c49e20c7d7bd4f635505ca7929c676a150bfb`.
 #pragma once
 
 #include <array>
@@ -69,6 +69,44 @@ class BehaviorCall3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getInput == nullptr) {
+            return "the function \"getInput\"";
+        }
+        if (table->setOutput == nullptr) {
+            return "the function \"setOutput\"";
+        }
+        if (table->follow == nullptr) {
+            return "the function \"follow\"";
+        }
+        if (table->resume == nullptr) {
+            return "the function \"resume\"";
+        }
+        if (table->delay == nullptr) {
+            return "the function \"delay\"";
+        }
+        if (table->cancelDelays == nullptr) {
+            return "the function \"cancelDelays\"";
+        }
+        if (table->getState == nullptr) {
+            return "the function \"getState\"";
+        }
+        if (table->setState == nullptr) {
+            return "the function \"setState\"";
+        }
+        if (table->getProperty == nullptr) {
+            return "the function \"getProperty\"";
+        }
+        if (table->setProperty == nullptr) {
+            return "the function \"setProperty\"";
+        }
+        if (table->getTime == nullptr) {
+            return "the function \"getTime\"";
+        }
+        return {};
     }
 
     [[nodiscard]] BehaviorCall3DClient::Value getInput(std::uint32_t input) const {

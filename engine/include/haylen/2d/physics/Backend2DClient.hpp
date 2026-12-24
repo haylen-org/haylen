@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ec5da2730df66360470ab43950c5fc8370bad477e96f482ceed8fc32fca9e800`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2fd021702dcce6bb3bee9d378e480e81d92a10de3f2f9cb7d32a2b893968a770`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,17 @@ class Backend2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getName == nullptr) {
+            return "the function \"getName\"";
+        }
+        if (table->createSimulation == nullptr) {
+            return "the function \"createSimulation\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view getName() const noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `1e652c01fb2d5def59cc4e88bc5f00c5f1d8b9b5690ce019693a1c6e94b99be0`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `e8ed6fe0844fddd487c9f7378ef66403fe0b0ac24bcf7782f511412ef08095a2`.
 #pragma once
 
 #include <cstdint>
@@ -80,6 +80,20 @@ class Skeleton2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getBoneCount == nullptr) {
+            return "the function \"getBoneCount\"";
+        }
+        if (table->getBone == nullptr) {
+            return "the function \"getBone\"";
+        }
+        if (table->findBone == nullptr) {
+            return "the function \"findBone\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::uint64_t getBoneCount() const noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `a0eb15c605e994e65c69d6f36b7e3dbcf920220405376658232cc3cb15b57d34`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `a29d62bb4c3f94cb26f5f665615a5134badb31b97d6e43565c93e131bb721c9d`.
 #pragma once
 
 #include <string_view>
@@ -23,6 +23,14 @@ class CatalogSourceClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->load == nullptr) {
+            return "the function \"load\"";
+        }
+        return {};
     }
 
     void load(std::string_view language) const {

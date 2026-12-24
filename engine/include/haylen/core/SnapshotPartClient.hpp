@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a87232db035dcbc3ca6559264e03d128d39828279b96c651941e722b3f9c1c04`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6c452b75c05e32bc69cef5af891cddcf213efd8dba3d41e8f82fe4d8163f1127`.
 #pragma once
 
 #include <cstdint>
@@ -23,6 +23,20 @@ class SnapshotPartClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->save == nullptr) {
+            return "the function \"save\"";
+        }
+        if (table->restore == nullptr) {
+            return "the function \"restore\"";
+        }
+        if (table->discard == nullptr) {
+            return "the function \"discard\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::uint64_t save(std::uint64_t step) const {

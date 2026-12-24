@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `dbd552d3e30c71d3ced10d5ad09d9517345bebfbfbb029d22d73133055444340`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0dd3f341dce5d2b738aff0a3b3200d78380cde931ca2515391be29b6465a57af`.
 #pragma once
 
 #include <cstddef>
@@ -54,6 +54,23 @@ class EffectClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->prepare == nullptr) {
+            return "the function \"prepare\"";
+        }
+        if (table->process == nullptr) {
+            return "the function \"process\"";
+        }
+        if (table->getTail == nullptr) {
+            return "the function \"getTail\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void prepare(const EffectClient::Format& format) const {
         const HaylenAudioEffectFormat formatValue = EffectClient::Format::toC(format);
         haylen::core::ContractGuard::Collector failure;
@@ -70,6 +87,9 @@ class EffectClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

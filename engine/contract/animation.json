@@ -151,6 +151,7 @@
         },
         {
           "name": "getRest",
+          "optional": {"answers": null, "documentation": "The animator blends the target from zero, and a target that no clip keys anymore goes to zero."},
           "documentation": "Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],
@@ -244,6 +245,7 @@
           ]
         }
       ],
+      "together": [["canBlend", "blend"]],
       "functions": [
         {
           "name": "hasClip",
@@ -257,6 +259,7 @@
         },
         {
           "name": "canBlend",
+          "optional": {"answers": false, "documentation": "A graph with a state that plays a tree is refused."},
           "documentation": "Whether the target blends the clips of blend trees. A graph with a state that plays a tree needs one that does.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],
@@ -292,6 +295,7 @@
         },
         {
           "name": "blend",
+          "optional": {"fails": "The character blends no clips."},
           "documentation": "Blends the clips of the trees that play over the clip that `play` played last, in every update of the player while a tree plays, and once more without a clip when the last tree ended. Only a target that blends gets the call.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],

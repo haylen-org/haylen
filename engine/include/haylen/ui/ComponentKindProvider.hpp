@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f8d15c33853550899a8e040198d43dbdb89b52a2ef86a73cd10f0a1ea74ae13e`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c4d6567af858f20a31705081415d3e85d24c573ebb99a9515f0755a37e88cb7e`.
 #pragma once
 
 #include <cstdint>
@@ -46,9 +46,11 @@ class ComponentKindProvider {
     }
 
     [[nodiscard]] virtual HaylenInstance create(const ComponentKindClient::Node& options) = 0;
-    virtual void destroy(HaylenInstance node) noexcept = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available, ComponentChildrenClient children) = 0;
-    virtual void arrange(HaylenInstance node, haylen::math::Rect2D bounds, ComponentChildrenClient children) = 0;
+    virtual void destroy(HaylenInstance /*node*/) noexcept {}
+    [[nodiscard]] virtual haylen::math::Vec2 measure(HaylenInstance /*node*/, haylen::math::Vec2 /*available*/, ComponentChildrenClient /*children*/) {
+        return {};
+    }
+    virtual void arrange(HaylenInstance /*node*/, haylen::math::Rect2D /*bounds*/, ComponentChildrenClient /*children*/) {}
     virtual void paint(HaylenInstance node, PainterClient painter, haylen::math::Rect2D bounds) = 0;
 
   protected:

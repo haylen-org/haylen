@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `a2d6e538b1a80f348562b48a82358bfffe00c213e9a28139cc13a341d4e76fc8`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `d077927b21ab41480f58f971bb33ca1d5f09b7f6837c8ae7dc35e2a1fdd3e937`.
 #pragma once
 
 #include <string_view>
@@ -24,6 +24,17 @@ class GraphicsPacerClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->play == nullptr) {
+            return "the function \"play\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     void play() const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->play(self, failure.getError());
@@ -31,6 +42,9 @@ class GraphicsPacerClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

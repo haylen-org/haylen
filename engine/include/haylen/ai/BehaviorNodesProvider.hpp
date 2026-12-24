@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `9072c18b0ebfad1d4e7248813fc78c1b087f6b2ca409d22889d5705bb9cdb910`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `63cd2312ee671f953c55606170061111d84222a9b009256ec5642e4fd718a455`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class BehaviorNodesProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject entry, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BehaviorNodesClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(entry, BehaviorNodesClient::kName, "add", "entry");
+            haylen::core::ContractArguments::requireWhole<BehaviorNodeClient>(entry, BehaviorNodesClient::kName, "add", "entry");
             haylen::core::ContractArguments::requireOwner(owner, BehaviorNodesClient::kName, "add", "owner");
             *result = static_cast<BehaviorNodesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), BehaviorNodeClient(entry), owner);
         });

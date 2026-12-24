@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e884fab6865fe5ddeab64300193aa702e68e55842c95455d1252674a9a174ce4`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `bdb88f1dd4af950c6eba8a64d9b32a5941ece62b3207c87671f240017ff277b5`.
 #pragma once
 
 #include <cstdint>
@@ -54,7 +54,7 @@ class LanguageProvidersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProvidersClient::kName, "add", {{capabilities == nullptr ? nullptr : &capabilities->header, HAYLEN_UI_LANGUAGE_PROVIDER_CAPABILITIES_TYPE, "haylen.ui.LanguageProvider.Capabilities"}}}, [&] {
             haylen::core::ContractChain::requireKnown(capabilities->header.next, static_cast<LanguageProvidersProvider*>(self)->getKnownChains(), LanguageProvidersClient::kName, "add");
-            haylen::core::ContractArguments::require(provider, LanguageProvidersClient::kName, "add", "provider");
+            haylen::core::ContractArguments::requireWhole<LanguageProviderClient>(provider, LanguageProvidersClient::kName, "add", "provider");
             haylen::core::ContractArguments::requireOwner(owner, LanguageProvidersClient::kName, "add", "owner");
             *result = static_cast<LanguageProvidersProvider*>(self)->add(haylen::core::ContractValues::fromC(language), LanguageProviderClient(provider), LanguageProviderClient::Capabilities::fromC(*capabilities), owner);
         });

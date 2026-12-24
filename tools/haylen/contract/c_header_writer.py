@@ -99,9 +99,18 @@ class CHeaderWriter:
             ]
         lines += [f"// {holder['documentation']}", f"typedef struct {table} {{"]
         for function in holder.get("functions", []):
-            lines += [f"    // {function['documentation']}", f"    {self.function_pointer(context, name, function)};"]
+            lines += [f"    // {function['documentation']}", *CHeaderWriter.left_out(function), f"    {self.function_pointer(context, name, function)};"]
         lines.append(f"}} {table};")
         return lines
+
+    @staticmethod
+    def left_out(function: dict[str, Any]) -> list[str]:
+        """The comment of a function that a table may leave out, which says what a call of it does then."""
+        if "optional" not in function:
+            return []
+        optional = function["optional"]
+        then = f'A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "{optional["fails"]}"' if "fails" in optional else optional.get("documentation", "A call then does nothing.")
+        return [f"    // The pointer may be null. {then}"]
 
     def function_pointer(self, context: str, owner: str, function: dict[str, Any]) -> str:
         parameters = ["void* self"]

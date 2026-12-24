@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `59457c0353a4e776d139dd945f31eacb81f5740d37a2efe38d5726be447ab256`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `feaf879c00c7fdcb890f2214e32df0a49fb660be288b6a8ad994e502f2ababc6`.
 #pragma once
 
 #include <array>
@@ -142,6 +142,23 @@ class BehaviorOperation3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->create == nullptr) {
+            return "the function \"create\"";
+        }
+        if (table->evaluate == nullptr) {
+            return "the function \"evaluate\"";
+        }
+        if (table->activate == nullptr) {
+            return "the function \"activate\"";
+        }
+        if (table->destroy == nullptr) {
+            return "the function \"destroy\"";
+        }
+        return {};
     }
 
     [[nodiscard]] BehaviorOperation3DClient::Node create(HaylenSink sockets, const BehaviorOperation3DClient::Options& options) const {

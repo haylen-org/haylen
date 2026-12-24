@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `1f01d2283ee9461adf5a339822138aa43e2ed8eb887790a2f3919bb25d1063e8`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `2e3b8b2e5572c8874a945764bcf1665edce6c190eadcbad67e529ebfc1abc82d`.
 #pragma once
 
 #include <cstdint>
@@ -43,13 +43,15 @@ class SkeletonModifier2DProvider {
     }
 
     [[nodiscard]] virtual std::uint64_t create(const SkeletonModifier2DClient::Options& options) = 0;
-    virtual void bind(std::uint64_t modifier, Skeleton2DClient skeleton) = 0;
+    virtual void bind(std::uint64_t /*modifier*/, Skeleton2DClient /*skeleton*/) {}
     virtual void apply(std::uint64_t modifier, ModifierPose2DClient pose) = 0;
-    [[nodiscard]] virtual bool isMoving(std::uint64_t modifier) noexcept = 0;
-    virtual void reset(std::uint64_t modifier) = 0;
-    virtual void save(std::uint64_t modifier, HaylenSink values) = 0;
-    virtual void restore(std::uint64_t modifier, std::span<const float> values) = 0;
-    virtual void destroy(std::uint64_t modifier) noexcept = 0;
+    [[nodiscard]] virtual bool isMoving(std::uint64_t /*modifier*/) noexcept {
+        return false;
+    }
+    virtual void reset(std::uint64_t /*modifier*/) {}
+    virtual void save(std::uint64_t /*modifier*/, HaylenSink /*values*/) {}
+    virtual void restore(std::uint64_t /*modifier*/, std::span<const float> /*values*/) {}
+    virtual void destroy(std::uint64_t /*modifier*/) noexcept {}
 
   protected:
     SkeletonModifier2DProvider() = default;

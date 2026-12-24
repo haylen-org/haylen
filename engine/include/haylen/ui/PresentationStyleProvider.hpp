@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `18d2efd92033c2161609b780ad1e2bab8ed7240d0afb89d4d593655352798d2f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `545fe29d736a6c8624e81112eea3b4e64252fdb21b44a339fc5c136c0ebbb735`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,9 @@ class PresentationStyleProvider {
     }
 
     [[nodiscard]] virtual PresentationStyleClient::Traits describe() = 0;
-    [[nodiscard]] virtual std::string_view adapt(const PresentationStyleClient::Frame& frame) = 0;
+    [[nodiscard]] virtual std::string_view adapt(const PresentationStyleClient::Frame& /*frame*/) {
+        return {};
+    }
     [[nodiscard]] virtual PresentationStyleClient::Layout layout(const PresentationStyleClient::Frame& frame) = 0;
 
   protected:

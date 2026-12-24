@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f99166052cdfbec3e526aad62eb7630610a00a22b14d09519d5d80d46226e785`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `0951455db2c8c954dc162e77ee36f87d5b9d35d6b298188d3da297de758a10a1`.
 #pragma once
 
 #include <cstdint>
@@ -134,6 +134,17 @@ class GuiAnchorClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->locate == nullptr) {
+            return "the function \"locate\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] GuiAnchorClient::Spot locate(const GuiAnchorClient::Frame& frame) const {
         const HaylenUiGuiAnchorFrame frameValue = GuiAnchorClient::Frame::toC(frame);
         HaylenUiGuiAnchorSpot result{};
@@ -144,6 +155,9 @@ class GuiAnchorClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

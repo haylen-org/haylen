@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `4cf5860729ba272d430749c4a6f49820212049c1611825353caeb39dcdecd3e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `a67e491ed95846e845b147f2a561c28f9761d22385e6be38e6c58652f03dc3e1`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class Modules3DProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Modules3DClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(module, Modules3DClient::kName, "add", "module");
+            haylen::core::ContractArguments::requireWhole<Module3DClient>(module, Modules3DClient::kName, "add", "module");
             haylen::core::ContractArguments::requireOwner(owner, Modules3DClient::kName, "add", "owner");
             *result = static_cast<Modules3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), Module3DClient(module), owner);
         });

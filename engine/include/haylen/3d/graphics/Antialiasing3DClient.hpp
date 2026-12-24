@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e0d15ace0212f597b491c8aa3df6e43cd421c7810b5ed9f5e6069d3f80f89288`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `be2e05c54535c14f35c03edbb44c3a3971da47a138cbf386feb24b637fb9a081`.
 #pragma once
 
 #include <cstdint>
@@ -170,6 +170,20 @@ class Antialiasing3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getNeeds == nullptr) {
+            return "the function \"getNeeds\"";
+        }
+        if (table->getJitter == nullptr) {
+            return "the function \"getJitter\"";
+        }
+        if (table->render == nullptr) {
+            return "the function \"render\"";
+        }
+        return {};
     }
 
     [[nodiscard]] Antialiasing3DClient::Needs getNeeds() const {

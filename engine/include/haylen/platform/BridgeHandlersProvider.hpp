@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `99d08c22223c3dbd44754468bb4221f2216e030bb47c0179aaf550c5c7c18ff3`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1f594418db409134815ee5398785e4d5770694bb20f05a6df87d09fa64834205`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class BridgeHandlersProvider {
     static HaylenResult addEntry(void* self, HaylenString method, HaylenObject handler, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BridgeHandlersClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(handler, BridgeHandlersClient::kName, "add", "handler");
+            haylen::core::ContractArguments::requireWhole<BridgeHandlerClient>(handler, BridgeHandlersClient::kName, "add", "handler");
             haylen::core::ContractArguments::requireOwner(owner, BridgeHandlersClient::kName, "add", "owner");
             *result = static_cast<BridgeHandlersProvider*>(self)->add(haylen::core::ContractValues::fromC(method), BridgeHandlerClient(handler), owner);
         });

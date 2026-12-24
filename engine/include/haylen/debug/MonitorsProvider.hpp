@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `17a9829213b39260fb980dfd597b279bcf53a066d6c7f8dede7a496d12ca4ba1`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `860966baa679b34a96118b18222d37643c9f59fd2cc1be457205db01b24ededb`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class MonitorsProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject monitor, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MonitorsClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(monitor, MonitorsClient::kName, "add", "monitor");
+            haylen::core::ContractArguments::requireWhole<MonitorClient>(monitor, MonitorsClient::kName, "add", "monitor");
             haylen::core::ContractArguments::requireOwner(owner, MonitorsClient::kName, "add", "owner");
             *result = static_cast<MonitorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MonitorClient(monitor), owner);
         });

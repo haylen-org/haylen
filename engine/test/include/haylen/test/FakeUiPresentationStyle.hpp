@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1deaddae70fb2815b9d5e4eb8f0361997c33902460aad5b045feca10b13f64ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e0c58f50d2c50db5cd6d2d3f57fecd75191fff25b992c19bca628f6b7e3c300b`.
 #pragma once
 
 #include <functional>
@@ -34,7 +34,7 @@ class FakeUiPresentationStyle final : public haylen::ui::PresentationStyleProvid
         if (answers.adapt) {
             return answers.adapt(frame);
         }
-        return {};
+        return haylen::ui::PresentationStyleProvider::adapt(frame);
     }
 
     [[nodiscard]] haylen::ui::PresentationStyleClient::Layout layout(const haylen::ui::PresentationStyleClient::Frame& frame) override {

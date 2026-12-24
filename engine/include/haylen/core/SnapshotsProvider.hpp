@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `f35675793e2abddebd3acfe7e749392f1678534f9c178da1134b82abc4929ff6`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `664a915189984234b08f8860e3de8f729ba0ca3840015c4f27409a782fd793b6`.
 #pragma once
 
 #include <cstdint>
@@ -61,7 +61,7 @@ class SnapshotsProvider {
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject part, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SnapshotsClient::kName, "add", {}}, [&] {
-            core::ContractArguments::require(part, SnapshotsClient::kName, "add", "part");
+            core::ContractArguments::requireWhole<SnapshotPartClient>(part, SnapshotsClient::kName, "add", "part");
             core::ContractArguments::requireOwner(owner, SnapshotsClient::kName, "add", "owner");
             *result = static_cast<SnapshotsProvider*>(self)->add(core::ContractValues::fromC(name), SnapshotPartClient(part), owner);
         });

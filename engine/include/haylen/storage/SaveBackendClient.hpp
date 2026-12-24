@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ff94b9bbafbc66f60af8326f9faa281ec48be397acf133359b736400f3e17add`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `fb8711e64b1e6e94360a7504242fc34cabd4b4299b09991ffeea615cbede03f0`.
 #pragma once
 
 #include <cstddef>
@@ -105,6 +105,23 @@ class SaveBackendClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->uploadSlot == nullptr) {
+            return "the function \"uploadSlot\"";
+        }
+        if (table->downloadSlot == nullptr) {
+            return "the function \"downloadSlot\"";
+        }
+        if (table->removeSlot == nullptr) {
+            return "the function \"removeSlot\"";
+        }
+        if (table->listSlots == nullptr) {
+            return "the function \"listSlots\"";
+        }
+        return {};
     }
 
     void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, HaylenCallback done) const {

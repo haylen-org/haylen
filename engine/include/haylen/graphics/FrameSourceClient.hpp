@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `186b55354ecffbc0a5161ad01c56266d72c42e2169f9a5bf956cc88431b97bb3`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `c03c42d73011818188b44845683b10cf3041f993b2688682b08a1f2dad87236c`.
 #pragma once
 
 #include <array>
@@ -116,6 +116,38 @@ class FrameSourceClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->beginFrame == nullptr) {
+            return "the function \"beginFrame\"";
+        }
+        if (table->closeEntry == nullptr) {
+            return "the function \"closeEntry\"";
+        }
+        if (table->prepare == nullptr) {
+            return "the function \"prepare\"";
+        }
+        if (table->upload == nullptr) {
+            return "the function \"upload\"";
+        }
+        if (table->readsScreen == nullptr) {
+            return "the function \"readsScreen\"";
+        }
+        if (table->renderOffscreen == nullptr) {
+            return "the function \"renderOffscreen\"";
+        }
+        if (table->composite == nullptr) {
+            return "the function \"composite\"";
+        }
+        if (table->endFrame == nullptr) {
+            return "the function \"endFrame\"";
+        }
+        if (table->getStats == nullptr) {
+            return "the function \"getStats\"";
+        }
+        return {};
     }
 
     void beginFrame(const FrameSourceClient::Frame& frame) const {

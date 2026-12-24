@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `9d08081dde36ab271c36a184b33328481e612971b36acb80af4558f615d30a74`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5015bb3eeb0c92c42ebfbe4a3b4e740b0ebaa85cd8e2da9fdad7163282e58655`.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,17 @@ class AccessibilityProviderClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->describe == nullptr) {
+            return "the function \"describe\"";
+        }
+        if (table->perform == nullptr) {
+            return "the function \"perform\"";
+        }
+        return {};
     }
 
     void describe(AccessibilityElementsClient elements) const {

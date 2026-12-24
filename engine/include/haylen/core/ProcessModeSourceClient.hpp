@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `896c8ea5a9d6330353bf5b9a35529c3a54c5cae966928574e6c5ab0f172f0ed4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `196cdabbdc9306a8e9f2db5300c85fcf1b295942a17fb6c3081ccce606b4505c`.
 #pragma once
 
 #include <cstdint>
@@ -26,11 +26,25 @@ class ProcessModeSourceClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getProcessMode == nullptr) {
+            return "the function \"getProcessMode\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] ProcessMode getProcessMode() const noexcept {
         return static_cast<ProcessMode>(table->getProcessMode(self));
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

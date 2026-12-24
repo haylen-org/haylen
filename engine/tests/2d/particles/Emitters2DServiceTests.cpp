@@ -42,12 +42,6 @@ class Emitters2DServiceTest : public ::testing::Test {
             ++updates;
             torch.destroy();
         }
-        [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
-            return {};
-        }
-        [[nodiscard]] std::string_view getKernelProgram() noexcept override {
-            return {};
-        }
 
         nodes2d::Node2D torch;
         int updates = 0;

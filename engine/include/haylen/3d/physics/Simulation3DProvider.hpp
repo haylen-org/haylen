@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `34c5b5da3d55b5b5acde38c8b140647548f064e3b89e4b95ff47a507bc7bdb9d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `106c2fe3c9f2af6bd2f1542acd6596a5033acca737c63b1409f78e39582c6bf5`.
 #pragma once
 
 #include <cstddef>
@@ -12,6 +12,7 @@
 #include "haylen/3d/physics/Shape3DClient.hpp"
 #include "haylen/3d/physics/ShapeChild3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
+#include "haylen/3d/physics/SoftBodyShape3DClient.hpp"
 #include "haylen/3d/physics/TrackedVehicleMotion3DClient.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"

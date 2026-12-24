@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `1ac73b47394dd539eb3a784b39ea51c552435257ad567ac05adfadc4f52c0c31`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `93b5b4f2e50dc4ea2afb7508f09c66b6c7a811581c7714b461c5e4942db50de1`.
 #pragma once
 
 #include <cstdint>
@@ -11,8 +11,11 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/DeviceFactoryClient.hpp"
+#include "haylen/gpu/DeviceRequesterClient.hpp"
 #include "haylen/gpu/DevicesClient.hpp"
+#include "haylen/gpu/GlContextClient.hpp"
 #include "haylen/gpu/GraphicsDeviceClient.hpp"
+#include "haylen/gpu/WindowTransactionsClient.hpp"
 
 namespace haylen::gpu {
 
@@ -56,7 +59,7 @@ class DevicesProvider {
     static HaylenResult addEntry(void* self, uint32_t api, HaylenObject factory, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DevicesClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(factory, DevicesClient::kName, "add", "factory");
+            haylen::core::ContractArguments::requireWhole<DeviceFactoryClient>(factory, DevicesClient::kName, "add", "factory");
             haylen::core::ContractArguments::requireOwner(owner, DevicesClient::kName, "add", "owner");
             *result = static_cast<DevicesProvider*>(self)->add(static_cast<Api>(api), DeviceFactoryClient(factory), owner);
         });

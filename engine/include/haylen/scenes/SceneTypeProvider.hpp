@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `14cf38a86fc5edf28486702eeeff2c9455e996c134e4bfb30c1c25b8b2af3315`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `847b4fb2da22e9857c0ffd51749b7b7e97858cf028ec32d333ee569dafdc335d`.
 #pragma once
 
 #include <cstdint>
@@ -41,23 +41,29 @@ class SceneTypeProvider {
         return {};
     }
 
-    [[nodiscard]] virtual bool load(HaylenHandle scene, const haylen::core::Variant& parameters) = 0;
-    virtual void enter(HaylenHandle scene, const haylen::core::Variant& parameters) = 0;
-    virtual void enterTransitionFinished(HaylenHandle scene) = 0;
-    virtual void exitTransitionStarted(HaylenHandle scene) = 0;
-    virtual void exit(HaylenHandle scene) = 0;
-    virtual void unload(HaylenHandle scene) = 0;
-    virtual void pause(HaylenHandle scene) = 0;
-    virtual void resume(HaylenHandle scene) = 0;
-    virtual void paused(HaylenHandle scene) = 0;
-    virtual void unpaused(HaylenHandle scene) = 0;
-    virtual void fixedUpdate(HaylenHandle scene, float step) = 0;
-    virtual void update(HaylenHandle scene, float delta) = 0;
-    virtual void lateUpdate(HaylenHandle scene, float delta) = 0;
-    virtual void render(HaylenHandle scene) = 0;
-    virtual void ui(HaylenHandle scene) = 0;
-    [[nodiscard]] virtual bool isTransparent(HaylenHandle scene) = 0;
-    [[nodiscard]] virtual haylen::core::ProcessMode getProcessMode(HaylenHandle scene) = 0;
+    [[nodiscard]] virtual bool load(HaylenHandle /*scene*/, const haylen::core::Variant& /*parameters*/) {
+        return false;
+    }
+    virtual void enter(HaylenHandle /*scene*/, const haylen::core::Variant& /*parameters*/) {}
+    virtual void enterTransitionFinished(HaylenHandle /*scene*/) {}
+    virtual void exitTransitionStarted(HaylenHandle /*scene*/) {}
+    virtual void exit(HaylenHandle /*scene*/) {}
+    virtual void unload(HaylenHandle /*scene*/) {}
+    virtual void pause(HaylenHandle /*scene*/) {}
+    virtual void resume(HaylenHandle /*scene*/) {}
+    virtual void paused(HaylenHandle /*scene*/) {}
+    virtual void unpaused(HaylenHandle /*scene*/) {}
+    virtual void fixedUpdate(HaylenHandle /*scene*/, float /*step*/) {}
+    virtual void update(HaylenHandle /*scene*/, float /*delta*/) {}
+    virtual void lateUpdate(HaylenHandle /*scene*/, float /*delta*/) {}
+    virtual void render(HaylenHandle /*scene*/) {}
+    virtual void ui(HaylenHandle /*scene*/) {}
+    [[nodiscard]] virtual bool isTransparent(HaylenHandle /*scene*/) {
+        return false;
+    }
+    [[nodiscard]] virtual haylen::core::ProcessMode getProcessMode(HaylenHandle /*scene*/) {
+        return haylen::core::ProcessMode::Inherit;
+    }
 
   protected:
     SceneTypeProvider() = default;

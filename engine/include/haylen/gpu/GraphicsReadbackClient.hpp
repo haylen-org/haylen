@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `473d77490b43eca3c2473b68348a19c9d5d5fa899ccfa3f55c3c23a89573903f`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `8b2027979d56574576d4a68a9ca0fc944a4f4631d6dc93ba3afdaccfb6b8f08a`.
 #pragma once
 
 #include <cstddef>
@@ -51,6 +51,17 @@ class GraphicsReadbackClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->poll == nullptr) {
+            return "the function \"poll\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] GraphicsReadbackClient::Copy poll() const {
         HaylenGpuGraphicsReadbackCopy result{};
         haylen::core::ContractGuard::Collector failure;
@@ -60,6 +71,9 @@ class GraphicsReadbackClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

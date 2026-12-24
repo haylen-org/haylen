@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `2d79ae4b953988176f695857d0c566334ec489c4570195dddf5ef91f1b3ed193`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `9cb686733e14f4312bd9fa3357942aa73ba78abfe7fbc26e94150bec67909312`.
 #pragma once
 
 #include <cstdint>
@@ -81,6 +81,23 @@ class TransitionClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getNeeds == nullptr) {
+            return "the function \"getNeeds\"";
+        }
+        if (table->ease == nullptr) {
+            return "the function \"ease\"";
+        }
+        if (table->render == nullptr) {
+            return "the function \"render\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] TransitionClient::Needs getNeeds() const {
         HaylenScenesTransitionNeeds result{};
         haylen::core::ContractGuard::Collector failure;
@@ -105,6 +122,9 @@ class TransitionClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

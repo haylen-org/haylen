@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `06b3f61e16f46692ed4f203126bd3aec03ec8a8f11f9b4198b19d81489f5b9a5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `334774fe60eaea62327ff5678765df80393947ee5ea0b2f450c76189fc134702`.
 #pragma once
 
 #include <cstdint>
@@ -61,6 +61,14 @@ class NativeViewMakerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->make == nullptr) {
+            return "the function \"make\"";
+        }
+        return {};
     }
 
     [[nodiscard]] NativeViewContentClient make(const NativeViewMakerClient::Request& request, HaylenCallback events) const {

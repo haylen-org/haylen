@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `61a5ca89b72af67317c86d5ff436aecf90b9363c736de9b7b6a9489c474651af`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `abb4a557c877dd9cddcf691dce90db610fd89c5f8bab646a71183334af1ebae9`.
 #pragma once
 
 #include <array>
@@ -308,6 +308,23 @@ class Backend3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getName == nullptr) {
+            return "the function \"getName\"";
+        }
+        if (table->createSimulation == nullptr) {
+            return "the function \"createSimulation\"";
+        }
+        if (table->createShape == nullptr) {
+            return "the function \"createShape\"";
+        }
+        if (table->createSoftBodyShape == nullptr) {
+            return "the function \"createSoftBodyShape\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view getName() const noexcept {

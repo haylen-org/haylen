@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `53ee6589e9cb9705189e20db9b14bb74595689c38809db54eb8a14d47af7c5da`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `3f7b95dd78f3bbe855c1bca70eb88aeee125bf4d467626905ba25dafe2d40d96`.
 #pragma once
 
 #include <array>
@@ -119,6 +119,20 @@ class MatchmakerClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->hostLobby == nullptr) {
+            return "the function \"hostLobby\"";
+        }
+        if (table->joinLobby == nullptr) {
+            return "the function \"joinLobby\"";
+        }
+        if (table->findLobbies == nullptr) {
+            return "the function \"findLobbies\"";
+        }
+        return {};
     }
 
     [[nodiscard]] LobbyClient hostLobby(HaylenCallback events, const MatchmakerClient::LobbyOptions& options) const {

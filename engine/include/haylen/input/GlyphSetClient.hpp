@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4ffb0bf277132bc601eb119dbc4005b4cd9e842d8c6a3d0f2505a8b162528525`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `b00f20622dd6893a7980bd573a8af784aa383b4d0ab336120efc4f99b6864617`.
 #pragma once
 
 #include <cstdint>
@@ -54,6 +54,14 @@ class GlyphSetClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->find == nullptr) {
+            return "the function \"find\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::string_view find(const GlyphSetClient::Request& request) const {

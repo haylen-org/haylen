@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `cac79fa8f7391a96a9ebaf9efe492c70f55cfc0e6220f178e7e6e5fab5079d41`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `226978ac0a1a4a94f8667306f66e003f315c3cbfcf57b4980f41340b77aa0e86`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class LobbyServerProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyServerClient::kName, "addPeer", {}}, [&]() noexcept {
             haylen::core::ContractArguments::release<PeerClient>(peer);
         }, [&](auto& handed) {
-            haylen::core::ContractArguments::require(peer, LobbyServerClient::kName, "addPeer", "peer");
+            haylen::core::ContractArguments::requireWhole<PeerClient>(peer, LobbyServerClient::kName, "addPeer", "peer");
             handed.pass();
             static_cast<LobbyServerProvider*>(self)->addPeer(PeerClient(peer));
         });

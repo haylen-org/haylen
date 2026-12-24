@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d9bd394979fb1671193b9b20bba60f8d71ce3a4eb891a6d715c417b15d6608e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `efef6336d06c21269aeed1cb9ebabe4824e2dc67934f3578990f9ee9d1031132`.
 #pragma once
 
 #include <cstddef>
@@ -185,7 +185,7 @@ class MixerProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "playStream");
-            haylen::core::ContractArguments::require(stream, MixerClient::kName, "playStream", "stream");
+            haylen::core::ContractArguments::requireWhole<SoundStreamClient>(stream, MixerClient::kName, "playStream", "stream");
             for (const HaylenObject& item : std::span(options->effects, options->effectsCount)) {
                 haylen::core::ContractArguments::require(item, MixerClient::kName, "playStream", "options.effects");
             }

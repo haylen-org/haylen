@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7b48b1cc0a908709e47c36479798ed74c9a1537cdf5be4967f95fe819f3e7ca2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f82a38b5747a149188cf00de2adbe483ccc01c2dcd09bf4bc3dacc9c5f19dab4`.
 #pragma once
 
 #include <cstdint>
@@ -87,6 +87,14 @@ class NavigationEffectClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->pose == nullptr) {
+            return "the function \"pose\"";
+        }
+        return {};
     }
 
     [[nodiscard]] NavigationEffectClient::Pose pose(const NavigationEffectClient::Frame& frame) const {

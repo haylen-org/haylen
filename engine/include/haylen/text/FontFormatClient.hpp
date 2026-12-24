@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `c747ee550e008fd72f9c31022e86b3c706ac1f22f705037e0f79027616074e32`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `48d596f0f99a656b5aba4c7ce69b9fad6c5c33d8578952b8375038fc897dfc32`.
 #pragma once
 
 #include <array>
@@ -75,6 +75,26 @@ class FontFormatClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->listExtensions == nullptr) {
+            return "the function \"listExtensions\"";
+        }
+        if (table->recognizes == nullptr) {
+            return "the function \"recognizes\"";
+        }
+        if (table->getKind == nullptr) {
+            return "the function \"getKind\"";
+        }
+        if (table->unpack == nullptr) {
+            return "the function \"unpack\"";
+        }
+        if (table->open == nullptr) {
+            return "the function \"open\"";
+        }
+        return {};
     }
 
     void listExtensions(HaylenSink extensions) const noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `bc4ee7a8ac340d4d3e5b3e36ea9aa2a26a7d40aa1fd0ec1436796be484438d76`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a2bc27f44663d292dce83f8abe3d2be9d984fa8af7ef8a2d894ef0ca671a0ff5`.
 #pragma once
 
 #include <functional>
@@ -29,7 +29,7 @@ class FakeUiLayer final : public haylen::ui::LayerProvider {
         if (answers.hitTest) {
             return answers.hitTest(point);
         }
-        return {};
+        return haylen::ui::LayerProvider::hitTest(point);
     }
 
     [[nodiscard]] bool handlePointer(const haylen::ui::LayerClient::Pointer& event) override {
@@ -37,7 +37,7 @@ class FakeUiLayer final : public haylen::ui::LayerProvider {
         if (answers.handlePointer) {
             return answers.handlePointer(event);
         }
-        return {};
+        return haylen::ui::LayerProvider::handlePointer(event);
     }
 
     [[nodiscard]] bool handleKey(const haylen::ui::LayerClient::Key& event) override {
@@ -45,7 +45,7 @@ class FakeUiLayer final : public haylen::ui::LayerProvider {
         if (answers.handleKey) {
             return answers.handleKey(event);
         }
-        return {};
+        return haylen::ui::LayerProvider::handleKey(event);
     }
 
     [[nodiscard]] bool handleAction(const haylen::ui::LayerClient::Action& event) override {
@@ -53,7 +53,7 @@ class FakeUiLayer final : public haylen::ui::LayerProvider {
         if (answers.handleAction) {
             return answers.handleAction(event);
         }
-        return {};
+        return haylen::ui::LayerProvider::handleAction(event);
     }
 
     void draw(haylen::ui::PainterClient painter) override {
@@ -68,7 +68,7 @@ class FakeUiLayer final : public haylen::ui::LayerProvider {
         if (answers.isAnimating) {
             return answers.isAnimating();
         }
-        return {};
+        return haylen::ui::LayerProvider::isAnimating();
     }
 };
 

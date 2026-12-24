@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `cd9788d805a54c2836f75670127e070ca44750cc68f3a5f569063abc5bf37079`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b27c3a1b71d9af6379c9617e6ceba61ed6e85487b87aed8fdd32f296285d2f70`.
 #pragma once
 
 #include <array>
@@ -184,6 +184,29 @@ class DeviceRequesterClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->request == nullptr) {
+            return "the function \"request\"";
+        }
+        if (table->answer == nullptr) {
+            return "the function \"answer\"";
+        }
+        if (table->createVulkanInstance == nullptr) {
+            return "the function \"createVulkanInstance\"";
+        }
+        if (table->getVulkanPhysicalDevice == nullptr) {
+            return "the function \"getVulkanPhysicalDevice\"";
+        }
+        if (table->createVulkanDevice == nullptr) {
+            return "the function \"createVulkanDevice\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] DeviceRequesterClient::Request request(Api api, HaylenSink items) const {
         HaylenGpuDeviceRequesterRequest result{};
         haylen::core::ContractGuard::Collector failure;
@@ -225,6 +248,9 @@ class DeviceRequesterClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

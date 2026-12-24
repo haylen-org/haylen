@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `62c6b5453295f333d6fedb28e753cde16301acccef8205314dda2f7bd4e04fe1`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `62f112fea9a302098a8fdb9151526aa8b1d939650c5933c3f6d215816c011671`.
 #pragma once
 
 #include <cstdint>
@@ -85,6 +85,7 @@ class TweensProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "animate");
+            haylen::core::ContractArguments::requireWholeOrNone<haylen::core::ProcessModeSourceClient>(options->parent, TweensClient::kName, "animate", "options.parent");
             const auto optionsValue = TweensClient::Options::fromC(*options);
             handed.pass();
             *result = static_cast<TweensProvider*>(self)->animate(object, haylen::core::ContractValues::fromC(property), finished, optionsValue);
@@ -103,7 +104,8 @@ class TweensProvider {
             }
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "animateTrack");
-            haylen::core::ContractArguments::require(track, TweensClient::kName, "animateTrack", "track");
+            haylen::core::ContractArguments::requireWhole<TweenTrackClient>(track, TweensClient::kName, "animateTrack", "track");
+            haylen::core::ContractArguments::requireWholeOrNone<haylen::core::ProcessModeSourceClient>(options->parent, TweensClient::kName, "animateTrack", "options.parent");
             const auto optionsValue = TweensClient::Options::fromC(*options);
             handed.pass();
             *result = static_cast<TweensProvider*>(self)->animateTrack(TweenTrackClient(track), finished, optionsValue);
@@ -160,7 +162,7 @@ class TweensProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "play", {}}, [&]() noexcept {
             haylen::core::ContractArguments::release<TweenClient>(tween);
         }, [&](auto& handed) {
-            haylen::core::ContractArguments::require(tween, TweensClient::kName, "play", "tween");
+            haylen::core::ContractArguments::requireWhole<TweenClient>(tween, TweensClient::kName, "play", "tween");
             handed.pass();
             *result = static_cast<TweensProvider*>(self)->play(TweenClient(tween));
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `56eacf50e46f101cd71c1e8510ab68a5406b9503080b3137df8449745ac33b85`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `27f29e56a2d6e212af602a4ddc538116e5d35089b20d460355430a2e2360695a`.
 #pragma once
 
 #include <cstdint>
@@ -58,6 +58,17 @@ class BehaviorNodeClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->getMemorySize == nullptr) {
+            return "the function \"getMemorySize\"";
+        }
+        if (table->tick == nullptr) {
+            return "the function \"tick\"";
+        }
+        return {};
     }
 
     [[nodiscard]] std::uint32_t getMemorySize() const {

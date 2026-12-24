@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8b7a8dbb9f0e38d1f36fd19ab41994ce0f685fab96089028a5f46ddaa2139954`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `40d307d3d491deb7324df5350ed498197a572e40a82000fb246e51967989b462`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,14 @@ class TransportClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->open == nullptr) {
+            return "the function \"open\"";
+        }
+        return {};
     }
 
     [[nodiscard]] PeerClient open(PeerClient::Role role, const haylen::core::Variant& options) const {

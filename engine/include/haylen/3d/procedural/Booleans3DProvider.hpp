@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `c5e202451230bda443ec6fc38ca1016f2f1bee1fb2f42eb01a965a0681a46832`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `0a5e4146fb38928647211ecbb4c37fe15baa6e7cc14a6722b2c31d7a9b0853b1`.
 #pragma once
 
 #include <cstdint>
@@ -51,7 +51,7 @@ class Booleans3DProvider {
     static HaylenResult addEntry(void* self, HaylenObject boolean, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Booleans3DClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(boolean, Booleans3DClient::kName, "add", "boolean");
+            haylen::core::ContractArguments::requireWhole<Boolean3DClient>(boolean, Booleans3DClient::kName, "add", "boolean");
             haylen::core::ContractArguments::requireOwner(owner, Booleans3DClient::kName, "add", "owner");
             *result = static_cast<Booleans3DProvider*>(self)->add(Boolean3DClient(boolean), owner);
         });

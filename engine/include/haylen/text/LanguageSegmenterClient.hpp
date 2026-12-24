@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `0372917ed6db8b12fc0758b3592f3a453fdd63c1d3b346c93c752ffbc60a599b`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `5460eecd886b9bfb742b5b7463f7d8d109ce860eebdb015024089e38b7238890`.
 #pragma once
 
 #include <array>
@@ -103,6 +103,20 @@ class LanguageSegmenterClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->segmentScripts == nullptr) {
+            return "the function \"segmentScripts\"";
+        }
+        if (table->segmentCharacters == nullptr) {
+            return "the function \"segmentCharacters\"";
+        }
+        if (table->segmentLines == nullptr) {
+            return "the function \"segmentLines\"";
+        }
+        return {};
     }
 
     [[nodiscard]] bool segmentScripts(std::string_view text, std::span<const HaylenTextLanguageSegmenterScriptRun> found, HaylenSink runs) const {

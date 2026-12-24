@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `389129999267e777acac8995a01ee084d32b38fb4525c46060465ee570228510`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c19c3c14e7bdcefd4ae07b96fcb0f01db49c1e1e03cff10cba5cf7ca1be9f290`.
 #pragma once
 
 #include <cstdint>
@@ -52,6 +52,14 @@ class WindowsMessageHookClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->message == nullptr) {
+            return "the function \"message\"";
+        }
+        return {};
     }
 
     [[nodiscard]] bool message(const WindowsMessageHookClient::Message& message) const {

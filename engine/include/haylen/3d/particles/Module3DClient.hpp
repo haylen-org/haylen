@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `aff8198222b64eb8804cc4330f73bd54d0d0896237d66a2ad8d8709ca63dab68`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `df64b4f8ae8f7d3662c28ec7b57c09a0601ef1377e522482144a8d3ca7f780f0`.
 #pragma once
 
 #include <cstddef>
@@ -8,6 +8,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenParticles3D.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -67,7 +68,21 @@ class Module3DClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->update == nullptr && table->getKernel == nullptr) {
+            return "one of the functions \"update\" and \"getKernel\"";
+        }
+        if ((table->getKernel == nullptr) != (table->getKernelProgram == nullptr)) {
+            return "all of the functions \"getKernel\" and \"getKernelProgram\" or none of them";
+        }
+        return {};
+    }
+
     void update(const Module3DClient::Step& step) const {
+        if (table->update == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The module runs on the GPU alone.");
+        }
         const HaylenParticles3DModule3DStep stepValue = Module3DClient::Step::toC(step);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, &stepValue, failure.getError());
@@ -75,10 +90,16 @@ class Module3DClient final {
     }
 
     [[nodiscard]] std::span<const std::byte> getKernel() const noexcept {
+        if (table->getKernel == nullptr) {
+            return {};
+        }
         return haylen::core::ContractValues::fromC(table->getKernel(self));
     }
 
     [[nodiscard]] std::string_view getKernelProgram() const noexcept {
+        if (table->getKernelProgram == nullptr) {
+            return {};
+        }
         return haylen::core::ContractValues::fromC(table->getKernelProgram(self));
     }
 

@@ -76,29 +76,6 @@ static HaylenResult curtainsUnload(void* self, HaylenHandle scene, HaylenError* 
     return HAYLEN_RESULT_OK;
 }
 
-static HaylenResult curtainsHear(void* self, HaylenHandle scene, HaylenError* error) {
-    (void)self;
-    (void)scene;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
-static HaylenResult curtainsStep(void* self, HaylenHandle scene, float seconds, HaylenError* error) {
-    (void)self;
-    (void)scene;
-    (void)seconds;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
-static HaylenResult curtainsIsTransparent(void* self, HaylenHandle scene, bool* result, HaylenError* error) {
-    (void)self;
-    (void)scene;
-    (void)error;
-    *result = false;
-    return HAYLEN_RESULT_OK;
-}
-
 static HaylenResult curtainsGetProcessMode(void* self, HaylenHandle scene, uint32_t* result, HaylenError* error) {
     (void)self;
     (void)scene;
@@ -227,12 +204,6 @@ static HaylenResult curtainsMake(void* self, const HaylenScenesScenesEffectOptio
     return HAYLEN_RESULT_OK;
 }
 
-static HaylenResult curtainsHearPoster(void* self, HaylenError* error) {
-    (void)self;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
 static HaylenResult curtainsUpdatePoster(void* self, float delta, const HaylenScenesLoadingViewProgress* progress, HaylenError* error) {
     (void)delta;
     (void)error;
@@ -257,15 +228,8 @@ static HaylenResult curtainsRenderPoster(void* self, const HaylenScenesLoadingVi
     return result == HAYLEN_RESULT_OK ? curtainsDraw(state, error) : result;
 }
 
-static HaylenResult curtainsDrawPosterInterface(void* self, const HaylenScenesLoadingViewProgress* progress, HaylenError* error) {
-    (void)self;
-    (void)progress;
-    (void)error;
-    return HAYLEN_RESULT_OK;
-}
-
 static HaylenResult curtainsOpen(void* self, float seconds, HaylenError* error) {
-    static const HaylenScenesLoadingViewTable poster = {curtainsHearPoster, curtainsHearPoster, curtainsUpdatePoster, curtainsRenderPoster, curtainsDrawPosterInterface, curtainsLetGo};
+    static const HaylenScenesLoadingViewTable poster = {.update = curtainsUpdatePoster, .render = curtainsRenderPoster, .release = curtainsLetGo};
     CurtainsState* state = (CurtainsState*)self;
     const HaylenScenesScenesTable* scenes = (const HaylenScenesScenesTable*)state->scenes.table;
     HaylenHandle scene = 0;
@@ -289,7 +253,7 @@ static const TestCurtainsRecord* curtainsTell(void* self) {
 }
 
 static HaylenResult curtainsStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static const HaylenScenesSceneTypeTable show = {curtainsLoad, curtainsEnter, curtainsEnterTransitionFinished, curtainsHear, curtainsHear, curtainsUnload, curtainsHear, curtainsHear, curtainsHear, curtainsHear, curtainsStep, curtainsStep, curtainsStep, curtainsHear, curtainsHear, curtainsIsTransparent, curtainsGetProcessMode};
+    static const HaylenScenesSceneTypeTable show = {.load = curtainsLoad, .enter = curtainsEnter, .enterTransitionFinished = curtainsEnterTransitionFinished, .unload = curtainsUnload, .getProcessMode = curtainsGetProcessMode};
     static const HaylenScenesEffectFactoryTable fall = {curtainsMake};
     CurtainsState* state = (CurtainsState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;

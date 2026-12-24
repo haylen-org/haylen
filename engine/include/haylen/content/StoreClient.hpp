@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `9ff67d6a0c7538e1d6a07d6662a637070d87476ff6693d70246def8fe64c7d9f`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `37b78ba271b6c51b8f1ba148c485a24fac0448c17a25d803be4ed8dc6c0c669f`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,17 @@ class StoreClient final {
         return {table, self};
     }
 
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->open == nullptr) {
+            return "the function \"open\"";
+        }
+        if (table->release == nullptr) {
+            return "the function \"release\"";
+        }
+        return {};
+    }
+
     [[nodiscard]] StoreFilesClient open(std::string_view identifier) const {
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
@@ -37,6 +48,9 @@ class StoreClient final {
     }
 
     void release() const noexcept {
+        if (table->release == nullptr) {
+            return;
+        }
         table->release(self);
     }
 

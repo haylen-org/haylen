@@ -400,6 +400,7 @@
         },
         {
           "name": "destroy",
+          "optional": {"answers": null},
           "documentation": "Destroys the object of a node that left its GUI.",
           "thread": "frame",
           "errors": [],
@@ -413,6 +414,7 @@
         },
         {
           "name": "measure",
+          "optional": {"answers": null, "documentation": "The node takes only the room that its properties and its parent give it."},
           "documentation": "Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`.",
           "thread": "frame",
           "errors": [
@@ -443,6 +445,7 @@
         },
         {
           "name": "arrange",
+          "optional": {"answers": null},
           "documentation": "Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content.",
           "thread": "frame",
           "errors": [
@@ -583,6 +586,7 @@
       "functions": [
         {
           "name": "handlePointer",
+          "optional": {"answers": null},
           "documentation": "Hears a pointer that the node won, from its press to its release, and the mouse or a pen that enters and leaves it. A node of a control wins the tap of a pointer that goes down on it, while an area that scrolls around it takes a pointer that travels past the slop.",
           "thread": "frame",
           "errors": [
@@ -604,6 +608,7 @@
         },
         {
           "name": "handleKey",
+          "optional": {"answers": false, "documentation": "The key goes on to the node around it."},
           "documentation": "Hears a key while the focus is on the node or on a node inside it, which goes on to the node around it unless the node takes it.",
           "thread": "frame",
           "errors": [
@@ -629,6 +634,7 @@
         },
         {
           "name": "handleAction",
+          "optional": {"answers": false, "documentation": "The action goes on to the node around it, and a direction moves the focus."},
           "documentation": "Hears a navigation action while the focus is on the node or on a node inside it, such as `accept` from a key, a gamepad, a remote or a screen reader that activates the node.",
           "thread": "frame",
           "errors": [
@@ -654,6 +660,7 @@
         },
         {
           "name": "getStates",
+          "optional": {"answers": 0, "documentation": "The node shows only the states that the UI sets, such as `hovered` and `focused`."},
           "documentation": "Returns the states of the node that the kind decides, such as `checked` or `loading`, which the UI reads as it draws the node and which pick the styles of its parts with the states that the UI sets.",
           "thread": "frame",
           "errors": [
@@ -673,6 +680,7 @@
         },
         {
           "name": "describe",
+          "optional": {"answers": false, "documentation": "Screen readers find no element for the node, and its children join the element around it."},
           "documentation": "Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds.",
           "thread": "frame",
           "errors": [
@@ -721,6 +729,7 @@
         },
         {
           "name": "appear",
+          "optional": {"answers": null},
           "documentation": "The screen starts to show, as it comes on top of its stack, its presentation opens or its tab shows again.",
           "thread": "frame",
           "errors": [],
@@ -728,6 +737,7 @@
         },
         {
           "name": "appeared",
+          "optional": {"answers": null},
           "documentation": "The transition that showed the screen ended, and input reaches it.",
           "thread": "frame",
           "errors": [],
@@ -735,6 +745,7 @@
         },
         {
           "name": "disappear",
+          "optional": {"answers": null},
           "documentation": "The screen starts to leave the screen.",
           "thread": "frame",
           "errors": [],
@@ -742,6 +753,7 @@
         },
         {
           "name": "disappeared",
+          "optional": {"answers": null},
           "documentation": "The screen no longer shows.",
           "thread": "frame",
           "errors": [],
@@ -749,6 +761,7 @@
         },
         {
           "name": "update",
+          "optional": {"answers": null},
           "documentation": "Runs every frame in which the screen draws, on real time.",
           "thread": "frame",
           "errors": [],
@@ -762,6 +775,7 @@
         },
         {
           "name": "back",
+          "optional": {"answers": false, "documentation": "The system back takes the screen away at once."},
           "documentation": "Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft.",
           "thread": "frame",
           "errors": [],
@@ -773,6 +787,7 @@
         },
         {
           "name": "remove",
+          "optional": {"answers": null},
           "documentation": "The screen left its stack or its presentation for good, and its GUI unmounts right after.",
           "thread": "frame",
           "errors": [],
@@ -1150,6 +1165,7 @@
         },
         {
           "name": "adapt",
+          "optional": {"answers": null, "documentation": "The presentation keeps this style on every frame."},
           "documentation": "Returns the name of the style that a presentation takes on a frame instead of this one, such as `sheet` on a compact screen, or an empty name to keep this style. The navigation follows one change of style.",
           "thread": "frame",
           "errors": [
@@ -1694,6 +1710,7 @@
       "functions": [
         {
           "name": "hitTest",
+          "optional": {"answers": false, "documentation": "The layer covers no point, so the pointer reaches the layers below it."},
           "documentation": "Returns whether what the layer drew in the last frame covers a point, which is what the person saw.",
           "thread": "frame",
           "errors": [],
@@ -1711,6 +1728,7 @@
         },
         {
           "name": "handlePointer",
+          "optional": {"answers": false, "documentation": "The event goes on to the layers below."},
           "documentation": "Hears an event of a pointer and returns whether the layer takes it. A layer that lets a press pass sends it on to the layers below.",
           "thread": "frame",
           "errors": [
@@ -1731,6 +1749,7 @@
         },
         {
           "name": "handleKey",
+          "optional": {"answers": false, "documentation": "The key goes on to the layers below."},
           "documentation": "Hears a key and returns whether the layer takes it.",
           "thread": "frame",
           "errors": [
@@ -1751,6 +1770,7 @@
         },
         {
           "name": "handleAction",
+          "optional": {"answers": false, "documentation": "The action goes on to the layers below."},
           "documentation": "Hears an action of the navigation and returns whether the layer takes it.",
           "thread": "frame",
           "errors": [
@@ -1787,6 +1807,7 @@
         },
         {
           "name": "isAnimating",
+          "optional": {"answers": false, "documentation": "An app that redraws on change draws the layer again only when something else asks for a frame."},
           "documentation": "Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames.",
           "thread": "frame",
           "errors": [],
@@ -2472,6 +2493,7 @@
       "functions": [
         {
           "name": "suggest",
+          "optional": {"fails": "The language gives no suggestions."},
           "documentation": "Answers with the suggestions that complete the word at the caret. The provider calls the callback once on the frame thread, in the call or in a later frame.",
           "thread": "frame",
           "errors": [
@@ -2493,6 +2515,7 @@
         },
         {
           "name": "hover",
+          "optional": {"fails": "The language gives no hints."},
           "documentation": "Answers with the hint of the place. The provider calls the callback once on the frame thread, in the call or in a later frame.",
           "thread": "frame",
           "errors": [
@@ -2514,6 +2537,7 @@
         },
         {
           "name": "signature",
+          "optional": {"fails": "The language gives no signatures."},
           "documentation": "Answers with the signature of the call around the caret. The provider calls the callback once on the frame thread, in the call or in a later frame.",
           "thread": "frame",
           "errors": [
@@ -2535,6 +2559,7 @@
         },
         {
           "name": "findActions",
+          "optional": {"fails": "The language gives no code actions."},
           "documentation": "Answers with the code actions of the selection. The provider calls the callback once on the frame thread, in the call or in a later frame.",
           "thread": "frame",
           "errors": [
@@ -2556,6 +2581,7 @@
         },
         {
           "name": "format",
+          "optional": {"fails": "The language formats no text."},
           "documentation": "Answers with the edits that format the text. The provider calls the callback once on the frame thread, in the call or in a later frame.",
           "thread": "frame",
           "errors": [
@@ -2577,6 +2603,7 @@
         },
         {
           "name": "diagnose",
+          "optional": {"fails": "The language gives no diagnostics."},
           "documentation": "Answers with the diagnostics of the text. The provider calls the callback once on the frame thread, in the call or in a later frame.",
           "thread": "frame",
           "errors": [
@@ -2598,6 +2625,7 @@
         },
         {
           "name": "cancel",
+          "optional": {"answers": null},
           "documentation": "Hears that the editor no longer wants the answer to a request, so the provider may stop its work, which the editor calls only for a provider whose capabilities say that it cancels.",
           "thread": "frame",
           "errors": [

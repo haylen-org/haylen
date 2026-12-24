@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d5100d0189867387894780254eb73760db3607ebf713587bb89b8b48602d83cf`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6c8a35291352148116273f85448b0ea152241bf853739be671472e7bf9417d58`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/ui/ComponentControlClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
 
@@ -54,7 +55,8 @@ class ComponentKindsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE, "haylen.ui.ComponentKinds.Description"}}}, [&] {
             haylen::core::ContractChain::requireKnown(description->header.next, static_cast<ComponentKindsProvider*>(self)->getKnownChains(), ComponentKindsClient::kName, "add");
-            haylen::core::ContractArguments::require(component, ComponentKindsClient::kName, "add", "component");
+            haylen::core::ContractArguments::requireWholeOrNone<ComponentControlClient>(description->control, ComponentKindsClient::kName, "add", "description.control");
+            haylen::core::ContractArguments::requireWhole<ComponentKindClient>(component, ComponentKindsClient::kName, "add", "component");
             haylen::core::ContractArguments::requireOwner(owner, ComponentKindsClient::kName, "add", "owner");
             *result = static_cast<ComponentKindsProvider*>(self)->add(haylen::core::ContractValues::fromC(kind), ComponentKindsClient::Description::fromC(*description), ComponentKindClient(component), owner);
         });

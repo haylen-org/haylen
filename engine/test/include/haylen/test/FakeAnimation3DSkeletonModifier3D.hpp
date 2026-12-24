@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `61e6ba7456ceacb33daf883f540871fcb001f65e9ee4de193d2ccb5f0f95f25c`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `4be6f41c394177d3c137132157a4cc2418ae10436e07f7bc1285fc58f13a7b64`.
 #pragma once
 
 #include <functional>
@@ -39,7 +39,9 @@ class FakeAnimation3DSkeletonModifier3D final : public haylen::animation3d::Skel
         calls.emplace_back("bind");
         if (answers.bind) {
             answers.bind(modifier, skeleton);
+            return;
         }
+        haylen::animation3d::SkeletonModifier3DProvider::bind(modifier, skeleton);
     }
 
     void apply(std::uint64_t modifier, haylen::animation3d::ModifierPose3DClient pose) override {
@@ -54,42 +56,52 @@ class FakeAnimation3DSkeletonModifier3D final : public haylen::animation3d::Skel
         if (answers.isMoving) {
             return answers.isMoving(modifier);
         }
-        return {};
+        return haylen::animation3d::SkeletonModifier3DProvider::isMoving(modifier);
     }
 
     void reset(std::uint64_t modifier) override {
         calls.emplace_back("reset");
         if (answers.reset) {
             answers.reset(modifier);
+            return;
         }
+        haylen::animation3d::SkeletonModifier3DProvider::reset(modifier);
     }
 
     void save(std::uint64_t modifier, HaylenSink values) override {
         calls.emplace_back("save");
         if (answers.save) {
             answers.save(modifier, values);
+            return;
         }
+        haylen::animation3d::SkeletonModifier3DProvider::save(modifier, values);
     }
 
     void restore(std::uint64_t modifier, std::span<const float> values) override {
         calls.emplace_back("restore");
         if (answers.restore) {
             answers.restore(modifier, values);
+            return;
         }
+        haylen::animation3d::SkeletonModifier3DProvider::restore(modifier, values);
     }
 
     void shiftOrigin(std::uint64_t modifier, haylen::math::DVec3 offset) override {
         calls.emplace_back("shiftOrigin");
         if (answers.shiftOrigin) {
             answers.shiftOrigin(modifier, offset);
+            return;
         }
+        haylen::animation3d::SkeletonModifier3DProvider::shiftOrigin(modifier, offset);
     }
 
     void destroy(std::uint64_t modifier) noexcept override {
         calls.emplace_back("destroy");
         if (answers.destroy) {
             answers.destroy(modifier);
+            return;
         }
+        haylen::animation3d::SkeletonModifier3DProvider::destroy(modifier);
     }
 };
 

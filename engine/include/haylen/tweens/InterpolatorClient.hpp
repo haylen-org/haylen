@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `dab3b8df19c166fdc10c941d3135ba4f2ae5e8c536bcac39eef94888f196a7ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `7a44fa08eca8ec3a730975288fc749769609397a0561c6b69799f9167f2945a2`.
 #pragma once
 
 #include <string_view>
@@ -24,6 +24,14 @@ class InterpolatorClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->interpolate == nullptr) {
+            return "the function \"interpolate\"";
+        }
+        return {};
     }
 
     [[nodiscard]] haylen::core::Variant interpolate(const haylen::core::Variant& from, const haylen::core::Variant& to, float progress) const {

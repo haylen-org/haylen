@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `1a2c30f9fef0f2cd20f3823c53031f8e514744bc448a109509a5c2cdb2edda95`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `f2deb2c1fffeb11edbf5113078027ed5147325cacbc9a070ef7d681d9964f342`.
 #pragma once
 
 #include <functional>
@@ -28,21 +28,27 @@ class FakeScenesLoadingView final : public haylen::scenes::LoadingViewProvider {
         calls.emplace_back("enter");
         if (answers.enter) {
             answers.enter();
+            return;
         }
+        haylen::scenes::LoadingViewProvider::enter();
     }
 
     void exit() override {
         calls.emplace_back("exit");
         if (answers.exit) {
             answers.exit();
+            return;
         }
+        haylen::scenes::LoadingViewProvider::exit();
     }
 
     void update(float delta, const haylen::scenes::LoadingViewClient::Progress& progress) override {
         calls.emplace_back("update");
         if (answers.update) {
             answers.update(delta, progress);
+            return;
         }
+        haylen::scenes::LoadingViewProvider::update(delta, progress);
     }
 
     void render(const haylen::scenes::LoadingViewClient::Progress& progress) override {
@@ -56,7 +62,9 @@ class FakeScenesLoadingView final : public haylen::scenes::LoadingViewProvider {
         calls.emplace_back("ui");
         if (answers.ui) {
             answers.ui(progress);
+            return;
         }
+        haylen::scenes::LoadingViewProvider::ui(progress);
     }
 
     void release() noexcept override {

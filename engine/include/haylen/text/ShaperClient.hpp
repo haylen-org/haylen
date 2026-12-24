@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `6c75d79fefcbdc79719748abf9e49bce9bf34fac937567a9437e5d3a8203dd83`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `248dd355cee50f8dc2882aea67ede3aa977e7cb0094cd1057e06104592de0e5b`.
 #pragma once
 
 #include <cstddef>
@@ -127,6 +127,17 @@ class ShaperClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
+    [[nodiscard]] std::string_view findMissing() const noexcept {
+        if (table->shape == nullptr) {
+            return "the function \"shape\"";
+        }
+        if (table->releaseFont == nullptr) {
+            return "the function \"releaseFont\"";
+        }
+        return {};
     }
 
     [[nodiscard]] bool shape(const ShaperClient::Font& font, const ShaperClient::Run& run, HaylenSink glyphs) const {

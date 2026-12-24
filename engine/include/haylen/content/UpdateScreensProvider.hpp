@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `5c49641501cbb1bd40efe143a650e9064efdde112bb8bfa756450285f04e1f80`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `4d5eccfa86ce5388d6dcd965e30e1145a2684f4d61d4e6c9e5acdaa95b505a1f`.
 #pragma once
 
 #include <cstdint>
@@ -51,7 +51,7 @@ class UpdateScreensProvider {
     static HaylenResult addEntry(void* self, HaylenObject screen, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UpdateScreensClient::kName, "add", {}}, [&] {
-            haylen::core::ContractArguments::require(screen, UpdateScreensClient::kName, "add", "screen");
+            haylen::core::ContractArguments::requireWhole<UpdateScreenClient>(screen, UpdateScreensClient::kName, "add", "screen");
             haylen::core::ContractArguments::requireOwner(owner, UpdateScreensClient::kName, "add", "owner");
             *result = static_cast<UpdateScreensProvider*>(self)->add(UpdateScreenClient(screen), owner);
         });
