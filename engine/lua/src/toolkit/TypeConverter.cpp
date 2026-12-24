@@ -734,7 +734,7 @@ haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* 
         return options;
     }
 
-    // The option "wrap" sets every axis, and the wraps of single axes replace it on their axes, whatever order the table holds them in.
+    // The option `wrap` sets every axis, and the wraps of single axes replace it on their axes, whatever order the table holds them in.
     ValueCheck::requireType(L, index, LUA_TTABLE);
     std::array<std::optional<haylen::graphics::Texture::Wrap>, 4> wraps{};
     // clang-format off

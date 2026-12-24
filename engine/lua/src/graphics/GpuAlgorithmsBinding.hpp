@@ -17,7 +17,7 @@ class Options;
 
 namespace haylen::lua::graphics {
 
-// Binds the algorithms over storage buffers of `haylen.graphics`: `sortBuffer`, `scanBuffer`, `reduceBuffer`, `compactBuffer` and `histogramBuffer`, and `bufferAlgorithmsReady`, which tells whether their programs compiled, which raise the code `unsupported` on a device that runs none of them.
+// Binds the algorithms over storage buffers of `haylen.graphics`: `sortBuffer`, `scanBuffer`, `reduceBuffer`, `compactBuffer` and `histogramBuffer`, which raise the code `unsupported` on a device that runs none of them, and `bufferAlgorithmsReady`, which tells whether their programs compiled.
 class GpuAlgorithmsBinding final {
   public:
     static int sortBuffer(lua_State* L);

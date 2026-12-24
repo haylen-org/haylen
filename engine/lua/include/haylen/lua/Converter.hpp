@@ -90,7 +90,7 @@ template <Integer T> struct Converter<T> {
     }
 };
 
-// A number reaches Lua without a negative zero, which adding zero turns positive, so the coordinates of a rectangle at the origin never print as "-0". A finite number of Lua past the range of the type is an error, since converting it is undefined, while infinities and NaN convert as they are.
+// A number reaches Lua without a negative zero, which adding zero turns positive, so the coordinates of a rectangle at the origin never print as `-0`. A finite number of Lua past the range of the type is an error, since converting it is undefined, while infinities and NaN convert as they are.
 template <std::floating_point T> struct Converter<T> {
     static void push(lua_State* L, T value) {
         lua_pushnumber(L, static_cast<lua_Number>(value) + 0.0);

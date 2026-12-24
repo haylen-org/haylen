@@ -370,7 +370,7 @@ int NavigationBinding::pushHandler(lua_State* L, int options, const char* name) 
     return lua_gettop(L);
 }
 
-// A detent is "medium", "large", "fit" or a height in UI units, listed from the lowest to the highest.
+// A detent is `medium`, `large`, `fit` or a height in UI units, listed from the lowest to the highest.
 std::vector<haylen::ui::Presentation::Detent> NavigationBinding::readDetents(lua_State* L, int index) {
     lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     std::vector<haylen::ui::Presentation::Detent> detents;

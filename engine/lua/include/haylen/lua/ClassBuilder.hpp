@@ -15,7 +15,7 @@
 
 namespace haylen::lua {
 
-// Builds the metatable of a bound type with methods, read-write properties and metamethods. Unknown keys raise errors. Number, `Vec2` and `Color` fields and accessors are also recorded as native properties, which tweens animate without running Lua. The metatable keeps the getters of the properties under `__properties` and their setters under `__writable`, which the inspector of the debug tools reads to list and edit the properties of any bound object.
+// Builds the metatable of a bound type with methods, read-write properties and metamethods. Unknown keys raise errors. Number, `Vec2`, `Vec3`, `Quat` and `Color` fields and accessors are also recorded as native properties, which tweens animate without running Lua. The metatable keeps the getters of the properties under `__properties` and their setters under `__writable`, which the inspector of the debug tools reads to list and edit the properties of any bound object.
 template <Bound T> class ClassBuilder final {
   public:
     explicit ClassBuilder(lua_State* L) : state(L) {

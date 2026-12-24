@@ -121,7 +121,7 @@ class Tracer final {
     // Whether every line of the coroutine counts, whatever function it runs, because a step or a pause needs them.
     [[nodiscard]] bool needsAllLines(lua_State* L) const noexcept;
 
-    // The hooks that the coroutine needs while it runs the function of the level that `info` describes, which `lua_getinfo` filled with "S".
+    // The hooks that the coroutine needs while it runs the function of the level that `info` describes, which `lua_getinfo` filled with the option `S`.
     [[nodiscard]] int getMask(lua_State* L, const lua_Debug& info);
     void applyMask(lua_State* L, int mask);
     void hookAll(lua_State* L);

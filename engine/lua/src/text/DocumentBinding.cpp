@@ -200,7 +200,7 @@ int DocumentBinding::replace(lua_State* L) {
     return 1;
 }
 
-// Finds the next match from `from`, or the previous one before it with `backward`, and returns where it starts and ends, or `nil`.
+// Finds a match with `find(query, {from, backward, wrap, matchCase, wholeWord, regex})`, the next one from `from` or the previous one before it with `backward`, and returns where it starts and ends, or `nil`.
 int DocumentBinding::find(lua_State* L) {
     const haylen::text::Document& document = lua::Userdata::check<haylen::text::Document>(L, 1);
     const auto query = lua::Stack::read<std::string_view>(L, 2);
@@ -230,7 +230,7 @@ int DocumentBinding::find(lua_State* L) {
     return 2;
 }
 
-// Lists the matches from `from` to `to` as `{from, to}` tables, at most `limit` of them.
+// Lists the matches with `findAll(query, {from, to, limit, matchCase, wholeWord, regex})` as `{from, to}` tables, at most `limit` of them.
 int DocumentBinding::findAll(lua_State* L) {
     const haylen::text::Document& document = lua::Userdata::check<haylen::text::Document>(L, 1);
     const auto query = lua::Stack::read<std::string_view>(L, 2);

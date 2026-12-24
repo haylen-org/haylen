@@ -9,7 +9,7 @@ class SpringBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `spring` and `smoothDamp` on the module table at the top of the stack.
+    // Sets `newSpring` and `smoothDamp` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:

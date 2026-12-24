@@ -17,7 +17,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics {
 
-// Installs `haylen.graphics` with the `Buffer`, `Texture`, `RenderTarget`, `Image`, `Font`, `FontFamily`, `Shader`, `ComputeProgram` and `VectorImage` classes.
+// Installs `haylen.graphics` with the `Buffer`, `Texture`, `RenderTarget`, `Image`, `Font`, `FontFamily`, `Shader`, `ComputeProgram`, `TextureSimulation` and `VectorImage` classes.
 class GraphicsBinding final {
   public:
     static void install(lua_State* L);

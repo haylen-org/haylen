@@ -573,7 +573,7 @@ int GraphicsBinding::capabilities(lua_State* L) {
     return 1;
 }
 
-// What the device does with the format, with the sample counts that its attachments take from one sample up, none for a format that the device draws not into, and the counts of its multisampled images that programs read.
+// What the device does with the format, with the sample counts that its attachments take from one sample up, none for a format that the device does not draw into, and the counts of its multisampled images that programs read.
 int GraphicsBinding::formatSupport(lua_State* L) {
     const auto format = lua::Stack::read<haylen::gpu::Device::PixelFormat>(L, 1);
     const haylen::gpu::Device::FormatSupport& support = lua::Runtime::getEngine(L).getGraphics().getGpu().getCapabilities().getFormat(format);

@@ -103,7 +103,7 @@ int SegmenterBinding::lineBreaks(lua_State* L) {
     return 1;
 }
 
-// Returns the runs of the scripts of a text with `scripts(text)`, each as `{from, to, script}` with the ISO 15924 tag of its script, such as "Latn" or "Arab", where punctuation, digits and marks take the script of the run around them.
+// Returns the runs of the scripts of a text with `scripts(text)`, each as `{from, to, script}` with the ISO 15924 tag of its script, such as `Latn` or `Arab`, where punctuation, digits and marks take the script of the run around them.
 int SegmenterBinding::scripts(lua_State* L) {
     const Decoded decoded = decode(lua::Stack::read<std::string_view>(L, 1));
     std::vector<std::uint32_t> tags;

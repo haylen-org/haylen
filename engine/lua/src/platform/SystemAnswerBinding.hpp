@@ -16,7 +16,7 @@ class Promise;
 
 namespace haylen::lua::platform {
 
-// Settles the promises of the calls that a platform may gate, such as the clipboard of `haylen.system` and the fullscreen of `haylen.window`, with a `SystemAnswer`, on the frame thread. A refusal rejects with the sentence in `error`, the code `denied` or `unsupported`, and the requirements that the project lacks in `data.missing`, and the app asked, so a rejection that nothing awaits never stops it.
+// Settles the promises of the calls that a platform may gate, such as the clipboard of `haylen.system` and the fullscreen of `haylen.window`, with a `SystemAnswer`, on the frame thread. A refusal rejects with the sentence in `message`, the code `denied` or `unsupported`, and the requirements that the project lacks in `data.missing`, and the app asked, so a rejection that nothing awaits never stops it.
 class SystemAnswerBinding final {
   public:
     // Resolves with the value on `granted`, or with nothing without one, and rejects anything else, which the engine logs once per sentence, so a call whose promise nothing awaits, such as a copy to the clipboard that a browser refused, still tells the developer why.

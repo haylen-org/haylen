@@ -39,7 +39,7 @@ class Runtime final {
     // Calls the function below the arguments on the stack with the engine's message handler. Throws `core::AppError` with the stack of the failing call when the call raises an error.
     static void protectedCall(lua_State* L, int arguments, int results);
 
-    // Runs `body` inside a protected Lua call, so errors that C API calls raise, such as a failing setter behind `lua_setfield`, become an `core::AppError` with its stack. Native code outside any Lua call uses it before touching Lua values.
+    // Runs `body` inside a protected Lua call, so errors that C API calls raise, such as a failing setter behind `lua_setfield`, become a `core::AppError` with its stack. Native code outside any Lua call uses it before touching Lua values.
     template <typename Body> static void protectedRun(lua_State* L, Body&& body) {
         Call call{.body = &body, .invoke = &invoke<std::remove_reference_t<Body>>};
         runProtected(L, call);
@@ -48,7 +48,7 @@ class Runtime final {
     // Describes the stack of `L` from `level` down as the frames of an error with the given text, leaving out the engine's own protected-call and task levels. Level 0 is the running function.
     [[nodiscard]] static haylen::core::AppError captureError(lua_State* L, const std::string& text, int level);
 
-    // Reports a script failure to the engine that owns the state, which shows it on the error screen. An `core::AppError` keeps its stack.
+    // Reports a script failure to the engine that owns the state, which shows it on the error screen. A `core::AppError` keeps its stack.
     static void reportError(lua_State* L, const std::exception& exception);
 
     // Runs `body` and reports a failure to the engine instead of letting it escape into the native code that triggered the callback.
@@ -79,7 +79,7 @@ class Runtime final {
     static constexpr int kInnerLevels = 10;
     static constexpr int kOuterLevels = 11;
 
-    // A level of a stack with the fields that `lua_getinfo` fills for the options "Sln", which the protected calls read from the stack and Varn lists in the frames of a failure.
+    // A level of a stack with the fields that `lua_getinfo` fills for the options `Sln`, which the protected calls read from the stack and Varn lists in the frames of a failure.
     struct Level {
         std::string_view source;
         int line = 0;
@@ -91,7 +91,7 @@ class Runtime final {
 
     [[nodiscard]] static haylen::core::Engine* findEngine(lua_State* L, const char* key);
 
-    // The message handler of every protected call: it replaces the error value with an `core::AppError` userdata that holds the stack.
+    // The message handler of every protected call: it replaces the error value with a `core::AppError` userdata that holds the stack.
     static int handleMessage(lua_State* L);
 
     // Calls the function below the arguments under a protected call that keeps the failure where it rises, before its stack unwinds: the error value, the `core::AppError` with that stack and the failure that the tasks of Varn read. It returns the status of the call and leaves the kept failure, or the error value of a memory error, on top, so native code undoes what it started before `raiseKept` raises the same error value again.
@@ -109,7 +109,7 @@ class Runtime final {
     static void recordSyntaxError(lua_State* L, int index);
     [[nodiscard]] static bool isSyntaxError(lua_State* L, int index);
 
-    // Returns the `core::AppError` that `handleMessage` left at index, or an `core::AppError` without frames for any other error value.
+    // Returns the `core::AppError` that `handleMessage` left at index, or a `core::AppError` without frames for any other error value.
     [[nodiscard]] static haylen::core::AppError readError(lua_State* L, int index);
     [[nodiscard]] static std::string describeValue(lua_State* L, int index);
     [[nodiscard]] static haylen::core::AppError::Frame makeFrame(const Level& level);

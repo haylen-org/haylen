@@ -21,7 +21,7 @@ class MaterialBinding final {
     // Kept from call to call on the frame thread, so a list of numbers set every frame allocates nothing once it has grown.
     inline static std::vector<float> valueScratch;
 
-    // Sets a uniform or texture from the Lua value at index: a number, a `Vec2`, a `Color` or color string, a `Transform`, a `Texture`, or a list of numbers.
+    // Sets a uniform or texture from the Lua value at index: a number, a `Vec2`, a `Color` or color string, a `Transform2D`, a `Texture`, or a list of numbers.
     static void setValue(lua_State* L, haylen::graphics2d::Material& material, int nameIndex, int valueIndex);
 
     static int set(lua_State* L);

@@ -909,7 +909,7 @@ int UiBinding::moduleIndex(lua_State* L) {
     return 1;
 }
 
-// Switches the theme with `setTheme(name[, {transition = ...}])`, at once or through a transition that names a duration of the theme such as "motion.medium", a number of seconds, "none", or a table with its `duration` and its `easing`, an easing of the theme such as "motion.emphasized" or the four numbers of a cubic Bézier.
+// Switches the theme with `setTheme(name[, {transition = ...}])`, at once or through a transition that names a duration of the theme such as `motion.medium`, a number of seconds, `none`, or a table with its `duration` and its `easing`, an easing of the theme such as `motion.emphasized` or the four numbers of a cubic Bézier.
 int UiBinding::setTheme(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     haylen::ui::Ui& plugin = getUi(L);
@@ -1520,7 +1520,7 @@ int UiBinding::setTextScale(lua_State* L) {
     return 0;
 }
 
-// Draws the theme in forced colors with `setForcedColors(colors)`, a table that gives each color the system forces, "canvas", "canvasText", "linkText", "grayText", "highlight", "highlightText", "buttonFace" and "buttonText", or follows the system again with `setForcedColors('system')`.
+// Draws the theme in forced colors with `setForcedColors(colors)`, a table that gives each color the system forces, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` and `buttonText`, or follows the system again with `setForcedColors('system')`.
 int UiBinding::setForcedColors(lua_State* L) {
     haylen::ui::Ui& plugin = getUi(L);
     if (lua_type(L, 1) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, 1) == "system") {

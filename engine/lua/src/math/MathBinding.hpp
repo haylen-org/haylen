@@ -20,7 +20,7 @@
 
 namespace haylen::lua::math {
 
-// Installs `haylen.math` and the `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane3D`, the 3D shapes, `Rect2D`, `Color`, `Transform2D`, `Transform3D`, `DualQuat`, `Random`, `Noise2D`, `Noise3D`, `Spline2D`, the 3D curves and NURBS shapes, `Spring`, `ShuffleBag` and `WeightedChoice` classes.
+// Installs `haylen.math` and the `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `DVec3`, the 3D shapes, `Ray2D`, `Rect2D`, `Color`, `Transform2D`, `Transform3D`, `DualQuat`, `Random`, `Noise2D`, `Noise3D`, `Spline2D`, the 3D curves and NURBS shapes, `GerstnerWaves3D`, `WaveSpectrum3D`, the spherical and cylindrical coordinates, `Spring`, the signal filters, `ShuffleBag` and `WeightedChoice` classes.
 class MathBinding final {
   public:
     static void install(lua_State* L);
