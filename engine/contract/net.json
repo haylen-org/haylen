@@ -4,6 +4,28 @@
   "luaModules": [
     "haylen.net"
   ],
+  "enums": [
+    {
+      "name": "FailureCode",
+      "documentation": "Why a call, a connection or a session of the network failed. The errors of the calls of a peer carry the same names as their code.",
+      "values": [
+        {"name": "failed", "documentation": "Any reason without a value of its own, such as an address that nothing answers at."},
+        {"name": "timeout", "documentation": "The other side did not answer in time."},
+        {"name": "notOpen", "documentation": "The connection, the session, the stream or the peer is not open, since it still connects or since it ended."},
+        {"name": "tooLarge", "documentation": "The bytes are more than one message or one datagram carries."},
+        {"name": "busy", "documentation": "The other side takes nothing more until it caught up."},
+        {"name": "badData", "documentation": "The other side sent bytes that break the form of its protocol."},
+        {"name": "serverFull", "documentation": "The server holds as many players as it takes."},
+        {"name": "versionMismatch", "documentation": "The server speaks another version of the protocol of sessions."},
+        {"name": "sessionExpired", "documentation": "The time to join again as the same player ran out."},
+        {"name": "serverMismatch", "documentation": "The server is not the one that the key of the session names."},
+        {"name": "tokenRequired", "documentation": "The server takes only players with a connect token."},
+        {"name": "tokenInvalid", "documentation": "The connect token carries another signature or names another server."},
+        {"name": "tokenExpired", "documentation": "The connect token expired."},
+        {"name": "tokenUsed", "documentation": "A player joined with the connect token before."}
+      ]
+    }
+  ],
   "interfaces": [
     {
       "name": "Peer",
@@ -244,6 +266,106 @@
         {
           "name": "release",
           "documentation": "Leaves the session without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Session",
+      "documentation": "A session of players that `Sessions` opened. It carries nothing until `addPeer` made its peer, which sends and receives the messages, while the session tells what a peer does not: the port, the signals, the failures and the data of the connect tokens. The one who opened it lets it go once with `release`.",
+      "lua": {"module": "haylen.net"},
+      "enums": [
+        {
+          "name": "EventKind",
+          "documentation": "What the session tells besides the events of its peer.",
+          "values": [
+            {"name": "signal", "documentation": "A signal for a player, which the caller carries to the session of that player as it is, such as through a server. Only the sessions of WebRTC and the direct ones have signals."},
+            {"name": "failed", "documentation": "The socket, the handshake or the connection to a player failed."},
+            {"name": "closed", "documentation": "The server ended the connection of this client."},
+            {"name": "fallback", "documentation": "The platform has no WebTransport client, so the session reaches its fallback address over a WebSocket."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to the session, which stays valid while the sink runs.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "player", "type": "u32", "documentation": "The player of a signal, or of a connection of WebRTC or a direct one that failed, and 0 otherwise."},
+            {"name": "code", "type": "enum<FailureCode>", "documentation": "Why the kind `failed` failed."},
+            {"name": "text", "type": "string", "documentation": "The signal, or the sentence that says what happened."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "addPeer",
+          "documentation": "Opens the session and answers its peer, which reports the players it reaches through `receive`. A server listens and a client connects from here on, and both end as the peer is released, so a later call opens the session again. It fails with `invalid` for a player that the session cannot have, with `unsupported` where the platform accepts no connections, such as the page of a browser, and with `failed` where a server cannot listen and while the session holds a peer.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [],
+          "returns": {"type": "object<Peer>", "documentation": "The peer, which the caller releases, before the session or after it."}
+        },
+        {
+          "name": "getPort",
+          "documentation": "Answers the port of a server that listens, which the system picked for the port 0. A UDP session binds in the background, so its port is 0 until it did.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The port, or 0."}
+        },
+        {
+          "name": "getCertificateHash",
+          "documentation": "Answers the SHA-256 hash in hexadecimal of the certificate that a WebTransport server shows, which a client of a server for development trusts.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The hash, which stays valid until the next call of the session, or an empty text."}
+        },
+        {
+          "name": "getTokenData",
+          "documentation": "Answers the data of the connect token that a client of a UDP server joined with.",
+          "thread": "frame",
+          "errors": ["notFound", "unsupported"],
+          "parameters": [
+            {"name": "player", "type": "u32", "documentation": "The ID of the player."}
+          ],
+          "returns": {"type": "bytes", "documentation": "The data, which stays valid until the player leaves, or none for a client without a token."}
+        },
+        {
+          "name": "connect",
+          "documentation": "Starts the connection to a player, whose signals then reach `receive`. It fails with `unsupported` for a session whose players meet at a server and with `invalid` for a player that it cannot connect to, such as one that it connects to already.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "player", "type": "u32", "documentation": "The ID of the player."}
+          ]
+        },
+        {
+          "name": "signal",
+          "documentation": "Hands the session a signal that the session of another player sent. The first signal of a player that the session does not connect to yet starts a connection that answers it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "player", "type": "u32", "documentation": "The ID of the player that sent the signal."},
+            {"name": "text", "type": "string", "documentation": "The signal."}
+          ]
+        },
+        {
+          "name": "receive",
+          "documentation": "Writes every event of the session since the last call, in the order they happened.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "events", "type": "sink<Event>", "documentation": "The sink that receives each event."}
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the session go. A peer that the caller still holds goes on until its own `release`.",
           "thread": "frame",
           "errors": [],
           "parameters": []
@@ -830,6 +952,192 @@
             "type": "object<Transport>",
             "documentation": "The transport, which stays valid while it is added."
           }
+        }
+      ]
+    },
+    {
+      "name": "Sessions",
+      "kind": "singleton",
+      "documentation": "The sessions of players of the engine, which plugins open as a server, a client or a member. The network plugin reads and writes them in every frame, and the tools of the network measure their peers as those of the app. A field of the options that is 0 or empty takes the value that its documentation names, and each function fails with `invalid` for options out of their ranges and with `unsupported` where the platform lacks what the session needs.",
+      "lua": {"module": "haylen.net"},
+      "structs": [
+        {
+          "name": "UdpOptions",
+          "documentation": "A session over UDP of native apps and dedicated servers.",
+          "fields": [
+            {"name": "role", "type": "enum<Peer.Role>", "documentation": "The role, `server` or `client`."},
+            {"name": "host", "type": "string", "documentation": "The address that a server binds, every network of the machine for an empty one, or the address of the server of a client."},
+            {"name": "port", "type": "u32", "documentation": "The port of the server, where 0 lets the system pick the one that a server binds."},
+            {"name": "maxMessageSize", "type": "u64", "documentation": "The largest message in bytes of the reliable channels of a server, 262144 for 0. A client takes the one of its server."},
+            {"name": "maxClients", "type": "u32", "documentation": "The most clients of a server, 64 for 0."},
+            {"name": "timeout", "type": "f64", "documentation": "The seconds of silence after which a connection ends, 10 for 0."},
+            {"name": "resumeWindow", "type": "f64", "documentation": "The seconds in which a player whose connection fell silent joins again as the same player, 60 for 0. A value below 0 lets no player resume."},
+            {"name": "secretKey", "type": "bytes", "documentation": "The secret key of a server in 32 bytes, whose public key its clients name in `serverKey`, or none."},
+            {"name": "serverKey", "type": "bytes", "documentation": "The public key in 32 bytes of the one server that a client takes, or none for any server."},
+            {"name": "tokenKey", "type": "bytes", "documentation": "The public key in 32 bytes of the backend that signs the connect tokens, without which a server takes every client."},
+            {"name": "serverName", "type": "string", "documentation": "The name of a server with a `tokenKey`, which its connect tokens name."},
+            {"name": "token", "type": "bytes", "documentation": "The connect token of a client, or none."},
+            {"name": "maxHandshakesPerSecond", "type": "f64", "documentation": "The handshakes that a server takes from each address in a second, 10 for 0."},
+            {"name": "maxPacketsPerSecond", "type": "f64", "documentation": "The packets that a server takes from each connection in a second, 2000 for 0."},
+            {"name": "ignoresStun", "type": "bool", "documentation": "Whether a server leaves the STUN requests of direct sessions without an answer."}
+          ]
+        },
+        {
+          "name": "WebSocketOptions",
+          "documentation": "A session over WebSockets, whose clients run on every platform.",
+          "fields": [
+            {"name": "role", "type": "enum<Peer.Role>", "documentation": "The role, `server` or `client`."},
+            {"name": "url", "type": "string", "documentation": "The address of the server of a client, which starts with `ws://` or `wss://`."},
+            {"name": "connectTimeout", "type": "f32", "documentation": "The seconds in which a client connects, 10 for 0."},
+            {"name": "host", "type": "string", "documentation": "The address that a server listens on, every network of the machine for an empty one."},
+            {"name": "port", "type": "u32", "documentation": "The port that a server listens on, where 0 lets the system pick one."},
+            {"name": "maxMessageSize", "type": "u64", "documentation": "The largest message in bytes that the session takes, 262144 for 0 on a server and 16777216 for 0 on a client, which sends no message larger than the one of its server."},
+            {"name": "certificateFile", "type": "string", "documentation": "The PEM file of the certificate chain of a server for `wss://` addresses, or none."},
+            {"name": "keyFile", "type": "string", "documentation": "The PEM file of the key of the certificate, or none."}
+          ]
+        },
+        {
+          "name": "IceServer",
+          "documentation": "A STUN or TURN server, which finds the way between the networks of two players or carries their bytes where no direct way exists.",
+          "fields": [
+            {"name": "urls", "type": "list<string>", "documentation": "The addresses of the server, such as `stun:stun.example.com:3478`."},
+            {"name": "username", "type": "string", "documentation": "The user of a TURN server, or an empty text."},
+            {"name": "credential", "type": "string", "documentation": "The password of a TURN server, or an empty text."}
+          ]
+        },
+        {
+          "name": "WebRtcOptions",
+          "documentation": "A session over the data channels of WebRTC, whose players reach each other directly, on a page of a browser too, once the caller carries their signals.",
+          "fields": [
+            {"name": "role", "type": "enum<Peer.Role>", "documentation": "The role."},
+            {"name": "player", "type": "u32", "documentation": "The ID of the local player, above 0 and unique in the session."},
+            {"name": "iceServers", "type": "list<struct<IceServer>>", "documentation": "The servers that find or carry the way between two players."},
+            {"name": "localAddresses", "type": "bool", "documentation": "Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other."}
+          ]
+        },
+        {
+          "name": "DirectOptions",
+          "documentation": "A session over UDP whose players reach each other directly once the caller carries their signals, on every platform but a page of a browser.",
+          "fields": [
+            {"name": "role", "type": "enum<Peer.Role>", "documentation": "The role."},
+            {"name": "player", "type": "u32", "documentation": "The ID of the local player, above 0 and unique in the session."},
+            {"name": "stunServers", "type": "list<string>", "documentation": "The addresses of the STUN servers, such as `stun:lobby.example.com:4000`."},
+            {"name": "localAddresses", "type": "bool", "documentation": "Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other."},
+            {"name": "maxMessageSize", "type": "u64", "documentation": "The largest message in bytes of the reliable channels, 262144 for 0."},
+            {"name": "timeout", "type": "f64", "documentation": "The seconds of silence after which a connection ends, 5 for 0."},
+            {"name": "maxPacketsPerSecond", "type": "f64", "documentation": "The packets that each connection takes in a second, 2000 for 0."}
+          ]
+        },
+        {
+          "name": "WebTransportOptions",
+          "documentation": "A session over WebTransport, whose clients also run on a page of a browser with messages that may be lost.",
+          "fields": [
+            {"name": "role", "type": "enum<Peer.Role>", "documentation": "The role, `server` or `client`."},
+            {"name": "url", "type": "string", "documentation": "The address of the server of a client, which starts with `https://`."},
+            {"name": "player", "type": "u32", "documentation": "The ID of the player of a client, above 0 and other than `serverPlayer`, such as the number that its server picked."},
+            {"name": "serverPlayer", "type": "u32", "documentation": "The ID that a client gives its server, 1 for 0."},
+            {"name": "serverCertificateHashes", "type": "list<string>", "documentation": "The SHA-256 hashes in hexadecimal of the certificates that a client trusts without a certificate authority, such as the one of a server for development."},
+            {"name": "fallbackUrl", "type": "string", "documentation": "The `ws://` or `wss://` address of the WebSocket server of the same session, which a client reaches where the platform has no WebTransport client, or none."},
+            {"name": "host", "type": "string", "documentation": "The address that a server listens on, every network of the machine for an empty one."},
+            {"name": "port", "type": "u32", "documentation": "The port that a server listens on, where 0 lets the system pick one."},
+            {"name": "maxMessageSize", "type": "u64", "documentation": "The largest message in bytes of the reliable channels of a server, 262144 for 0."},
+            {"name": "maxConnections", "type": "u32", "documentation": "The most clients of a server, 1024 for 0."},
+            {"name": "certificateFile", "type": "string", "documentation": "The PEM file of the certificate chain of a server, or none."},
+            {"name": "keyFile", "type": "string", "documentation": "The PEM file of the key of the certificate, or none."},
+            {"name": "developmentCertificate", "type": "bool", "documentation": "Whether a server makes a certificate for development itself, which a client trusts through its hash alone."},
+            {"name": "keepAlive", "type": "f32", "documentation": "The seconds of silence after which one side asks the other for a sign of life, 10 for 0. A value below 0 never asks."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "openUdp",
+          "documentation": "Makes a session over UDP. It fails with `unsupported` on a page of a browser, which opens no UDP socket.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "options", "type": "struct<UdpOptions>", "documentation": "The session."}
+          ],
+          "returns": {"type": "object<Session>", "documentation": "The session, which the caller releases."}
+        },
+        {
+          "name": "openWebSocket",
+          "documentation": "Makes a session over WebSockets. The `addPeer` of a server fails with `unsupported` on a page of a browser.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "options", "type": "struct<WebSocketOptions>", "documentation": "The session."}
+          ],
+          "returns": {"type": "object<Session>", "documentation": "The session, which the caller releases."}
+        },
+        {
+          "name": "openWebRtc",
+          "documentation": "Makes a session over WebRTC. It fails with `unsupported` where neither the platform nor a plugin of the app connects over WebRTC.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "options", "type": "struct<WebRtcOptions>", "documentation": "The session."}
+          ],
+          "returns": {"type": "object<Session>", "documentation": "The session, which the caller releases."}
+        },
+        {
+          "name": "openDirect",
+          "documentation": "Makes a session of direct connections over UDP. It fails with `unsupported` on a page of a browser.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "options", "type": "struct<DirectOptions>", "documentation": "The session."}
+          ],
+          "returns": {"type": "object<Session>", "documentation": "The session, which the caller releases."}
+        },
+        {
+          "name": "openWebTransport",
+          "documentation": "Makes a session over WebTransport. A client fails with `unsupported` on a platform without a WebTransport client where the options name no fallback address, and so does the `addPeer` of a server on a page of a browser.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "options", "type": "struct<WebTransportOptions>", "documentation": "The session."}
+          ],
+          "returns": {"type": "object<Session>", "documentation": "The session, which the caller releases."}
+        }
+      ]
+    },
+    {
+      "name": "Peers",
+      "kind": "registry",
+      "documentation": "The peers that the app and its plugins share by name, so one of them opens the session and another one plays over it, such as a plugin that rolls a match back over the peer of the app, or an app over the peer of the network of a store. Whoever shares a peer keeps it. A message is read once, so one side alone calls `receive`, the one that the documentation of the plugin names.",
+      "lua": {"module": "haylen.net"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Shares a peer under a name and an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the peer, which starts with the id of its plugin and a dot, such as `store-network.Match`, or with a word of the app, such as `my-game.Match`, and which no other shared peer holds."},
+            {"name": "peer", "type": "object<Peer>", "documentation": "The peer, which stays valid while it is shared."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the entry, or 0 for a peer that is shared until it is removed."}
+          ],
+          "returns": {"type": "handle<Peer>", "documentation": "The handle of the entry, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Ends the sharing of a peer, which its holder does before it releases the peer.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "peer", "type": "handle<Peer>", "documentation": "The handle of the entry."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds the shared peer of a name. The peer may leave at any time between two frames, so find it again in each frame that uses it.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the peer."}
+          ],
+          "returns": {"type": "object<Peer>", "documentation": "The peer, which the caller never releases and which stays valid while it is shared."}
         }
       ]
     },

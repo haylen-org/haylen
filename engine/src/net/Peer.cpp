@@ -29,6 +29,10 @@ Peer& Peer::operator=(Peer&& other) noexcept {
     return *this;
 }
 
+PeerClient Peer::take() noexcept {
+    return std::exchange(client, PeerClient());
+}
+
 std::uint32_t Peer::getLocalPlayer() const noexcept {
     return client.getLocalPlayer();
 }

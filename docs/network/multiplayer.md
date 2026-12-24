@@ -1038,6 +1038,7 @@ The match talks to a peer and to the names of services, so a plugin replaces any
 | A plugin adds | Through | The match uses it as |
 | --- | --- | --- |
 | A way to carry a match, such as the network of a store. | [Transports](architecture.md#transports-of-plugins) | `net.newPeer('store-network.Relay', 'member', options)` |
+| The peer of a session that the plugin opened itself. | [Shared peers](architecture.md#shared-peers) | `net.findSharedPeer('store-network.Match')` |
 | Lobbies and invites, such as those of a store. | [Matchmakers](architecture.md#matchmakers-of-plugins) | `net.hostLobby('store-network.Lobbies', options)` |
 | Accounts and sign-in. | [Authenticators](architecture.md#authenticators-of-plugins) | `net.signInAsync('store-network.Account', options)` |
 | Its own state in the snapshots of a rollback. | [The registry of snapshots](architecture.md#the-pieces-of-a-network-model) | `snapshots.save` and `snapshots.restore`, as before |

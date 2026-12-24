@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -18,12 +19,16 @@
 #include "haylen/net/HttpClient.hpp"
 #include "haylen/net/HttpInterceptorsClient.hpp"
 #include "haylen/net/MatchmakersClient.hpp"
+#include "haylen/net/PeersClient.hpp"
+#include "haylen/net/SessionsClient.hpp"
 #include "haylen/net/TransportsClient.hpp"
 #include "net/HttpService.hpp"
+#include "net/SessionsService.hpp"
+#include "net/SharedPeers.hpp"
 
 namespace haylen::net {
 
-NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)), httpInterceptors(std::make_unique<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>>("HTTP interceptor", "game-services.SignIn", HttpInterceptorsClient::kName)), httpService(std::make_unique<HttpService>()), watch(PeerWatch::create()) {}
+NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)), httpInterceptors(std::make_unique<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>>("HTTP interceptor", "game-services.SignIn", HttpInterceptorsClient::kName)), httpService(std::make_unique<HttpService>()), sessionsService(std::make_unique<SessionsService>(*this)), sharedPeers(std::make_unique<SharedPeers>()), watch(PeerWatch::create()) {}
 
 NetPlugin::~NetPlugin() = default;
 
@@ -33,6 +38,8 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(SocketsClient::kName, getObject());
     definition.provide(TransportsClient::kName, transports->getObject());
+    definition.provide(SessionsClient::kName, sessionsService->getObject());
+    definition.provide(PeersClient::kName, sharedPeers->getObject());
     definition.provide(MatchmakersClient::kName, matchmakers->getObject());
     definition.provide(AuthenticatorsClient::kName, authenticators->getObject());
     definition.provide(HttpClient::kName, httpService->getObject());
@@ -65,6 +72,7 @@ void NetPlugin::start(core::Engine& engine) {
     webTransports = platform::WebTransportsClient(webTransportsObject);
     const core::LifetimesClient lifetimes(lifetimesObject);
     transports->start(lifetimes);
+    sharedPeers->start(lifetimes);
     matchmakers->start(lifetimes);
     authenticators->start(lifetimes);
     httpService->start(*jobs, network.isPresent() ? std::string(network.getRequirement()) : std::string());
@@ -79,6 +87,19 @@ Http& NetPlugin::getHttp() const {
 Peer NetPlugin::openPeer(std::string_view transport, Peer::Role role, const core::Variant& options) {
     const auto entry = transports->resolve(transport);
     return watch->watch(Peer(entry.client.open(role, options)), entry.lifetime);
+}
+
+core::Connection NetPlugin::addSharedPeer(std::string_view name, const Peer& peer, const core::Lifetime& owner) {
+    return sharedPeers->add(name, peer.getClient(), watch->getPeerLifetime(peer.getClient()), owner);
+}
+
+std::optional<Peer> NetPlugin::findSharedPeer(std::string_view name) {
+    const auto entry = sharedPeers->find(name);
+    if (!entry) {
+        return std::nullopt;
+    }
+
+    return watch->borrow(entry->client, entry->lifetime);
 }
 
 void NetPlugin::watchReplicator(const std::shared_ptr<StateReplicator>& replicator) {
@@ -355,6 +376,8 @@ void NetPlugin::stop(core::Engine&) {
         }
     }
 
+    failures.attempt([this] { sharedPeers->stop(); });
+    sessionsService->stop();
     transports->stop();
     matchmakers->stop();
     authenticators->stop();

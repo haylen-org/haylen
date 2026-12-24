@@ -628,6 +628,7 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 | `haylen.net.Authenticators` | Ways to sign the player in. | `contributes` | [Below](#an-authenticator) |
 | `haylen.net.HttpInterceptors` | Steps of every HTTP request. | `contributes` | [Interceptors](../network/networking.md#interceptors) |
 | `haylen.net.Matchmakers` | Places where players meet before a match. | `contributes` | [Below](#a-matchmaker) |
+| `haylen.net.Peers` | Peers that the app and its plugins share. | `net.addSharedPeer` | [Shared peers](../network/architecture.md#shared-peers) |
 | `haylen.net.Transports` | Ways to carry the messages of a match. | `contributes` | [Transports of plugins](../network/architecture.md#transports-of-plugins) |
 
 ### Platform, development and XR

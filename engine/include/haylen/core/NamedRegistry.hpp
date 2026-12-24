@@ -28,8 +28,8 @@ template <typename Provider, typename Client> class NamedRegistry final : public
         Lifetime lifetime{};
     };
 
-    // The noun names an entry in the sentences of the failures, such as "transport", and the example is a name that the sentence of a wrong name shows.
-    NamedRegistry(std::string_view noun, std::string_view example, std::string_view service) : entryNoun(noun), exampleName(example), serviceName(service) {}
+    // The noun names an entry in the sentences of the failures, such as "transport", the example is a name that the sentence of a wrong name shows, and the advice is the sentence that says what to do about a name that no entry holds.
+    NamedRegistry(std::string_view noun, std::string_view example, std::string_view service, std::string_view advice = "Add the plugin that provides it to the app.") : entryNoun(noun), exampleName(example), serviceName(service), missingAdvice(advice) {}
 
     // Takes the owners of the kernel once the engine starts the plugin that provides the registry.
     void start(LifetimesClient lifetimes) {
@@ -82,7 +82,7 @@ template <typename Provider, typename Client> class NamedRegistry final : public
         requireStarted();
         const auto found = names.find(name);
         if (found == names.end()) {
-            throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No {} is named \"{}\". Add the plugin that provides it to the app.", entryNoun, name));
+            throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No {} is named \"{}\". {}", entryNoun, name, missingAdvice));
         }
 
         return {.client = entries->get(found->second.handle), .lifetime = found->second.removal->getLifetime()};
@@ -115,6 +115,7 @@ template <typename Provider, typename Client> class NamedRegistry final : public
     std::string entryNoun;
     std::string exampleName;
     std::string serviceName;
+    std::string missingAdvice;
     std::optional<ContractRegistry<Client>> entries;
     std::map<std::string, Named, std::less<>> names;
     std::function<void(std::string_view, const Entry&)> adding;

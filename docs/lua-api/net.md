@@ -527,6 +527,38 @@ local client = net.newPeer('store-network.Relay', 'client')
 
 A name that no plugin added raises an error that names it, and a transport that refuses the role or the options raises the sentence of its plugin.
 
+### net.addSharedPeer(name, peer, options)
+
+Shares the open [`Peer`](#peer) `peer` with the plugins of the app under the string `name`, such as `'my-game.Match'`, and returns a [`Connection`](signal.md#connection). The name holds a word of the app, a dot and a word. The peer is shared until it closes, the connection disconnects or its owner ends. The app keeps the peer. A message is read once, so either the app or the plugin calls [`peer:receive`](#peerreceive), as [shared peers](../network/architecture.md#shared-peers) explains.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | none | An object, such as a scene, whose end stops the sharing, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
+
+```lua
+local net = require('haylen.net')
+
+local socket = net.connectWebSocket('ws://127.0.0.1:7400')
+local peer = socket:addPeer()
+local shared = net.addSharedPeer('my-game.Match', peer)
+
+-- The plugin finds the peer no more, and the app goes on with it.
+shared:disconnect()
+```
+
+### net.findSharedPeer(name)
+
+Returns the [`Peer`](#peer) that a plugin or the app shares under the string `name`, or `nil` while nobody shares one. Find it once and keep it. Closing it leaves the shared peer open. Once nobody shares the peer anymore, [`peer:receive`](#peerreceive) tells of every player that leaves, and [`peer:send`](#peersendplayer-data-options) fails with the code `notOpen`.
+
+```lua
+local net = require('haylen.net')
+
+local match = net.findSharedPeer('store-network.Match')
+if match then
+    match:send(1, 'ready')
+end
+```
+
 ### net.hostLobby(matchmaker, options)
 
 Hosts a new lobby on the matchmaker that a plugin added under the name `matchmaker`, such as `'store-network.Lobbies'`, and returns the [`Lobby`](#lobby) of the player, who owns it. The lobby starts in the state `'entering'` and turns `'entered'` once the matchmaker made it, or `'failed'`. The table `options` is optional.
@@ -2631,7 +2663,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The conditions of a network need a loss from 0 up to below 1.` | The value `loss` of `net.setConditions` is out of its range. |
 | `This peer records already. Stop its recording before another one starts.` | The method `peer:startRecording` ran twice for one peer. |
 | `This peer records nothing. Start a recording before it stops.` | The method `peer:stopRecording` ran without a recording. |
-| `The tools of the network do not follow this peer.` | The peer of a replay cannot record. |
+| `The tools of the network do not follow this peer.` | The peer of a replay cannot record and is not shared. |
 | `These bytes are no recording of a match, or they are damaged. Play the bytes that "stopRecording" of a peer returned.` | The function `net.newReplay` got other bytes, or a file that lost a part. The code is `badData`. |
 | `Another version of Haylen made this recording of a match. Play it with the version that made it.` | The format of the recording is another one. The code is `versionMismatch`. |
 | `A replay holds one peer. Close it before another one plays.` | The method `replay:addPeer` ran while a peer of the replay is open. |
@@ -2729,6 +2761,9 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The data of a lobby is a map of texts in UTF-8, finite numbers and booleans.` | The option `data` of `net.hostLobby` or the data of `lobby:replaceData` holds another value. The filter of a search has the same rule and a sentence that starts with `The filter of a search`. |
 | `The data of a lobby takes <size> bytes, and a lobby server takes up to 2048.` | The data, or the filter of a search, is too large for a lobby server. |
 | `Only the owner of the lobby changes its data.` | The method `lobby:replaceData` ran on another member, with the code `failed`. |
+| `Nobody shares this peer anymore, so it sends nothing more.` | A `peer:send` came after the peer of `net.findSharedPeer` closed or left its name. The code is `notOpen`. |
+| `The shared peer "<name>" needs a name that starts with the id of its plugin and a dot, such as "store-network.Match".` | The name of `net.addSharedPeer` has no word before or after its dot. |
+| `The shared peer "<name>" was already added. Each name holds one shared peer.` | The app or a plugin shares another peer under the name of `net.addSharedPeer`. |
 | `The transport of the peer left the app, so the peer sends nothing more.` | A `peer:send` came after the plugin of the transport removed it. |
 | `The peer of a lobby takes the ID of a lobby that the player entered in the option "lobby", and no other option.` | The options of `net.newPeer` for the lobbies of a server hold no `lobby` or another key. |
 | `The player is in no lobby with the ID "<lobby>". Host or join the lobby first, and open its peer once the player entered.` | The option `lobby` of `net.newPeer` names a lobby whose state is not `'entered'`. |

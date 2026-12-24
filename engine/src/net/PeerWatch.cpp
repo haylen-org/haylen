@@ -18,11 +18,27 @@ std::shared_ptr<PeerWatch> PeerWatch::create() {
 
 // Each peer draws its losses and delays from two seeds of its own.
 Peer PeerWatch::watch(Peer peer, const core::Lifetime& transport) {
-    auto watched = std::make_unique<WatchedPeer>(shared_from_this(), std::move(peer), nextSeed, transport);
+    return follow(std::make_unique<WatchedPeer>(shared_from_this(), std::move(peer), nextSeed, transport));
+}
+
+Peer PeerWatch::borrow(const PeerClient& peer, const core::Lifetime& lifetime) {
+    auto borrowed = std::make_unique<WatchedPeer>(shared_from_this(), Peer(peer), nextSeed, lifetime, WatchedPeer::Ownership::Borrowed);
+    if (findPeer(peer) != nullptr) {
+        borrowed->setCarrier();
+    }
+
+    return follow(std::move(borrowed));
+}
+
+Peer PeerWatch::follow(std::unique_ptr<WatchedPeer> peer) {
     nextSeed += 2;
-    const PeerClient client = watched->getClient();
-    peers.push_back(std::move(watched));
+    const PeerClient client = peer->getClient();
+    peers.push_back(std::move(peer));
     return Peer(client);
+}
+
+core::Lifetime PeerWatch::getPeerLifetime(const PeerClient& peer) const {
+    return requirePeer(peer).getLifetime();
 }
 
 void PeerWatch::setCarrier(const Peer& peer) {

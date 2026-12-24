@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 357 of the contract.
+The engine follows version 358 of the contract.
 
 ## The context ai
 
@@ -8985,6 +8985,27 @@ The network of the app, which the built-in plugin `haylen.net` provides: the Web
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.net`.
 
+#### The enum `FailureCode` of net
+
+Why a call, a connection or a session of the network failed. The errors of the calls of a peer carry the same names as their code.
+
+| Value | Description |
+| --- | --- |
+| `failed` | Any reason without a value of its own, such as an address that nothing answers at. |
+| `timeout` | The other side did not answer in time. |
+| `notOpen` | The connection, the session, the stream or the peer is not open, since it still connects or since it ended. |
+| `tooLarge` | The bytes are more than one message or one datagram carries. |
+| `busy` | The other side takes nothing more until it caught up. |
+| `badData` | The other side sent bytes that break the form of its protocol. |
+| `serverFull` | The server holds as many players as it takes. |
+| `versionMismatch` | The server speaks another version of the protocol of sessions. |
+| `sessionExpired` | The time to join again as the same player ran out. |
+| `serverMismatch` | The server is not the one that the key of the session names. |
+| `tokenRequired` | The server takes only players with a connect token. |
+| `tokenInvalid` | The connect token carries another signature or names another server. |
+| `tokenExpired` | The connect token expired. |
+| `tokenUsed` | A player joined with the connect token before. |
+
 ### `haylen.net.Peer`
 
 An interface. The connection of one player to a session of players, which matchmaking and the network models use without knowing what carries the bytes: a server with its clients, or members that all reach each other. Every transport of the engine and of plugins implements it on the frame thread. The one who holds the peer lets it go once with `release`, which leaves the session, and no call reaches it after that. The C++ layer calls it through `net::PeerClient` and implements it through `net::PeerProvider`.
@@ -9055,6 +9076,45 @@ How the connection to a player performs.
 | `sentBytes` | `u64` | The bytes of the messages sent to the player. |
 | `receivedBytes` | `u64` | The bytes of the messages received from the player. |
 | `relayed` | `bool` | Whether a server between the two players carries the messages, such as the one of their lobby, where the transport knows it. |
+
+### `haylen.net.Session`
+
+An interface. A session of players that `Sessions` opened. It carries nothing until `addPeer` made its peer, which sends and receives the messages, while the session tells what a peer does not: the port, the signals, the failures and the data of the connect tokens. The one who opened it lets it go once with `release`. The C++ layer calls it through `net::SessionClient` and implements it through `net::SessionProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `addPeer()` | `object<Peer>` | `frame` | `invalid`, `unsupported`, `failed` | Opens the session and answers its peer, which reports the players it reaches through `receive`. A server listens and a client connects from here on, and both end as the peer is released, so a later call opens the session again. It fails with `invalid` for a player that the session cannot have, with `unsupported` where the platform accepts no connections, such as the page of a browser, and with `failed` where a server cannot listen and while the session holds a peer. |
+| `getPort()` | `u32` | `frame` | None | Answers the port of a server that listens, which the system picked for the port 0. A UDP session binds in the background, so its port is 0 until it did. |
+| `getCertificateHash()` | `string` | `frame` | None | Answers the SHA-256 hash in hexadecimal of the certificate that a WebTransport server shows, which a client of a server for development trusts. |
+| `getTokenData(player: u32)` | `bytes` | `frame` | `notFound`, `unsupported` | Answers the data of the connect token that a client of a UDP server joined with. |
+| `connect(player: u32)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Starts the connection to a player, whose signals then reach `receive`. It fails with `unsupported` for a session whose players meet at a server and with `invalid` for a player that it cannot connect to, such as one that it connects to already. |
+| `signal(player: u32, text: string)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Hands the session a signal that the session of another player sent. The first signal of a player that the session does not connect to yet starts a connection that answers it. |
+| `receive(events: sink<Event>)` | Nothing | `frame` | None | Writes every event of the session since the last call, in the order they happened. |
+| `release()` | Nothing | `frame` | None | Lets the session go. A peer that the caller still holds goes on until its own `release`. |
+
+#### The enum `Session.EventKind` of net
+
+What the session tells besides the events of its peer.
+
+| Value | Description |
+| --- | --- |
+| `signal` | A signal for a player, which the caller carries to the session of that player as it is, such as through a server. Only the sessions of WebRTC and the direct ones have signals. |
+| `failed` | The socket, the handshake or the connection to a player failed. |
+| `closed` | The server ended the connection of this client. |
+| `fallback` | The platform has no WebTransport client, so the session reaches its fallback address over a WebSocket. |
+
+#### The struct `Session.Event` of net
+
+What happened to the session, which stays valid while the sink runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `player` | `u32` | The player of a signal, or of a connection of WebRTC or a direct one that failed, and 0 otherwise. |
+| `code` | `enum<FailureCode>` | Why the kind `failed` failed. |
+| `text` | `string` | The signal, or the sentence that says what happened. |
 
 ### `haylen.net.Transport`
 
@@ -9252,6 +9312,125 @@ In Lua: the module `haylen.net` reaches it.
 | `add(name: string, transport: object<Transport>, owner: owner)` | `handle<Transport>` | `frame` | `invalid`, `stale` | Adds a transport under a name and an owner, whose end removes it. As the transport leaves, every peer that it opened gets its `release` and no call after it. |
 | `remove(transport: handle<Transport>)` | Nothing | `frame` | `stale` | Removes a transport, so `find` no longer answers it, while what it opened before stays with whoever holds it. |
 | `find(name: string)` | `object<Transport>` | `frame` | `notFound` | Finds the transport of a name. |
+
+### `haylen.net.Sessions`
+
+A singleton service. The sessions of players of the engine, which plugins open as a server, a client or a member. The network plugin reads and writes them in every frame, and the tools of the network measure their peers as those of the app. A field of the options that is 0 or empty takes the value that its documentation names, and each function fails with `invalid` for options out of their ranges and with `unsupported` where the platform lacks what the session needs. The C++ layer calls it through `net::SessionsClient` and implements it through `net::SessionsProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `openUdp(options: struct<UdpOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over UDP. It fails with `unsupported` on a page of a browser, which opens no UDP socket. |
+| `openWebSocket(options: struct<WebSocketOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over WebSockets. The `addPeer` of a server fails with `unsupported` on a page of a browser. |
+| `openWebRtc(options: struct<WebRtcOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over WebRTC. It fails with `unsupported` where neither the platform nor a plugin of the app connects over WebRTC. |
+| `openDirect(options: struct<DirectOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session of direct connections over UDP. It fails with `unsupported` on a page of a browser. |
+| `openWebTransport(options: struct<WebTransportOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over WebTransport. A client fails with `unsupported` on a platform without a WebTransport client where the options name no fallback address, and so does the `addPeer` of a server on a page of a browser. |
+
+#### The struct `Sessions.UdpOptions` of net
+
+A session over UDP of native apps and dedicated servers.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `role` | `enum<Peer.Role>` | The role, `server` or `client`. |
+| `host` | `string` | The address that a server binds, every network of the machine for an empty one, or the address of the server of a client. |
+| `port` | `u32` | The port of the server, where 0 lets the system pick the one that a server binds. |
+| `maxMessageSize` | `u64` | The largest message in bytes of the reliable channels of a server, 262144 for 0. A client takes the one of its server. |
+| `maxClients` | `u32` | The most clients of a server, 64 for 0. |
+| `timeout` | `f64` | The seconds of silence after which a connection ends, 10 for 0. |
+| `resumeWindow` | `f64` | The seconds in which a player whose connection fell silent joins again as the same player, 60 for 0. A value below 0 lets no player resume. |
+| `secretKey` | `bytes` | The secret key of a server in 32 bytes, whose public key its clients name in `serverKey`, or none. |
+| `serverKey` | `bytes` | The public key in 32 bytes of the one server that a client takes, or none for any server. |
+| `tokenKey` | `bytes` | The public key in 32 bytes of the backend that signs the connect tokens, without which a server takes every client. |
+| `serverName` | `string` | The name of a server with a `tokenKey`, which its connect tokens name. |
+| `token` | `bytes` | The connect token of a client, or none. |
+| `maxHandshakesPerSecond` | `f64` | The handshakes that a server takes from each address in a second, 10 for 0. |
+| `maxPacketsPerSecond` | `f64` | The packets that a server takes from each connection in a second, 2000 for 0. |
+| `ignoresStun` | `bool` | Whether a server leaves the STUN requests of direct sessions without an answer. |
+
+#### The struct `Sessions.WebSocketOptions` of net
+
+A session over WebSockets, whose clients run on every platform.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `role` | `enum<Peer.Role>` | The role, `server` or `client`. |
+| `url` | `string` | The address of the server of a client, which starts with `ws://` or `wss://`. |
+| `connectTimeout` | `f32` | The seconds in which a client connects, 10 for 0. |
+| `host` | `string` | The address that a server listens on, every network of the machine for an empty one. |
+| `port` | `u32` | The port that a server listens on, where 0 lets the system pick one. |
+| `maxMessageSize` | `u64` | The largest message in bytes that the session takes, 262144 for 0 on a server and 16777216 for 0 on a client, which sends no message larger than the one of its server. |
+| `certificateFile` | `string` | The PEM file of the certificate chain of a server for `wss://` addresses, or none. |
+| `keyFile` | `string` | The PEM file of the key of the certificate, or none. |
+
+#### The struct `Sessions.IceServer` of net
+
+A STUN or TURN server, which finds the way between the networks of two players or carries their bytes where no direct way exists.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `urls` | `list<string>` | The addresses of the server, such as `stun:stun.example.com:3478`. |
+| `username` | `string` | The user of a TURN server, or an empty text. |
+| `credential` | `string` | The password of a TURN server, or an empty text. |
+
+#### The struct `Sessions.WebRtcOptions` of net
+
+A session over the data channels of WebRTC, whose players reach each other directly, on a page of a browser too, once the caller carries their signals.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `role` | `enum<Peer.Role>` | The role. |
+| `player` | `u32` | The ID of the local player, above 0 and unique in the session. |
+| `iceServers` | `list<struct<IceServer>>` | The servers that find or carry the way between two players. |
+| `localAddresses` | `bool` | Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other. |
+
+#### The struct `Sessions.DirectOptions` of net
+
+A session over UDP whose players reach each other directly once the caller carries their signals, on every platform but a page of a browser.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `role` | `enum<Peer.Role>` | The role. |
+| `player` | `u32` | The ID of the local player, above 0 and unique in the session. |
+| `stunServers` | `list<string>` | The addresses of the STUN servers, such as `stun:lobby.example.com:4000`. |
+| `localAddresses` | `bool` | Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other. |
+| `maxMessageSize` | `u64` | The largest message in bytes of the reliable channels, 262144 for 0. |
+| `timeout` | `f64` | The seconds of silence after which a connection ends, 5 for 0. |
+| `maxPacketsPerSecond` | `f64` | The packets that each connection takes in a second, 2000 for 0. |
+
+#### The struct `Sessions.WebTransportOptions` of net
+
+A session over WebTransport, whose clients also run on a page of a browser with messages that may be lost.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `role` | `enum<Peer.Role>` | The role, `server` or `client`. |
+| `url` | `string` | The address of the server of a client, which starts with `https://`. |
+| `player` | `u32` | The ID of the player of a client, above 0 and other than `serverPlayer`, such as the number that its server picked. |
+| `serverPlayer` | `u32` | The ID that a client gives its server, 1 for 0. |
+| `serverCertificateHashes` | `list<string>` | The SHA-256 hashes in hexadecimal of the certificates that a client trusts without a certificate authority, such as the one of a server for development. |
+| `fallbackUrl` | `string` | The `ws://` or `wss://` address of the WebSocket server of the same session, which a client reaches where the platform has no WebTransport client, or none. |
+| `host` | `string` | The address that a server listens on, every network of the machine for an empty one. |
+| `port` | `u32` | The port that a server listens on, where 0 lets the system pick one. |
+| `maxMessageSize` | `u64` | The largest message in bytes of the reliable channels of a server, 262144 for 0. |
+| `maxConnections` | `u32` | The most clients of a server, 1024 for 0. |
+| `certificateFile` | `string` | The PEM file of the certificate chain of a server, or none. |
+| `keyFile` | `string` | The PEM file of the key of the certificate, or none. |
+| `developmentCertificate` | `bool` | Whether a server makes a certificate for development itself, which a client trusts through its hash alone. |
+| `keepAlive` | `f32` | The seconds of silence after which one side asks the other for a sign of life, 10 for 0. A value below 0 never asks. |
+
+### `haylen.net.Peers`
+
+A registry service. The peers that the app and its plugins share by name, so one of them opens the session and another one plays over it, such as a plugin that rolls a match back over the peer of the app, or an app over the peer of the network of a store. Whoever shares a peer keeps it. A message is read once, so one side alone calls `receive`, the one that the documentation of the plugin names. The C++ layer calls it through `net::PeersClient` and implements it through `net::PeersProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, peer: object<Peer>, owner: owner)` | `handle<Peer>` | `frame` | `invalid`, `stale` | Shares a peer under a name and an owner, whose end removes it. |
+| `remove(peer: handle<Peer>)` | Nothing | `frame` | `stale` | Ends the sharing of a peer, which its holder does before it releases the peer. |
+| `find(name: string)` | `object<Peer>` | `frame` | `notFound` | Finds the shared peer of a name. The peer may leave at any time between two frames, so find it again in each frame that uses it. |
 
 ### `haylen.net.Matchmakers`
 

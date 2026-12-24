@@ -17,9 +17,21 @@
 
 namespace haylen::net {
 
-WatchedPeer::WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed, const core::Lifetime& transport) : watch(std::move(owner)), inner(std::move(peer)), inbound(seed), outbound(seed + 1), ending(transport.onEnd([this] { end(); })) {}
+WatchedPeer::WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed, const core::Lifetime& transport, Ownership kind) : watch(std::move(owner)), inner(std::move(peer)), ownership(kind), inbound(seed), outbound(seed + 1), ending(transport.onEnd([this] { end(); })) {}
 
-// The peer of the transport goes while its provider lives, so what it still held and what waits on the simulated network become ready for the reader, followed by the leave of every player that is there after it. What the app sent and the simulated network still held is lost.
+WatchedPeer::~WatchedPeer() {
+    letGo();
+}
+
+void WatchedPeer::letGo() noexcept {
+    if (ownership == Ownership::Borrowed) {
+        static_cast<void>(inner.take());
+    }
+
+    inner = Peer(PeerClient());
+}
+
+// The peer of the transport goes while its provider lives, so what it still held and what waits on the simulated network become ready for the reader, followed by the leave of every player that is there after it. What the app sent and the simulated network still held is lost. The events of a borrowed peer stay with the one who keeps it.
 void WatchedPeer::end() {
     std::set<std::uint32_t> players;
     for (const auto& [player, link] : links) {
@@ -32,11 +44,14 @@ void WatchedPeer::end() {
     inbound.take(std::numeric_limits<double>::infinity(), [this, &players](const DelayLine::Packet& packet, std::span<const std::byte> data) {
         makeReady(players, packet.kind, packet.from, packet.channel, data);
     });
-    inner.receive([this, &players](const Peer::Event& event) {
-        const std::span<const std::byte> data = event.kind == Peer::EventKind::Joined ? std::as_bytes(std::span(event.address)) : event.data;
-        makeReady(players, event.kind, event.player, event.channel, data);
-    });
+    if (ownership == Ownership::Owned) {
+        inner.receive([this, &players](const Peer::Event& event) {
+            const std::span<const std::byte> data = event.kind == Peer::EventKind::Joined ? std::as_bytes(std::span(event.address)) : event.data;
+            makeReady(players, event.kind, event.player, event.channel, data);
+        });
+    }
     // clang-format on
+
     for (const std::uint32_t player : players) {
         ready.add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
     }
@@ -48,7 +63,7 @@ void WatchedPeer::end() {
 
     closed = last;
     outbound.clear();
-    inner = Peer(PeerClient());
+    letGo();
 }
 
 void WatchedPeer::makeReady(std::set<std::uint32_t>& players, PeerClient::EventKind kind, std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) {
@@ -80,7 +95,7 @@ bool WatchedPeer::isSimulating() const noexcept {
 // A message that waits is refused at once for the reasons that its transport refuses it for.
 void WatchedPeer::send(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) {
     if (closed) {
-        throw Failure::makeError(Failure::Code::NotOpen, "The transport of the peer left the app, so the peer sends nothing more.");
+        throw Failure::makeError(Failure::Code::NotOpen, ownership == Ownership::Borrowed ? "Nobody shares this peer anymore, so it sends nothing more." : "The transport of the peer left the app, so the peer sends nothing more.");
     }
 
     if (!isSimulating()) {
@@ -277,6 +292,7 @@ void WatchedPeer::disconnect(std::uint32_t player) {
 // Removing the peer destroys this object, so the watch stays alive in a local until the removal returns.
 void WatchedPeer::release() noexcept {
     const std::shared_ptr<PeerWatch> held = watch;
+    alive.end();
     endRecording(PeerWatch::Recorder::App);
     endRecording(PeerWatch::Recorder::Tools);
     held->remove(*this);

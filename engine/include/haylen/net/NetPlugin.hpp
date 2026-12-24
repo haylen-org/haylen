@@ -3,11 +3,13 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EventsClient.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -55,11 +57,14 @@ template <typename Provider, typename Client> class NamedRegistry;
 namespace haylen::net {
 
 class HttpService;
+class SessionsService;
+class SharedPeers;
 
 // Opens WebSockets, TCP sockets and UDP sockets and delivers their events at the start of every frame. The plugin keeps each socket alive until it closes, so an app can hold on to its listeners alone, and it closes whatever is still open when the app stops. Every socket publishes the events `WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `SocketsClient` with its address, and plugins of every language count the sockets through `haylen.net.Sockets`.
 // The plugin ends the connections of its WebSocket and WebTransport servers and of its sessions when the app stops, and an app that redraws on change updates once something reached one of them.
 // The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives. Its WebSockets connect through `haylen.platform.WebSockets` where the platform provides it, such as the page of a browser. Its WebRTC sessions connect through `haylen.platform.PeerConnections` and its WebTransport sessions through `haylen.platform.WebTransports`, and an app that redraws on change updates once something reached one of them.
 // The plugin provides `haylen.net.Transports`, `haylen.net.Matchmakers` and `haylen.net.Authenticators`, where plugins add their transports, matchmakers and authenticators by name, such as those of a store or a cloud service, which the app then reaches by those names.
+// The plugin provides `haylen.net.Sessions`, through which plugins of every language open the sessions of the engine as a server, a client or a member, and `haylen.net.Peers`, where the app and its plugins share their peers by name.
 // A `LobbyConnection` of the app joins the same registries under a name that the app picks, so the lobbies of its own server answer where those of a store do, and the plugin updates the connections and the lobby servers of the app after the peers that carry them.
 // The plugin owns the HTTP client of the engine, which the files of the network send through, and provides it to plugins of every language as `haylen.net.Http`, with `haylen.net.HttpInterceptors`, where plugins add by name the interceptors that every request of that client passes through, such as one that signs requests in.
 // A plugin that replaces a part of the network provides or wraps a service of the contract, such as `haylen.net.Sockets`, under an id of its own.
@@ -120,6 +125,12 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     // Opens a peer of the transport that a plugin added under the name, with the options that the transport documents, which the watch follows. Throws `core::ContractError` with `notFound` for a name that no transport holds, and with the failure of the transport when it refuses the role or the options.
     [[nodiscard]] Peer openPeer(std::string_view transport, Peer::Role role, const core::Variant& options);
 
+    // Shares a peer with the plugins of the app under a name, such as `my-game.Match`, until the connection disconnects, the owner ends or the peer closes. Whoever shares the peer keeps it, and a message is read once, so either the app or the plugin calls `receive`. Throws `core::ContractError` with `invalid` for a name without an id and a dot or that another shared peer holds, and `std::invalid_argument` for a peer that `getPeerWatch` does not follow.
+    core::Connection addSharedPeer(std::string_view name, const Peer& peer, const core::Lifetime& owner = {});
+
+    // Finds the peer that a plugin or the app shares under the name, or nothing while nobody shares one. Letting go of the peer leaves the shared one open, and once it is shared no more, every player leaves the peer and a later `send` fails with the code `notOpen`.
+    [[nodiscard]] std::optional<Peer> findSharedPeer(std::string_view name);
+
     // Hosts a lobby with the matchmaker that a plugin added under the name, or joins one by its ID or its invite code. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds, and with the failure of the matchmaker when it refuses the lobby.
     [[nodiscard]] std::shared_ptr<Lobby> hostLobby(std::string_view matchmaker, const Lobby::Options& options);
     [[nodiscard]] std::shared_ptr<Lobby> joinLobby(std::string_view matchmaker, std::string_view lobby);
@@ -177,6 +188,8 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     std::unique_ptr<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>> authenticators;
     std::unique_ptr<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>> httpInterceptors;
     std::unique_ptr<HttpService> httpService;
+    std::unique_ptr<SessionsService> sessionsService;
+    std::unique_ptr<SharedPeers> sharedPeers;
     core::EventsClient events;
     std::uint32_t connectedType = 0;
     std::uint32_t disconnectedType = 0;

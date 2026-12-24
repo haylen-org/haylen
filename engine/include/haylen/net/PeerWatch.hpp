@@ -56,6 +56,12 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
     // Returns a peer that does what the given one does and that the watch follows until it is destroyed. As the lifetime of its transport ends, the peer lets go of the one of the transport at once: its holder hears what the transport still held and then every player leave, and a later `send` fails with the code `notOpen`.
     [[nodiscard]] Peer watch(Peer peer, const core::Lifetime& transport = {});
 
+    // Returns a peer that does what one does that somebody else keeps, such as a shared one, and that leaves it open when it is let go of. As the lifetime ends, it ends as a peer of `watch` does with its transport, but for the events that nobody read yet, which stay with the one who keeps the peer. The connections of a peer that the watch follows already count once.
+    [[nodiscard]] Peer borrow(const PeerClient& peer, const core::Lifetime& lifetime);
+
+    // The lifetime of a watched peer, which ends right before the peer goes as its holder lets go of it. Throws `std::invalid_argument` for a peer that the watch does not follow.
+    [[nodiscard]] core::Lifetime getPeerLifetime(const PeerClient& peer) const;
+
     // Tells that a watched peer only carries another session, such as the connection to a lobby server, whose own peers the watch follows. The watch leaves it out of the connections and the simulation, so nothing counts or waits twice. A peer that the watch does not follow needs no mark.
     void setCarrier(const Peer& peer);
 
@@ -105,6 +111,7 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
 
     PeerWatch();
 
+    Peer follow(std::unique_ptr<WatchedPeer> peer);
     [[nodiscard]] WatchedPeer* findPeer(const PeerClient& peer) const noexcept;
     [[nodiscard]] WatchedPeer& requirePeer(const PeerClient& peer) const;
     void remove(const WatchedPeer& peer) noexcept;

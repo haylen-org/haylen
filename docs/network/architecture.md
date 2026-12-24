@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the direct sessions of native apps, the WebRTC sessions that connect browsers and native apps, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins add transports, matchmakers and authenticators by name, how the tools follow and record a match and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets, and the [multiplayer guide](multiplayer.md) to build a match step by step.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the direct sessions of native apps, the WebRTC sessions that connect browsers and native apps, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins open the sessions of the engine and share peers with the app, how they add transports, matchmakers and authenticators by name, how the tools follow and record a match and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets, and the [multiplayer guide](multiplayer.md) to build a match step by step.
 
 ## The layers
 
@@ -806,6 +806,119 @@ end
 
 return Game
 ```
+
+## Sessions of plugins
+
+A plugin of any language opens the sessions of this guide itself, such as a closed voice chat, the matchmaking of a service or a language runtime. The service `haylen.net.Sessions` of the [plugin contract](../reference/contract.md) opens each one with a struct of its options, whose fields are those of the C++ and Lua options. A field that is `0` or empty takes the default of the engine.
+
+| Function | Session | Roles |
+| --- | --- | --- |
+| `openDirect` | [Direct connections](#direct-sessions) over UDP | `server`, `client` and `member` |
+| `openUdp` | [UDP](#udp-sessions) | `server` and `client` |
+| `openWebRtc` | [WebRTC](#webrtc) | `server`, `client` and `member` |
+| `openWebSocket` | [WebSockets](#websocket-sessions) | `server` and `client` |
+| `openWebTransport` | [WebTransport](#webtransport) | `server` and `client` |
+
+Every function answers a `haylen.net.Session`. Its `addPeer` starts the session and answers the [peer](#the-peer) that sends and receives the messages, which the plugin releases. The session itself tells what a peer does not:
+
+- `getPort` answers the port of a server, such as the one that the system picked for the port `0`. A UDP server binds in the background, so ask for its port in each frame until it is above `0`.
+- `receive` hands over the news of the session: `failed` with a code and a sentence, `closed`, `signal` and `fallback`.
+- `connect` and `signal` connect the players of WebRTC and of direct sessions. The plugin carries each `signal` to the session of the other player, such as through its server.
+- `getTokenData` answers the data of the [connect token](#connect-tokens) of a client, and `getCertificateHash` the hash of the certificate of a WebTransport server.
+
+The engine reads and writes the sessions of plugins in every frame, and its tools [measure and record](#tools-and-recordings) their peers as those of the app. A session that the platform cannot run fails with `unsupported` and a sentence that says why, such as a UDP session or a server on a page of a browser. [What each platform carries](#what-each-platform-carries) lists every case.
+
+This plugin of C hosts a session over WebSockets and greets every player who joins. Its definition requires `HAYLEN_NET_SESSIONS_SERVICE` into `sessions`, and `voiceListen` runs in every frame:
+
+```c
+#include <string.h>
+
+#include "haylen/contract/c/HaylenNet.h"
+
+typedef struct Voice {
+    HaylenObject sessions;
+    HaylenObject session;
+    HaylenObject peer;
+} Voice;
+
+static HaylenResult voiceHost(Voice* voice, HaylenError* error) {
+    const HaylenNetSessionsTable* sessions = voice->sessions.table;
+    HaylenNetSessionsWebSocketOptions options;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_NET_SESSIONS_WEB_SOCKET_OPTIONS_TYPE;
+    options.role = HAYLEN_NET_PEER_ROLE_SERVER;
+    options.port = 7400;
+
+    HaylenResult result = sessions->openWebSocket(voice->sessions.self, &options, &voice->session, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    const HaylenNetSessionTable* session = voice->session.table;
+    return session->addPeer(voice->session.self, &voice->peer, error);
+}
+
+static void voiceHear(void* user, const void* item) {
+    const Voice* voice = user;
+    const HaylenNetPeerTable* peer = voice->peer.table;
+    const HaylenNetPeerEvent* event = item;
+    const HaylenBytes welcome = {"Welcome.", 8};
+    if (event->kind == HAYLEN_NET_PEER_EVENT_KIND_JOINED) {
+        (void)peer->send(voice->peer.self, event->player, HAYLEN_NET_PEER_CHANNEL_RELIABLE_ORDERED, welcome, NULL);
+    }
+}
+
+static void voiceListen(Voice* voice) {
+    const HaylenNetPeerTable* peer = voice->peer.table;
+    const HaylenSink sink = {voiceHear, voice};
+    peer->receive(voice->peer.self, sink);
+}
+
+static void voiceLeave(Voice* voice) {
+    ((const HaylenNetPeerTable*)voice->peer.table)->release(voice->peer.self);
+    ((const HaylenNetSessionTable*)voice->session.table)->release(voice->session.self);
+}
+```
+
+The tests `SessionsServiceTest` play a party of a plugin of C, whose server and client pass a message each way over UDP and over WebSockets on one machine.
+
+## Shared peers
+
+The app and its plugins share a peer by a name, such as `my-game.Match`, through the service `haylen.net.Peers`. So the app opens the session and a plugin plays over it, such as one that rolls a match back. It works in the other direction too: a plugin shares the peer of its store, and the app plays over it. The name starts with the id of the plugin or a word of the app, followed by a dot.
+
+```lua
+local net = require('haylen.net')
+
+-- The app shares the peer of its session with a plugin.
+local socket = net.connectWebSocket('wss://play.example.com')
+local peer = socket:addPeer()
+net.addSharedPeer('my-game.Match', peer)
+
+-- The app plays over a peer that a plugin shares, once there is one.
+local match = net.findSharedPeer('store-network.Match')
+```
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/PeerWatch.hpp"
+
+haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
+haylen::net::Peer peer = net.getPeerWatch().watch(session->addPeer());
+net.addSharedPeer("my-game.Match", peer);
+
+if (const std::optional<haylen::net::Peer> match = net.findSharedPeer("store-network.Match")) {
+    match->send(1, haylen::net::Peer::Channel::ReliableOrdered, message);
+}
+```
+
+Three rules hold for a shared peer:
+
+- **Whoever shares it keeps it.** The peer leaves the service when it closes, when its owner ends or when the connection that `addSharedPeer` returned disconnects. A plugin removes its peer with the handle of `add` before it releases the peer.
+- **One side alone reads it.** The app and the plugin both may send, but a message is read once, so only one of them calls `receive`. The documentation of the plugin says which one. The other one would take messages away from the reader.
+- **Whoever finds it lets it go freely.** The app keeps what `findSharedPeer` answers. Closing it leaves the shared peer open, and once the peer is shared no more, every player leaves it and a `send` fails with the code `notOpen`. A plugin of the contract finds the peer again in each frame that uses it, and never releases it.
+
+A join is an event too, so a reader that takes over late does not hear of the players who joined before. Share a peer before anyone reads it.
 
 ## Transports of plugins
 

@@ -866,6 +866,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/RemoteFiles.cpp
   src/net/RemoteFilesPlugin.cpp
   src/net/ReplayPeer.cpp
+  src/net/SessionsService.cpp
+  src/net/SharedPeers.cpp
   src/net/SignalledSession.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp

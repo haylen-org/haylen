@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e7a0988241ed90f58bf37dbeaeb354eb9222d8c75ec88b0c4f7d3b36657f7934`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `02396977690fd9fcc8b055a6c66cc676d6be8958b99dc1708730495a961449ac`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,6 +9,9 @@ extern "C" {
 #endif
 
 // The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
+
+// Why a call, a connection or a session of the network failed. The errors of the calls of a peer carry the same names as their code.
+enum HaylenNetFailureCode { HAYLEN_NET_FAILURE_CODE_FAILED = 0, HAYLEN_NET_FAILURE_CODE_TIMEOUT = 1, HAYLEN_NET_FAILURE_CODE_NOT_OPEN = 2, HAYLEN_NET_FAILURE_CODE_TOO_LARGE = 3, HAYLEN_NET_FAILURE_CODE_BUSY = 4, HAYLEN_NET_FAILURE_CODE_BAD_DATA = 5, HAYLEN_NET_FAILURE_CODE_SERVER_FULL = 6, HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH = 7, HAYLEN_NET_FAILURE_CODE_SESSION_EXPIRED = 8, HAYLEN_NET_FAILURE_CODE_SERVER_MISMATCH = 9, HAYLEN_NET_FAILURE_CODE_TOKEN_REQUIRED = 10, HAYLEN_NET_FAILURE_CODE_TOKEN_INVALID = 11, HAYLEN_NET_FAILURE_CODE_TOKEN_EXPIRED = 12, HAYLEN_NET_FAILURE_CODE_TOKEN_USED = 13 };
 
 // The place of a peer in its session.
 enum HaylenNetPeerRole { HAYLEN_NET_PEER_ROLE_SERVER = 0, HAYLEN_NET_PEER_ROLE_CLIENT = 1, HAYLEN_NET_PEER_ROLE_MEMBER = 2 };
@@ -44,6 +47,21 @@ typedef struct HaylenNetPeerStats {
 
 // The id of the type of `HaylenNetPeerStats`, the hash of `haylen.net.Peer.Stats`.
 static const uint64_t HAYLEN_NET_PEER_STATS_TYPE = 0xF1574A5DFF6AE4A0ULL;
+
+// What the session tells besides the events of its peer.
+enum HaylenNetSessionEventKind { HAYLEN_NET_SESSION_EVENT_KIND_SIGNAL = 0, HAYLEN_NET_SESSION_EVENT_KIND_FAILED = 1, HAYLEN_NET_SESSION_EVENT_KIND_CLOSED = 2, HAYLEN_NET_SESSION_EVENT_KIND_FALLBACK = 3 };
+
+// What happened to the session, which stays valid while the sink runs.
+typedef struct HaylenNetSessionEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    uint32_t player;
+    uint32_t code;
+    HaylenString text;
+} HaylenNetSessionEvent;
+
+// The id of the type of `HaylenNetSessionEvent`, the hash of `haylen.net.Session.Event`.
+static const uint64_t HAYLEN_NET_SESSION_EVENT_TYPE = 0x21D66176C28A8275ULL;
 
 // What happened to the lobby.
 enum HaylenNetLobbyEventKind { HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED = 0, HAYLEN_NET_LOBBY_EVENT_KIND_FAILED = 1, HAYLEN_NET_LOBBY_EVENT_KIND_JOINED = 2, HAYLEN_NET_LOBBY_EVENT_KIND_LEFT = 3, HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED = 4, HAYLEN_NET_LOBBY_EVENT_KIND_OWNER_CHANGED = 5, HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED = 6 };
@@ -158,6 +176,109 @@ static const uint64_t HAYLEN_NET_SOCKETS_WEB_SOCKET_RECONNECTING_TYPE = 0x76AD79
 // The name of the type of `HaylenNetSocketsWebSocketReconnecting` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
 static const char HAYLEN_NET_SOCKETS_WEB_SOCKET_RECONNECTING_NAME[] = "WebSocketReconnecting";
 
+// A session over UDP of native apps and dedicated servers.
+typedef struct HaylenNetSessionsUdpOptions {
+    HaylenStruct header;
+    uint32_t role;
+    HaylenString host;
+    uint32_t port;
+    uint64_t maxMessageSize;
+    uint32_t maxClients;
+    double timeout;
+    double resumeWindow;
+    HaylenBytes secretKey;
+    HaylenBytes serverKey;
+    HaylenBytes tokenKey;
+    HaylenString serverName;
+    HaylenBytes token;
+    double maxHandshakesPerSecond;
+    double maxPacketsPerSecond;
+    bool ignoresStun;
+} HaylenNetSessionsUdpOptions;
+
+// The id of the type of `HaylenNetSessionsUdpOptions`, the hash of `haylen.net.Sessions.UdpOptions`.
+static const uint64_t HAYLEN_NET_SESSIONS_UDP_OPTIONS_TYPE = 0x2C0F0F7423DC5D69ULL;
+
+// A session over WebSockets, whose clients run on every platform.
+typedef struct HaylenNetSessionsWebSocketOptions {
+    HaylenStruct header;
+    uint32_t role;
+    HaylenString url;
+    float connectTimeout;
+    HaylenString host;
+    uint32_t port;
+    uint64_t maxMessageSize;
+    HaylenString certificateFile;
+    HaylenString keyFile;
+} HaylenNetSessionsWebSocketOptions;
+
+// The id of the type of `HaylenNetSessionsWebSocketOptions`, the hash of `haylen.net.Sessions.WebSocketOptions`.
+static const uint64_t HAYLEN_NET_SESSIONS_WEB_SOCKET_OPTIONS_TYPE = 0x6B7E4EB4D8E3F51DULL;
+
+// A STUN or TURN server, which finds the way between the networks of two players or carries their bytes where no direct way exists.
+typedef struct HaylenNetSessionsIceServer {
+    HaylenStruct header;
+    const HaylenString* urls;
+    size_t urlsCount;
+    HaylenString username;
+    HaylenString credential;
+} HaylenNetSessionsIceServer;
+
+// The id of the type of `HaylenNetSessionsIceServer`, the hash of `haylen.net.Sessions.IceServer`.
+static const uint64_t HAYLEN_NET_SESSIONS_ICE_SERVER_TYPE = 0x810FC7EF094461C6ULL;
+
+// A session over the data channels of WebRTC, whose players reach each other directly, on a page of a browser too, once the caller carries their signals.
+typedef struct HaylenNetSessionsWebRtcOptions {
+    HaylenStruct header;
+    uint32_t role;
+    uint32_t player;
+    const HaylenNetSessionsIceServer* iceServers;
+    size_t iceServersCount;
+    bool localAddresses;
+} HaylenNetSessionsWebRtcOptions;
+
+// The id of the type of `HaylenNetSessionsWebRtcOptions`, the hash of `haylen.net.Sessions.WebRtcOptions`.
+static const uint64_t HAYLEN_NET_SESSIONS_WEB_RTC_OPTIONS_TYPE = 0x23D963888748903FULL;
+
+// A session over UDP whose players reach each other directly once the caller carries their signals, on every platform but a page of a browser.
+typedef struct HaylenNetSessionsDirectOptions {
+    HaylenStruct header;
+    uint32_t role;
+    uint32_t player;
+    const HaylenString* stunServers;
+    size_t stunServersCount;
+    bool localAddresses;
+    uint64_t maxMessageSize;
+    double timeout;
+    double maxPacketsPerSecond;
+} HaylenNetSessionsDirectOptions;
+
+// The id of the type of `HaylenNetSessionsDirectOptions`, the hash of `haylen.net.Sessions.DirectOptions`.
+static const uint64_t HAYLEN_NET_SESSIONS_DIRECT_OPTIONS_TYPE = 0xEC2AC7F59E3BDC4FULL;
+
+// A session over WebTransport, whose clients also run on a page of a browser with messages that may be lost.
+typedef struct HaylenNetSessionsWebTransportOptions {
+    HaylenStruct header;
+    uint32_t role;
+    HaylenString url;
+    uint32_t player;
+    uint32_t serverPlayer;
+    const HaylenString* serverCertificateHashes;
+    size_t serverCertificateHashesCount;
+    HaylenString fallbackUrl;
+    HaylenString host;
+    uint32_t port;
+    uint64_t maxMessageSize;
+    uint32_t maxConnections;
+    HaylenString certificateFile;
+    HaylenString keyFile;
+    bool developmentCertificate;
+    float keepAlive;
+} HaylenNetSessionsWebTransportOptions;
+
+// The id of the type of `HaylenNetSessionsWebTransportOptions`, the hash of `haylen.net.Sessions.WebTransportOptions`.
+static const uint64_t HAYLEN_NET_SESSIONS_WEB_TRANSPORT_OPTIONS_TYPE = 0xDD5B1AB9AFF43121ULL;
+
 // Why a request ended without its whole response.
 enum HaylenNetHttpFailure { HAYLEN_NET_HTTP_FAILURE_NONE = 0, HAYLEN_NET_HTTP_FAILURE_INVALID = 1, HAYLEN_NET_HTTP_FAILURE_UNAVAILABLE = 2, HAYLEN_NET_HTTP_FAILURE_OFFLINE = 3, HAYLEN_NET_HTTP_FAILURE_INTERRUPTED = 4, HAYLEN_NET_HTTP_FAILURE_TLS = 5, HAYLEN_NET_HTTP_FAILURE_TIMEOUT = 6, HAYLEN_NET_HTTP_FAILURE_CANCELLED = 7, HAYLEN_NET_HTTP_FAILURE_TOO_LARGE = 8, HAYLEN_NET_HTTP_FAILURE_REDIRECT = 9, HAYLEN_NET_HTTP_FAILURE_CALLBACK = 10 };
 
@@ -217,6 +338,26 @@ typedef struct HaylenNetPeerTable {
     // Leaves the session without reporting anything more and lets the object go.
     void (*release)(void* self);
 } HaylenNetPeerTable;
+
+// A session of players that `Sessions` opened. It carries nothing until `addPeer` made its peer, which sends and receives the messages, while the session tells what a peer does not: the port, the signals, the failures and the data of the connect tokens. The one who opened it lets it go once with `release`.
+typedef struct HaylenNetSessionTable {
+    // Opens the session and answers its peer, which reports the players it reaches through `receive`. A server listens and a client connects from here on, and both end as the peer is released, so a later call opens the session again. It fails with `invalid` for a player that the session cannot have, with `unsupported` where the platform accepts no connections, such as the page of a browser, and with `failed` where a server cannot listen and while the session holds a peer.
+    HaylenResult (*addPeer)(void* self, HaylenObject* result, HaylenError* error);
+    // Answers the port of a server that listens, which the system picked for the port 0. A UDP session binds in the background, so its port is 0 until it did.
+    uint32_t (*getPort)(void* self);
+    // Answers the SHA-256 hash in hexadecimal of the certificate that a WebTransport server shows, which a client of a server for development trusts.
+    HaylenString (*getCertificateHash)(void* self);
+    // Answers the data of the connect token that a client of a UDP server joined with.
+    HaylenResult (*getTokenData)(void* self, uint32_t player, HaylenBytes* result, HaylenError* error);
+    // Starts the connection to a player, whose signals then reach `receive`. It fails with `unsupported` for a session whose players meet at a server and with `invalid` for a player that it cannot connect to, such as one that it connects to already.
+    HaylenResult (*connect)(void* self, uint32_t player, HaylenError* error);
+    // Hands the session a signal that the session of another player sent. The first signal of a player that the session does not connect to yet starts a connection that answers it.
+    HaylenResult (*signal)(void* self, uint32_t player, HaylenString text, HaylenError* error);
+    // Writes every event of the session since the last call, in the order they happened.
+    void (*receive)(void* self, HaylenSink events);
+    // Lets the session go. A peer that the caller still holds goes on until its own `release`.
+    void (*release)(void* self);
+} HaylenNetSessionTable;
 
 // A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks.
 typedef struct HaylenNetTransportTable {
@@ -279,6 +420,36 @@ typedef struct HaylenNetTransportsTable {
     // Finds the transport of a name.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenNetTransportsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNetSessionsTable`.
+static const char HAYLEN_NET_SESSIONS_SERVICE[] = "haylen.net.Sessions";
+
+// The sessions of players of the engine, which plugins open as a server, a client or a member. The network plugin reads and writes them in every frame, and the tools of the network measure their peers as those of the app. A field of the options that is 0 or empty takes the value that its documentation names, and each function fails with `invalid` for options out of their ranges and with `unsupported` where the platform lacks what the session needs.
+typedef struct HaylenNetSessionsTable {
+    // Makes a session over UDP. It fails with `unsupported` on a page of a browser, which opens no UDP socket.
+    HaylenResult (*openUdp)(void* self, const HaylenNetSessionsUdpOptions* options, HaylenObject* result, HaylenError* error);
+    // Makes a session over WebSockets. The `addPeer` of a server fails with `unsupported` on a page of a browser.
+    HaylenResult (*openWebSocket)(void* self, const HaylenNetSessionsWebSocketOptions* options, HaylenObject* result, HaylenError* error);
+    // Makes a session over WebRTC. It fails with `unsupported` where neither the platform nor a plugin of the app connects over WebRTC.
+    HaylenResult (*openWebRtc)(void* self, const HaylenNetSessionsWebRtcOptions* options, HaylenObject* result, HaylenError* error);
+    // Makes a session of direct connections over UDP. It fails with `unsupported` on a page of a browser.
+    HaylenResult (*openDirect)(void* self, const HaylenNetSessionsDirectOptions* options, HaylenObject* result, HaylenError* error);
+    // Makes a session over WebTransport. A client fails with `unsupported` on a platform without a WebTransport client where the options name no fallback address, and so does the `addPeer` of a server on a page of a browser.
+    HaylenResult (*openWebTransport)(void* self, const HaylenNetSessionsWebTransportOptions* options, HaylenObject* result, HaylenError* error);
+} HaylenNetSessionsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNetPeersTable`.
+static const char HAYLEN_NET_PEERS_SERVICE[] = "haylen.net.Peers";
+
+// The peers that the app and its plugins share by name, so one of them opens the session and another one plays over it, such as a plugin that rolls a match back over the peer of the app, or an app over the peer of the network of a store. Whoever shares a peer keeps it. A message is read once, so one side alone calls `receive`, the one that the documentation of the plugin names.
+typedef struct HaylenNetPeersTable {
+    // Shares a peer under a name and an owner, whose end removes it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject peer, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Ends the sharing of a peer, which its holder does before it releases the peer.
+    HaylenResult (*remove)(void* self, HaylenHandle peer, HaylenError* error);
+    // Finds the shared peer of a name. The peer may leave at any time between two frames, so find it again in each frame that uses it.
+    HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
+} HaylenNetPeersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetMatchmakersTable`.
 static const char HAYLEN_NET_MATCHMAKERS_SERVICE[] = "haylen.net.Matchmakers";

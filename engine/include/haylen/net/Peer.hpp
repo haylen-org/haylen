@@ -30,6 +30,9 @@ class Peer final {
         return client;
     }
 
+    // Hands the peer over to a caller that releases it from then on, such as a plugin, and leaves this object without one.
+    [[nodiscard]] PeerClient take() noexcept;
+
     [[nodiscard]] std::uint32_t getLocalPlayer() const noexcept;
     [[nodiscard]] Role getRole() const noexcept;
     [[nodiscard]] std::uint64_t getMaxMessageSize(Channel channel) const noexcept;

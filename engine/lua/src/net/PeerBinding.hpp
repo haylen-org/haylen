@@ -79,7 +79,7 @@ class PeerBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newPeer`, `newLocalNetwork`, `newWebRtcSession`, `newDirectSession`, `newWebTransportSession`, `newWebSocketServer`, `newWebTransportServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
+    // Sets `newPeer`, `newLocalNetwork`, `newWebRtcSession`, `newDirectSession`, `newWebTransportSession`, `newWebSocketServer`, `newWebTransportServer`, `newUdpSession`, `sessionKeys`, `addSharedPeer` and `findSharedPeer` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
     // Takes the peer at index out of its Lua value, which then acts as a closed one, for what holds the peer from then on. Throws for a peer that is closed.
@@ -133,6 +133,8 @@ class PeerBinding final {
     static void pushEvent(lua_State* L, const Received& event);
 
     static int newPeer(lua_State* L);
+    static int addSharedPeer(lua_State* L);
+    static int findSharedPeer(lua_State* L);
     static int newLocalNetwork(lua_State* L);
     static int newWebRtcSession(lua_State* L);
     [[nodiscard]] static haylen::net::WebRtcSession::IceServer readIceServer(lua_State* L, int index);

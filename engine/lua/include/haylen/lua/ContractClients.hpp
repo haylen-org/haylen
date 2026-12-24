@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f103986edb81802f28f07e832a1c5fbc71093074232f626410a59f36bece996`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `84c9256f44a9a9aa8cf911ff7158dc23681d3a16a010c49c755e5507e914330f`.
 #pragma once
 
 #include <array>
@@ -108,6 +108,9 @@
 #include "haylen/lua/net/MatchmakerClientBinding.hpp"
 #include "haylen/lua/net/MatchmakersClientBinding.hpp"
 #include "haylen/lua/net/PeerClientBinding.hpp"
+#include "haylen/lua/net/PeersClientBinding.hpp"
+#include "haylen/lua/net/SessionClientBinding.hpp"
+#include "haylen/lua/net/SessionsClientBinding.hpp"
 #include "haylen/lua/net/SocketsClientBinding.hpp"
 #include "haylen/lua/net/TransportClientBinding.hpp"
 #include "haylen/lua/net/TransportsClientBinding.hpp"
@@ -322,11 +325,14 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ServiceClientBinding::kMetatable, haylen::lua::ServiceClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::SocketsClientBinding::kMetatable, haylen::lua::net::SocketsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::TransportsClientBinding::kMetatable, haylen::lua::net::TransportsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::SessionsClientBinding::kMetatable, haylen::lua::net::SessionsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::PeersClientBinding::kMetatable, haylen::lua::net::PeersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::MatchmakersClientBinding::kMetatable, haylen::lua::net::MatchmakersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::AuthenticatorsClientBinding::kMetatable, haylen::lua::net::AuthenticatorsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::HttpClientBinding::kMetatable, haylen::lua::net::HttpClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::HttpInterceptorsClientBinding::kMetatable, haylen::lua::net::HttpInterceptorsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::PeerClientBinding::kMetatable, haylen::lua::net::PeerClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::SessionClientBinding::kMetatable, haylen::lua::net::SessionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::TransportClientBinding::kMetatable, haylen::lua::net::TransportClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::LobbyClientBinding::kMetatable, haylen::lua::net::LobbyClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::MatchmakerClientBinding::kMetatable, haylen::lua::net::MatchmakerClientBinding::getMethods());
@@ -510,6 +516,9 @@ class ContractClients final {
         if (registry == "haylen.net.Transports") {
             return Contribution{.parameters = kNetTransports, .owner = 2};
         }
+        if (registry == "haylen.net.Peers") {
+            return Contribution{.parameters = kNetPeers, .owner = 2};
+        }
         if (registry == "haylen.net.Matchmakers") {
             return Contribution{.parameters = kNetMatchmakers, .owner = 2};
         }
@@ -602,6 +611,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kLocalizationPluralRules{"language", "rule", "owner"};
     static constexpr std::array<std::string_view, 3> kLuaServices{"name", "service", "owner"};
     static constexpr std::array<std::string_view, 3> kNetTransports{"name", "transport", "owner"};
+    static constexpr std::array<std::string_view, 3> kNetPeers{"name", "peer", "owner"};
     static constexpr std::array<std::string_view, 3> kNetMatchmakers{"name", "matchmaker", "owner"};
     static constexpr std::array<std::string_view, 3> kNetAuthenticators{"name", "authenticator", "owner"};
     static constexpr std::array<std::string_view, 3> kNetHttpInterceptors{"name", "interceptor", "owner"};

@@ -71,6 +71,28 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// Whoever finds a shared peer plays over it without closing it, and hears its end once the one who shares it closes it.
+TEST_F(NetworkExtensionsTest, SharesAPeerByItsNameFromLua) {
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        server = net.newPeer('test.Local', 'server', {})
+        client = net.newPeer('test.Local', 'client', {})
+        missing = net.findSharedPeer('test-game.Match')
+        shared = net.addSharedPeer('test-game.Match', client)
+        net.findSharedPeer('test-game.Match'):close()
+        found = net.findSharedPeer('test-game.Match')
+        found:send(server.localPlayer, 'Hello.')
+    )");
+    // clang-format on
+    network->advance(0.1);
+    EXPECT_EQ(fixture.lua("local events = server:receive() return events[#events].data .. ' ' .. tostring(missing) .. ' ' .. found.role"), "Hello. nil client");
+
+    fixture.runLua("client:close()");
+    EXPECT_EQ(fixture.lua("local _, failure = pcall(found.send, found, server.localPlayer, 'Hello.') return failure.code .. ': ' .. failure.message .. ' ' .. tostring(net.findSharedPeer('test-game.Match')) .. ' ' .. tostring(shared.connected)"), "notOpen: Nobody shares this peer anymore, so it sends nothing more. nil false");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The lobbies of a server of the app are a matchmaker and a transport like those of a store, and end with the owner of the connection.
 TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     // clang-format off

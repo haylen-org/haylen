@@ -22,6 +22,7 @@
 #include "net/ConnectTokenBinding.hpp"
 #include "net/Failures.hpp"
 #include "net/PeerToolsBinding.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::net {
 
@@ -50,6 +51,27 @@ int PeerBinding::newPeer(lua_State* L) {
     const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
     const haylen::core::Variant options = lua::VariantConverter::read(L, 3, haylen::core::Variant::Kind::Map);
     lua::Userdata::emplace<haylen::net::Peer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().openPeer(transport, role, options));
+    return 1;
+}
+
+// Shares a peer with the plugins of the app with `addSharedPeer(name, peer, {owner = owner})` until the connection that it returns disconnects, the owner ends or the peer closes.
+int PeerBinding::addSharedPeer(lua_State* L) {
+    const std::string name = lua::Stack::read<std::string>(L, 1);
+    const haylen::net::Peer& peer = checkOpen(L, 2);
+    const lua::Owners::Listener owner = lua::Owners::readOwner(L, 3);
+    lua::Owners::pushConnection(L, owner, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().addSharedPeer(name, peer, owner.lifetime));
+    return 1;
+}
+
+// Finds the peer that a plugin or the app shares under the name, or `nil` while nobody shares one.
+int PeerBinding::findSharedPeer(lua_State* L) {
+    std::optional<haylen::net::Peer> peer = lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().findSharedPeer(lua::Stack::read<std::string_view>(L, 1));
+    if (!peer) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Userdata::emplace<haylen::net::Peer>(L, *std::move(peer));
     return 1;
 }
 
@@ -472,6 +494,8 @@ void PeerBinding::addFunctions(lua_State* L) {
         {"newWebSocketServer", &lua::Binding::native<&Failures::coded<&newWebSocketServer>>},
         {"newWebTransportServer", &lua::Binding::native<&Failures::coded<&newWebTransportServer>>},
         {"newUdpSession", &lua::Binding::native<&Failures::coded<&newUdpSession>>},
+        {"addSharedPeer", &lua::Binding::native<&Failures::coded<&addSharedPeer>>},
+        {"findSharedPeer", &lua::Binding::native<&Failures::coded<&findSharedPeer>>},
         {"sessionKeys", &lua::Binding::native<&Failures::coded<&sessionKeys>>},
         {nullptr, nullptr},
     });

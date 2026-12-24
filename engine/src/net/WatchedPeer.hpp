@@ -12,6 +12,7 @@
 
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/net/PeerProvider.hpp"
 #include "haylen/net/PeerWatch.hpp"
@@ -24,7 +25,11 @@ namespace haylen::net {
 // A peer that a `PeerWatch` follows, which forwards every call to the peer of its transport and holds the messages back while the watch simulates a network. Once its transport ended, it answers alone what it knew of it.
 class WatchedPeer final : public PeerProvider {
   public:
-    WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed, const core::Lifetime& transport);
+    // Whether the peer of the transport goes with this one or stays with somebody else, who shares it.
+    enum class Ownership : std::uint8_t { Owned, Borrowed };
+
+    WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed, const core::Lifetime& transport, Ownership kind = Ownership::Owned);
+    ~WatchedPeer() override;
 
     [[nodiscard]] std::uint32_t getLocalPlayer() noexcept override;
     [[nodiscard]] PeerClient::Role getRole() noexcept override;
@@ -41,6 +46,11 @@ class WatchedPeer final : public PeerProvider {
 
     [[nodiscard]] bool isCarrier() const noexcept {
         return carrier;
+    }
+
+    // The lifetime that ends right before the peer goes, while it still answers.
+    [[nodiscard]] core::Lifetime getLifetime() const noexcept {
+        return alive.getLifetime();
     }
 
     [[nodiscard]] bool isRecording(PeerWatch::Recorder recorder) const noexcept {
@@ -115,6 +125,10 @@ class WatchedPeer final : public PeerProvider {
     [[nodiscard]] std::vector<std::byte> finish(Recording& recording);
     static void forward(void* user, const void* item);
     void end();
+
+    // Lets go of the peer of the transport, which a borrowed one stays open after.
+    void letGo() noexcept;
+
     // Adds an event to the ones that the reader hears next and keeps the players that are there after it.
     void makeReady(std::set<std::uint32_t>& players, PeerClient::EventKind kind, std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data);
     void hear(const PeerClient::Event& event);
@@ -124,6 +138,8 @@ class WatchedPeer final : public PeerProvider {
 
     std::shared_ptr<PeerWatch> watch;
     Peer inner;
+    Ownership ownership;
+    core::LifetimeSource alive;
     DelayLine inbound;
     DelayLine outbound;
     PeerEvents ready;
