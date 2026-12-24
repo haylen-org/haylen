@@ -34,6 +34,7 @@ Every job builds the Release configuration. So every result holds the [protected
 - The app has its content keys, which `haylen content keys <app>` shows, and creates on the machine of the developer, as [key folders](../content/content.md#key-folders) describe. Every release of an app needs the keys of its earlier releases, so the workflow receives a copy of them.
 - The bundle identifier of `haylen.json` is registered as an App ID in the account of the Apple Developer Program, with an app record in App Store Connect for iOS, tvOS and macOS. The app exists in the Play Console.
 - The Mac App Store accepts only sandboxed apps. So the section `platforms.macos.entitlements` of `haylen.json` holds `com.apple.security.app-sandbox` set to `true`, with the entitlements that the app needs, such as `com.apple.security.network.client`, and the Developer ID build carries them too. The generated project takes them, as the [distribution guide](distribution.md) describes.
+- The `category` of `haylen.json`, such as `game`, is set, since the AppImage of Linux and the Mac App Store need the [category](distribution.md#category) of the app.
 - The `build` of `haylen.json` grows before every run that uploads to a store, since every store refuses a build number it already received, and the `version` changes with every release that people see. Every platform takes its build number from the `build`.
 
 ```json
@@ -452,7 +453,7 @@ jobs:
       # The command "doctor" lists the package of the SDK Manager of every part of the Android SDK that the engine pins, the NDK and the platform.
       - run: sdkmanager $(haylen/haylen --json doctor --target android | jq -r '.result.targets[].tools[].package // empty')
       # The desktop SDK of this system holds the content tool of the release.
-      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev
       - uses: actions/cache@v6
         id: engine
         with:
@@ -551,7 +552,7 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev dpkg-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev dpkg-dev
       - uses: actions/cache@v6
         id: engine
         with:
@@ -591,7 +592,7 @@ jobs:
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
       # The desktop SDK of this system holds the content tool of the release.
-      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev
       - uses: actions/cache@v6
         id: engine
         with:
