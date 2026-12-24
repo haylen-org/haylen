@@ -2,10 +2,9 @@
 
 #include <format>
 #include <stdexcept>
-#include <string>
 #include <utility>
-#include <vector>
 
+#include "assets/ContractConverter.hpp"
 #include "assets/ContractType.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -28,21 +27,41 @@ HaylenHandle TypesService::replace(TypeClient type, HaylenOwner owner) {
 }
 
 HaylenHandle TypesService::addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) {
-    std::vector<std::string> added;
-    added.reserve(extensions.size());
-    for (const HaylenString extension : extensions) {
-        added.emplace_back(core::ContractValues::fromC(extension));
-    }
-
     const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    core::Connection connection;
+    core::Connection added;
     try {
-        connection = assets.addExtensions(type, std::move(added), {});
+        added = assets.addExtensions(type, readExtensions(extensions), {});
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    return entries.add(connection, lifetime);
+    return entries.add(added, lifetime);
+}
+
+HaylenHandle TypesService::addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) {
+    if (!converter.isPresent()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The function \"Types.addConverter\" needs the object that converts the files.");
+    }
+
+    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    core::Connection added;
+    try {
+        added = assets.addConverter(type, readExtensions(extensions), [contracted = ContractConverter(converter)](Manager::Request& request) { return contracted.convert(request); }, {});
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+
+    return entries.add(added, lifetime);
+}
+
+std::vector<std::string> TypesService::readExtensions(std::span<const HaylenString> extensions) {
+    std::vector<std::string> read;
+    read.reserve(extensions.size());
+    for (const HaylenString extension : extensions) {
+        read.emplace_back(core::ContractValues::fromC(extension));
+    }
+
+    return read;
 }
 
 HaylenHandle TypesService::enter(TypeClient type, HaylenOwner owner, bool replacing) {

@@ -134,7 +134,7 @@ Video::Opener VideoPlugin::makeOpener(core::Engine& engine, const VideoFile& fil
 void VideoPlugin::reopen(core::Engine& engine, const std::string& path) {
     for (const std::shared_ptr<Video>& video : videos) {
         const std::shared_ptr<VideoFile>& file = video->getFile();
-        if (file && !file->getReader() && file->getPath() == path) {
+        if (file && (!file->getReader() || file->isConverted()) && file->getPath() == path) {
             video->reopen(makeOpener(engine, *file));
         }
     }

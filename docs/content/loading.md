@@ -224,6 +224,57 @@ local island = assets.load('maps/island.heights')
 print(island.type, island.value.width)
 ```
 
+### Files of other formats
+
+A plugin brings files of a format that the engine does not read in one of three ways. Pick the first one that fits.
+
+| What the plugin has | What it adds | What a load hands out |
+| --- | --- | --- |
+| A decoder of an image, a sound, a font, a video or a vector image | The decoder, in the registry of its kind, such as `haylen.audio.Decoders`, and the extension with `addExtensions` | The value of the type of the engine, such as a Sound |
+| A way to turn its files into files that an asset type reads, such as a scene of an editor into a GLB model | A converter, with `addConverter` | The value of that type, such as a Model3D |
+| Data that no type of the engine holds | An asset type of its own, with `add` | An [`Asset`](../lua-api/assets.md#asset) with the value of the plugin |
+
+A converter runs before the reader of an existing asset type. It receives the bytes of the source file and writes the bytes of the converted file, and the load goes on as if the package held that file. So the options, the cache, the preload groups, the hot reload and the value are those of the type, and `assets.load('props/lamp.scene')` returns a model that every function of 3D takes. The converter runs on the task pool, or on the frame thread for a load that answers at once, so it keeps no state of a file.
+
+These rules hold for every converter:
+
+- The converted file is input like any other. It holds at most 1 GiB, the largest whole read of a package, and the reader of the type checks its bytes. A failure names the source file and the extension of the converter.
+- The reader finds the format by the bytes, never by the extension, so a converter of textures writes a PNG image or a KTX2 texture as it likes.
+- A converter reads one file. The files that the converted file names, such as the images of a model, resolve from the folder of the source file, and a change of one of them reloads the asset.
+- Of two converters of one extension, the one added last answers. The one before it answers again once the other leaves.
+- Once a converter left, the assets that it made stay with whoever holds them. A new load of its files fails with a sentence that names the extension that lost its converter.
+
+A plugin of any language implements the interface `haylen.assets.Converter` and adds it to `haylen.assets.Types`.
+
+```c
+static HaylenResult lampConvert(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenSink chunks, HaylenError* error) {
+    HaylenAssetsConverterChunk chunk;
+    memset(&chunk, 0, sizeof chunk);
+    chunk.header.type = HAYLEN_ASSETS_CONVERTER_CHUNK_TYPE;
+
+    // The function "lampWriteGlb" reads the file, releases it and makes the GLB file in the memory of the plugin.
+    const HaylenResult result = lampWriteGlb(self, file, request->path, &chunk.data, error);
+    if (result == HAYLEN_RESULT_OK) {
+        chunks.write(chunks.user, &chunk);
+    }
+
+    return result;
+}
+
+static const HaylenAssetsConverterTable converterTable = {lampConvert};
+const HaylenObject converter = {&converterTable, state};
+const HaylenString extension = lampText(".scene");
+return assetTypes->addConverter(state->assetTypes.self, lampText("model3d"), &extension, 1, converter, state->owner, &state->scenes, error);
+```
+
+A plugin of C++ hands `assets::Manager::addConverter` a function that takes the request and returns the bytes.
+
+```cpp
+engine.getAssets().addConverter("texture", {".layers"}, [](assets::Manager::Request& request) { return Layers::toPng(request.bytes); }, getLifetime());
+```
+
+A build converts the models of the formats that Blender reads into GLB files. A plugin that converts or loads such a format while the app runs, such as `.fbx`, also names it in an [`assetFormat`](../reference/plugin-json.md#types-of-the-core) contribution of its `plugin.json`, so the package carries the files as they are. Files that change only when the developer saves them convert best before the app ships, with a [tool extension](../tools/extensions.md), so the app carries no converter.
+
 ### Asset ids
 
 An asset can take an id that stays the same when the asset moves or takes another name, so the scenes, prefabs and other files that name it keep finding it. A file beside the asset with the name of the asset and the extension `.id`, such as `content/images/hero.png.id` for `content/images/hero.png`, holds its id, such as `hero`. An id is 1 to 128 letters, digits, dots, dashes and underscores, starting with a letter or a digit, and no two assets of an app and its plugins share one. An asset of a plugin takes an id the same way in the content of the plugin. Paths stay the API: an id is what a saved reference keeps.

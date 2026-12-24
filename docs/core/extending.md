@@ -616,7 +616,7 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 
 | Registry | What a plugin adds | Lua | Example |
 | --- | --- | --- | --- |
-| `haylen.assets.Types` | Types of assets. | `assets.addType` | [`haylen.assets`](../lua-api/assets.md#assetsaddtypetype-options) |
+| `haylen.assets.Types` | Types of assets, and [converters](../content/loading.md#files-of-other-formats) of files into those that a type reads. | `assets.addType` | [`haylen.assets`](../lua-api/assets.md#assetsaddtypetype-options) |
 | `haylen.content.KeyProviders` | Keys that open a protected release. | - | [Keys that arrive later](../content/content.md#keys-that-arrive-later) |
 | `haylen.content.PackSources` | Stores that deliver packs. | `content.addPackSource` | [`haylen.content`](../lua-api/content.md#contentaddpacksourcefn-options) |
 | `haylen.content.Stores` | Where the downloaded content stays. | - | [Below](#a-store-of-the-content) |

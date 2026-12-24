@@ -1086,6 +1086,7 @@ end)
 | `The file of the asset "<path>" ended before its size, so it changed while the app read it.` | An asynchronous load or read finds fewer bytes than the size of its file. |
 | `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.` | The extension belongs to no asset type, and no type was given. |
 | `The asset type "<type>" does not exist. Load the asset with a type that the engine or a plugin of the app adds.` | The type argument names no asset type. |
+| `The asset "<path>" needs the converter of "<extension>" files into the asset type "<type>", which left with its plugin. Keep the plugin that adds the converter while the app loads these files.` | A load takes a file whose [converter](../content/loading.md#files-of-other-formats) a plugin removed. |
 | `No asset type is named "<type>", so no extension can load as it.` | The function `assets.addExtensions` names no asset type. |
 | `The extension "<extension>" of the asset type "<type>" is not the end of a file name. Name it with its one dot, such as ".opus".` | An extension of `assets.addExtensions` or of an asset type has no dot at its start or more than one dot. |
 | `Unknown option "<key>".` | An options table has a key that the asset type does not accept. |

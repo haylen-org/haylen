@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `7e7e93a5206aed87b7cfb9d00af3678123d2004e00d8f7da26a7126518207940`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3b251b926b7b30a9754cc2b35cacc5a88e2900c71f283d09f3e4c989f41f75ef`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -10,6 +10,15 @@ extern "C" {
 #endif
 
 // The assets of an app, which the asset manager of each engine loads by their paths relative to the content folder through the delivery of the content, keeps while something holds them and reloads in place in development, and the asset types that read them, whose one registry holds the types of the engine and the types that plugins add.
+
+// The next bytes of a converted file.
+typedef struct HaylenAssetsConverterChunk {
+    HaylenStruct header;
+    HaylenBytes data;
+} HaylenAssetsConverterChunk;
+
+// The id of the type of `HaylenAssetsConverterChunk`, the hash of `haylen.assets.Converter.Chunk`.
+static const uint64_t HAYLEN_ASSETS_CONVERTER_CHUNK_TYPE = 0xE871E213A79B27C2ULL;
 
 // What the type is.
 typedef struct HaylenAssetsTypeDescription {
@@ -69,6 +78,12 @@ typedef struct HaylenAssetsAssetsLoaded {
 // The id of the type of `HaylenAssetsAssetsLoaded`, the hash of `haylen.assets.Assets.Loaded`.
 static const uint64_t HAYLEN_ASSETS_ASSETS_LOADED_TYPE = 0x214CEA9E07087A99ULL;
 
+// Turns the files of a format into files that an existing asset type reads, such as an image of a studio into a KTX2 texture or a scene of an editor into a GLB model, so their loads keep the options, the cache, the value and the reloads of that type. The asset manager reads each file on the I/O pool, and the converter runs on a thread of the task pool, or on the frame thread for a load that answers at once, so it keeps no state of a file. The converter stays valid while it is added.
+typedef struct HaylenAssetsConverterTable {
+    // Writes the bytes of the converted file into the sink, in order, failing with `invalid` for options that it does not take and with `failed` for a file that does not convert. The converted file holds at most as many bytes as a whole read of the package, and the reader of the asset type checks them as it checks any file. The files that it names beside itself, such as the images of a model, resolve from the folder of the source file.
+    HaylenResult (*convert)(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenSink chunks, HaylenError* error);
+} HaylenAssetsConverterTable;
+
 // How the assets of one type that a plugin adds load, such as the sets of the responses of the ears of a format that the engine does not read. The asset manager reads the file of each load on the I/O pool, after the content that is not on the device came down, and the type decodes it on a thread of the task pool into an asset, which the manager finalizes on the frame thread once the assets that it depends on loaded. The type stays valid while it is added.
 typedef struct HaylenAssetsTypeTable {
     // Returns what the type is, which the registry reads once as the type is added.
@@ -106,7 +121,9 @@ typedef struct HaylenAssetsTypesTable {
     HaylenResult (*replace)(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Makes the files of more extensions load as an asset type when a load names no type, until the owner ends or they are removed, such as the files of a format that a decoder of `haylen.audio.Decoders` reads as `sound`. The extensions added last answer first, before the extensions of the types. It fails with `invalid` for a type that does not exist and for an extension that is not one dot followed by a name.
     HaylenResult (*addExtensions)(void* self, HaylenString type, const HaylenString* extensions, size_t extensionsCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Removes an asset type, a replacement or extensions, while the assets that a type made stay with whoever holds them.
+    // Makes the files of more extensions load as an existing asset type through a converter, until the owner ends or it is removed, such as the files `.layers` as `texture`. The extensions and converters added last answer first, before the extensions of the types, and the one before answers again once a converter leaves. The assets that a converter made stay with whoever holds them once it left, while a new load of its files, which nothing else reads, fails with the extension that lost its converter. It fails with `invalid` for a type that does not exist, for no extension and for an extension that is not one dot followed by a name.
+    HaylenResult (*addConverter)(void* self, HaylenString type, const HaylenString* extensions, size_t extensionsCount, HaylenObject converter, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an asset type, a replacement, extensions or a converter, while the assets that a type made stay with whoever holds them.
     HaylenResult (*remove)(void* self, HaylenHandle type, HaylenError* error);
 } HaylenAssetsTypesTable;
 

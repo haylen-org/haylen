@@ -279,6 +279,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/assets/AssetIds.cpp
   src/assets/AssetsService.cpp
   src/assets/ContractAsset.cpp
+  src/assets/ContractConverter.cpp
+  src/assets/ContractRequest.cpp
   src/assets/ContractType.cpp
   src/assets/GroupManifest.cpp
   src/assets/LoadError.cpp

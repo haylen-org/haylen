@@ -271,9 +271,20 @@ void GraphicsPlugin::addVideos(assets::Manager& assets) {
         .extensions = {".mp4", ".m4v", ".mov", ".webm"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return request.path; },
-        .finalize = [](std::string path, const assets::Manager::Request& request) { return std::make_shared<VideoFile>(std::move(path), request.inMemory ? request.reader : nullptr); },
+        .finalize = [](std::string path, const assets::Manager::Request& request) {
+            auto file = std::make_shared<VideoFile>(std::move(path), request.inMemory ? request.reader : nullptr);
+            if (request.converted && !request.inMemory) {
+                file->setConverted(request.reader);
+            }
+
+            return file;
+        },
         .streams = [](const core::Json&) { return true; },
-        .reload = [](const std::shared_ptr<VideoFile>&, assets::Manager::Request&) {},
+        .reload = [](const std::shared_ptr<VideoFile>& file, assets::Manager::Request& request) {
+            if (request.converted) {
+                file->setConverted(request.reader);
+            }
+        },
     }, getLifetime());
     // clang-format on
 }

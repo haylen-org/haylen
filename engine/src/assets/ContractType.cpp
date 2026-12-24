@@ -4,11 +4,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/VariantJson.hpp"
+#include "assets/ContractRequest.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "haylen/io/MemoryReader.hpp"
-#include "io/LentPackageReader.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::assets {
@@ -88,20 +86,11 @@ bool ContractType::isTypeName(std::string_view text) noexcept {
     return pluginLetters && typeLetters && plugin.front() >= 'a' && plugin.front() <= 'z' && type.front() >= 'a' && type.front() <= 'z';
 }
 
-AssetClient::Request ContractType::ask(const Manager::Request& request) {
-    return {.path = request.path, .options = core::VariantJson::fromJson(request.options)};
-}
-
-io::PackageReaderClient ContractType::lend(std::vector<std::uint8_t> bytes) {
-    auto content = std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes));
-    return io::LentPackageReader::lend(std::make_shared<io::MemoryReader>(std::move(content)));
-}
-
 // Options whose values the type refuses fail the load as options do, and every other failure keeps its sentence, which the manager reports as a file that does not read.
 std::shared_ptr<ContractAsset> ContractType::decode(TypeClient type, Manager::Request& request) {
-    const AssetClient::Request asked = ask(request);
+    const AssetClient::Request asked = ContractRequest::ask(request);
     try {
-        const AssetClient asset = type.decode(lend(std::move(request.bytes)), asked);
+        const AssetClient asset = type.decode(ContractRequest::lend(std::move(request.bytes)), asked);
         return std::make_shared<ContractAsset>(asset, request.type, request.path);
     } catch (const core::ContractError& failure) {
         if (failure.getResult() == HAYLEN_RESULT_INVALID) {
@@ -119,8 +108,8 @@ std::vector<Manager::Dependency> ContractType::listDependencies(const ContractAs
 }
 
 void ContractType::reload(const ContractAsset& asset, Manager::Request& request) {
-    const AssetClient::Request asked = ask(request);
-    asset.getClient().reload(lend(std::move(request.bytes)), asked);
+    const AssetClient::Request asked = ContractRequest::ask(request);
+    asset.getClient().reload(ContractRequest::lend(std::move(request.bytes)), asked);
 }
 
 } // namespace haylen::assets

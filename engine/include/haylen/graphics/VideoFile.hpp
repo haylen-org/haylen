@@ -17,14 +17,24 @@ class VideoFile final {
         return path;
     }
 
-    // The reader of the bytes of a file from memory, which is empty for a file of the package.
+    // The reader of the bytes of a file from memory or of a converted file, which is empty for a file of the package that plays as it is.
     [[nodiscard]] const std::shared_ptr<io::PackageReader>& getReader() const noexcept {
         return reader;
+    }
+
+    // Gives a file of the package the bytes that a converter of `assets::Manager::addConverter` made of it, which its videos read instead of the file, again after every change of the file.
+    void setConverted(std::shared_ptr<io::PackageReader> content) noexcept {
+        reader = std::move(content);
+        converted = true;
+    }
+    [[nodiscard]] bool isConverted() const noexcept {
+        return converted;
     }
 
   private:
     std::string path;
     std::shared_ptr<io::PackageReader> reader;
+    bool converted = false;
 };
 
 } // namespace haylen::graphics

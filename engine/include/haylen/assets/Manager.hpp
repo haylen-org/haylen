@@ -49,7 +49,12 @@ namespace haylen::assets {
 // Loads, caches and preloads assets by their path inside the package content folder. Cached assets stay alive while anything, including a preload group, still holds them. The manager publishes `assetLoaded` when an asset enters the cache, `assetReloaded` when a changed file updates it in place, `assetChanged` when a changed file leaves a live asset of a type that cannot update in place behind, and `assetUnloaded` when its last holder lets go, queued on the event bus with the type and path of the asset.
 class Manager final {
   public:
-    // What a loader receives: the bytes of the file, or a reader of it for an asset that streams. Decoders may read companion files, such as the image of an atlas, through the package from their worker thread, and the asset loads again when one of them changes. The bytes of a request in memory come from the app instead of a file, and its path only names them, while a request that restores makes an asset again for one that lives, outside the cache.
+    struct Request;
+
+    // Turns the bytes of a request into the bytes of a file that the reader of an asset type takes, on the thread that decodes the asset.
+    using Converter = std::function<std::vector<std::uint8_t>(Request&)>;
+
+    // What a loader receives: the bytes of the file, or a reader of it for an asset that streams. Decoders may read companion files, such as the image of an atlas, through the package from their worker thread, and the asset loads again when one of them changes. The bytes of a request in memory come from the app instead of a file, and its path only names them, while a request that restores makes an asset again for one that lives, outside the cache. The bytes of a file that a converter of `addConverter` reads are those that it made by the time a decoder takes them.
     struct Request {
         std::string type;
         std::string path;
@@ -59,6 +64,10 @@ class Manager final {
         std::shared_ptr<const io::Package> package{};
         bool inMemory = false;
         bool restores = false;
+
+        // The converter that the bytes of the file go through first, until it ran, and whether it ran.
+        std::shared_ptr<const Converter> converter{};
+        bool converted = false;
 
         // Names files beside its own that the decoder reads later, as paths of assets, so the ones that are not on the device come down in one download. A decoder that names none reads its files all the same, and each one comes down once the decoder asked for it.
         void expect(const std::vector<std::string>& paths) const;
@@ -172,6 +181,9 @@ class Manager final {
 
     // Makes the files of more extensions load as a type when a load names no type, until the owner ends or the connection is disconnected, such as the files of a format that the decoder of a plugin reads as `sound`. The extensions added last answer first, before the extensions of the types. Throws `std::invalid_argument` for a type that does not exist and for an extension that is not one dot followed by a name.
     core::Connection addExtensions(std::string_view type, std::vector<std::string> added, core::Lifetime owner);
+
+    // Makes the files of the extensions load as an existing type through a converter, which turns their bytes into those of a file that the type reads, such as an image of a studio into a KTX2 texture, until the owner ends or the connection is disconnected. A load, a reload, a load from memory and the return of a lost GPU device all convert first, and the options, the cache, the files beside the asset, which resolve from the folder of its own file, and the value stay those of the type. The converted bytes count as input like any file, so they hold at most `io::Package::kMaxReadSize` bytes and the reader of the type checks them, which finds the format by the bytes and never by the path. The extensions and converters added last answer first. Once a converter left, the assets that it made stay with whoever holds them, and a new load of its files, which nothing else reads, fails with the extension that lost its converter. Throws `std::invalid_argument` for what `addExtensions` refuses, for no extension and for an empty converter.
+    core::Connection addConverter(std::string_view type, std::vector<std::string> added, Converter converter, core::Lifetime owner);
 
     [[nodiscard]] bool hasType(std::string_view name) const noexcept;
 
@@ -691,10 +703,11 @@ class Manager final {
     // Loads the resource of an asset, or finds it in the cache, on the frame thread.
     [[nodiscard]] std::shared_ptr<void> loadResource(std::string_view type, std::string_view path, const core::Json& options);
 
-    // Extensions that load as a type besides those of the type itself.
+    // Extensions that load as a type besides those of the type itself, with the converter that their files go through first, if any.
     struct ExtensionEntry final : core::Connection::Link {
         std::string type;
         std::vector<std::string> extensions;
+        std::shared_ptr<const Converter> converter;
         core::Lifetime owner;
         bool connected = true;
         bool blocked = false;
@@ -712,6 +725,25 @@ class Manager final {
             return blocked;
         }
     };
+
+    // An extension whose files loaded as a type through a converter, which a load names once the converter left.
+    struct Conversion {
+        std::string type;
+        std::string extension;
+
+        friend bool operator==(const Conversion&, const Conversion&) = default;
+    };
+
+    core::Connection enterExtensions(std::string_view type, std::vector<std::string> added, std::shared_ptr<const Converter> converter, core::Lifetime owner);
+
+    // The converter of a file that loads as a type, nothing for a file that the type reads as it is, or one that fails with the extension that lost its converter.
+    [[nodiscard]] std::shared_ptr<const Converter> findConverter(std::string_view type, std::string_view path) const;
+
+    // Runs the converter of a request, if any, and gives the request the converted bytes, or a reader of them for an asset that streams.
+    static void convert(Request& request, const Loader& loader);
+
+    // Converts the bytes of a request and runs the step that reads them, whose failure tells which converter made the bytes that it refused.
+    static void readConverted(Request& request, const Loader& loader, const std::function<void()>& step);
 
     // Returns an extension of an asset type in lowercase. Throws `std::invalid_argument` for one that is not one dot followed by a name.
     [[nodiscard]] static std::string readExtension(std::string_view type, std::string_view extension);
@@ -817,6 +849,7 @@ class Manager final {
     core::JobSystem& jobs;
     std::unordered_map<std::string, std::vector<std::shared_ptr<TypeEntry>>> types;
     std::vector<std::shared_ptr<ExtensionEntry>> extensions;
+    std::vector<Conversion> conversions;
     std::unordered_map<std::string, Cached> cache;
     std::unordered_map<std::string, Pending> pending;
 

@@ -142,6 +142,18 @@ std::string Manager::readExtension(std::string_view type, std::string_view exten
 }
 
 core::Connection Manager::addExtensions(std::string_view type, std::vector<std::string> added, core::Lifetime owner) {
+    return enterExtensions(type, std::move(added), nullptr, std::move(owner));
+}
+
+core::Connection Manager::addConverter(std::string_view type, std::vector<std::string> added, Converter converter, core::Lifetime owner) {
+    if (added.empty() || !converter) {
+        throw std::invalid_argument("A converter of files into the asset type \"" + std::string(type) + "\" needs at least one extension and the function that converts their bytes.");
+    }
+
+    return enterExtensions(type, std::move(added), std::make_shared<const Converter>(std::move(converter)), std::move(owner));
+}
+
+core::Connection Manager::enterExtensions(std::string_view type, std::vector<std::string> added, std::shared_ptr<const Converter> converter, core::Lifetime owner) {
     if (!hasType(type)) {
         throw std::invalid_argument("No asset type is named \"" + std::string(type) + "\", so no extension can load as it.");
     }
@@ -150,9 +162,17 @@ core::Connection Manager::addExtensions(std::string_view type, std::vector<std::
         extension = readExtension(type, extension);
     }
 
+    for (const std::string& extension : added) {
+        Conversion conversion{.type = std::string(type), .extension = extension};
+        if (converter && std::ranges::find(conversions, conversion) == conversions.end()) {
+            conversions.push_back(std::move(conversion));
+        }
+    }
+
     auto entry = std::make_shared<ExtensionEntry>();
     entry->type = std::string(type);
     entry->extensions = std::move(added);
+    entry->converter = std::move(converter);
     entry->owner = std::move(owner);
     std::erase_if(extensions, [](const std::shared_ptr<ExtensionEntry>& kept) { return !kept->isConnected(); });
     extensions.push_back(entry);
@@ -176,7 +196,85 @@ std::string Manager::findTypeForExtension(std::string_view extension) const {
         }
     }
 
-    return last ? last->type.name : std::string();
+    if (last) {
+        return last->type.name;
+    }
+
+    const auto left = std::ranges::find_if(conversions.rbegin(), conversions.rend(), [this, extension](const Conversion& conversion) { return conversion.extension == extension && hasType(conversion.type); });
+    return left == conversions.rend() ? std::string() : left->type;
+}
+
+std::shared_ptr<const Manager::Converter> Manager::findConverter(std::string_view type, std::string_view path) const {
+    if (conversions.empty()) {
+        return nullptr;
+    }
+
+    const std::string extension = io::Path::lowercaseExtension(path);
+    for (auto entry = extensions.rbegin(); entry != extensions.rend(); ++entry) {
+        const ExtensionEntry& added = **entry;
+        if (added.isConnected() && !added.isBlocked() && added.type == type && std::ranges::find(added.extensions, extension) != added.extensions.end()) {
+            return added.converter;
+        }
+    }
+
+    const std::shared_ptr<const TypeEntry> source = findType(type);
+    const bool readsAsItIs = source && std::ranges::find(source->type.extensions, extension) != source->type.extensions.end();
+    const Conversion conversion{.type = std::string(type), .extension = extension};
+    if (readsAsItIs || std::ranges::find(conversions, conversion) == conversions.end()) {
+        return nullptr;
+    }
+
+    // clang-format off
+    return std::make_shared<const Converter>([conversion](Request& request) -> std::vector<std::uint8_t> {
+        throw LoadError(LoadError::Problem::Unreadable, "The asset \"" + request.path + "\" needs the converter of \"" + conversion.extension + "\" files into the asset type \"" + conversion.type + "\", which left with its plugin. Keep the plugin that adds the converter while the app loads these files.");
+    });
+    // clang-format on
+}
+
+// The bytes that the converter made take the place of those of the file, so a decoder that runs again for the files beside the asset converts nothing again.
+void Manager::convert(Request& request, const Loader& loader) {
+    if (!request.converter) {
+        return;
+    }
+
+    const debug::TraceSpan span("convert", request.path);
+    const std::shared_ptr<const Converter> converter = std::move(request.converter);
+    std::vector<std::uint8_t> bytes = (*converter)(request);
+    if (bytes.size() > io::Package::kMaxReadSize) {
+        throw std::runtime_error("The converter of \"" + io::Path::lowercaseExtension(request.path) + "\" files made " + std::to_string(bytes.size()) + " bytes from the asset \"" + request.path + "\", more than a whole read allows.");
+    }
+
+    request.converted = true;
+    if (loader.streams && loader.streams(request.options)) {
+        request.bytes.clear();
+        request.reader = std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes)));
+        return;
+    }
+
+    request.bytes = std::move(bytes);
+}
+
+void Manager::readConverted(Request& request, const Loader& loader, const std::function<void()>& step) {
+    convert(request, loader);
+    if (!request.converted) {
+        step();
+        return;
+    }
+
+    const std::string subject = "The converter of \"" + io::Path::lowercaseExtension(request.path) + "\" files made bytes from the asset \"" + request.path + "\" that the asset type \"" + request.type + "\" does not load. ";
+    try {
+        step();
+    } catch (const LoadError& failure) {
+        throw LoadError(failure.getProblem(), subject + failure.what());
+    } catch (const io::PackageReader::Waiting&) {
+        throw;
+    } catch (const std::bad_alloc&) {
+        throw;
+    } catch (const core::Json::exception& failure) {
+        throw LoadError(LoadError::Problem::Unreadable, subject + describeJson(failure, request));
+    } catch (const std::exception& failure) {
+        throw LoadError(LoadError::Problem::Unreadable, subject + failure.what());
+    }
 }
 
 std::string Manager::findTypeForPath(std::string_view path) const {
@@ -316,8 +414,9 @@ void Manager::reloadInPlace(const std::string& key, const std::shared_ptr<void>&
     Uses uses;
     try {
         const Recording recording(recordings, uses);
+        fresh.converter = findConverter(fresh.type, fresh.path);
         readFile(fresh, isStreamed(fresh, source.type));
-        source.type.reload(asset, fresh);
+        readConverted(fresh, source.type, [&] { source.type.reload(asset, fresh); });
     } catch (const std::exception& failure) {
         const std::vector<std::string> companions = listCompanions(fresh);
         if (const auto found = cache.find(key); found != cache.end()) {
@@ -490,6 +589,7 @@ Manager::Request Manager::makeRequest(std::string_view typeName, std::string_vie
 Manager::Request Manager::makeMemoryRequest(std::string_view typeName, std::string_view name, std::vector<std::uint8_t> bytes, const core::Json& options) const {
     Request request{.type = std::string(typeName), .path = io::Path::normalizeAsset(name), .options = normalizeOptions(typeName, options)};
     request.inMemory = true;
+    request.converter = findConverter(request.type, request.path);
     if (isStreamed(request, getType(typeName)->type)) {
         request.reader = std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes)));
         return request;
@@ -582,6 +682,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
     }
 
     requireLocal(loading.path);
+    loading.converter = findConverter(loading.type, loading.path);
     readFile(loading, isStreamed(loading, assetType));
     running.push_back(key);
     Uses uses;
@@ -674,6 +775,10 @@ void Manager::startApart(Request request, const std::shared_ptr<const TypeEntry>
 // An asset whose bytes are not on the device comes down first, and then loads like any other.
 void Manager::bringAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source) {
     loading->package = std::make_shared<const io::RecordingPackage>(package);
+    if (!loading->converted) {
+        loading->converter = findConverter(loading->type, loading->path);
+    }
+
     if (loading->inMemory || isLocal(loading->path)) {
         readAndDecode(loading, key, source);
         return;
@@ -744,7 +849,7 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
 
     jobs.schedule([this, key, loading, source, decodeFile, deliver, streamed = isStreamed(*loading, source->type)] {
         try {
-            if (!loading->inMemory) {
+            if (!loading->inMemory && !loading->converted) {
                 readArrived(*loading, streamed);
             }
         } catch (const io::PackageReader::Waiting& waiting) {
@@ -874,7 +979,9 @@ void Manager::queueUpload(Upload upload) {
 std::shared_ptr<void> Manager::decode(Request& request, const Loader& loader) {
     const debug::TraceSpan span("decode", request.path);
     try {
-        return loader.decode(request);
+        std::shared_ptr<void> decoded;
+        readConverted(request, loader, [&] { decoded = loader.decode(request); });
+        return decoded;
     } catch (const LoadError&) {
         throw;
     } catch (const io::PackageReader::Waiting&) {
@@ -931,7 +1038,7 @@ std::string Manager::describeJson(const core::Json::exception& failure, const Re
 }
 
 bool Manager::isStreamed(const Request& request, const Loader& assetType) {
-    return assetType.streams && assetType.streams(request.options);
+    return !request.converter && !request.converted && assetType.streams && assetType.streams(request.options);
 }
 
 LoadError Manager::makeWaitingError(const Request& request) {

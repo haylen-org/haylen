@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 330 of the contract.
+The engine follows version 331 of the contract.
 
 ## The context ai
 
@@ -544,6 +544,24 @@ In Lua: the module `haylen.animation3d` reaches it.
 
 The assets of an app, which the asset manager of each engine loads by their paths relative to the content folder through the delivery of the content, keeps while something holds them and reloads in place in development, and the asset types that read them, whose one registry holds the types of the engine and the types that plugins add.
 
+### `haylen.assets.Converter`
+
+An interface. Turns the files of a format into files that an existing asset type reads, such as an image of a studio into a KTX2 texture or a scene of an editor into a GLB model, so their loads keep the options, the cache, the value and the reloads of that type. The asset manager reads each file on the I/O pool, and the converter runs on a thread of the task pool, or on the frame thread for a load that answers at once, so it keeps no state of a file. The converter stays valid while it is added. The C++ layer calls it through `assets::ConverterClient` and implements it through `assets::ConverterProvider`.
+
+In Lua: Converters run on the threads of the workers, where Lua never runs, and scripts read a format of their own with `assets.addType`, whose functions run on the frame thread.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `convert(file: object<io.PackageReader>, request: struct<Asset.Request>, chunks: sink<Chunk>)` | Nothing | `worker` | `invalid`, `failed`, `unsupported` | Writes the bytes of the converted file into the sink, in order, failing with `invalid` for options that it does not take and with `failed` for a file that does not convert. The converted file holds at most as many bytes as a whole read of the package, and the reader of the asset type checks them as it checks any file. The files that it names beside itself, such as the images of a model, resolve from the folder of the source file. |
+
+#### The struct `Converter.Chunk` of assets
+
+The next bytes of a converted file.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `data` | `bytes` | The bytes, which stay valid during the call of the sink. |
+
 ### `haylen.assets.Type`
 
 An interface. How the assets of one type that a plugin adds load, such as the sets of the responses of the ears of a format that the engine does not read. The asset manager reads the file of each load on the I/O pool, after the content that is not on the device came down, and the type decodes it on a thread of the task pool into an asset, which the manager finalizes on the frame thread once the assets that it depends on loaded. The type stays valid while it is added. The C++ layer calls it through `assets::TypeClient` and implements it through `assets::TypeProvider`.
@@ -625,7 +643,8 @@ In Lua: Asset types decode their files on the threads of the workers, where Lua 
 | `add(type: object<Type>, owner: owner)` | `handle<Type>` | `frame` | `invalid`, `stale` | Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, an extension without its dot and an option that every load keeps for itself. |
 | `replace(type: object<Type>, owner: owner)` | `handle<Type>` | `frame` | `invalid`, `stale` | Puts an asset type in the place of the type of the same name that another plugin added through this registry, until its owner ends or it is removed, when the type it replaced loads again, failing with `invalid` for a name that no type has, for the name of a type of the engine, whose loads hand out the objects of the engine and which a plugin of C++ replaces, and for what `add` refuses. The assets already in the cache stay as their type made them. |
 | `addExtensions(type: string, extensions: list<string>, owner: owner)` | `handle<Type>` | `frame` | `invalid`, `stale` | Makes the files of more extensions load as an asset type when a load names no type, until the owner ends or they are removed, such as the files of a format that a decoder of `haylen.audio.Decoders` reads as `sound`. The extensions added last answer first, before the extensions of the types. It fails with `invalid` for a type that does not exist and for an extension that is not one dot followed by a name. |
-| `remove(type: handle<Type>)` | Nothing | `frame` | `stale` | Removes an asset type, a replacement or extensions, while the assets that a type made stay with whoever holds them. |
+| `addConverter(type: string, extensions: list<string>, converter: object<Converter>, owner: owner)` | `handle<Type>` | `frame` | `invalid`, `stale` | Makes the files of more extensions load as an existing asset type through a converter, until the owner ends or it is removed, such as the files `.layers` as `texture`. The extensions and converters added last answer first, before the extensions of the types, and the one before answers again once a converter leaves. The assets that a converter made stay with whoever holds them once it left, while a new load of its files, which nothing else reads, fails with the extension that lost its converter. It fails with `invalid` for a type that does not exist, for no extension and for an extension that is not one dot followed by a name. |
+| `remove(type: handle<Type>)` | Nothing | `frame` | `stale` | Removes an asset type, a replacement, extensions or a converter, while the assets that a type made stay with whoever holds them. |
 
 ### `haylen.assets.Assets`
 

@@ -33,12 +33,6 @@ class ContractType final {
 
     [[nodiscard]] static bool isTypeName(std::string_view text) noexcept;
 
-    // The request of a load as the plugin reads it, with its options as a variant, whose path stays valid while the request of the manager lives.
-    [[nodiscard]] static AssetClient::Request ask(const Manager::Request& request);
-
-    // A reader of the bytes of the file, which the plugin releases once it is done with it.
-    [[nodiscard]] static io::PackageReaderClient lend(std::vector<std::uint8_t> bytes);
-
     [[nodiscard]] static std::shared_ptr<ContractAsset> decode(TypeClient type, Manager::Request& request);
     [[nodiscard]] static std::vector<Manager::Dependency> listDependencies(const ContractAsset& asset);
     static void reload(const ContractAsset& asset, Manager::Request& request);

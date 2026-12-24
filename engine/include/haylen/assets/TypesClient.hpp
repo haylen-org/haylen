@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `5e5b7fe2d514ab4561d2ed41313c5415adac98c676608bcbeafed7bb4df6efa1`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `533ccc713bcb77fbaac33d513dc73dc5401972a3602482ca2ea6a5a72873fc37`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 #include <string_view>
 
+#include "haylen/assets/ConverterClient.hpp"
 #include "haylen/assets/TypeClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAssets.h"
@@ -49,6 +50,14 @@ class TypesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addExtensions(self, haylen::core::ContractValues::toC(type), extensions.data(), extensions.size(), owner, &result, failure.getError());
         failure.check(code, kName, "addExtensions");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addConverter(self, haylen::core::ContractValues::toC(type), extensions.data(), extensions.size(), converter.getObject(), owner, &result, failure.getError());
+        failure.check(code, kName, "addConverter");
         return result;
     }
 
