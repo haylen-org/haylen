@@ -114,9 +114,8 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         void setEffect(std::size_t index, std::shared_ptr<const Effect3D> value);
         void setEmitter(std::size_t index, const EmitterConfig3D& value);
 
-        [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
-            return entries[index];
-        }
+        // Places what the entry plays at its node as it stands now, so a burst that comes before the next run leaves from there, and returns the entry.
+        const Entry& placeAtNode(std::size_t index);
 
       private:
         // What one entry plays, which a run keeps alive while it advances.

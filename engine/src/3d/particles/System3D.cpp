@@ -21,10 +21,10 @@ System3D::System3D(const Effect3D& effect, std::uint64_t seed, const std::shared
             throw std::invalid_argument("The offset of an emitter of a composite particle effect must be finite.");
         }
 
-        auto emitter = std::make_shared<Emitter3D>(part.config, seed + index * 977U, kit);
-        emitter->setScale(part.scale);
-        emitters.push_back({.name = part.name, .offset = part.offset, .scale = part.scale, .emitter = std::move(emitter)});
+        emitters.push_back({.name = part.name, .offset = part.offset, .scale = part.scale, .emitter = std::make_shared<Emitter3D>(part.config, seed + index * 977U, kit)});
     }
+
+    place();
 }
 
 void System3D::place() {
@@ -48,6 +48,7 @@ void System3D::setPosition(math::Vec3 value) {
     }
 
     position = value;
+    place();
 }
 
 void System3D::setRotation(const math::Quat& value) {
@@ -57,6 +58,7 @@ void System3D::setRotation(const math::Quat& value) {
     }
 
     rotation = value.getNormalized();
+    place();
 }
 
 void System3D::setScale(float value) {
@@ -65,6 +67,7 @@ void System3D::setScale(float value) {
     }
 
     scale = value;
+    place();
 }
 
 void System3D::update(float deltaSeconds) {

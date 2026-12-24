@@ -88,6 +88,8 @@ TEST_F(Particles3DTest, PlaysTheEmittersOfAFileAndOfAComponent) {
         local fire = require('haylen.assets').load('effects/fire.particles3d', 'particles3d')
         local system = world:add(particles3d.newSystem(fire, {seed = 3}))
         system.position = m.vec3(0, 4, 0)
+        system:emitter('smoke'):burst(1)
+        assert(system:emitter('smoke'):particle(1).position.y == 4)
         system:update(0.1)
 
         local shape = particles3d.newMeshShape(graphics3d.newMeshData({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}}))
@@ -96,15 +98,17 @@ TEST_F(Particles3DTest, PlaysTheEmittersOfAFileAndOfAComponent) {
         local place = ember:particle(1).position
         assert(place.x >= 0 and place.y >= 0 and place.x + place.y <= 1.0001 and place.z == 0)
         return tostring(fire.composite) .. ' ' .. system.count .. ' ' .. system:emitter('flame').count .. ' ' .. #system:emitters() .. ' ' .. tostring(shape.hasVolume)
-    )"), "true 3 3 2 false");
+    )"), "true 4 3 2 false");
 
     fixture.runLua(R"(
-        node = require('haylen.nodes3d').tree(nodesWorld):add({name = 'sparks'})
+        node = require('haylen.nodes3d').tree(nodesWorld):add({name = 'sparks', position = m.vec3(0, 7, 0)})
         component = node:addComponent('particles3d')
         particles3d.setEmitter(component, {rate = 0, bursts = {{time = 0, count = 4}}, lifetime = 9})
+        particles3d.emitter(component):burst(1)
+        assert(particles3d.emitter(component):particle(1).position.y == 7)
     )");
     fixture.frames(3);
-    EXPECT_EQ(lua("return particles3d.emitter(component).count .. ' ' .. tostring(particles3d.system(component))"), "4 nil");
+    EXPECT_EQ(lua("return particles3d.emitter(component).count .. ' ' .. tostring(particles3d.system(component))"), "5 nil");
 
     // The ground that an emitter of the component collides with stays with the component when its emitter changes and with its clones.
     fixture.runLua(R"(

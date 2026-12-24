@@ -46,7 +46,7 @@ void ParticlesComponent3D::setEmitter(const nodes::Component& component, const E
 
 const ParticlesComponent3D::Entry& ParticlesComponent3D::getEntry(const nodes::Component& component) {
     std::size_t index = 0;
-    return poolOf(component, index).at(index);
+    return poolOf(component, index).placeAtNode(index);
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
@@ -224,6 +224,17 @@ template <typename Particles> void ParticlesComponent3D::Pool::place(Particles& 
     if (rested) {
         particles.hold();
     }
+}
+
+const ParticlesComponent3D::Entry& ParticlesComponent3D::Pool::placeAtNode(std::size_t index) {
+    const Entry& entry = entries[index];
+    if (entry.system) {
+        place(*entry.system, entry.node, false);
+    } else if (entry.emitter) {
+        place(*entry.emitter, entry.node, false);
+    }
+
+    return entry;
 }
 
 // The tree placed its nodes before this phase, so particles are born where their nodes moved this frame. A listener of an observer may change the components of the tree, so every set of particles has its place before the first one advances, and they advance from a list of their own.

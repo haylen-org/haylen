@@ -275,11 +275,11 @@ Plays one emitter of the [emitter options](#emitter-options) in the component.
 
 #### particles3d.system(component)
 
-Returns the [`ParticleSystem3D`](#particlesystem3d) that the component plays for an effect, or `nil` while it plays none.
+Returns the [`ParticleSystem3D`](#particlesystem3d) that the component plays for an effect, or `nil` while it plays none. It stands where the node stands now, so a burst right after leaves from there.
 
 #### particles3d.emitter(component)
 
-Returns the [`ParticleEmitter3D`](#particleemitter3d) that the component plays for the options of `setEmitter`, or `nil` while it plays none.
+Returns the [`ParticleEmitter3D`](#particleemitter3d) that the component plays for the options of `setEmitter`, or `nil` while it plays none. It stands where the node stands now, so a burst right after leaves from there.
 
 ## ParticleEmitter3D
 
