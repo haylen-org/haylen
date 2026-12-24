@@ -1,4 +1,4 @@
-// The effects of a camera over the light of a 3D view. Every program places a pixel in the whole image that the view draws a part of, with `place`, the left and top edges of the light in the image and 1 over the size of the image, and `view`, the size of the light in pixels and, in its fourth number, 1 where its light is compressed as x / (1 + x), as in a view of 8 bits. The program `lens3d` bends the image as a lens does, splits its colors at the edges, sharpens it, darkens its corners and adds the grain of film in one pass. The programs of the depth of field measure the blur of each pixel from its distance or its place into an image of half the size with `dof3d_coc`, gather the light of a disc or of the shape of the blades of an aperture around each pixel of that image with `dof3d_gather`, what lies behind apart from what spreads in front of it, join the points of that gather into even discs with `dof3d_fill`, and lay both over the light of the view with `dof3d_combine`. The programs of the motion blur find the longest move of the pixels of each tile of the view with `motion3d_tiles`, first across the tiles and then down them, and that of the tiles around each one with `motion3d_spread`, and `motion3d` blurs each pixel along its own motion and spreads what moves past it over it, and `radial3d` blurs each pixel around a center or toward it. Every program also compiles with `stereo`, which draws both eyes of a view of two eyes at once, each in its own layer of the images, and whose depth of field reads the numbers of each eye.
+// The effects of a camera over the light of a 3D view. Every program places a pixel in the whole image that the view draws a part of, with `place`, the left and top edges of the light in the image and 1 over the size of the image, and `view`, the size of the light in pixels and, in its fourth number, 1 where its light is compressed as x / (1 + x), as in a view of 8 bits. The program `lens3d` bends the image as a lens does, splits its colors at the edges, sharpens it, darkens its corners and adds the grain of film in one pass. The programs of the depth of field measure the blur of each pixel from its distance or its place into an image of half the size with `dof3d_coc`, gather the light of a disc or of the shape of the blades of an aperture around each pixel of that image with `dof3d_gather`, what lies behind apart from what spreads in front of it, join the points of that gather into even discs with `dof3d_fill`, and lay both over the light of the view with `dof3d_combine`. The programs of the motion blur find the longest move of the pixels of each tile of the view with `motion3d_tiles`, first across the tiles and then down them, with how far every other pixel moves along it, and that of the tiles around each one with `motion3d_spread`, and `motion3d` blurs each pixel along its own motion and spreads what moves past it over it, and `radial3d` blurs each pixel around a center or toward it. Every program also compiles with `stereo`, which draws both eyes of a view of two eyes at once, each in its own layer of the images, and whose depth of field reads the numbers of each eye.
 @include haylen/3d/stereo3d.glsl
 @include haylen/3d/view3d.glsl
 @include haylen/3d/tone3d.glsl
@@ -365,6 +365,18 @@ void main() {
 }
 @end
 
+@block haylen_motion_tiles3d
+// Joins the longest move of a place, whose third number is how far the least of its moves goes along it, with that of another place.
+vec3 motion3d_join(vec3 one, vec3 other) {
+    bool longer = dot(other.xy, other.xy) > dot(one.xy, one.xy);
+    vec3 first = longer ? other : one;
+    vec3 second = longer ? one : other;
+    float lengths = length(first.xy) * length(second.xy);
+    float alike = lengths > 0.0 ? max(dot(first.xy, second.xy) / lengths, 0.0) : 0.0;
+    return vec3(first.xy, min(first.z, second.z * alike));
+}
+@end
+
 @fs motion3d_tiles_fs
 @include_block haylen_stereo3d
 // The settings: the share of the motion of a frame that the shutter keeps, the most pixels a pixel blurs over, the texels on each side of a tile, and 0 where the pass takes the motion image across its tiles or 1 where it takes the result down them. The motion: the pixels of the light in one of the motion image across and down, and the last texel of the image that the pass reads.
@@ -380,24 +392,24 @@ out vec4 frag_color;
 
 @include_block haylen_expand3d
 @include_block haylen_camera3d
+@include_block haylen_motion_tiles3d
 
-// Each tile keeps the longest move of its pixels, in pixels of the light, and the length of the shortest.
+// Each tile keeps the longest move of its pixels, in pixels of the light, and how far the least of its moves goes along it.
 void main() {
     bool down = settings.w > 0.5;
     int side = int(settings.z);
     ivec2 way = down ? ivec2(0, 1) : ivec2(1, 0);
     ivec2 first = ivec2(gl_FragCoord.xy) * (down ? ivec2(1, side) : ivec2(side, 1));
     ivec2 last = ivec2(motion.zw);
-    vec2 longest = vec2(0.0);
-    float shortest = settings.y;
+    vec3 joined = vec3(0.0);
     for (int index = 0; index < side; ++index) {
         ivec2 texel = min(first + way * index, last);
         vec4 source = texelFetch(haylen_layer_sampler(source_image, source_sampler), haylen_layer_texel(texel), 0);
-        vec2 move = down ? source.xy : camera3d_bound(source.xy * motion.xy * settings.x, settings.y);
-        longest = dot(move, move) > dot(longest, longest) ? move : longest;
-        shortest = min(shortest, down ? source.z : length(move));
+        vec2 move = camera3d_bound(source.xy * motion.xy * settings.x, settings.y);
+        vec3 found = down ? source.xyz : vec3(move, length(move));
+        joined = index == 0 ? found : motion3d_join(joined, found);
     }
-    frag_color = vec4(longest, shortest, 0.0);
+    frag_color = vec4(joined, 0.0);
 }
 @end
 
@@ -413,17 +425,17 @@ layout(binding=0) uniform sampler tiles_sampler;
 
 out vec4 frag_color;
 
-// Each tile takes the longest move and the shortest length of the tiles around it, since what moves there may reach its pixels.
+@include_block haylen_motion_tiles3d
+
+// Each tile joins the moves of the tiles around it, since what moves there may reach its pixels.
 void main() {
-    vec2 longest = vec2(0.0);
-    float shortest = 1e9;
+    vec3 joined = vec3(0.0);
     for (int index = 0; index < 9; ++index) {
         ivec2 tile = clamp(ivec2(gl_FragCoord.xy) + ivec2(index % 3, index / 3) - 1, ivec2(0), ivec2(settings.xy));
         vec4 around = texelFetch(haylen_layer_sampler(tiles_image, tiles_sampler), haylen_layer_texel(tile), 0);
-        longest = dot(around.xy, around.xy) > dot(longest, longest) ? around.xy : longest;
-        shortest = min(shortest, around.z);
+        joined = index == 0 ? around.xyz : motion3d_join(joined, around.xyz);
     }
-    frag_color = vec4(longest, shortest, 0.0);
+    frag_color = vec4(joined, 0.0);
 }
 @end
 
@@ -484,15 +496,21 @@ float motion3d_distance(ivec2 texel) {
     return depth == settings.w ? 1e7 : haylen_view_distance(depth, view_size, view_offsets, view_depth);
 }
 
-// The middle of the pixel that a move away from this one lands in, inside the view.
-vec2 motion3d_land(vec2 move) {
-    return floor(clamp(gl_FragCoord.xy + move, vec2(0.5), view.xy - 0.5)) + 0.5;
+// The motion and the distance of the surface that the pixel shows at a move away from this one, inside the view.
+vec3 motion3d_surface(vec2 move) {
+    ivec2 texel = motion3d_texel(clamp(gl_FragCoord.xy + move, vec2(0.5), view.xy - 0.5));
+    return vec3(motion3d_move(texel), motion3d_distance(texel));
 }
 
-// The share of the light of a lookup in the pixel: a surface in front of that of the pixel gives its light as far as its own motion reaches, and one behind it as far as the motion of the pixel uncovers it. The two fade into one another over a fiftieth of the distance.
-float motion3d_weight(float away, float distance, float reach, float other_distance, float other_reach) {
-    float behind = clamp(0.5 + (other_distance - distance) / (0.02 * min(distance, other_distance)), 0.0, 1.0);
-    return mix(clamp(other_reach - away + 1.0, 0.0, 1.0), clamp(reach - away + 1.0, 0.0, 1.0), behind);
+// How much of a surface that moves so passes a place away from it along a way: as much as its motion goes along that way, as far as half of it reaches.
+float motion3d_pass(vec2 move, vec2 way, float away) {
+    float reach = length(move);
+    return clamp(reach * 0.5 - away + 1.0, 0.0, 1.0) * abs(dot(move, way)) / max(reach, 0.0001);
+}
+
+// How much another surface lies behind one, from 0 in front of it over a half beside it to 1, over a fiftieth of the distance.
+float motion3d_behind(float distance, float other) {
+    return clamp(0.5 + (other - distance) / (0.02 * min(distance, other)), 0.0, 1.0);
 }
 
 // Blurs the pixel along its own motion, for a place whose pixels all move alike.
@@ -505,36 +523,52 @@ vec3 motion3d_together(vec2 move, int count) {
     return sum / float(count);
 }
 
-// Blurs the pixel where something moves faster than what lies beside it. The lookups come in pairs on both sides of the pixel, every other pair along the longest move around it, which finds what passes over it, and the others along its own where that is not far shorter. Where one side of a pair shows a surface that covers what the pixel uncovers, the other side stands in for it, and what no lookup gives stays the light of the pixel.
-vec3 motion3d_apart(vec3 center, ivec2 texel, vec2 longest, vec2 own, int count) {
-    float distance = motion3d_distance(texel);
-    float reach = length(own) * 0.5;
-    vec2 guide = mix(longest, own, smoothstep(0.25, 0.75, length(own) / length(longest)));
-    int pairs = (count + 1) / 2;
+// Blurs the pixel along its own motion where something else moves near it, by the lookups of `motion3d_together` in pairs on both sides of the pixel. A surface behind that of the pixel gives its light as far as the motion of the pixel uncovers it, and one in front of it as far as its own motion passes the pixel. Where one side of a pair shows a surface that covers what the pixel uncovers, the other side stands in for it, and what no lookup gives stays the light of the pixel.
+vec3 motion3d_under(vec3 center, vec3 surface, int count) {
+    vec2 way = normalize(surface.xy);
     vec3 sum = vec3(0.0);
     float weights = 0.0;
-    for (int index = 0; index < pairs; ++index) {
-        vec2 move = (index % 2 == 0 ? longest : guide) * ((float(index) + 0.5) / float(pairs * 2));
+    for (int index = 0; index < count / 2; ++index) {
+        vec2 move = surface.xy * ((float(index) + 0.5) / float(count));
         float away = length(move);
-        vec2 ahead = motion3d_land(move);
-        vec2 back = motion3d_land(-move);
-        ivec2 ahead_texel = motion3d_texel(ahead);
-        ivec2 back_texel = motion3d_texel(back);
-        float ahead_distance = motion3d_distance(ahead_texel);
-        float back_distance = motion3d_distance(back_texel);
-        float ahead_reach = length(motion3d_move(ahead_texel)) * 0.5;
-        float back_reach = length(motion3d_move(back_texel)) * 0.5;
+        float uncovered = motion3d_pass(surface.xy, way, away);
+        vec3 ahead = motion3d_surface(move);
+        vec3 back = motion3d_surface(-move);
+        float ahead_weight = mix(motion3d_pass(ahead.xy, way, away), uncovered, motion3d_behind(surface.z, ahead.z));
+        float back_weight = mix(motion3d_pass(back.xy, way, away), uncovered, motion3d_behind(surface.z, back.z));
 
-        float ahead_weight = motion3d_weight(away, distance, reach, ahead_distance, ahead_reach);
-        float back_weight = motion3d_weight(away, distance, reach, back_distance, back_reach);
-        bool ahead_hidden = ahead_distance > back_distance;
-        bool back_faster = back_reach > ahead_reach;
+        bool ahead_hidden = ahead.z > back.z;
+        bool back_faster = abs(dot(back.xy, way)) > abs(dot(ahead.xy, way));
         float first = ahead_hidden && back_faster ? back_weight : ahead_weight;
         float second = ahead_hidden || back_faster ? back_weight : ahead_weight;
-        sum += camera3d_read(light_image, light_sampler, ahead, view) * first + camera3d_read(light_image, light_sampler, back, view) * second;
+        sum += camera3d_read(light_image, light_sampler, gl_FragCoord.xy + move, view) * first;
+        sum += camera3d_read(light_image, light_sampler, gl_FragCoord.xy - move, view) * second;
         weights += first + second;
     }
-    return (sum + center * (float(pairs * 2) - weights)) / float(pairs * 2);
+    float lookups = float(count / 2 * 2);
+    return (sum + center * (lookups - weights)) / lookups;
+}
+
+// The light of what passes over the pixel along the longest move around it, and in the fourth number the share of the time that it covers the pixel. What moves as the pixel does never passes over it.
+vec4 motion3d_over(vec3 surface, vec2 longest, int count) {
+    float most = length(longest);
+    vec2 way = longest / most;
+    vec4 sum = vec4(0.0);
+    for (int index = 0; index < count; ++index) {
+        vec2 move = longest * ((float(index) + 0.5) / float(count) - 0.5);
+        vec3 other = motion3d_surface(move);
+        float apart = clamp(2.0 * length(other.xy - surface.xy) / most, 0.0, 1.0);
+        float weight = motion3d_pass(other.xy, way, length(move)) * (1.0 - motion3d_behind(surface.z, other.z)) * apart;
+        sum += vec4(camera3d_read(light_image, light_sampler, gl_FragCoord.xy + move, view), 1.0) * weight;
+    }
+    return sum / float(count);
+}
+
+// The light under what passes over the pixel, which a surface that moves by less than half a pixel keeps as it is.
+vec3 motion3d_apart(vec3 center, vec3 surface, vec2 longest, int count) {
+    vec4 over = motion3d_over(surface, longest, count);
+    vec3 under = length(surface.xy) < 0.5 ? center : motion3d_under(center, surface, count);
+    return over.rgb + under * (1.0 - over.a);
 }
 
 // The tile of the pixel tells what moves around it. Where nothing moves by half a pixel, the light stays as it is.
@@ -548,10 +582,9 @@ void main() {
         return;
     }
 
-    vec2 own = motion3d_move(texel);
     int count = int(settings.z);
     vec3 center = view.w > 0.5 ? haylen_expand_light(light.rgb) : light.rgb;
-    vec3 blurred = around.z > longest * 0.9 ? motion3d_together(own, count) : motion3d_apart(center, texel, around.xy, own, count);
+    vec3 blurred = around.z > longest * 0.9 ? motion3d_together(motion3d_move(texel), count) : motion3d_apart(center, vec3(motion3d_move(texel), motion3d_distance(texel)), around.xy, count);
     frag_color = vec4(camera3d_store(blurred, view), light.a);
 }
 @end
