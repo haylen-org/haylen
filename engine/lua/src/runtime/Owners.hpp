@@ -190,6 +190,9 @@ class Owners final {
     // Returns the scope of the owner without creating one, or null.
     [[nodiscard]] static Scope* findScope(lua_State* L, int owner);
 
+    // Returns the scope of an entry of the table of scopes, or null for an entry without one and for a scope that the collector already ended.
+    [[nodiscard]] static Scope* readScope(lua_State* L, int index);
+
     static int collectScope(lua_State* L);
 };
 

@@ -217,6 +217,29 @@ TEST(EventsTest, OwnerFunctionsDoNotKeepTheirOwnerAlive) {
     EXPECT_EQ(fixture.lua("for _, topic in ipairs(require('haylen.events').topics()) do if topic.name == 'turn' then return tostring(next(tracker)) .. ' ' .. topic.listeners end end"), "nil 0");
 }
 
+// Lua keeps a collected owner with a finalizer as a key of its weak tables for one more cycle, while what it held already ended.
+TEST(EventsTest, AnOwnerThatItsFinalizerBringsBackListensAgainAndTheAppStopsAfterIt) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        events = require('haylen.events')
+        heard = 0
+        do
+            local owner = setmetatable({}, {__gc = function(object) revived = object end})
+            events.on('pulse', function() heard = heard + 1 end, {owner = owner})
+            local lost = setmetatable({}, {__gc = function() end})
+            events.on('pulse', function() heard = heard + 1 end, {owner = lost})
+        end
+        collectgarbage()
+        events.on('pulse', function() heard = heard + 10 end, {owner = revived})
+        events.emit('pulse')
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return heard"), "10");
+    fixture.restart();
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST(EventsTest, ListenersOfACollectedOwnerCountAsStaleUntilRemoved) {
     test::LuaFixture fixture;
     // clang-format off

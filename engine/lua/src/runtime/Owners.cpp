@@ -100,7 +100,8 @@ void Owners::pushFunctions(lua_State* L, int owner) {
     const int ownerIndex = lua_absindex(L, owner);
     pushWeakTable(L, kScopes, "k");
     lua_pushvalue(L, ownerIndex);
-    if (lua_rawget(L, -2) != LUA_TUSERDATA) {
+    lua_rawget(L, -2);
+    if (readScope(L, -1) == nullptr) {
         lua_pop(L, 2);
         lua_pushnil(L);
         return;
@@ -128,9 +129,10 @@ Owners::Scope& Owners::pushScope(lua_State* L, int owner) {
     const int ownerIndex = lua_absindex(L, owner);
     pushWeakTable(L, kScopes, "k");
     lua_pushvalue(L, ownerIndex);
-    if (lua_rawget(L, -2) == LUA_TUSERDATA) {
+    lua_rawget(L, -2);
+    if (Scope* const known = readScope(L, -1)) {
         lua_remove(L, -2);
-        return *static_cast<Scope*>(lua_touserdata(L, -1));
+        return *known;
     }
 
     lua_pop(L, 1);
@@ -160,11 +162,17 @@ Owners::Scope& Owners::pushScope(lua_State* L, int owner) {
     return *scope;
 }
 
+// An owner with a finalizer, such as an object of the engine, stays a key of the weak table until the cycle after the one that collected its scope, and a collected scope has no metatable anymore.
+Owners::Scope* Owners::readScope(lua_State* L, int index) {
+    return static_cast<Scope*>(luaL_testudata(L, index, kScopeType));
+}
+
 Owners::Scope* Owners::findScope(lua_State* L, int owner) {
     const int ownerIndex = lua_absindex(L, owner);
     pushWeakTable(L, kScopes, "k");
     lua_pushvalue(L, ownerIndex);
-    Scope* scope = lua_rawget(L, -2) == LUA_TUSERDATA ? static_cast<Scope*>(lua_touserdata(L, -1)) : nullptr;
+    lua_rawget(L, -2);
+    Scope* const scope = readScope(L, -1);
     lua_pop(L, 2);
     return scope;
 }
@@ -372,13 +380,11 @@ std::vector<Owners::Scope*> Owners::pushHolding(lua_State* L) {
     pushWeakTable(L, kScopes, "k");
     lua_pushnil(L);
     while (lua_next(L, -2) != 0) {
-        if (lua_type(L, -1) == LUA_TUSERDATA) {
-            auto* scope = static_cast<Scope*>(lua_touserdata(L, -1));
-            if (scope->lent || !scope->empty()) {
-                scopes.push_back(scope);
-                lua_pushvalue(L, -1);
-                lua_rawseti(L, held, static_cast<lua_Integer>(scopes.size()));
-            }
+        Scope* const scope = readScope(L, -1);
+        if (scope != nullptr && (scope->lent || !scope->empty())) {
+            scopes.push_back(scope);
+            lua_pushvalue(L, -1);
+            lua_rawseti(L, held, static_cast<lua_Integer>(scopes.size()));
         }
 
         lua_pop(L, 1);
