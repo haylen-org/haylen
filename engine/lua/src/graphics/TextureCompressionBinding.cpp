@@ -7,6 +7,7 @@
 #include <string>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Options.hpp"
@@ -49,7 +50,7 @@ int TextureCompressionBinding::compressTexture(lua_State* L) {
     const TextureCompression::Support support = device.getCompressionSupport(texture, options);
     const lua::Promise promise(engine);
     if (!support.format) {
-        promise.reject(lua::Promise::Failure{.code = "unsupported", .message = support.reason});
+        promise.reject(haylen::core::Failure{.code = "unsupported", .message = support.reason});
         promise.push(L);
         return 1;
     }

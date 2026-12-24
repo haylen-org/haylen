@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "core/JobsBinding.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "runtime/Owners.hpp"
 #include "varn/async/Promise.h"
@@ -29,7 +30,7 @@ void Jobs::Job::cancel() {
     }
 
     ended = true;
-    promise.rejectHandled(Promise::Failure{.code = "cancelled", .message = "The job was cancelled.", .data = {}});
+    promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The job was cancelled.", .data = {}});
     close();
 }
 
@@ -43,7 +44,7 @@ void Jobs::Job::endWithOwner() {
     }
 
     ended = true;
-    promise.rejectHandled(Promise::Failure{.code = "cancelled", .message = "The job ended with its owner.", .data = {}});
+    promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The job ended with its owner.", .data = {}});
     close();
 }
 

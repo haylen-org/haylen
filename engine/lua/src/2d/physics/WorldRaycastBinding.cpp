@@ -20,6 +20,7 @@
 #include "haylen/2d/physics/RayDebugDraw2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -470,7 +471,7 @@ int WorldRaycastBinding::raycastBatchAsync(lua_State* L) {
     const lua::Promise promise(lua::Runtime::getEngine(L));
     const auto owner = std::make_shared<lua::Reference>(L, 2);
     const std::function<void(lua_State*)> pushBatch = [owner](lua_State* state) { owner->push(state); };
-    const lua::Promise::Failure destroyed{.code = "cancelled", .message = "The call \"world:raycastBatchAsync\" was cancelled because its world was destroyed."};
+    const haylen::core::Failure destroyed{.code = "cancelled", .message = "The call \"world:raycastBatchAsync\" was cancelled because its world was destroyed."};
     // clang-format off
     world.raycastBatchAsync(batch, filter.get(), [promise, pushBatch, destroyed, held] {
         const std::shared_ptr<World2D> cast = held.lock();

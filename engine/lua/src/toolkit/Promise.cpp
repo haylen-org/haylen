@@ -37,7 +37,7 @@ void Promise::push(lua_State* L) const {
 
 // The link holds the pieces of the promise and not the promise, which holds the link.
 void Promise::tie(lua_State* L, int options, std::string_view function, std::function<void()> stop) const {
-    Failure cancelled{.code = "cancelled", .message = std::format("The call \"{}\" was cancelled.", function)};
+    haylen::core::Failure cancelled{.code = "cancelled", .message = std::format("The call \"{}\" was cancelled.", function)};
     // clang-format off
     call->setGiveUp([target = promise, cancelled = std::move(cancelled), stop = std::move(stop)] {
         if (stop) {
@@ -78,15 +78,23 @@ void Promise::resolveWith(std::function<void(lua_State* L)> pushValue) const {
     promise->resolveCustom(std::move(pushValue));
 }
 
+void Promise::settle(haylen::core::Result<void> result) const {
+    if (result.isOk()) {
+        resolve(true);
+    } else {
+        reject(std::move(result).getFailure());
+    }
+}
+
 void Promise::reject(std::string message) const {
-    reject(Failure{.code = std::string(kFailedCode), .message = std::move(message)});
+    reject(haylen::core::Failure{.message = std::move(message)});
 }
 
 void Promise::rejectHandled(std::string message) const {
-    rejectHandled(Failure{.code = std::string(kFailedCode), .message = std::move(message)});
+    rejectHandled(haylen::core::Failure{.message = std::move(message)});
 }
 
-void Promise::reject(Failure failure) const {
+void Promise::reject(haylen::core::Failure failure) const {
     JsonConverter::validate(failure.data);
     if (!claim()) {
         return;
@@ -95,7 +103,7 @@ void Promise::reject(Failure failure) const {
     rejectDescribed(promise, std::move(failure), false);
 }
 
-void Promise::rejectHandled(Failure failure) const {
+void Promise::rejectHandled(haylen::core::Failure failure) const {
     JsonConverter::validate(failure.data);
     if (!claim()) {
         return;
@@ -105,13 +113,13 @@ void Promise::rejectHandled(Failure failure) const {
 }
 
 // Native code may fail from any thread, so the table of the failure is made on the frame thread for each coroutine that awaits the promise.
-void Promise::rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, Failure failure, bool handled) {
+void Promise::rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, haylen::core::Failure failure, bool handled) {
     std::string message = failure.message;
-    const auto described = std::make_shared<const Failure>(std::move(failure));
+    const auto described = std::make_shared<const haylen::core::Failure>(std::move(failure));
     target->rejectCustom(std::move(message), [described](lua_State* L) { pushFailure(L, *described); }, handled);
 }
 
-void Promise::pushFailure(lua_State* L, const Failure& failure) {
+void Promise::pushFailure(lua_State* L, const haylen::core::Failure& failure) {
     CodedError::push(L, failure.code, failure.message, failure.data);
 }
 

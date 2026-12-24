@@ -11,6 +11,7 @@
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
@@ -327,7 +328,7 @@ int World3DQueryBinding::raycastBatchAsync(lua_State* L) {
     const lua::Promise promise(lua::Runtime::getEngine(L));
     const auto owner = std::make_shared<lua::Reference>(L, 2);
     const std::function<void(lua_State*)> pushBatch = [owner](lua_State* state) { owner->push(state); };
-    const lua::Promise::Failure destroyed{.code = "cancelled", .message = "The call \"world:raycastBatchAsync\" was cancelled because its world was destroyed."};
+    const haylen::core::Failure destroyed{.code = "cancelled", .message = "The call \"world:raycastBatchAsync\" was cancelled because its world was destroyed."};
     // clang-format off
     world.raycastBatchAsync(batch, filter.get(), [promise, pushBatch, destroyed, held] {
         const std::shared_ptr<World> cast = held.lock();

@@ -9,8 +9,8 @@
 #include "core/ReadyQueue.hpp"
 #include "core/ScheduledTask.hpp"
 #include "core/TaskStore.hpp"
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/ExecutorClient.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JobsClient.hpp"
 #include "haylen/debug/ObjectAccount.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
@@ -81,16 +81,6 @@ JobSystem::Poll JobSystem::poll(std::chrono::nanoseconds budget) {
     return {.ran = result.ran, .pending = result.pending, .idleMilliseconds = result.idleMilliseconds};
 }
 
-std::string JobSystem::describe(const std::exception_ptr& error) {
-    try {
-        std::rethrow_exception(error);
-    } catch (const std::exception& exception) {
-        return ExceptionText::describe(exception);
-    } catch (...) {
-        return std::string(kUnknownFailure);
-    }
-}
-
 TaskHandle JobSystem::scheduleTask(InplaceFunction<void()> work, const Options& options) {
     ScheduledTask& task = store->take();
     task.prepare(*this, std::move(work), options.owner, options.pool, store);
@@ -117,7 +107,7 @@ ReadyQueue& JobSystem::getReadyQueue(Pool pool) noexcept {
 }
 
 void JobSystem::reportFailure(const std::exception_ptr& error) {
-    postToFrame([this, message = describe(error)] { onError(message); });
+    postToFrame([this, message = Failure::from(error).message] { onError(message); });
 }
 
 // The trace spans of the task record into the recorder of the job system, and the thread gets its own back after, since a wait may run a task on the frame thread. The span of the task begins before its work, which may hand its result to the frame thread before it returns, so a trace that stops once the app has the result still holds the task.
@@ -177,7 +167,7 @@ void JobSystem::postToFrame(std::function<void()> work, Lifetime owner) {
         try {
             work();
         } catch (...) {
-            onError(describe(std::current_exception()));
+            onError(Failure::from(std::current_exception()).message);
         }
     });
     // clang-format on

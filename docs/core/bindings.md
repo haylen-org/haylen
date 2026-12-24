@@ -71,7 +71,7 @@ The core holds every piece that a binding needs to stay small, so each module ad
 | Names of enum values | `core::EnumNames<T>`, the one table of the names of every enum, which the language passes as text. |
 | Events | `TypeRegistry::findEvent`, which finds the type of an event by its name, such as `windowResized`, and `EventBus::on` with that type, which hears it with the fields that the type registers. |
 | Objects and their properties | The `core::TypeRegistry` of the engine, whose types name their properties, getters, setters and methods, so a binding reads and writes a property by name without code for each one. |
-| Work off the frame | `core::JobSystem::run`, which runs the work on a pool and hands its `core::JobSystem::Result`, the value or the error, to the frame thread, where the module settles the promise or the future of its language. |
+| Work off the frame | `core::JobSystem::run`, which runs the work on a pool and hands its `core::Result`, the value or the failure with its code, to the frame thread, where the module settles the promise or the future of its language. |
 | Errors | `core::Engine::PhaseScope`, which tells the engine whether a failure stopped a lifecycle step half way, `Engine::runReporting`, which sends a failure to the error screen, and `Engine::cancel`, which stops an app for good. |
 | Cryptography, encodings, dates, XML and zip files | `core::Crypto`, `Uuid`, `Base64`, `Hex`, `DateTime` and `Xml` and `io::ZipFile`, which any C++ code calls, as [`data.md`](data.md) shows. They are plain classes, so nothing registers them and a program links only the ones it calls. |
 | Shared memory | The data views of Varn, which the app, the bridge and native code read without a copy. |

@@ -258,7 +258,7 @@ Engine::~Engine() {
     current.content.reset();
     current.platform->shutdown();
     if (const std::exception_ptr failure = current.storage->drain()) {
-        Log::error("{}", JobSystem::describe(failure));
+        Log::error("{}", Failure::from(failure).message);
     }
 
     current.jobs->stop();

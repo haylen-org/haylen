@@ -13,6 +13,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -218,7 +219,7 @@ int WorldCells3DBinding::loadAsync(lua_State* L) {
     // clang-format off
     *ending = owned->cells.getLifetime().onEnd([promise, running] {
         if (!running.isEnded()) {
-            promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The cells ended before everything in reach stood."});
+            promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The cells ended before everything in reach stood."});
         }
     });
     owned->cells.whenReady([promise, ending](const std::vector<std::string>& failures) {

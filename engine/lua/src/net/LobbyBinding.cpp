@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -68,7 +69,7 @@ int LobbyBinding::findLobbiesAsync(lua_State* L) {
 // The answer lives only while the callback of the matchmaker runs, so its lobbies are copied before the coroutine resumes.
 void LobbyBinding::settle(const lua::Promise& promise, const haylen::net::MatchmakerClient::Found& found) {
     if (!found.message.empty()) {
-        promise.reject(lua::Promise::Failure{.code = "failed", .message = std::string(found.message), .data = {}});
+        promise.reject(haylen::core::Failure{.code = "failed", .message = std::string(found.message), .data = {}});
         return;
     }
 

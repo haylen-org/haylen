@@ -932,7 +932,7 @@ A job may read the world state of nodes that are up to date, as the jobs of a fr
 | --- | --- |
 | `schedule(work, options)` | A pool of Varn's scheduler, the `taskPool()` for CPU work or the `ioPool()` for work that blocks, such as reading files, as `options.pool` names. It returns a `core::TaskHandle`. |
 | `postToFrame(work, owner)` | The frame thread, during the next poll of the event loop, unless the owner ended by then. |
-| `run(work, completion, options)` | `work` on a pool, then `completion` on the frame thread with a `JobSystem::Result` that holds the value or the error message, unless the owner of the options ended by then. |
+| `run(work, completion, options)` | `work` on a pool, then `completion` on the frame thread with a [`core::Result`](#results-and-failures) that holds the value or the failure, unless the owner of the options ended by then. |
 | `parallelFor(begin, end, grainSize, body)` | Splits the range into chunks, which task pool workers and the calling thread take one at a time. The caller may be the frame thread or a task. It runs every chunk that no worker started, so it never waits behind unrelated work queued on the pool, such as a navigation mesh that builds in the background. It returns when every chunk is done and throws the first failure again. Its body is a `core::FunctionRef`, so the call allocates nothing. |
 
 The options of `schedule` and `run` are `JobSystem::Options`:
@@ -1013,6 +1013,35 @@ Code on the frame thread never iterates a container while the loop body can run 
 The engine creates some static objects with `new` and never destroys them. Among them are the log listeners, the object counters and their registry, the default options and empty values that methods hand out, the `platform::Process` with the player and what it keeps, and the platform state behind the bridge, native calls and text input. The reason is that a process can end with an `exit()` on a thread other than the frame thread, as the iOS simulator does on a background queue when its render server dies. `exit()` runs the destructors of static objects on that thread while the frame thread still logs, counts objects and plays the app.
 
 The web build has a single thread, like Varn. The poll of the event loop runs the pool jobs posted since the last frame, a wait runs the tasks it waits for on the frame thread, and `JobSystem::parallelFor` runs the whole range on the calling thread. So the page needs neither `SharedArrayBuffer` nor cross-origin isolation headers.
+
+### Results and failures
+
+A call that finishes later cannot throw to the code that made it, so it hands its completion a `core::Result<T>`: the value of the call or its `core::Failure`, never both. A call without a value answers a `core::Result<void>`. A failure has a `code` that code compares, a `message` for the person and optional JSON `data`, the three fields that Lua receives in the table of a rejected promise.
+
+```cpp
+#include <utility>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
+
+void countStars(haylen::core::Engine& engine, haylen::core::Lifetime owner) {
+    // clang-format off
+    engine.getJobs().run([] { return 9096; }, [](haylen::core::Result<int> stars) {
+        if (!stars.isOk()) {
+            haylen::core::Log::warning("The stars were not counted, with the code \"{}\". {}", stars.getFailure().code, stars.getFailure().message);
+            return;
+        }
+
+        haylen::core::Log::info("The sky shows {} stars.", stars.getValue());
+    }, {.owner = std::move(owner)});
+    // clang-format on
+}
+```
+
+The code comes from the exception that the work threw. An exception that knows more than its sentence also derives from `core::FailureSource`, whose `getFailure` tells the code and the data, a `core::ContractError` gives the detailed code of a plugin or the name of its result, such as `denied`, a failed allocation gives `outOfMemory` and every other exception gives `failed`. `Result<T>::attempt(work)` runs any work and answers its result the same way, and `Failure::from(exception)` reads one exception. Reading the value of a failure, or the failure of a value, throws `std::logic_error`, so check `isOk` first.
 
 ## What the base costs
 

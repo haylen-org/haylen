@@ -22,6 +22,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -255,7 +256,7 @@ int SceneBinding::preloadAsync(lua_State* L) {
     std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
     const std::weak_ptr<lua::core::ScriptedScene> held = scene;
     const lua::Promise promise(engine);
-    const lua::Promise::Failure dropped{.code = "cancelled", .message = "The call \"scene.preloadAsync\" was cancelled."};
+    const haylen::core::Failure dropped{.code = "cancelled", .message = "The call \"scene.preloadAsync\" was cancelled."};
     // clang-format off
     request.change.ended = haylen::core::ContractCallback::make<haylen::scenes::ScenesClient::Ended>([promise, dropped](const haylen::scenes::ScenesClient::Ended& ended) {
         if (ended.outcome == haylen::scenes::Outcome::Failed) {

@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -84,7 +85,7 @@ int XrBinding::requestSession(lua_State* L) {
         }
 
         const haylen::xr::Xr::Refusal refusal = opening.refusal.value_or(haylen::xr::Xr::Refusal::Failed);
-        lua::Promise::Failure failure{.code = std::string(haylen::core::EnumNames<haylen::xr::Xr::Refusal>::name(refusal)), .message = std::move(opening.message), .data = {}};
+        haylen::core::Failure failure{.code = std::string(haylen::core::EnumNames<haylen::xr::Xr::Refusal>::name(refusal)), .message = std::move(opening.message), .data = {}};
         if (refusal == haylen::xr::Xr::Refusal::Failed) {
             promise.reject(std::move(failure));
             return;

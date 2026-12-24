@@ -19,6 +19,7 @@
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/debug/Console.hpp"
 #include "haylen/debug/ObjectAccount.hpp"
@@ -238,7 +239,7 @@ int EmbeddedRuntimeBinding::playAsync(lua_State* L) {
         } else if (completed) {
             promise.resolve(true);
         } else {
-            promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The embedded app stopped playing the recording before its last frame.", .data = nullptr});
+            promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The embedded app stopped playing the recording before its last frame.", .data = nullptr});
         }
     }, cancellation->getLifetime());
     // clang-format on

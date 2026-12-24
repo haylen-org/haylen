@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -450,7 +451,7 @@ int NodeBinding::instantiateAsync(lua_State* L, const std::shared_ptr<NodeTree>&
         if (!error.empty()) {
             promise.reject(error);
         } else if (!root.isValid()) {
-            promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = std::string(kEndedMessage)});
+            promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = std::string(kEndedMessage)});
         } else {
             promise.resolveWith([root](lua_State* state) { pushNode(state, root); });
         }

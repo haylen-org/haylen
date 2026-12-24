@@ -17,6 +17,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/Catalog.hpp"
@@ -72,7 +73,7 @@ int LocalizationBinding::loadFolderAsync(lua_State* L) {
     // clang-format off
     owner.getService<haylen::localization::LocalizationPlugin>().loadFolderAsync(folder, [promise](std::vector<std::string> languages, const haylen::assets::LoadError* error) {
         if (error) {
-            promise.reject(lua::Promise::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(error->getProblem())), .message = error->what()});
+            promise.reject(haylen::core::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(error->getProblem())), .message = error->what()});
             return;
         }
 

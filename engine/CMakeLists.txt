@@ -481,6 +481,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/ErrorScreensService.cpp
   src/core/EventBus.cpp
   src/core/ExceptionText.cpp
+  src/core/Failure.cpp
   src/core/FailureList.cpp
   src/core/ContractViews.cpp
   src/core/FloatBuffer.cpp

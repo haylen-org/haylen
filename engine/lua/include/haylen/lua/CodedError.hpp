@@ -7,12 +7,14 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/Failure.hpp"
+#include "haylen/core/FailureSource.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::lua {
 
 // An error that a binding throws for a failure that apps tell apart by its code. The guard of the bindings raises it in Lua as the one shape of the failures of the Lua API, the table `{code, message, data}`, which `tostring` reads as its message.
-class CodedError final : public std::runtime_error {
+class CodedError final : public std::runtime_error, public haylen::core::FailureSource {
   public:
     CodedError(std::string value, const std::string& message, haylen::core::Json details = {}) : std::runtime_error(message), code(std::move(value)), data(std::move(details)) {}
 
@@ -22,6 +24,10 @@ class CodedError final : public std::runtime_error {
 
     [[nodiscard]] const haylen::core::Json& getData() const noexcept {
         return data;
+    }
+
+    [[nodiscard]] haylen::core::Failure getFailure() const override {
+        return {.code = code, .message = what(), .data = data};
     }
 
     // Pushes the table of a failure, without `data` while it is null.

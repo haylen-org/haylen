@@ -10,6 +10,7 @@
 
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -175,7 +176,7 @@ int MaterialGraph3DBinding::saveAsync(lua_State* L) {
     const lua::Promise promise(engine);
     const haylen::platform::DevelopmentSession* session = engine.getDevelopmentSession();
     if (session == nullptr || !session->hasServer()) {
-        promise.reject(lua::Promise::Failure{.code = "unsupported", .message = R"(A material graph saves only while the app runs in development with its server. Run the app with "haylen app run".)"});
+        promise.reject(haylen::core::Failure{.code = "unsupported", .message = R"(A material graph saves only while the app runs in development with its server. Run the app with "haylen app run".)"});
         promise.push(L);
         return 1;
     }
@@ -193,7 +194,7 @@ int MaterialGraph3DBinding::saveAsync(lua_State* L) {
             return;
         }
 
-        promise.reject(lua::Promise::Failure{.code = "shaderFailed", .message = failure->getMessage(), .data = {{"path", failure->getFile()}, {"line", failure->getLine()}}});
+        promise.reject(haylen::core::Failure{.code = "shaderFailed", .message = failure->getMessage(), .data = {{"path", failure->getFile()}, {"line", failure->getLine()}}});
     }, cancellation->getLifetime());
     // clang-format on
     promise.tie(L, 3, "graph:saveAsync", [cancellation] { cancellation->end(); });

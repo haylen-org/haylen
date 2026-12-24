@@ -9,8 +9,10 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Cancellation.hpp"
 
 namespace varn::async {
@@ -26,18 +28,8 @@ namespace haylen::lua {
 // A result that Lua waits for with `promise:await()` inside a coroutine. Native code creates it, returns it to Lua with `push` and settles it once. It may be settled from any thread while the engine runs, and the waiting coroutine resumes on the frame thread. The first of its settlement and the end of what `tie` tied it to wins, so a result that arrives after the call was given up does nothing.
 class Promise final {
   public:
-    // The one shape of the failures of the Lua API, which Lua receives as the table `{code = code, message = message, data = data}`, the third result of `await` after the message, without `data` while it is null.
-    struct Failure {
-        std::string code;
-        std::string message;
-        haylen::core::Json data{};
-    };
-
     // The keys that every asynchronous function takes in its options table for `tie`, which its own keys join in `Table::checkFields`.
     static constexpr std::array<std::string_view, 2> kTieOptions{"owner", "cancel"};
-
-    // The code of a failure that has only its sentence, since nothing about it tells it apart from any other.
-    static constexpr std::string_view kFailedCode = "failed";
 
     explicit Promise(haylen::core::Engine& engine);
 
@@ -58,26 +50,34 @@ class Promise final {
     // The function runs on the frame thread when the coroutine resumes and pushes exactly one value.
     void resolveWith(std::function<void(lua_State* L)> pushValue) const;
 
-    // Settles the promise with the result of a job on the frame thread: it rejects with the error of a job that failed, or resolves with the value the job made, which `pushValue(L, value)` pushes for every coroutine that awaits it.
-    template <typename T, typename Push> void settle(haylen::core::JobSystem::Result<T> result, Push pushValue) const {
+    // Settles the promise with the result of a job on the frame thread: it rejects with the failure of a job that failed, or resolves with the value the job made, which `pushValue(L, value)` pushes for every coroutine that awaits it.
+    template <typename T, typename Push> void settle(haylen::core::Result<T> result, Push pushValue) const {
         if (!result.isOk()) {
-            reject(std::move(result.error));
+            reject(std::move(result).getFailure());
             return;
         }
 
-        const auto value = std::make_shared<const T>(std::move(*result.value));
+        const auto value = std::make_shared<const T>(std::move(result).getValue());
         resolveWith([pushValue = std::move(pushValue), value](lua_State* L) { pushValue(L, *value); });
     }
 
-    // Rejects with the failure of the code `kFailedCode` and the message. A rejection that nothing awaits or catches stops the app like a failed task, as `async.onFailure` receives it.
+    // Settles the promise with the result of a call without a value, which Lua receives as `true`.
+    void settle(haylen::core::Result<void> result) const;
+
+    // Settles the promise with the answer of a context that `core::Result` has not reached yet.
+    template <typename T, typename Push> void settle(haylen::core::JobSystem::Result<T> result, Push pushValue) const {
+        settle(result.isOk() ? haylen::core::Result<T>(std::move(*result.value)) : haylen::core::Result<T>(haylen::core::Failure{.message = std::move(result.error)}), std::move(pushValue));
+    }
+
+    // Rejects with the failure of the code `failed` and the message. A rejection that nothing awaits or catches stops the app like a failed task, as `async.onFailure` receives it.
     void reject(std::string message) const;
 
     // Rejects like `reject` with a failure that reaches the app another way, such as through an error handler or the log, or that the app asked for, such as a cancellation, so the rejection never stops the app when nothing awaits it.
     void rejectHandled(std::string message) const;
 
-    // Rejects with the failure from any thread, and the handled one never stops the app when nothing awaits it, like `rejectHandled`. The table of the failure lives in the Lua state, so the promise settles once the frame thread built it. Throws `std::invalid_argument` when Lua cannot hold the data, as `resolve` rejects such a value.
-    void reject(Failure failure) const;
-    void rejectHandled(Failure failure) const;
+    // Rejects with the failure from any thread, which Lua receives as the table `{code = code, message = message, data = data}`, the third result of `await` after the message, without `data` while it is null, and the handled one never stops the app when nothing awaits it, like `rejectHandled`. The table of the failure lives in the Lua state, so the promise settles once the frame thread built it. Throws `std::invalid_argument` when Lua cannot hold the data, as `resolve` rejects such a value.
+    void reject(haylen::core::Failure failure) const;
+    void rejectHandled(haylen::core::Failure failure) const;
 
     // Rejects with the table at the top of the stack, which describes the failure as `{code, message, data}` with anything else the app may act on, and pops it. Awaiters receive `nil`, the message and the table. They run on the frame thread, and the handled one never stops the app when nothing awaits it, like `rejectHandled`.
     void rejectFailure(lua_State* L) const;
@@ -88,8 +88,8 @@ class Promise final {
     // The metatable name of the promises of Varn.
     static constexpr const char* kVarnType = "varn.Promise";
 
-    static void pushFailure(lua_State* L, const Failure& failure);
-    static void rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, Failure failure, bool handled);
+    static void pushFailure(lua_State* L, const haylen::core::Failure& failure);
+    static void rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, haylen::core::Failure failure, bool handled);
 
     // Claims the settlement for the result, and returns false once the call was given up or settled before, so the result goes nowhere.
     [[nodiscard]] bool claim() const noexcept;

@@ -18,6 +18,7 @@
 #include "core/ClassBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -465,7 +466,7 @@ bool NavigationBinding::hasLeft(const haylen::ui::Navigation& navigation, const 
 
 void NavigationBinding::settleResult(const lua::Promise& promise, const haylen::ui::Presentation& presentation) {
     if (presentation.getReason() == haylen::ui::Presentation::Reason::Owner) {
-        promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The presentation ended with its owner."});
+        promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The presentation ended with its owner."});
         return;
     }
 
@@ -474,7 +475,7 @@ void NavigationBinding::settleResult(const lua::Promise& promise, const haylen::
 
 void NavigationBinding::settleResult(const lua::Promise& promise, const haylen::ui::Message& message) {
     if (message.getReason() == haylen::ui::Message::Reason::Owner) {
-        promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The message ended with its owner."});
+        promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The message ended with its owner."});
         return;
     }
 

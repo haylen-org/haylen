@@ -95,7 +95,7 @@ template <typename Subject, typename State> class PipelineCompiles final {
             try {
                 compiled.state = work();
             } catch (...) {
-                compiled.error = core::JobSystem::describe(std::current_exception());
+                compiled.error = core::Failure::from(std::current_exception()).message;
             }
 
             // The device may end as soon as the last compilation that runs does, so the shared state stays until the lock is gone.

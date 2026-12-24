@@ -36,6 +36,7 @@
 #include "haylen/audio/Waveform.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/io/MemoryReader.hpp"
@@ -397,7 +398,7 @@ int AudioBinding::openStreamAsync(lua_State* L) {
     const std::string refusal = plugin == nullptr ? "The app removed the plugin \"haylen.net.remote-files\", which opens the files of the network." : plugin->getFiles()->getRefusal();
     if (!refusal.empty()) {
         const lua::Promise refused(engine);
-        refused.reject(lua::Promise::Failure{.code = "unsupported", .message = refusal, .data = nullptr});
+        refused.reject(haylen::core::Failure{.code = "unsupported", .message = refusal, .data = nullptr});
         refused.push(L);
         return 1;
     }

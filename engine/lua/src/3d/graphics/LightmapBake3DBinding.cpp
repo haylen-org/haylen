@@ -14,6 +14,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -43,7 +44,7 @@ int LightmapBake3DBinding::bakeAsync(lua_State* L) {
     auto& renderer = engine.getService<Renderer3D>();
     const lua::Promise promise(engine);
     if (!renderer.canBakeLightmaps()) {
-        promise.reject(lua::Promise::Failure{.code = "unsupported", .message = std::string(Renderer3D::kUnbakedLightmaps)});
+        promise.reject(haylen::core::Failure{.code = "unsupported", .message = std::string(Renderer3D::kUnbakedLightmaps)});
         promise.push(L);
         return 1;
     }

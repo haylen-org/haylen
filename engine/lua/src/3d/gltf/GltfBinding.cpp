@@ -29,6 +29,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -119,7 +120,7 @@ int GltfBinding::readAsync(lua_State* L) {
         }
 
         if (error->getProblem() == assets::LoadError::Problem::Download) {
-            promise.reject(lua::Promise::Failure{.code = std::string(haylen::core::EnumNames<assets::LoadError::Problem>::name(error->getProblem())), .message = error->what()});
+            promise.reject(haylen::core::Failure{.code = std::string(haylen::core::EnumNames<assets::LoadError::Problem>::name(error->getProblem())), .message = error->what()});
             return;
         }
 

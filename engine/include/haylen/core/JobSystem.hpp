@@ -16,11 +16,11 @@
 #include <type_traits>
 #include <utility>
 
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/ExecutorClient.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/InplaceFunction.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TaskHandle.hpp"
 
 namespace varn::runtime {
@@ -41,9 +41,19 @@ class TaskStore;
 // Owns the scheduler of Varn, with its worker pools and its event loop, runs tasks on the pools and hands results back to the frame thread through the event loop. A task runs after the tasks it names, and a task whose owner ended before it started never runs. Exceptions that escape a task reach the error handler on the frame thread.
 class JobSystem final {
   public:
+    // The answer of the contexts that `core::Result` has not reached yet.
     template <typename T> struct Result {
         std::optional<T> value{};
         std::string error;
+
+        Result() = default;
+        Result(core::Result<T> answer) {
+            if (answer.isOk()) {
+                value.emplace(std::move(answer).getValue());
+            } else {
+                error = answer.getFailure().message;
+            }
+        }
 
         [[nodiscard]] bool isOk() const noexcept {
             return value.has_value();
@@ -114,7 +124,7 @@ class JobSystem final {
         }
     }
 
-    // Runs work on a pool and calls `completion` on the frame thread with the value or the error message, unless the owner of the options ended by then.
+    // Runs work on a pool and calls `completion` on the frame thread with the value or the failure, unless the owner of the options ended by then.
     template <typename Work, typename Completion> TaskHandle run(Work&& work, Completion&& completion) {
         return run(std::forward<Work>(work), std::forward<Completion>(completion), Options{});
     }
@@ -123,15 +133,7 @@ class JobSystem final {
 
         // clang-format off
         return schedule([this, work = std::forward<Work>(work), completion = std::forward<Completion>(completion), owner = options.owner]() mutable {
-            auto result = std::make_shared<Result<Value>>();
-            try {
-                result->value.emplace(work());
-            } catch (const std::exception& exception) {
-                result->error = ExceptionText::describe(exception);
-            } catch (...) {
-                result->error = kUnknownFailure;
-            }
-
+            auto result = std::make_shared<core::Result<Value>>(core::Result<Value>::attempt(work));
             postToFrame([completion = std::move(completion), result]() mutable { completion(std::move(*result)); }, owner);
         }, options);
         // clang-format on
@@ -150,9 +152,6 @@ class JobSystem final {
         return workerCount;
     }
 
-    // Returns the sentence of a failure that a job threw, such as one that `SerialQueue::drain` hands back.
-    [[nodiscard]] static std::string describe(const std::exception_ptr& error);
-
     // Records every task that a worker runs from now on into the recorder as a span named `job` or `ioJob` on the lane of its thread, with the trace spans of the task inside it, until it is set to null.
     void setTraceRecorder(std::shared_ptr<debug::TraceRecorder> value);
 
@@ -161,8 +160,6 @@ class JobSystem final {
     friend class ScheduledTask;
 
     struct ParallelRange;
-
-    static constexpr std::string_view kUnknownFailure = "A job failed with an unknown exception.";
 
     // Chunks per worker, so threads that start late or run slow chunks still share the range evenly.
     static constexpr std::size_t kChunksPerWorker = 4;

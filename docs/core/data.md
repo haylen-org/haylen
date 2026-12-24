@@ -101,7 +101,7 @@ class LoginScreen final {
     void check(haylen::core::Engine& engine, std::string password, std::string stored) {
         // clang-format off
         engine.getJobs().run([password = std::move(password), stored = std::move(stored)] { return haylen::core::Crypto::verifyPassword(password, stored); },
-            [this](const haylen::core::JobSystem::Result<bool>& result) { open = result.isOk() && *result.value; },
+            [this](const haylen::core::Result<bool>& result) { open = result.isOk() && result.getValue(); },
             {.owner = lifetime.getLifetime()});
         // clang-format on
     }

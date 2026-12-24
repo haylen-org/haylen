@@ -79,18 +79,18 @@ class RemoteFile final : public io::PackageReader {
             }
         }, [file, work, done, owner](core::JobSystem::Result<Step<T>> step) {
             if (!step.isOk()) {
-                done({.value = std::nullopt, .error = std::move(step.error)});
+                done(core::Result<T>(core::Failure{.message = std::move(step.error)}));
                 return;
             }
 
             if (step.value->value) {
-                done({.value = std::move(step.value->value), .error = {}});
+                done(core::Result<T>(std::move(*step.value->value)));
                 return;
             }
 
             file->whenReady(*step.value->waitAt, [file, work, done, owner](std::optional<std::string> failure) {
                 if (failure) {
-                    done({.value = std::nullopt, .error = std::move(*failure)});
+                    done(core::Result<T>(core::Failure{.message = std::move(*failure)}));
                     return;
                 }
 

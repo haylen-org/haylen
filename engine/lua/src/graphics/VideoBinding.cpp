@@ -12,6 +12,7 @@
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -97,7 +98,7 @@ int VideoBinding::loadAsync(lua_State* L) {
     });
     connections->second = video->failed.connect([promise, weak, connections](const std::string& message) {
         const std::shared_ptr<haylen::graphics::Video> refused = weak.lock();
-        promise.reject(lua::Promise::Failure{.code = std::string(refused != nullptr && refused->isUnsupported() ? "unsupported" : lua::Promise::kFailedCode), .message = message});
+        promise.reject(haylen::core::Failure{.code = std::string(refused != nullptr && refused->isUnsupported() ? "unsupported" : haylen::core::Failure::kFailed), .message = message});
         connections->first.disconnect();
         connections->second.disconnect();
     });

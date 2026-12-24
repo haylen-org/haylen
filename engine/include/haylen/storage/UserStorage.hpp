@@ -97,7 +97,7 @@ class UserStorage final {
                 }
             } catch (...) {
                 result->value.reset();
-                result->error = core::JobSystem::describe(std::current_exception());
+                result->error = core::Failure::from(std::current_exception()).message;
             }
 
             jobs.postToFrame([done = std::move(done), result] { done(std::move(*result)); }, owner);

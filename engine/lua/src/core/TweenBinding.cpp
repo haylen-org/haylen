@@ -19,6 +19,7 @@
 #include "core/ScriptedTrack.hpp"
 #include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/InterpolatorRegistry.hpp"
 #include "haylen/core/MotionRegistry.hpp"
 #include "haylen/core/PropertyTrack.hpp"
@@ -1327,7 +1328,7 @@ int TweenBinding::handleWaitAsync(lua_State* L) {
     // clang-format off
     const auto settle = [promise](bool completed) {
         if (!completed) {
-            promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The tween stopped before it completed."});
+            promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The tween stopped before it completed."});
             return;
         }
 

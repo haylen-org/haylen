@@ -1152,6 +1152,7 @@ Its `load(engine, context)` receives a `core::SceneLoad`:
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneLoad.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -1163,8 +1164,11 @@ class Level final : public haylen::core::Scene {
     void load(haylen::core::Engine& engine, haylen::core::SceneLoad& context) override {
         context.preload("level");
         auto deferral = std::make_shared<haylen::core::SceneLoad::Deferral>(context.defer());
-        engine.getJobs().run([] { return 42; }, [target = cells, deferral](haylen::core::JobSystem::Result<int> result) {
-            *target = result.value;
+        engine.getJobs().run([] { return 42; }, [target = cells, deferral](const haylen::core::Result<int>& result) {
+            if (result.isOk()) {
+                *target = result.getValue();
+            }
+
             deferral->complete();
         });
     }

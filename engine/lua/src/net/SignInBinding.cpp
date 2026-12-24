@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -49,10 +50,10 @@ int SignInBinding::signOut(lua_State* L) {
 void SignInBinding::settle(const lua::Promise& promise, const haylen::net::AuthenticatorClient::SignIn& signIn) {
     switch (signIn.outcome) {
     case haylen::net::AuthenticatorClient::Outcome::Cancelled:
-        promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The player turned the sign-in down.", .data = {}});
+        promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The player turned the sign-in down.", .data = {}});
         return;
     case haylen::net::AuthenticatorClient::Outcome::Failed:
-        promise.reject(lua::Promise::Failure{.code = "failed", .message = std::string(signIn.message), .data = {}});
+        promise.reject(haylen::core::Failure{.code = "failed", .message = std::string(signIn.message), .data = {}});
         return;
     case haylen::net::AuthenticatorClient::Outcome::SignedIn:
         break;

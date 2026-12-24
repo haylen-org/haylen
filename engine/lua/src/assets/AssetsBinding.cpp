@@ -21,6 +21,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -143,12 +144,8 @@ int AssetsBinding::bytesAsync(lua_State* L) {
     const lua::Promise promise(engine);
     // clang-format off
     auto settle = [promise](std::vector<std::uint8_t> data, std::string error) {
-        haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result{.error = std::move(error)};
-        if (result.error.empty()) {
-            result.value = std::move(data);
-        }
-
-        promise.settle(std::move(result), &pushBytes);
+        using Bytes = haylen::core::Result<std::vector<std::uint8_t>>;
+        promise.settle(error.empty() ? Bytes(std::move(data)) : Bytes(haylen::core::Failure{.message = std::move(error)}), &pushBytes);
     };
     // clang-format on
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
@@ -522,7 +519,7 @@ int AssetsBinding::acquireAsync(lua_State* L) {
             return;
         }
 
-        promise.reject(lua::Promise::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(haylen::assets::LoadError::Problem::Download)), .message = std::move(error)});
+        promise.reject(haylen::core::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(haylen::assets::LoadError::Problem::Download)), .message = std::move(error)});
     };
     // clang-format on
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
