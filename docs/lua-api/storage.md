@@ -345,7 +345,7 @@ A slot name has 1 to 64 characters, each one a letter from `a` to `z` or `A` to 
 
 Each slot is the file `saves/<slot>.json` among the other files of the app, so `storage.list('saves')` lists it too. It holds the data, the summary, the time it was saved, the [save version](#save-versions-and-migrations) of the app, a revision that counts the writes of the slot and a checksum of the rest.
 
-- Every write keeps the previous file of the slot as its backup, at `saves/<slot>.backup.json`. A damaged file never replaces a sound backup.
+- Every write keeps the previous file of the slot as its backup, at `saves/<slot>.backup.json`. A damaged file never replaces a sound backup, and the revision of the write after it counts on from the backup.
 - Every write flushes the new file and its folder to the disk before and after it replaces the old file. So a crash, a dead battery or a forced quit leaves the old slot or the new one.
 - When a damaged disk or a broken copy spoils the file of a slot, a read uses its backup instead. The field `recovered` of `storage.slotInfo` then reads `true`, and the log shows the warning `The save slot "<slot>" is damaged, and its backup of revision <revision> takes its place.`.
 - A slot whose file and backup are both damaged raises `The save slot "<slot>" is damaged.`.
@@ -564,7 +564,7 @@ Writes `bytes`, which `storage.exportSlot` returned on some device, as the slot.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `policy` | string | `'keepNewer'` | `'keepNewer'` imports only bytes of a higher revision than the slot of the device, or of the same revision and a later save time. A device without the slot, or with a damaged one, takes them too. So progress made on another device never disappears under an older copy. `'replace'` imports the bytes whatever the device holds. |
+| `policy` | string | `'keepNewer'` | `'keepNewer'` imports only bytes of a higher revision than the slot of the device, or of the same revision and a later save time. A slot whose file is damaged counts with the revision and the time of its backup. A device without the slot, or without a sound copy of it, takes the bytes too. So progress made on another device never disappears under an older copy. `'replace'` imports the bytes whatever the device holds. |
 
 Another policy raises `The policy of an imported save slot must be "replace" or "keepNewer".`, and an unknown option raises `Unknown option "<key>".`. A sound file of the slot becomes its backup, as with every write. An import does not report `saveSlotWritten`.
 

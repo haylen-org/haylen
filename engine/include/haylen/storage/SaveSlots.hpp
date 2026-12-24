@@ -94,6 +94,13 @@ class SaveSlots final {
     core::TaskHandle importSlotAsync(std::string slot, std::string bytes, ImportPolicy policy, UserStorage::Done<bool> done, core::Lifetime owner = {});
 
   private:
+    // The copy of a slot that a read takes: its file, or its backup when the file is damaged.
+    struct Sound {
+        std::string text;
+        core::Json saved;
+        bool recovered = false;
+    };
+
     static constexpr std::string_view kExtension = ".json";
     static constexpr std::string_view kBackupExtension = ".backup.json";
 
@@ -112,7 +119,11 @@ class SaveSlots final {
     [[nodiscard]] std::string pathOf(std::string_view slot) const;
     [[nodiscard]] std::string backupOf(std::string_view slot) const;
     [[nodiscard]] std::optional<std::string> readFile(const std::string& path) const;
+
+    // Returns nothing for a slot that the device lacks and for one whose file and backup are damaged.
+    [[nodiscard]] std::optional<Sound> readSound(std::string_view slot) const;
     [[nodiscard]] std::optional<Stored> load(std::string_view slot) const;
+    void keepBackup(std::string_view slot, const std::optional<Sound>& sound);
 
     UserStorage& userStorage;
     std::string directory;

@@ -114,27 +114,45 @@ std::optional<std::string> SaveSlots::readFile(const std::string& path) const {
     }
 }
 
-// A damaged slot falls back to its backup, the file of the write before, and only a slot without a sound copy fails.
-std::optional<SaveSlots::Stored> SaveSlots::load(std::string_view slot) const {
-    const std::optional<std::string> text = readFile(pathOf(slot));
+std::optional<SaveSlots::Sound> SaveSlots::readSound(std::string_view slot) const {
+    std::optional<std::string> text = readFile(pathOf(slot));
     if (!text) {
         return std::nullopt;
     }
 
     if (std::optional<core::Json> saved = parse(*text)) {
-        Info info = infoOf(slot, *saved, false);
-        return Stored{.data = std::move(saved->at("data")), .info = std::move(info)};
+        return Sound{.text = std::move(*text), .saved = std::move(*saved), .recovered = false};
     }
 
-    const std::optional<std::string> backup = readFile(backupOf(slot));
+    std::optional<std::string> backup = readFile(backupOf(slot));
     std::optional<core::Json> previous = backup ? parse(*backup) : std::nullopt;
-    if (!previous) {
+    return previous ? std::optional(Sound{.text = std::move(*backup), .saved = std::move(*previous), .recovered = true}) : std::nullopt;
+}
+
+// A damaged slot falls back to its backup, the file of the write before, and only a slot without a sound copy fails.
+std::optional<SaveSlots::Stored> SaveSlots::load(std::string_view slot) const {
+    std::optional<Sound> sound = readSound(slot);
+    if (!sound) {
+        if (!exists(slot)) {
+            return std::nullopt;
+        }
+
         throw std::runtime_error("The save slot \"" + std::string(slot) + "\" is damaged.");
     }
 
-    core::Log::warning("The save slot \"{}\" is damaged, and its backup of revision {} takes its place.", slot, previous->at("revision").get<std::uint64_t>());
-    Info info = infoOf(slot, *previous, true);
-    return Stored{.data = std::move(previous->at("data")), .info = std::move(info)};
+    if (sound->recovered) {
+        core::Log::warning("The save slot \"{}\" is damaged, and its backup of revision {} takes its place.", slot, sound->saved.at("revision").get<std::uint64_t>());
+    }
+
+    Info info = infoOf(slot, sound->saved, sound->recovered);
+    return Stored{.data = std::move(sound->saved.at("data")), .info = std::move(info)};
+}
+
+// The file of the slot becomes its backup before another one replaces it, unless it is damaged, which would replace a sound backup with a broken one.
+void SaveSlots::keepBackup(std::string_view slot, const std::optional<Sound>& sound) {
+    if (sound && !sound->recovered) {
+        userStorage.writeText(backupOf(slot), sound->text, UserStorage::Durability::Durable);
+    }
 }
 
 void SaveSlots::requireStorable(const core::Json& data, const core::Json& summary) {
@@ -155,15 +173,10 @@ SaveSlots::Info SaveSlots::store(std::string_view slot, const core::Json& data, 
     const std::string path = pathOf(slot);
     const std::scoped_lock lock(writing);
 
-    // The file of the slot becomes its backup before the new one replaces it, unless it is damaged, which would replace a sound backup with a broken one.
-    std::uint64_t revision = 0;
-    const std::optional<std::string> current = readFile(path);
-    if (current) {
-        if (const std::optional<core::Json> saved = parse(*current)) {
-            revision = saved->at("revision").get<std::uint64_t>();
-            userStorage.writeText(backupOf(slot), *current, UserStorage::Durability::Durable);
-        }
-    }
+    // The revision goes on from the copy that a read of the slot takes, so a slot that a write repaired never counts as older than its copy in the cloud.
+    const std::optional<Sound> sound = readSound(slot);
+    const std::uint64_t revision = sound ? sound->saved.at("revision").get<std::uint64_t>() : 0;
+    keepBackup(slot, sound);
 
     core::Json saved{{"version", getVersion()}, {"revision", revision + 1}, {"savedAt", clock()}, {"summary", summary}, {"data", data}};
     saved["checksum"] = checksumOf(saved);
@@ -220,9 +233,9 @@ bool SaveSlots::exists(std::string_view slot) const {
 bool SaveSlots::remove(std::string_view slot) {
     const std::string path = pathOf(slot);
     const std::scoped_lock lock(writing);
-    const bool removed = userStorage.remove(path);
+    // The backup goes first, so a removal that fails halfway leaves the slot and never a backup alone.
     userStorage.remove(backupOf(slot));
-    return removed;
+    return userStorage.remove(path);
 }
 
 std::vector<SaveSlots::Info> SaveSlots::list() const {
@@ -265,21 +278,15 @@ bool SaveSlots::importSlot(std::string_view slot, std::string_view bytes, Import
 
     const std::string path = pathOf(slot);
     const std::scoped_lock lock(writing);
-    if (policy == ImportPolicy::KeepNewer) {
-        const std::optional<std::string> current = readFile(path);
-        const std::optional<core::Json> saved = current ? parse(*current) : std::nullopt;
-        if (saved) {
-            const auto key = [](const core::Json& value) { return std::pair(value.at("revision").get<std::uint64_t>(), value.at("savedAt").get<std::int64_t>()); };
-            if (key(*imported) <= key(*saved)) {
-                return false;
-            }
+    const std::optional<Sound> sound = readSound(slot);
+    if (policy == ImportPolicy::KeepNewer && sound) {
+        const auto key = [](const core::Json& value) { return std::pair(value.at("revision").get<std::uint64_t>(), value.at("savedAt").get<std::int64_t>()); };
+        if (key(*imported) <= key(sound->saved)) {
+            return false;
         }
     }
 
-    if (const std::optional<std::string> current = readFile(path); current && parse(*current)) {
-        userStorage.writeText(backupOf(slot), *current, UserStorage::Durability::Durable);
-    }
-
+    keepBackup(slot, sound);
     userStorage.writeText(path, std::string(bytes), UserStorage::Durability::Durable);
     return true;
 }

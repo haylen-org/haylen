@@ -321,11 +321,11 @@ TEST(SaveSlotsTest, FallsBackToTheBackupWhenDamaged) {
     EXPECT_EQ(recovered->revision, 1U);
     EXPECT_EQ(saves.list().size(), 1U) << "A backup is no slot of its own.";
 
-    // A write over a damaged slot keeps the sound backup, and a slot without a sound copy fails.
+    // A write over a damaged slot keeps the sound backup and counts on from it, so an older copy of the cloud never replaces it as a newer one, and a slot without a sound copy fails.
     saves.write("slot-1", {{"day", 3}});
     const std::optional<SaveSlots::Info> rewritten = saves.getInfo("slot-1");
     ASSERT_TRUE(rewritten.has_value());
-    EXPECT_EQ(rewritten->revision, 1U);
+    EXPECT_EQ(rewritten->revision, 2U);
     storage.writeText("saves/slot-1.json", "{");
     EXPECT_EQ(saves.read("slot-1"), (haylen::core::Json{{"day", 1}}));
     storage.writeText("saves/slot-1.backup.json", "{");
