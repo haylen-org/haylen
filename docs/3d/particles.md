@@ -89,11 +89,12 @@ A particle whose place would leave the range of numbers dies where it was, so no
 An attractor pulls to one point. A vector field holds a direction for every place of a box, such as the wind between houses, the swirl over a drain or a flow that a tool for effects wrote. The function `particles3d.newVectorField` takes the vectors of a grid from a function or from a list, and between the samples the vectors blend:
 
 ```lua
+local m = require('haylen.math')
 local particles3d = require('haylen.particles3d')
 
 local swirl = particles3d.newVectorField({
     width = 16, height = 2, depth = 16,
-    area = {{-4, 0, -4}, {4, 6, 4}},
+    area = m.box3d({-4, 0, -4}, {4, 6, 4}),
     sample = function(x, y, z)
         return -z, 1.5, x
     end,
@@ -299,14 +300,15 @@ A splash of an emitter falls apart, because its particles know nothing of each o
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
 local particles3d = require('haylen.particles3d')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
         self.time = 0
-        self.water = particles3d.newFluid({box = {{-1.5, 0, -0.5}, {1.5, 1.5, 0.5}}, radius = 0.03, method = 'mpm'})
-        self.water:fill({{-1.5, 0, -0.5}, {-0.5, 1.2, 0.5}})
+        self.water = particles3d.newFluid({box = m.box3d({-1.5, 0, -0.5}, {1.5, 1.5, 0.5}), radius = 0.03, method = 'mpm'})
+        self.water:fill(m.box3d({-1.5, 0, -0.5}, {-0.5, 1.2, 0.5}))
         local glass = graphics3d.newMaterial({baseColor = '#BFE6F2FF', roughness = 0.05, transmission = 0.9, thickness = 0.4})
         graphics3d.renderWorld(scene.world(self)):add({mesh = self.water.mesh, materials = {glass}})
     end,
@@ -352,7 +354,7 @@ scene.push({
         local sheet = graphics3d.primitives.plane({size = m.vec2(0.6, 1), widthSegments = 18, depthSegments = 30})
         self.upright = m.fromAxisAngle(m.right(), m.halfPi)
         self.cape = particles3d.newCloth(sheet, {
-            pinnedBox = {{-0.31, -0.01, -0.51}, {0.31, 0.01, -0.49}},
+            pinnedBox = m.box3d({-0.31, -0.01, -0.51}, {0.31, 0.01, -0.49}),
             position = {0, 1, 0},
             rotation = self.upright,
             wind = {0, 0, 2},
@@ -383,7 +385,7 @@ self.wind = {direction = m.vec3(1, 0, 0.3), strength = 0.2, frequency = 0.5, gus
 graphics3d.setSceneWind(self.wind)
 
 self.flag = particles3d.newCloth(sheet, {
-    pinnedBox = {{-0.76, -0.01, -0.51}, {-0.74, 0.01, 0.51}},
+    pinnedBox = m.box3d({-0.76, -0.01, -0.51}, {-0.74, 0.01, 0.51}),
     position = {0, 3, 0},
     rotation = m.fromAxisAngle(m.right(), m.halfPi),
     wind = self.wind.direction:normalized() * (self.wind.frequency * self.wind.gustLength),

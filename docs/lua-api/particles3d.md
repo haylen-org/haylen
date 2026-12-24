@@ -701,9 +701,10 @@ Makes a field from the table `options`, which needs either `values` or `sample`:
 | `sample` | function | none | Returns the `x`, `y` and `z` of the vector at the place `(x, y, z)` that it takes. It runs once for each sample on the frame thread, so a large field takes `values`. |
 
 ```lua
+local m = require('haylen.math')
 local particles3d = require('haylen.particles3d')
 
-local gust = particles3d.newVectorField({width = 2, height = 2, depth = 2, area = {{-5, 0, -5}, {5, 4, 5}}, sample = function(x, y, z)
+local gust = particles3d.newVectorField({width = 2, height = 2, depth = 2, area = m.box3d({-5, 0, -5}, {5, 4, 5}), sample = function(x, y, z)
     return y, 0, 0
 end})
 local snow = particles3d.newEmitter({rate = 200, gravity = {0, -1, 0}})
@@ -732,7 +733,7 @@ Makes a liquid without particles. The optional table `options` takes these keys,
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `box` | [Box3D](math.md) | `{{-1, 0, -1}, {1, 1, 1}}` | The box that holds the liquid, in the space of its mesh. |
+| `box` | [Box3D](math.md) | `m.box3d({-1, 0, -1}, {1, 1, 1})` | The box that holds the liquid, in the space of its mesh. |
 | `radius` | number | `0.025` | The radius of a particle. Particles at rest lie two radii apart, and the surface shows waves and drops from about that size on. Each side of the box is at least four radii long, and the box holds at most 262144 cells whose sides are four radii long. |
 | `method` | string | `'sph'` | How the particles push each other: `'sph'`, which splashes into fine drops, or `'mpm'`, which flows as one body and costs less for each particle. |
 | `simulation` | string | `'gpu'` | Where the particles move: `'gpu'`, or `'cpu'`, where the worker threads move them. A device without the compute programs moves them on the CPU, which the property `simulation` and [`particles3d.support()`](#particles3dsupport) tell. |
@@ -747,13 +748,14 @@ Makes a liquid without particles. The optional table `options` takes these keys,
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
 local particles3d = require('haylen.particles3d')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
-        self.water = particles3d.newFluid({box = {{-1, 0, -0.5}, {1, 1.2, 0.5}}, radius = 0.03})
-        self.water:fill({{-1, 0, -0.5}, {-0.3, 1, 0.5}})
+        self.water = particles3d.newFluid({box = m.box3d({-1, 0, -0.5}, {1, 1.2, 0.5}), radius = 0.03})
+        self.water:fill(m.box3d({-1, 0, -0.5}, {-0.3, 1, 0.5}))
         local material = graphics3d.newMaterial({baseColor = '#2A7FA8FF', roughness = 0.08})
         graphics3d.renderWorld(scene.world(self)):add({mesh = self.water.mesh, materials = {material}})
     end,
@@ -796,10 +798,11 @@ Takes every particle away.
 Places the balls that the liquid flows around from the next update on, at most 16, and an empty list takes them away. Each one is a table of `position`, `radius`, which is `0.25` by default, and `velocity`, which carries the liquid along. Call it in each frame that moves them:
 
 ```lua
+local m = require('haylen.math')
 local particles3d = require('haylen.particles3d')
 
 local pool = particles3d.newFluid({method = 'mpm'})
-pool:fill({{-1, 0, -1}, {1, 0.4, 1}})
+pool:fill(m.box3d({-1, 0, -1}, {1, 0.4, 1}))
 pool:setObstacles({{position = {0, 0.3, 0}, radius = 0.2, velocity = {1, 0, 0}}})
 ```
 
@@ -847,7 +850,7 @@ scene.push({
     enter = function(self)
         local sheet = graphics3d.primitives.plane({size = m.vec2(1.5, 1), widthSegments = 30, depthSegments = 20})
         self.flag = particles3d.newCloth(sheet, {
-            pinnedBox = {{-0.76, -0.01, -0.51}, {-0.74, 0.01, 0.51}},
+            pinnedBox = m.box3d({-0.76, -0.01, -0.51}, {-0.74, 0.01, 0.51}),
             position = {0, 2, 0},
             rotation = m.fromAxisAngle(m.right(), m.halfPi),
             wind = {7, 0, 0},
@@ -900,7 +903,7 @@ local m = require('haylen.math')
 local particles3d = require('haylen.particles3d')
 
 local sheet = graphics3d.primitives.plane({size = m.vec2(1.2, 1.2), widthSegments = 32, depthSegments = 32})
-local cover = particles3d.newCloth(sheet, {position = {0, 1.2, 0}, box = {{-2, 0, -2}, {2, 3, 2}}})
+local cover = particles3d.newCloth(sheet, {position = {0, 1.2, 0}, box = m.box3d({-2, 0, -2}, {2, 3, 2})})
 cover:setObstacles({{position = {0, 0.6, 0}, radius = 0.3}, {position = {-0.5, 0.4, 0}, tip = {0.5, 0.4, 0}, radius = 0.1}})
 ```
 
