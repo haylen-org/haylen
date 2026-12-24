@@ -2335,8 +2335,8 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `position` | `Vec3` | `(0, 0, 0)` | Where the camera stands, in meters. |
-| `rotation` | `Quat` | identity | How the camera turns. |
+| `position` | `Vec3` | `(0, 0, 0)` | Where the camera stands, in meters. What draws or looks through a camera whose position is not finite raises `The position of a camera must hold finite numbers.` |
+| `rotation` | `Quat` | identity | How the camera turns, whatever the length of the quaternion. What draws or looks through a camera whose rotation is of length 0 or not finite raises `The rotation of a camera must be a finite quaternion longer than 0.` |
 | `projection` | string | `'perspective'` | `'perspective'`, `'orthographic'`, `'frustum'` or `'screen'`, which looks through the `screen` from the `position` and faces it, whatever the `rotation`. |
 | `fieldOfView` | number | `math.pi / 3` | The angle a perspective spans along `fovAxis`, in radians, above 0 and below pi. |
 | `fovAxis` | string | `'vertical'` | `'vertical'` or `'horizontal'`, the axis that keeps the field of view, the orthographic size and the sensor while the aspect changes. |
@@ -2365,7 +2365,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `depthPrepass` | boolean | `false` | Whether the view draws the depth of its opaque surfaces before it lights them, as the [rendering guide](../3d/rendering.md#depth-prepass) explains. |
 | `transparency` | string | `'sorted'` | How the view draws its blended surfaces that write no depth: `'sorted'` from back to front, or `'weighted'` in any order, mixed by their alpha and their distance, as the [materials guide](../3d/materials.md#weighted-transparency) explains. |
 | `debugView` | string | `'none'` | What the view shows in place of the light of its surfaces, one of the names of [`graphics3d.setDebugView`](#graphics3dsetdebugviewname), or `'none'` for the debug view of every camera. |
-| `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down, to which an antialiasing that gathers samples over frames adds its own. |
+| `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down, to which an antialiasing that gathers samples over frames adds its own. A view that draws with a jitter that is not finite raises `The jitter of a camera must hold finite numbers of pixels.` |
 | `antialiasing` | string or `nil` | `nil` | The name of the antialiasing that smooths the edges of the view after its samples resolve: `'temporal'`, `'fxaa'`, `'smaa'` or one that [`graphics3d.addAntialiasing`](#graphics3daddantialiasingname-antialiasing-options) added, as the [rendering guide](../3d/rendering.md#antialiasing) explains, or `nil` for none. A name that no antialiasing holds raises `No antialiasing of 3D views has the name "<name>". Add the antialiasing with "addAntialiasing" before a camera names it.` when the camera draws. |
 | `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4, and 1 under an `antialiasing` that gathers samples over frames, such as `'temporal'`. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |
 | `resolutionScale` | number | `1` | How many pixels the view draws against the pixels of its area, from 0.25 to 4: above 1 it averages them down as supersampling does, and below 1 it enlarges them by the `upscaling`, as the [rendering guide](../3d/rendering.md#resolution-scale) explains. Another value raises `The resolution scale of a camera must be a number from 0.25 to 4.`, and a view that the scale takes past the largest image of the device raises `A 3D view of <width> by <height> pixels at the resolution scale <scale> draws <width> by <height> pixels, more than this device holds in an image, <size> pixels on a side. Lower the resolution scale of the camera.` when it draws. |
@@ -2544,7 +2544,7 @@ print(progress.state, progress.samples / progress.total)
 
 ### camera:project(point, destination)
 
-Returns three numbers: the `x` and `y` where the `Vec3` `point` lands in the destination, and its distance in meters in front of the camera, which is negative behind it.
+Returns three numbers: the `x` and `y` where the `Vec3` `point` lands in the destination, and its distance in meters in front of the camera, which is negative behind it. A point level with a camera that is not orthographic, at a distance of 0, lands at no finite place, so check the distance before you draw at the point.
 
 ```lua
 local m = require('haylen.math')
@@ -7862,6 +7862,9 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A camera with logarithmic depth takes no depth of its background. Turn its logarithmic depth off, or take the depth of its background away.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A camera with an oblique plane takes no depth of its background, since the oblique plane bends the depth that the distances of the background turn into. Take the oblique plane or the depth of its background away.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `No antialiasing of 3D views has the name "<name>". Add the antialiasing with "addAntialiasing" before a camera names it.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The position of a camera must hold finite numbers.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The rotation of a camera must be a finite quaternion longer than 0.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The jitter of a camera must hold finite numbers of pixels.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The samples of a camera must be 1, 2, 4 or 8.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The seconds in which the levels of detail of a camera change must be a finite number of 0 or more.` | Raised by [Camera3D](#camera3d), as its section explains. |

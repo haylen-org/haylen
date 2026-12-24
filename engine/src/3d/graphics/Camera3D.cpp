@@ -256,21 +256,29 @@ math::Vec3 Camera3D::getUp() const {
 }
 
 audio::Listener Camera3D::getAudioListener() const {
+    checkPosition();
     return {.position = position, .forward = getForward(), .up = getUp()};
 }
 
 math::Mat4 Camera3D::getWorldMatrix() const {
+    checkPosition();
     return math::Mat4::fromLinear(getOrientation().toMatrix(), position);
 }
 
 math::Mat4 Camera3D::getViewMatrix() const {
+    checkPosition();
     return getViewOf(getOrientation(), position);
 }
 
 // A screen projection faces its screen: its right axis runs along the lower edge, its up axis along the left edge, and it looks into the screen.
 math::Quat Camera3D::getOrientation() const {
     if (projection != Projection::Screen) {
-        return rotation;
+        const float length = rotation.getLength();
+        if (length == 0.0F || !std::isfinite(length)) {
+            throw std::invalid_argument("The rotation of a camera must be a finite quaternion longer than 0.");
+        }
+
+        return rotation.getNormalized();
     }
 
     screen.check();
@@ -281,6 +289,7 @@ math::Quat Camera3D::getOrientation() const {
 
 math::Vec3 Camera3D::getEyePosition(Eye eye) const {
     const Stereo& eyes = getCheckedStereo();
+    checkPosition();
     const float side = eye == Eye::Left ? -0.5F : 0.5F;
     return position + getRight() * (eyes.eyeSeparation * side);
 }
@@ -352,6 +361,12 @@ float Camera3D::getVerticalFieldOfView(float aspect) const {
     }
 
     return 2.0F * std::atan(std::tan(span * 0.5F) / aspect);
+}
+
+void Camera3D::checkPosition() const {
+    if (!position.isFinite()) {
+        throw std::invalid_argument("The position of a camera must hold finite numbers.");
+    }
 }
 
 void Camera3D::checkSamples(int value) {
@@ -474,6 +489,10 @@ float Camera3D::getAppliedExposure() const {
 math::Mat4 Camera3D::getProjectionMatrix(math::Vec2 size, math::Mat4::DepthRange depthRange, bool reversedDepth) const {
     if (!(size.x > 0.0F && size.y > 0.0F && std::isfinite(size.x) && std::isfinite(size.y))) {
         throw std::invalid_argument("The view of a camera must be a finite number of pixels above 0 on both axes.");
+    }
+
+    if (!jitter.isFinite()) {
+        throw std::invalid_argument("The jitter of a camera must hold finite numbers of pixels.");
     }
 
     math::Mat4 result = makeProjection(size.x / size.y, depthRange, reversedDepth);

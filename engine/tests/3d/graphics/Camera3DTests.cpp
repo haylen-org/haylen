@@ -273,6 +273,17 @@ TEST_F(Camera3DTest, RefusesWhatItCannotUseWithClearSentences) {
     camera.exposure = 0.0F;
     EXPECT_EQ(refusal([&] { static_cast<void>(camera.getAppliedExposure()); }), "The exposure of a camera must be a finite number above 0.");
 
+    const math::Mat4 view = camera.getViewMatrix();
+    camera.rotation = {camera.rotation.x * 2.0F, camera.rotation.y * 2.0F, camera.rotation.z * 2.0F, camera.rotation.w * 2.0F};
+    EXPECT_EQ(camera.getViewMatrix(), view);
+    camera.rotation = {0.0F, 0.0F, 0.0F, 0.0F};
+    EXPECT_EQ(refusal([&] { static_cast<void>(camera.getViewMatrix()); }), "The rotation of a camera must be a finite quaternion longer than 0.");
+
+    camera = facingOrigin();
+    camera.position.x = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_EQ(refusal([&] { static_cast<void>(camera.getViewMatrix()); }), "The position of a camera must hold finite numbers.");
+
+    camera = facingOrigin();
     EXPECT_EQ(refusal([&] { camera.lookAt(camera.position); }), "A camera cannot look at its own position, so the point it looks at must lie apart from it.");
     EXPECT_EQ(refusal([&] { static_cast<void>(camera.getProjectionMatrix({0.0F, 10.0F}, math::Mat4::DepthRange::ZeroToOne, true)); }), "The view of a camera must be a finite number of pixels above 0 on both axes.");
 }

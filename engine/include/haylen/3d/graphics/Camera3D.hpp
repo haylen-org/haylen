@@ -457,7 +457,7 @@ class Camera3D final {
     [[nodiscard]] math::Mat4 getWorldMatrix() const;
     [[nodiscard]] math::Mat4 getViewMatrix() const;
 
-    // The turn of the camera: its rotation, or the orientation of its screen for a screen projection. The axes and matrices of a camera with a screen projection throw `std::invalid_argument` as `Screen::check` does.
+    // The turn of the camera: its rotation at a length of 1, or the orientation of its screen for a screen projection. The axes and matrices of a camera throw `std::invalid_argument` for a position that is not finite and for a rotation that is not finite or of length 0, and those of a screen projection as `Screen::check` does.
     [[nodiscard]] math::Quat getOrientation() const;
 
     // Returns the listener of audio that hears from the camera, at its position and facing where it looks with its up axis, so `audio.setListener` makes the voices of the world sound as the view shows them. It moves at no velocity, which the app gives the listener when the Doppler effect should hear the camera move.
@@ -480,7 +480,7 @@ class Camera3D final {
     // Returns the area that the view covers in a destination, in the units of the destination, such as the design units of the screen or the pixels of a render target.
     [[nodiscard]] math::Rect2D getViewArea(const math::Rect2D& destination) const;
 
-    // Returns where a point of the world lands in the destination, in its units, with the distance in meters in front of the camera, which is negative behind it.
+    // Returns where a point of the world lands in the destination, in its units, with the distance in meters in front of the camera, which is negative behind it. A point level with a camera that is not orthographic, at a distance of 0, lands at no finite place.
     [[nodiscard]] math::Vec3 project(math::Vec3 point, const math::Rect2D& destination) const;
 
     // Returns the point of the world that lands on a point of the destination, in its units, at the distance in meters in front of the camera.
@@ -546,6 +546,9 @@ class Camera3D final {
     // Returns the projection through the screen from the point of the world, whose edges are the corners of the screen seen from there.
     [[nodiscard]] math::Mat4 makeScreenProjection(math::Vec3 eye, math::Mat4::DepthRange depthRange, bool reversedDepth) const;
     [[nodiscard]] const Stereo& getCheckedStereo() const;
+
+    // Throws `std::invalid_argument` for a position that is not finite.
+    void checkPosition() const;
     [[nodiscard]] static math::Mat4 getViewOf(const math::Quat& orientation, math::Vec3 from) noexcept;
     [[nodiscard]] static math::Vec2 toDevice(math::Vec2 point, const math::Rect2D& area);
 };
