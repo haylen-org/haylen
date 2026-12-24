@@ -337,10 +337,12 @@ class Device final : public gpu::Device {
     [[nodiscard]] NativeScope describeNativePass() const;
     void beginSwapchainPass(const PassDesc& desc);
     void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
+    void keepLayersApart();
     void loadAttachments();
     void clearByDrawing();
     [[nodiscard]] bool isClearedByDrawing(const ColorAttachment& color);
     [[nodiscard]] bool isDepthStencilClearedByDrawing();
+    [[nodiscard]] static bool isLayered(Gl::Enum target) noexcept;
     [[nodiscard]] bool isLayerDrawnInto(Gl::Enum target, int layer, int views) const noexcept;
     void resolveAttachments();
     void discardAttachments();
@@ -405,6 +407,8 @@ class Device final : public gpu::Device {
     FramebufferCache framebuffers;
     // Whether a pass clears its attachments at a later layer of an array, a cube array or a volume and resolves into such a layer by drawing, which the driver issues ask of a driver whose clears and blits reach only the first layer.
     bool laterLayersByDrawing = false;
+    // Whether a pass clears a layer of an array, a cube array or a volume whose contents it does not need and keeps one that it would discard, which the driver issues ask of a driver whose invalidates lose every layer of the mip level.
+    bool layersInvalidatedTogether = false;
     // Whether a pass clears its multisampled attachments by drawing, which the driver issues ask of a driver whose clears reach only one sample.
     bool samplesClearedByDrawing = false;
     // The clear by drawing, which the device makes only for a driver whose issues ask for it.

@@ -571,6 +571,59 @@ TEST_P(GpuPassTest, DrawsIntoMipLevelsAndLayers) {
     device().destroy(pipeline);
 }
 
+// Passes that draw one layer after another of an array or a volume, without the old contents of the layer that they draw into, leave what the passes before them drew into the other layers.
+TEST_P(GpuPassTest, DrawsLayersWithoutTheirOldContentsBesideTheOthers) {
+    // The coordinate that a lookup reads the first layer at and the way to the next one count layers in an array and parts of the depth in a volume.
+    struct Case {
+        Device::TextureType type;
+        const char* program;
+        float first;
+        float step;
+    };
+
+    static constexpr std::array<Case, 2> kCases{{
+        {.type = Device::TextureType::Array, .program = "array", .first = 0.0F, .step = 1.0F},
+        {.type = Device::TextureType::Volume, .program = "volume", .first = 1.0F / 6.0F, .step = 1.0F / 3.0F},
+    }};
+    static constexpr std::array<math::Color, 3> kExpected{{{1.0F, 0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F, 1.0F}}};
+
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline plane = makePlanePipeline(formats);
+    const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest});
+    const Device::Image target = makeTarget(1, 1);
+    for (const Case& each : kCases) {
+        const Device::Image layered = makeImage({.type = each.type, .width = kSize, .height = kSize, .layers = static_cast<int>(kExpected.size()), .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-layered"});
+        for (std::size_t layer = 0; layer < kExpected.size(); ++layer) {
+            const std::array<Device::ColorAttachment, 1> colors{{{.image = layered, .layer = static_cast<int>(layer), .load = Device::Load::DontCare}}};
+            device().beginPass({.colors = colors});
+            device().applyPipeline(plane);
+            drawPlane(kExpected[layer]);
+            device().endPass();
+        }
+
+        const Device::Pipeline pipeline = device().makePipeline({.program = program(each.program), .colors = formats, .label = "haylen-test-layer"});
+        Device::Bindings bindings;
+        bindings.textures[0] = layered;
+        bindings.samplers[0] = sampler;
+        for (std::size_t layer = 0; layer < kExpected.size(); ++layer) {
+            const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+            const std::array<float, 4> lookup{0.0F, each.first + (each.step * static_cast<float>(layer)), 0.0F, 1.0F};
+            device().beginPass({.colors = colors});
+            device().applyPipeline(pipeline);
+            device().applyBindings(bindings);
+            device().applyUniforms(0, std::as_bytes(std::span(lookup)));
+            device().draw(0, 3, 1);
+            device().endPass();
+            device().commit();
+            EXPECT_TRUE(isNear(read(target, 1, 1).at(0, 0), kExpected[layer])) << each.program << ", layer " << layer;
+        }
+
+        device().destroy(pipeline);
+    }
+
+    device().destroy(sampler);
+}
+
 // A pass of two views draws every draw into two layers of an array at once, the first one where the pass starts, with the view and the instances that the vertex stage reads, and leaves the other layers as they were.
 TEST_P(GpuPassTest, DrawsTwoViewsIntoTwoLayersInOnePass) {
     if (!capabilities().multiview) {

@@ -48,6 +48,8 @@ class DriverIssues final {
         NoObjectNames,
         // The framebuffer that the context reads from does not stay bound, so every blit and readback binds it again.
         LosesReadFramebuffer,
+        // An invalidate of a layer of an array or a volume texture loses every layer of its mip level, so a pass clears such a layer whose contents it does not need and keeps one that it would discard.
+        InvalidatesEveryLayer,
     };
 
     // A driver as its graphics API describes it: the name of its GPU, its version text and its version number, which is 0 where the API gives none.
@@ -74,7 +76,7 @@ class DriverIssues final {
         std::string_view reason;
     };
 
-    static const std::array<Entry, 17> kEntries;
+    static const std::array<Entry, 18> kEntries;
 
     // Mesa numbers its Vulkan drivers with 10 bits for the minor version and 12 bits for the patch, so larger parts saturate there.
     [[nodiscard]] static constexpr std::uint64_t makeMesaVersion(std::uint64_t major, std::uint64_t minor, std::uint64_t patch) noexcept {

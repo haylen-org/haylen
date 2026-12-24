@@ -172,8 +172,9 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> colorlessDepth = DriverIssues::find(driver, DriverIssues::Issue::NoColorlessFragmentDepth);
     const std::optional<std::string_view> comparedDepths = DriverIssues::find(driver, DriverIssues::Issue::NoDepthReadsBesideComparisons);
     const std::optional<std::string_view> lostReads = DriverIssues::find(driver, DriverIssues::Issue::LosesReadFramebuffer);
+    const std::optional<std::string_view> layerInvalidates = DriverIssues::find(driver, DriverIssues::Issue::InvalidatesEveryLayer);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth, comparedDepths, lostReads}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth, comparedDepths, lostReads, layerInvalidates}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -184,6 +185,7 @@ void Device::applyDriverIssues() {
     flushEachPass = passFlushes.has_value();
     floatDepthWithStencil = depthWithStencil.has_value();
     laterLayersByDrawing = layerClears.has_value();
+    layersInvalidatedTogether = layerInvalidates.has_value();
     samplesClearedByDrawing = sampleClears.has_value();
     depthLayers = !laterDepthLayers.has_value();
     multisampledTextures = gl.getFeatures().multisampledTextures && !refusedSamples.has_value();
@@ -1661,7 +1663,32 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
 
     state.bindDrawFramebuffer(pass.framebuffer);
     state.setFramebufferSrgb(srgb);
+    if (layersInvalidatedTogether) {
+        keepLayersApart();
+    }
+
     loadAttachments();
+}
+
+// A clear reaches the attached layer alone and spares a tile GPU loading it as an invalidate does, so it takes the place of the invalidate at the start of the pass, and the end of the pass discards no layer.
+void Device::keepLayersApart() {
+    for (std::size_t index = 0; index < pass.colorCount; ++index) {
+        ColorAttachment& color = pass.colors[index];
+        if (isLayered(images.get(color.image.id).target)) {
+            color.load = color.load == Load::DontCare ? Load::Clear : color.load;
+            color.store = Store::Store;
+        }
+    }
+
+    if (!pass.depthStencil || !isLayered(images.get(pass.depthStencil->image.id).target)) {
+        return;
+    }
+
+    DepthStencilAttachment& depth = *pass.depthStencil;
+    depth.depthLoad = depth.depthLoad == Load::DontCare ? Load::Clear : depth.depthLoad;
+    depth.stencilLoad = depth.stencilLoad == Load::DontCare ? Load::Clear : depth.stencilLoad;
+    depth.depthStore = Store::Store;
+    depth.stencilStore = Store::Store;
 }
 
 // Attachments whose old contents the pass does not need are invalidated, which spares tile GPUs loading them, and the cleared ones are cleared with every channel open.
@@ -1783,8 +1810,11 @@ bool Device::isDepthStencilClearedByDrawing() {
 
 // Whether a pass reaches the layer of an attachment that `glFramebufferTextureLayer` attaches only by drawing, on a driver whose clears and blits reach the first layer whatever layer the framebuffer attaches, while the faces of a cube attach as targets of their own and the views of a pass of several views attach and clear together.
 bool Device::isLayerDrawnInto(Gl::Enum target, int layer, int views) const noexcept {
-    const bool layered = target == Gl::kTexture2dArray || target == Gl::kTexture3d || target == Gl::kTextureCubeMapArray;
-    return laterLayersByDrawing && layered && layer > 0 && views == 1;
+    return laterLayersByDrawing && isLayered(target) && layer > 0 && views == 1;
+}
+
+bool Device::isLayered(Gl::Enum target) noexcept {
+    return target == Gl::kTexture2dArray || target == Gl::kTexture3d || target == Gl::kTextureCubeMapArray;
 }
 
 StateCache::Rectangle Device::toWindow(const math::Rect2D& pixels) const noexcept {

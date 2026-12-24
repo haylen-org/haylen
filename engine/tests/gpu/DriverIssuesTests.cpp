@@ -73,6 +73,7 @@ class DriverIssuesTest : public ::testing::Test {
              .having = {{.api = Api::Vulkan, .renderer = gfxstream, .versionNumber = 100671488}},
              .lacking = {{.api = Api::Vulkan, .renderer = gfxstream, .versionNumber = DriverIssues::readMesaVersion("Mesa 24.3.0")}, {.api = Api::Vulkan, .renderer = "SwiftShader Device (Subzero)", .versionNumber = 100671488}, {.api = Api::OpenGlEs, .renderer = gfxstream, .versionNumber = 100671488}}},
             {.name = "LosesReadFramebuffer", .issue = Issue::LosesReadFramebuffer, .having = {chrome}, .lacking = {safari, translatorOfAngle, adreno}},
+            {.name = "InvalidatesEveryLayer", .issue = Issue::InvalidatesEveryLayer, .having = {chrome, safari}, .lacking = {translatorOfAngle, swiftShader, adreno}},
         };
         // clang-format on
     }

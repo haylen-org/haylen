@@ -6,7 +6,7 @@
 
 namespace haylen::gpu {
 
-const std::array<DriverIssues::Entry, 17> DriverIssues::kEntries{{
+const std::array<DriverIssues::Entry, 18> DriverIssues::kEntries{{
     {
         .api = Api::Vulkan,
         .issue = Issue::AvoidApi,
@@ -122,6 +122,12 @@ const std::array<DriverIssues::Entry, 17> DriverIssues::kEntries{{
         .issue = Issue::LosesReadFramebuffer,
         .version = "Chromium",
         .reason = "The WebGL2 of Chrome now and then reads from another framebuffer than the one that the page bound to \"READ_FRAMEBUFFER\" and refuses every blit with \"INVALID_OPERATION\" until the page binds it again, which Chrome 159 on macOS showed, so the device binds that framebuffer before every blit and readback.",
+    },
+    {
+        .api = Api::WebGl2,
+        .issue = Issue::InvalidatesEveryLayer,
+        .version = "WebGL",
+        .reason = "The WebGL2 of a browser that draws through ANGLE on Metal loses every layer of a mip level of an array or a volume texture once \"glInvalidateFramebuffer\" names one of them, against OpenGL ES 3.0, which invalidates the attached layer alone, which Chrome 159 on macOS showed, and a page cannot tell which browsers draw that way, so a pass clears a layer whose contents it does not need and keeps one that it would discard.",
     },
 }};
 
