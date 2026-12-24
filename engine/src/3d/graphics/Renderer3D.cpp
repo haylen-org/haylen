@@ -73,6 +73,7 @@
 #include "3d/graphics/RadianceVolumes3D.hpp"
 #include "3d/graphics/RecordStream3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
+#include "3d/graphics/Registration3D.hpp"
 #include "3d/graphics/RenderState3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -585,38 +586,11 @@ struct Renderer3D::State {
         void draw(debug::DebugDrawClient target) override;
     };
 
-    // A value that views take by its name, an effect or a tone mapping, and the link of its connection, which ends once the value leaves its registry.
-    template <typename Value> struct Registration final : core::Connection::Link {
-        using Registry = core::NameSuccession::Entries<Registration>;
-
-        Registry* registry = nullptr;
-        std::string name;
-        Value value;
-        core::Lifetime owner;
-        std::shared_ptr<Registration> previous;
-        bool blocked = false;
-
-        void disconnect() override {
-            if (Registry* const owning = std::exchange(registry, nullptr)) {
-                core::NameSuccession::leave(*owning, *this);
-            }
-        }
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return registry != nullptr && !owner.isEnded();
-        }
-        void setBlocked(bool keeps) override {
-            blocked = keeps;
-        }
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return blocked;
-        }
-    };
-
-    using EffectEntry = Registration<std::shared_ptr<ViewEffect3D>>;
-    using ToneEntry = Registration<graphics::Shader>;
-    using AntialiasingEntry = Registration<std::shared_ptr<Antialiasing3D>>;
-    using PostEffectEntry = Registration<std::shared_ptr<PostEffect3D>>;
-    using PickSourceEntry = Registration<std::shared_ptr<const PickSource>>;
+    using EffectEntry = Registration3D<std::shared_ptr<ViewEffect3D>>;
+    using ToneEntry = Registration3D<graphics::Shader>;
+    using AntialiasingEntry = Registration3D<std::shared_ptr<Antialiasing3D>>;
+    using PostEffectEntry = Registration3D<std::shared_ptr<PostEffect3D>>;
+    using PickSourceEntry = Registration3D<std::shared_ptr<const PickSource>>;
 
     // Moves the selected instance of the pick through the source that placed it in this frame, or in its world where none did.
     class PickMover final : public debug::Picking::Mover3D {
@@ -640,7 +614,7 @@ struct Renderer3D::State {
         std::weak_ptr<PickSourceEntry> source;
         bool placed = false;
     };
-    using PassEntry = Registration<PassOptions>;
+    using PassEntry = Registration3D<PassOptions>;
 
     // An environment that the materials of the draws of a view reflect in place of the environment of the view, with its bake of the frame and the lights block of the view with the reflection of that environment, in a buffer of its own that the lit draws of those materials bind, and whether a draw of the frame lists it.
     struct ReflectionEnvironment {
@@ -2108,7 +2082,7 @@ struct Renderer3D::State {
     [[nodiscard]] std::shared_ptr<PickSourceEntry> findPickSource(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement);
 
     // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
-    template <typename Value> static core::Connection connect(typename Registration<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind);
+    template <typename Value> static core::Connection connect(typename Registration3D<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind);
 
     // The rows of the matrix that takes light from the primaries of sRGB to those of an output color space and back, with the weights of the luminance of that space.
     struct OutputSpace {
@@ -4829,8 +4803,8 @@ template <typename Work> void Renderer3D::State::captureInto(const graphics::Ren
     composer.endCapture();
 }
 
-template <typename Value> core::Connection Renderer3D::State::connect(typename Registration<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind) {
-    auto entry = std::make_shared<Registration<Value>>();
+template <typename Value> core::Connection Renderer3D::State::connect(typename Registration3D<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind) {
+    auto entry = std::make_shared<Registration3D<Value>>();
     entry->registry = &registry;
     entry->name = std::move(name);
     entry->value = std::move(value);
