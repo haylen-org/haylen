@@ -67,7 +67,11 @@ void Senses2D::reportNoise(const Noise& noise) {
         throw std::invalid_argument("The source of a noise must be a live body of the world of its senses.");
     }
 
-    noises.push_back(noise);
+    // The body may end before the next step hears its noise, such as a shell that bursts, so the noise takes the team of the body now.
+    Noise& kept = noises.emplace_back(noise);
+    if (noise.source && !noise.team) {
+        kept.team = world.getSimulation().getBodyCategory(noise.source->getId());
+    }
 }
 
 // The perceptions run on the clock of the world, so they forget on time while their senses rest.
@@ -157,7 +161,7 @@ void Senses2D::listen() {
     for (const Noise& noise : noises) {
         const bool sourced = noise.source && noise.source->isValid();
         const std::optional<std::uint64_t> source = sourced ? std::optional(noise.source->getId()) : std::nullopt;
-        const std::uint32_t team = noise.team.value_or(source ? world.getSimulation().getBodyCategory(*source) : ~std::uint32_t{0});
+        const std::uint32_t team = noise.team.value_or(~std::uint32_t{0});
         heard.push_back({.position = noise.position, .range = noise.range, .loudness = noise.loudness, .team = team, .source = source});
     }
     noises.clear();

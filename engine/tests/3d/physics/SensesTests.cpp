@@ -132,7 +132,7 @@ TEST_F(PhysicsSenses3DTest, HearsNoisesWithinItsRangeAndTheirs) {
     World world({}, backend);
     Senses3D senses(world);
     const Body guard = addGuard(world);
-    const Body player = addPlayer(world, {0.0F, 0.0F, 8.0F});
+    Body player = addPlayer(world, {0.0F, 0.0F, 8.0F});
     Hearing3D hearing(senses, {.body = guard, .range = 20.0F});
     const ai::Perception& perception = *hearing.getPerception();
 
@@ -151,10 +151,11 @@ TEST_F(PhysicsSenses3DTest, HearsNoisesWithinItsRangeAndTheirs) {
     world.step(kStep);
     EXPECT_TRUE(perception.getEvents().empty());
 
-    // A noise without a body is perceived as the unknown target, and a team out of the mask is not heard.
+    // A noise without a body is perceived as the unknown target, and a team out of the mask is not heard, also when the body of the noise ends before the step.
     senses.reportNoise({.position = {0.0F, 0.0F, 5.0F}, .range = 10.0F, .loudness = 1.0F, .source = std::nullopt, .team = std::nullopt});
     hearing.setMask(1);
     senses.reportNoise({.position = {0.0F, 0.0F, 5.0F}, .range = 10.0F, .loudness = 1.0F, .source = player});
+    player.destroy();
     world.step(kStep);
     ASSERT_EQ(perception.getEvents().size(), 1U);
     EXPECT_EQ(perception.getEvents()[0].record.target, ai::Perception::kUnknownTarget);
