@@ -325,7 +325,7 @@ class HaylenEditorHost {
         return this.runtime.page.plugins.load(params);
     }
 
-    // Ends the runtime for good: the app stops, the player ends with its window and graphics device, the plugins stop in the reverse order of their start, the audio contexts close and the user data reaches its database, whose lock the runtime then lets go, so the page can discard the frame or the worker that hosts the runtime. Every request after it fails with `disposed`. In the Worker mode the page stops the plugins and closes the audio contexts once the worker answered, and ends the worker.
+    // Ends the runtime for good: the app stops, the player ends with its window and graphics device, the page side ends with its plugins, its audio contexts and all that it held of the document, and the user data reaches its database, whose lock the runtime then lets go, so the page can discard the frame or the worker that hosts the runtime. Every request after it fails with `disposed`. In the Worker mode the page ends its side and the worker once the worker answered.
     dispose() {
         const ended = new Promise((resolve) => {
             this.ending = resolve;
@@ -333,8 +333,7 @@ class HaylenEditorHost {
         Module._haylen_web_dispose();
         const runtime = this.runtime;
         return ended
-            .then(() => (runtime.hostedInWorker ? undefined : runtime.page.plugins.end("disposed", "The runtime was disposed of, so it takes no more requests.")))
-            .then(() => (runtime.hostedInWorker ? undefined : runtime.page.audio.dispose()))
+            .then(() => (runtime.hostedInWorker ? undefined : runtime.page.release("disposed", "The runtime was disposed of, so it takes no more requests.")))
             .then(() => runtime.userData.save())
             .finally(() => runtime.userData.release())
             .then(() => ({ disposed: true }));
@@ -1851,6 +1850,11 @@ class HaylenPageLink {
         this.callPage("reportFailure", [code, phase, message]);
     }
 
+    // The bridge of the page ends this worker too, whose runtime never starts.
+    refuseStart(message) {
+        this.callPage("worker.refuseStart", [message]);
+    }
+
     reportStarted(app) {
         this.callPage("reportStarted", [app]);
     }
@@ -2559,10 +2563,10 @@ class HaylenRuntime {
         removeRunDependency(name);
     }
 
-    // A start that cannot go on, such as one without its module, tells the page and every request of the editor why.
+    // A start that cannot go on, such as one without its module, tells the page, which ends its side, and every request of the editor why.
     refuseStart(message) {
-        this.page.reportFailure("runtime", "startup", message);
         this.editor.refuse(message);
+        this.page.refuseStart(message);
     }
 
     started() {

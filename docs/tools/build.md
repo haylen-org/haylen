@@ -1366,7 +1366,7 @@ async function showLastError() {
 
 #### Ending the runtime
 
-The request `dispose` ends the runtime for good: the app stops, the player ends with its window and its graphics device, the web parts of the plugins stop with their `stop(context)`, the last plugin first, every audio context and its processors close, and the user data reaches its database. Its answer comes once all of that ended, so the page can then remove the frame that hosts the runtime. A browser that refuses to write the user data fails the request with `failed` and its reason, after the runtime ended all the same. Every later request fails with `disposed`.
+The request `dispose` ends the runtime for good: the app stops, the player ends with its window and its graphics device, the web parts of the plugins stop with their `stop(context)`, the last plugin first, every audio context and its processors close, and the user data reaches its database. The document is then the site's again: the runtime listens to nothing of the page any more, its hidden text fields, its overlay and its other elements leave the document, the pointer, the screen and the orientation are free, a fullscreen that the app entered ends and the turn screen goes. Its answer comes once all of that ended, so the page can then remove the frame that hosts the runtime. A document runs one runtime, since the scripts of the runtime load once in it, so a site that plays one project after another gives each runtime a frame of its own or loads its page again. A browser that refuses to write the user data fails the request with `failed` and its reason, after the runtime ended all the same. Every later request fails with `disposed`.
 
 #### Loading the engine parts of plugins
 
@@ -1504,7 +1504,7 @@ Everything else stays in the worker: the user data in IndexedDB, the WebSockets 
 | Function | Meaning |
 | --- | --- |
 | `Module.haylen.editor.heartbeat()` | The milliseconds since the worker last answered, which grow while code of the app holds the worker, such as code whose [execution budget](../core/lua.md#the-execution-budget) has not run out yet, code outside development, which has no budget, or a native function that runs long. |
-| `Module.haylen.editor.terminate()` | Ends the worker at once, rejects every request that waits with the code `terminated` and releases what the page holds for the runtime: the web parts of the plugins, which stop with their `stop(context)`, its audio contexts, text fields, videos, outputs, native views, the elements of screen readers, locks and the reports of the system that it follows. Once the audio contexts closed, it calls `onStopped` with the `status` `null` and resolves, and the page then starts a new runtime for the next project. |
+| `Module.haylen.editor.terminate()` | Ends the worker at once, rejects every request that waits with the code `terminated` and releases what the page holds for the runtime: the web parts of the plugins, which stop with their `stop(context)`, its audio contexts, text fields, videos, outputs, native views, the elements of screen readers, locks and every listener, as [ending the runtime](#ending-the-runtime) describes. Once the audio contexts closed, it calls `onStopped` with the `status` `null` and resolves, and the site then loads the page or the frame again for the next project. |
 
 A `dispose` ends the worker too, once the user data reached its database. The Worker mode has limits that come from the browser:
 

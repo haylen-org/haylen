@@ -387,6 +387,13 @@ class HaylenBridge {
             controller.abort();
         }
     }
+
+    // The calls whose handler still works when the runtime ends hear it through their signal, since no app waits for their answers.
+    cancelEvery() {
+        for (const call of [...this.pending.keys()]) {
+            this.cancel(call);
+        }
+    }
 }
 
 // Screens of plugins: the openers by `<plugin>.<name>`, the screen that shows, and the session storage entry where a redirect keeps its screen for the page that comes back. Every screen has a random token, which the pages of a popup or a redirect carry back to name the screen they answer.
@@ -415,13 +422,15 @@ class HaylenPluginScreens {
     }
 
     follow() {
-        window.addEventListener("message", (event) => this.receiveAnswer(event.data, (screen) => screen.origins.includes(event.origin) && event.source === screen.popup));
+        this.page.listen(window, "message", (event) => this.receiveAnswer(event.data, (screen) => screen.origins.includes(event.origin) && event.source === screen.popup));
 
         if (typeof BroadcastChannel !== "undefined") {
-            new BroadcastChannel("haylen-screens").onmessage = (event) => this.receiveAnswer(event.data, () => true);
+            const channel = new BroadcastChannel("haylen-screens");
+            channel.onmessage = (event) => this.receiveAnswer(event.data, () => true);
+            this.page.whenEnded(() => channel.close());
         }
 
-        window.addEventListener("pageshow", (event) => this.pageShown(event));
+        this.page.listen(window, "pageshow", (event) => this.pageShown(event));
     }
 
     // Ends the screen that shows once, which uncovers the app. A result carries `ArrayBuffer` and `Uint8Array` values as bytes and hands its `VarnDataView` values over to the engine, and a failure carries JSON alone.
@@ -554,6 +563,13 @@ class HaylenPluginScreens {
         if (screen && screen.id === id) {
             screen.controller.abort();
             this.end(screen, false, { message: "The app gave the screen up.", code: "cancelled" });
+        }
+    }
+
+    // The screen that still shows when the runtime ends goes with it, since no app waits for its answer.
+    release() {
+        if (this.current !== null) {
+            this.cancel(this.current.id);
         }
     }
 
@@ -704,7 +720,7 @@ class HaylenPlugins {
         // The listeners of the events of the engine by the name of each event, so the engine hands the page one event however many modules hear it.
         this.listeners = new Map();
         // A page that the browser unloads for good stops the plugins, while a page that it keeps in its cache keeps them.
-        window.addEventListener("pagehide", (event) => {
+        this.page.listen(window, "pagehide", (event) => {
             if (!event.persisted) {
                 this.stop();
             }
@@ -1498,13 +1514,12 @@ class HaylenOverlays {
         Module.canvas.after(layer);
         this.layer = layer;
         const layout = () => this.layout();
-        this.resizes = new ResizeObserver(layout);
-        this.resizes.observe(Module.canvas);
-        window.addEventListener("resize", layout);
-        window.addEventListener("scroll", layout, true);
+        this.resizes = this.page.observeSize(Module.canvas, layout);
+        this.page.listen(window, "resize", layout);
+        this.page.listen(window, "scroll", layout, { capture: true });
 
         if (window.visualViewport) {
-            window.visualViewport.addEventListener("resize", layout);
+            this.page.listen(window.visualViewport, "resize", layout);
         }
 
         return layer;
@@ -1535,6 +1550,11 @@ class HaylenOverlays {
             },
             remove: () => this.remove(item),
         };
+    }
+
+    release() {
+        this.layer?.remove();
+        this.layer = null;
     }
 
     remove(item) {
@@ -1670,6 +1690,7 @@ class HaylenAccessibilityMirror {
         this.page = page;
         this.host = host;
         this.layer = null;
+        this.following = null;
         this.polite = null;
         this.assertive = null;
         this.nodes = new Map();
@@ -1727,9 +1748,14 @@ class HaylenAccessibilityMirror {
         canvas.after(layer);
         this.layer = layer;
         const place = () => this.place();
-        new this.host.window.ResizeObserver(place).observe(canvas);
-        this.host.window.addEventListener("resize", place);
-        this.host.window.addEventListener("scroll", place, true);
+        // The window of an output closes long before the runtime ends, so the layer ends what follows its window itself.
+        this.following = new AbortController();
+        const { signal } = this.following;
+        const sizes = new this.host.window.ResizeObserver(place);
+        sizes.observe(canvas);
+        signal.addEventListener("abort", () => sizes.disconnect());
+        this.host.window.addEventListener("resize", place, { signal });
+        this.host.window.addEventListener("scroll", place, { capture: true, signal });
         return layer;
     }
 
@@ -2077,6 +2103,7 @@ class HaylenAccessibilityMirror {
 
     // Takes the elements off the page, once the worker that held them ended.
     release() {
+        this.following?.abort();
         this.layer?.remove();
         this.layer = null;
         this.nodes.clear();
@@ -2213,12 +2240,17 @@ class HaylenPageLayout {
 
     follow() {
         const forget = () => this.forget();
-        window.addEventListener("resize", forget);
-        window.addEventListener("scroll", forget, { passive: true });
+        this.page.listen(window, "resize", forget);
+        this.page.listen(window, "scroll", forget, { passive: true });
 
         if (navigator.devicePosture) {
-            navigator.devicePosture.addEventListener("change", forget);
+            this.page.listen(navigator.devicePosture, "change", forget);
         }
+    }
+
+    release() {
+        document.getElementById("haylen-safe-area")?.remove();
+        this.forget();
     }
 
     forget() {
@@ -2353,14 +2385,14 @@ class HaylenScreens {
         this.ids.set(details.currentScreen, this.idOf(window.screen));
         this.details = details;
         const changed = () => this.changed();
-        details.addEventListener("screenschange", changed);
-        details.addEventListener("currentscreenchange", changed);
+        this.page.listen(details, "screenschange", changed);
+        this.page.listen(details, "currentscreenchange", changed);
         this.changed();
     }
 
     follow() {
         if (window.screen.addEventListener) {
-            window.screen.addEventListener("change", () => this.changed());
+            this.page.listen(window.screen, "change", () => this.changed());
         }
 
         this.followPermission().catch((error) => console.warn("The browser did not tell whether the page may see every screen: " + error.message));
@@ -2373,7 +2405,7 @@ class HaylenScreens {
         }
 
         const status = await navigator.permissions.query({ name: "window-management" });
-        status.addEventListener("change", () => this.permissionChanged(status));
+        this.page.listen(status, "change", () => this.permissionChanged(status));
         this.permissionChanged(status);
     }
 
@@ -3123,6 +3155,18 @@ class HaylenTextFields {
         this.reportKeyboard();
     }
 
+    // Ends the editing with the runtime and takes the elements and the forms of the fields out of the page.
+    release() {
+        this.fields = [];
+        this.finish();
+        for (const element of Object.values(this.elements)) {
+            element.remove();
+        }
+
+        this.elements = {};
+        this.active = null;
+    }
+
     setFields(fields, tapSlop) {
         this.fields = fields;
         this.tapSlop = tapSlop;
@@ -3189,24 +3233,26 @@ class HaylenTextFields {
 
     follow() {
         const canvas = Module.canvas;
-        canvas.addEventListener("pointerdown", (event) => this.notePress(event), true);
-        canvas.addEventListener("mousedown", (event) => this.keepEditingFocus(event), true);
-        canvas.addEventListener("pointerup", (event) => this.focusTapped(event), true);
-        canvas.addEventListener("pointercancel", (event) => this.presses.delete(event.pointerId), true);
-        document.addEventListener("selectionchange", () => {
+        this.page.listen(canvas, "pointerdown", (event) => this.notePress(event), { capture: true });
+        this.page.listen(canvas, "mousedown", (event) => this.keepEditingFocus(event), { capture: true });
+        this.page.listen(canvas, "pointerup", (event) => this.focusTapped(event), { capture: true });
+        this.page.listen(canvas, "pointercancel", (event) => this.presses.delete(event.pointerId), { capture: true });
+        this.page.listen(document, "selectionchange", () => {
             if (this.active && document.activeElement === this.active) {
                 this.report(this.active);
             }
         });
 
         if (window.visualViewport) {
-            window.visualViewport.addEventListener("resize", () => this.followViewport());
-            window.visualViewport.addEventListener("scroll", () => this.followViewport());
+            this.page.listen(window.visualViewport, "resize", () => this.followViewport());
+            this.page.listen(window.visualViewport, "scroll", () => this.followViewport());
         }
 
         if (navigator.virtualKeyboard) {
+            const overlaid = navigator.virtualKeyboard.overlaysContent;
             navigator.virtualKeyboard.overlaysContent = true;
-            navigator.virtualKeyboard.addEventListener("geometrychange", () => this.reportKeyboard());
+            this.page.whenEnded(() => (navigator.virtualKeyboard.overlaysContent = overlaid));
+            this.page.listen(navigator.virtualKeyboard, "geometrychange", () => this.reportKeyboard());
         }
     }
 }
@@ -3242,11 +3288,11 @@ class HaylenPageInput {
     }
 
     // A change of the zoom or of the screen changes the pixels of the screen in each CSS pixel, which the drawable of the canvas follows, also where the box of the canvas keeps its size, such as when the window moves to a screen of another density.
-    static watchDensity(changed) {
+    static watchDensity(page, changed) {
         const query = matchMedia("(resolution: " + (window.devicePixelRatio || 1) + "dppx)");
-        query.addEventListener("change", () => {
+        page.listen(query, "change", () => {
             changed();
-            HaylenPageInput.watchDensity(changed);
+            HaylenPageInput.watchDensity(page, changed);
         }, { once: true });
     }
 
@@ -3350,24 +3396,24 @@ class HaylenPageInput {
     // These listeners are added when the page loads, before SDL adds its own, so they run first.
     listen() {
         for (const type of ["keydown", "keyup", "keypress"]) {
-            window.addEventListener(type, (event) => this.onKey(event), true);
+            this.page.listen(window, type, (event) => this.onKey(event), { capture: true });
         }
 
         for (const type of ["focus", "blur"]) {
-            window.addEventListener(type, (event) => this.onFocus(event), true);
+            this.page.listen(window, type, (event) => this.onFocus(event), { capture: true });
         }
     }
 
     // On the page, SDL follows window resizes only, so a canvas resized by the page layout and a change of the density announce themselves as a window resize, and SDL leaves out the units of scrolls.
     followCanvas() {
         const announceResize = () => window.dispatchEvent(new Event("resize"));
-        new ResizeObserver(announceResize).observe(Module.canvas);
-        HaylenPageInput.watchDensity(announceResize);
+        this.page.observeSize(Module.canvas, announceResize);
+        HaylenPageInput.watchDensity(this.page, announceResize);
         for (const type of ["pointerdown", "pointermove", "pointerup"]) {
-            Module.canvas.addEventListener(type, (event) => this.nameModifiers(event), true);
+            this.page.listen(Module.canvas, type, (event) => this.nameModifiers(event), { capture: true });
         }
 
-        Module.canvas.addEventListener("wheel", (event) => {
+        this.page.listen(Module.canvas, "wheel", (event) => {
             this.page.callEngine("haylen_web_scroll", ["number", "number", "number", "number", "number"], [...HaylenPageInput.readScroll(event), event.timeStamp]);
             event.preventDefault();
         }, { passive: false });
@@ -3624,11 +3670,11 @@ class HaylenPageAudio {
     // Speakers that the person plugs in or takes away change the channels of the default output of every context. Pages served over plain `http` have no list of devices, and no audio either.
     follow() {
         for (const type of ["pointerdown", "touchend", "keydown"]) {
-            window.addEventListener(type, () => this.unlock(), { capture: true, passive: true });
+            this.page.listen(window, type, () => this.unlock(), { capture: true, passive: true });
         }
 
         if (navigator.mediaDevices) {
-            navigator.mediaDevices.addEventListener("devicechange", () => this.moveRoute(this.contexts.values().next().value));
+            this.page.listen(navigator.mediaDevices, "devicechange", () => this.moveRoute(this.contexts.values().next().value));
         }
     }
 }
@@ -3923,6 +3969,7 @@ class HaylenFullscreen {
         this.page = page;
         // The change that waits for the browser, which a newer change replaces.
         this.change = null;
+        this.entered = false;
     }
 
     static current() {
@@ -3948,11 +3995,30 @@ class HaylenFullscreen {
             } catch (error) {
                 return { state: "denied", message: "The browser refused fullscreen: " + error.message + " Browsers go fullscreen only shortly after an input of the person, such as a click or a key." };
             }
+
+            this.entered = true;
+            if (this.page.hasEnded()) {
+                await this.release();
+            }
         } else if (!value && current === holder) {
-            await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+            this.entered = false;
+            await HaylenFullscreen.leave();
         }
 
         return { state: "granted" };
+    }
+
+    static async leave() {
+        await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+    }
+
+    // Leaves the fullscreen that the app entered, while one that the site around it entered stays.
+    async release() {
+        if (this.entered && this.isFullscreen()) {
+            await HaylenFullscreen.leave();
+        }
+
+        this.entered = false;
     }
 
     // A newer change replaces the change that waits for the browser, whose call the page denies, and starts once the browser settled that change, so it starts from the mode that change left.
@@ -4006,8 +4072,8 @@ class HaylenPointerLock {
     }
 
     follow() {
-        Module.canvas.addEventListener("pointerdown", (event) => this.relock(event));
-        document.addEventListener("pointerlockchange", () => this.report());
+        this.page.listen(Module.canvas, "pointerdown", (event) => this.relock(event));
+        this.page.listen(document, "pointerlockchange", () => this.report());
     }
 
     lock(id, value, raw) {
@@ -4127,7 +4193,7 @@ class HaylenWakeLock {
     }
 
     follow() {
-        document.addEventListener("visibilitychange", () => {
+        this.page.listen(document, "visibilitychange", () => {
             if (navigator.wakeLock) {
                 this.request();
             }
@@ -4211,21 +4277,21 @@ class HaylenClipboard {
 
     follow() {
         const input = this.page.input;
-        window.addEventListener("paste", (event) => {
+        this.page.listen(window, "paste", (event) => {
             if (input.isOfApp(event.target)) {
                 this.keep(event.clipboardData.getData("text/plain"));
             }
-        }, true);
-        window.addEventListener("pointerup", (event) => {
+        }, { capture: true });
+        this.page.listen(window, "pointerup", (event) => {
             if (input.isOfApp(event.target)) {
                 this.reserve();
             }
-        }, true);
-        window.addEventListener("keydown", (event) => {
+        }, { capture: true });
+        this.page.listen(window, "keydown", (event) => {
             if (!event.repeat && input.isOfApp(event.target)) {
                 this.reserve();
             }
-        }, true);
+        }, { capture: true });
     }
 
     // The worker of the Worker mode reads the text from the state of the page.
@@ -4432,17 +4498,25 @@ class HaylenOrientation {
         this.page.gated.settle(id, () => this.apply());
     }
 
+    // Frees the orientation and takes the turn screen away with the app that asked for them.
+    async release() {
+        if (this.wanted !== 2) {
+            this.wanted = 2;
+            await this.apply();
+        }
+    }
+
     follow() {
         const update = () => this.updateTurnScreen();
         const apply = () => this.apply();
         if (screen.orientation) {
-            screen.orientation.addEventListener("change", update);
+            this.page.listen(screen.orientation, "change", update);
         }
 
-        matchMedia("(orientation: portrait)").addEventListener("change", update);
-        this.handheld.addEventListener("change", update);
-        document.addEventListener("fullscreenchange", apply);
-        document.addEventListener("webkitfullscreenchange", apply);
+        this.page.listen(matchMedia("(orientation: portrait)"), "change", update);
+        this.page.listen(this.handheld, "change", update);
+        this.page.listen(document, "fullscreenchange", apply);
+        this.page.listen(document, "webkitfullscreenchange", apply);
     }
 }
 
@@ -5036,7 +5110,7 @@ class HaylenNativeViews {
         return canvas;
     }
 
-    // Ends every view and overlay, once the worker that held them ended without releasing them.
+    // Ends every view and overlay with the layers that held them, once the runtime ended.
     releaseEvery() {
         for (const id of [...this.views.keys()]) {
             this.release(id);
@@ -5045,6 +5119,12 @@ class HaylenNativeViews {
         for (const id of [...this.overlays.keys()]) {
             this.releaseOverlay(id);
         }
+
+        for (const shown of this.windows.values()) {
+            shown.remove();
+        }
+
+        this.windows.clear();
     }
 
     updateOverlay(id, x, y, width, height, layer, visible) {
@@ -5224,6 +5304,7 @@ class HaylenNativeViewsWindow {
         this.regions = null;
         this.catcher = null;
         this.handoff = null;
+        this.following = new AbortController();
     }
 
     ensureLayer() {
@@ -5262,9 +5343,16 @@ class HaylenNativeViewsWindow {
         }
 
         this.layer = layer;
-        this.window.addEventListener("resize", this.layout);
-        this.window.addEventListener("scroll", this.layout, true);
+        this.window.addEventListener("resize", this.layout, { signal: this.following.signal });
+        this.window.addEventListener("scroll", this.layout, { capture: true, signal: this.following.signal });
         return layer;
+    }
+
+    remove() {
+        this.following.abort();
+        this.layer?.remove();
+        this.regions?.remove();
+        this.letPointerThrough(false);
     }
 
     // Hands the pointer and the wheel that an element takes to the canvas, as if they landed on it, and keeps a press with the element until it ends.
@@ -6583,6 +6671,10 @@ class HaylenWorkerBridge {
     }
 
     postLayout() {
+        if (this.ended !== null) {
+            return;
+        }
+
         this.page.layout.forget();
         this.setState(this.pageState());
     }
@@ -6704,39 +6796,38 @@ class HaylenWorkerBridge {
         const changes = HaylenWorkerBridge.kChanges;
         const postLayout = () => this.postLayout();
         for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
-            canvas.addEventListener(type, (event) => this.pointer(event));
+            this.page.listen(canvas, type, (event) => this.pointer(event));
         }
 
-        canvas.addEventListener("pointerenter", (event) => this.entered(event, changes.mouseEnter));
-        canvas.addEventListener("pointerleave", (event) => this.entered(event, changes.mouseLeave));
-        canvas.addEventListener("wheel", (event) => {
+        this.page.listen(canvas, "pointerenter", (event) => this.entered(event, changes.mouseEnter));
+        this.page.listen(canvas, "pointerleave", (event) => this.entered(event, changes.mouseLeave));
+        this.page.listen(canvas, "wheel", (event) => {
             this.call("haylen_worker_scroll", null, ["number", "number", "number", "number", "number"], [...HaylenPageInput.readScroll(event), HaylenWorkerBridge.momentOf(event)]);
             event.preventDefault();
         }, { passive: false });
-        window.addEventListener("focus", () => this.changed(changes.focusGained));
-        window.addEventListener("blur", () => this.changed(changes.focusLost));
-        new ResizeObserver(() => this.resized()).observe(canvas);
-        window.addEventListener("resize", postLayout);
-        window.addEventListener("scroll", postLayout, { passive: true });
-        document.addEventListener("fullscreenchange", postLayout);
-        document.addEventListener("webkitfullscreenchange", postLayout);
+        this.page.listen(window, "focus", () => this.changed(changes.focusGained));
+        this.page.listen(window, "blur", () => this.changed(changes.focusLost));
+        this.page.observeSize(canvas, () => this.resized());
+        this.page.listen(window, "resize", postLayout);
+        this.page.listen(window, "scroll", postLayout, { passive: true });
+        this.page.listen(document, "fullscreenchange", postLayout);
+        this.page.listen(document, "webkitfullscreenchange", postLayout);
 
         if (screen.orientation) {
-            screen.orientation.addEventListener("change", postLayout);
+            this.page.listen(screen.orientation, "change", postLayout);
         }
 
         if (navigator.devicePosture) {
-            navigator.devicePosture.addEventListener("change", postLayout);
+            this.page.listen(navigator.devicePosture, "change", postLayout);
         }
 
-        HaylenPageInput.watchDensity(() => this.resized());
+        HaylenPageInput.watchDensity(this.page, () => this.resized());
         this.page.reportVisibility();
         this.readGamepads();
     }
 
-    // Releases what the page holds for the runtime, which no worker uses any more.
+    // Ends the worker with every request that waits for it, and the page side with it.
     release(ending, message) {
-        const page = this.page;
         this.ended = ending;
         this.queued.length = 0;
 
@@ -6750,17 +6841,7 @@ class HaylenWorkerBridge {
         }
 
         this.requests.clear();
-        page.textFields.finish();
-        page.video.closeAll();
-        page.audio.outputs.clear();
-        page.outputs.closeAll();
-        page.nativeViews.releaseEvery();
-        page.accessibility.release();
-        page.wakeLock.release();
-        page.pointerLock.release();
-        page.device.stopEvery();
-        page.peerConnections.releaseEvery();
-        return page.plugins.end(ending, message).then(() => page.audio.dispose());
+        return this.page.release(ending, message);
     }
 
     terminate() {
@@ -6951,6 +7032,7 @@ class HaylenPage {
         }
 
         this.options = options;
+        this.ending = new AbortController();
         this.hostedInWorker = options.hosting === "worker";
         this.runtimeReady = false;
         this.waiting = [];
@@ -7038,8 +7120,67 @@ class HaylenPage {
         return this.hostedInWorker ? new URL(name, new URL(this.options.runtimeUrl || "haylen.js", document.baseURI)).href : locateFile(name);
     }
 
+    // What a plugin or the browser still reports once the runtime ended reaches no engine.
     callEngine(name, types, values) {
-        this.engine.call(name, null, types, values);
+        if (!this.hasEnded()) {
+            this.engine.call(name, null, types, values);
+        }
+    }
+
+    hasEnded() {
+        return this.ending.signal.aborted;
+    }
+
+    whenEnded(work) {
+        this.ending.signal.addEventListener("abort", work);
+    }
+
+    // Listens until the runtime ends to what outlives it: the document, the window, the canvas or a part of the browser.
+    listen(target, type, listener, options = {}) {
+        target.addEventListener(type, listener, { ...options, signal: this.ending.signal });
+    }
+
+    // Follows the size of an element of the page until the runtime ends.
+    observeSize(element, changed) {
+        const observer = new ResizeObserver(changed);
+        observer.observe(element);
+        this.whenEnded(() => observer.disconnect());
+        return observer;
+    }
+
+    // A start that cannot go on tells the page why and ends the page side, which waits for no runtime any more.
+    refuseStart(message) {
+        if (this.hasEnded()) {
+            return;
+        }
+
+        this.reportFailure("runtime", "startup", message);
+        this.release("failed", message).catch((error) => console.error(error.message));
+    }
+
+    // Ends the page side with the runtime, on the page and in the Worker mode alike, so the document is again as the site made it: it hears nothing of the browser any more and holds no lock, element, window, video, sound or plugin for the app, whatever the app still held.
+    async release(ending, message) {
+        this.ending.abort();
+        this.pluginScreens.release();
+        this.bridge.cancelEvery();
+        this.textFields.release();
+        this.video.closeAll();
+        this.audio.outputs.clear();
+        this.outputs.closeAll();
+        this.nativeViews.releaseEvery();
+        this.accessibility.release();
+        this.wakeLock.release();
+        this.pointerLock.release();
+        this.clipboard.release();
+        this.device.stopEvery();
+        this.peerConnections.releaseEvery();
+        Module.canvas?.style.removeProperty("cursor");
+        const freed = Promise.all([this.fullscreen.release(), this.screenOrientation.release()]).catch((error) => console.warn("The browser kept a mode of the app that ended: " + error.message));
+        await this.plugins.end(ending, message);
+        this.overlays.release();
+        this.layout.release();
+        await freed;
+        await this.audio.dispose();
     }
 
     // Work that needs the WebAssembly runtime waits for it, and events wait for the first app, so plugins may call in while they load before the runtime starts.
@@ -7061,14 +7202,14 @@ class HaylenPage {
 
         this.textFields.follow();
         this.pointerLock.follow();
-        document.addEventListener("visibilitychange", () => {
+        this.listen(document, "visibilitychange", () => {
             this.reportVisibility();
             this.audio.unlock();
         });
         // A browser that freezes a hidden page, as Chromium does with the Page Lifecycle API, may discard it without another event, so the files become durable before it freezes too, and a page that resumes takes the state that its visibility tells.
-        window.addEventListener("pagehide", () => this.callEngine("haylen_web_page_hidden", [], []));
-        document.addEventListener("freeze", () => this.callEngine("haylen_web_page_hidden", [], []));
-        document.addEventListener("resume", () => this.reportVisibility());
+        this.listen(window, "pagehide", () => this.callEngine("haylen_web_page_hidden", [], []));
+        this.listen(document, "freeze", () => this.callEngine("haylen_web_page_hidden", [], []));
+        this.listen(document, "resume", () => this.reportVisibility());
         this.audio.follow();
     }
 
