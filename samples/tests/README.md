@@ -985,13 +985,19 @@ Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF fi
 
 #### Procedural generation 3D (PRC)
 
-Solids, worlds and models of `haylen.procedural3d`, which code makes from a few options and a seed. Each test shows one generator on the plinth of `harness/stage3d.lua` with its options to set. The tests are in `source/categories/procedural-3d/`.
+Solids, worlds and models of `haylen.procedural3d`, which code makes from a few options and a seed. Each test shows one generator with its options to set, on the plinth of `harness/stage3d.lua` besides the city of `PRC-005`, which stands in a world of its own. The tests are in `source/categories/procedural-3d/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `PRC-001` | Digging | A grassy rock with a tunnel on the plinth, a solid of a distance field that the person digs, piles up and paints where a tap lands, with the radius and the blend of the edit and the two methods that build its surface, while only the regions that an edit touched build their meshes again. |  |
+| `PRC-002` | Blocks | An island of 32 by 32 blocks cut like a slice of cake, with grass, earth, stone, veins of ore and caves, that the person digs and builds block by block, with the shade in the corners and the joining of equal faces to set, while only the chunks that a change touches build their meshes again. |  |
+| `PRC-004` | Tiles that fit | A town of ten kinds of tiles that Wave Function Collapse fits together by the names on their sides, so every door opens on a road, grown around the towers and gardens that the person asks for with a tap. |  |
+| `PRC-005` | City | A district about 400 meters wide in its true size, with an avenue, streets, sidewalks and lots planned from its outline, towers in the middle and houses around them, one lot marked with its front, and the bend of the streets, the size of the lots and the seed to set. |  |
 
 - `PRC-001` finds the point under the tap with `field:raycast` and applies the edit there. The field is cut into 32 regions of 3 meters, and `field:apply` returns the box around the cells whose surface may have changed, so the test builds only the regions that this box touches. The meshes of the regions meet without a crack, and the status counts the meshes built.
+- `PRC-002` finds the block under a tap with `volume:raycast`, changes it with `volume:setBlock` and builds the meshes of the chunks that `volume:takeChanges` lists. Its check changes a block inside a chunk and one at its side, which must change the meshes of one chunk and of two.
+- `PRC-004` gives every side of a tile a name and pairs the names that fit in `connections`. The wishes of the person are the `fixed` cells of `procedural3d.waveFunctionCollapse`. Wishes that leave no way to fill the town leave the town as it is, and the log says so.
+- `PRC-005` plans the district with `procedural3d.cityLayoutAsync` and orders every building at once with `procedural3d.buildingMeshAsync`. A few buildings join the world in each frame, all from one mesh pool, so another city never stops the frames. The heights, the roofs and the gardens are choices of the page, not of the plan. Its check measures how far the front of every lot lies from the sidewalk of its block.
 
 ### 2D and 3D
 
