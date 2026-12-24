@@ -4516,6 +4516,33 @@ TEST_F(Renderer3DTest, DrawsTheShadowsTheSkyAndTheCaptureAgainAfterTheGpuIsLost)
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A camera that clears nothing draws over what its view drew last, so the first frame of a view starts empty instead of with what its new images or the images of another scene hold.
+TEST_F(Renderer3DTest, StartsTheFirstFrameOfAViewThatClearsNothingEmpty) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    const auto next = std::make_shared<RenderWorld3D>();
+    static_cast<void>(next->add({.mesh = mesh, .materials = {Material3D::create()}}));
+    camera.clear = Camera3D::Clear::None;
+    std::shared_ptr<RenderWorld3D> shown = world;
+    // clang-format off
+    drawEachFrame([this, &shown](core::Engine&) {
+        if (shown) {
+            getRenderer().render(shown, camera);
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.front().load, gpu::Device::Load::Clear);
+    EXPECT_EQ(getGpu().getLastFrame().passes.front().clear, math::Color::transparent());
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.front().load, gpu::Device::Load::Keep);
+
+    shown.reset();
+    fixture.frames(5);
+    shown = next;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.front().load, gpu::Device::Load::Clear);
+}
+
 // A view of another world may take the images of a view that left, and its first frame still takes its exposure at once, so a dark scene after a bright one never fades in from black.
 TEST_F(Renderer3DTest, TakesTheExposureOfANewWorldAtOnce) {
     static_cast<void>(addAt({}, Material3D::create()));

@@ -146,7 +146,7 @@ gpu::Device::ColorAttachment RendererState3D::getViewColor(const ViewState3D& vi
     const bool clearsColor = clear == Camera3D::Clear::Color || clear == Camera3D::Clear::Image || clear == Camera3D::Clear::Environment;
     const math::Color background = clearsColor ? ViewState3D::getClearLight(view) : math::Color::transparent();
     const gpu::Device::Image image = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getColorAttachment(0);
-    gpu::Device::ColorAttachment color{.image = image, .load = first && clear != Camera3D::Clear::None ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
+    gpu::Device::ColorAttachment color{.image = image, .load = first && !ViewState3D::keepsColors(view) ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
     if (view.samples > 1 && !view.weighted && (last || resolves)) {
         color.store = last && view.target.getOptions().memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
         color.resolve = view.target.getTexture().getResource()->getImage();
@@ -155,9 +155,9 @@ gpu::Device::ColorAttachment RendererState3D::getViewColor(const ViewState3D& vi
     return color;
 }
 
-// The depth of the pass of a view, with the stencil of a view that holds one: cleared in its first pass unless the camera keeps it, and kept for the passes after it, for the pass of its surfaces without tone mapping and for a camera that clears nothing.
+// The depth of the pass of a view, with the stencil of a view that holds one: cleared in its first pass unless the view keeps the one of the frame before, and kept for the passes after it, for the pass of its surfaces without tone mapping and for a camera that clears nothing.
 gpu::Device::DepthStencilAttachment RendererState3D::getViewDepth(const ViewState3D& view, bool first, bool last) const {
-    const bool keeps = view.camera.clear == Camera3D::Clear::None;
+    const bool stores = view.camera.clear == Camera3D::Clear::None;
     gpu::Device::Image image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment();
     if (view.eyeLayer == 0) {
         image = view.stereoDepth.get();
@@ -165,8 +165,8 @@ gpu::Device::DepthStencilAttachment RendererState3D::getViewDepth(const ViewStat
 
     gpu::Device::DepthStencilAttachment attachment{
         .image = image,
-        .depthLoad = first && !keeps ? gpu::Device::Load::Clear : gpu::Device::Load::Keep,
-        .depthStore = keeps || !last || view.untonedDraws > 0 ? gpu::Device::Store::Store : gpu::Device::Store::Discard,
+        .depthLoad = first && !ViewState3D::keepsDepth(view) ? gpu::Device::Load::Clear : gpu::Device::Load::Keep,
+        .depthStore = stores || !last || view.untonedDraws > 0 ? gpu::Device::Store::Store : gpu::Device::Store::Discard,
         .clearDepth = depth.reversedDepth ? 0.0F : 1.0F,
     };
     if (view.stencilDepth) {

@@ -345,6 +345,7 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     if (view.stepViews != ViewState3D::getViews(view)) {
         PostChain3D::releaseSteps(view);
         view.stepViews = ViewState3D::getViews(view);
+        view.pictured = false;
     }
 
     viewImages.prepareShadingRates(view);
@@ -1751,6 +1752,8 @@ void Renderer3D::State::renderView(ViewState3D& view) {
         colorPass.drawView(view);
         transparencyDrawer.drawReactive(view);
         surfaceDrawer.drawUntoned(view);
+        view.pictured = true;
+        view.storedDepth = view.camera.clear == Camera3D::Clear::None;
         shared.composer.popDebugGroup();
     }
 

@@ -97,6 +97,7 @@ void ViewImages3D::prepareTarget(ViewState3D& view) {
         return;
     }
 
+    view.pictured = false;
     view.weighted = weighted;
     view.transientDepth = transientDepth;
     view.targetFormat = view.format;
@@ -335,6 +336,7 @@ void ViewImages3D::prepareStereoImages(ViewState3D& view) {
     constexpr auto kArray = gpu::Device::TextureType::Array;
     const bool kept = view.stereoColor.isValid() && view.stereoWidth == view.width && view.stereoHeight == view.height && view.stereoFormat == view.format && view.stereoDepthFormat == view.depthFormat;
     if (!kept) {
+        view.pictured = false;
         view.stereoColor = shared.device.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-view3d-stereo"});
         view.stereoDepth = shared.device.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-view3d-stereo-depth"});
         view.stereoAdded = {};
@@ -443,10 +445,11 @@ ViewState3D& ViewImages3D::takeSlot(const std::shared_ptr<RenderWorld3D>& world,
         std::rotate(place, taken, std::next(taken));
     }
 
-    // The exposure of another scene says nothing about the light of this one.
+    // The picture and the exposure of another scene are none of this one.
     ViewState3D& view = shared.views[shared.viewCount];
     if (!view.identity.matches(identity)) {
         view.adapted = {};
+        view.pictured = false;
     }
 
     view.identity = identity;
