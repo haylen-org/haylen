@@ -379,6 +379,11 @@ void Inspector::noteChange(std::size_t index, std::string_view field, const core
     changes.push_back({.item = std::string(shownRows->getId(index)), .field = std::string(field), .value = value});
 }
 
+std::string_view Inspector::getCellLabel(Context& context, std::string_view item) const {
+    const Property* property = findProperty(*properties, item);
+    return property != nullptr ? context.getText(property->label) : std::string_view();
+}
+
 void Inspector::render(Context& context, const math::Rect2D& bounds) {
     now = context.getTime();
     Collection::render(context, bounds);

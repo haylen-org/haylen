@@ -249,6 +249,11 @@ class Collection : public Component {
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
+    // Returns what the controls of the cell of an item edit together, which names each of them for screen readers, such as the property of a row of an inspector, or nothing.
+    [[nodiscard]] virtual std::string_view getCellLabel(Context&, std::string_view) const {
+        return {};
+    }
+
     // Returns the states that a kind adds to the element of an interactive cell besides its selection, such as the open rows of a tree table.
     [[nodiscard]] virtual std::uint8_t describeCellAccessibility(const CollectionCell&) const {
         return 0;

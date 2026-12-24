@@ -210,6 +210,55 @@ TEST_F(AccessibilityTreeTest, NamesTheControlsOfSettingsRowsAndTheCrossesOfAChip
     EXPECT_EQ(get("Close").actions, Element::Focus | Element::Activate);
 }
 
+// A button with an icon alone reads by its tooltip, and a control that has a name keeps it, with the tooltip as its hint.
+TEST_F(AccessibilityTreeTest, NamesAControlWithoutANameByItsTooltip) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "button", "icon": "ui/gear.png", "tooltip": "Settings"},
+        {"kind": "button", "text": "Back", "tooltip": "Returns to the map"},
+        {"kind": "slider", "accessibilityLabel": "Volume", "tooltip": "Volume"}
+    ]})");
+    // clang-format on
+    frames(2);
+    EXPECT_EQ(get("Settings").role, Element::Role::Button);
+    EXPECT_TRUE(get("Settings").hint.empty());
+    EXPECT_EQ(get("Back").hint, "Returns to the map");
+    EXPECT_TRUE(get("Volume").hint.empty());
+}
+
+// The rows of an inspector show the name of the property beside its editor, so every control of the editor reads by that name, and the fields of one position tell their axes.
+TEST_F(AccessibilityTreeTest, NamesTheEditorsOfAnInspectorByTheirProperty) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "inspector", "id": "boat", "width": 700, "height": 500, "properties": [
+        {"name": "speed", "label": "Speed", "type": "number", "min": 0, "max": 10},
+        {"name": "place", "label": "Place", "type": "vec2"},
+        {"name": "sail", "label": "Sail", "type": "choice", "choices": ["square", "lateen"]}
+    ], "values": {"speed": 2, "place": [3, 4], "sail": "square"}})");
+    // clang-format on
+    frames(3);
+    std::vector<std::pair<std::string, Element::Role>> controls;
+    for (const Element& element : getLastElements()) {
+        if (element.actions != 0) {
+            controls.emplace_back(element.label, element.role);
+        }
+    }
+
+    const std::vector<std::pair<std::string, Element::Role>> expected{{"Speed", Element::Role::Slider}, {"Speed", Element::Role::TextField}, {"Place, X", Element::Role::TextField}, {"Place, Y", Element::Role::TextField}, {"Sail", Element::Role::ComboBox}};
+    EXPECT_EQ(controls, expected);
+}
+
+// A number field reads as a text field does, though its buttons take the focus before its text.
+TEST_F(AccessibilityTreeTest, ReadsANumberFieldThatEditsAsATextField) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "price", "accessibilityLabel": "Price", "value": 25}]})");
+    gui->command(getUi().getContext(), "price", "focus", core::Json::object());
+    frames(4);
+    const Element& price = get("Price");
+    EXPECT_EQ(price.value, "25");
+    EXPECT_NE(price.states & Element::Focused, 0);
+    EXPECT_FALSE(price.text.graphemes.empty());
+    EXPECT_NE(price.actions & Element::ReplaceText, 0);
+}
+
 // A node and an element that a node draws keep the role that behaves like them and carry the name of a role of their own, which a screen reader says in place of the name of the role.
 TEST_F(AccessibilityTreeTest, NamesTheRolesThatTheAppGivesItsElements) {
     // clang-format off

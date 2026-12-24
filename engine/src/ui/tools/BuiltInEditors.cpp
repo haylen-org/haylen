@@ -45,7 +45,7 @@ void BuiltInEditors::addKinds(PropertyEditors& editors) {
     for (const Kind kind : {Kind::Vec2, Kind::Vec3, Kind::Dvec3, Kind::Vec4, Kind::Quat}) {
         core::Json fields = core::Json::array();
         for (std::size_t axis = 0; axis < getAxisCount(kind); ++axis) {
-            fields.push_back(makeNumberField(kAxes[axis], kNumberDecimals));
+            fields.push_back(makeNamed(makeNumberField(kAxes[axis], kNumberDecimals), kAxes[axis]));
         }
 
         editors.add({.type = std::string(core::EnumNames<core::Variant::Kind>::name(kind)), .property = {}}, {.cell = makeRow(std::move(fields)), .show = &showVector, .read = &readVector, .accepts = &acceptsVector}, {});
@@ -79,7 +79,7 @@ void BuiltInEditors::addStyles(PropertyEditors& editors) {
             field["min"] = 0;
         }
 
-        shadow.push_back(std::move(field));
+        shadow.push_back(makeNamed(std::move(field), number));
     }
 
     shadow.push_back(makeTextField("color", "Color"));
@@ -88,13 +88,21 @@ void BuiltInEditors::addStyles(PropertyEditors& editors) {
 
     core::Json width = makeNumberField("width", kLengthDecimals);
     width["min"] = 0;
+    width = makeNamed(std::move(width), "width");
     core::Json styles = core::Json::array();
     for (const std::string_view style : kBorderStyles) {
         styles.push_back({{"id", style}, {"text", style}});
     }
 
-    const core::Json style{{"kind", "combo"}, {"items", std::move(styles)}, {"bind", {{"selected", "style"}}}};
+    const core::Json style = makeNamed({{"kind", "combo"}, {"items", std::move(styles)}, {"bind", {{"selected", "style"}}}}, "style");
     editors.add({.type = std::string(PropertyEditors::kBorder), .property = {}}, {.cell = makeRow({std::move(width), makeTextField("color", "Color"), style}), .show = &showBorder, .read = &readBorder, .accepts = &acceptsBorder}, {});
+}
+
+core::Json BuiltInEditors::makeNamed(core::Json node, std::string_view field) {
+    std::string name(field);
+    name.front() = static_cast<char>(name.front() - 'a' + 'A');
+    node["accessibilityLabel"] = std::move(name);
+    return node;
 }
 
 core::Json BuiltInEditors::makeRow(core::Json children) {

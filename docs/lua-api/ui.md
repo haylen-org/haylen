@@ -4241,7 +4241,7 @@ The GUIs describe themselves to the screen readers of each platform. Every contr
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `accessibilityLabel` | text | none | What screen readers say the node is, instead of what its kind describes, such as the name of an icon button. A node with a label is an element of the screen reader tree, even when its kind is not. |
-| `accessibilityHint` | text | the tooltip | What screen readers say the node does, after a pause. |
+| `accessibilityHint` | text | the tooltip | What screen readers say the node does, after a pause. The tooltip of a control that has no other name, such as a button with an icon alone, is its label instead. |
 | `accessibilityRole` | string | from the kind | What screen readers say the node is. It is one of the roles of [`accessibility.elements`](accessibility.md#accessibilityelements), such as `'heading'` for a label that titles a section. |
 | `accessibilityRoleDescription` | text | none | The name of the role that screen readers say in place of the name of the role, such as `'Gauge'` for a slider that the app draws as a gauge. The node keeps the actions and the states of its role. Where each platform says it, the [screen readers](accessibility.md#screen-readers) table of roles of their own tells. |
 | `accessibilityLive` | string | from the kind | How screen readers tell a change of the label or the value of the node: `'off'` until the person reaches it, `'polite'` after what the reader says now, or `'assertive'` at once, such as a score or the status of a download. An `alert` is `'assertive'`, and every other kind is `'off'`. |

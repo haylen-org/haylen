@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/math/Rect2D.hpp"
@@ -46,6 +47,17 @@ class AccessibilityTree final {
     void endFieldLabel(std::string_view previous) noexcept {
         fieldLabel = previous;
     }
+
+    // Names every control that describes itself from here on after what they edit together, such as the fields of the axes of one position in an inspector, until `endGroupLabel` brings back the label before. A control with a label of its own keeps it after the one of the group. Returns that label.
+    [[nodiscard]] std::string_view beginGroupLabel(std::string_view label) noexcept {
+        return std::exchange(groupLabel, label);
+    }
+    void endGroupLabel(std::string_view previous) noexcept {
+        groupLabel = previous;
+    }
+
+    // Aims the actions and the focus of the element of the component being drawn at one of its focus targets, for a component whose first target is not the one it is read by, such as the field between the buttons of a number field.
+    void aim(ItemStack::Id target) noexcept;
 
     // Adds an element that no focus target answers, such as a message that the navigation draws over every GUI, while the tree is enabled.
     void addElement(const Context& context, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label);
@@ -166,6 +178,7 @@ class AccessibilityTree final {
     std::vector<Level> levels;
     ItemStack::Id pressed = 0;
     std::string_view fieldLabel;
+    std::string_view groupLabel;
     std::size_t count = 0;
     std::uint64_t focused = 0;
     bool enabled = false;

@@ -43,6 +43,9 @@ class BuiltInEditors final {
     static void addStyles(PropertyEditors& editors);
 
     [[nodiscard]] static core::Json makeRow(core::Json children);
+
+    // Names one of several fields of an editor for screen readers after the part of the value that it edits.
+    [[nodiscard]] static core::Json makeNamed(core::Json node, std::string_view field);
     [[nodiscard]] static core::Json makeNumberField(std::string_view field, int decimals);
     [[nodiscard]] static core::Json makeTextField(std::string_view field, std::string_view placeholder);
 

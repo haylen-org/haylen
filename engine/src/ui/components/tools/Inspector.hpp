@@ -62,6 +62,9 @@ class Inspector final : public Collection {
     void prepare(Context& context) override;
     void render(Context& context, const math::Rect2D& bounds) override;
 
+    // The editors of a row take the label of its property, which the row shows beside them.
+    [[nodiscard]] std::string_view getCellLabel(Context& context, std::string_view item) const override;
+
   private:
     class Rows;
     class ValueEdit;

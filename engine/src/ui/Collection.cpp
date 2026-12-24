@@ -1874,7 +1874,9 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
             accessibility.beginMerged(context, target, rect, platform::AccessibilityElement::Role::Button, states);
         }
 
+        const std::string_view outer = accessibility.beginGroupLabel(getCellLabel(context, cell.item));
         drawFaded(context, cell, rect);
+        accessibility.endGroupLabel(outer);
         if (interactive) {
             accessibility.endMerged();
         }

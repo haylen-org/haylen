@@ -9,6 +9,7 @@
 #include <fast_float/fast_float.h>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
@@ -149,6 +150,13 @@ void NumberField::render(Context& context, const math::Rect2D& bounds) {
         recordCaret(context);
     }
 
+    // The element of the field reads and edits the text between the buttons, which take the focus before it.
+    AccessibilityTree& accessibility = context.getAccessibility();
+    if (platform::AccessibilityElement* element = accessibility.findDrawnElement()) {
+        field.describeText(*element);
+        accessibility.aim(typed.item);
+    }
+
     if (typed.changed) {
         context.playSound(Theme::Sound::Type);
     }
@@ -193,10 +201,10 @@ bool NumberField::handleAction(InputContext&, const ActionEvent& event) {
     return field.handleAction(event);
 }
 
+// A reader moves through the digits, selects them and replaces them, as in a text field.
 bool NumberField::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::TextField;
-    element.value.assign(text);
-    element.actions = platform::AccessibilityElement::Activate;
+    element.actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::SetSelection | platform::AccessibilityElement::ReplaceText;
     return true;
 }
 

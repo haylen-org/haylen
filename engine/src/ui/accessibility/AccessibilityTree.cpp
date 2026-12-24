@@ -25,6 +25,7 @@ void AccessibilityTree::beginFrame() noexcept {
     count = 0;
     focused = 0;
     fieldLabel = {};
+    groupLabel = {};
     levels.clear();
     graftCount = 0;
     grafting.reset();
@@ -87,10 +88,22 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
         element.label.assign(context.getText(common.accessibilityLabel));
     }
 
+    if (!groupLabel.empty() && element.actions != 0) {
+        element.label.insert(0, element.label.empty() ? "" : ", ");
+        element.label.insert(0, groupLabel);
+    }
+
+    // The tooltip names a control that nothing else names, such as a button with an icon alone, and explains one that has a name.
+    const std::string_view tooltip = context.getText(common.tooltip);
+    const bool named = !element.label.empty();
+    if (!named) {
+        element.label.assign(tooltip);
+    }
+
     if (!common.accessibilityHint.isEmpty()) {
         element.hint.assign(context.getText(common.accessibilityHint));
-    } else if (!common.tooltip.isEmpty()) {
-        element.hint.assign(context.getText(common.tooltip));
+    } else if (named && tooltip != element.label) {
+        element.hint.assign(tooltip);
     }
 
     if (!component.isEnabled()) {
@@ -124,6 +137,12 @@ void AccessibilityTree::leave(const FocusNavigator& focus) {
     }
 
     element.actions |= Element::Focus;
+}
+
+void AccessibilityTree::aim(ItemStack::Id target) noexcept {
+    if (findDrawnElement() != nullptr) {
+        targets[*levels.back().element] = target;
+    }
 }
 
 platform::AccessibilityElement* AccessibilityTree::findDrawnElement() noexcept {
