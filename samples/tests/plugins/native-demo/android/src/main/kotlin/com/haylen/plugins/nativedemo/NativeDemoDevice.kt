@@ -60,7 +60,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         registerSharing()
     }
 
-    // Ends what an earlier app of the process left running.
+    // Ends what the app that stops left running.
     fun stop() {
         cancelWaitingCamera()
         closeCamera()

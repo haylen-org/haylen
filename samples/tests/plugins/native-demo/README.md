@@ -788,7 +788,7 @@ end)
 
 | Method or event | Params or payload | Answer |
 | --- | --- | --- |
-| `native-demo.start` | `{}`, sent by the Lua API when it loads | `null`. Stops the ticks, the streams and the bursts and removes the banner that an earlier app of the process left, and sends `lastError`. |
+| `native-demo.start` | `{}`, sent by the Lua API when it loads | `null`. Sends `lastError` when the app before it in the process stopped with an error. |
 | `native-demo.echo` | `{value}` | `{echo, thread, language}` |
 | `native-demo.engineInfo` | `{}` | `{part, language, engine}`. The engine part answers it on every platform. |
 | `native-demo.windowHandles` | `{}` | `{system, handles, frameOnMain}`. The engine part answers it on every platform. |

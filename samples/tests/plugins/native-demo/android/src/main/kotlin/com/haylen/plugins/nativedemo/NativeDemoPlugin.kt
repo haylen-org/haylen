@@ -71,6 +71,8 @@ class NativeDemoPlugin : HaylenPlugin() {
         registerEngineService()
         NativeDemoViews.add(context)
 
+        // The process goes on when an app stops, so the plugin ends what that app started.
+        context.on("appStopping") { stopWork() }
         // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
         context.on("appErrorRaised") { fields ->
             lastError = JSONObject().put("message", fields.optString("message")).put("file", fields.optString("file")).put("line", fields.optInt("line")).put("language", LANGUAGE)
@@ -101,21 +103,24 @@ class NativeDemoPlugin : HaylenPlugin() {
 
         context.addHandler("parameters") { _, reply -> reply.success(context.parameters()) }
 
-        // Every app that loads the Lua API sends `start`. The plugin ends what an earlier app of the process left running and hands the new app the error that stopped the earlier one.
+        // Every app that loads the Lua API sends `start`, and the plugin hands it the error that stopped the app before it in the process.
         context.addHandler("start") { _, reply ->
-            stopTicking()
-            stopBursts()
-            video?.stop()
-            video = null
-            tone?.stop()
-            tone = null
-            banner?.remove()
-            banner = null
-            device.stop()
             lastError?.let { context.emit("lastError", it, HaylenEmitOptions.RETAIN) }
             lastError = null
             reply.success(null)
         }
+    }
+
+    private fun stopWork() {
+        stopTicking()
+        stopBursts()
+        video?.stop()
+        video = null
+        tone?.stop()
+        tone = null
+        banner?.remove()
+        banner = null
+        device.stop()
     }
 
     // The bytes of the app arrive as a `ByteArray` in the parameters, and a `ByteArray` in the answer crosses back as bytes.

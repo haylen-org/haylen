@@ -74,6 +74,14 @@ export class NativeDemoSimulations {
         }
     }
 
+    // The person may answer the browser after the app gave the call up, such as by stopping, and nothing hears the camera or the microphone then.
+    static endGivenUp(signal, media) {
+        if (signal.aborted) {
+            media.getTracks().forEach((track) => track.stop());
+            throw NativeDemoShared.failure("The app gave the call up.", "cancelled");
+        }
+    }
+
     // A dialog over the canvas with a title, a message and a button for each choice, the way the sheets of SDKs ask. It resolves with the index of the choice, or `null` for the choice that cancels and for Escape, and the screen that the app gives up closes it.
     static ask(screen, title, message, choices, cancel) {
         return new Promise((resolve) => {
@@ -203,7 +211,7 @@ export class NativeDemoSimulations {
         this.map = null;
     }
 
-    // Ends what an earlier app of the page left running.
+    // Ends what the app that stops left running.
     stop() {
         this.stopCamera();
         this.stopMicrophone();
@@ -213,13 +221,13 @@ export class NativeDemoSimulations {
     addHandlers() {
         const context = this.context;
         const language = NativeDemoShared.kLanguage;
-        context.addHandler("startCamera", (params) => this.startCamera(params));
+        context.addHandler("startCamera", (params, { signal }) => this.startCamera(params, signal));
         context.addHandler("stopCamera", () => {
             this.stopCamera();
             return null;
         });
         context.addHandler("takePhoto", () => this.takePhoto());
-        context.addHandler("startMicrophone", () => this.startMicrophone());
+        context.addHandler("startMicrophone", (params, { signal }) => this.startMicrophone(signal));
         context.addHandler("stopMicrophone", () => {
             this.stopMicrophone();
             return null;
@@ -250,7 +258,7 @@ export class NativeDemoSimulations {
     }
 
     // The camera plays in a video element of its own, which a timer copies into the stream 30 times per second. A facing asks the browser for exactly that camera, so a device without one fails instead of showing another camera, and the answer tells the facing that the browser reports for the camera that opened.
-    async startCamera(params) {
+    async startCamera(params, signal) {
         this.context.require({ secureContext: true, api: "navigator.mediaDevices.getUserMedia", permissionsPolicy: "camera" });
         this.stopCamera();
         const camera = this.camera;
@@ -262,9 +270,12 @@ export class NativeDemoSimulations {
             absent = `This device has no camera that faces ${params.facing}.`;
         }
 
-        camera.media = await NativeDemoSimulations.openMedia({ video }, "the camera", absent, { message: "The camera did not start: ", code: "cameraFailed" });
+        const media = await NativeDemoSimulations.openMedia({ video }, "the camera", absent, { message: "The camera did not start: ", code: "cameraFailed" });
+        NativeDemoSimulations.endGivenUp(signal, media);
+        camera.media = media;
         camera.video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, srcObject: camera.media });
         await camera.video.play();
+        NativeDemoSimulations.endGivenUp(signal, media);
         camera.timer = setInterval(() => camera.stream.push(camera.video), 1000 / NativeDemoShared.kFramesPerSecond);
         const reported = camera.media.getVideoTracks()[0].getSettings().facingMode;
         const facing = Object.keys(facingModes).find((name) => facingModes[name] === reported) || "unspecified";
@@ -284,15 +295,18 @@ export class NativeDemoSimulations {
     }
 
     // The microphone plays into an audio worklet whose processor posts every block of samples to the page, which pushes them into the stream and measures their level about ten times per second.
-    async startMicrophone() {
+    async startMicrophone(signal) {
         this.context.require({ secureContext: true, api: ["navigator.mediaDevices.getUserMedia", "AudioWorkletNode"], permissionsPolicy: "microphone" });
         this.stopMicrophone();
         const microphone = this.microphone;
-        microphone.media = await NativeDemoSimulations.openMedia({ audio: true }, "the microphone", "This device has no microphone.", { message: "The microphone did not start: ", code: "microphoneFailed" });
+        const media = await NativeDemoSimulations.openMedia({ audio: true }, "the microphone", "This device has no microphone.", { message: "The microphone did not start: ", code: "microphoneFailed" });
+        NativeDemoSimulations.endGivenUp(signal, media);
+        microphone.media = media;
         microphone.audio = new AudioContext();
         const sampleRate = microphone.audio.sampleRate;
         microphone.stream = this.context.openAudioStream("microphone", { sampleRate, channels: 1 });
         await microphone.audio.audioWorklet.addModule(URL.createObjectURL(new Blob([NativeDemoSimulations.kMicrophoneProcessor], { type: "text/javascript" })));
+        NativeDemoSimulations.endGivenUp(signal, media);
         const node = new AudioWorkletNode(microphone.audio, "native-demo-microphone");
         microphone.squares = 0;
         microphone.measured = 0;

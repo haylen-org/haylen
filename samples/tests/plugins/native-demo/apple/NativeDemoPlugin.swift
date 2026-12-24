@@ -190,6 +190,10 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         registerRequirements(context)
         registerDependency(context)
         NativeDemoViews.add(context)
+        // The process goes on when an app stops, so the plugin ends what that app started.
+        context.on("appStopping") { [unowned self] _ in
+            self.stopWork()
+        }
         // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
         context.on("appErrorRaised") { fields in
             self.lastError = ["message": fields["message"] ?? "", "file": fields["file"] ?? "", "line": fields["line"] ?? 0, "language": Self.language]
@@ -242,24 +246,27 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             return nil
         }
 
-        // Every app that loads the Lua API sends `start`. The plugin ends what an earlier app of the process left running and hands the new app the error that stopped the earlier one.
+        // Every app that loads the Lua API sends `start`, and the plugin hands it the error that stopped the app before it in the process.
         context.addHandler("start") { [unowned self] (_: Empty) async throws -> Empty in
-            self.stopTicking()
-            self.stopBursts()
-            self.video?.stop()
-            self.video = nil
-            self.tone?.stop()
-            self.tone = nil
-            self.banner?.remove()
-            self.banner = nil
-            self.device?.stop()
-            self.gamepad?.hide()
             if let failure = self.lastError {
                 context.emit("lastError", payload: failure, options: .retain)
                 self.lastError = nil
             }
             return Empty()
         }
+    }
+
+    private func stopWork() {
+        stopTicking()
+        stopBursts()
+        video?.stop()
+        video = nil
+        tone?.stop()
+        tone = nil
+        banner?.remove()
+        banner = nil
+        device?.stop()
+        gamepad?.hide()
     }
 
     // Bytes cross as `Data` in the dictionaries of the Objective-C API of the context, since the helpers for Codable values carry JSON alone.

@@ -460,6 +460,8 @@ export class NativeDemo {
 
         window.addEventListener("hashchange", () => this.openUrl());
         this.openUrl();
+        // The page goes on when an app stops, so the plugin ends what that app started.
+        context.on("appStopping", () => this.stopWork());
         // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
         context.on("appErrorRaised", (fields) => {
             this.lastError = { message: fields.message, file: fields.file, line: fields.line, language };
@@ -576,14 +578,17 @@ export class NativeDemo {
         });
     }
 
-    // Every app that loads the Lua API sends `start`. The plugin ends what an earlier app of the page left running and hands the new app the error that stopped the earlier one.
-    start() {
+    stopWork() {
         this.stopTicking();
         this.stopVideo();
         this.stopTone();
         this.stopBursts();
         this.simulations.stop();
         this.removeBanner();
+    }
+
+    // Every app that loads the Lua API sends `start`, and the plugin hands it the error that stopped the app before it in the page.
+    start() {
         if (this.lastError) {
             this.context.emit("lastError", this.lastError, { retain: true });
             this.lastError = null;

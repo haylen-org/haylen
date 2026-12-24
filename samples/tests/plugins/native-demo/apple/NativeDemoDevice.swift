@@ -96,7 +96,7 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
         registerSharing()
     }
 
-    // Ends what an earlier app of the process left running.
+    // Ends what the app that stops left running.
     func stop() {
         #if !os(tvOS)
         camera?.stop()
@@ -114,6 +114,8 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
             throw HaylenFailure("Apple TV has no camera.", code: "unsupported")
             #else
             try await self.access.requireCapture(.video)
+            // The person may answer after the app gave the call up, such as by stopping.
+            try Task.checkCancellation()
             guard let stream = self.context.openVideoStream("camera", options: HaylenVideoStream.Options(format: .BGRA8, width: NativeDemoCamera.width, height: NativeDemoCamera.height)) else {
                 throw HaylenFailure("The video stream \"camera\" did not open.", code: "streamFailed")
             }
@@ -158,6 +160,8 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
             throw HaylenFailure("Apple TV gives apps no microphone.", code: "unsupported")
             #else
             try await self.access.requireCapture(.audio)
+            // The person may answer after the app gave the call up, such as by stopping.
+            try Task.checkCancellation()
             self.microphone?.stop()
             let context = self.context
             let microphone = try NativeDemoMicrophone(context: context) { level in

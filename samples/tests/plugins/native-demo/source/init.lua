@@ -5,7 +5,7 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('native-demo')
 local demo = {}
 
--- Every app that loads the module tells the native part that it started, which then stops what an earlier app of the process left running and sends `lastError` when that app stopped with an error.
+-- Every app that loads the module tells the native part that it started, which then sends `lastError` when the app before it in the process stopped with an error.
 if handle.native then
     handle:send('start')
 end
