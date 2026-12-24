@@ -512,6 +512,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     splats.emplace_back();
     clipGroups.push_back(options.clipGroup);
     changed.entryOfPlace.push_back(Places::kAbsent);
+    reshown.entryOfPlace.push_back(Places::kAbsent);
     deformed.entryOfPlace.push_back(Places::kAbsent);
     rebounded.entryOfPlace.push_back(Places::kAbsent);
     attributed.entryOfPlace.push_back(Places::kAbsent);
@@ -547,6 +548,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     attributesVersion += attributed.list.empty() ? 0U : 1U;
     ++materialsVersion;
     changed.remove(place);
+    reshown.remove(place);
     deformed.remove(place);
     rebounded.remove(place);
     attributed.remove(place);
@@ -555,6 +557,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
         const bool lastAttributed = attributed.contains(last);
         const bool holdsBlocks = blocked.contains(last);
         changed.remove(last);
+        reshown.remove(last);
         deformed.remove(last);
         rebounded.remove(last);
         attributed.remove(last);
@@ -609,6 +612,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     splats.pop_back();
     clipGroups.pop_back();
     changed.entryOfPlace.pop_back();
+    reshown.entryOfPlace.pop_back();
     deformed.entryOfPlace.pop_back();
     rebounded.entryOfPlace.pop_back();
     attributed.entryOfPlace.pop_back();
@@ -744,7 +748,11 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
     }
 
     checkMaterials(value);
-    materialsVersion += materials[place] == value ? 0U : 1U;
+    if (materials[place] != value) {
+        ++materialsVersion;
+        reshown.add(place);
+    }
+
     materials[place] = std::move(value);
     contours[place] = measureContours(materials[place]);
 }
@@ -831,9 +839,16 @@ void RenderWorld3D::checkCustomData(math::Vec4 value) {
     }
 }
 
+template <typename T> void RenderWorld3D::show(std::vector<T>& values, std::uint32_t place, T value) {
+    if (values[place] != value) {
+        values[place] = value;
+        reshown.add(place);
+    }
+}
+
 void RenderWorld3D::setLayers(MeshInstance3D instance, std::uint32_t value) {
     checkThread();
-    layers[placeOf(instance)] = value;
+    show(layers, placeOf(instance), value);
 }
 
 void RenderWorld3D::setStencil(MeshInstance3D instance, std::uint8_t value) {
@@ -845,17 +860,17 @@ void RenderWorld3D::setStencil(MeshInstance3D instance, std::uint8_t value) {
 void RenderWorld3D::setCastsShadows(MeshInstance3D instance, bool value) {
     checkThread();
     const std::uint32_t place = placeOf(instance);
-    castsShadows[place] = value && !splats[place] ? 1 : 0;
+    show(castsShadows, place, static_cast<std::uint8_t>(value && !splats[place] ? 1 : 0));
 }
 
 void RenderWorld3D::setReceivesShadows(MeshInstance3D instance, bool value) {
     checkThread();
-    receivesShadows[placeOf(instance)] = value ? 1 : 0;
+    show(receivesShadows, placeOf(instance), static_cast<std::uint8_t>(value ? 1 : 0));
 }
 
 void RenderWorld3D::setShadowOnly(MeshInstance3D instance, bool value) {
     checkThread();
-    shadowOnly[placeOf(instance)] = value ? 1 : 0;
+    show(shadowOnly, placeOf(instance), static_cast<std::uint8_t>(value ? 1 : 0));
 }
 
 void RenderWorld3D::setCulled(MeshInstance3D instance, bool value) {
@@ -865,14 +880,14 @@ void RenderWorld3D::setCulled(MeshInstance3D instance, bool value) {
 
 void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
     checkThread();
-    visible[placeOf(instance)] = value ? 1 : 0;
+    show(visible, placeOf(instance), static_cast<std::uint8_t>(value ? 1 : 0));
 }
 
 void RenderWorld3D::setDrawDistance(MeshInstance3D instance, float minDistance, float maxDistance) {
     checkThread();
     const std::uint32_t place = placeOf(instance);
     checkDrawDistance(minDistance, maxDistance);
-    drawDistances[place] = {minDistance, maxDistance};
+    show(drawDistances, place, math::Vec2{minDistance, maxDistance});
 }
 
 void RenderWorld3D::setLodBias(MeshInstance3D instance, float value) {
@@ -1819,6 +1834,7 @@ LodGroup3D RenderWorld3D::addLodGroup(const LodGroups3D::Options& options) {
 
 void RenderWorld3D::removeLodGroup(LodGroup3D group) {
     checkThread();
+    noteLodGroups();
     lodGroups.remove(group);
 }
 
@@ -1828,7 +1844,12 @@ bool RenderWorld3D::containsLodGroup(LodGroup3D group) const noexcept {
 
 void RenderWorld3D::setLodGroup(LodGroup3D group, const LodGroups3D::Options& value) {
     checkThread();
+    const LodGroups3D::Options& options = getLodGroup(group);
+    const bool moves = options.lodGroup != value.lodGroup || options.lodGroupLevel != value.lodGroupLevel || options.minLodLevel != value.minLodLevel;
     lodGroups.set(group, value);
+    if (moves) {
+        noteLodGroups();
+    }
 }
 
 const LodGroups3D::Options& RenderWorld3D::getLodGroup(LodGroup3D group) const {
@@ -1846,13 +1867,24 @@ std::uint32_t RenderWorld3D::getLodGroupLevel(LodGroup3D group) const {
 
 void RenderWorld3D::joinLodGroup(MeshInstance3D instance, const LodGroups3D::Membership& value) {
     checkThread();
-    static_cast<void>(placeOf(instance));
-    lodGroups.join(instance.slot, value);
+    const std::uint32_t place = placeOf(instance);
+    if (lodGroups.getMembership(instance.slot) != value) {
+        lodGroups.join(instance.slot, value);
+        reshown.add(place);
+    }
 }
 
 LodGroups3D::Membership RenderWorld3D::getMembership(MeshInstance3D instance) const {
     static_cast<void>(placeOf(instance));
     return lodGroups.getMembership(instance.slot);
+}
+
+void RenderWorld3D::noteLodGroups() {
+    for (std::uint32_t place = 0; place < meshes.size(); ++place) {
+        if (lodGroups.getMembership(instanceSlots.slotOfPlace[place]).group.isValid()) {
+            reshown.add(place);
+        }
+    }
 }
 
 void RenderWorld3D::updateLodGroups() {
@@ -1949,7 +1981,12 @@ void RenderWorld3D::clearChanged() noexcept {
         teleported[place] = 0;
     }
 
+    for (const std::uint32_t place : reshown.list) {
+        reshown.entryOfPlace[place] = Places::kAbsent;
+    }
+
     changed.list.clear();
+    reshown.list.clear();
     clips.keepFrames();
     clearedClips = clips.getVersion();
 }

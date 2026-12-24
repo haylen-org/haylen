@@ -75,7 +75,12 @@ bool TraceScene3D::isTouched(const RenderWorld3D& world) const noexcept {
         return true;
     }
 
-    return std::ranges::any_of(world.getChanged(), [&](std::uint32_t place) { return place < world.size() && (list.roles[place] != Role::Drawn || isTraceable(instances, place)); });
+    // clang-format off
+    const auto touches = [&list, &instances, &world](std::uint32_t place) {
+        return place < world.size() && (list.roles[place] != Role::Drawn || isTraceable(instances, place));
+    };
+    // clang-format on
+    return std::ranges::any_of(world.getChanged(), touches) || std::ranges::any_of(world.getReshown(), touches);
 }
 
 void TraceScene3D::renderTextures() {

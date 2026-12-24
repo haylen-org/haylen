@@ -909,11 +909,14 @@ class RenderWorld3D final {
     [[nodiscard]] std::span<const std::uint32_t> getChanged() const noexcept {
         return changed.list;
     }
-    void clearChanged() noexcept;
 
-    // Whether an instance or a clip group changed since the renderer last cleared the changes.
+    // The places of the instances whose materials, layers, shadows, visibility, distances or group of levels changed in that time, each once, which changes what shows of them and no record of the GPU.
+    [[nodiscard]] std::span<const std::uint32_t> getReshown() const noexcept {
+        return reshown.list;
+    }
+    void clearChanged() noexcept;
     [[nodiscard]] bool hasChanged() const noexcept {
-        return !changed.list.empty() || hasChangedClips();
+        return !changed.list.empty() || !reshown.list.empty() || hasChangedClips();
     }
     [[nodiscard]] bool hasChangedClips() const noexcept {
         return clips.getVersion() != clearedClips;
@@ -1092,6 +1095,12 @@ class RenderWorld3D final {
     [[nodiscard]] bool isCutAway(std::uint32_t place, const math::Sphere3D& sphere, const Camera3D* camera) const;
     [[nodiscard]] math::Sphere3D getLocalBounds(std::uint32_t place) const noexcept;
     void placeInstance(std::uint32_t place) noexcept;
+
+    // Sets the value of a place in a list of what an instance shows, and notes the place once the value is another one.
+    template <typename T> void show(std::vector<T>& values, std::uint32_t place, T value);
+
+    // Notes every instance of a group of levels, since a group that leaves or moves among the others changes which instances rays meet.
+    void noteLodGroups();
     void placeBatch(std::uint32_t place);
     void followBounds();
 
@@ -1211,8 +1220,9 @@ class RenderWorld3D final {
     // The version of the clip groups at the last clearing of the changes.
     std::uint64_t clearedClips = 0;
 
-    // The places that changed.
+    // The places that changed, and those that only show otherwise.
     Places changed;
+    Places reshown;
 
     std::vector<std::shared_ptr<Part>> parts;
     std::vector<PointerRecord> pointers;

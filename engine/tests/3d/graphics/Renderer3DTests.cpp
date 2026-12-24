@@ -4038,6 +4038,27 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     EXPECT_FALSE(isDone());
     ASSERT_TRUE(fixture.frameUntil(isDone));
 
+    // An instance that shows otherwise without a move starts the image over too.
+    // clang-format off
+    const std::vector<std::pair<std::string_view, std::function<void()>>> changes{
+        {"materials", [this, instance] { world->setMaterials(instance, {Material3D::create({.baseColor = math::Color::black()})}); }},
+        {"layers", [this, instance] { world->setLayers(instance, 1); }},
+        {"casts shadows", [this, instance] { world->setCastsShadows(instance, false); }},
+        {"receives shadows", [this, instance] { world->setReceivesShadows(instance, false); }},
+        {"shadow only", [this, instance] { world->setShadowOnly(instance, true); }},
+        {"shows again", [this, instance] { world->setShadowOnly(instance, false); }},
+        {"draw distance", [this, instance] { world->setDrawDistance(instance, 0.0F, 50.0F); }},
+        {"hidden", [this, instance] { world->setVisible(instance, false); }},
+        {"visible", [this, instance] { world->setVisible(instance, true); }},
+    };
+    // clang-format on
+    for (const auto& [name, change] : changes) {
+        change();
+        fixture.frames(1);
+        EXPECT_FALSE(isDone()) << name;
+        ASSERT_TRUE(fixture.frameUntil(isDone)) << name;
+    }
+
     // A render target on a material starts the image over in the frames that draw into it alone.
     const graphics::RenderTarget screen = fixture.engine().getGraphics().createRenderTarget(4, 4);
     bool drawsScreen = true;
