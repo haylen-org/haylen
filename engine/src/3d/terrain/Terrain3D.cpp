@@ -54,7 +54,9 @@ Terrain3D::Terrain3D(const Options& value) : options(value) {
         ranges[static_cast<std::size_t>(level)].assign(side * side, Range{});
     }
 
+    painted.assign(ranges.front().size(), 0);
     changed(0, 0, cells, cells);
+    markPainted(0, 0, cells, cells);
 }
 
 void Terrain3D::setPosition(math::Vec3 value) {
@@ -108,6 +110,9 @@ void Terrain3D::assign(const Terrain3D& other) {
             range.revision += passed;
         }
     }
+    for (std::uint32_t& change : painted) {
+        change += passed;
+    }
 }
 
 void Terrain3D::setHeights(std::span<const std::uint8_t> bytes, HeightFormat format) {
@@ -158,6 +163,7 @@ void Terrain3D::setWeights(std::span<const std::uint8_t> values) {
     }
 
     ++revision;
+    markPainted(0, 0, options.resolution - 1, options.resolution - 1);
 }
 
 void Terrain3D::setDensityValues(std::span<const std::uint8_t> values) {
@@ -469,13 +475,17 @@ void Terrain3D::restore(const Edit& edit) {
     const auto maps = static_cast<std::size_t>(options.densityMaps);
     std::size_t item = 0;
     bool reshapes = false;
+    bool repaints = false;
     for (int r = edit.row; r < edit.row + edit.rows; ++r) {
         for (int c = edit.column; c < edit.column + edit.columns; ++c) {
             const std::size_t sample = static_cast<std::size_t>(r) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(c);
             reshapes = reshapes || heights[sample] != edit.heights[item] || holes[sample] != edit.holes[item];
             heights[sample] = edit.heights[item];
             holes[sample] = edit.holes[item];
-            std::copy_n(edit.weights.begin() + static_cast<std::ptrdiff_t>(item * layers), layers, weights.begin() + static_cast<std::ptrdiff_t>(sample * layers));
+            const std::span<const std::uint8_t> given = std::span(edit.weights).subspan(item * layers, layers);
+            const std::span<std::uint8_t> kept = std::span(weights).subspan(sample * layers, layers);
+            repaints = repaints || !std::ranges::equal(given, kept);
+            std::ranges::copy(given, kept.begin());
             std::copy_n(edit.density.begin() + static_cast<std::ptrdiff_t>(item * maps), maps, density.begin() + static_cast<std::ptrdiff_t>(sample * maps));
             ++item;
         }
@@ -485,6 +495,9 @@ void Terrain3D::restore(const Edit& edit) {
         changed(edit.column, edit.row, edit.column + edit.columns - 1, edit.row + edit.rows - 1);
     } else {
         ++revision;
+    }
+    if (repaints) {
+        markPainted(edit.column, edit.row, edit.column + edit.columns - 1, edit.row + edit.rows - 1);
     }
 }
 
@@ -594,6 +607,9 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
     } else {
         changed(firstColumn, firstRow, lastColumn, lastRow);
     }
+    if (brush.kind == BrushKind::Paint) {
+        markPainted(firstColumn, firstRow, lastColumn, lastRow);
+    }
 
     return edit;
 }
@@ -697,6 +713,44 @@ bool Terrain3D::hasHole(int column, int row, int lastColumn, int lastRow) const 
     }
 
     return false;
+}
+
+void Terrain3D::markPainted(int column, int row, int lastColumn, int lastRow) noexcept {
+    const int side = getChunksPerSide(0);
+    const int lastChunkColumn = std::min(lastColumn / options.chunkCells, side - 1);
+    const int lastChunkRow = std::min(lastRow / options.chunkCells, side - 1);
+    for (int chunkRow = std::min(row / options.chunkCells, side - 1); chunkRow <= lastChunkRow; ++chunkRow) {
+        for (int chunkColumn = std::min(column / options.chunkCells, side - 1); chunkColumn <= lastChunkColumn; ++chunkColumn) {
+            painted[static_cast<std::size_t>(chunkRow) * static_cast<std::size_t>(side) + static_cast<std::size_t>(chunkColumn)] = revision;
+        }
+    }
+}
+
+// Each sample belongs to one chunk here, and the last chunk of a side also holds the last sample.
+std::optional<Terrain3D::Block> Terrain3D::findPainted(std::uint32_t since) const noexcept {
+    const int side = getChunksPerSide(0);
+    int first = side;
+    int last = -1;
+    int firstRow = side;
+    int lastRow = -1;
+    for (int row = 0; row < side; ++row) {
+        for (int column = 0; column < side; ++column) {
+            if (painted[static_cast<std::size_t>(row) * static_cast<std::size_t>(side) + static_cast<std::size_t>(column)] > since) {
+                first = std::min(first, column);
+                last = std::max(last, column);
+                firstRow = std::min(firstRow, row);
+                lastRow = row;
+            }
+        }
+    }
+
+    if (last < 0) {
+        return std::nullopt;
+    }
+
+    const int endColumn = last == side - 1 ? options.resolution : (last + 1) * options.chunkCells;
+    const int endRow = lastRow == side - 1 ? options.resolution : (lastRow + 1) * options.chunkCells;
+    return Block{.column = first * options.chunkCells, .row = firstRow * options.chunkCells, .columns = endColumn - first * options.chunkCells, .rows = endRow - firstRow * options.chunkCells};
 }
 
 // Brings the ranges of the chunks whose meshes read a sample of the region up to date, from the smallest chunks to the whole terrain. Chunks share the samples of their edges, and the normals there read one sample past them.

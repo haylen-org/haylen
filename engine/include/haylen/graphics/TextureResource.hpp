@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -120,6 +121,12 @@ class TextureResource final {
     // Grows with every change of the pixels that reaches the texture from the CPU, an update of a dynamic texture or an image that replaces its own, so a renderer that keeps what it drew with the texture knows when it changed.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
         return viewed != nullptr ? viewed->revision : revision;
+    }
+
+    // The region of a layer whose pixels wait for their upload, or nothing while none do. An update of the layer before that upload reads the pixels of this region too, so what writes only a part of them fills both.
+    [[nodiscard]] std::optional<gpu::Device::Region> getWaitingRegion(int layer) const {
+        const StagedLayer& waiting = staged.at(static_cast<std::size_t>(layer));
+        return waiting.pending ? std::optional(waiting.region) : std::nullopt;
     }
 
     // Whether the GPU may write the pixels of the texture in any frame, as it draws an image of a render target and dispatches write a storage texture.

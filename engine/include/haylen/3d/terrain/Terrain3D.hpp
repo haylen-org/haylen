@@ -86,6 +86,14 @@ class Terrain3D final {
         std::uint32_t revision = 0;
     };
 
+    // A block of samples, from the one of its smallest x and z.
+    struct Block {
+        int column = 0;
+        int row = 0;
+        int columns = 0;
+        int rows = 0;
+    };
+
     static constexpr int kMinResolution = 3;
     static constexpr int kMaxResolution = 2049;
     static constexpr int kMinChunkCells = 2;
@@ -179,6 +187,9 @@ class Terrain3D final {
     void setWeights(std::span<const std::uint8_t> values);
     void setDensityValues(std::span<const std::uint8_t> values);
 
+    // The block of whole chunks that holds every weight that changed after the revision, or nothing when none did, so what shows the weights reads only those again.
+    [[nodiscard]] std::optional<Block> findPainted(std::uint32_t since) const noexcept;
+
     // Throws `std::out_of_range` for a layer, map or sample that the terrain does not have.
     [[nodiscard]] std::uint8_t getWeight(int layer, int column, int row) const;
     [[nodiscard]] std::uint8_t getDensity(int map, int column, int row) const;
@@ -259,6 +270,7 @@ class Terrain3D final {
     void restore(const Edit& edit);
     void paint(std::size_t sample, int layer, float amount, math::Random& random);
     [[nodiscard]] static int roundShare(float value, math::Random& random) noexcept;
+    void markPainted(int column, int row, int lastColumn, int lastRow) noexcept;
     void checkBytes(std::size_t given, std::size_t expected, std::string_view what) const;
     void changed(int column, int row, int lastColumn, int lastRow);
 
@@ -269,6 +281,8 @@ class Terrain3D final {
     std::vector<std::uint8_t> weights;
     std::vector<std::uint8_t> density;
     std::vector<std::vector<Range>> ranges;
+    // The revision of the last change of the weights in each of the smallest chunks.
+    std::vector<std::uint32_t> painted;
     std::uint32_t revision = 0;
 };
 
