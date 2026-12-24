@@ -46,7 +46,7 @@ function Lifecycle:enter()
     })
     for _, name in ipairs(kOrder) do
         self.counts[name] = 0
-        name:connect(function()
+        events.on(name, function()
             self.counts[name] = self.counts[name] + 1
             self.log:add(self.clock, string.format('The event "%s" arrived %s, in the app state "%s".', name, audio.interrupted() and 'while an interruption holds the sound' or 'with the sound free', haylen.appState()), kEvents[name])
         end, {owner = self})
@@ -54,7 +54,7 @@ function Lifecycle:enter()
     events.on('audioUnlocked', function() self.log:add(self.clock, 'The browser let the sound play after the first click, tap or key on the page.', Test.muted) end, {owner = self})
     -- The engine publishes the interruptions of the platform before it turns them into the audio events.
     for _, name in ipairs({'interruptionBegan', 'interruptionEnded'}) do
-        name:connect(function() self.log:add(self.clock, 'The platform sent "' .. name .. '".', Test.muted) end, {owner = self})
+        events.on(name, function() self.log:add(self.clock, 'The platform sent "' .. name .. '".', Test.muted) end, {owner = self})
     end
     audio.playMusic(sounds.track(sounds.tracks[1].path), {fade = 1, volume = 0.7})
     self.log:add(0, string.format('The test started the calm loop in the app state "%s".', haylen.appState()), Test.ink)

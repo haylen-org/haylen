@@ -61,7 +61,7 @@ function EventChecklist:enter()
             ui.row{gap = 12, ui.label{text = name, font = 'monospace', grow = 1}, ui.badge{id = name .. '-state', text = text, tone = tone}},
             ui.label{id = name, text = detail, font = 'caption', color = 'textMuted'},
         }
-        name:connect(function(value)
+        events.on(name, function(value)
             self:record(name, value)
         end, {owner = self})
     end

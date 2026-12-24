@@ -1,4 +1,5 @@
 -- What `haylen.system` tells about the device, its theme, its battery, its power saving mode, its thermal state, its time zone and its languages with their changes as they happen, and the clipboard of the system, with the answer of each copy and read and the frames it took.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local system = require('haylen.system')
 local ui = require('haylen.ui')
@@ -70,7 +71,7 @@ function System:enter()
     self.lines = {}
     self.logged = 0
     for _, name in ipairs(System.events) do
-        name:connect(function(data)
+        events.on(name, function(data)
             self:record(string.format('Event "%s"', name), System.describeEvent(name, data))
         end, {owner = self})
     end

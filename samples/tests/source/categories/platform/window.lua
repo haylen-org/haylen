@@ -64,7 +64,7 @@ function Window:enter()
     self.previewCamera.anchor = 'topLeft'
     ui.setImage(Window.preview, self.previewTarget)
     for _, name in ipairs(Window.events) do
-        name:connect(function(value)
+        events.on(name, function(value)
             self:record(name, value)
         end, {owner = self})
     end
@@ -135,7 +135,7 @@ function Window:record(name, value)
     local detail = 'At frame ' .. haylen.frameIndex() .. '.'
     if type(value) == 'table' then
         if value.x then
-            detail = 'The area is ' .. rectText(value) .. '.'
+            detail = 'The area is ' .. Window.rectText(value) .. '.'
         elseif value.width then
             detail = string.format('The framebuffer is %.0f by %.0f pixels.', value.width, value.height)
         elseif value.fullscreen ~= nil then
@@ -178,7 +178,7 @@ function Window:values()
         fullscreen = Window.yesNo(window.fullscreen()),
         screenOn = Window.yesNo(window.keepScreenOn()),
         state = Window.quoted(haylen.appState()),
-        keyboard = self.keyboard and 'Shown over ' .. rectText(self.keyboard) or 'Hidden',
+        keyboard = self.keyboard and 'Shown over ' .. Window.rectText(self.keyboard) or 'Hidden',
         network = self.network,
     }
 end

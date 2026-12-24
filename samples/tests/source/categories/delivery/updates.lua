@@ -62,7 +62,7 @@ function Updates:enter()
         focus = 'check',
     }
     for _, name in ipairs(Updates.events) do
-        name:connect(function(event)
+        events.on(name, function(event)
             self:note(string.format('The event "%s" arrived', name), tostring(event and (event.code or event.reason or event.generation) or 'Without a payload'))
         end, {owner = self})
     end
