@@ -166,12 +166,12 @@ function LandChunks:stream(x, z, distance)
     end
     table.sort(missing, function(a, b) return a.away < b.away end)
     for index = 1, math.min(#missing, LandChunks.maximumBuilds - self.buildCount) do
-        self:build(missing[index].x, missing[index].z, distance)
+        self:build(missing[index].x, missing[index].z)
     end
 end
 
--- Builds one chunk in a task that the owner holds, and keeps it only when the land is the same and the balloon still wants it.
-function LandChunks:build(chunkX, chunkZ, distance)
+-- Builds one chunk in a task that the owner holds, and keeps it only when the land is still the same.
+function LandChunks:build(chunkX, chunkZ)
     local key = LandChunks.key(chunkX, chunkZ)
     local generation, size, scale = self.generation, LandChunks.size, LandChunks.scale
     self.building[key] = true
