@@ -19,7 +19,7 @@ namespace haylen::net {
 
 class WebRtcPeer;
 
-// The connections of one player to the other players of a session over the data channels of WebRTC, which reach a page of a browser as well as an app, through the service `haylen.platform.PeerConnections` of the platform. The session holds the peer of its player, whose players are the IDs that the app gives them, such as the IDs of its lobby. A player joins the peer once every channel of its connection opened. The peer keeps the session alive.
+// The connections of one player to the other players of a session over the data channels of WebRTC, which reach a page of a browser as well as an app, through the service `haylen.platform.PeerConnections` of the platform. The session holds the peer of its player, whose players are the IDs that the app gives them, such as the numbers that its server picked. A player joins the peer once every channel of its connection opened. The peer keeps the session alive.
 class WebRtcSession final : public SignalledSession, public std::enable_shared_from_this<WebRtcSession> {
   public:
     // A STUN or TURN server, which finds the way between the networks of two players or carries their bytes where no direct way exists.

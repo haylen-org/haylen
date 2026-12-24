@@ -1339,7 +1339,7 @@ print(server.port) -- 7400
 
 ## DirectSession
 
-A `DirectSession`, named `haylen.DirectSession` in messages, is the session that [`net.newDirectSession`](#netnewdirectsessionoptions) makes. It holds the [peer](#peer) of the player of this app, whose players are the IDs that the app gives them, such as the IDs of its lobby. Its peer keeps it alive, and the engine ends its connections when the app stops. Its methods are those of a [`WebRtcSession`](#webrtcsession): [`session:addPeer`](#sessionaddpeerrole-player), [`session:connect`](#sessionconnectplayer), [`session:signal`](#sessionsignalplayer-text) and [`session:receive`](#sessionreceive).
+A `DirectSession`, named `haylen.DirectSession` in messages, is the session that [`net.newDirectSession`](#netnewdirectsessionoptions) makes. It holds the [peer](#peer) of the player of this app, whose players are the IDs that the app gives them, such as the numbers that its server picked. Its peer keeps it alive, and the engine ends its connections when the app stops. Its methods are those of a [`WebRtcSession`](#webrtcsession): [`session:addPeer`](#sessionaddpeerrole-player), [`session:connect`](#sessionconnectplayer), [`session:signal`](#sessionsignalplayer-text) and [`session:receive`](#sessionreceive).
 
 A connection that fails arrives from `session:receive` as `failed` with one of these codes:
 
@@ -1361,7 +1361,7 @@ end
 
 ## WebRtcSession
 
-A `WebRtcSession`, named `haylen.WebRtcSession` in messages, is the session that [`net.newWebRtcSession`](#netnewwebrtcsessionoptions) makes. It holds the [peer](#peer) of the player of this app, whose players are the IDs that the app gives them, such as the IDs of its lobby. Its peer keeps it alive.
+A `WebRtcSession`, named `haylen.WebRtcSession` in messages, is the session that [`net.newWebRtcSession`](#netnewwebrtcsessionoptions) makes. It holds the [peer](#peer) of the player of this app, whose players are the IDs that the app gives them, such as the numbers that its server picked. Its peer keeps it alive.
 
 ### session:addPeer(role, player)
 

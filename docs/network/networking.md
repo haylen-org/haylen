@@ -279,7 +279,7 @@ A C++ app adds a `haylen::net::Http::Interceptor` to a client of its own with `a
 
 ## WebSockets
 
-A WebSocket is one connection that stays open, where the app and the server both send messages whenever they want. Open one with [`net.connectWebSocket(url, options)`](../lua-api/net.md#netconnectwebsocketurl-options), which takes a `ws://` address, or a `wss://` address for a connection encrypted with TLS, the encryption of HTTPS. The socket connects in the background and reports what happens through events: `open`, `message`, `error`, `close` and a few more that the [reference](../lua-api/net.md#socketonevent-listener-options) lists.
+A WebSocket is one connection that stays open, where the app and the server both send messages whenever they want. Open one with [`net.connectWebSocket(url, options)`](../lua-api/net.md#netconnectwebsocketurl-options), which takes a `ws://` address, or a `wss://` address for a connection encrypted with TLS, the encryption of HTTPS. The socket connects in the background and reports what happens through events: `connected`, `message`, `error`, `closed` and a few more that the [reference](../lua-api/net.md#socketonevent-listener-options) lists.
 
 ```lua
 local json = require('json')
@@ -314,7 +314,7 @@ A message that the app sends before the socket is open raises an error with the 
 
 ### How a socket lives
 
-The engine delivers the events of every socket at the start of each frame, in the order they arrived, before the app updates. It keeps a socket alive until the socket closes, so an app may keep only its listeners and let the socket object go. The `close` event is the last one: the socket then drops its listeners. When the app stops or restarts, the engine closes every open socket without a `close` event.
+The engine delivers the events of every socket at the start of each frame, in the order they arrived, before the app updates. It keeps a socket alive until the socket closes, so an app may keep only its listeners and let the socket object go. The `closed` event is the last one: the socket then drops its listeners. When the app stops or restarts, the engine closes every open socket without a `closed` event.
 
 On native builds every socket runs on the event loop of the engine, the same loop that runs timers, promises and HTTP, so its events reach the app on the frame thread and no socket keeps a thread of its own. The loop watches the socket only while it waits for the server or has bytes to write. Closing or releasing a socket never waits for the server, even while it still connects. This happens when the app restarts, when it quits or when it drops its last reference to the socket. The socket then reports nothing more, and a connection that still connects ends at once, also in the middle of the TLS handshake of a `wss://` address. The `connectTimeout` of an attempt covers the lookup of the host name, the connection, the TLS handshake and the upgrade request, which turns the HTTP connection into a WebSocket.
 
@@ -324,7 +324,7 @@ A native socket answers the pings of the server on its own, joins messages that 
 
 Networks drop. Turn on the option `reconnect`, and the socket opens a new connection by itself after a drop or a failed attempt. It goes on until the app closes it. It waits a little longer before each new attempt, with some chance in the wait, so many players who lost the same server never retry at the same moment. The [reference](../lua-api/net.md#reconnection) lists the settings of the waits.
 
-While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnected`, each planned attempt reports `reconnecting`, and each connection that opens reports `connected` again. Messages cannot be sent while the socket is not open, so keep them in a queue and send them on the next `open`.
+While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnected`, each planned attempt reports `reconnecting`, and each connection that opens reports `connected` again. Messages cannot be sent while the socket is not open, so keep them in a queue and send them on the next `connected`.
 
 ```lua
 local net = require('haylen.net')
@@ -807,7 +807,7 @@ Backpressure means that a sender slows down to the speed of the receiver, so dat
 
 - A socket of `haylen.net` queues what the app sends, and `socket.bufferedAmount` counts the bytes that still wait. An app that sends faster than the network takes waits until that number falls, as the [reference](../lua-api/net.md#socketbufferedamount) shows.
 - A WebTransport session queues what the app writes on its streams, and `transport.bufferedAmount` counts the bytes that still wait, while a datagram that finds no room is lost.
-- On native builds, the thread of a `haylen.net` socket keeps reading while it waits for room to write. So two sides that both send large messages never block each other, and messages up to `maxMessageSize`, 16 MiB by default, arrive whole.
+- On native builds, a socket of `haylen.net` keeps reading while it waits for room to write. So two sides that both send large messages never block each other, and messages up to `maxMessageSize`, 16 MiB by default, arrive whole.
 - An awaited `send` of the `socket` module waits until the data left for the peer. So a task that awaits its sends never queues more than the peer takes. Sends that nobody awaits queue up to `maxQueuedBytes`, 64 MiB by default, and a send past that rejects at once.
 - Requests of `http.client` hold their bodies in memory, up to `maxResponseBytes` for a response. The function `http.client.download` writes a response to a file as it arrives, `http.client.open` hands it to the app one piece per `response:read()` and holds the transfer back while the app does not read, and `http.client.stream` hands each piece to a callback, as [large downloads](#large-downloads) shows. The option `bodyFile` sends a file as the body of a request without reading it into memory.
 - A handler of a server inside the app streams a body with `ctx:write(data)`. Its promise settles once the data left for the client, so a handler that awaits its writes never holds more than the client takes.
@@ -815,13 +815,13 @@ Backpressure means that a sender slows down to the speed of the receiver, so dat
 
 ## Throughput within a frame
 
-The engine polls the event loop of Varn once per frame, with a budget of a quarter of the frame time, between 1 and 8 milliseconds, as the [architecture guide](../core/architecture.md#the-frame) describes. The loop runs in passes while they make progress and the budget lasts. Each pass serves every socket of the `socket` module and every connection of the servers of the `http` module until it would block. So a task that reads again after a receive reads in the same frame. A request to a server inside the app gets its answer within one frame, and a burst of datagrams or connections is served at once.
+The engine polls the event loop of Varn once per frame, with a budget of a quarter of the frame time, between 1 and 8 milliseconds, as the [architecture guide](../core/architecture.md#the-frame) describes. The loop runs in passes while they make progress and the budget lasts. Each pass serves every socket of `haylen.net` and of the `socket` module and every connection of the servers of the `http` module until it would block. So a task that reads again after a receive reads in the same frame. A request to a server inside the app gets its answer within one frame, and a burst of datagrams or connections is served at once.
 
-A socket of `haylen.net` runs on a thread of its own, so the budget of the poll never slows it. Its messages only wait for the next frame to reach Lua.
+The events of a socket of `haylen.net` reach Lua together, right after the poll that read them, at the start of the frame.
 
 ## The network state
 
-The function `haylen.networkState()` returns `'online'`, `'offline'` or `'unknown'`, and the events `networkOnline` and `networkOffline` report each change. Use them to show an offline badge, or to wait for the network before a retry. Windows, Linux and the headless platform never report the network, so the state stays `'unknown'` there. The [reference](../lua-api/haylen.md#haylennetworkstate) lists the platforms and their permissions.
+The function `haylen.networkState()` returns `'online'`, `'offline'` or `'unknown'`, and the events `networkOnline` and `networkOffline` report each change. Use them to show an offline badge, or to wait for the network before a retry. The state is `'unknown'` until the platform reports the network, usually by the first frame, and it stays so on the headless platform, which never does. The [reference](../lua-api/haylen.md#haylennetworkstate) lists the other cases and the permission of Android.
 
 ```lua
 local events = require('haylen.events')

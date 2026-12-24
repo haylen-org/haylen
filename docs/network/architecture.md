@@ -101,6 +101,7 @@ end
 ```
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/WebSocketServer.hpp"
 
@@ -144,6 +145,7 @@ end
 ```
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/UdpSession.hpp"
 
@@ -227,11 +229,12 @@ A direct session connects the player of a native app to other players over UDP, 
 local net = require('haylen.net')
 
 local session = net.newDirectSession({stunServers = {'stun:play.example.com:7401'}})
-local peer = session:addPeer('member', lobby.localId)
-session:connect(friend.id)
+local peer = session:addPeer('member', 1)
+session:connect(2)
 ```
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/DirectSession.hpp"
 #include "haylen/net/NetPlugin.hpp"
 
@@ -268,21 +271,24 @@ The tests `DirectExchangeTest` connect players over a simulated internet with ev
 
 A WebRTC session connects the players of a match over the data channels of WebRTC, which run directly between two players where their networks allow it and through a TURN server where they do not. A page of a browser, a desktop, a phone and a TV all open them, so a player in a browser plays straight with a player in a native app. Two native players also have the [UDP session](#udp-sessions), which needs no signals on a network that both reach. A [direct session](#direct-sessions) connects them across networks without the library of WebRTC. The session holds the peer of its player, so a match runs on it as it runs on the local network. Every connection opens three channels, one for each channel of the peer, so a message of the `unreliable` channel is sent once and never again. The largest message is 256 KiB on the reliable channels and 1200 bytes on the unreliable one, which fits in one packet of a network.
 
-The app gives every player its ID, such as the ID of its lobby, and carries the signals between two players, since WebRTC needs a way to reach a player before the connection exists. The session hands each signal to the app with `receive`, the app sends it to the other player through its server or a WebSocket, and that player hands it to its session with `signal`. One of the two players connects, and the other answers the first signal it gets.
+The app gives every player its ID, a whole number above `0` such as the one that its server picked, and carries the signals between two players, since WebRTC needs a way to reach a player before the connection exists. The session hands each signal to the app with `receive`, the app sends it to the other player through its server or a WebSocket, and that player hands it to its session with `signal`. One of the two players connects, and the other answers the first signal it gets.
 
 ```lua
 local net = require('haylen.net')
 local json = require('json')
 
+-- The server of the game numbered the three players of this match, and this app plays as the second one.
+local players, player = {1, 2, 3}, 2
 local session = net.newWebRtcSession({iceServers = {{urls = {'stun:stun.example.com'}}}})
-local peer = session:addPeer('member', lobby.localId)
-for _, member in ipairs(lobby.members) do
-    if member.id > lobby.localId then
-        session:connect(member.id)
+local peer = session:addPeer('member', player)
+for _, other in ipairs(players) do
+    if other > player then
+        session:connect(other)
     end
 end
 
--- The server of the lobby carries the signals between its members.
+-- The same server carries the signals between the players.
+local socket = net.connectWebSocket('wss://play.example.com/signals')
 socket:on('message', function(text)
     local message = json.decode(text)
     session:signal(message.from, message.signal)
@@ -306,6 +312,7 @@ return scene
 ```
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/WebRtcSession.hpp"
 
@@ -328,7 +335,7 @@ The tests `WebRtcConnectionsTest` run the suites `PeerContractTest` and `PeerMem
 
 ## WebTransport
 
-A WebTransport session connects the player of a page or of a native app to the server of a session over HTTP/3, which brings messages that may be lost to the browser, where no UDP socket opens. A WebSocket delivers everything in order, so one lost packet holds back every message after it, while a datagram of WebTransport arrives on its own or never. The session holds the client peer of its player, so a match runs on it as it runs on the other peers. The app gives the player its ID and the server its ID, `1` by default, such as the IDs that its lobby handed out.
+A WebTransport session connects the player of a page or of a native app to the server of a session over HTTP/3, which brings messages that may be lost to the browser, where no UDP socket opens. A WebSocket delivers everything in order, so one lost packet holds back every message after it, while a datagram of WebTransport arrives on its own or never. The session holds the client peer of its player, so a match runs on it as it runs on the other peers. The app gives the player its ID, such as the number that its server picked, and the server its ID, `1` by default.
 
 Once the session is ready, it opens two bidirectional streams: the first carries the messages of `reliableOrdered`, and the second those of `reliableUnordered`, so they never wait for the first. The messages of `unreliable` travel in datagrams, one message in each. Every message has the form of `MessageFraming`, so a server reads the channel of each from its first byte, whatever carried it. The largest message is 256 KiB on the reliable channels and the room of a datagram that the browser reports, less the channel byte, on the unreliable one. A larger unreliable message fails with a sentence that says to send it on a reliable channel, since a datagram is never split.
 
@@ -336,7 +343,8 @@ Once the session is ready, it opens two bidirectional streams: the first carries
 local net = require('haylen.net')
 
 local session = net.newWebTransportSession({url = 'https://play.example.com/match', serverPlayer = 1})
-local peer = session:addPeer(lobby.localId)
+local peer = session:addPeer(2)
+local joined = false
 local scene = {}
 
 function scene:update(dt)
@@ -344,17 +352,25 @@ function scene:update(dt)
         print('The session ended: ' .. item.text)
     end
 
+    -- The server joins once the session connected and leaves once it ends.
     for _, event in ipairs(peer:receive()) do
-        -- The same events as on the local network.
+        if event.kind == 'joined' then
+            joined = true
+        elseif event.kind == 'left' then
+            joined = false
+        end
     end
 
-    peer:send(1, net.encodeMessagePack({x = 4, y = 2}), {channel = 'unreliable'})
+    if joined then
+        peer:send(1, net.encodeMessagePack({x = 4, y = 2}), {channel = 'unreliable'})
+    end
 end
 
 return scene
 ```
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/WebTransportSession.hpp"
 
@@ -375,7 +391,7 @@ The session is one use of a WebTransport connection, whose streams and datagrams
 
 ### The WebTransport server
 
-A `WebTransportServer` is the server of a session for the WebTransport sessions of every platform, the pages of browsers included, which a dedicated server or an app on a desktop or a device opens. It listens on a UDP port while it holds its peer, the server of the session with the ID `1`, and every client whose session opens joins the peer as the next ID from `2` up, in the order the sessions opened. The client gives its own player an ID of its own, so a session whose IDs come from a lobby hands the same IDs to the server through its messages. The server reads the messages of each client in the form of `MessageFraming`, the first stream of its session for `reliableOrdered`, the second for `reliableUnordered` and its datagrams for `unreliable`, and its peer answers on the same streams. The largest message of the reliable channels is the `maxMessageSize` of its options, up to 256 KiB, and the largest unreliable message is the room of the smallest datagram of its clients, less the channel byte.
+A `WebTransportServer` is the server of a session for the WebTransport sessions of every platform, the pages of browsers included, which a dedicated server or an app on a desktop or a device opens. It listens on a UDP port while it holds its peer, the server of the session with the ID `1`, and every client whose session opens joins the peer as the next ID from `2` up, in the order the sessions opened. The client gives its own player an ID of its own, so an app that needs the same ID on both sides sends it to the server in a message. The server reads the messages of each client in the form of `MessageFraming`, the first stream of its session for `reliableOrdered`, the second for `reliableUnordered` and its datagrams for `unreliable`, and its peer answers on the same streams. The largest message of the reliable channels is the `maxMessageSize` of its options, up to 256 KiB, and the largest unreliable message is the room of the smallest datagram of its clients, less the channel byte.
 
 A server that the internet reaches names the PEM files of a certificate that an authority signed in `certificateFile` and `keyFile`. Only with `certificate = 'development'` does the server make a certificate for development of `localhost`, `127.0.0.1` and `::1` with a key of P-256, which lasts ten days, so browsers take it through its hash, and `certificateHash` gives that hash for the `serverCertificateHashes` of its clients. Without either the server raises an error, so no server ships with a certificate for development by mistake. The server reads its socket, runs the timers of its connections and sends what waits at the start of every frame, and sends what the frame wrote at its end. It holds at most the `maxConnections` of its options at once, 1024 by default, and lets the first packets of new clients go beyond them. Its `receive` gives the failures of its socket, such as a port that another program holds.
 
@@ -406,6 +422,7 @@ return scene
 ```
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/WebTransportServer.hpp"
 
@@ -424,7 +441,7 @@ A browser without WebTransport offers the app no WebTransport client, so a sessi
 local net = require('haylen.net')
 
 local session = net.newWebTransportSession({url = 'https://play.example.com/match', fallbackUrl = 'wss://play.example.com/socket'})
-local peer = session:addPeer(lobby.localId)
+local peer = session:addPeer(2)
 
 for _, item in ipairs(session:receive()) do
     if item.kind == 'fallback' then
@@ -487,6 +504,7 @@ Every transport of the engine carries the messages of a peer in one form, `net::
 
 ```cpp
 #include "haylen/net/MessageFraming.hpp"
+#include "haylen/net/WebRtcSession.hpp"
 
 std::vector<std::byte> stream;
 haylen::net::MessageFraming::writeStream(stream, haylen::net::Peer::Channel::ReliableOrdered, data);
@@ -629,6 +647,7 @@ void MatchPlugin::start(haylen::core::Engine& engine) {
 An object that copies its whole state into a value, such as a timer scheduler, a tween scheduler or a world of physics, joins through `core::StatePart` instead of a class of its own. The object declares a `State` and three methods: `save(State&) const` fills a state, `restore(const State&)` takes it back and `computeStateHash() const` mixes every field into a `core::Fnv1a<std::uint64_t>` in a fixed order, with floats by their bits. The part keeps one state for each step and reuses the states of the discarded steps, so it allocates nothing once every state grew. The Lua binding of such an object calls `lua::SnapshotSubjects::add<T>` when it installs, and `snapshots.add` then takes the object itself. A binding whose part keeps more than the object, such as a tree of nodes that also keeps the `data` tables of its nodes, hands `add<T>` the function that makes its part. A binding whose objects hold the fields of a [replicated state](#replicated-state), or are handed to other parts of the engine by their registered type, calls `lua::RegisteredObjects::add<T>` the same way.
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 
@@ -800,6 +819,7 @@ client:send(server.localPlayer, 'ready')
 `open` answers the peer at once, and the peer then reports the players it reaches through `receive`, such as a client that hears its server join once it connected. It fails with `unsupported` for a role that the transport does not serve, with `invalid` for options that it does not take and with `failed` for anything else, and the call raises that sentence. A C++ plugin derives from `net::TransportProvider`, whose `open` answers a `PeerClient` of a `net::PeerProvider` of its own, and C++ code opens a peer through `NetPlugin::openPeer`.
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/TransportProvider.hpp"
 #include "haylen/net/TransportsClient.hpp"
@@ -810,6 +830,7 @@ class RelayTransport final : public haylen::net::TransportProvider {
 };
 
 const HaylenHandle added = engine.getClient<haylen::net::TransportsClient>().add("store-network.Relay", relay.getClient(), lifetime.getOwner());
+haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
 const haylen::net::Peer peer = net.openPeer("store-network.Relay", haylen::net::Peer::Role::Client, {});
 ```
 
@@ -845,9 +866,11 @@ A C++ plugin derives from `net::MatchmakerProvider`, whose `hostLobby` and `join
 The lobbies of a matchmaker close as it leaves the app, once the plugin removes it or the owner that it was added with ends, and they release their places while that runs. So the plugin of a matchmaker ends that owner in its `stop`, before it lets go of the matchmaker and of the service behind it, and no lobby that a script still holds reaches it afterwards.
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/Lobby.hpp"
 #include "haylen/net/NetPlugin.hpp"
 
+haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
 const std::shared_ptr<haylen::net::Lobby> lobby = net.hostLobby("store-network.Lobbies", {.maxMembers = 4});
 lobby->receive([](const haylen::net::Lobby::Event& event) {
     // The members of the lobby join, leave and change its data.
@@ -879,11 +902,14 @@ local peer = net.newPeer('my-game.Lobbies', 'member', {lobby = lobby.id})
 - A player that loses its connection to the lobby server leaves its lobbies and their peers, those with a direct connection too.
 
 ```cpp
+#include "haylen/core/Engine.hpp"
 #include "haylen/net/LobbyConnection.hpp"
 #include "haylen/net/LobbyServer.hpp"
 #include "haylen/net/NetPlugin.hpp"
 
 using haylen::net::Peer;
+
+haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
 
 // On the server, which keeps the lobbies while it holds the object.
 const std::shared_ptr<haylen::net::LobbyServer> lobbies = net.createLobbyServer({.maxMembers = 8});
