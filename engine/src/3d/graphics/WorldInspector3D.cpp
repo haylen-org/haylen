@@ -497,7 +497,7 @@ std::optional<LightInstance3D> WorldInspector3D::findLight(const RenderWorld3D& 
 }
 
 MeshComponent3D::Settings WorldInspector3D::readSettings(const RenderWorld3D& world, MeshInstance3D instance) {
-    return {.tint = world.getTint(instance), .customData = world.getCustomData(instance), .lightMapPlace = world.getLightMapPlace(instance), .layers = world.getLayers(instance), .castsShadows = world.isCastingShadows(instance), .receivesShadows = world.isReceivingShadows(instance), .shadowOnly = world.isShadowOnly(instance), .visible = world.isVisible(instance), .lodBias = world.getLodBias(instance), .dualQuaternions = world.hasDualQuaternions(instance)};
+    return {.tint = world.getTint(instance), .customData = world.getCustomData(instance), .lightMapPlace = world.getLightMapPlace(instance), .layers = world.getLayers(instance), .castsShadows = world.isCastingShadows(instance), .receivesShadows = world.isReceivingShadows(instance), .shadowOnly = world.isShadowOnly(instance), .visible = world.isVisible(instance), .lodBias = world.getLodBias(instance), .lodGroupLevel = world.getMembership(instance).level, .dualQuaternions = world.hasDualQuaternions(instance)};
 }
 
 void WorldInspector3D::applySettings(RenderWorld3D& world, MeshInstance3D instance, const MeshComponent3D::Settings& settings) {
@@ -511,6 +511,12 @@ void WorldInspector3D::applySettings(RenderWorld3D& world, MeshInstance3D instan
     world.setVisible(instance, settings.visible);
     world.setLodBias(instance, settings.lodBias);
     world.setDualQuaternions(instance, settings.dualQuaternions);
+
+    LodGroups3D::Membership membership = world.getMembership(instance);
+    if (membership.group.isValid() && membership.level != settings.lodGroupLevel) {
+        membership.level = settings.lodGroupLevel;
+        world.joinLodGroup(instance, membership);
+    }
 }
 
 void WorldInspector3D::addVector(debug::Inspector::Writer& entries, std::string_view key, math::Vec3 value, std::string_view unit) {
