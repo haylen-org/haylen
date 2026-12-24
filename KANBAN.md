@@ -9199,7 +9199,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** low
 - **Complexity:** 5
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** Em trabalho por todas as linhas, cada uma com as suas pastas: cada comentário é lido ao lado do código, cada exemplo em C++, Kotlin, Swift e JavaScript dos docs é compilado contra os cabeçalhos, e cada promessa dos cabeçalhos públicos é conferida. A leitura já achou e corrigiu defeitos de verdade: um medidor de microfone que parava, barcos fora da superfície de ondas pontudas e um texto do contrato que dizia o contrário do que o veículo faz.
+- **Progress:** Em trabalho por todas as linhas, cada uma com as suas pastas: cada comentário é lido ao lado do código, cada exemplo dos docs roda ou compila, e cada promessa dos cabeçalhos públicos é conferida. As páginas de referência do `haylen.json`, do `plugin.json` e dos comandos estão lidas. Dos 1.445 exemplos em Lua dos docs do 3D, 1.194 rodam até o fim, um tinha um erro, corrigido, e os outros esperam uma rodada com o que cada um pede, como um exemplo anterior da mesma página. A leitura já corrigiu defeitos de verdade na `main`: cronômetros de um dia que atrasavam 46 minutos, a última animação de uma sequência que não avisava o fim, números escritos de outro jeito no navegador e textos de outras pessoas que pediam letras sem limite.
 
 #### Description
 
@@ -17415,7 +17415,7 @@ Faz parte do [KB-365](#kb-365). Um jogo costuma entregar plugins diferentes por 
 - **Complexity:** 6
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-376](#kb-376), [KB-528](#kb-528), [KB-529](#kb-529), [KB-530](#kb-530), [KB-532](#kb-532), [KB-534](#kb-534), [KB-535](#kb-535), [KB-536](#kb-536), [KB-538](#kb-538), [KB-539](#kb-539), [KB-540](#kb-540)
-- **Progress:** Na `main`, cada motor tem o seu próprio objeto de cada plugin, liberado no fim, e um app embutido só alcança os serviços que são dele. No repositório de plugins, todos seguem essa forma. Um projeto de fora compila a física e a navegação 2D só com os cabeçalhos do SDK instalado, e o programa dele roda sem janela com as duas: está escrito e lido, e ainda não rodou em máquina nenhuma. A biblioteca compartilhada com outras opções de compilador já tem prova: o binário pronto do plugin de demonstração, em toda plataforma. Faltam a rodada do projeto de fora e a matriz completa do CI.
+- **Progress:** Na `main`, cada motor tem o seu próprio objeto de cada plugin, liberado no fim, e um app embutido só alcança os serviços que são dele. No repositório de plugins, todos seguem essa forma. As seis páginas que usam a parte nativa do plugin de demonstração passaram num player sem janela de um Mac. Um motor de física de um plugin passa a dizer o que oferece, e o que ele não tem responde com um erro claro: está lido e entra na `main` nesta ordem, física e depois navegação. Um projeto de fora compila a física e a navegação 2D só com os cabeçalhos do SDK instalado, e ainda não rodou em máquina nenhuma. Faltam essa rodada e a matriz completa do CI.
 
 #### Description
 
@@ -18197,7 +18197,7 @@ A foto do KB-180 vive só na memória, porque a biblioteca de física confia nos
 - **Type:** epic
 - **Priority:** high
 - **Complexity:** 10
-- **Progress:** Os três modelos de rede estão prontos e lidos contra a `main`, com o código, o teste e o guia de cada um, e os testes dos três plugins passaram num Mac num player sem janela. Também estão na `main` o `haylen app run --with-server`, que sobe o servidor junto com o app num só comando, e o `haylen app new --starter lobby-server`, ainda sem rodada com um servidor de verdade. Faltam as páginas `NET-017`, de rollback, e `NET-018`, de predição, escritas em um ramo local, que esperam as capturas. As partidas entre máquinas ficam no [KB-578](#kb-578).
+- **Progress:** Os três modelos de rede estão prontos e lidos contra a `main`, com o código, o teste e o guia de cada um, e os testes dos três plugins passaram num Mac num player sem janela. Também estão na `main` o `haylen app run --with-server`, que sobe o servidor junto com o app num só comando, e o `haylen app new --starter lobby-server`, ainda sem rodada com um servidor de verdade. As páginas `NET-017`, de rollback, e `NET-018`, de predição, estão escritas e lidas em um ramo local: as primeiras imagens mostraram rótulos um sobre o outro e uma idade errada na `NET-018`, já corrigidos, e elas entram com as imagens novas. As partidas entre máquinas ficam no [KB-578](#kb-578).
 
 #### Description
 
