@@ -544,7 +544,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             frontier = std::max(frontier, offset);
         }
 
-        const auto deadline = std::chrono::steady_clock::now() + options.timeout;
+        auto deadline = std::chrono::steady_clock::now() + options.timeout;
         std::size_t done = 0;
         while (done < target.size()) {
             if (failure) {
@@ -561,6 +561,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             const std::size_t count = copy(at, rest);
             if (count > 0) {
                 done += count;
+                deadline = std::chrono::steady_clock::now() + options.timeout;
                 continue;
             }
 

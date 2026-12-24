@@ -338,6 +338,15 @@ TEST_F(RemoteFileTest, AsksAgainForARangeThatEndedEarly) {
     EXPECT_EQ(readAt(remote, 700000, 5000), file.substr(700000, 5000));
 }
 
+// The timeout counts from the last bytes that arrived, so a large read over a slow connection goes on for as long as it moves.
+TEST_F(RemoteFileTest, ReadsForLongerThanTheTimeoutWhileBytesArrive) {
+    RemoteFile::Options options = kSmallCache;
+    options.timeout = std::chrono::seconds(1);
+    const std::shared_ptr<RemoteFile> remote = open(options);
+    server.setDelay(150);
+    EXPECT_EQ(readAt(remote, 0, kFileSize), file);
+}
+
 TEST_F(RemoteFileTest, FailsTheReadsOfFilesThatClosed) {
     const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
     server.setStalls(true);
