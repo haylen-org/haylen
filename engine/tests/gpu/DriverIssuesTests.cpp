@@ -34,8 +34,8 @@ class DriverIssuesTest : public ::testing::Test {
         const Driver swiftShader{.api = Api::OpenGlEs, .renderer = "Google SwiftShader", .version = "OpenGL ES 3.0 SwiftShader 4.0.0.1"};
         const Driver newerSwiftShader{.api = Api::OpenGlEs, .renderer = "Google SwiftShader", .version = "OpenGL ES 3.0 SwiftShader 4.1.0.7"};
         // Every browser names its version alone, whatever GPU it draws on.
-        const Driver chrome{.api = Api::OpenGlEs, .renderer = "WebKit WebGL", .version = "OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium))"};
-        const Driver safari{.api = Api::OpenGlEs, .renderer = "WebKit WebGL", .version = "OpenGL ES 3.0 (WebGL 2.0)"};
+        const Driver chrome{.api = Api::WebGl2, .renderer = "WebKit WebGL", .version = "OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium))"};
+        const Driver safari{.api = Api::WebGl2, .renderer = "WebKit WebGL", .version = "OpenGL ES 3.0 (WebGL 2.0)"};
         const Driver mesaOfAmd{.api = Api::OpenGl, .renderer = amdMesa, .version = "4.6 (Core Profile) Mesa 25.2.8"};
 
         // clang-format off
