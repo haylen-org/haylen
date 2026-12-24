@@ -45,11 +45,11 @@ class ContentToolTest : public ::testing::Test {
     // Fills a folder as the SDK keeps the packages of 3D, with the particles, which have a variant for each of many features, and the smallest programs in the place of every other package, so a command goes through all of them in a moment.
     [[nodiscard]] std::string makeSmallSdk() const {
         const std::filesystem::path full = test::TestPaths::getShaders() / "haylen-shaders";
-        const std::filesystem::path small = work.getPath() / "sdk" / "haylen-shaders";
-        std::filesystem::create_directories(small);
+        const std::filesystem::path packages = work.getPath() / "sdk" / "haylen-shaders";
+        std::filesystem::create_directories(packages);
         for (const auto& package : graphics3d::Features3D::kPackages) {
             const std::string_view source = package.name == "particle3d" ? package.name : "present3d";
-            std::filesystem::copy_file(full / std::format("{}.shader", source), small / std::format("{}.shader", package.name));
+            std::filesystem::copy_file(full / std::format("{}.shader", source), packages / std::format("{}.shader", package.name));
         }
 
         return getPath("sdk");
