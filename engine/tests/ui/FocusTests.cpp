@@ -338,10 +338,10 @@ TEST_F(FocusTest, GivesTheFirstControlOfAScreenThatComesToAPlayerWhoNavigates) {
     const std::shared_ptr<Presentation> pointed = getUi().getNavigation().present(clicked, {});
     frames(40);
     EXPECT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
+    button(input::GamepadButton::DpadDown);
+    EXPECT_TRUE(isFocused(*clicked->getGui(), "first"));
     pointed->dismiss();
     frames(40);
-
-    button(input::GamepadButton::DpadDown);
     const auto screen = std::make_shared<test::RecordingScreen>(getUi(), "screen", log, body);
     const std::shared_ptr<Presentation> sheet = getUi().getNavigation().present(screen, {});
     frames(40);

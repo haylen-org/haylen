@@ -1059,15 +1059,15 @@ void FocusNavigator::focusNearest() {
     }
 }
 
-// The first control waits until the GUI draws its controls, such as once the screen that brings it stands still, and a focus that went elsewhere meanwhile stays there.
+// The first control waits until the GUI draws its controls, such as once the screen that brings it stands still, and until the player navigates, such as one of a mouse who takes the gamepad later. A focus that went elsewhere meanwhile stays there.
 void FocusNavigator::enterSought() {
-    if (sought == nullptr || !hasTargets(sought)) {
+    const bool navigates = ringVisible || lastInput == input::InputDevice::Gamepad || !pointerAvailable;
+    if (sought == nullptr || !navigates || !hasTargets(sought)) {
         return;
     }
 
     const Gui* gui = std::exchange(sought, nullptr);
-    const bool navigates = ringVisible || lastInput == input::InputDevice::Gamepad || !pointerAvailable;
-    if (!navigates || find(drawn, focusId) != nullptr) {
+    if (find(drawn, focusId) != nullptr) {
         return;
     }
 
