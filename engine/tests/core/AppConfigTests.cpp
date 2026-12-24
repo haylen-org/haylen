@@ -264,8 +264,8 @@ TEST_F(AppConfigTest, ReadsTheGraphicsApisTheWindowTriesFirst) {
     EXPECT_EQ(config.window.graphicsApis, (std::vector<gpu::Api>{gpu::Api::Vulkan, gpu::Api::OpenGl}));
     EXPECT_EQ(config.toJson().at("window").at("graphicsApis"), Json::parse(R"(["vulkan", "openGl"])"));
 
-    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["vulkan", "glide"]}})"), "The key \"window.graphicsApis[1]\" of \"haylen.json\" needs \"none\", \"metal\", \"direct3D11\", \"direct3D12\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGl2\", \"webGpu\" or \"port\", not \"glide\".");
-    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["none"]}})"), "The key \"window.graphicsApis[0]\" of \"haylen.json\" needs a graphics API that draws, such as \"metal\" or \"vulkan\", not \"none\".");
+    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["vulkan", "glide"]}})"), "The key \"window.graphicsApis[1]\" of \"haylen.json\" needs \"metal\", \"direct3D11\", \"direct3D12\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGl2\", \"webGpu\" or \"port\", not \"glide\".");
+    EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["none"]}})"), "The key \"window.graphicsApis[0]\" of \"haylen.json\" needs \"metal\", \"direct3D11\", \"direct3D12\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGl2\", \"webGpu\" or \"port\", not \"none\".");
     EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["metal", "metal"]}})"), "The \"window.graphicsApis\" of \"haylen.json\" names \"metal\" twice.");
     EXPECT_EQ(refusal(R"({"window": {"graphicsApis": "metal"}})"), "The key \"window.graphicsApis\" of \"haylen.json\" needs a list, not \"metal\".");
 }

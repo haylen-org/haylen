@@ -189,17 +189,23 @@ class JsonReader final {
         }
     }
 
-    // A name of the enum, which `EnumNames` lists. The message of any other value lists the names that the enum takes.
-    template <typename Enum> [[nodiscard]] Enum readName() const {
+    // A name of the enum, which `EnumNames` lists, besides the one value that the key does not take, if any. The message of any other value lists the names that the key takes.
+    template <typename Enum> [[nodiscard]] Enum readName(std::optional<Enum> refused = std::nullopt) const {
         const std::optional<Enum> found = isText() ? EnumNames<Enum>::fromName(readText()) : std::nullopt;
-        if (found) {
+        if (found && found != refused) {
             return *found;
         }
 
+        std::vector<std::string_view> names;
+        for (const auto& [name, named] : EnumNames<Enum>::kNames) {
+            if (named != refused) {
+                names.push_back(name);
+            }
+        }
+
         std::string choices;
-        constexpr auto& kNames = EnumNames<Enum>::kNames;
-        for (std::size_t index = 0; index < kNames.size(); ++index) {
-            choices += joiner(index, kNames.size()) + "\"" + std::string(kNames[index].first) + "\"";
+        for (std::size_t index = 0; index < names.size(); ++index) {
+            choices += joiner(index, names.size()) + "\"" + std::string(names[index]) + "\"";
         }
 
         fail(choices);

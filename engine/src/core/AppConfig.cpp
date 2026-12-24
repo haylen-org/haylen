@@ -250,11 +250,7 @@ std::vector<gpu::Api> AppConfig::readGraphicsApis(const JsonReader& list) {
     std::vector<gpu::Api> apis;
     for (std::size_t index = 0; index < list.size(); ++index) {
         const JsonReader entry = list.item(index);
-        const gpu::Api api = entry.readName<gpu::Api>();
-        if (api == gpu::Api::None) {
-            entry.fail("a graphics API that draws, such as \"metal\" or \"vulkan\"");
-        }
-
+        const auto api = entry.readName<gpu::Api>(gpu::Api::None);
         if (std::ranges::find(apis, api) != apis.end()) {
             throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" names \"" + std::string(EnumNames<gpu::Api>::name(api)) + "\" twice.");
         }
