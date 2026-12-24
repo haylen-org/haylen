@@ -117,7 +117,12 @@ int OccluderBinding::getPoints(lua_State* L) {
 }
 
 int OccluderBinding::setPoints(lua_State* L) {
-    readPoints(L, 3, lua::Userdata::check<haylen::lighting2d::Occluder>(L, 1).points);
+    haylen::lighting2d::Occluder& occluder = lua::Userdata::check<haylen::lighting2d::Occluder>(L, 1);
+
+    // A list that is refused leaves the points as they were.
+    std::vector<haylen::math::Vec2> points;
+    readPoints(L, 3, points);
+    occluder.points = std::move(points);
     return 0;
 }
 

@@ -97,6 +97,7 @@ TEST(Lighting2DTest, BuildsOccludersFromTables) {
     EXPECT_EQ(fixture.lua("wall.points = {1, 2, 3, 4} wall.closed = false return #wall.points .. ' ' .. wall.points[2].y"), "2 4.0");
 
     EXPECT_NE(fixture.lua("wall.points = {1, 2, 3}").find("A flat list of points needs two numbers per point."), std::string::npos);
+    EXPECT_EQ(fixture.lua("local kept = lighting2d.newOccluder({points = {1, 2, 3, 4, 5, 6}}) local set = pcall(function() kept.points = {10, 20, 30, 'four'} end) return tostring(set) .. ' ' .. #kept.points .. ' ' .. kept.points[1].x"), "false 3 1.0");
     EXPECT_NE(fixture.lua("lighting2d.newOccluder({points = {1, 2, 3, 'four'}})").find("A flat list of points needs two numbers per point."), std::string::npos);
     EXPECT_NE(fixture.lua("lighting2d.newOccluder({cull = 'both'})").find("unknown value 'both'"), std::string::npos);
     EXPECT_NE(fixture.lua("lighting2d.newOccluder({point = {}})").find("Unknown option \"point\""), std::string::npos);
