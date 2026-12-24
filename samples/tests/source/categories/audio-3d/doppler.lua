@@ -159,7 +159,7 @@ function Doppler:source()
     local listening = self.fromCamera and 'audio.setListener(camera:audioListener())' or string.format('audio.setListener({position = m.vec3(%.1f, 1.6, %.1f), forward = m.vec3(0, 0, -1)})', self.listenerAt.x, self.listenerAt.z)
     local mix = self.voice.spatialMix
     local lines = {
-        'local car = audio.play(hum, {loop = true, position = m.vec3(-30, 0.6, -6)})',
+        'local car = audio.play(hum, {loop = true, position = m.vec3(-20, 0.6, -6)})',
         string.format('car.emitter = {position = m.vec3(%.1f, 0.6, -6), velocity = m.vec3(%d, 0, 0)}', self.carX, self.speed),
         listening,
         string.format("print(audio.spatialization('world').speedOfSound) -- %d", math.floor(audio.spatialization('world').speedOfSound + 0.5)),

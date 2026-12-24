@@ -34,7 +34,7 @@ Occlusion.pathDepth = 2
 Occlusion.pathReach = 4
 Occlusion.walkSpeed = 1.2
 
--- The name of the bus of the hall, which the test adds once and keeps for the next runs.
+-- The name of the bus of the hall, which ends with the test.
 Occlusion.hallBus = 'hall'
 
 -- The largest gap between the occlusion of the voice and the blocked share times the strength that still passes.

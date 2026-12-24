@@ -21,9 +21,9 @@ cancellation:cancel()  -- The handler hears it and stops.]]
 -- How the native part of the plugin `platform-handlers` registers its handlers on each platform.
 PlatformHandlers.registrations = {
     android = 'The Android module of the plugin adds its handlers with "HaylenCoroutines.addHandler" and a handler that throws.',
-    ios = 'The Apple class of the plugin registers its async Swift handlers with "register" of its context.',
-    tvos = 'The Apple class of the plugin registers its async Swift handlers with "register" of its context.',
-    macos = 'The Apple class of the plugin registers its async Swift handlers with "register" of its context.',
+    ios = 'The Apple class of the plugin adds its async Swift handlers with "addHandler" of its context.',
+    tvos = 'The Apple class of the plugin adds its async Swift handlers with "addHandler" of its context.',
+    macos = 'The Apple class of the plugin adds its async Swift handlers with "addHandler" of its context.',
     web = 'The web module of the plugin adds its handlers with "context.addHandler".',
     desktop = 'The desktop player runs no native part of the plugin, so its handlers answer only in the apps of the other platforms.',
 }

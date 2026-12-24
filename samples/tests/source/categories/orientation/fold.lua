@@ -1,4 +1,4 @@
--- Folds and dual screens: a harbor map and its instruments laid out around the fold, on either side of a book or a hinge and above and below a tabletop, and together when nothing separates the window. The radio buttons simulate each posture on any screen, and the fold of the device shows the fold that the device reports, which Android does through Jetpack WindowManager and browsers through the Viewport Segments API.
+-- Folds and dual screens: a harbor map and its instruments laid out around the fold, on either side of a book or a hinge and above and below a tabletop, and together when nothing separates the window. The radio buttons simulate each posture on any screen, and the fold of the device shows the fold that the device reports, which Android does through Jetpack WindowManager, the foldable iPhone through UIKit and browsers through the Viewport Segments API.
 local assets = require('haylen.assets')
 local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
