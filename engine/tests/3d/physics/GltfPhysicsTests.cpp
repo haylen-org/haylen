@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -167,7 +168,7 @@ TEST_F(PhysicsGltf3DTest, HangsTheDoorOnItsHingeWithItsLimitsAndItsDrive) {
     const Body door = *physics.findBody(5);
 
     run(world, 20);
-    EXPECT_NEAR(std::abs(door.getAngularVelocity().y), 2.0F, 0.1F);
+    EXPECT_NEAR(door.getAngularVelocity().y, 2.0F, 0.1F);
     run(world, 100);
     const math::Quat turn = door.getRotation();
     const float angle = 2.0F * std::acos(std::min(1.0F, std::abs(turn.w)));
@@ -178,7 +179,7 @@ TEST_F(PhysicsGltf3DTest, HangsTheDoorOnItsHingeWithItsLimitsAndItsDrive) {
     EXPECT_NEAR((edge - math::Vec3{5.5F, 1.5F, 0.0F}).getLength(), 0.0F, 0.01F);
 }
 
-// The door slides along one axis alone, where each drive pushes it as the formula of the extension says: the stiffness times the way left to the position target plus the damping times the speed that the velocity target lacks, which a drive of accelerations multiplies by the mass of the door, 2 kilograms.
+// The door slides along one axis alone, where each drive pushes it as the formula of the extension says: the stiffness times the way left to the position target plus the damping times the speed that the velocity target lacks, which a drive of accelerations multiplies by the mass of the door, 2 kilograms. The drive moves the connected node against the node of the joint, so a joint in the door that is connected to the world pushes the door the other way.
 TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
     struct Case {
         std::string_view drive;
@@ -198,11 +199,14 @@ TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
         {.drive = R"({"mode": "acceleration", "stiffness": 4, "damping": 2, "positionTarget": 1, "velocityTarget": 1})", .stiffness = 4.0F, .damping = 2.0F, .place = 1.0F, .speed = 1.0F},
     });
 
-    for (const Case& each : cases) {
-        SCOPED_TRACE(each.drive);
+    for (std::size_t index = 0; index < 2 * cases.size(); ++index) {
+        const Case& each = cases[index / 2];
+        const bool inDoor = index % 2 == 1;
+        const float way = inDoor ? -1.0F : 1.0F;
+        SCOPED_TRACE(std::format("{} {}", each.drive, inDoor ? "in the door" : "in the world"));
         World world({}, backend);
         // clang-format off
-        const gltf::Document document = read([&each](core::Json& file) {
+        const gltf::Document document = read([&each, inDoor, way](core::Json& file) {
             core::Json drive = core::Json::parse(each.drive);
             drive["type"] = "linear";
             drive["axis"] = 0;
@@ -211,7 +215,12 @@ TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
             joint["drives"] = core::Json::array({drive});
             core::Json& motion = physicsOf(file, 5)["motion"];
             motion["mass"] = 2;
-            motion["linearVelocity"] = {each.start, 0, 0};
+            motion["linearVelocity"] = {way * each.start, 0, 0};
+            if (inDoor) {
+                file["nodes"][12]["extensions"] = file["nodes"][6]["extensions"];
+                file["nodes"][6].erase("extensions");
+                physicsOf(file, 12)["joint"]["connectedNode"] = 6;
+            }
         });
         // clang-format on
         GltfPhysics3D physics(world, document, {.categories = &categories});
@@ -228,8 +237,8 @@ TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
             moved += speed * kPart;
         }
 
-        EXPECT_NEAR(door.getPosition().x - from, moved, 0.05F);
-        EXPECT_NEAR(door.getLinearVelocity().x, speed, 0.05F);
+        EXPECT_NEAR(door.getPosition().x - from, way * moved, 0.05F);
+        EXPECT_NEAR(door.getLinearVelocity().x, way * speed, 0.05F);
     }
 }
 

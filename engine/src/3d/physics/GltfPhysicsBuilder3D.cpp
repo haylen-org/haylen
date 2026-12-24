@@ -212,7 +212,7 @@ void GltfPhysicsBuilder3D::addTrigger(std::size_t node, std::vector<GltfPhysics3
     }
 }
 
-// A joint holds the body of its node to the body of the connected node, or to the world for a node outside every moving body, which measures the joint the other way around, and joins nothing when neither node moves or both move with one body.
+// A joint holds the body of its node to the body of the connected node, or to the world for a node outside every moving body, and joins nothing when neither node moves or both move with one body.
 void GltfPhysicsBuilder3D::addJoint(std::size_t node, const std::vector<GltfPhysics3D::NodeBody>& bodies, std::vector<GltfPhysics3D::NodeJoint>& joints) {
     const Parser::NodeJoint& link = *description.nodes[node]->joint;
     if (!placements[link.connectedNode].inScene) {
@@ -231,17 +231,18 @@ void GltfPhysicsBuilder3D::addJoint(std::size_t node, const std::vector<GltfPhys
         refuse(node, std::format("joins the node {}, which is turned another way, so the two frames of the joint differ, which a joint does not take. Turn the two nodes the same way", link.connectedNode));
     }
 
-    const bool reversed = !ownMover;
+    // The file measures the connected node against the node of the joint, as a joint measures its second body against its first and its body against the world. So only a joint in a moving body that is connected to the world measures the other way around.
+    const bool reversed = !otherMover;
     Joint::Options joint = describeJoint(node, description.joints[link.joint], reversed);
     joint.point = placements[node].transform.position;
     joint.secondPoint = placements[link.connectedNode].transform.position;
     joint.collideConnected = link.enableCollision;
-    if (reversed) {
+    if (!ownMover) {
         std::swap(joint.point, *joint.secondPoint);
     }
 
-    const Body first = *findBody(bodies, reversed ? *otherMover : *ownMover);
-    const std::optional<Body> second = reversed || !otherMover ? std::nullopt : findBody(bodies, *otherMover);
+    const Body first = *findBody(bodies, ownMover ? *ownMover : *otherMover);
+    const std::optional<Body> second = ownMover && otherMover ? findBody(bodies, *otherMover) : std::nullopt;
     joints.push_back({.node = node, .joint = world.addJoint(Joint::Type::SixDof, first, second, joint)});
 }
 
@@ -289,6 +290,10 @@ Joint::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Parse
         Parser::Drive turned = drive;
         turned.axis = (drive.axis - first + 3) % 3;
         applyDrive(joint, turned, reversed);
+    }
+
+    if (reversed) {
+        joint.targetRotation = joint.targetRotation.getInverse();
     }
 
     return joint;
@@ -370,9 +375,9 @@ void GltfPhysicsBuilder3D::applyDrive(Joint::Options& joint, const Parser::Drive
     motor.state = Joint::MotorState::Position;
     motor.targetVelocity = sign * drive.velocityTarget.value_or(0.0F);
     motor.spring = {.mode = drive.mode == Parser::Drive::Mode::Acceleration ? Joint::SpringMode::Acceleration : Joint::SpringMode::Stiffness, .stiffness = drive.stiffness, .damping = drive.damping};
-    const float target = drive.stiffness > 0.0F ? sign * drive.positionTarget.value_or(0.0F) : 0.0F;
+    const float target = drive.stiffness > 0.0F ? drive.positionTarget.value_or(0.0F) : 0.0F;
     if (drive.type == Parser::Drive::Type::Linear) {
-        motor.targetPosition = target;
+        motor.targetPosition = sign * target;
         return;
     }
 
