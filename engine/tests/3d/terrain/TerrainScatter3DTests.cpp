@@ -80,6 +80,7 @@ TEST_F(TerrainScatter3DTest, RefusesOptionsThatDoNotFit) {
     EXPECT_THROW(TerrainScatter3D::scatter(terrain, {.spacing = 0.0F}, instances), std::invalid_argument);
     EXPECT_THROW(TerrainScatter3D::scatter(terrain, {.minScale = 2.0F, .maxScale = 1.0F}, instances), std::invalid_argument);
     EXPECT_THROW(TerrainScatter3D::scatter(terrain, {.spacing = 0.001F}, instances), std::invalid_argument);
+    EXPECT_THROW(TerrainScatter3D::scatter(terrain, {.spacing = 1e-30F}, instances), std::invalid_argument);
 }
 
 } // namespace haylen::terrain3d

@@ -47,15 +47,20 @@ void TerrainScatter3D::scatter(const Terrain3D& terrain, const Options& options,
         return;
     }
 
-    const auto firstColumn = static_cast<std::int64_t>(std::floor(minX / options.spacing));
-    const auto lastColumn = static_cast<std::int64_t>(std::floor(maxX / options.spacing));
-    const auto firstRow = static_cast<std::int64_t>(std::floor(minZ / options.spacing));
-    const auto lastRow = static_cast<std::int64_t>(std::floor(maxZ / options.spacing));
-    const auto cells = static_cast<std::uint64_t>(lastColumn - firstColumn + 1) * static_cast<std::uint64_t>(lastRow - firstRow + 1);
-    if (cells > kMaxCells) {
-        throw std::invalid_argument(std::format("A scatter covers at most {} cells, and this one covers {}. Scatter a smaller region or with a larger \"spacing\".", kMaxCells, cells));
+    // A small spacing makes more cells than a whole number holds, so they are counted before their places become whole numbers.
+    const float left = std::floor(minX / options.spacing);
+    const float right = std::floor(maxX / options.spacing);
+    const float front = std::floor(minZ / options.spacing);
+    const float back = std::floor(maxZ / options.spacing);
+    const double cells = (static_cast<double>(right) - static_cast<double>(left) + 1.0) * (static_cast<double>(back) - static_cast<double>(front) + 1.0);
+    if (!(cells <= static_cast<double>(kMaxCells))) {
+        throw std::invalid_argument(std::format("A scatter covers at most {} cells, and this one covers {:.0f}. Scatter a smaller region or with a larger \"spacing\".", kMaxCells, cells));
     }
 
+    const auto firstColumn = static_cast<std::int64_t>(left);
+    const auto lastColumn = static_cast<std::int64_t>(right);
+    const auto firstRow = static_cast<std::int64_t>(front);
+    const auto lastRow = static_cast<std::int64_t>(back);
     const float minUp = math::Math::cos(std::clamp(options.maxSlope, 0.0F, math::Math::kPi));
     for (std::int64_t row = firstRow; row <= lastRow; ++row) {
         for (std::int64_t column = firstColumn; column <= lastColumn; ++column) {
