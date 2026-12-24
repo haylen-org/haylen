@@ -378,13 +378,13 @@ LanguageProvider::Position LanguageServices::toPosition(const text::Document& do
 
 std::size_t LanguageServices::toOffset(const text::Document& document, const LanguageProvider::Position& position) {
     using Unit = text::Document::Unit;
-    if (position.line < 1 || position.line > document.getLineCount() || position.column < 1) {
+    if (position.line < 1 || position.line > document.getLineCount()) {
         throw std::invalid_argument("The language provider answered line " + std::to_string(position.line) + ", which the text does not hold. Lines count from 1.");
     }
 
     const std::size_t start = document.convert(document.getLineStart(position.line - 1), Unit::Byte, Unit::CodePoint);
     const std::size_t end = document.convert(document.getLineEnd(position.line - 1), Unit::Byte, Unit::CodePoint);
-    if (position.column - 1 > end - start) {
+    if (position.column < 1 || position.column - 1 > end - start) {
         throw std::invalid_argument("The language provider answered column " + std::to_string(position.column) + " of line " + std::to_string(position.line) + ", which the line does not hold. Columns count code points from 1.");
     }
 

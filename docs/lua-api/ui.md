@@ -7450,8 +7450,8 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `A language provider needs the name of its language in "language", such as "lua".` | Raised by `ui.addLanguageProvider`, as its section explains. |
 | `A language provider needs at least one of the methods "suggest", "hover", "signature", "findActions", "format" and "diagnose".` | Raised by `ui.addLanguageProvider`, as its section explains. |
 | `The method "<name>" of a language provider is a <type>. Give a function or leave it out.` | Raised by `ui.addLanguageProvider`, as its section explains. |
-| `The language provider answered line <line>, which the text does not hold. Lines count from 1.` | An edit of a provider of [`ui.addLanguageProvider`](#uiaddlanguageproviderdefinition) names a line that the text of its request lacks. |
-| `The language provider answered column <column> of line <line>, which the line does not hold. Columns count code points from 1.` | An edit of a provider names a column past the end of its line. |
+| `The language provider answered line <line>, which the text does not hold. Lines count from 1.` | An edit or a hint of a provider of [`ui.addLanguageProvider`](#uiaddlanguageproviderdefinition) names a line that the text of its request lacks. |
+| `The language provider answered column <column> of line <line>, which the line does not hold. Columns count code points from 1.` | An edit or a hint of a provider names the column 0, names no column or names one past the end of its line. |
 | `The language provider answered an edit that ends before it starts, at line <line>.` | The `to` of an edit of a provider lies before its `from`. |
 | `The language provider answered edits that overlap. Answer edits that lie apart.` | Two edits of one answer of a provider change the same text. |
 | `The property "diagnostics" of a "codeEditor" is read-only, since it holds what the provider of the language answered, so show the diagnostics of the app with "decorations".` | Raised by `ui.codeEditor`, since only its language provider sets its diagnostics. |
