@@ -364,7 +364,7 @@ end)
 
 A save slot keeps the progress of the player under a name, such as `'slot-1'` or `'autosave'`. Each slot also keeps a small summary, such as the day or the place, so a load menu can show every slot without reading all its data.
 
-A slot name has 1 to 64 characters, each one a letter from `a` to `z` or `A` to `Z`, a digit, a dash or an underscore. Any other name raises `The save slot name "<slot>" must use 1 to 64 letters, digits, dashes or underscores.`. The data and the summary follow the rules of [JSON values](#json-values).
+A slot name has 1 to 64 characters, each one a letter from `a` to `z` or `A` to `Z`, a digit, a dash or an underscore. Any other name raises `The save slot name "<slot>" must use 1 to 64 letters, digits, dashes or underscores.`. Windows and Apple platforms keep files without telling capitals apart, so `Hero` and `hero` are one slot there and two on the others. Write every name in one case. The data and the summary follow the rules of [JSON values](#json-values).
 
 #### How a slot is kept
 
