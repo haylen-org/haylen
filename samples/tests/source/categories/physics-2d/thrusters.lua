@@ -205,7 +205,7 @@ function Thrusters:fixedUpdate(step)
     if self.state == 'flying' and self.still > Thrusters.landTime then
         self.state = 'landed'
     elseif self.state == 'landed' and not overPad then
-        self.state = 'flying'
+        self.state, self.touchdown = 'flying', 0
     end
 end
 
