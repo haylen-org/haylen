@@ -221,6 +221,13 @@ TEST_F(NavVolume3DTest, StopsRaysAtTheFaceOfClosedSpace) {
     ASSERT_TRUE(inside.has_value());
     EXPECT_EQ(inside->point, (math::Vec3{0.0F, 3.0F, 0.0F}));
     EXPECT_EQ(inside->fraction, 0.0F);
+
+    // A ray that starts on the face of the wall meets the wall at once and leaves it freely.
+    const std::optional<math::RayHit3D> touching = volume.raycast({-1.5F, 3.0F, 0.0F}, {10.0F, 3.0F, 0.0F});
+    ASSERT_TRUE(touching.has_value());
+    EXPECT_EQ(touching->fraction, 0.0F);
+    EXPECT_EQ(touching->normal, blocked->normal);
+    EXPECT_FALSE(volume.raycast({-1.5F, 3.0F, 0.0F}, {-10.0F, 3.0F, 0.0F}).has_value());
 }
 
 TEST_F(NavVolume3DTest, KeepsSwimmersInTheWaterAndBirdsAboveIt) {

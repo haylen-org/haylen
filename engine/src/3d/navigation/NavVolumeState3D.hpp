@@ -123,8 +123,11 @@ struct NavVolume3D::State {
         }
     }
 
-    // The voxel of a coordinate along an axis, where a coordinate on the face between two voxels belongs to the voxel that a line in the direction goes into, and one outside the volume to no voxel, which is the largest number.
-    [[nodiscard]] static std::uint32_t voxelOf(float coordinate, float direction, std::uint32_t side) noexcept;
+    // The voxel of a coordinate along an axis, where a coordinate on the face between two voxels belongs to the one below it when the call asks for that one and to the one above it otherwise, and one outside the volume to no voxel, which is the largest number.
+    [[nodiscard]] static std::uint32_t voxelOf(float coordinate, bool below, std::uint32_t side) noexcept;
+
+    // The cell where a line begins, which a line that starts on a face takes ahead of it when it passes there and otherwise behind it, or nothing when the line may cross no cell that its start touches.
+    [[nodiscard]] std::optional<std::uint32_t> locateStart(const std::array<float, 3>& begin, const std::array<float, 3>& delta, const NavQueryFilter3D& filter, float maxCost) const noexcept;
 
     // The normal of the face that a line in the direction meets along the axis.
     [[nodiscard]] static math::Vec3 faceNormal(std::size_t axis, float direction) noexcept;

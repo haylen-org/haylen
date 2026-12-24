@@ -99,9 +99,9 @@ std::optional<std::pair<std::uint32_t, math::Vec3>> NavVolume3D::State::findNear
     return nearest;
 }
 
-std::uint32_t NavVolume3D::State::voxelOf(float coordinate, float direction, std::uint32_t side) noexcept {
-    const float index = direction < 0.0F ? std::ceil(coordinate) - 1.0F : std::floor(coordinate);
-    return index < 0.0F || index >= static_cast<float>(side) ? std::numeric_limits<std::uint32_t>::max() : static_cast<std::uint32_t>(index);
+std::uint32_t NavVolume3D::State::voxelOf(float coordinate, bool below, std::uint32_t side) noexcept {
+    const float index = below ? std::ceil(coordinate) - 1.0F : std::floor(coordinate);
+    return index >= 0.0F && index < static_cast<float>(side) ? static_cast<std::uint32_t>(index) : std::numeric_limits<std::uint32_t>::max();
 }
 
 math::Vec3 NavVolume3D::State::faceNormal(std::size_t axis, float direction) noexcept {
@@ -119,14 +119,34 @@ bool NavVolume3D::State::passes(std::optional<std::uint32_t> cell, const NavQuer
     return !filter.isExcluded(area) && filter.getCost(area) <= maxCost;
 }
 
+std::optional<std::uint32_t> NavVolume3D::State::locateStart(const std::array<float, 3>& begin, const std::array<float, 3>& delta, const NavQueryFilter3D& filter, float maxCost) const noexcept {
+    const std::uint32_t side = getSide();
+    Voxel ahead{};
+    Voxel behind{};
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        ahead[axis] = voxelOf(begin[axis], delta[axis] < 0.0F, side);
+        behind[axis] = voxelOf(begin[axis], delta[axis] >= 0.0F, side);
+    }
+
+    const std::array<Voxel, 5> starts{ahead, Voxel{behind[0], ahead[1], ahead[2]}, Voxel{ahead[0], behind[1], ahead[2]}, Voxel{ahead[0], ahead[1], behind[2]}, behind};
+    for (const Voxel& start : starts) {
+        const std::optional<std::uint32_t> cell = locate(start);
+        if (passes(cell, filter, maxCost)) {
+            return cell;
+        }
+    }
+
+    return std::nullopt;
+}
+
 NavVolume3D::State::Trace NavVolume3D::State::trace(math::Vec3 start, math::Vec3 end, const NavQueryFilter3D& filter, float maxCost) const noexcept {
     const math::Vec3 from = toVoxels(start);
     const math::Vec3 to = toVoxels(end);
     const std::array<float, 3> begin{from.x, from.y, from.z};
     const std::array<float, 3> delta{to.x - from.x, to.y - from.y, to.z - from.z};
     const std::uint32_t side = getSide();
-    std::optional<std::uint32_t> cell = locate(Voxel{voxelOf(begin[0], delta[0], side), voxelOf(begin[1], delta[1], side), voxelOf(begin[2], delta[2], side)});
-    if (!passes(cell, filter, maxCost)) {
+    std::optional<std::uint32_t> cell = locateStart(begin, delta, filter, maxCost);
+    if (!cell) {
         return {.blocked = true, .fraction = 0.0F, .normal = {}};
     }
 
@@ -144,7 +164,7 @@ NavVolume3D::State::Trace NavVolume3D::State::trace(math::Vec3 start, math::Vec3
             }
 
             const std::uint32_t face = delta[axis] > 0.0F ? cellEnd[axis] : data.min[axis];
-            const float fraction = std::max((static_cast<float>(face) - begin[axis]) / delta[axis], travelled);
+            const float fraction = std::max(travelled, (static_cast<float>(face) - begin[axis]) / delta[axis]);
             if (fraction < exit) {
                 exit = fraction;
                 leaving = {};
@@ -172,7 +192,7 @@ NavVolume3D::State::Trace NavVolume3D::State::trace(math::Vec3 start, math::Vec3
                 continue;
             }
 
-            inner[axis] = std::clamp(voxelOf(begin[axis] + delta[axis] * exit, delta[axis], side), low, cellEnd[axis] - 1U);
+            inner[axis] = std::clamp(voxelOf(begin[axis] + delta[axis] * exit, delta[axis] < 0.0F, side), low, cellEnd[axis] - 1U);
             next[axis] = inner[axis];
         }
 

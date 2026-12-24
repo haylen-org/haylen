@@ -110,7 +110,7 @@ class NavVolume3D final {
     // Searches a path on the task pool and calls back on the frame thread, so a long search never holds a frame. The search reads a copy of the filter of the options, and the end of the owner cancels it and drops the call.
     void findPathAsync(core::JobSystem& jobs, math::Vec3 start, math::Vec3 goal, const QueryOptions& options, PathCallback callback, core::Lifetime owner = {}) const;
 
-    // Casts a straight line from the start toward the end and returns nothing when it reaches the end, or where it met closed space or an area that the filter excludes, with the normal of the face it met. A start outside open space that the filter passes is a hit at the start.
+    // Casts a straight line from the start toward the end and returns nothing when it reaches the end, or where it met closed space or an area that the filter excludes, with the normal of the face it met. A start on a face belongs to the open space that it touches, so a line from there into closed space is a hit at the start with the normal of that face. A start outside open space that the filter passes is a hit at the start without a normal.
     [[nodiscard]] std::optional<math::RayHit3D> raycast(math::Vec3 start, math::Vec3 end, const QueryOptions& options = kDefaultQuery) const;
 
     [[nodiscard]] std::vector<Cell> getCells() const;

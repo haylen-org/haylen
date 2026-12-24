@@ -106,11 +106,6 @@ std::optional<math::RayHit3D> NavVolume3D::raycast(math::Vec3 start, math::Vec3 
     options.validate();
     const NavQueryFilter3D defaultFilter;
     const NavQueryFilter3D& filter = options.filter != nullptr ? *options.filter : defaultFilter;
-    const std::optional<std::uint32_t> cell = state->locate(start);
-    if (!cell || filter.isExcluded(state->cells[*cell].area)) {
-        return math::RayHit3D{.point = start};
-    }
-
     const State::Trace trace = state->trace(start, end, filter, std::numeric_limits<float>::infinity());
     if (!trace.blocked) {
         return std::nullopt;

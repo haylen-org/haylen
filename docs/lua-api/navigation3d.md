@@ -875,7 +875,7 @@ print(spot.area, spot.position.y >= 1) -- open true
 
 ### volume:raycast(start, end, options)
 
-Casts a straight line from the start toward the end, and returns `nil` when it reaches its end, or the hit `{point, normal, distance, fraction}` where it met closed space or an area the filter excludes, with the `normal` of the face it met. A start outside open space that the filter passes is a hit at the start. Use it to tell whether an agent flies straight to a point.
+Casts a straight line from the start toward the end, and returns `nil` when it reaches its end, or the hit `{point, normal, distance, fraction}` where it met closed space or an area the filter excludes, with the `normal` of the face it met. A start on a face belongs to the open space that it touches, so a line from there into closed space is a hit at the start with the normal of that face. A start outside open space that the filter passes is a hit at the start with a `normal` of zero. Use it to tell whether an agent flies straight to a point.
 
 ```lua
 local m = require('haylen.math')
