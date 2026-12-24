@@ -229,6 +229,7 @@ The reader lives in `haylen::gltf` in `haylen/3d/gltf/`, which the renderer, phy
 ```cpp
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/assets/Manager.hpp"
 
 haylen::gltf::Reader reader = haylen::gltf::Reader::open(engine.getPackage(), "models/ship.gltf");
 for (const std::string& file : reader.getExternalFiles()) {
