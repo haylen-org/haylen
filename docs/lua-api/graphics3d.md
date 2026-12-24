@@ -8043,6 +8043,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `This device draws no 3D views into "<format>". Leave the color format of the camera unset for the format the device draws, "<format>".` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The camera names the effect "<name>" of 3D views more than once. An effect of the screen runs once in a view, so name it once in the effects of the camera.` | The `effects` of a [Camera3D](#camera3d) list one name twice. |
 | `A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The lenses of a stereo camera take a "displayWidth", a "separation" and a "displayDistance" of finite meters above 0, with the display wider than the separation, and a finite "height".` | Raised by the `stereo` of a [Camera3D](#camera3d) with lenses that no viewer has. |
 | `The field of view of the lenses of a stereo camera must lie between 0 and half a turn, in radians.` | Raised by the `stereo` of a [Camera3D](#camera3d) with such lenses. |

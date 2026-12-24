@@ -4019,6 +4019,52 @@ TEST_F(Renderer3DTest, GivesBackTheImagesOfWhatAViewStoppedDrawing) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// An effect and an antialiasing that a camera names no more give back every image that they kept for the view, whichever ran before them.
+TEST_F(Renderer3DTest, GivesBackTheImagesOfTheEffectsThatACameraNamesNoMore) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .contactShadows = true, .lightShafts = true}));
+    camera.samples = 1;
+    const Camera3D plain = camera;
+    const auto rest = static_cast<int>(EffectImages3D::kKeptFrames) + 10;
+
+    // The first effect of all brings the texels that every view shares from then on, so one that keeps no image runs before the count.
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    camera.effects = {"recorded"};
+    renderWorldEachFrame();
+    fixture.frames(4);
+    camera = plain;
+    fixture.frames(rest);
+    const std::size_t bare = getGpu().getImageCount();
+    // clang-format off
+    const auto expectNothingLeft = [&](std::string_view name) {
+        SCOPED_TRACE(name);
+        fixture.frames(4);
+        EXPECT_GT(getGpu().getImageCount(), bare);
+        camera = plain;
+        fixture.frames(rest);
+        EXPECT_EQ(getGpu().getImageCount(), bare);
+    };
+    // clang-format on
+
+    for (const std::string_view name : {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination"}) {
+        camera.effects = {std::string(name)};
+        expectNothingLeft(name);
+    }
+
+    for (const std::string_view name : {"temporal", "smaa"}) {
+        camera.antialiasing = std::string(name);
+        expectNothingLeft(name);
+    }
+
+    for (const std::string_view name : {"bloom", "lightShafts", "depthOfField", "motionBlur", "afterimage"}) {
+        camera.post.effects = {{std::string(name)}};
+        expectNothingLeft(name);
+    }
+
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // An effect that a camera names again after some frames without it finds the light and the depth of an old frame, so its history starts over.
 TEST_F(Renderer3DTest, StartsTheHistoryOfAnEffectOverOnceTheCameraNamesItAgain) {
     const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red}, ViewEffect3D::Needs{.motion = true, .previousLight = true});
@@ -4941,6 +4987,12 @@ TEST_F(Renderer3DTest, RunsOnlyTheConnectedEffectsThatItsCameraNames) {
     fixture.frames(1);
     EXPECT_TRUE(refusal.empty());
     EXPECT_EQ(effect->runs, 1);
+
+    camera.effects = {"missing", "missing"};
+    fixture.frames(1);
+    EXPECT_NE(refusal.find("names the effect \"missing\" of 3D views more than once"), std::string::npos) << refusal;
+    EXPECT_EQ(effect->runs, 1);
+    camera.effects = {"missing"};
 
     owner.reset();
     fixture.frames(1);

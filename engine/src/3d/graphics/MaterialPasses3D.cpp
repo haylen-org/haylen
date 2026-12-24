@@ -81,7 +81,7 @@ void MaterialPasses3D::addPass(const PostMaterial3D::Pass& pass) {
     }
 
     features.emplace_back("stereo");
-    programs.push_back({.name = std::move(*variant), .stereo = shader.findVariant(source, features), .scale = pass.scale});
+    programs.push_back({.name = std::move(*variant), .stereo = shader.findVariant(source, features), .scale = pass.scale, .image = std::format("pass-{}", programs.size())});
 }
 
 bool MaterialPasses3D::declares(int slot) {
@@ -98,33 +98,12 @@ bool MaterialPasses3D::declares(int slot) {
     return std::ranges::find(declared, slot) != declared.end();
 }
 
-// The passes before the last one draw into images of the format of the light, each of the size of the view divided by its scale, rounded up, and an array of a layer for each eye in a view of two eyes, which a slot keeps while the view keeps its size, format and eyes.
-MaterialPasses3D::Images& MaterialPasses3D::prepareImages(const Frame& frame, int views) {
-    if (frame.view >= slots.size()) {
-        slots.resize(frame.view + 1);
-    }
-
-    Images& images = slots[frame.view];
-    if (images.width == frame.width && images.height == frame.height && images.format == frame.format && images.views == views) {
-        return images;
-    }
-
-    images.images.clear();
-    images.sizes.clear();
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    for (std::size_t index = 0; index + 1 < programs.size(); ++index) {
-        const int scale = programs[index].scale;
-        const int passWidth = (frame.width + scale - 1) / scale;
-        const int passHeight = (frame.height + scale - 1) / scale;
-        images.images.push_back(device.makeImage({.type = type, .width = passWidth, .height = passHeight, .layers = views, .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-material3d"}));
-        images.sizes.push_back({passWidth, passHeight});
-    }
-
-    images.width = frame.width;
-    images.height = frame.height;
-    images.format = frame.format;
-    images.views = views;
-    return images;
+// A pass before the last one draws into an image of the format of the light, of the size of the view divided by its scale, rounded up, and an array of a layer for each eye in a view of two eyes.
+MaterialPasses3D::Target MaterialPasses3D::prepareImage(const Frame& frame, const Program& pass, int views) const {
+    const int width = (frame.width + pass.scale - 1) / pass.scale;
+    const int height = (frame.height + pass.scale - 1) / pass.scale;
+    const EffectImages3D::Image image = frame.passImages.get(pass.image, {.width = width, .height = height, .eyes = views, .format = frame.format});
+    return {.image = image.image, .width = width, .height = height, .format = frame.format};
 }
 
 // A view of two eyes draws the variant with `stereo` of each pass, which a source that declares the variants of its program by name holds only when it keeps the group of the feature in them.
@@ -203,14 +182,13 @@ std::uint64_t MaterialPasses3D::pack(const graphics::ShaderValues& values, const
 void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, const Target& target, std::string_view label) {
     const std::size_t count = programs.size();
     const int views = static_cast<int>(frame.eyes.size());
-    const Images* images = count > 1 ? &prepareImages(frame, views) : nullptr;
     const std::span<const float> numbers = writeLibrary(frame);
     const ViewImage light{.slot = kLightSlot, .image = source, .filter = graphics::Texture::Filter::Linear};
 
     gpu::Device::Image read = source;
     for (std::size_t index = 0; index < count; ++index) {
         const bool last = index + 1 == count;
-        const Target drawn = last ? target : Target{.image = images->images[index].get(), .width = images->sizes[index][0], .height = images->sizes[index][1], .format = frame.format};
+        const Target drawn = last ? target : prepareImage(frame, programs[index], views);
         const std::string& name = getProgramName(index, views);
         const graphics::Shader::Program& program = shader.getProgram(device, name);
         const auto takes = [&program](int slot) { return std::ranges::find(program.blocks, slot) != program.blocks.end(); };

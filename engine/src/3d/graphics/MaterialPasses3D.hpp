@@ -14,7 +14,6 @@
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/ViewTile3D.hpp"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 
 namespace haylen::graphics {
@@ -46,10 +45,10 @@ class MaterialPasses3D final {
         graphics::Texture::Filter filter = graphics::Texture::Filter::Nearest;
     };
 
-    // What the passes draw for: the slot of the view, the size of each eye and the format of the images between the passes, the eyes, the depth where no surface drew, the exposure that the light holds, the pixels of the view in a point of the screen, whether the light is compressed, the place of the view in the image that it draws a part of, and the images of the view and the blocks that the library of the material adds, each bound only where the program of a pass declares it.
+    // What the passes draw for: the images that the view keeps for the material, where the passes before the last one draw, the size of each eye and the format of the images between the passes, the eyes, the depth where no surface drew, the exposure that the light holds, the pixels of the view in a point of the screen, whether the light is compressed, the place of the view in the image that it draws a part of, and the images of the view and the blocks that the library of the material adds, each bound only where the program of a pass declares it.
     struct Frame {
         graphics::FrameComposer& composer;
-        std::size_t view = 0;
+        EffectImages3D passImages;
         int width = 1;
         int height = 1;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
@@ -92,21 +91,12 @@ class MaterialPasses3D final {
     void draw(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, const Target& target, std::string_view label);
 
   private:
-    // The program of a pass, its variant with `stereo` for a view of two eyes, which a source that names its variants may leave out, and the number that divides the size of the view into the size of its image.
+    // The program of a pass, its variant with `stereo` for a view of two eyes, which a source that names its variants may leave out, the number that divides the size of the view into the size of its image, and the name of that image.
     struct Program {
         std::string name;
         std::optional<std::string> stereo;
         int scale = 1;
-    };
-
-    // The images that the passes before the last one draw into for one slot of a view, of the size of the view, the format of its light and the count of its eyes that they were made for.
-    struct Images {
-        std::vector<graphics::GpuObject<gpu::Device::Image>> images;
-        std::vector<std::array<int, 2>> sizes;
-        int width = 0;
-        int height = 0;
-        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
-        int views = 1;
+        std::string image;
     };
 
     // The floats of the block of the library: the size of the image, the four rows of the view, the row of its depth and exposure and the row of its place in the whole image, with the four rows of the view once for each eye in the variant with `stereo`.
@@ -117,7 +107,7 @@ class MaterialPasses3D final {
     static void checkPass(const PostMaterial3D::Pass& pass, bool last, const Kind& kind);
 
     void addPass(const PostMaterial3D::Pass& pass);
-    [[nodiscard]] Images& prepareImages(const Frame& frame, int views);
+    [[nodiscard]] Target prepareImage(const Frame& frame, const Program& pass, int views) const;
     [[nodiscard]] const std::string& getProgramName(std::size_t index, int views) const;
     [[nodiscard]] std::span<const float> writeLibrary(const Frame& frame);
 
@@ -128,7 +118,6 @@ class MaterialPasses3D final {
     std::vector<std::byte> bytes;
     std::array<float, kStereoLibraryFloats> library{};
     std::vector<ScreenPass3D::Uniforms> uniforms;
-    std::vector<Images> slots;
     std::optional<std::uint32_t> declaredVersion;
     std::vector<int> declared;
 };

@@ -13,13 +13,12 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics3d {
 
-// The programs and pipelines of the denoiser and the images it keeps for each slot of a view.
+// The programs and pipelines of the denoiser, the names of its images and what it counts for each slot of a view.
 struct Denoiser3D::State {
     // The programs of the denoiser in the order of their features.
     enum class Program : std::uint8_t {
@@ -28,18 +27,11 @@ struct Denoiser3D::State {
         Upsample,
     };
 
-    // The images of one slot of a view, arrays of a layer for each eye of a view of two eyes: the history of this frame and of the frame before, which swap every frame, and two images that the passes of the spatial step take turns writing, with the frames that its history weighs as, the frames in a row that it gathered while the view held still, the image it returned last, and whether the settings of its effect changed since its last frame.
+    // The last frame of a slot, the frames that its history weighs as, the frames in a row that it gathered while the view held still, and whether the settings of its effect changed since its last frame.
     struct Slot {
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> history;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> passes;
-        std::size_t current = 0;
-        int width = 0;
-        int height = 0;
-        int views = 0;
         std::uint64_t frame = 0;
         std::uint64_t gathered = 0;
         std::uint64_t still = 0;
-        gpu::Device::Image result{};
         bool filled = false;
         bool restarted = false;
     };
@@ -79,10 +71,11 @@ struct Denoiser3D::State {
     static constexpr float kMaxHistory = 0.98F;
     static constexpr int kMaxPasses = 4;
 
-    State(graphics::Device& graphics, gpu::Device::PixelFormat imageFormat, const Options& settings);
+    State(graphics::Device& graphics, gpu::Device::PixelFormat imageFormat, const Options& settings, std::string_view name);
 
     void loadShader(const Shaders3D& shaders);
-    [[nodiscard]] Slot& prepareSlot(std::size_t view, int width, int height, int views);
+    [[nodiscard]] Slot& getSlot(std::size_t view);
+    [[nodiscard]] gpu::Device::Image hold(const ViewEffect3D::Surfaces& surfaces, const EffectImages3D::Shape& shape) const;
     [[nodiscard]] const Slot* findSlot(std::size_t view) const noexcept;
     [[nodiscard]] bool continues(const Slot& slot, const ViewEffect3D::Surfaces& surfaces) const noexcept;
     [[nodiscard]] bool holds(const Slot& slot, const ViewEffect3D::Surfaces& surfaces) const noexcept;
@@ -97,12 +90,14 @@ struct Denoiser3D::State {
     Options options;
     std::optional<graphics::Shader> shader;
     std::vector<Slot> slots;
+    std::string historyName;
+    std::array<std::string, 2> passNames;
 
     // The names of the variants of the programs, for one view and for two, which the denoiser finds the first time a view of that count draws.
     std::array<std::array<std::string, kFeatures.size()>, 2> programs;
 };
 
-Denoiser3D::State::State(graphics::Device& graphics, gpu::Device::PixelFormat imageFormat, const Options& settings) : device(graphics), format(imageFormat), options(settings) {}
+Denoiser3D::State::State(graphics::Device& graphics, gpu::Device::PixelFormat imageFormat, const Options& settings, std::string_view name) : device(graphics), format(imageFormat), options(settings), historyName(std::format("{}-history", name)), passNames{std::format("{}-pass-0", name), std::format("{}-pass-1", name)} {}
 
 void Denoiser3D::Options::check() const {
     if (!(history >= 0.0F && history <= State::kMaxHistory)) {
@@ -124,28 +119,22 @@ void Denoiser3D::State::loadShader(const Shaders3D& shaders) {
     shader->prepare(device);
 }
 
-// A slot whose size or count of views changed makes its images again and starts its history over.
-Denoiser3D::State::Slot& Denoiser3D::State::prepareSlot(std::size_t view, int width, int height, int views) {
+Denoiser3D::State::Slot& Denoiser3D::State::getSlot(std::size_t view) {
     if (view >= slots.size()) {
         slots.resize(view + 1);
     }
 
-    Slot& slot = slots[view];
-    if (slot.history[0].isValid() && slot.width == width && slot.height == height && slot.views == views) {
-        return slot;
+    return slots[view];
+}
+
+// The result of the frame before, which the view keeps for one more frame: the last pass of the spatial step, or the history without one. The view has that history, since a slot keeps its result only while the view has an image of motion, as `holds` asks.
+gpu::Device::Image Denoiser3D::State::hold(const ViewEffect3D::Surfaces& surfaces, const EffectImages3D::Shape& shape) const {
+    gpu::Device::Image result = surfaces.images.getLast(historyName, shape).image;
+    for (int pass = 0; pass < options.spatialPasses; ++pass) {
+        result = surfaces.images.get(passNames[static_cast<std::size_t>(pass) & 1U], shape).image;
     }
 
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    for (std::size_t index = 0; index < 2; ++index) {
-        slot.history[index] = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-denoise3d-history"});
-        slot.passes[index] = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-denoise3d-pass"});
-    }
-
-    slot.width = width;
-    slot.height = height;
-    slot.views = views;
-    slot.filled = false;
-    return slot;
+    return result;
 }
 
 const Denoiser3D::State::Slot* Denoiser3D::State::findSlot(std::size_t view) const noexcept {
@@ -224,14 +213,14 @@ void Denoiser3D::State::drawPass(const ViewEffect3D::Surfaces& surfaces, Program
     ScreenPass3D::draw(device, surfaces.composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&stereo, 1)), kLabels[index], views);
 }
 
-Denoiser3D::Denoiser3D(graphics::Device& device, gpu::Device::PixelFormat format, const Options& options) {
+Denoiser3D::Denoiser3D(graphics::Device& device, gpu::Device::PixelFormat format, const Options& options, std::string_view name) {
     options.check();
     const gpu::Device::FormatSupport& support = device.getGpu().getCapabilities().getFormat(format);
     if (!support.render || !support.filter) {
         throw std::invalid_argument("A denoiser needs a format that the device draws into and filters.");
     }
 
-    state = std::make_unique<State>(device, format, options);
+    state = std::make_unique<State>(device, format, options, name);
 }
 
 Denoiser3D::~Denoiser3D() = default;
@@ -261,14 +250,18 @@ bool Denoiser3D::keeps(const ViewEffect3D::Surfaces& surfaces) const noexcept {
 gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, gpu::Device::Image noisy, int width, int height) {
     State& current = *state;
     current.loadShader(surfaces.shaders);
+    const EffectImages3D::Shape shape{.width = width, .height = height, .eyes = static_cast<int>(surfaces.eyes.size()), .format = current.format};
+    State::Slot& slot = current.getSlot(surfaces.view);
     if (keeps(surfaces)) {
-        State::Slot& kept = current.slots[surfaces.view];
-        kept.frame = surfaces.frame;
-        ++kept.still;
-        return kept.result;
+        slot.frame = surfaces.frame;
+        ++slot.still;
+        return current.hold(surfaces, shape);
     }
 
-    State::Slot& slot = current.prepareSlot(surfaces.view, width, height, static_cast<int>(surfaces.eyes.size()));
+    // A view whose size changed starts the history over, since its new images hold nothing.
+    const bool moving = surfaces.motion.isValid();
+    const EffectImages3D::Turns history = moving ? surfaces.images.getTurns(current.historyName, shape) : EffectImages3D::Turns{};
+    slot.filled = slot.filled && (history.filled || !moving);
     const bool continues = current.continues(slot, surfaces);
     const bool holds = current.holds(slot, surfaces);
     float share = 0.0F;
@@ -290,7 +283,6 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
     slot.frame = surfaces.frame;
     slot.filled = true;
     slot.restarted = false;
-    slot.current ^= 1U;
 
     State::Block block = State::makeBlock(surfaces, width, height);
     block.settings = {share, surfaces.farDepth, continues ? 1.0F : 0.0F, 1.0F};
@@ -299,11 +291,11 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     gpu::Device::Image result = noisy;
-    if (surfaces.motion.isValid()) {
+    if (moving) {
         gpu::Device::Bindings temporal;
         temporal.textures[State::kNoisySlot] = noisy;
         temporal.samplers[State::kNoisySlot] = nearest;
-        temporal.textures[State::kHistorySlot] = slot.history[slot.current ^ 1U].get();
+        temporal.textures[State::kHistorySlot] = history.previous;
         temporal.samplers[State::kHistorySlot] = linear;
         temporal.textures[State::kDepthSlot] = surfaces.depth;
         temporal.samplers[State::kDepthSlot] = nearest;
@@ -311,7 +303,7 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
         temporal.samplers[State::kMotionSlot] = nearest;
         temporal.textures[State::kPreviousDepthSlot] = surfaces.previousDepth;
         temporal.samplers[State::kPreviousDepthSlot] = nearest;
-        result = slot.history[slot.current].get();
+        result = history.current;
         current.drawPass(surfaces, State::Program::Temporal, {.image = result, .format = current.format}, width, height, temporal, block);
     }
 
@@ -324,12 +316,11 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
         spatial.samplers[State::kDepthSlot] = nearest;
         spatial.textures[State::kNormalsSlot] = surfaces.normals;
         spatial.samplers[State::kNormalsSlot] = nearest;
-        const gpu::Device::Image written = slot.passes[static_cast<std::size_t>(pass) & 1U].get();
+        const gpu::Device::Image written = surfaces.images.get(current.passNames[static_cast<std::size_t>(pass) & 1U], shape).image;
         current.drawPass(surfaces, State::Program::Spatial, {.image = written, .format = current.format}, width, height, spatial, block);
         result = written;
     }
 
-    slot.result = result;
     return result;
 }
 
