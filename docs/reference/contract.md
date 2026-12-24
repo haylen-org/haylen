@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 317 of the contract.
+The engine follows version 318 of the contract.
 
 ## The context ai
 
@@ -6491,7 +6491,7 @@ The origin of a tree of 3D nodes moved. The nodes, the physics world, the render
 
 ### `haylen.nodes.Trees`
 
-A singleton service. The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`. The C++ layer calls it through `nodes::TreesClient` and implements it through `nodes::TreesProvider`.
+A singleton service. The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` and of `haylen.nodes.Worlds` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`. The C++ layer calls it through `nodes::TreesClient` and implements it through `nodes::TreesProvider`.
 
 In Lua: A script holds the tree and its nodes themselves, with `tree:add`, `tree:find`, `node:destroy` and the other members of `haylen.nodes2d` and `haylen.nodes3d`.
 
@@ -6569,6 +6569,31 @@ What a listener of a node hears.
 | `node` | `u64` | The key of the node that the listener follows. |
 | `event` | `enum<NodeEvent>` | What happened. |
 | `subject` | `u64` | The key of the child that joined or left for `childAdded` and `childRemoved`, and of the node itself for every other event. |
+
+### `haylen.nodes.Worlds`
+
+A singleton service. The worlds that plugins make beside those of the scenes, each with a tree of 2D nodes and one of 3D nodes, such as the world of a view that shows a scene of its own. The world of a scene answers its trees through `getTree` of `haylen.scenes.Scenes`. The C++ layer calls it through `nodes::WorldsClient` and implements it through `nodes::WorldsProvider`.
+
+In Lua: A script makes a world with `nodes.newWorld` of `haylen.nodes` and holds the world itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<World>` | `frame` | `stale`, `unsupported` | Makes a world without nodes, which ends with everything it holds once it is released or its owner ends. |
+| `release(world: handle<World>)` | Nothing | `frame` | `stale` | Lets go of a world. A world that `create` made ends with its nodes and its parts, where a failure of a listener of its nodes becomes an error of the engine, and one of `fromInstance` lives on where it came from. |
+| `getTree(world: handle<World>, dimension: u32)` | `u64` | `frame` | `stale`, `invalid` | Returns the key of the tree of a dimension of a world, which the world makes the first time it is asked for. |
+| `pause(world: handle<World>)` | Nothing | `frame` | `stale`, `invalid` | Stops the components of the trees of a world that `create` made until `resume`. It fails with `invalid` for one of `fromInstance`, whose owner pauses it, such as a scene that another one covers. |
+| `resume(world: handle<World>)` | Nothing | `frame` | `stale`, `invalid` | Runs the components of the trees of a paused world that `create` made again. It fails with `invalid` for one of `fromInstance`. |
+| `isPaused(world: handle<World>)` | `bool` | `frame` | `stale` | Returns whether a world is paused. |
+| `getInstance(world: handle<World>)` | `instance` | `frame` | `stale` | Returns a world as an object of the registered type `World`, which reaches a script as the world itself. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<World>` | `frame` | `invalid`, `stale` | Takes a world that a script or another plugin hands over as an object of the registered type `World`, and shares it. |
+
+#### The struct `Worlds.Options` of nodes
+
+How a world starts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `paused` | `bool` | Whether the world starts paused, which runs no component of its trees. |
 
 ## The context particles2d
 

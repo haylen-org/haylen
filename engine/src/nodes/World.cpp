@@ -6,10 +6,15 @@
 #include <utility>
 
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Prefab.hpp"
 
 namespace haylen::nodes {
+
+void World::describe(core::TypeBuilder<World>& type) {
+    type.name("World").validity<&World::isLive>().property<&World::getNumber>("number", {.flags = {.inspect = true}}).property<&World::isPaused>("paused", {.flags = {.inspect = true}});
+}
 
 World::World(NodesPlugin& owner, std::uint32_t worldNumber, Passkey) : plugin(&owner), number(worldNumber) {}
 
@@ -85,7 +90,7 @@ void World::endParts() noexcept {
 }
 
 void World::checkLive() const {
-    if (destroyed) {
+    if (!isLive()) {
         throw std::logic_error("The world is destroyed, so it holds no trees or parts anymore. Use the world of the scene that runs, or make a new one.");
     }
 }

@@ -53,7 +53,7 @@ std::uint64_t ScenesService::getTree(HaylenHandle scene, std::uint32_t dimension
     const std::shared_ptr<PluginScene> alive = scene == 0 ? nullptr : requireMade(scene);
     const core::Scene* shown = scene == 0 ? stack.getTop() : alive.get();
     if (shown == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The stack holds no scene, so there is no world of a scene. Push a scene first.");
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The stack holds no scene, so there is no world of a scene. Push a scene first, or make a world with \"Worlds.create\".");
     }
 
     if (!shown->hasWorld()) {

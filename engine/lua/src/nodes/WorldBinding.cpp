@@ -11,6 +11,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -28,6 +29,7 @@ void WorldBinding::install(lua_State* L) {
     lua_newtable(L);
     lua_setfield(L, LUA_REGISTRYINDEX, kParts);
     lua::ClassBuilder<World>(L).property("destroyed", &lua::Binding::native<&destroyed>).property("paused", &lua::Binding::native<&paused>).function("destroy", &lua::Binding::native<&destroy>).function("instantiate", &lua::Binding::native<&NodeBinding::worldInstantiate>).function("instantiateAsync", &lua::Binding::native<&NodeBinding::worldInstantiateAsync>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<World>>).install();
+    lua::RegisteredObjects::add<World>(L);
 }
 
 void WorldBinding::push(lua_State* L, std::shared_ptr<World> world) {

@@ -38,16 +38,18 @@
 #include "haylen/nodes/Origins3DClient.hpp"
 #include "haylen/nodes/Prefab.hpp"
 #include "haylen/nodes/TreesClient.hpp"
+#include "haylen/nodes/WorldsClient.hpp"
 #include "nodes/ComponentTypesService.hpp"
 #include "nodes/NodeObjects.hpp"
 #include "nodes/PrefabBuild.hpp"
 #include "nodes/PrefabLoader.hpp"
 #include "nodes/PrefabResolver.hpp"
 #include "nodes/TreesService.hpp"
+#include "nodes/WorldsService.hpp"
 
 namespace haylen::nodes {
 
-NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), treesService(std::make_unique<TreesService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
+NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), treesService(std::make_unique<TreesService>(*this)), worldsService(std::make_unique<WorldsService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
 
 NodesPlugin::~NodesPlugin() = default;
 
@@ -57,6 +59,7 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(ComponentTypesClient::kName, componentTypesService->getObject());
     definition.provide(TreesClient::kName, treesService->getObject());
+    definition.provide(WorldsClient::kName, worldsService->getObject());
     definition.provide(Origins3DClient::kName, originsService->getObject());
     definition.require(core::TypesClient::kName, typesObject);
     definition.require(core::EventsClient::kName, eventsObject);
@@ -79,6 +82,7 @@ void NodesPlugin::start(core::Engine& engine) {
     objects3D = std::make_unique<nodes3d::NodeObjects3D>(engine.getTypes());
     componentTypesService->start(engine, *objects2D, *objects3D);
     treesService->start(engine, *objects2D, *objects3D);
+    worldsService->start(engine);
     originsService->start(core::TypesClient(typesObject), core::EventsClient(eventsObject));
 
     addPrefabs(engine.getAssets());
@@ -145,6 +149,7 @@ void NodesPlugin::stop(core::Engine&) {
     });
     // clang-format on
     worlds.clear();
+    worldsService->stop();
     addedTypes.clear();
     phaseTypes.clear();
     prefabKinds.setAssets(nullptr);

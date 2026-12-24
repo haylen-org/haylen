@@ -558,6 +558,17 @@ trees.readTransforms(tree, birds, places.handle());
 
 A node that jumps to a new place calls `resetInterpolation`, as [the smooth motion of the fixed step](#smooth-motion-of-the-fixed-step) explains. The function `listen` calls a plugin when a node is destroyed, changes its parent, gains or loses a child or turns on or off.
 
+A plugin that needs nodes beside those of the scenes, such as those of a view that shows a small scene of its own, makes a world with `haylen.nodes.Worlds`. The world ends with its nodes once the plugin releases it or its owner ends. A paused world runs no component of its nodes. A plugin pauses only the worlds that it made, since a scene pauses its own world while another scene covers it. The function `fromInstance` shares a world that a script hands over, such as the world of its scene, and `getInstance` hands a world to a script, which receives it as the same object that `nodes.newWorld` makes.
+
+```cpp
+#include "haylen/nodes/WorldsClient.hpp"
+
+// A world of its own with one 3D node, with the clients "worlds" and "trees" and the owner of the plugin.
+const HaylenHandle world = worlds.create(owner, {.paused = false});
+const std::uint64_t stage = worlds.getTree(world, 3);
+const std::uint64_t statue = trees.add(stage, 0, "Statue");
+```
+
 ## From C++
 
 The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hpp`. It derives from `haylen::nodes::NodeTree`, which holds what nodes of every dimension share: the hierarchy, names, tags, data, events, clones and components, as the [3D nodes guide](../3d/nodes.md#from-c) describes. The `nodes::World` of a scene, which `core::Scene::getWorld()` returns, holds the tree whose components the engine runs, which `getTree<nodes2d::NodeTree2D>()` gives, and `NodeTree2D::create()` makes a tree that nothing runs. Its `Node2D` handles derive from `nodes::Node` and watch the tree, so a handle reports `isValid()` as `false` once its node or its tree is gone.

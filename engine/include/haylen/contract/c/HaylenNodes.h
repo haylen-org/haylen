@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d07f9dd2107efc3e69e46f1183904e413ba6a995a9fc0212386ff447b5091001`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `bc105ebc625468db7a111c2c31de93d325991b58970da771e26f59a46be49c13`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -118,6 +118,15 @@ typedef struct HaylenNodesTreesHeard {
 // The id of the type of `HaylenNodesTreesHeard`, the hash of `haylen.nodes.Trees.Heard`.
 static const uint64_t HAYLEN_NODES_TREES_HEARD_TYPE = 0x62968677C6358972ULL;
 
+// How a world starts.
+typedef struct HaylenNodesWorldsOptions {
+    HaylenStruct header;
+    bool paused;
+} HaylenNodesWorldsOptions;
+
+// The id of the type of `HaylenNodesWorldsOptions`, the hash of `haylen.nodes.Worlds.Options`.
+static const uint64_t HAYLEN_NODES_WORLDS_OPTIONS_TYPE = 0x85D6CCFD520CA936ULL;
+
 // A component type that a plugin adds, such as a spinner or a health bar, whose components each hold an object of the registered type of its values, which the type makes and destroys and whose properties the engine reads and writes through the accessors of that type. The object of the type stays usable until it destroyed the last component it made, which a tree outside a world keeps until the tree goes.
 typedef struct HaylenNodesComponentTypeTable {
     // Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into.
@@ -159,7 +168,7 @@ typedef struct HaylenNodesOrigins3DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenNodesTreesTable`.
 static const char HAYLEN_NODES_TREES_SERVICE[] = "haylen.nodes.Trees";
 
-// The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`.
+// The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` and of `haylen.nodes.Worlds` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`.
 typedef struct HaylenNodesTreesTable {
     // Adds a node with the default state of its dimension after the children of its parent and returns its key. The properties of its registered type, its tags and its components give it the rest.
     HaylenResult (*add)(void* self, uint64_t tree, uint64_t parent, HaylenString name, uint64_t* result, HaylenError* error);
@@ -218,6 +227,29 @@ typedef struct HaylenNodesTreesTable {
     // Calls a listener on every event of a kind of a node, until the node is gone or the owner ends.
     HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
 } HaylenNodesTreesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNodesWorldsTable`.
+static const char HAYLEN_NODES_WORLDS_SERVICE[] = "haylen.nodes.Worlds";
+
+// The worlds that plugins make beside those of the scenes, each with a tree of 2D nodes and one of 3D nodes, such as the world of a view that shows a scene of its own. The world of a scene answers its trees through `getTree` of `haylen.scenes.Scenes`.
+typedef struct HaylenNodesWorldsTable {
+    // Makes a world without nodes, which ends with everything it holds once it is released or its owner ends.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenNodesWorldsOptions* options, HaylenHandle* result, HaylenError* error);
+    // Lets go of a world. A world that `create` made ends with its nodes and its parts, where a failure of a listener of its nodes becomes an error of the engine, and one of `fromInstance` lives on where it came from.
+    HaylenResult (*release)(void* self, HaylenHandle world, HaylenError* error);
+    // Returns the key of the tree of a dimension of a world, which the world makes the first time it is asked for.
+    HaylenResult (*getTree)(void* self, HaylenHandle world, uint32_t dimension, uint64_t* result, HaylenError* error);
+    // Stops the components of the trees of a world that `create` made until `resume`. It fails with `invalid` for one of `fromInstance`, whose owner pauses it, such as a scene that another one covers.
+    HaylenResult (*pause)(void* self, HaylenHandle world, HaylenError* error);
+    // Runs the components of the trees of a paused world that `create` made again. It fails with `invalid` for one of `fromInstance`.
+    HaylenResult (*resume)(void* self, HaylenHandle world, HaylenError* error);
+    // Returns whether a world is paused.
+    HaylenResult (*isPaused)(void* self, HaylenHandle world, bool* result, HaylenError* error);
+    // Returns a world as an object of the registered type `World`, which reaches a script as the world itself.
+    HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenInstance* result, HaylenError* error);
+    // Takes a world that a script or another plugin hands over as an object of the registered type `World`, and shares it.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+} HaylenNodesWorldsTable;
 
 #ifdef __cplusplus
 }

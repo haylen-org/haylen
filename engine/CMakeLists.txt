@@ -881,6 +881,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/PropertyJson.cpp
   src/nodes/TreesService.cpp
   src/nodes/World.cpp
+  src/nodes/WorldsService.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElements.cpp
   src/platform/AccessibilityText.cpp

@@ -16,13 +16,17 @@
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::nodes {
 
 class NodesPlugin;
 class Prefab;
 
 // The world of a scene: its tree of 2D nodes and its tree of 3D nodes, whose listener components place the audio listener, and the parts that plugins keep in it, such as its physics worlds and its render world, which take the trees of the world as they are made. Every scene owns one from the start of its load until it unloads, and `NodesPlugin::createWorld` makes more for an owner that needs another one. The components of its trees run while it is not paused, which it is while its scene is covered. Everything it holds ends when it is destroyed, its trees with their nodes and components and its parts, and a world that goes is destroyed.
-class World final {
+class World final : public std::enable_shared_from_this<World> {
     struct Passkey {
         explicit Passkey() = default;
     };
@@ -36,6 +40,9 @@ class World final {
 
     // The dimensions of the trees of a world, in the order that the trees run.
     static constexpr std::array<Dimension, 2> kDimensions{Dimension::TwoD, Dimension::ThreeD};
+
+    // Describes the type for the type registry, whose objects plugins and scripts hand to each other.
+    static void describe(core::TypeBuilder<World>& type);
 
     World(NodesPlugin& owner, std::uint32_t worldNumber, Passkey);
     ~World();
@@ -100,6 +107,11 @@ class World final {
 
     // Lets the parts go, last first.
     void endParts() noexcept;
+
+    // Whether the world is still usable, as the type registry asks before anything reads it.
+    [[nodiscard]] bool isLive() const noexcept {
+        return !destroyed;
+    }
 
     void checkLive() const;
 

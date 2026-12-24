@@ -134,7 +134,7 @@
     {
       "name": "Trees",
       "kind": "singleton",
-      "documentation": "The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`.",
+      "documentation": "The trees of nodes of the worlds of the engine, whose nodes a plugin makes, finds, moves and destroys as an app does. A tree is named by its key, which `getTree` of `haylen.scenes.Scenes` and of `haylen.nodes.Worlds` answers and which the property `tree` of the registered types `Node2D` and `Node3D` holds, and a node by its key in the tree, the property `key` of those types, where 0 names no node. A key never names another node, so the key of a node that is gone fails with `stale` and one that the tree never gave with `notFound`. What a node is, such as its name, its position and whether it is on, are the properties of its registered type, which `haylen.core.Types` reads and writes on the object of `getNode`.",
       "lua": {"reason": "A script holds the tree and its nodes themselves, with `tree:add`, `tree:find`, `node:destroy` and the other members of `haylen.nodes2d` and `haylen.nodes3d`."},
       "structs": [
         {
@@ -487,6 +487,103 @@
             {"name": "heard", "type": "callback<Heard>", "documentation": "The listener."},
             {"name": "owner", "type": "owner", "documentation": "The owner of the listener, or 0 for the life of the node."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "Worlds",
+      "kind": "singleton",
+      "documentation": "The worlds that plugins make beside those of the scenes, each with a tree of 2D nodes and one of 3D nodes, such as the world of a view that shows a scene of its own. The world of a scene answers its trees through `getTree` of `haylen.scenes.Scenes`.",
+      "lua": {"reason": "A script makes a world with `nodes.newWorld` of `haylen.nodes` and holds the world itself."},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a world starts.",
+          "fields": [
+            {"name": "paused", "type": "bool", "documentation": "Whether the world starts paused, which runs no component of its trees."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a world without nodes, which ends with everything it holds once it is released or its owner ends.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner of the world, or 0 to keep it until it is released."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How the world starts."}
+          ],
+          "returns": {"type": "handle<World>", "documentation": "The world."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a world. A world that `create` made ends with its nodes and its parts, where a failure of a listener of its nodes becomes an error of the engine, and one of `fromInstance` lives on where it came from.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."}
+          ]
+        },
+        {
+          "name": "getTree",
+          "documentation": "Returns the key of the tree of a dimension of a world, which the world makes the first time it is asked for.",
+          "thread": "frame",
+          "errors": ["stale", "invalid"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."},
+            {"name": "dimension", "type": "u32", "documentation": "The dimension of the nodes, 2 or 3."}
+          ],
+          "returns": {"type": "u64", "documentation": "The key of the tree, which the functions of `haylen.nodes.Trees` take."}
+        },
+        {
+          "name": "pause",
+          "documentation": "Stops the components of the trees of a world that `create` made until `resume`. It fails with `invalid` for one of `fromInstance`, whose owner pauses it, such as a scene that another one covers.",
+          "thread": "frame",
+          "errors": ["stale", "invalid"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."}
+          ]
+        },
+        {
+          "name": "resume",
+          "documentation": "Runs the components of the trees of a paused world that `create` made again. It fails with `invalid` for one of `fromInstance`.",
+          "thread": "frame",
+          "errors": ["stale", "invalid"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."}
+          ]
+        },
+        {
+          "name": "isPaused",
+          "documentation": "Returns whether a world is paused.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the world is paused."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a world as an object of the registered type `World`, which reaches a script as the world itself.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."}
+          ],
+          "returns": {"type": "instance", "documentation": "The world, which stays valid while the handle does."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Takes a world that a script or another plugin hands over as an object of the registered type `World`, and shares it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The world."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the handle, or 0 to keep it until it is released."}
+          ],
+          "returns": {"type": "handle<World>", "documentation": "The world."}
         }
       ]
     }
