@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -145,6 +146,36 @@ TEST_F(StorageServicesTest, CapturesAndAppliesTheSectionOfAPluginWithTheKeysOfTh
     JsonSettingsSection next = makeCamera();
     next.add(sections);
     next.remove();
+}
+
+// Applying the settings may change which sections there are, such as a plugin whose settings turn a part of it on or off.
+TEST_F(StorageServicesTest, ASectionAddsAndRemovesOthersWhileTheSettingsApply) {
+    fixture.frames(1);
+    const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
+    std::vector<std::string> applied;
+    const auto keep = [](core::Json stored) { return stored; };
+    JsonSettingsSection added("added", keep, [&applied](const core::Json&) { applied.emplace_back("added"); });
+    JsonSettingsSection leaving("leaving", keep, [&applied](const core::Json&) { applied.emplace_back("leaving"); });
+    JsonSettingsSection last("last", keep, [&applied](const core::Json&) { applied.emplace_back("last"); });
+    // clang-format off
+    JsonSettingsSection first("first", keep, [&](const core::Json&) {
+        applied.emplace_back("first");
+        leaving.remove();
+        added.add(sections);
+    });
+    // clang-format on
+    first.add(sections);
+    leaving.add(sections);
+    last.add(sections);
+    for (const std::string key : {"first", "leaving", "last", "added"}) {
+        getPreferences().set(key, core::Json{{"kept", true}});
+    }
+
+    sections.apply();
+    EXPECT_EQ(applied, (std::vector<std::string>{"first", "last"}));
+    first.remove();
+    last.remove();
+    added.remove();
 }
 
 TEST_F(StorageServicesTest, RefusesASectionThatCannotOwnItsKey) {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -13,13 +14,13 @@ namespace haylen::storage {
 
 void SettingsSectionsService::start(core::LifetimesClient lifetimes, Preferences& values) {
     registry = std::make_unique<core::ContractRegistry<SettingsSectionClient>>(kService, lifetimes);
+    registry->setLeaving([this](HaylenHandle section) { keys.erase(section); });
     preferences = &values;
 }
 
 void SettingsSectionsService::stop() noexcept {
     registry.reset();
     keys.clear();
-    running.clear();
     preferences = nullptr;
 }
 
@@ -29,12 +30,10 @@ HaylenHandle SettingsSectionsService::add(std::string_view key, SettingsSectionC
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The settings section \"{}\" needs a key of the preferences without dots, such as \"audio\".", key));
     }
 
-    takeSnapshot();
-    if (std::ranges::any_of(running, [key](const Running& entry) { return entry.key == key; })) {
+    if (std::ranges::any_of(keys, [key](const auto& entry) { return entry.second == key; })) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The settings section \"{}\" already exists. Each key of the preferences has one section.", key));
     }
 
-    running.clear();
     const HaylenHandle handle = sections.add(section, owner);
     keys.emplace(handle, std::string(key));
     return handle;
@@ -42,31 +41,32 @@ HaylenHandle SettingsSectionsService::add(std::string_view key, SettingsSectionC
 
 void SettingsSectionsService::remove(HaylenHandle section) {
     require().remove(section);
-    keys.erase(section);
 }
 
 void SettingsSectionsService::capture() {
-    takeSnapshot();
-    ContractRefusal::run([this] { requireObjects(); });
+    const std::vector<Running> running = takeSnapshot();
+    ContractRefusal::run([this, &running] { requireObjects(running); });
     for (const Running& entry : running) {
+        const std::optional<SettingsSectionClient> section = require().find(entry.handle);
+        if (!section) {
+            continue;
+        }
+
         const std::string stored = preferences->get(entry.key, core::Json::object()).dump();
-        core::Json captured = ContractRefusal::run([&entry, &stored] { return readCaptured(entry.section.capture(stored), entry.key); });
+        core::Json captured = ContractRefusal::run([&section, &entry, &stored] { return readCaptured(section->capture(stored), entry.key); });
         preferences->set(entry.key, std::move(captured));
     }
-
-    running.clear();
 }
 
 void SettingsSectionsService::apply() {
-    takeSnapshot();
-    ContractRefusal::run([this] { requireObjects(); });
+    const std::vector<Running> running = takeSnapshot();
+    ContractRefusal::run([this, &running] { requireObjects(running); });
     for (const Running& entry : running) {
-        if (preferences->has(entry.key)) {
-            entry.section.apply(preferences->get(entry.key).dump());
+        const std::optional<SettingsSectionClient> section = require().find(entry.handle);
+        if (section && preferences->has(entry.key)) {
+            section->apply(preferences->get(entry.key).dump());
         }
     }
-
-    running.clear();
 }
 
 core::ContractRegistry<SettingsSectionClient>& SettingsSectionsService::require() const {
@@ -77,17 +77,13 @@ core::ContractRegistry<SettingsSectionClient>& SettingsSectionsService::require(
     return *registry;
 }
 
-void SettingsSectionsService::takeSnapshot() {
-    running.clear();
-    // clang-format off
-    require().forEach([this](HaylenHandle handle, const SettingsSectionClient& section) {
-        running.push_back({.handle = handle, .key = keys.at(handle), .section = section});
-    });
-    // clang-format on
-    std::erase_if(keys, [this](const auto& entry) { return std::ranges::none_of(running, [&entry](const Running& live) { return live.handle == entry.first; }); });
+std::vector<SettingsSectionsService::Running> SettingsSectionsService::takeSnapshot() const {
+    std::vector<Running> running;
+    require().forEach([this, &running](HaylenHandle handle, const SettingsSectionClient&) { running.push_back({.handle = handle, .key = keys.at(handle)}); });
+    return running;
 }
 
-void SettingsSectionsService::requireObjects() const {
+void SettingsSectionsService::requireObjects(std::span<const Running> running) const {
     for (const Running& entry : running) {
         if (preferences->has(entry.key) && !preferences->get(entry.key).is_object()) {
             throw std::invalid_argument(std::format("The preference \"{}\" has a value of the wrong type. It holds settings of the engine, which are an object.", entry.key));

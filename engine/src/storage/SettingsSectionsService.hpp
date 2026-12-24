@@ -2,6 +2,7 @@
 
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,25 +36,23 @@ class SettingsSectionsService final : public SettingsSectionsProvider {
     struct Running {
         HaylenHandle handle = 0;
         std::string key;
-        SettingsSectionClient section;
     };
 
     static constexpr std::string_view kService = "haylen.storage.SettingsSections";
 
     [[nodiscard]] core::ContractRegistry<SettingsSectionClient>& require() const;
 
-    // Copies the sections into `running` and lets go of the keys of the sections whose owners ended, so a section that adds or removes another one never changes the list that a capture or an apply runs through.
-    void takeSnapshot();
+    // Lists the sections that a capture or an apply runs, which finds each one again before it runs, so a section that adds one changes nothing of the run and one that leaves during it never runs.
+    [[nodiscard]] std::vector<Running> takeSnapshot() const;
 
     // Every stored section is checked before any runs, so a wrong value leaves the engine and the preferences as they were.
-    void requireObjects() const;
+    void requireObjects(std::span<const Running> running) const;
 
     // Reads the object that a section captured, which must stay an object of the preferences.
     [[nodiscard]] static core::Json readCaptured(std::string_view captured, std::string_view key);
 
     std::unique_ptr<core::ContractRegistry<SettingsSectionClient>> registry;
     std::map<HaylenHandle, std::string> keys;
-    std::vector<Running> running;
     Preferences* preferences = nullptr;
 };
 
