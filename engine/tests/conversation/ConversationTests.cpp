@@ -461,6 +461,7 @@ TEST_F(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatPluginsAdd) 
     EXPECT_EQ(lineOf(state).text, "chest.open");
     EXPECT_FALSE(holdsKey);
     EXPECT_THROW(static_cast<void>(extensions.addFunction("inventory.has", [](std::span<const haylen::core::Json>) { return haylen::core::Json(); }, {})), std::invalid_argument);
+    EXPECT_TRUE(extensions.addStepType("bag-of-tricks.take", [](const haylen::core::Json&, const haylen::core::Json&) { return haylen::core::Json(); }, owner.getLifetime()).isConnected());
     EXPECT_THROW(static_cast<void>(extensions.addStepType("take", [](const haylen::core::Json&, const haylen::core::Json&) { return haylen::core::Json(); }, {})), std::invalid_argument);
 
     owner.end();

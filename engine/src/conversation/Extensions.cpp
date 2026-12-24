@@ -11,7 +11,7 @@
 namespace haylen::conversation {
 
 core::Connection Extensions::addFunction(std::string_view name, Function function, core::Lifetime owner) {
-    if (!isName(name)) {
+    if (!isName(name, '_')) {
         throw std::invalid_argument(std::format("A function of conversations needs a name of letters, digits, \"_\" and \".\" that starts with a letter, such as \"quests.done\", not \"{}\".", name));
     }
 
@@ -22,9 +22,10 @@ core::Connection Extensions::addFunction(std::string_view name, Function functio
     return add(functions, name, std::move(function), std::move(owner), "function");
 }
 
+// The id of a plugin may join its words with dashes, which the names of functions leave out, since a dash subtracts in an expression.
 core::Connection Extensions::addStepType(std::string_view key, StepType type, core::Lifetime owner) {
     const std::size_t dot = key.find('.');
-    if (!isName(key) || dot == std::string_view::npos || dot + 1 == key.size()) {
+    if (!isName(key, '-') || dot == std::string_view::npos) {
         throw std::invalid_argument(std::format("A kind of step of conversations needs a key of the id of its plugin, a dot and a word, such as \"camera.shot\", not \"{}\".", key));
     }
 
@@ -67,12 +68,12 @@ template <typename T> std::shared_ptr<const T> Extensions::find(const std::vecto
     return nullptr;
 }
 
-bool Extensions::isName(std::string_view name) noexcept {
+bool Extensions::isName(std::string_view name, char sign) noexcept {
     if (name.empty() || std::isalpha(static_cast<unsigned char>(name.front())) == 0 || name.back() == '.') {
         return false;
     }
 
-    return std::ranges::all_of(name, [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0 || letter == '_' || letter == '.'; });
+    return std::ranges::all_of(name, [sign](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0 || letter == '_' || letter == '.' || letter == sign; });
 }
 
 } // namespace haylen::conversation

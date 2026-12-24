@@ -27,7 +27,7 @@ class Extensions final {
     // Adds a function under a name of letters, digits, `_` and `.` that starts with a letter, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for another name, a name that another function takes and an empty function.
     core::Connection addFunction(std::string_view name, Function function, core::Lifetime owner);
 
-    // Adds a kind of step under a key of the id of its plugin, a dot and a word, such as `camera.shot`, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a key without a dot inside it, a key that another kind takes and an empty kind.
+    // Adds a kind of step under a key of the id of its plugin, a dot and a word, such as `camera.shot` or `camera-rig.shot`, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a key without a dot inside it, a key that another kind takes and an empty kind.
     core::Connection addStepType(std::string_view key, StepType type, core::Lifetime owner);
 
     // Finds the extension of a name, or null for one that nothing adds. What it returns lives as long as the caller holds it, so an extension may leave from inside its own call.
@@ -58,7 +58,9 @@ class Extensions final {
 
     template <typename T> static core::Connection add(std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name, T value, core::Lifetime owner, std::string_view kind);
     template <typename T> [[nodiscard]] static std::shared_ptr<const T> find(const std::vector<std::shared_ptr<Entry<T>>>& entries, std::string_view name);
-    [[nodiscard]] static bool isName(std::string_view name) noexcept;
+
+    // Whether a name starts with a letter and holds letters, digits, `_`, `.` and the given sign, without a dot at its end.
+    [[nodiscard]] static bool isName(std::string_view name, char sign) noexcept;
 
     std::vector<std::shared_ptr<Entry<Function>>> functions;
     std::vector<std::shared_ptr<Entry<StepType>>> stepTypes;
