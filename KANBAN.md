@@ -2,102 +2,109 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (11 tasks) | DOING (40 tasks) | BLOCKED (9 tasks) | REVIEW (1 task) | TESTING (94 tasks) | DONE (612 tasks, 30 days) |
+| TODO (11 tasks) | DOING (40 tasks) | BLOCKED (9 tasks) | REVIEW (1 task) | TESTING (87 tasks) | DONE (619 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-778 · Uma superfície `.glsl` sem `@variants` avisa quando a lista do app não tem um atributo que ela lê](#kb-778)**<br>🟡 medium · `bug` · 5/10 |
-| **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-275 · Desfoque progressivo, polígonos com morph, layouts e rolagem aninhada](#kb-275)**<br>🟡 medium · `epic` · 9/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 |
-| **[KB-771 · Plugin `push-notifications` com o serviço de push de cada sistema](#kb-771)**<br>🟡 medium · `feature` · 7/10 | **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 | **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 | **[KB-773 · Só ficam os testes que acham um defeito que uma pessoa notaria, em todas as suítes](#kb-773)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-453 · A página web não deixa o navegador dar zoom, selecionar texto nem roubar gestos do app](#kb-453)**<br>🟠 high · `bug` · 4/10 | — | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 | **[KB-772 · Relógio e carro como tipos de aparelho, e o app de templates fora do lançador do carro](#kb-772)**<br>🟡 medium · `fix` · 3/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-770 · Quadros de câmera do Android importam sem cópia no OpenGL ES e nos formatos do fabricante](#kb-770)**<br>🟡 medium · `bug` · 4/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 | **[KB-636 · A tela de erro desenhou com uma textura de tipo inválido no Windows Debug](#kb-636)**<br>🟠 high · `bug` · 6/10 | — | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 | **[KB-769 · Um material glTF com recorte de alfa e transmissão desenha em vez de ser recusado](#kb-769)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-639 · O recorte por alfa de uma superfície 3D difere da referência numa linha de pixels no Mesa de arm64 e na GPU do Mac pelo emulador](#kb-639)**<br>🟡 medium · `bug` · 4/10 | — | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 | **[KB-767 · Testes de UI dos samples do repositório de plugins que cartões terminados pedem](#kb-767)**<br>🟡 medium · `test` · 5/10 |
-| **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | — | — | **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 | **[KB-766 · Testes de UI do projeto de testes que cartões terminados da GUI, das views nativas e do visionOS pedem](#kb-766)**<br>🟡 medium · `test` · 5/10 |
-| **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | — | — | **[KB-660 · O CarPlay mostra o mapa do Ride Hailing, sem tela preta e com os nomes das ruas parados](#kb-660)**<br>🔴 critical · `feature` · 7/10 | **[KB-765 · Testes da engine para o que nenhum teste prova ainda nos cartões terminados em dezembro](#kb-765)**<br>🟠 high · `test` · 8/10 |
-| — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | — | — | **[KB-664 · As plaquinhas de rótulo do palco 3D cortam o texto na escala de UI 1,25](#kb-664)**<br>🔴 critical · `bug` · 5/10 | **[KB-763 · Uma instância 3D com escala espelhada desenha as faces do lado certo](#kb-763)**<br>🟠 high · `bug` · 5/10 |
-| — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-666 · A oclusão de ambiente horizons muda de um quadro para o outro numa vista parada no WebGPU](#kb-666)**<br>🔴 critical · `bug` · 5/10 | **[KB-747 · O contrato do editor web dá a depuração que uma página permite](#kb-747)**<br>🟡 medium · `feature` · 5/10 |
-| — | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-671 · Music Streaming fica em carregamento infinito no CarPlay](#kb-671)**<br>🔴 critical · `bug` · 5/10 | **[KB-745 · As partes de engine dos plugins rodam no playground do site](#kb-745)**<br>🟡 medium · `feature` · 5/10 |
-| — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | — | — | **[KB-690 · Um objeto do cache de compilação vindo de outra pasta traz a lista de cabeçalhos certa, e mudar um cabeçalho recompila quem o usa](#kb-690)**<br>🔴 critical · `bug` · 4/10 | **[KB-739 · Instanciamento de vistas do Direct3D 12 pelo DXIL](#kb-739)**<br>🟡 medium · `feature` · 8/10 |
-| — | **[KB-784 · O CI guarda as etapas compiladas dos shaders no bucket](#kb-784)**<br>🟠 high · `chore` · 3/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-734 · Os pipelines compilam em segundo plano no Vulkan, no Direct3D 12 e no OpenGL](#kb-734)**<br>🟠 high · `feature` · 6/10 |
-| — | **[KB-790 · Contrato: placas de vídeo, efeitos de vista, seleção, desenhos de depuração, extensões de glTF e modificadores de esqueleto do 3D](#kb-790)**<br>🟠 high · `feature` · 7/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-716 · Pontos de extensão do texto: modeladores, segmentação, formatos de fonte e as fontes padrão](#kb-716)**<br>🟠 high · `feature` · 5/10 |
-| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-695 · Escritor de glTF 2.0 na engine, que salva uma cena ou um modelo como GLB](#kb-695)**<br>🟡 medium · `feature` · 6/10 |
-| — | **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-592 · Mapas de material: altura, deslocamento, paralaxe, detalhe, triplanar, ladrilhamento estocástico, transformação de UV e alfa separado](#kb-592)**<br>🟡 medium · `feature` · 6/10 |
-| — | **[KB-092 · Escala de resolução](#kb-092)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-591 · Extensões de material PBR: clearcoat, specular, sheen, iridescência, anisotropia, dispersão, transmissão difusa e flocos](#kb-591)**<br>🟡 medium · `feature` · 7/10 |
-| — | **[KB-139 · Iluminação global difusa](#kb-139)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 | **[KB-580 · Jogo de exemplo multijogador que mostra os três modelos de rede](#kb-580)**<br>🟡 medium · `feature` · 6/10 |
-| — | **[KB-140 · Neblina](#kb-140)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 | **[KB-579 · Guia de multijogador com quando usar cada modelo, exemplos completos e como publicar o servidor](#kb-579)**<br>🟠 high · `docs` · 4/10 |
-| — | **[KB-141 · Céu e atmosfera](#kb-141)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 | **[KB-576 · Ferramentas de rede: estatísticas, simulador de latência e perda, inspetor dos objetos replicados e gravação de partidas](#kb-576)**<br>🟠 high · `feature` · 5/10 |
-| — | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-575 · Replicação de estado: objetos de rede com dono, propriedades do registro de tipos, compressão por diferença, relevância, interpolação e RPCs](#kb-575)**<br>🟠 high · `feature` · 9/10 |
-| — | **[KB-201 · Vegetação e vento](#kb-201)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 | **[KB-574 · Servidor com predição e ressimulação: predição local, correção do servidor, suavização do erro e compensação de latência](#kb-574)**<br>🟠 high · `feature` · 8/10 |
-| — | **[KB-202 · Geração procedural 3D em haylen::procedural3d (engine/src/3d/procedural/, Lua haylen.procedural3d)](#kb-202)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 | **[KB-570 · Ponto de encontro e relay no servidor dedicado: salas, códigos de convite, lista de partidas e migração do anfitrião](#kb-570)**<br>🟠 high · `feature` · 6/10 |
-| — | **[KB-204 · Nuvens de pontos e volumes](#kb-204)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-568 · Travessia de NAT com STUN para a conexão direta entre jogadores e o relay quando ela falha](#kb-568)**<br>🟠 high · `feature` · 6/10 |
-| — | **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-567 · WebRTC em todas as plataformas como par de jogo, para a conexão direta entre o navegador e os outros jogadores, também no modo Worker](#kb-567)**<br>🟠 high · `feature` · 7/10 |
-| — | **[KB-252 · Imagens de referência do 3D](#kb-252)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 | **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 |
-| — | **[KB-257 · Auditoria final do 3D, depois de todas as fases](#kb-257)**<br>🟡 medium · `task` · 5/10 | — | — | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 | **[KB-544 · Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS](#kb-544)**<br>🟡 medium · `feature` · 6/10 |
-| — | **[KB-264 · Revisar o projeto inteiro de novo em busca de bugs, código legado, código sem uso, erros, condições de…](#kb-264)**<br>🟡 medium · `task` · 3/10 | — | — | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 | **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 |
-| — | **[KB-268 · O AGENTS.md com tudo o que for relevante do projeto que mudar neste grupo](#kb-268)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-667 · Uma vista 3D que limpa só a profundidade soma a luz aditiva e o brilho sobre o que está embaixo dela](#kb-667)**<br>🟠 high · `bug` · 6/10 | **[KB-410 · O CI guarda as fontes de cada dependência pelo seu próprio pin, e uma falha de download do GitHub não derruba um job](#kb-410)**<br>🟠 high · `improvement` · 4/10 |
-| — | **[KB-269 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-269)**<br>🟡 medium · `task` · 3/10 | — | — | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 | **[KB-353 · Plugin de webview, que mostra páginas web e roda JavaScript dentro da app](#kb-353)**<br>🟡 medium · `feature` · 7/10 |
-| — | **[KB-280 · Plugins sem limite em toda a engine](#kb-280)**<br>🟡 medium · `epic` · 9/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-351 · As suites de testes de tipos têm nomes legíveis no CTest](#kb-351)**<br>🟢 low · `improvement` · 2/10 |
-| — | **[KB-287 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-287)**<br>🟡 medium · `task` · 3/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-292 · Montar os dados de instância do renderizador 3D em lote](#kb-292)**<br>🟡 medium · `feature` · 5/10 |
-| — | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-277 · Polígonos arredondados e morph entre formas](#kb-277)**<br>🟡 medium · `feature` · 8/10 |
-| — | **[KB-590 · Desenhar na GPU cada arquivo de teste do núcleo do glTF em todas as APIs](#kb-590)**<br>🟡 medium · `test` · 5/10 | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-276 · Desfoque progressivo](#kb-276)**<br>🟡 medium · `feature` · 8/10 |
-| — | **[KB-635 · Alocações por quadro ao enviar fluxos 3D grandes que mudaram](#kb-635)**<br>🟡 medium · `improvement` · 4/10 | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-271 · Os samples de cada plugin do repositório irmão de plugins testam tudo o que a engine deixa aos plugins, de…](#kb-271)**<br>🟡 medium · `feature` · 5/10 |
-| — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 | **[KB-263 · O AGENTS.md descreve o 3D e o XR no presente](#kb-263)**<br>🟡 medium · `feature` · 5/10 |
-| — | **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | **[KB-782 · Um recurso baixado sob demanda traz os arquivos que ele cita](#kb-782)**<br>🟠 high · `bug` · 3/10 | **[KB-262 · Guia docs/core/extending.md de como crescer a engine em 2D e em 3D por plugins nativos e por plugins em Lua…](#kb-262)**<br>🟡 medium · `docs` · 3/10 |
-| — | — | — | — | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 | **[KB-261 · Guias atualizados na mesma mudança de cada item](#kb-261)**<br>🟡 medium · `docs` · 5/10 |
-| — | — | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 | **[KB-260 · Páginas de referência novas em docs/lua-api/](#kb-260)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-786 · Todo modelo oficial do glTF abre e desenha](#kb-786)**<br>🟠 high · `fix` · 5/10 | **[KB-255 · Benchmarks do 3D no haylen engine bench, com suítes novas e as métricas P50, P95 e P99 de CPU e GPU, tempo de…](#kb-255)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 | **[KB-248 · Arte 3D das amostras feita para o projeto, com as ferramentas de geração de modelos em tools/ que escrevem…](#kb-248)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 | **[KB-246 · Uma amostra de XR em samples/xr/ (categoria nova)](#kb-246)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 | **[KB-244 · Um app 3D de produto real com dados falsos em samples/apps/](#kb-244)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | **[KB-213 · Conforto e interface em XR como ajudantes de haylen.xr](#kb-213)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | **[KB-211 · AR de celular por plugin](#kb-211)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | **[KB-203 · Splats gaussianos](#kb-203)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | **[KB-167 · Física 3D pela Jolt Physics, como dependência fixada no CMake da engine, com o mesmo cuidado da física 2D](#kb-167)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 | **[KB-166 · Texturas de animação de vértices](#kb-166)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | **[KB-165 · Opções de animação na preparação de modelos](#kb-165)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-086 · Traçado de caminhos progressivo no nível moderno](#kb-086)**<br>🟡 medium · `feature` · 7/10 | **[KB-162 · IK e animação procedural como modificadores de esqueleto em pilha depois da animação](#kb-162)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-100 · Visões de depuração e estatísticas do 3D](#kb-100)**<br>🟡 medium · `feature` · 5/10 | **[KB-153 · Inspetor 3D no desenvolvimento](#kb-153)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-101 · Desenho de depuração 3D](#kb-101)**<br>🟡 medium · `feature` · 7/10 | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-110 · Conformidade com o glTF 2.0, a prova do suporte de 100%](#kb-110)**<br>🟡 medium · `feature` · 7/10 | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-112 · KTX2 e Basis Universal](#kb-112)**<br>🟡 medium · `feature` · 7/10 | **[KB-146 · Cenas e prefabs 3D](#kb-146)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-123 · Modelo de material graphics3d::Material](#kb-123)**<br>🟡 medium · `feature` · 7/10 | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-134 · Luzes em haylen::lighting3d (engine/src/3d/lighting/, Lua haylen.lighting3d, componente de nó)](#kb-134)**<br>🟡 medium · `feature` · 7/10 | **[KB-131 · Materiais e efeitos de material prontos, feitos pelo contrato de superfície e pelos grafos em…](#kb-131)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 | **[KB-130 · Efeitos por stencil nos materiais](#kb-130)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-138 · Sondas de reflexo](#kb-138)**<br>🟡 medium · `feature` · 5/10 | **[KB-129 · Decalques](#kb-129)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-142 · Qualidade e orçamentos de luz e sombra](#kb-142)**<br>🟡 medium · `feature` · 5/10 | **[KB-128 · Grafos de material na engine](#kb-128)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | **[KB-125 · Outros modelos de luz embutidos, escolhidos por model no material](#kb-125)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-145 · Comportamentos em Lua presos a nós](#kb-145)**<br>🟡 medium · `feature` · 5/10 | **[KB-122 · Segurança de todos os parsers 3D](#kb-122)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-148 · Streaming de mundo](#kb-148)**<br>🟡 medium · `feature` · 5/10 | **[KB-121 · Recarga e dependências de assets 3D](#kb-121)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-149 · Interação com o mundo 3D](#kb-149)**<br>🟡 medium · `feature` · 5/10 | **[KB-119 · Streaming de conteúdo 3D](#kb-119)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-152 · Grade de ladrilhos 3D](#kb-152)**<br>🟡 medium · `feature` · 3/10 | **[KB-118 · Exportadores](#kb-118)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-154 · Caminhos, marcadores e anexos](#kb-154)**<br>🟡 medium · `feature` · 3/10 | **[KB-117 · Importação de modelos pela ferramenta de importação, o haylen-model com o comando haylen app import](#kb-117)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-155 · Interpolação de desenho no passo fixo](#kb-155)**<br>🟡 medium · `feature` · 3/10 | **[KB-116 · Preparação de modelos glTF no build](#kb-116)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-187 · Grafos de caminhos genéricos em 3D para apps que montam suas próprias redes, como as faixas do trânsito de…](#kb-187)**<br>🟡 medium · `feature` · 3/10 | **[KB-113 · Imagens HDR e EXR](#kb-113)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-196 · Partículas 3D na CPU em haylen::particles3d (engine/src/3d/particles/, Lua haylen.particles3d)](#kb-196)**<br>🟡 medium · `feature` · 7/10 | **[KB-109 · Extensões de geometria, cena e comportamento do glTF, todas as ratificadas no registro do Khronos e na mesma…](#kb-109)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-197 · Partículas na GPU no nível moderno](#kb-197)**<br>🟡 medium · `feature` · 5/10 | **[KB-107 · O núcleo do glTF 2.0 inteiro, sem nada para depois](#kb-107)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-198 · Rastros e fitas 3D](#kb-198)**<br>🟡 medium · `feature` · 3/10 | **[KB-105 · Picking](#kb-105)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-200 · Terreno em haylen::terrain3d (engine/src/3d/terrain/, Lua haylen.terrain3d)](#kb-200)**<br>🟡 medium · `feature` · 7/10 | **[KB-103 · GUIs no mundo](#kb-103)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-229 · Modelos 3D dentro de jogos 2D](#kb-229)**<br>🟡 medium · `feature` · 3/10 | **[KB-102 · Billboards, sprites e texto no mundo](#kb-102)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-231 · As outras dependências do 3D, cada uma fixada com SHA-256 na última release, com avisos desligados, sem cópia…](#kb-231)**<br>🟡 medium · `feature` · 7/10 | **[KB-098 · Efeitos estilizados de pós](#kb-098)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-234 · O build dos apps com 3D](#kb-234)**<br>🟡 medium · `feature` · 5/10 | **[KB-097 · Efeitos de câmera](#kb-097)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-242 · Um jogo 3D completo em samples/games/ com nome e arte próprios no estilo da família da Tiny Island levado ao…](#kb-242)**<br>🟡 medium · `feature` · 5/10 | **[KB-088 · Níveis de detalhe](#kb-088)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-247 · Uma amostra C++ 3D em samples/cpp/ que usa a API C++ do 3D e registra um plugin de engine com um passe de…](#kb-247)**<br>🟡 medium · `feature` · 3/10 | **[KB-087 · Culling](#kb-087)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-249 · Todo recurso 3D funciona em todas as plataformas e APIs gráficas da Haylen, ou a doc diz onde não e por quê…](#kb-249)**<br>🟡 medium · `feature` · 5/10 | **[KB-084 · Instanciação e lotes](#kb-084)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-256 · Checagens de plataforma do 3D em cada plataforma que o item toca](#kb-256)**<br>🟡 medium · `feature` · 5/10 | **[KB-082 · Utilitários de malha em graphics3d::MeshTools, que trabalham sobre MeshData em jobs sem Lua, com versão…](#kb-082)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-258 · Bloco docs/3d/ com índice e guias, um arquivo por assunto com os nomes que o mapa das seções usa](#kb-258)**<br>🟡 medium · `feature` · 7/10 | **[KB-081 · Primitivas e geradores de geometria](#kb-081)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-267 · Revisão de desempenho da engine inteira, medida nos aparelhos modestos, na web e nos desktops: shaders de…](#kb-267)**<br>🟡 medium · `task` · 8/10 | **[KB-080 · Malhas](#kb-080)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-270 · Engine isolada do sistema e C++ separado da camada Lua](#kb-270)**<br>🟡 medium · `epic` · 9/10 | **[KB-079 · Controles de câmera prontos em graphics3d, com mouse, toque, teclado, gamepad e controle remoto de TV](#kb-079)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-273 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e…](#kb-273)**<br>🟡 medium · `task` · 3/10 | **[KB-078 · Câmeras graphics3d::Camera](#kb-078)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-339 · Medir e afinar a física 2D com várias threads contra o caso de 2500 corpos ativos](#kb-339)**<br>🟡 medium · `improvement` · 3/10 | **[KB-076 · Núcleo do graphics3d::Renderer em engine/src/3d/graphics/](#kb-076)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-381 · Um dono só das fontes, texto em glyph runs e as telas da engine pelo canvas de tela](#kb-381)**<br>🟡 medium · `refactor` · 7/10 | **[KB-075 · Recarga de shaders e materiais 3D no desenvolvimento](#kb-075)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 | **[KB-074 · Grafos de material no compilador](#kb-074)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 | **[KB-073 · Contrato de superfície para shaders 3D de apps e plugins](#kb-073)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-065 · A tabela de capacidades por API e plataforma em docs/graphics/rhi.md cobre cada recurso novo e o estado de…](#kb-065)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-776 · O playground do site usa o contrato do editor da versão atual, com a aba de depuração](#kb-776)**<br>🟡 medium · `feature` · 5/10 | **[KB-060 · Envio e memória de GPU para 3D](#kb-060)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-780 · Vidro perto da borda de um objeto mostra o fundo errado](#kb-780)**<br>🟡 medium · `bug` · 4/10 | **[KB-057 · Formatos de vértice e topologias para 3D](#kb-057)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-054 · Renderização em várias camadas num pass (multiview)](#kb-054)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-782 · Um recurso baixado sob demanda traz os arquivos que ele cita](#kb-782)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-778 · Uma superfície `.glsl` sem `@variants` avisa quando a lista do app não tem um atributo que ela lê](#kb-778)**<br>🟡 medium · `bug` · 5/10 |
+| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-275 · Desfoque progressivo, polígonos com morph, layouts e rolagem aninhada](#kb-275)**<br>🟡 medium · `epic` · 9/10 |
+| **[KB-771 · Plugin `push-notifications` com o serviço de push de cada sistema](#kb-771)**<br>🟡 medium · `feature` · 7/10 | **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 | **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 | **[KB-198 · Rastros e fitas 3D](#kb-198)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-453 · A página web não deixa o navegador dar zoom, selecionar texto nem roubar gestos do app](#kb-453)**<br>🟠 high · `bug` · 4/10 | — | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 | **[KB-154 · Caminhos, marcadores e anexos](#kb-154)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-123 · Modelo de material graphics3d::Material](#kb-123)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 | **[KB-636 · A tela de erro desenhou com uma textura de tipo inválido no Windows Debug](#kb-636)**<br>🟠 high · `bug` · 6/10 | — | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 | **[KB-101 · Desenho de depuração 3D](#kb-101)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-639 · O recorte por alfa de uma superfície 3D difere da referência numa linha de pixels no Mesa de arm64 e na GPU do Mac pelo emulador](#kb-639)**<br>🟡 medium · `bug` · 4/10 | — | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 | **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | — | — | **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 | **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | — | — | **[KB-660 · O CarPlay mostra o mapa do Ride Hailing, sem tela preta e com os nomes das ruas parados](#kb-660)**<br>🔴 critical · `feature` · 7/10 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 |
+| — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | — | — | **[KB-664 · As plaquinhas de rótulo do palco 3D cortam o texto na escala de UI 1,25](#kb-664)**<br>🔴 critical · `bug` · 5/10 | **[KB-773 · Só ficam os testes que acham um defeito que uma pessoa notaria, em todas as suítes](#kb-773)**<br>🟠 high · `refactor` · 5/10 |
+| — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-666 · A oclusão de ambiente horizons muda de um quadro para o outro numa vista parada no WebGPU](#kb-666)**<br>🔴 critical · `bug` · 5/10 | **[KB-772 · Relógio e carro como tipos de aparelho, e o app de templates fora do lançador do carro](#kb-772)**<br>🟡 medium · `fix` · 3/10 |
+| — | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-671 · Music Streaming fica em carregamento infinito no CarPlay](#kb-671)**<br>🔴 critical · `bug` · 5/10 | **[KB-770 · Quadros de câmera do Android importam sem cópia no OpenGL ES e nos formatos do fabricante](#kb-770)**<br>🟡 medium · `bug` · 4/10 |
+| — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | — | — | **[KB-690 · Um objeto do cache de compilação vindo de outra pasta traz a lista de cabeçalhos certa, e mudar um cabeçalho recompila quem o usa](#kb-690)**<br>🔴 critical · `bug` · 4/10 | **[KB-769 · Um material glTF com recorte de alfa e transmissão desenha em vez de ser recusado](#kb-769)**<br>🟠 high · `bug` · 4/10 |
+| — | **[KB-784 · O CI guarda as etapas compiladas dos shaders no bucket](#kb-784)**<br>🟠 high · `chore` · 3/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-767 · Testes de UI dos samples do repositório de plugins que cartões terminados pedem](#kb-767)**<br>🟡 medium · `test` · 5/10 |
+| — | **[KB-790 · Contrato: placas de vídeo, efeitos de vista, seleção, desenhos de depuração, extensões de glTF e modificadores de esqueleto do 3D](#kb-790)**<br>🟠 high · `feature` · 7/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-766 · Testes de UI do projeto de testes que cartões terminados da GUI, das views nativas e do visionOS pedem](#kb-766)**<br>🟡 medium · `test` · 5/10 |
+| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-765 · Testes da engine para o que nenhum teste prova ainda nos cartões terminados em dezembro](#kb-765)**<br>🟠 high · `test` · 8/10 |
+| — | **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-763 · Uma instância 3D com escala espelhada desenha as faces do lado certo](#kb-763)**<br>🟠 high · `bug` · 5/10 |
+| — | **[KB-092 · Escala de resolução](#kb-092)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-747 · O contrato do editor web dá a depuração que uma página permite](#kb-747)**<br>🟡 medium · `feature` · 5/10 |
+| — | **[KB-139 · Iluminação global difusa](#kb-139)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 | **[KB-745 · As partes de engine dos plugins rodam no playground do site](#kb-745)**<br>🟡 medium · `feature` · 5/10 |
+| — | **[KB-140 · Neblina](#kb-140)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 | **[KB-739 · Instanciamento de vistas do Direct3D 12 pelo DXIL](#kb-739)**<br>🟡 medium · `feature` · 8/10 |
+| — | **[KB-141 · Céu e atmosfera](#kb-141)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 | **[KB-734 · Os pipelines compilam em segundo plano no Vulkan, no Direct3D 12 e no OpenGL](#kb-734)**<br>🟠 high · `feature` · 6/10 |
+| — | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-716 · Pontos de extensão do texto: modeladores, segmentação, formatos de fonte e as fontes padrão](#kb-716)**<br>🟠 high · `feature` · 5/10 |
+| — | **[KB-201 · Vegetação e vento](#kb-201)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 | **[KB-695 · Escritor de glTF 2.0 na engine, que salva uma cena ou um modelo como GLB](#kb-695)**<br>🟡 medium · `feature` · 6/10 |
+| — | **[KB-202 · Geração procedural 3D em haylen::procedural3d (engine/src/3d/procedural/, Lua haylen.procedural3d)](#kb-202)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 | **[KB-592 · Mapas de material: altura, deslocamento, paralaxe, detalhe, triplanar, ladrilhamento estocástico, transformação de UV e alfa separado](#kb-592)**<br>🟡 medium · `feature` · 6/10 |
+| — | **[KB-204 · Nuvens de pontos e volumes](#kb-204)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-591 · Extensões de material PBR: clearcoat, specular, sheen, iridescência, anisotropia, dispersão, transmissão difusa e flocos](#kb-591)**<br>🟡 medium · `feature` · 7/10 |
+| — | **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-580 · Jogo de exemplo multijogador que mostra os três modelos de rede](#kb-580)**<br>🟡 medium · `feature` · 6/10 |
+| — | **[KB-252 · Imagens de referência do 3D](#kb-252)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 | **[KB-579 · Guia de multijogador com quando usar cada modelo, exemplos completos e como publicar o servidor](#kb-579)**<br>🟠 high · `docs` · 4/10 |
+| — | **[KB-257 · Auditoria final do 3D, depois de todas as fases](#kb-257)**<br>🟡 medium · `task` · 5/10 | — | — | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 | **[KB-576 · Ferramentas de rede: estatísticas, simulador de latência e perda, inspetor dos objetos replicados e gravação de partidas](#kb-576)**<br>🟠 high · `feature` · 5/10 |
+| — | **[KB-264 · Revisar o projeto inteiro de novo em busca de bugs, código legado, código sem uso, erros, condições de…](#kb-264)**<br>🟡 medium · `task` · 3/10 | — | — | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 | **[KB-575 · Replicação de estado: objetos de rede com dono, propriedades do registro de tipos, compressão por diferença, relevância, interpolação e RPCs](#kb-575)**<br>🟠 high · `feature` · 9/10 |
+| — | **[KB-268 · O AGENTS.md com tudo o que for relevante do projeto que mudar neste grupo](#kb-268)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-667 · Uma vista 3D que limpa só a profundidade soma a luz aditiva e o brilho sobre o que está embaixo dela](#kb-667)**<br>🟠 high · `bug` · 6/10 | **[KB-574 · Servidor com predição e ressimulação: predição local, correção do servidor, suavização do erro e compensação de latência](#kb-574)**<br>🟠 high · `feature` · 8/10 |
+| — | **[KB-269 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-269)**<br>🟡 medium · `task` · 3/10 | — | — | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 | **[KB-570 · Ponto de encontro e relay no servidor dedicado: salas, códigos de convite, lista de partidas e migração do anfitrião](#kb-570)**<br>🟠 high · `feature` · 6/10 |
+| — | **[KB-280 · Plugins sem limite em toda a engine](#kb-280)**<br>🟡 medium · `epic` · 9/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-568 · Travessia de NAT com STUN para a conexão direta entre jogadores e o relay quando ela falha](#kb-568)**<br>🟠 high · `feature` · 6/10 |
+| — | **[KB-287 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-287)**<br>🟡 medium · `task` · 3/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-567 · WebRTC em todas as plataformas como par de jogo, para a conexão direta entre o navegador e os outros jogadores, também no modo Worker](#kb-567)**<br>🟠 high · `feature` · 7/10 |
+| — | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 |
+| — | **[KB-590 · Desenhar na GPU cada arquivo de teste do núcleo do glTF em todas as APIs](#kb-590)**<br>🟡 medium · `test` · 5/10 | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-544 · Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS](#kb-544)**<br>🟡 medium · `feature` · 6/10 |
+| — | **[KB-635 · Alocações por quadro ao enviar fluxos 3D grandes que mudaram](#kb-635)**<br>🟡 medium · `improvement` · 4/10 | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 |
+| — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 | **[KB-410 · O CI guarda as fontes de cada dependência pelo seu próprio pin, e uma falha de download do GitHub não derruba um job](#kb-410)**<br>🟠 high · `improvement` · 4/10 |
+| — | **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 | **[KB-353 · Plugin de webview, que mostra páginas web e roda JavaScript dentro da app](#kb-353)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | **[KB-786 · Todo modelo oficial do glTF abre e desenha](#kb-786)**<br>🟠 high · `fix` · 5/10 | **[KB-351 · As suites de testes de tipos têm nomes legíveis no CTest](#kb-351)**<br>🟢 low · `improvement` · 2/10 |
+| — | — | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 | **[KB-292 · Montar os dados de instância do renderizador 3D em lote](#kb-292)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 | **[KB-277 · Polígonos arredondados e morph entre formas](#kb-277)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 | **[KB-276 · Desfoque progressivo](#kb-276)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | **[KB-271 · Os samples de cada plugin do repositório irmão de plugins testam tudo o que a engine deixa aos plugins, de…](#kb-271)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | **[KB-263 · O AGENTS.md descreve o 3D e o XR no presente](#kb-263)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | **[KB-262 · Guia docs/core/extending.md de como crescer a engine em 2D e em 3D por plugins nativos e por plugins em Lua…](#kb-262)**<br>🟡 medium · `docs` · 3/10 |
+| — | — | — | — | **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | **[KB-261 · Guias atualizados na mesma mudança de cada item](#kb-261)**<br>🟡 medium · `docs` · 5/10 |
+| — | — | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | **[KB-260 · Páginas de referência novas em docs/lua-api/](#kb-260)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | **[KB-255 · Benchmarks do 3D no haylen engine bench, com suítes novas e as métricas P50, P95 e P99 de CPU e GPU, tempo de…](#kb-255)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-086 · Traçado de caminhos progressivo no nível moderno](#kb-086)**<br>🟡 medium · `feature` · 7/10 | **[KB-248 · Arte 3D das amostras feita para o projeto, com as ferramentas de geração de modelos em tools/ que escrevem…](#kb-248)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-100 · Visões de depuração e estatísticas do 3D](#kb-100)**<br>🟡 medium · `feature` · 5/10 | **[KB-246 · Uma amostra de XR em samples/xr/ (categoria nova)](#kb-246)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-110 · Conformidade com o glTF 2.0, a prova do suporte de 100%](#kb-110)**<br>🟡 medium · `feature` · 7/10 | **[KB-244 · Um app 3D de produto real com dados falsos em samples/apps/](#kb-244)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-112 · KTX2 e Basis Universal](#kb-112)**<br>🟡 medium · `feature` · 7/10 | **[KB-213 · Conforto e interface em XR como ajudantes de haylen.xr](#kb-213)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-134 · Luzes em haylen::lighting3d (engine/src/3d/lighting/, Lua haylen.lighting3d, componente de nó)](#kb-134)**<br>🟡 medium · `feature` · 7/10 | **[KB-211 · AR de celular por plugin](#kb-211)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 | **[KB-203 · Splats gaussianos](#kb-203)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-138 · Sondas de reflexo](#kb-138)**<br>🟡 medium · `feature` · 5/10 | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-142 · Qualidade e orçamentos de luz e sombra](#kb-142)**<br>🟡 medium · `feature` · 5/10 | **[KB-167 · Física 3D pela Jolt Physics, como dependência fixada no CMake da engine, com o mesmo cuidado da física 2D](#kb-167)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | **[KB-166 · Texturas de animação de vértices](#kb-166)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-145 · Comportamentos em Lua presos a nós](#kb-145)**<br>🟡 medium · `feature` · 5/10 | **[KB-165 · Opções de animação na preparação de modelos](#kb-165)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-148 · Streaming de mundo](#kb-148)**<br>🟡 medium · `feature` · 5/10 | **[KB-162 · IK e animação procedural como modificadores de esqueleto em pilha depois da animação](#kb-162)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-149 · Interação com o mundo 3D](#kb-149)**<br>🟡 medium · `feature` · 5/10 | **[KB-153 · Inspetor 3D no desenvolvimento](#kb-153)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-152 · Grade de ladrilhos 3D](#kb-152)**<br>🟡 medium · `feature` · 3/10 | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-155 · Interpolação de desenho no passo fixo](#kb-155)**<br>🟡 medium · `feature` · 3/10 | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-187 · Grafos de caminhos genéricos em 3D para apps que montam suas próprias redes, como as faixas do trânsito de…](#kb-187)**<br>🟡 medium · `feature` · 3/10 | **[KB-146 · Cenas e prefabs 3D](#kb-146)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-196 · Partículas 3D na CPU em haylen::particles3d (engine/src/3d/particles/, Lua haylen.particles3d)](#kb-196)**<br>🟡 medium · `feature` · 7/10 | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-197 · Partículas na GPU no nível moderno](#kb-197)**<br>🟡 medium · `feature` · 5/10 | **[KB-131 · Materiais e efeitos de material prontos, feitos pelo contrato de superfície e pelos grafos em…](#kb-131)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | **[KB-200 · Terreno em haylen::terrain3d (engine/src/3d/terrain/, Lua haylen.terrain3d)](#kb-200)**<br>🟡 medium · `feature` · 7/10 | **[KB-130 · Efeitos por stencil nos materiais](#kb-130)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-229 · Modelos 3D dentro de jogos 2D](#kb-229)**<br>🟡 medium · `feature` · 3/10 | **[KB-129 · Decalques](#kb-129)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-231 · As outras dependências do 3D, cada uma fixada com SHA-256 na última release, com avisos desligados, sem cópia…](#kb-231)**<br>🟡 medium · `feature` · 7/10 | **[KB-128 · Grafos de material na engine](#kb-128)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-234 · O build dos apps com 3D](#kb-234)**<br>🟡 medium · `feature` · 5/10 | **[KB-125 · Outros modelos de luz embutidos, escolhidos por model no material](#kb-125)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-242 · Um jogo 3D completo em samples/games/ com nome e arte próprios no estilo da família da Tiny Island levado ao…](#kb-242)**<br>🟡 medium · `feature` · 5/10 | **[KB-122 · Segurança de todos os parsers 3D](#kb-122)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-247 · Uma amostra C++ 3D em samples/cpp/ que usa a API C++ do 3D e registra um plugin de engine com um passe de…](#kb-247)**<br>🟡 medium · `feature` · 3/10 | **[KB-121 · Recarga e dependências de assets 3D](#kb-121)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-249 · Todo recurso 3D funciona em todas as plataformas e APIs gráficas da Haylen, ou a doc diz onde não e por quê…](#kb-249)**<br>🟡 medium · `feature` · 5/10 | **[KB-119 · Streaming de conteúdo 3D](#kb-119)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-256 · Checagens de plataforma do 3D em cada plataforma que o item toca](#kb-256)**<br>🟡 medium · `feature` · 5/10 | **[KB-118 · Exportadores](#kb-118)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-258 · Bloco docs/3d/ com índice e guias, um arquivo por assunto com os nomes que o mapa das seções usa](#kb-258)**<br>🟡 medium · `feature` · 7/10 | **[KB-117 · Importação de modelos pela ferramenta de importação, o haylen-model com o comando haylen app import](#kb-117)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-267 · Revisão de desempenho da engine inteira, medida nos aparelhos modestos, na web e nos desktops: shaders de…](#kb-267)**<br>🟡 medium · `task` · 8/10 | **[KB-116 · Preparação de modelos glTF no build](#kb-116)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-270 · Engine isolada do sistema e C++ separado da camada Lua](#kb-270)**<br>🟡 medium · `epic` · 9/10 | **[KB-113 · Imagens HDR e EXR](#kb-113)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-273 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e…](#kb-273)**<br>🟡 medium · `task` · 3/10 | **[KB-109 · Extensões de geometria, cena e comportamento do glTF, todas as ratificadas no registro do Khronos e na mesma…](#kb-109)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-339 · Medir e afinar a física 2D com várias threads contra o caso de 2500 corpos ativos](#kb-339)**<br>🟡 medium · `improvement` · 3/10 | **[KB-107 · O núcleo do glTF 2.0 inteiro, sem nada para depois](#kb-107)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-381 · Um dono só das fontes, texto em glyph runs e as telas da engine pelo canvas de tela](#kb-381)**<br>🟡 medium · `refactor` · 7/10 | **[KB-105 · Picking](#kb-105)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 | **[KB-103 · GUIs no mundo](#kb-103)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 | **[KB-102 · Billboards, sprites e texto no mundo](#kb-102)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-098 · Efeitos estilizados de pós](#kb-098)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | **[KB-776 · O playground do site usa o contrato do editor da versão atual, com a aba de depuração](#kb-776)**<br>🟡 medium · `feature` · 5/10 | **[KB-097 · Efeitos de câmera](#kb-097)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-780 · Vidro perto da borda de um objeto mostra o fundo errado](#kb-780)**<br>🟡 medium · `bug` · 4/10 | **[KB-088 · Níveis de detalhe](#kb-088)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-087 · Culling](#kb-087)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-084 · Instanciação e lotes](#kb-084)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-082 · Utilitários de malha em graphics3d::MeshTools, que trabalham sobre MeshData em jobs sem Lua, com versão…](#kb-082)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | — | **[KB-081 · Primitivas e geradores de geometria](#kb-081)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-080 · Malhas](#kb-080)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-079 · Controles de câmera prontos em graphics3d, com mouse, toque, teclado, gamepad e controle remoto de TV](#kb-079)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-078 · Câmeras graphics3d::Camera](#kb-078)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | — | **[KB-076 · Núcleo do graphics3d::Renderer em engine/src/3d/graphics/](#kb-076)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | — | **[KB-075 · Recarga de shaders e materiais 3D no desenvolvimento](#kb-075)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-074 · Grafos de material no compilador](#kb-074)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-073 · Contrato de superfície para shaders 3D de apps e plugins](#kb-073)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-065 · A tabela de capacidades por API e plataforma em docs/graphics/rhi.md cobre cada recurso novo e o estado de…](#kb-065)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | — | **[KB-060 · Envio e memória de GPU para 3D](#kb-060)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-057 · Formatos de vértice e topologias para 3D](#kb-057)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-054 · Renderização em várias camadas num pass (multiview)](#kb-054)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-048 · Algoritmos de GPU prontos em graphics::GpuAlgorithms, por compute no nível moderno](#kb-048)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-047 · Simulação por texturas no nível portátil](#kb-047)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-043 · Acessibilidade no 3D](#kb-043)**<br>🟡 medium · `feature` · 5/10 |
@@ -1530,13 +1537,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Mac com Apple silicon:** `haylen engine test --filter '*Frame3DTest*:*FrameOrderTest*:*BodyComponent*:*VehicleComponent*:*AudioComponents3D*:*Component3DTest*:*LightComponent3D*:*EnvironmentComponent3D*:*SpriteComponent3D*:*TextComponent3D*:*Particles*:*ComponentTest*:*WorldTest*'`. Esperado: Tudo passa. O `Frame3DTest` de Lua grava a ordem da cena, da física e das fases dos componentes, mostra o corpo, a câmera e o ouvinte no mesmo lugar do mesmo quadro e confere os grupos dos passes: sombras, G-buffer, efeitos, superfícies, pós, canvas 2D e tela.
-- [ ] **Mac com Apple silicon:** `haylen engine test` inteiro com `HAYLEN_WARNINGS_AS_ERRORS`. Esperado: Nenhum teste muda por causa da fase nova `afterTransforms` nem dos corpos andarem antes do `lateUpdate` da cena.
-- [ ] **Mac com Metal, no player:** No projeto de testes, um corpo 3D que cai com uma `light3d` e um `sound3d` no mesmo nó, criados antes do `body3d`, com a câmera seguindo o nó no `lateUpdate`. Esperado: A luz, o som e a câmera ficam colados no corpo, sem um quadro de atraso nem tremor, também a 30 e a 120 quadros por segundo.
-- [ ] **Mac com Apple silicon:** `haylen engine bench --suite nodes3d` antes e depois do commit, com a máquina livre. Esperado: O tempo do quadro dos componentes não sobe além do ruído, e um quadro parado continua sem alocar.
-
 #### Attachments
 
 - None
@@ -1562,13 +1562,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Mac com Apple silicon:** `haylen engine test --filter '*FrameThreadTest*:*ContractChecksTest*:*NodeTree2DTest*:*NodeTree3DTest*:*ComponentTest*:*WorldTest*:*GraphicsTest*:*DeviceTest*:*Nodes2DTest*:*Nodes3DTest*'`. Esperado: Tudo passa. O `FrameThreadTest` mostra que uma thread de trabalho que muda um nó ou cria uma textura, um alvo ou um buffer recebe a frase que diz que isso é da thread do quadro, e que nada mudou.
-- [ ] **Mac com Apple silicon:** `haylen engine test` inteiro com `HAYLEN_WARNINGS_AS_ERRORS`. Esperado: Nenhum teste falha com a frase `only on the frame thread`. Uma falha com ela mostra um lugar da engine que muda a cena ou a GPU fora da thread do quadro, e esse lugar é o que se corrige.
-- [ ] **Emulador do Android:** Abrir o projeto de testes, entrar num teste 3D, mandar o app para segundo plano, voltar e girar a tela. Esperado: O app volta e desenha sem a tela de erro, porque a thread do quadro continua a mesma quando a atividade nasce de novo.
-- [ ] **Mac com Apple silicon:** `haylen engine bench --suite nodes3d` e `haylen engine bench --suite nodes` antes e depois do commit, com a máquina livre. Esperado: Mover muitos nós um a um não fica mais lento além do ruído, e um quadro parado continua sem alocar.
 
 #### Attachments
 
@@ -1688,11 +1681,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `RenderSettings3DTest`, `AppConfigTest.TakesTheSectionsOfTheToolingAndChecksTheirTypes`, `PluginSetTest.ReadsTheSectionsOfItsPlugins` e `ContractServicesTest.HandsPluginsTheSectionsOfHaylenJsonThatTheyRead`. Esperado: As seções do 3D no `haylen.json` mudam a câmera e a qualidade, e um valor errado para com a chave na frase.
-- [ ] **Mac:** `haylen project inspect samples/tests`. Esperado: A lista mostra cada valor das seções com a origem dele.
 
 #### Attachments
 
@@ -2094,10 +2082,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Mac com Metal, Windows com Direct3D 12 e Vulkan, Linux com Vulkan e OpenGL, Android com OpenGL ES e navegador com WebGL2:** `haylen engine test --gpu`, testes `GpuPassTest.DrawsTwoViewsIntoTwoLayersInOnePass` e `GpuXrSessionTest.DrawsBothEyesInOnePassAsInAPassForEach`. Esperado: As duas vistas saem certas numa passada só, com a mesma imagem de uma passada por olho. O Direct3D 11 e o WebGPU desenham uma passada por olho.
-
 #### Attachments
 
 - None
@@ -2220,11 +2204,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops, Vulkan e OpenGL ES no Android, WebGPU e WebGL2 na web:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: `GpuExternalImageTest.DrawsIntoAnImageOfAnotherOwnerAndLetsGoOfItOnceItsFramesFinished`. Esperado: A engine desenha numa imagem que não é dela e a solta só depois que os quadros acabam.
-- [ ] **Windows com MSVC:** `haylen engine build`. Esperado: O teste compila nos dois Direct3D, com a imagem criada do lado de fora da engine.
-
 #### Attachments
 
 - None
@@ -2316,11 +2295,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `RenderGraphTest`. Esperado: O grafo ordena os passes, tira os que ninguém lê, recusa ciclos e não aloca num quadro igual ao anterior.
-- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops, Vulkan e OpenGL ES no Android, WebGPU e WebGL2 na web:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: suíte `GpuRenderer2DTest`, suíte `GpuRenderer3DTest` e suíte `GpuRenderer3DReferenceTest`. Não há teste de GPU só do grafo: a cadeia de passes destes desenhos roda por ele. Esperado: As imagens do 2D e do 3D continuam iguais às referências em toda API.
 
 #### Attachments
 
@@ -2449,11 +2423,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **GitHub, página `docs/graphics/rhi.md`, seção Capability matrix:** Abrir a página e ler as linhas de comparações filtradas, de subgroups e de quadros de buffers da plataforma. Esperado: Cada uma tem um valor para cada API, a tabela aparece inteira e o link leva à seção dos quadros da plataforma.
-- [ ] **Mac com Metal, Windows com Direct3D 12 e Vulkan, e navegador com WebGPU e WebGL2:** Projeto de testes, imprimindo `graphics.capabilities()` no console de desenvolvimento. Esperado: Os valores que o dispositivo informa batem com a coluna da sua API.
-
 #### Attachments
 
 - None
@@ -2576,11 +2545,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops, Vulkan e OpenGL ES no Android, WebGPU e WebGL2 na web:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: `GpuRenderer3DTest.DrawsAThousandMaterialsWithThePipelinesOfOne`, `GpuDrawTest.SpecializesTheConstantsOfEachVariant` e `GpuComputeTest.SpecializesTheConstantsOfEachVariant`. Esperado: Mil materiais desenham com os programas de um só, e cada variante usa as suas constantes.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ShaderTest.HandsTheDeviceTheConstantsOfTheKeyOfAVariant` e `Shaders3DTest.RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare`. Programa `haylen-lua-tests`: `Shaders3DTest.RefusesAMaterialThatNeedsAFeatureTheAppDidNotKeep`. Esperado: Um material que pede um recurso fora do `haylen.json` para com a chave que falta.
-
 #### Attachments
 
 - None
@@ -2640,12 +2604,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Simulador do visionOS:** `haylen engine test --gpu --target visionos-simulator`: `GpuMetalLibrariesTest.HoldsALibraryForEveryStageOfTheRenderer` e suíte `GpuRenderer3DTest`. Esperado: As bibliotecas Metal do visionOS carregam e o 3D desenha igual às referências.
-- [ ] **Mac com Xcode:** `haylen sdk build --target visionos` e `haylen sdk build --target visionos-simulator`. Esperado: Os dois SDKs saem com as bibliotecas Metal do visionOS compiladas.
-- [ ] **Simulador do visionOS:** `haylen app run samples/tests --target visionos-simulator -- --test G3D-004`. Esperado: A cena com sombras aparece na janela do visionOS sem erro.
-
 #### Attachments
 
 - None
@@ -2673,12 +2631,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops, Vulkan e OpenGL ES no Android, WebGPU e WebGL2 na web:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: suíte `GpuBrdf3DTest`. Esperado: O brilho dos materiais segue as fórmulas e conserva a energia em toda API.
-- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops, Vulkan e OpenGL ES no Android, WebGPU e WebGL2 na web:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: `GpuRenderer3DTest.WritesTheDepthOfThePointsThatAShaderMarchesTo` e `GpuRenderer3DReferenceTest.DrawsTheGridOfMaterialsOfAGltfFile`. Esperado: As cenas que usam a biblioteca de shaders 3D dão a imagem de referência.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `SurfaceShaders3DTest.AnAppSurfaceSharesTheLibraryOfTheStandardSurfaceInEveryVariant`. Esperado: Um shader de superfície do app usa a mesma biblioteca do material padrão em todas as variantes.
-
 #### Attachments
 
 - None
@@ -2705,11 +2657,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL, web com WebGPU e WebGL2:** `haylen engine test --gpu`, suíte `GpuRenderer3DTest`: `ReadsTheSceneBehindASurfaceInItsHooks`, `ShadesAndCutsASurfaceByItsHooks`, `DisplacesASphereIntoALargerOneWithItsShadow` e `DrawsASurfaceShaderWithTheParametersOfTheSceneAndOfTheCamera`. Esperado: Os ganchos leem a normal, a distância e a cor do que está atrás da superfície, a parte recortada não faz sombra, a parte deslocada faz sombra no lugar novo e os parâmetros da cena e da câmera chegam ao shader.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `SurfaceShaders3DTest` e `Parameters3DTest`. No programa `haylen-lua-tests`: a suíte `SurfaceShaders3DTest`. Esperado: Todos passam, com a reflexão do shader e os ganchos em todas as passadas de uma vista.
-
 #### Attachments
 
 - None
@@ -2735,12 +2682,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer máquina com o compilador de shaders:** `haylen engine build` com os testes de GPU ligados, que compila `engine/tests/gpu/shaders/graph-surface.materialgraph` para todos os alvos da máquina. Esperado: O grafo compila sem aviso em cada linguagem de shader.
-- [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL, web com WebGPU e WebGL2:** `haylen engine test --gpu`, `GpuMaterial3DTest.LightsTheSurfaceOfAMaterialGraphAsTheMaterialOfTheEngine`, e de novo com `--graphics-api` para cada API que a máquina tem. Esperado: A superfície que o grafo escreve recebe a mesma luz, pixel a pixel, que o material equivalente da engine.
-- [ ] **Qualquer desktop:** `uv run pytest tools/tests/shaders/test_app_shaders.py tools/tests/development/test_development_server.py`. Esperado: Todos passam. O grafo compila no pacote do seu nome, recusa um `.glsl` de mesmo nome e compila de novo quando é salvo.
 
 #### Attachments
 
@@ -2798,11 +2739,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: as suítes `Renderer3DTest`, `RenderWorld3DTest` e `Frame3DTest`. Esperado: Todos passam: as malhas gravadas em ordem embaralhada aplicam cada pipeline uma vez, e um quadro repetido não aloca memória.
-- [ ] **Mac com Metal, Windows com Direct3D 12 e 11, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, suíte `GpuRenderer3DTest`. Esperado: Os testes de profundidade, luz e transparência passam em todas as APIs.
 
 #### Attachments
 
@@ -2936,13 +2872,6 @@ Este cartão traz também o componente de nós 3D de malha e instâncias, regist
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Mac, Metal:** `haylen engine test --gpu --graphics-api metal`: `GpuRenderer3DTest.DrawsInterleavedVerticesWithIndicesOf16And32BitsAlike`. Esperado: A malha intercalada sai igual com índices de 16 e de 32 bits.
-- [ ] **Windows com GPU de verdade, Direct3D 12 e Direct3D 11:** `haylen engine test --gpu --graphics-api direct3D12` e depois `direct3D11`: o mesmo teste. Esperado: A mesma imagem nas duas APIs, sem mensagem da validação.
-- [ ] **Linux com GPU de verdade, Vulkan e OpenGL:** `haylen engine test --gpu`: o mesmo teste. Esperado: A mesma imagem nas duas APIs.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`: o mesmo teste. Esperado: A mesma imagem no navegador.
-
 #### Attachments
 
 - None
@@ -2968,13 +2897,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`: `Primitives3DTest.*`, `OutlinesTest.*`, `Polygon2DTest.*`, `FontTest.*` e, nos testes de Lua, `Primitives3DTest.*` e `VectorImageTest.*`. Esperado: Texto e SVG viram sólidos fechados, os traços têm as pontas e as juntas pedidas, e a caixa de linhas tem as doze arestas divididas.
-- [ ] **Mac, Metal:** `haylen engine test --gpu --graphics-api metal`: `GpuRenderer3DTest.DrawsEveryPrimitiveWithItsFacesOut`. Esperado: Cada primitiva mostra a mesma imagem com e sem as faces de trás, com texto e SVG entre elas.
-- [ ] **Windows com GPU de verdade, Direct3D 12:** `haylen engine test --gpu --graphics-api direct3D12`: o mesmo teste. Esperado: As mesmas imagens, sem mensagem da validação.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`: o mesmo teste. Esperado: As mesmas imagens no navegador.
 
 #### Attachments
 
@@ -3002,14 +2924,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`: `MeshTools3DTest.*` e `SurfaceShaders3DTest.BendTakesTheFramesOfACurveAndBoundsTheBentMesh` dos dois programas de teste. Esperado: Os formatos quantizados voltam com os mesmos valores dentro do passo de cada um, a costura do lightmap fica igual dos dois lados, a simplificação respeita o erro pedido e a amostragem segue a área e os pesos.
-- [ ] **Mac, Metal:** `haylen engine test --gpu --graphics-api metal`: `GpuRenderer3DTest.BendsAMeshAlongACurveAsTheMeshToolsDo`. Esperado: A viga dobrada no vertex shader cobre os mesmos pixels da viga dobrada na CPU, a menos do contorno.
-- [ ] **Windows e Linux, Direct3D 12, Direct3D 11, Vulkan e OpenGL:** `haylen engine test --gpu --graphics-api direct3D12` e depois `direct3D11`, `vulkan` e `openGl`: o mesmo teste. Esperado: O mesmo resultado, sem mensagem da validação.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`: o mesmo teste. Esperado: O mesmo resultado no navegador.
-- [ ] **Qualquer desktop:** `haylen engine bench --suite models`. Esperado: As linhas de dilatar, costurar e quantizar aparecem com tempos de milissegundos, sem erro.
-
 #### Attachments
 
 - None
@@ -3017,12 +2931,12 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 ### KB-083
 
 - **Title:** Linhas e pontos 3D
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
+- **Finished:** 2026-12-24
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Escrito, no `main` e lido linha a linha, com a página `G3D-056` e as correções da leitura. Faltam as conferências abaixo.
 
 #### Description
 
@@ -3035,15 +2949,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `Lines3DTest`, `Points3DTest`, `Model3DTest`, `Sprite3DTest` e `Shaders3DTest`. Esperado: Todas passam: um raio acha a linha ou o ponto certo com e sem limiar, uma linha que muda a cada quadro não aloca memória, e as linhas e os pontos de um arquivo glTF aparecem no modelo.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`, suítes `Strokes3DTest`, `Model3DTest`, `Billboard3DTest` e `ReferenceTest`. Esperado: Um script cria, muda e acha linhas e pontos no mundo e nos nós, e cada valor errado é recusado com a sua frase.
-- [ ] **Desktop com GPU de verdade, em cada API da máquina:** `haylen engine test --gpu`, suíte `GpuRenderer3DTest`, testes `CoversTheAreaOfLinesAndPoints` e `KeepsTheSizeOfLinesAndPointsOnTheScreen`. Esperado: As juntas, as pontas e os traços cobrem a área certa, uma junta translúcida não escurece, e a largura em pontos da tela não muda com a distância.
-- [ ] **Navegador, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test G3D-056`, aproxime e afaste a câmera, mude a largura, as juntas, as pontas e os traços. Esperado: As bordas ficam lisas em qualquer distância, os traços da órbita andam sem saltos, a corda balança com sombra no chão, e as duas APIs mostram a mesma imagem.
-- [ ] **Celular Android ou iPhone:** `haylen app run samples/tests` no aparelho com `--test G3D-056`, toque perto da linha do gráfico, de um pino e do globo. Esperado: O toque acha a linha ou o ponto mais próximo mesmo com linhas finas, a marca vermelha aparece no lugar certo, e um toque longe de tudo diz que nada está por perto.
-- [ ] **Windows com GPU, Direct3D 11:** Compile `line3d`, `point3d`, `sprite3d` e `text3d` para o alvo `hlsl5` com o `haylen-shaderc` fixado e rode `haylen engine test --gpu` com Direct3D 11, suíte `GpuRenderer3DTest`. Esperado: Direct3D 11 não está provado: o alvo `hlsl5` desses quatro programas nunca foi compilado. Os quatro compilam sem erro nem aviso e as linhas, os pontos, os sprites e os textos aparecem iguais às outras APIs.
 
 #### Attachments
 
@@ -3070,15 +2975,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`: `Model3DTest.JoinsTheMeshesThatNeverMove`, no programa dos testes do motor e no dos testes de Lua. Esperado: As malhas paradas que dividem um material viram uma só, no lugar certo e com a frente certa, e a porta animada e os vidros continuam nos nós deles.
-- [ ] **Qualquer desktop:** `haylen engine test`: `Mesh3DTest.KeepsMeshesInAPool`, `Renderer3DTest.DrawsTheMeshesOfAPoolThatShareAMaterialInOneIndirectDraw` e `Renderer3DDeviceTest.DrawsTheMeshesOfAPoolOneByOneWithoutIndirectDraws`. Esperado: Malhas diferentes de um mesmo pool saem num draw só, com as sombras, e uma a uma no aparelho sem draws indiretos.
-- [ ] **Qualquer desktop:** `haylen engine test`: `Renderer3DTest.WritesTheListsOfTheCopiesIntoTheirRecords`, `RenderWorld3DTest.LeavesTheHiddenCopiesOfABatchOut`, `RenderWorld3DTest.ReadsTheListsOfABatchFromFloats` e `InstanceAttributes3DTest.*`. Esperado: Cada cópia de um lote tem cor, quatro números, atributos e visibilidade próprios, e a cópia escondida não aparece.
-- [ ] **Mac com Metal, Windows com Direct3D 12 e Linux com Vulkan, em GPU de verdade:** `haylen engine test --gpu`: `GpuRenderer3DTest.*`, uma vez para cada `--graphics-api`. Esperado: Os lotes e as cópias com dados próprios aparecem iguais em todas as APIs, sem mensagem da validação.
-- [ ] **Mac e Windows com GPU de verdade:** `haylen engine bench --suite render3d`: as três linhas `3D view, 10000 meshes`, com buffers próprios, num pool e unidas. Esperado: O pool e as malhas unidas fazem bem menos draws que as malhas separadas, e o quadro custa menos tempo de CPU.
-- [ ] **Mac e Windows com GPU de verdade:** `haylen engine bench --suite render3d`: as linhas `3D view, 100000 instances with culling`, parada e virando, e `3D view, batches of 100000 boxes`. Esperado: Cem mil instâncias desenham em poucos draws, sem um draw por objeto.
 
 #### Attachments
 
@@ -3180,15 +3076,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`: `OcclusionBuffer3DTest.*`, `OccluderMesh3DTest.*`, `Renderer3DTest.SkipsInstancesWhollyBehindAnOccluder`, `Renderer3DTest.KeepsTheInstancesThatShowThroughAnOccluder` e `Renderer3DViewsTest.SkipsWhatOccludersHideFromEverySubcameraOfAGroup`. Esperado: Só some o que está inteiro atrás de um oclusor, também quando a câmera se teletransporta, e o que aparece por uma fresta continua na imagem.
-- [ ] **Qualquer desktop:** `haylen engine test`: `Renderer3DTest.CullsTheCopiesOfALargeBatchOnTheGpu`, `Renderer3DTest.CullsALargeRunOnTheGpuOnlyBehindOccluders` e `Renderer3DDeviceTest.DrawsEveryCopyWithoutTheProgramsThatCullThem`. Esperado: Um lote grande passa pelo culling da GPU, uma série grande só com oclusores na visão, e um aparelho sem esses programas desenha todas as cópias.
-- [ ] **Mac com Metal, Windows com Direct3D 12 e Linux com Vulkan, em GPU de verdade:** `haylen engine test --gpu`: `GpuRenderer3DTest.ShowsTheSameImageWithTheCopiesCulledOnTheGpu`, uma vez com `--graphics-api metal`, uma com `direct3D12` e uma com `vulkan`. Esperado: A imagem com o culling na GPU é igual à imagem sem ele, e a validação da API não mostra mensagem.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`: o mesmo teste. Esperado: A mesma imagem nos dois, com o culling da GPU no WebGPU e todas as cópias desenhadas no WebGL2.
-- [ ] **Qualquer desktop:** `haylen engine test`, nos testes de Lua: `RenderWorld3DTest.OccludersReadAndWriteTheirWorld` e `Camera3DTest.TurnsTheCullingOfOccludersOff`. Esperado: Um script cria, muda e tira oclusores e desliga o culling por oclusores numa câmera.
-- [ ] **Mac e Windows com GPU de verdade:** `haylen engine bench --suite render3d`: a linha das dez mil pedras com um oclusor ao lado da mesma cena sem ele. Esperado: A visão com o oclusor custa menos tempo de quadro do que a mesma visão sem ele.
 
 #### Attachments
 
@@ -3579,12 +3466,12 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 ### KB-101
 
 - **Title:** Desenho de depuração 3D
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
+- **Finished:** 2026-12-24
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Escrito e no `main`, com a janela que mostra qualquer textura da GPU. Faltam as conferências abaixo. As sondas ganham o seu desenho no card que as cria.
 
 #### Description
 
@@ -3597,14 +3484,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`: nos testes do núcleo, `DebugDraw3DTest`, `DebugServicesTest`, `SurfaceShaders3DTest`, `Material3DTest`, `Renderer3DTest` e `WorldInspector3DTest`; nos testes de Lua, `DrawingTest`, `MixerTest`, `StatsTest`, `InspectorWindowTest`, `TexturesWindowTest`, `Renderer3DTest` e `ReferenceTest`. Esperado: Os desenhos de depuração 3D saem com as linhas, os eixos, os planos e os frustos no lugar, e as linhas com duração somem no tempo certo. O desenho `audio` mostra as fontes. A janela de texturas mostra o nível e a camada pedidos de cada tipo de textura e não deixa nada na GPU depois de fechada.
-- [ ] **Mac com Metal, Windows com Direct3D 11 e 12, Linux com Vulkan e OpenGL, e o navegador com WebGPU e WebGL2, em GPU de verdade:** `haylen engine test --gpu`, uma vez para cada `--graphics-api`: `GpuTextureDisplayTest`, `GpuTextureReadTest` e `GpuDebugDrawing3DTest`. Esperado: Cada texel aparece nos pixels certos da imagem, com o canal e a faixa escolhidos. O mapa de sombra mostra a superfície diferente do fundo vazio. As linhas de física e de navegação caem onde devem e a parede esconde as que ficam atrás dela.
-- [ ] **Mac com o player, em um exemplo 3D com sombras, sem janela na tela do dono:** Rodar com `debug.console` ligado, dar o comando `textures`, escolher `3D shadow maps` e mudar `Black at` e `White at`. Depois escolher uma textura com níveis, trocar o nível e os canais, dar zoom e passar o ponteiro na imagem. Guardar capturas. Esperado: A lista abre com os nomes primeiro, o mapa de sombra mostra as formas dos objetos depois de estreitar a faixa, a imagem acompanha cada quadro, e a linha embaixo diz o pixel e a cor certos. Os textos cabem na janela no computador e no celular.
-- [ ] **Player sem tela do Haylen feito deste código:** Tocar 400 quadros dos dois apps de `handoff/streams/tests-docs-scratch/repros` (`occluder` e `depthtarget`), com o céu compilado pelo compilador de shaders. Esperado: Nenhum dos dois para. O céu não projeta sombra e a mensagem de um céu com sombra ensina a usar `castsShadows = false`.
-- [ ] **A máquina que compila os shaders:** Compilar o pacote `texels.glsl` inteiro para todos os alvos, DXIL entre eles. Esperado: Compila sem aviso. Aqui ele já compilou para msl-macos, msl-ios, glsl430, glsl300es, glsl310es, wgsl, spirv e hlsl5.
 
 #### Attachments
 
@@ -3797,12 +3676,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`: suíte `Model3DTest` de `haylen-tests`, com `ReadsEveryFilterOfASampler`, `ReadsAnyTwoSetsOfTextureCoordinates`, `KeepsEightInfluencesOfASkin` e `FindsTheRootsOfTheScenesAndNamesClips`. Esperado: O leitor de glTF traz cada filtro, par de coordenadas de textura, conjunto de juntas e cena do arquivo, sem erro.
-- [ ] **Mac, Metal:** `haylen engine test --gpu --graphics-api metal`: suítes `GpuTextureTest` e `GpuRenderer3DTest`. Esperado: Texturas com filtros diferentes ao ampliar, ao reduzir e entre os mipmaps desenham sem mensagem da validação.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`: suítes `GpuTextureTest` e `GpuRenderer3DTest`. Esperado: Os mesmos resultados nas duas APIs do navegador.
 
 #### Attachments
 
@@ -4067,14 +3940,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **macOS, Linux e Windows:** `haylen engine test`, programa `haylen-tests`, suítes `TextureImageTest`, `BasisTextureTest`, `TextureEncoderTest`, `ExrConverterTest` e `ReaderTest`. Esperado: Uma textura KTX2 no caminho de uma imagem carrega como a imagem, com as cores que o renderizador pede, e cada formato da lista de um perfil só leva a imagem que cabe nele.
-- [ ] **Player desktop, simulador de iOS, emulador de Android e navegador:** Um app com dois PNG e um perfil em `textures` do `haylen.json` com `formats` diferentes por plataforma, por `haylen app build` em Debug e em Release e por `haylen app run`. Esperado: O pacote leva cada imagem do perfil como KTX2 no mesmo caminho, uma segunda execução não codifica nada e o app mostra as imagens com as cores do PNG.
-- [ ] **Player desktop, com captura antes e depois:** Um sprite 2D com o PNG e com a textura KTX2 em UASTC feita dele, um ao lado do outro. Esperado: As duas imagens têm as mesmas cores, sem a textura ficar mais escura nem mais clara.
-- [ ] **Qualquer desktop:** `haylen app run` de um app com um perfil de `textures`, e salvar uma das imagens com o app aberto. Esperado: O servidor de desenvolvimento codifica a imagem salva e o app a mostra sem recomeçar.
-- [ ] **Qualquer desktop:** `haylen content publish` de um app cujo perfil dá formatos diferentes a duas plataformas. Esperado: O comando avisa quais perfis dão formatos diferentes e publica o canal.
-
 #### Attachments
 
 - None
@@ -4320,12 +4185,12 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 ### KB-123
 
 - **Title:** Modelo de material graphics3d::Material
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
+- **Finished:** 2026-12-24
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Em 2026-12-23 tudo está na `main`: arquivos `.material3d` com recarga, valores por instância, stencil e tom por material. A chave da neblina por material fica com o KB-140. Faltam os testes de GPU em cada API.
 
 #### Description
 
@@ -4338,14 +4203,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `MaterialFile3DTest`. Esperado: Um arquivo `.material3d` carrega com opções, texturas, shader e valores, um erro cita o arquivo e a chave, e o material muda no lugar quando o arquivo é salvo de novo.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Renderer3DTest.WritesTheCustomDataOfEachInstanceIntoItsRecord` e `Renderer3DTest.DrawsTheSurfacesWithoutToneMappingInAPassOfTheirOwn`. Esperado: Cada instância leva os próprios dados até o shader, e as superfícies sem mapeamento de tons desenham em um passe separado.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: suítes `RenderWorld3DTest` e `Renderer3DTest`, com o teste `Renderer3DTest.LoadsAMaterialFileAsAnAsset`. Esperado: O Lua usa os dados por instância, o material sem mapeamento de tons e o arquivo de material com as mesmas palavras do C++.
-- [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, suíte `GpuRenderer3DTest`, e de novo com `--graphics-api` para cada API que a máquina tem. Esperado: Todas as imagens de 3D passam nas mesmas tolerâncias, com o céu do teste de ambiente virado para o lado certo.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`, suíte `GpuRenderer3DTest`. Esperado: As mesmas imagens passam no navegador nas duas APIs.
 
 #### Attachments
 
@@ -4469,13 +4326,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `Parameters3DTest`. Esperado: Os materiais leem os números da cena e da câmera, uma coleção que não cabe no bloco é recusada com uma frase clara e uma mudança de parâmetro refaz a imagem de uma vista parada.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `Camera3DTest.HoldsTheParametersOfItsViewsNextToThoseOfTheScene` e `PostMaterial3DTest.ReadsTheParametersOfTheSceneAndOfItsCamera`. Esperado: O Lua dá os parâmetros da cena e de cada câmera, e um efeito de tela lê os dois.
-- [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, `GpuRenderer3DTest.DrawsASurfaceShaderWithTheParametersOfTheSceneAndOfTheCamera` e `GpuRenderer3DTest.RunsAPostMaterialWithTheParametersOfTheSceneAndOfTheCamera`, e de novo com `--graphics-api` para cada API que a máquina tem. Esperado: A superfície e o efeito de tela mostram as cores que os parâmetros da cena e da câmera pedem.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`, suíte `GpuRenderer3DTest`. Esperado: Os blocos de parâmetros funcionam igual no navegador nas duas APIs.
-
 #### Attachments
 
 - None
@@ -4501,13 +4351,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programas `haylen-tests` e `haylen-lua-tests`: a suíte `MaterialGraph3DTest` de cada um. Esperado: Todos passam. O grafo montado escreve o arquivo que o compilador lê, cada erro cita o nó, e salvar fora do desenvolvimento falha com uma frase clara.
-- [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL, web com WebGPU e WebGL2:** `haylen engine test --gpu`, `GpuMaterial3DTest.LightsTheSurfaceOfAMaterialGraphAsTheMaterialOfTheEngine`, e de novo com `--graphics-api` para cada API que a máquina tem. Esperado: A superfície que o grafo escreve recebe a mesma luz, pixel a pixel, que o material equivalente da engine.
-- [ ] **Mac, player desktop e navegador:** Rodar um app com `haylen app run` cujo script monta um grafo com `graphics3d.newMaterialGraph()` e chama `graph:saveAsync("shaders/teste.materialgraph")`, e depois salvar o mesmo grafo com um nó de tipo errado. Esperado: O arquivo aparece em `content/shaders`, a promessa resolve e o material muda na tela. O grafo errado rejeita a promessa com o nó e o motivo, e o último material válido continua na tela.
-- [ ] **Build Release de um app:** Montar um app com um `.materialgraph` em `content/shaders` com `haylen app build --configuration release` e chamar `graph:saveAsync` nele. Esperado: O pacote leva só o `.shader` compilado, sem o grafo, e o salvar rejeita com a frase que pede `haylen app run`.
 
 #### Attachments
 
@@ -4745,12 +4588,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops, Vulkan e OpenGL ES no Android, WebGPU e WebGL2 na web:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: `GpuRenderer3DTest.ListsTheLightsOfClustersOnTheGpuAsTheCpuDoes`, `GpuRenderer3DTest.LightsEveryPixelWithEveryLampOfItsCluster` e `GpuRenderer3DTest.LightsEveryPixelWithTheLampsOfAGridThroughItsClusters`. Esperado: Cada pixel recebe todas as luzes que o alcançam, com a mesma lista na GPU e na CPU.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `LightClusters3DTest`, `Renderer3DDeviceTest.ListsTheLightsOfClustersByComputeWhereTheDeviceRunsIt` e `Renderer3DTest.TakesTheLightsThatReachTheViewUpToItsLimit`. Esperado: Mil luzes entram nos grupos certos sem alocar no quadro.
-- [ ] **Mac e um celular modesto:** `haylen engine bench --suite render --gpu` e `haylen engine bench --suite algorithms`, linhas de mil luzes. No celular, `haylen engine bench --suite render --target android`. Esperado: O relatório traz o tempo de mil luzes em cada API, para comparar com a orientação do guia.
 
 #### Attachments
 
@@ -5367,10 +5204,11 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 ### KB-154
 
 - **Title:** Caminhos, marcadores e anexos
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
+- **Finished:** 2026-12-24
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -5386,11 +5224,6 @@ Este cartão traz também o componente de nós 3D de seguidor de caminho, regist
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Mac, Linux e Windows, testes do motor e do Lua:** Rodar `Path3DTest`, `Visibility3DTest`, `BoneAttachment3DTest`, `PathBinding3DTest`, `VisibilityBinding3DTest`, `DebugDrawingTest`, `NodeComponentTest` e `ReferenceTest`. Esperado: Todos passam.
-- [ ] **Player de desktop ou navegador, em WebGPU e em WebGL2, sem janela:** Num app pequeno, criar um `path3d` em laço com `orientation = 'carried'` e outro com `tilts`, um `pathFollower3d` em cada um e um `marker3d`, ligar os desenhos `paths3d` e `markers3d` e capturar três momentos. Esperado: A curva, a seta do começo, os traços para cima, os eixos do marcador e os nomes aparecem no lugar. O nó passa de cabeça para baixo no alto do laço e inclina nas curvas com `tilts`.
 
 #### Attachments
 
@@ -5614,11 +5447,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `BoneMap3DTest`. Programa `haylen-lua-tests`: suíte `BoneMap3DTest`. Esperado: Um clipe feito para um esqueleto toca em outro de proporções diferentes, com os ossos no lugar.
-- [ ] **Mac:** Sem cena pronta no projeto de testes. Conferir com dois modelos de esqueletos diferentes num app de rascunho, com `newBoneMap` do módulo `haylen.animation3d`. Esperado: O segundo personagem repete o movimento do primeiro sem membros esticados.
 
 #### Attachments
 
@@ -6047,10 +5875,6 @@ Vento sobre corpos moles: o campo de força de vento de `physics3d.newForceField
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Metal, Vulkan, Direct3D 11, Direct3D 12, OpenGL, WebGPU e WebGL2:** Programa `haylen-gpu-tests`, com a API em `HAYLEN_TEST_GRAPHICS_API`, teste `GpuRenderer3DTest.DrawsASoftBodyWhereItsVerticesMoved`. Esperado: O pano que começa deitado aparece pendurado no meio da visão, com a luz de uma parede plana. O teste também é a primeira prova em GPU de `Mesh3D::updateVertices`.
 
 #### Attachments
 
@@ -6737,10 +6561,11 @@ A categoria Stress do projeto de testes ganha o teste de carga das partículas 3
 ### KB-198
 
 - **Title:** Rastros e fitas 3D
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
+- **Finished:** 2026-12-24
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -6754,11 +6579,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Mac com Apple silicon (Metal, WebGPU), Windows (Direct3D 11 e 12), Linux (Vulkan, OpenGL) e navegador (WebGL2):** Teste de GPU `GpuRenderer3DTest.ShapesATrailByItsTextureItsWidthCurveAndTheTimesOfItsColors`, com `DrawsATrailThroughThePointsItsHeadDropped` e `DrawsALitTrailThatAddsItsLightAlongTheCircleOfItsHead`. Esperado: Passam os quatro casos: textura esticada, ladrilhada, curva de largura e tempos das cores.
-- [ ] **Mac com Apple silicon e Linux:** `haylen engine test`, com `Particles3DTest.RefusesATrailWhoseTextureOrColorTimesDoNotFit`, `Trail3DTest`, `Emitter3DTest` e `ReferenceTest`. Esperado: Passam. As cores das partículas com `colorTimes` ficam iguais, pois a conta mudou de lugar e não de resultado.
 
 #### Attachments
 
@@ -7499,12 +7319,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Metal, Vulkan, Direct3D 11, Direct3D 12, OpenGL, OpenGL ES 3.1 e WebGPU:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: `GpuRenderer2DTest.SimulatesParticlesOnTheGpuAsTheCpuDoes`. Esperado: As partículas da GPU ficam nos mesmos lugares das da CPU, e o WebGL2 pula com o motivo.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `GpuSimulation2DTest`. Programa `haylen-lua-tests`: `Particles2DTest.SimulatesTheEmittersThatAskForTheGpuOnTheGpu` e `Graphics2DTest.DrawsTheSpritesMeshesAndLightsOfBuffers`. Esperado: Todo módulo embutido roda na GPU, e um aparelho sem computação simula na CPU e avisa.
-- [ ] **Mac e um celular modesto:** `haylen engine bench --suite particles --gpu` e `haylen engine bench --suite particles --target android`. Esperado: As linhas da simulação na GPU aparecem e vão para `docs/2d/particles.md`.
-
 #### Attachments
 
 - None
@@ -7530,12 +7344,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `ImageOutlineTest`, `AtlasBuilder2DTest.TracesTheOutlinesOfTheFramesThatSaveFill` e `Renderer2DPlacementTest.DrawsSpritesThroughTheStripOfTheirOutline`. Programa `haylen-lua-tests`: `Animation2DTest.TracesTheOutlinesOfTheFramesOfABuiltAtlas`. Esperado: O atlas traça de 3 a 8 cantos em volta do que se vê e o sprite desenha por eles.
-- [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops, Vulkan e OpenGL ES no Android, WebGPU e WebGL2 na web:** Não há teste de GPU nem cena que compare o sprite com e sem contorno. Num app de rascunho, montar o atlas com `outlineCorners` e desenhar normal, virado, recolorido e com luz. Esperado: As imagens com e sem contorno são iguais, sem canto cortado.
-- [ ] **Mac e um celular modesto:** `haylen engine bench --suite render --gpu`, linhas de overdraw de 400 gemas. Esperado: O desenho pelos contornos gasta menos tempo de GPU que pelos retângulos.
 
 #### Attachments
 
@@ -7691,11 +7499,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Mac ou Linux:** `haylen engine test --sanitizer thread`, com atenção a suíte `PhysicsWorldState2DTest`, suíte `PhysicsServices3DTest`, suíte `NavMesh3DTest` e suíte `JobSystemTest`. Esperado: A física, a navegação e os jobs passam sem corrida de dados.
-- [ ] **Mac ou Linux:** `haylen engine test --sanitizer address`, com atenção às mesmas suítes. Esperado: Nenhum acesso inválido de memória e nenhum vazamento.
 
 #### Attachments
 
@@ -8285,14 +8088,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Mac, Metal:** `haylen engine test --gpu --graphics-api metal`: suítes `GpuLifetimeTest`, `GpuPassTest` e `GpuShaderPackageTest`. Esperado: Cem rodadas de criar e destruir não deixam objeto vivo, e mil pipelines desenham sem criar nenhum dentro do quadro.
-- [ ] **Windows com GPU de verdade, Direct3D 12 e Direct3D 11:** `haylen engine test --gpu --graphics-api direct3D12` e depois `direct3D11`: `GpuLifetimeTest.StopsWithoutThrowingOnceItsGpuIsTakenAway` e a suíte inteira. Esperado: A GPU retirada termina o dispositivo com o motivo, sem exceção e sem mensagem inesperada da camada de validação.
-- [ ] **Linux com GPU de verdade, Vulkan e OpenGL:** `haylen engine test --gpu`: `GpuLifetimeTest` e `GpuPassTest.OrdersThePassesOfAFrameThatDrawAndSampleTwoTargetsInTurns`. Esperado: Os passes que desenham e leem dois alvos alternados saem na ordem certa, sem aviso da validação.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`: `GpuLifetimeTest`, com a perda do dispositivo no WebGPU. Esperado: A página segue viva e o dispositivo perdido responde com o motivo.
-- [ ] **Android:** `haylen engine test --gpu --target android`: `GpuLifetimeTest` e `GpuPassTest`. Esperado: Os mesmos resultados num telefone, em Vulkan e OpenGL ES.
-
 #### Attachments
 
 - None
@@ -8372,11 +8167,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `Animator3DTest.EndsWithItsNodeAndItsWorld`, `Navigation3DTest.RefusesTheAgentsThatLeftACrowd` e `WorldTest.TakesEverythingOf3DAlongWithItsScene`. Esperado: Animadores, agentes e nós 3D acabam junto com a cena, e usar um que já acabou dá um erro claro no Lua.
-- [ ] **Linux ou Mac:** `haylen engine test --sanitizer address`, programa `haylen-lua-tests`: as mesmas três. Esperado: Nenhum acesso a memória liberada aparece quando a cena some.
-
 #### Attachments
 
 - None
@@ -8402,13 +8192,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Mac M4, Windows com placa NVIDIA e Linux:** `haylen engine bench --suite render3d --gpu` em cada máquina. Esperado: Cada linha sai com o tempo de CPU, os desenhos, os envios e as alocações do quadro, e as linhas sem mudança entre quadros mostram zero alocações.
-- [ ] **Qualquer desktop:** `haylen engine bench` com cada uma das suítes `physics3d`, `navigation3d`, `particles3d`, `nodes3d` e `models`. Esperado: Todas terminam sem erro, com uma linha para cada caso que o guia `docs/tools/build.md` descreve.
-- [ ] **Celular Android modesto e iPhone:** `haylen engine bench --suite render3d --target android --device <aparelho>` e o mesmo com `--target ios`. Esperado: Os números saem no terminal e entram em `docs/tools/benchmarks.md`, na seção das medidas de 3D.
-- [ ] **Qualquer desktop:** `haylen engine bench --suite algorithms` e `haylen engine bench --suite render`. Esperado: As linhas de 2D continuam nas suas suítes e as de 3D aparecem só nas novas.
 
 #### Attachments
 
@@ -10684,13 +10467,6 @@ O `haylen engine bench` roda só na máquina do host, então nenhum benchmark me
 #### Acceptance criteria
 
 - [ ] O `haylen engine bench --target android` e o `--target ios` rodam num aparelho e no Device Farm e mostram o relatório.
-
-#### Testes pendentes
-
-- [ ] **Celular Android:** `haylen engine bench --suite render --target android --device <aparelho>`. No emulador, o mesmo sem `--device`. Esperado: O app de medida compila, roda e devolve as linhas no terminal.
-- [ ] **Simulador do iOS:** `haylen engine bench --suite render --target ios-simulator`. Esperado: As mesmas linhas voltam do simulador.
-- [ ] **iPhone:** `haylen engine bench --suite render --target ios --device <aparelho>`. Esperado: O app assina, roda e devolve os tempos de CPU e de GPU.
-- [ ] **AWS Device Farm:** `haylen engine bench --suite render --target android --device-farm <aparelhos>`, só com o gasto aprovado. Esperado: Cada celular da lista devolve o seu resultado.
 
 #### Attachments
 
@@ -13623,12 +13399,6 @@ O compilador de GLSL ES 3.0 do SwiftShader 4.0.0.1, que o emulador do Android us
 - [ ] Os testes de GPU do 3D passam no SwiftShader antigo com shaders que usam essas formas.
 - [ ] O motor fixa a nova versão do compilador, e o teste que recusa essas formas sai junto com a documentação da regra.
 
-#### Testes pendentes
-
-- [ ] **Android (emulador com SwiftShader):** `haylen engine test --gpu --target android --graphics-api openGlEs`. Esperado: Os testes de GPU terminam e nenhum shader trava o emulador.
-- [ ] **Android (emulador com SwiftShader):** `haylen engine test --gpu --target android --graphics-api vulkan`. Esperado: O mesmo resultado no Vulkan.
-- [ ] **Android (emulador):** `haylen app run samples/tests -- --test G3D-041` com `--target android`. Esperado: A cena aparece com os shaders do app.
-
 #### Attachments
 
 - None
@@ -13651,11 +13421,6 @@ Em 2026-12-03, no lote Linux batch33, o teste `AudioTapTest.HearsWhatTheOutputOf
 
 - [ ] A causa está provada sob carga com o ThreadSanitizer.
 - [ ] A correção ataca a causa, e o teste passa muitas vezes seguidas sob carga.
-
-#### Testes pendentes
-
-- [ ] **Linux ou Mac:** `haylen engine test --sanitizer thread`, programa `haylen-tests`: `AudioTapTest.HearsWhatTheOutputOfThePlatformPlays`, repetido com a máquina ocupada. Esperado: O teste passa em todas as repetições.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AudioTapTest`. Esperado: A suíte inteira passa.
 
 #### Attachments
 
@@ -14719,11 +14484,6 @@ Cada um com versão assíncrona onde o trabalho é pesado, testes de Lua e refer
 - [ ] O que a descrição pede existe em C++ e em Lua, com testes de núcleo e de Lua que provam o comportamento, e sem chamada por item atravessando a fronteira do Lua nos caminhos quentes.
 - [ ] A referência e o guia do módulo mostram o recurso com exemplos completos, e um teste do projeto de testes o demonstra onde fizer sentido.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ImageTest.ReadsAndWritesThePixelsOfAnAreaInOnePass` e `ReaderTest.ReadsBytesInMemory`. Programa `haylen-lua-tests`: `AssetsManagerTest.MakesAssetsFromBytesOutsideTheCache`, `GltfTest.ReadsBytesInMemoryWithinTheirLimits`, `AssetsTest.MakesAssetsFromBytes` e `GraphicsTest.ReadsAndWritesThePixelsOfImagesInBulk`. Esperado: Imagens, sons, fontes e modelos nascem de bytes na memória.
-- [ ] **iPhone e Android:** Um app pequeno que lê o vídeo da categoria de vídeo como bytes e o abre com `assets.decode`. Não achei teste automático de vídeo por bytes. Esperado: O vídeo toca igual ao aberto pelo caminho.
-
 #### Attachments
 
 - None
@@ -14877,11 +14637,6 @@ Uma IK ou uma pose procedural em Lua custa uma chamada por osso por quadro (`pos
 
 - [ ] O que a descrição pede existe em C++ e em Lua, com testes de núcleo e de Lua que provam o comportamento, e sem chamada por item atravessando a fronteira do Lua nos caminhos quentes.
 - [ ] A referência e o guia do módulo mostram o recurso com exemplos completos, e um teste do projeto de testes o demonstra onde fizer sentido.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `MeshData3DTest`. Programa `haylen-lua-tests`: `Skeleton3DTest` e `Mesh3DTest`. Esperado: As poses são lidas e escritas em lote e uma malha nasce fora do quadro sem travar.
-- [ ] **Mac:** `haylen engine bench --suite animation3d`. Esperado: O tempo por personagem não passa do que está em `docs/3d/animation.md`.
 
 #### Attachments
 
@@ -17210,11 +16965,6 @@ A parte Lua de um plugin é `source/plugin.lua`, que devolve a definição com `
 - [ ] O código antigo saiu: `ScriptPlugin::addModule` como caminho dos plugins.
 - [ ] As páginas novas estão nos dois índices e descrevem o estado novo, no presente.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `PluginModulesTest` e `ScriptedPluginTest`. Esperado: Um plugin inteiro em Lua dá serviços, entra nos registros e sai limpo, e um plugin troca um módulo do motor.
-- [ ] **Qualquer desktop:** `haylen plugin new` em uma pasta vazia, depois `haylen plugin add` em um app novo e `haylen app run`. Esperado: O plugin novo roda desde a primeira compilação.
-
 #### Attachments
 
 - None
@@ -17502,11 +17252,6 @@ Faz parte do [KB-365](#kb-365). Um runtime de C#, JavaScript, Python, convidados
 - [ ] Um runtime só com compilação em tempo de execução é recusado para iOS, num teste.
 - [ ] O guia `docs/core/languages.md` descreve como escrever um runtime, no presente.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ApplicationsTest`. Programa `haylen-lua-tests`: `ReleaseBuilderTest.MarksTheCodeOfTheCompilersOfLanguageRuntimes` e `ContentToolTest.MarksTheCodeOfTheCompilersOfLanguageRuntimes`. Esperado: Um app de outra linguagem roda, recarrega, para em um ponto de parada e leva o código compilado cifrado.
-- [ ] **Mac, Windows e Linux:** Um app do tipo de um runtime de plugin: `haylen app build --config Release` e depois `haylen app verify`. O repositório não tem um app pronto desse tipo, só o runtime dos testes. Esperado: A release abre sem Lua no binário, e a verificação recusa um arquivo de código em texto.
-
 #### Attachments
 
 - None
@@ -17568,11 +17313,6 @@ Faz parte do [KB-365](#kb-365). Um jogo costuma entregar plugins diferentes por 
 - [ ] Dois perfis de um app preparam plugins diferentes, num teste.
 - [ ] Debug e Release de cada perfil declaram o mesmo, no `ConfigurationDeclarationsTest`.
 - [ ] A referência do `haylen.json` descreve os perfis, no presente.
-
-#### Testes pendentes
-
-- [ ] **Mac e Windows:** Um app com dois perfis em `profiles`, um com o plugin `steam` e outro sem: `haylen app build` com `--profile` de cada um e `haylen app package --target windows --format steam` com o primeiro. A regra já passa em `BuildProfileTest` e `ConfigurationDeclarationsTest`, sem compilar. Esperado: Cada perfil tem a sua pasta de build e só o da Steam leva o plugin da loja.
-- [ ] **Mac:** `haylen project inspect` com `--profile` de cada perfil. Esperado: A lista mostra o perfil e de onde veio cada valor.
 
 #### Attachments
 
@@ -17663,12 +17403,6 @@ Faz parte do [KB-365](#kb-365). Hoje o mixer só toca em streaming arquivos do p
 - [ ] O cache nunca passa do limite das opções, num teste.
 - [ ] Uma fonte ao vivo sem tamanho toca sem busca de posição, num teste.
 - [ ] Os docs de áudio e a referência de `haylen.audio` descrevem os sons remotos e o que fica com o player da plataforma, no presente.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `RemoteSoundTest`, `RemoteFileTest` e `FileSystemsServiceTest.AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArrived`. Programa `haylen-lua-tests`: `RemoteSoundTest` e `AudioOutputTest.KeepsPlayingWhenTheWindowGoesAway`. Esperado: Um som de um endereço toca, busca e guarda em cache, sem alocar memória no quadro.
-- [ ] **Mac, iPhone, Android, Linux e navegador:** Teste à mão: um app que abre um som longo por um endereço com `haylen app run`. Mude a posição, corte a rede por alguns segundos e volte. Esperado: O som começa antes de baixar inteiro, avisa que espera e continua sozinho.
-- [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhuma corrida entre a rede e a thread do som.
 
 #### Attachments
 
@@ -18441,12 +18175,6 @@ Etapa: multijogador. O transporte de `haylen::net` para o jogo em rede nos apare
 - [ ] A conexão sobrevive à troca de rede e à volta do fundo no iOS e no Android, com testes de UI.
 - [ ] A API em C++ e Lua, os testes e a documentação.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `UdpConnectionTest`, `UdpSessionTest` e `UdpSocketTest`. Programa `haylen-lua-tests`: `PeerTest.PlaysASessionOverUdpFromLua`. Esperado: Cada canal entrega o que promete com perda, cópia e atraso, e o jogador que sumiu volta.
-- [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhuma corrida entre a leitura dos pacotes e o quadro.
-- [ ] **iPhone e celular Android:** Teste à mão: uma sessão UDP com um computador. Troque o Wi-Fi pelos dados móveis e depois mande o app para o fundo e volte. O card pede testes automáticos disso e eles não existem. Esperado: A sessão continua sem entrar de novo na partida.
-
 #### Attachments
 
 - None
@@ -18632,11 +18360,6 @@ Etapa: multijogador. Os jogadores concordam no relógio da partida e no número 
 - [ ] Testes de CPU com latência e variação simuladas.
 - [ ] A API em C++ e Lua e a documentação.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `MatchClockTest`. Programa `haylen-lua-tests`: `MatchClockTest`. Esperado: Os jogadores ficam no mesmo passo com atraso e variação na rede, sem alocar memória.
-- [ ] **Dois aparelhos na mesma rede:** Teste à mão: um app com o relógio da partida nos dois. Compare o número do passo na tela com a rede boa e com a rede ruim. Esperado: O passo dos dois fica junto e a velocidade muda sem salto visível.
-
 #### Attachments
 
 - None
@@ -18696,12 +18419,6 @@ Etapa: multijogador. O rollback só funciona se o Lua do jogo também for determ
 - [ ] Testes de que o mesmo código Lua chega ao mesmo hash em todas as plataformas.
 - [ ] Testes dos avisos de desenvolvimento.
 - [ ] A documentação lista as regras do código determinístico.
-
-#### Testes pendentes
-
-- [ ] **macOS, Windows e Linux:** `haylen engine test`, suítes `DeterminismCheckTest` e `SnapshotsTest` do programa `haylen-lua-tests`. Esperado: A engine avisa uma vez por lugar quando um passo lê algo que muda de uma máquina para outra, e os geradores aleatórios voltam junto com a simulação.
-- [ ] **macOS, Windows e Linux:** `haylen engine test`, teste `ConfigTest.TheSeedOfTheHashesOfStringsSetsTheOrderOfPairs` do programa `haylen-lua-tests`. Esperado: A mesma semente dá a mesma ordem de `pairs` nas três máquinas.
-- [ ] **Qualquer desktop:** Rode um app em Debug com `haylen app run` e chame `pairs` ou o relógio do sistema dentro de um passo de simulação. Nenhum teste do repositório compara o resultado da mesma simulação em Lua entre plataformas, então a igualdade de um jogo inteiro só se prova com os dois resultados lado a lado. Esperado: O log mostra um aviso com o arquivo e a linha.
 
 #### Attachments
 
@@ -18965,12 +18682,6 @@ Etapa: multijogador. O `net::Peer` é a interface que a camada de multijogador u
 - [ ] O `net::Peer` em C++ e Lua, no contrato de plugins.
 - [ ] O par local em memória com rede simulada.
 - [ ] A suíte de contrato rodando contra o par local, e a documentação de como um plugin implementa um par.
-
-#### Testes pendentes
-
-- [ ] **macOS, Windows e Linux:** `haylen engine test`, suítes `LocalNetworkTest` e `PeerContractTest` do programa `haylen-tests`. Esperado: O par local em memória passa na suíte de contrato, com latência, perda e troca de ordem simuladas.
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `PeerTest` do programa `haylen-lua-tests`. Esperado: Uma partida inteira roda na rede local a partir de Lua.
-- [ ] **Qualquer desktop:** `haylen engine bench --suite net`. Esperado: O benchmark termina e dá os primeiros tempos do par local, que ainda não foram medidos.
 
 #### Attachments
 
@@ -19259,13 +18970,6 @@ Etapa: materiais 3D, resto do KB-124. O material lê um lightmap e a oclusão no
 
 - [ ] Cada recurso com teste de GPU, API em Lua e documentação.
 
-#### Testes pendentes
-
-- [ ] **macOS com Metal, Windows com Direct3D 11, Direct3D 12 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, teste `GpuRenderer3DTest.ReflectsTheEnvironmentOfItsMaterialInPlaceOfTheEnvironmentOfItsWorld` do programa `haylen-gpu-tests`. Esperado: Um material reflete o seu próprio ambiente no lugar do ambiente do mundo.
-- [ ] **Qualquer desktop:** `haylen engine test`, testes `Renderer3DTest.BakesTheReflectionEnvironmentOfMaterialsOnceForAllOfThem`, `Material3DTest.TakesAReflectionEnvironmentOnlyForALitSurface` e `Material3DTest.FadesWithTheDistanceOnlyThroughItsAlpha` do programa `haylen-tests`. Esperado: O ambiente é preparado uma vez para todos os materiais, e o sumiço pela distância usa só o alfa.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`, teste `GpuRenderer3DTest.ReflectsTheEnvironmentOfItsMaterialInPlaceOfTheEnvironmentOfItsWorld`. Esperado: O reflexo é igual no navegador.
-- [ ] **macOS com Metal:** Não achei teste de GPU do mapa de luz nas segundas coordenadas nem do sumiço pela distância. É preciso uma cena com os dois para olhar. Esperado: A luz do mapa aparece no lugar certo, e a superfície some aos poucos com a distância.
-
 #### Attachments
 
 - None
@@ -19288,12 +18992,6 @@ Etapa: materiais 3D, resto do KB-124. O PBR ganha a compensação de energia do 
 
 - [ ] A compensação de energia, a oclusão especular e o subsurface com testes de GPU e documentação.
 
-#### Testes pendentes
-
-- [ ] **macOS com Metal, Windows com Direct3D 11, Direct3D 12 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, testes `GpuRenderer3DTest.KeepsTheEnergyOfRoughReflectionsAndOccludesTheReflectionOfAMirrorLess`, `GpuRenderer3DTest.LetsTheLightBehindASurfacePassThroughItsSubsurface` e `GpuBrdf3DTest.GivesBackTheEnergyOfMultipleScattering` do programa `haylen-gpu-tests`. Esperado: Metais ásperos não escurecem, e a luz atrás de uma superfície fina passa por ela.
-- [ ] **Qualquer desktop:** `haylen engine test`, teste `Material3DTest.TakesSubsurfaceScatteringWithARadiusAndAnAnisotropyBetweenItsEnds` do programa `haylen-tests`. Esperado: O material aceita a luz por dentro da superfície com raio e direção dentro dos limites.
-- [ ] **macOS com Metal, Windows com Direct3D 11, Direct3D 12 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, suíte `GpuRenderer3DReferenceTest` do programa `haylen-gpu-tests`. As referências com metal áspero podem precisar de nova escrita com `HAYLEN_GPU_REFERENCES=write` e revisão a olho. Esperado: As cenas de referência batem com a energia corrigida.
-
 #### Attachments
 
 - None
@@ -19315,12 +19013,6 @@ Etapa: materiais 3D, resto do KB-124. A grade 7×7 de metalicidade e rugosidade,
 #### Acceptance criteria
 
 - [ ] O teste de GPU da grade em todas as APIs.
-
-#### Testes pendentes
-
-- [ ] **macOS com Metal:** `HAYLEN_GPU_REFERENCES=write HAYLEN_TEST_GRAPHICS_API=metal build/engine/macos-debug/bin/haylen-gpu-tests --gtest_filter='*/GpuRenderer3DReferenceTest.*'`. A imagem `engine/tests/data/gpu/3d/material-grid.png` foi escrita antes da correção de energia dos metais ásperos. Esperado: A nova imagem da grade mostra as esferas de liso a áspero e de plástico a metal, sem manchas nem ruído, revisada a olho.
-- [ ] **macOS com Metal, Windows com Direct3D 11, Direct3D 12 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, testes `GpuRenderer3DReferenceTest.DrawsTheGridOfMaterialsOfAGltfFile` e `GpuRenderer3DReferenceTest.DrawsTheTexturesOfTheMaterialOfAGltfFile` do programa `haylen-gpu-tests`. Esperado: A grade de materiais sai igual à referência em toda API gráfica.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`, suíte `GpuRenderer3DReferenceTest`. Esperado: A grade sai igual à referência no navegador.
 
 #### Attachments
 
@@ -19366,12 +19058,6 @@ Etapa: luzes 3D, resto do KB-135. No nível moderno, os clusters de luz são mon
 #### Acceptance criteria
 
 - [ ] Os clusters por compute iguais aos da CPU, com teste de GPU e o ganho medido.
-
-#### Testes pendentes
-
-- [ ] **macOS com Metal, Windows com Direct3D 11, Direct3D 12 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, testes `GpuRenderer3DTest.ListsTheLightsOfClustersOnTheGpuAsTheCpuDoes`, `GpuRenderer3DTest.LightsEveryPixelWithEveryLampOfItsCluster` e `GpuRenderer3DTest.LightsEveryPixelWithTheLampsOfAGridThroughItsClusters` do programa `haylen-gpu-tests`. Esperado: A GPU lista as luzes de cada bloco como o processador lista, e nenhum pixel perde uma luz.
-- [ ] **Qualquer desktop:** `haylen engine test`, testes `LightClusters3DTest` e `Renderer3DDeviceTest.ListsTheLightsOfClustersByComputeWhereTheDeviceRunsIt` do programa `haylen-tests`. Esperado: A engine usa a GPU só onde o dispositivo roda esse trabalho.
-- [ ] **Qualquer desktop com GPU:** `haylen engine bench --suite render --gpu`, linha das 1000 luzes, e `haylen engine bench --suite algorithm`. Esperado: O quadro com 1000 luzes fica mais barato no processador, com os números anotados.
 
 #### Attachments
 
@@ -19441,12 +19127,6 @@ Etapa: sombras 3D, resto do KB-136. As sombras ganham a cor dos materiais transm
 #### Acceptance criteria
 
 - [ ] Cada tipo com teste de GPU, API em Lua e documentação.
-
-#### Testes pendentes
-
-- [ ] **macOS com Metal, Windows com Direct3D 11, Direct3D 12 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, testes `GpuRenderer3DTest.HoldsBackTheLightOfEachShadowByItsIntensity`, `GpuRenderer3DTest.CastsShadowsFromTheFacesThatTheMaterialNames`, `GpuRenderer3DTest.CastsTheShadowOfAShadowOnlyInstanceWithoutDrawingIt` e `GpuRenderer3DTest.CastsHardShadowsThroughStencilVolumesAndOntoAPlane` do programa `haylen-gpu-tests`. Esperado: A força da sombra, as faces que a lançam, o objeto que só lança sombra e as sombras duras saem certas.
-- [ ] **macOS com Metal, Windows com Direct3D 12 e Vulkan, Web com WebGPU:** `haylen engine test --gpu`, teste `GpuRenderer3DTest.FocusesTheLightThatAGlassBallLetsThroughIntoACaustic` do programa `haylen-gpu-tests`. Esperado: Uma bola de vidro junta a luz num ponto brilhante no chão.
-- [ ] **Qualquer desktop:** `haylen engine test`, testes `Renderer3DTest.CastsVolumesAndPlanarShadowsThroughTheStencilOfTheViewWithoutAllocating`, `Renderer3DTest.FocusesTheCausticsOfAVolumeAfterTheDepthsOfTheCascadesOfItsLight`, `Renderer3DTest.FocusesTheCausticsOfAVolumeAfterTheMomentsOfEachCascadeOfItsLight` e `Mesh3DTest.KeepsTheShadowVolumeOfAClosedMesh` do programa `haylen-tests`. Esperado: As sombras de volume rodam sem alocar, e a luz do vidro é juntada na ordem certa.
 
 #### Attachments
 
@@ -19551,11 +19231,6 @@ No notebook Windows do dono, o MSVC em português escreve a linha das dependênc
 - [ ] Um build incremental com o MSVC em português recompila os objetos que incluem um header alterado.
 - [ ] Um teste da ferramenta confere o prefixo das dependências com uma saída localizada do MSVC.
 - [ ] A página do build documenta o comportamento com o MSVC em outros idiomas.
-
-#### Testes pendentes
-
-- [ ] **Windows com MSVC e o sistema em português:** `haylen engine build`, depois mude uma linha de um cabeçalho de `engine/include/haylen` e rode `haylen engine build` de novo. Esperado: A segunda compilação refaz os arquivos que incluem o cabeçalho.
-- [ ] **Windows com MSVC e o sistema em português:** Olhe a saída do primeiro `haylen --verbose engine build`. Esperado: Nenhuma linha de inclusão do compilador vaza na saída, e as mensagens saem em inglês.
 
 #### Attachments
 
@@ -20576,11 +20251,6 @@ Numa rodada completa de `haylen test` no Mac com avisos como erros e a máquina 
 - [ ] A causa da diferença entre o registro e os quadros do tap está explicada.
 - [ ] O teste passa em execuções repetidas com a máquina carregada e nos sanitizadores de threads e de endereços.
 - [ ] Um teste falha sem a correção.
-
-#### Testes pendentes
-
-- [ ] **Linux com a máquina carregada:** `haylen engine test --sanitizer thread`, teste `AudioTapTest.HearsWhatTheOutputOfThePlatformPlays`, repetido várias vezes. Esperado: O teste passa todas as vezes.
-- [ ] **Linux com a máquina carregada:** `haylen engine test --sanitizer address`, suíte `AudioTapTest`. Esperado: A suíte passa sem erro de memória.
 
 #### Attachments
 
@@ -21846,11 +21516,6 @@ A revisão do [KB-385](#kb-385) achou funções públicas de `assets::Manager` s
 - [ ] Cada função da lista tem a sua face em Lua com testes e a página de referência, ou deixa de ser pública.
 - [ ] Um tipo de asset feito em Lua carrega, recarrega e descarrega num teste.
 
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `AssetsTest` do programa `haylen-lua-tests`. Esperado: Um tipo de asset feito em Lua carrega, recarrega e sai, e um erro dele diz o arquivo e o motivo.
-- [ ] **Qualquer desktop:** `haylen app run` num app com um tipo de asset próprio em Lua. Salve o arquivo do asset com o app aberto. Esperado: O asset novo aparece na hora, sem recomeçar o app.
-
 #### Attachments
 
 - None
@@ -21992,11 +21657,6 @@ Tarefas: o cliente Lua gerado de cada serviço que um plugin Lua envolve, com `p
 - [ ] Um plugin Lua envolve um serviço embutido e chama o serviço de baixo, num teste.
 - [ ] Um plugin Lua contribui para um registro do contrato e a entrada termina com o plugin, num teste.
 - [ ] Nenhuma entrada da descrição dá como razão um valor que o Lua não leva.
-
-#### Testes pendentes
-
-- [ ] **macOS, Windows e Linux:** `haylen engine test`, suíte `ScriptedPluginTest` do programa `haylen-lua-tests`. Esperado: Um plugin escrito em Lua dá um serviço do contrato, envolve o de outro e entra num registro, e tudo sai quando ele para.
-- [ ] **Qualquer desktop:** `haylen app run` num app com um plugin em Lua que envolve um serviço da engine. O projeto de testes não tem um teste que mostre isso. Esperado: O app vê a mudança do plugin, e tirar o plugin devolve o comportamento da engine.
 
 #### Attachments
 
@@ -22303,11 +21963,6 @@ Testes: um tipo registrado por uma parte de engine em C que carrega, recarrega e
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
-#### Testes pendentes
-
-- [ ] **macOS, Windows e Linux:** `haylen engine test`, suíte `ContractAssetsTest` do programa `haylen-tests`. Esperado: Um tipo de asset de um plugin carrega, recarrega no lugar e some com o dono.
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `PluginAssetsTest` do programa `haylen-lua-tests`. Esperado: Lua carrega e recarrega um asset do tipo do plugin.
-
 #### Attachments
 
 ### KB-708
@@ -22384,11 +22039,6 @@ O commit `edc6017dd` do [KB-437](#kb-437) fez o construtor de `ui::ComponentRegi
 #### Acceptance criteria
 
 - [ ] O teste volta a passar no `main` pela causa, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `GuiTest` do programa `haylen-tests`. Esperado: O programa `haylen-tests` compila, e os seis testes da GUI passam.
-- [ ] **Windows e Linux:** `haylen engine build`. Esperado: Os testes compilam também com os outros compiladores.
 
 #### Attachments
 
@@ -22565,11 +22215,6 @@ Hoje a camada Lua recusa um módulo com o nome de um da engine e fixa o `package
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, suítes `PluginModulesTest` e `AppPluginTest` do programa `haylen-lua-tests`. Esperado: Um módulo de plugin troca um da engine e devolve o original ao sair, e os buscadores e os autoloads de plugins funcionam.
-- [ ] **Qualquer desktop:** `haylen app run` num app com um plugin que troca um módulo da engine. Salve o arquivo do módulo com o app aberto. O projeto de testes não mostra isso. Esperado: O módulo trocado recarrega na hora e continua no lugar do da engine.
 
 #### Attachments
 
@@ -22829,11 +22474,6 @@ O `test_lua_names` falha no `main` desde o commit `0e40e860c` do [KB-212](#kb-21
 #### Acceptance criteria
 
 - [ ] O teste volta a passar no `main` pela causa, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `XrTest` do programa `haylen-lua-tests`. Esperado: A sessão de XR informa os seus recursos com os nomes da engine, como `handTracking`.
-- [ ] **Web, num headset com mãos, ou no Chrome com o emulador de WebXR:** Abra uma sessão imersiva de um app que peça `optional = {'handTracking'}` em `xr.requestSessionAsync`. O projeto de testes não pede esse recurso. Esperado: O navegador recebe o nome dele, e o app lê `handTracking` de volta.
 
 #### Attachments
 
@@ -23210,11 +22850,6 @@ O commit `da43536f0` ("refactor: write the uploads of metal, direct3d 12 and vul
 #### Acceptance criteria
 
 - [ ] O device de Vulkan passa a checagem de sintaxe com `-Werror` no armv7 e no arm64 do Android.
-
-#### Testes pendentes
-
-- [ ] **Linux ou macOS, com `HAYLEN_WARNINGS_AS_ERRORS=ON` no ambiente:** `haylen sdk build --target android`, com o armv7 e o arm64. Esperado: O dispositivo de Vulkan compila sem nenhum aviso nas duas arquiteturas.
-- [ ] **Android com Vulkan:** `haylen engine test --gpu --target android --graphics-api vulkan`. Esperado: Os blocos de uniformes chegam certos à GPU.
 
 #### Attachments
 
@@ -23779,13 +23414,6 @@ Todo pipeline do renderizador 3D usa faces da frente no sentido anti-horário e 
 - [ ] Um arquivo glTF com um nó de escala negativa aparece certo.
 - [ ] Os docs de gráficos 3D dizem como a escala negativa funciona.
 
-#### Testes pendentes
-
-- [ ] **Mac, Metal:** `haylen engine test --gpu --graphics-api metal`: `GpuRenderer3DTest.DrawsMirroredInstancesWithTheirFacesOut`, `DrawsMirroredCopiesBesideTheOthersOfABatch`, `DrawsAGltfNodeOfANegativeScaleAsAMirrorImage` e `TiltsTheSurfaceByItsNormalTexture`. Esperado: Uma instância espelhada mostra o lado de fora em todos os passes, com sombra e relevo certos.
-- [ ] **Qualquer desktop:** `haylen engine test`: `Renderer3DTest.DrawsMirroredInstancesAndCopiesApartWithoutAllocating`. Esperado: Instâncias comuns e espelhadas de uma malha tomam um desenho cada, sem alocar no quadro.
-- [ ] **Windows com GPU de verdade, Direct3D 12 e Direct3D 11:** `haylen engine test --gpu --graphics-api direct3D12` e depois `direct3D11`: os mesmos testes de GPU. Esperado: As mesmas imagens, sem mensagem da validação.
-- [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`: os mesmos testes de GPU. Esperado: As mesmas imagens no navegador.
-
 #### Attachments
 
 ### KB-764
@@ -24114,13 +23742,6 @@ Pedido do dono: a regra dos testes vale para tudo e para todos os testes, os da 
 - [ ] O `AGENTS.md` e o `docs/tools/testing.md` dizem que a regra vale para todas as suítes e não citam testes que não existem.
 - [ ] O tempo de cada suíte antes e depois está no relatório, medido na mesma máquina.
 
-#### Testes pendentes
-
-- [ ] **Windows ou Linux, rodada depois da run-7:** `haylen engine test` completo, com atenção a PaintTest, NullDeviceTest, ShapeRecord2DTest, SplitterTest, MotionTest e, em haylen-lua-tests, Graphics2DTest, CollectionTest, Box2DTest, WindowEngineTest e Chain2DTest. Esperado: Tudo passa, e `PaintTest.AllocatesNothingForAnyKindOfGuiAtRest` dá o mesmo número com e sem cada GUI.
-- [ ] **Mac com Metal, Windows com Direct3D 11, Direct3D 12 e Vulkan, e um OpenGL:** `GpuDrawTest.RefusesACallAgainstEachClassOfRules` nos testes de GPU. Esperado: Cada aparelho recusa as dez chamadas com a regra certa, em menos de um segundo.
-- [ ] **Mac com Metal:** Rodar `GpuMaterial3DTest.LaysAClearCoatOverTheLightOfASurface`, `StretchesAHighlightAlongItsDirection` e `GlowsWithTheFibersOfASheen`. Se os três passarem, tirar de `GpuRenderer3DTest` os testes `LaysAClearCoatOverTheReflectionOfItsBase`, `StretchesTheHighlightOfABrushedMetalAlongItsTangents` e `GlowsTheSheenOfAClothAtGrazingAngles`. Esperado: Os três testes de fórmula passam, o que não acontecia nas rodadas 5 e 6, e só então os três de imagem saem.
-- [ ] **Qualquer desktop:** Somar o tempo de `haylen-tests` e `haylen-lua-tests` na rodada e comparar com 448 s e 888 s da run-4. Esperado: Perto de 50 s a menos na soma do `haylen-tests` pelos testes tirados, além do que caiu nos que ficaram menores.
-
 #### Attachments
 
 - None
@@ -24383,10 +24004,11 @@ Os pipelines de desenho têm uma fila que compila em segundo plano, com o `compi
 ### KB-782
 
 - **Title:** Um recurso baixado sob demanda traz os arquivos que ele cita
-- **Status:** testing
+- **Status:** done
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
+- **Finished:** 2026-12-24
 - **Parent:** None
 
 #### Description
@@ -24404,13 +24026,6 @@ Quando um app baixa um recurso só na hora em que precisa dele, o gerente de rec
 - [ ] Um arquivo que falta também no servidor encerra o carregamento com o nome dele, sem repetir para sempre.
 - [ ] O guia de entrega de conteúdo diz que o que um recurso cita vem com ele.
 
-#### Testes pendentes
-
-- [ ] **Mac com Apple silicon e Linux:** `haylen engine test`, com atenção a `ContentManagerTest.BringsTheFilesThatAnAssetNamesWithIt`, `ContentManagerTest.NamesTheFileOfAnAssetThatDoesNotComeDown` e `ContentDevelopmentTest.KeepsTheFilesThatDownloadOffTheDeviceUntilSomethingBringsThem`. Esperado: Passam. O mapa traz o tileset numa rodada e a imagem na seguinte, e a falha cita o mapa e o tileset.
-- [ ] **Mac com Apple silicon:** `AssetsManagerTest`, `AssetsTest`, `GltfTest`, `TiledTest` e as suites de mapas, `Model3DTest`, `WorldCells3DTest`, `UpdaterTest` e `ContentStartTest`. Esperado: Nada muda para recursos que já estão no aparelho, e `gltf.readAsync` ainda pede o arquivo e depois os dois arquivos ao lado juntos.
-- [ ] **Mac com Apple silicon ou Linux:** `haylen engine test --sanitizer thread` com `ContentManagerTest`, `GltfTest` e `AssetsManagerTest`. Esperado: Nenhuma corrida entre a lista de arquivos que o decodificador escreve e a leitura dela no quadro.
-- [ ] **Navegador, release protegida:** Um modelo `.gltf` com buffer e imagens sob uma regra `onDemand`, carregado com `assets.loadAsync`. Esperado: O modelo aparece inteiro na primeira carga, sem erro de conteúdo danificado.
-
 #### Attachments
 
 - None
@@ -24418,10 +24033,11 @@ Quando um app baixa um recurso só na hora em que precisa dele, o gerente de rec
 ### KB-783
 
 - **Title:** A limpeza do servidor guarda os pacotes das versões instaladas
-- **Status:** testing
+- **Status:** done
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
+- **Finished:** 2026-12-24
 - **Parent:** None
 
 #### Description
@@ -24438,11 +24054,6 @@ O comando `content compact` apaga do servidor os pacotes que nenhuma geração d
 - [ ] Depois de publicar duas versões e várias gerações, a limpeza deixa todos os pacotes das duas versões na árvore, com teste.
 - [ ] Com o build mais antigo informado, só os pacotes que nenhuma versão mais nova e nenhuma geração guardada cita saem.
 - [ ] O guia de entrega de conteúdo e a página dos comandos dizem o que a limpeza guarda e como retirar uma versão.
-
-#### Testes pendentes
-
-- [ ] **Qualquer computador:** `./haylen engine test`, suítes `ChannelPublisherTest` de `haylen-lua-tests` e `ContentToolTest`, e `uv run pytest`. Esperado: Tudo passa. `CompactsNoPackThatARecordedReleaseNames` mantém cada pacote de uma versão registrada, e `CompactsTheReleasesBeforeTheOldestBuild` só larga as versões abaixo do número dado.
-- [ ] **Qualquer computador:** Publicar duas versões de um app com `haylen content publish` numa pasta, a segunda com um arquivo trocado, e rodar `haylen content compact` sem opção e depois com `--oldest-build` igual ao número da segunda. Esperado: Sem a opção, nenhum pacote da primeira versão sai e o resumo conta as duas versões. Com a opção, só os pacotes que a primeira usava sozinha saem, e o resumo diz quantas versões ficaram e quantas saíram.
 
 #### Attachments
 
