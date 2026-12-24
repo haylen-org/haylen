@@ -70,13 +70,15 @@ class Console final {
     // The name of a kind of argument, such as `integer`.
     [[nodiscard]] static std::string_view kindName(Kind kind) noexcept;
 
-    // Describes how a command is typed, such as `gold <integer> [string]`.
+    // Describes how a command is typed, such as `gold <integer> [word]`.
     [[nodiscard]] static std::string describeUsage(const Command& command);
 
   private:
+    // A word of a line, where only the last one may have a quote that nothing closed, which a text argument takes as it was typed.
     struct Token {
         std::string text;
         std::size_t start = 0;
+        bool closed = true;
     };
 
     // A registered command and the link of its connection, which ends once the command is removed.
@@ -99,6 +101,7 @@ class Console final {
     };
 
     [[nodiscard]] static std::vector<Token> split(std::string_view line);
+    static void requireClosed(const Token& token);
     [[nodiscard]] static core::Json readArguments(const Command& command, std::string_view line, const std::vector<Token>& tokens);
     [[nodiscard]] static core::Json readArgument(const Command& command, std::size_t index, const std::string& text);
     [[nodiscard]] static std::string_view describeKind(Kind kind) noexcept;

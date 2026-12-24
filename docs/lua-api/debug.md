@@ -876,7 +876,7 @@ A command fails without stopping the app in these cases, and the line answers wi
 
 - An error that `fn` raises fails the command with its message.
 - A value of another type fails it with `A console command returns a string, a number or nothing.`.
-- A command whose owner ended fails with `The command ended with its owner.`.
+- A command whose owner ended is gone, so its line answers that there is no such command.
 - A line that gives an argument of the wrong kind, leaves out a required one or gives too many fails without running, with messages such as `The command "gold" needs an integer as its first argument, not "fifty". Type it as "gold <integer>".` and `The command "gold" takes 1 argument. Type it as "gold <integer>".`.
 
 ```lua
@@ -906,7 +906,7 @@ debug.removeCommand('gold')
 
 #### debug.runCommand(line)
 
-Runs a line as the console does. It returns whether it worked and what the command printed. A line that names no command returns `false` and `There is no command "silver". Type "help" to list the commands.`. A quote that is not closed returns `false` and `The line has a quote that is not closed.`. The app runs its commands this way whether the console is on or off, such as from a cheat menu of its own.
+Runs a line as the console does. It returns whether it worked and what the command printed. A line that names no command returns `false` and `There is no command "silver". Type "help" to list the commands.`. A quote that is not closed returns `false` and `The line has a quote that is not closed.`, besides one in a text argument, which takes the line as it was typed. The app runs its commands this way whether the console is on or off, such as from a cheat menu of its own.
 
 ```lua
 local debug = require('haylen.debug')

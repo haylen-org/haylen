@@ -122,6 +122,7 @@ Console::Result Console::run(std::string_view line) {
             return {.ok = true, .output = {}};
         }
 
+        requireClosed(tokens.front());
         const std::shared_ptr<Entry> entry = find(tokens.front().text);
         if (!entry || entry->blocked) {
             return {.ok = false, .output = std::format("There is no command \"{}\". Type \"help\" to list the commands.", tokens.front().text)};
@@ -156,14 +157,17 @@ std::vector<Console::Token> Console::split(std::string_view line) {
             }
         }
 
-        if (quoted) {
-            throw std::invalid_argument("The line has a quote that is not closed.");
-        }
-
+        token.closed = !quoted;
         tokens.push_back(std::move(token));
     }
 
     return tokens;
+}
+
+void Console::requireClosed(const Token& token) {
+    if (!token.closed) {
+        throw std::invalid_argument("The line has a quote that is not closed.");
+    }
 }
 
 core::Json Console::readArguments(const Command& command, std::string_view line, const std::vector<Token>& tokens) {
@@ -184,6 +188,7 @@ core::Json Console::readArguments(const Command& command, std::string_view line,
             return arguments;
         }
 
+        requireClosed(tokens[index + 1]);
         arguments.push_back(readArgument(command, index, tokens[index + 1].text));
     }
 

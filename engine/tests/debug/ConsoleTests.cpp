@@ -49,7 +49,8 @@ TEST_F(ConsoleTest, RunsCommandsWithCheckedArguments) {
     }});
     // clang-format on
     EXPECT_TRUE(console.run("say 1.5 Hello   \"there\" you").ok);
-    EXPECT_EQ(said, std::vector<std::string>{"1.5 Hello   \"there\" you"});
+    EXPECT_TRUE(console.run("say 2 A 5\" pipe").ok);
+    EXPECT_EQ(said, (std::vector<std::string>{"1.5 Hello   \"there\" you", "2 A 5\" pipe"}));
     EXPECT_EQ(console.run("say inf words").output, "The command \"say\" needs a number as its first argument, not \"inf\". Type it as \"say <number> <text>\".");
 
     EXPECT_THROW(static_cast<void>(console.addCommand({.name = "two words", .help = {}, .parameters = {}, .handler = {}})), std::invalid_argument);
