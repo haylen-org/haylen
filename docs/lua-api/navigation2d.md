@@ -1555,6 +1555,8 @@ Agents that all want the same spot, or that meet head on in a symmetric formatio
 | `alignment` | number | read and write | The weight of the turn toward the heading of neighbors. |
 | `cohesion` | number | read and write | The weight of the pull toward the center of neighbors. |
 
+A weight that is not finite raises `The flocking weights of an avoidance must be finite numbers.`
+
 ### navigation2d.newAvoidance(flocking)
 
 Returns an [`Avoidance2D`](#avoidance2d). The table `flocking` is optional. It sets the weights of the flocking forces, which the avoidance adds to the velocity that every agent wants, from the neighbors that the agent avoids.
@@ -1587,7 +1589,7 @@ Adds an agent and returns its id. The table `options` is optional.
 | `timeHorizon` | number | `2` | How many seconds ahead the agent avoids other agents. Larger values react earlier and move more carefully. |
 | `obstacleTimeHorizon` | number | `1` | How many seconds ahead the agent avoids obstacles. |
 
-A negative size, a value that is not finite or a time horizon that is not positive raises `An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive time horizons.`
+A negative size, a value that is not finite or a time horizon that is not positive and finite raises `An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive and finite time horizons.`
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -1886,7 +1888,8 @@ These messages come from the functions and methods of the module. Messages that 
 | `The positions of <count> agents need <numbers> numbers, but there is room for <size>.` | The buffer of `crowd:readPositions` is too short, and the same sentence names the velocities of `crowd:readVelocities`. |
 | `The targets of <count> agents need <numbers> numbers, but there are <size>.` | The buffer of `crowd:setTargets` is too short. |
 | `The step of a crowd takes a finite number of seconds of at least zero.` | The time of `crowd:step` is negative or not finite. |
-| `An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive time horizons.` | An option of `avoidance:addAgent` is out of range. |
+| `An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive and finite time horizons.` | An option of `avoidance:addAgent` is out of range. |
+| `The flocking weights of an avoidance must be finite numbers.` | A weight of `navigation2d.newAvoidance` or of an `Avoidance2D` is not finite. |
 | `Agent <id> is not in the avoidance.` | A method of an `Avoidance2D` got an unknown id. |
 | `The positions, targets and velocities of an avoidance must be finite.` | A position, target or velocity given to an `Avoidance2D` is not finite. |
 | `An obstacle of an avoidance needs at least two points.` | The polygon of `avoidance:addObstacle` has fewer than two points. |

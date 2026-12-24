@@ -14,7 +14,9 @@ namespace haylen::navigation2d {
 
 const Avoidance2D::Flocking Avoidance2D::kDefaultFlocking{};
 
-Avoidance2D::Avoidance2D(const Flocking& value) : flocking(value), grid(std::make_unique<ProximityGrid2D>()) {}
+Avoidance2D::Avoidance2D(const Flocking& value) : grid(std::make_unique<ProximityGrid2D>()) {
+    setFlocking(value);
+}
 
 Avoidance2D::~Avoidance2D() = default;
 
@@ -28,11 +30,19 @@ void Avoidance2D::requireFinite(math::Vec2 value) {
     }
 }
 
+void Avoidance2D::setFlocking(const Flocking& value) {
+    if (!std::isfinite(value.separation) || !std::isfinite(value.alignment) || !std::isfinite(value.cohesion)) {
+        throw std::invalid_argument("The flocking weights of an avoidance must be finite numbers.");
+    }
+
+    flocking = value;
+}
+
 Avoidance2D::AgentId Avoidance2D::addAgent(const AgentOptions& options) {
     const bool valid = options.radius >= 0.0F && options.maxSpeed >= 0.0F && options.neighborDistance >= 0.0F && options.timeHorizon > 0.0F && options.obstacleTimeHorizon > 0.0F;
-    const bool finite = std::isfinite(options.position.x) && std::isfinite(options.position.y) && std::isfinite(options.velocity.x) && std::isfinite(options.velocity.y) && std::isfinite(options.radius) && std::isfinite(options.maxSpeed) && std::isfinite(options.neighborDistance);
+    const bool finite = std::isfinite(options.position.x) && std::isfinite(options.position.y) && std::isfinite(options.velocity.x) && std::isfinite(options.velocity.y) && std::isfinite(options.radius) && std::isfinite(options.maxSpeed) && std::isfinite(options.neighborDistance) && std::isfinite(options.timeHorizon) && std::isfinite(options.obstacleTimeHorizon);
     if (!valid || !finite) {
-        throw std::invalid_argument("An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive time horizons.");
+        throw std::invalid_argument("An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive and finite time horizons.");
     }
 
     std::uint32_t agentIndex = 0;
@@ -318,7 +328,7 @@ void Avoidance2D::addWallLines(const Agent& agent, Scratch& scratch) const {
             continue;
         }
 
-        if (along >= 0.0F && along < 1.0F && distanceSquaredLine <= radiusSquared) {
+        if (along >= 0.0F && along <= 1.0F && distanceSquaredLine <= radiusSquared) {
             scratch.lines.push_back({.point = {}, .direction = -first->direction});
             continue;
         }

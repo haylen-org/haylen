@@ -438,10 +438,12 @@ TEST_F(Navigation2DTest, MovesAvoidingAgentsWithoutOverlaps) {
     EXPECT_NE(lua("avoidance:step(0)").find("positive and finite time"), std::string::npos);
     EXPECT_NE(lua("avoidance:position(99)").find("Agent 99 is not in the avoidance."), std::string::npos);
     EXPECT_NE(lua("avoidance:addAgent({speed = 1})").find("Unknown option \"speed\""), std::string::npos);
-    EXPECT_NE(lua("avoidance:addAgent({radius = -1})").find("positive time horizons"), std::string::npos);
+    EXPECT_NE(lua("avoidance:addAgent({radius = -1})").find("positive and finite time horizons"), std::string::npos);
 
     // Values that are not finite never reach the step, and targets far across the float range still pull at full speed.
-    EXPECT_EQ(lua("avoidance:addAgent({velocity = {0 / 0, 0}})"), "error: test:1: An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive time horizons.");
+    EXPECT_EQ(lua("avoidance:addAgent({velocity = {0 / 0, 0}})"), "error: test:1: An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive and finite time horizons.");
+    EXPECT_EQ(lua("avoidance:addAgent({obstacleTimeHorizon = math.huge})"), "error: test:1: An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive and finite time horizons.");
+    EXPECT_EQ(lua("avoidance.cohesion = 0 / 0"), "error: test:1: The flocking weights of an avoidance must be finite numbers.");
     EXPECT_EQ(lua("avoidance:addObstacle({{0, 0}, {math.huge, 0}})"), "error: test:1: An obstacle of an avoidance needs finite points.");
     EXPECT_EQ(lua("avoidance:setPosition(a, {0 / 0, 0})"), "error: test:1: The positions, targets and velocities of an avoidance must be finite.");
     EXPECT_EQ(lua("avoidance:setTarget(a, {math.huge, 0})"), "error: test:1: The positions, targets and velocities of an avoidance must be finite.");

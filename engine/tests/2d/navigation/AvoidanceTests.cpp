@@ -186,4 +186,16 @@ TEST_F(Avoidance2DTest, RefusesObstaclesWithRepeatedPointsAndStepsAgentsWithoutA
     EXPECT_LT(crowd.getPosition(cornered).x, 0.0F);
 }
 
+// An agent that touches a wall right at the height of one of its ends stays on its side of the wall.
+TEST_F(Avoidance2DTest, StopsAtTheEndsOfAWallItTouches) {
+    navigation2d::Avoidance2D crowd;
+    crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}, {0.0F, 80.0F}});
+    for (const float height : {0.0F, 80.0F}) {
+        const navigation2d::Avoidance2D::AgentId id = crowd.addAgent({.position = {3.0F, height}, .radius = 5.0F, .maxSpeed = 40.0F});
+        crowd.setPreferredVelocity(id, {-40.0F, 0.0F});
+        crowd.step(1.0F / 30.0F);
+        EXPECT_GT(crowd.getPosition(id).x, 2.9F) << height;
+    }
+}
+
 } // namespace haylen::navigation2d

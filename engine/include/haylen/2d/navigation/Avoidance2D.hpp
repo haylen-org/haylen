@@ -77,9 +77,7 @@ class Avoidance2D final {
     [[nodiscard]] const Flocking& getFlocking() const noexcept {
         return flocking;
     }
-    void setFlocking(const Flocking& value) noexcept {
-        flocking = value;
-    }
+    void setFlocking(const Flocking& value);
 
     // Picks the new velocity of every agent from the state before the step, then moves them all. Without a job system the step runs on the calling thread.
     void step(float deltaSeconds, core::JobSystem* jobs = nullptr);
