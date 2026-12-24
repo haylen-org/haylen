@@ -291,13 +291,13 @@ ui.mount(ui.column{
             ui.label{id = 'day', text = 'Day 1', font = 'heading'},
             ui.label{id = 'phase', text = 'Morning'},
         },
-        ui.button{id = 'pause', icon = 'ui/pause.png', variant = 'icon', align = 'start'},
+        ui.button{id = 'pause', icon = 'ui/pause.png', variant = 'icon', accessibilityLabel = 'Pause', align = 'start'},
     },
     ui.spacer{grow = 1},
     ui.row{id = 'touch', align = 'stretch',
         ui.touchStick{action = 'move', mode = 'floating', touchOnly = true, width = 760, height = 420, align = 'end'},
         ui.spacer{grow = 1},
-        ui.touchButton{action = 'attack', image = 'ui/attack.png', size = 190, touchOnly = true, align = 'end'},
+        ui.touchButton{action = 'attack', image = 'ui/attack.png', accessibilityLabel = 'Attack', size = 190, touchOnly = true, align = 'end'},
     },
 })
 ```
@@ -442,6 +442,8 @@ ui.mount(ui.stack{
 ### Anchors
 
 An [anchor](../lua-api/ui.md#anchors) takes a node out of the layout of its parent and pins it to an area: the safe area, the whole screen, or the bounds of its parent. A node can sit at a corner, at the middle of an edge or at the center, or it can stretch along an edge, a band or the whole area. The property `margin` keeps it away from the edges. Anchored nodes follow the safe area when it changes, such as when a phone turns.
+
+An anchored node draws over the nodes that stay in the layout and takes a press before them. So the HUD over a play area that stretches along the screen takes an anchor too, such as `anchor = 'stretch'`, which keeps its buttons above the play area and inside the safe area.
 
 A node anchored with `anchorTo = 'parent'` moves and resizes with its parent. That suits touch controls in the corners of a play area that shares the screen with panels.
 
@@ -1601,6 +1603,7 @@ The kinds [`touchStick`](../lua-api/ui.md#uitouchstickproperties) and [`touchBut
 - With `touchOnly = true`, a control shows only while the last input came from a touch screen, as `input.lastDevice()` reports it. Keyboard and gamepad players never see it.
 - A control that stops drawing lets go of what it held. The actions read the values of the controls at the start of the next frame.
 - A `touchButton` also reports `press` and `release`, for feedback such as sounds. With `slideIn = true`, it also takes a finger that slides onto it, so a thumb that rolls from one button to the next types sequences the way action games read them.
+- A `touchButton` that shows a picture alone takes an `accessibilityLabel`, the name that screen readers say, such as `Attack`.
 
 The Haylen Island HUD puts a floating stick in a large area at the bottom left, and three buttons at the bottom right, all touch-only. They sit inside a row whose visibility follows the touch controls setting of the player. The buttons show the icons of the attack and the special move of the chosen class.
 
@@ -1627,10 +1630,10 @@ ui.mount(ui.row{
         align = 'end',
         ui.row{
             gap = 24,
-            ui.touchButton{action = 'interact', image = 'ui/log.png', size = 120, touchOnly = true},
-            ui.touchButton{action = 'special', image = 'ui/special.png', size = 140, touchOnly = true},
+            ui.touchButton{action = 'interact', image = 'ui/log.png', accessibilityLabel = 'Feed the fire', size = 120, touchOnly = true},
+            ui.touchButton{action = 'special', image = 'ui/special.png', accessibilityLabel = 'Special', size = 140, touchOnly = true},
         },
-        ui.touchButton{action = 'attack', image = 'ui/attack.png', size = 190, align = 'end', touchOnly = true},
+        ui.touchButton{action = 'attack', image = 'ui/attack.png', accessibilityLabel = 'Attack', size = 190, align = 'end', touchOnly = true},
     },
 }, {placement = 'screen'})
 ```

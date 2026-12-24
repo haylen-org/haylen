@@ -40,6 +40,11 @@
     "loading": {
         "title": "Navegando até a ilha..."
     },
+    "touch": {
+        "attack": "Atacar",
+        "special": "Especial",
+        "interact": "Alimentar a fogueira"
+    },
     "hud": {
         "pause": "Pausar",
         "day": "Dia {day}",

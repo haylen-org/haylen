@@ -62,8 +62,8 @@ function Replay:enter()
         },
         overlay = {
             ui.row{anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 24, 24, 0}, gap = 16, style = touchLook.style,
-                ui.touchButton{action = 'left', image = '@replayLeft', size = 100, touchOnly = true},
-                ui.touchButton{action = 'right', image = '@replayRight', size = 100, touchOnly = true},
+                ui.touchButton{action = 'left', image = '@replayLeft', accessibilityLabel = 'Left', size = 100, touchOnly = true},
+                ui.touchButton{action = 'right', image = '@replayRight', accessibilityLabel = 'Right', size = 100, touchOnly = true},
                 ui.touchButton{action = 'jump', text = 'Jump', size = 100, touchOnly = true},
             },
         },

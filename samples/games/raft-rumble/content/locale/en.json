@@ -26,6 +26,7 @@
         "touch": "Touch controls",
         "back": "Back"
     },
+    "touch": {"dash": "Dash", "guard": "Guard"},
     "match": {
         "connecting": "Looking for the server",
         "failed": "That did not work",

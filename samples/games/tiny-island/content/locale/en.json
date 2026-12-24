@@ -40,6 +40,11 @@
     "loading": {
         "title": "Sailing to the island..."
     },
+    "touch": {
+        "attack": "Attack",
+        "special": "Special",
+        "interact": "Feed the fire"
+    },
     "hud": {
         "pause": "Pause",
         "day": "Day {day}",

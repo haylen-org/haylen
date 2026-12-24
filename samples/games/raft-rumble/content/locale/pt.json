@@ -26,6 +26,7 @@
         "touch": "Controles na tela",
         "back": "Voltar"
     },
+    "touch": {"dash": "Avançar", "guard": "Defender"},
     "match": {
         "connecting": "Procurando o servidor",
         "failed": "Não deu certo",

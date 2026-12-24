@@ -63,8 +63,8 @@ function Hud.touchControls()
         ui.row{
             gap = 28,
             align = 'end',
-            ui.touchButton{action = 'guard', image = 'ui/icons/guard.svg', size = 150, align = 'end', touchOnly = true},
-            ui.touchButton{action = 'dash', image = 'ui/icons/dash.svg', size = 200, align = 'end', touchOnly = true},
+            ui.touchButton{action = 'guard', image = 'ui/icons/guard.svg', accessibilityLabel = widgets.text('touch.guard'), size = 150, align = 'end', touchOnly = true},
+            ui.touchButton{action = 'dash', image = 'ui/icons/dash.svg', accessibilityLabel = widgets.text('touch.dash'), size = 200, align = 'end', touchOnly = true},
         },
     }
 end

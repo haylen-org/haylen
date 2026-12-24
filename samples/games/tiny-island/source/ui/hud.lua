@@ -29,10 +29,10 @@ function hud.touchControls(class)
             align = 'end',
             ui.row{
                 gap = 24,
-                ui.touchButton{action = 'interact', image = art.icon('log'), size = 120, touchOnly = true},
-                ui.touchButton{action = 'special', image = art.icon(class.specialIcon), size = 140, touchOnly = true},
+                ui.touchButton{action = 'interact', image = art.icon('log'), accessibilityLabel = widgets.text('touch.interact'), size = 120, touchOnly = true},
+                ui.touchButton{action = 'special', image = art.icon(class.specialIcon), accessibilityLabel = widgets.text('touch.special'), size = 140, touchOnly = true},
             },
-            ui.touchButton{action = 'attack', image = art.icon(class.attackIcon), size = 190, align = 'end', touchOnly = true},
+            ui.touchButton{action = 'attack', image = art.icon(class.attackIcon), accessibilityLabel = widgets.text('touch.attack'), size = 190, align = 'end', touchOnly = true},
         },
     }
 end
