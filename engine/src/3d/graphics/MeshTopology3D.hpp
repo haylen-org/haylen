@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -10,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "3d/graphics/CornerKey3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -31,10 +31,10 @@ class MeshTopology3D final {
     std::vector<std::vector<std::uint32_t>> neighbors{};
 
     MeshTopology3D(const MeshData3D& mesh, std::span<const std::uint32_t> corners) {
-        std::unordered_map<std::uint64_t, std::uint32_t> ids{};
+        std::unordered_map<CornerKey3D, std::uint32_t, CornerKey3D::Hash> ids{};
         positionIds.reserve(mesh.positions.size());
         for (const math::Vec3 position : mesh.positions) {
-            const auto [found, added] = ids.try_emplace(getPositionKey(position), static_cast<std::uint32_t>(positions.size()));
+            const auto [found, added] = ids.try_emplace(CornerKey3D::ofPosition(position), static_cast<std::uint32_t>(positions.size()));
             if (added) {
                 positions.push_back(position);
             }
@@ -119,14 +119,6 @@ class MeshTopology3D final {
     }
 
   private:
-    [[nodiscard]] static std::uint64_t getPositionKey(math::Vec3 position) noexcept {
-        // Positions that are the same bits share a key, and the rare keys that collide still meet as one position, which the weld of exact positions accepts.
-        const std::uint64_t x = std::bit_cast<std::uint32_t>(position.x);
-        const std::uint64_t y = std::bit_cast<std::uint32_t>(position.y);
-        const std::uint64_t z = std::bit_cast<std::uint32_t>(position.z);
-        return (x * 0x9E3779B97F4A7C15ULL) ^ (y * 0xC2B2AE3D27D4EB4FULL) ^ (z * 0x165667B19E3779F9ULL) ^ (z << 32U);
-    }
-
     void addNeighbor(std::uint32_t position, std::uint32_t neighbor) {
         std::vector<std::uint32_t>& list = neighbors[position];
         if (std::ranges::find(list, neighbor) == list.end()) {
