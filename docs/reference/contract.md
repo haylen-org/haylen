@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 348 of the contract.
+The engine follows version 349 of the contract.
 
 ## The context ai
 
@@ -5572,6 +5572,7 @@ A rectangle with rounded corners or an ellipse, turned around its center, whose 
 | `softness` | `f32` | Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow. |
 | `blend` | `enum<Blend>` | How the shape mixes with what lies below it. |
 | `polygon` | `handle<PolygonShape2D>` | The shape of `PolygonShapes2D` that fills the bounds in place of the rectangle or the ellipse, or 0 for none. It draws whole and leaves out the start angle and the sweep. |
+| `material` | `handle<Materials2D.Material2D>` | The material of `Materials2D` that shades the fill and the border of the shape, or 0 for none. The draw keeps the values that the material has when the list draws. |
 
 #### The struct `DrawLists2D.BlurStop` of graphics2d
 
@@ -5683,6 +5684,7 @@ How a texture draws, stretched over a rectangle, whose edges stay where its pixe
 | `area` | `rect` | The rectangle that the image stretches over. |
 | `source` | `rect` | The pixels of the texture that draw, or an empty rectangle for the whole texture. |
 | `tint` | `color` | The color that multiplies the image. |
+| `material` | `handle<Materials2D.Material2D>` | The material of `Materials2D` that shades the pixels of the image, or 0 for none. The draw keeps the values that the material has when the list draws. |
 
 #### The struct `DrawLists2D.Mesh` of graphics2d
 
@@ -5697,6 +5699,7 @@ Triangles of a texture or of plain colors.
 | `tint` | `color` | The color that multiplies the colors of the vertices. |
 | `blend` | `enum<Blend>` | How the mesh mixes with what lies below it. |
 | `hardEdges` | `bool` | Whether the outline of the mesh ends without the fade over one pixel, such as where meshes meet edge to edge. |
+| `material` | `handle<Materials2D.Material2D>` | The material of `Materials2D` that shades the pixels of the triangles, or 0 for none. The draw keeps the values that the material has when the list draws. |
 
 #### The struct `DrawLists2D.Stream` of graphics2d
 
@@ -5722,6 +5725,27 @@ How the draws fade out toward the edges of a rectangle, over a length inward fro
 | `top` | `f32` | The strength of the top edge. |
 | `right` | `f32` | The strength of the right edge. |
 | `bottom` | `f32` | The strength of the bottom edge. |
+
+### `haylen.graphics2d.Materials2D`
+
+A singleton service. The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs. The C++ layer calls it through `graphics2d::Materials2DClient` and implements it through `graphics2d::Materials2DProvider`.
+
+In Lua: Scripts make materials with `graphics2d.newMaterial` and give them to the draws of `haylen.graphics2d`, which reach the 2D renderer itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Material2D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a material, whose uniforms are zero and whose textures are empty until `set` and `setTexture` fill them. |
+| `release(material: handle<Material2D>)` | Nothing | `frame` | `stale` | Releases a material, which no list takes anymore. |
+| `set(material: handle<Material2D>, name: string, values: list<f32>)` | Nothing | `frame` | `stale`, `invalid` | Sets a uniform of the shader by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order. |
+| `setTexture(material: handle<Material2D>, name: string, texture: handle<graphics.Textures.Texture>)` | Nothing | `frame` | `stale`, `invalid` | Sets a texture of the shader by name. |
+
+#### The struct `Materials2D.Options` of graphics2d
+
+How a material shades.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shader` | `bytes` | The bytes of a `.shader` package whose source includes `haylen/material.glsl`, which the material copies. The tooling compiles one from each source in the content of a plugin. |
 
 ## The context graphics3d
 

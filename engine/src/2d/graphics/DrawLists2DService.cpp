@@ -6,9 +6,11 @@
 #include <stdexcept>
 #include <utility>
 
+#include "2d/graphics/Materials2DService.hpp"
 #include "2d/graphics/PolygonShapes2DService.hpp"
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Mesh.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -70,10 +72,12 @@ void DrawLists2DService::addShape(HaylenHandle list, const DrawLists2DClient::Sh
     List& found = find(list);
     const Shape converted = toShape(shape);
     const graphics::BlendMode::Type blend = core::ContractEnums::convert<graphics::BlendMode::Type>(shape.blend, "blend");
+    const Material material = materials->get(shape.material);
 
     DrawList2D::Shape& recorded = found.draws.add<DrawList2D::Shape>();
     recorded.shape = converted;
     recorded.blend = blend;
+    recorded.material = material;
 }
 
 void DrawLists2DService::addGlass(HaylenHandle list, const DrawLists2DClient::Shape& shape, const DrawLists2DClient::Glass& glass) {
@@ -162,12 +166,14 @@ void DrawLists2DService::addText(HaylenHandle list, std::string_view content, co
 void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) {
     List& found = find(list);
     const graphics::Texture drawn = graphics::ContractTextures::getTexture(*engine, texture);
+    const Material material = materials->get(image.material);
 
     DrawList2D::Image& recorded = found.draws.add<DrawList2D::Image>();
     recorded.texture = drawn;
     recorded.area = image.area;
     recorded.source = image.source;
     recorded.tint = image.tint;
+    recorded.material = material;
 }
 
 // The colors that the canvases left in a render target are premultiplied by their alpha, so a mesh that shows them blends that way, as an image does.
@@ -176,12 +182,14 @@ void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const 
     checkMesh(mesh);
     const graphics::Texture drawn = texture != 0 ? graphics::ContractTextures::getTexture(*engine, texture) : graphics::Texture{};
     const graphics::BlendMode::Type blend = core::ContractEnums::convert<graphics::BlendMode::Type>(mesh.blend, "blend");
+    const Material material = materials->get(mesh.material);
     const bool premultiplied = drawn.isValid() && drawn.getResource()->isPremultiplied() && blend == graphics::BlendMode::Type::Alpha;
 
     DrawList2D::Mesh& recorded = found.draws.add<DrawList2D::Mesh>();
     recorded.texture = drawn;
     recorded.blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : blend;
     recorded.fadeEdges = !mesh.hardEdges;
+    recorded.material = material;
     recorded.indices.assign(mesh.indices.begin(), mesh.indices.end());
     recorded.vertices.clear();
     for (std::size_t index = 0; index < mesh.points.size(); ++index) {
@@ -203,6 +211,7 @@ void DrawLists2DService::addStream(HaylenHandle list, const DrawLists2DClient::S
     recorded.area = stream.area;
     recorded.source = stream.source;
     recorded.tint = stream.tint;
+    recorded.material = {};
 }
 
 void DrawLists2DService::pushClip(HaylenHandle list, math::Rect2D rect, float radius) {

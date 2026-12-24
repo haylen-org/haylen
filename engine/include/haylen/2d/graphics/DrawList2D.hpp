@@ -14,6 +14,7 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -41,6 +42,7 @@ class DrawList2D final {
     struct Shape {
         graphics2d::Shape shape;
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
+        Material material{};
     };
 
     struct Glass {
@@ -99,6 +101,7 @@ class DrawList2D final {
         math::Rect2D area;
         math::Rect2D source;
         math::Color tint = math::Color::white();
+        Material material{};
     };
 
     // Triangles of a texture, or of plain colors without one, whose outline fades over one pixel unless `fadeEdges` is off, with their vertices and indices kept in storage that the next recording of the command reuses.
@@ -108,6 +111,7 @@ class DrawList2D final {
         std::vector<std::uint32_t> indices;
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
         bool fadeEdges = true;
+        Material material{};
     };
 
     // A clip with rounded corners clips through a mask of its shape.

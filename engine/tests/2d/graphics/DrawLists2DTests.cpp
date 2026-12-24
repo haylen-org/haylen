@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <vector>
@@ -12,6 +13,9 @@
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/DrawLists2DClient.hpp"
+#include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/Materials2DClient.hpp"
+#include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/PolygonShapes2DClient.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -24,6 +28,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/RoundedPolygon2D.hpp"
@@ -32,6 +37,7 @@
 #include "haylen/platform/VideoStream.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
+#include "support/MaterialShaders.hpp"
 
 namespace haylen::graphics2d {
 
@@ -88,6 +94,55 @@ TEST_F(DrawLists2DTest, BlursProgressivelyBehindAGlass) {
     EXPECT_THROW(lists.addGlass(list, {.bounds = kArea}, {.blurMap = {.to = {0.0F, 1.0F}, .stops = many}}), core::ContractError);
     EXPECT_THROW(lists.addGlass(list, {.bounds = kArea}, {.blurMap = {.kind = DrawLists2DClient::BlurKind::Map, .stops = stops, .plugin = "camera", .stream = "preview"}}), core::ContractError);
     lists.release(list);
+}
+
+// A draw of a list takes the material of a plugin as a draw of the renderer does, and keeps drawing with it after the plugin released it.
+TEST_F(DrawLists2DTest, DrawsWithTheMaterialsOfPlugins) {
+    const Materials2DClient materials = fixture.engine().getClient<Materials2DClient>();
+    const HaylenHandle material = materials.create(0, {.shader = std::as_bytes(std::span(test::MaterialShaders::tint()))});
+    const std::array<float, 1> strength{0.5F};
+    materials.set(material, "strength", strength);
+    EXPECT_THROW(materials.set(material, "missing", strength), core::ContractError);
+
+    const HaylenHandle list = lists.create(0, {.capacity = 3});
+    lists.addShape(list, {.bounds = kArea, .sweep = 6.283F, .color = math::Color::white()});
+    lists.addShape(list, {.bounds = kArea, .sweep = 6.283F, .color = math::Color::white(), .material = material});
+    lists.addMesh(list, 0, {.points = kTriangle, .tint = math::Color::white(), .material = material});
+    materials.release(material);
+    EXPECT_THROW(lists.addShape(list, {.bounds = kArea, .sweep = 6.283F, .material = material}), core::ContractError);
+
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [this, list](core::Engine&) {
+        canvases.beginScreen({.order = 0, .sort = Canvases2DClient::Sort::Layer});
+        canvases.draw(list);
+    });
+    // clang-format on
+    const Recorded sent = record();
+
+    Material tint(graphics::Shader::parse(test::MaterialShaders::tint()));
+    tint.set("strength", 0.5F);
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [&tint](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<Renderer2D>();
+        const std::array<std::uint32_t, 3> indices{0, 1, 2};
+        std::array<MeshVertex, 3> vertices{};
+        for (std::size_t index = 0; index < vertices.size(); ++index) {
+            vertices[index] = {.position = {kTriangle[index].x, kTriangle[index].y}, .color = math::Color::white()};
+        }
+
+        renderer.beginScreen();
+        renderer.drawShape({.bounds = kArea});
+        renderer.drawShape({.bounds = kArea}, {.material = tint});
+        renderer.drawMesh({}, vertices, indices, {.material = tint}, true);
+    });
+    // clang-format on
+    const Recorded drawn = record();
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(sent.stats.drawCalls, drawn.stats.drawCalls);
+    EXPECT_EQ(sent.draws, drawn.draws);
+    EXPECT_EQ(sent.instances, drawn.instances);
+
+    EXPECT_THROW(static_cast<void>(materials.create(0, {.shader = {}})), core::ContractError);
 }
 
 TEST_F(DrawLists2DTest, DrawsTheSameFrameAsTheCommandsOfTheRenderer) {

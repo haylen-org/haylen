@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `ac8d4886548408664d211de829d63bb7405e07e82146941e0adbb52fb3723457`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `55909f89eb4fe201378e7135d9501523b678240acc7c099755dc772431f04f91`.
 #pragma once
 
 #include <array>
@@ -130,6 +130,7 @@ class DrawLists2DClient final {
         float softness{};
         DrawLists2DClient::Blend blend{};
         HaylenHandle polygon{};
+        HaylenHandle material{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DShape toC(const Shape& value) noexcept {
@@ -148,6 +149,7 @@ class DrawLists2DClient final {
             result.softness = value.softness;
             result.blend = static_cast<std::uint32_t>(value.blend);
             result.polygon = value.polygon;
+            result.material = value.material;
             return result;
         }
         [[nodiscard]] static Shape fromC(const HaylenGraphics2DDrawLists2DShape& value) noexcept {
@@ -164,6 +166,7 @@ class DrawLists2DClient final {
             result.softness = value.softness;
             result.blend = static_cast<DrawLists2DClient::Blend>(value.blend);
             result.polygon = value.polygon;
+            result.material = value.material;
             result.next = value.header.next;
             return result;
         }
@@ -452,6 +455,7 @@ class DrawLists2DClient final {
         haylen::math::Rect2D area{};
         haylen::math::Rect2D source{};
         haylen::math::Color tint{};
+        HaylenHandle material{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DImage toC(const Image& value) noexcept {
@@ -461,6 +465,7 @@ class DrawLists2DClient final {
             result.area = haylen::core::ContractValues::toC(value.area);
             result.source = haylen::core::ContractValues::toC(value.source);
             result.tint = haylen::core::ContractValues::toC(value.tint);
+            result.material = value.material;
             return result;
         }
         [[nodiscard]] static Image fromC(const HaylenGraphics2DDrawLists2DImage& value) noexcept {
@@ -468,6 +473,7 @@ class DrawLists2DClient final {
             result.area = haylen::core::ContractValues::fromC(value.area);
             result.source = haylen::core::ContractValues::fromC(value.source);
             result.tint = haylen::core::ContractValues::fromC(value.tint);
+            result.material = value.material;
             result.next = value.header.next;
             return result;
         }
@@ -482,6 +488,7 @@ class DrawLists2DClient final {
         haylen::math::Color tint{};
         DrawLists2DClient::Blend blend{};
         bool hardEdges{};
+        HaylenHandle material{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DMesh toC(const Mesh& value) noexcept {
@@ -499,6 +506,7 @@ class DrawLists2DClient final {
             result.tint = haylen::core::ContractValues::toC(value.tint);
             result.blend = static_cast<std::uint32_t>(value.blend);
             result.hardEdges = value.hardEdges;
+            result.material = value.material;
             return result;
         }
         [[nodiscard]] static Mesh fromC(const HaylenGraphics2DDrawLists2DMesh& value) noexcept {
@@ -510,6 +518,7 @@ class DrawLists2DClient final {
             result.tint = haylen::core::ContractValues::fromC(value.tint);
             result.blend = static_cast<DrawLists2DClient::Blend>(value.blend);
             result.hardEdges = value.hardEdges;
+            result.material = value.material;
             result.next = value.header.next;
             return result;
         }

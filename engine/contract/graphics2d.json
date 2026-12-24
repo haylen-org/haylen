@@ -986,6 +986,11 @@
               "name": "polygon",
               "type": "handle<PolygonShape2D>",
               "documentation": "The shape of `PolygonShapes2D` that fills the bounds in place of the rectangle or the ellipse, or 0 for none. It draws whole and leaves out the start angle and the sweep."
+            },
+            {
+              "name": "material",
+              "type": "handle<Materials2D.Material2D>",
+              "documentation": "The material of `Materials2D` that shades the fill and the border of the shape, or 0 for none. The draw keeps the values that the material has when the list draws."
             }
           ]
         },
@@ -1309,6 +1314,11 @@
               "name": "tint",
               "type": "color",
               "documentation": "The color that multiplies the image."
+            },
+            {
+              "name": "material",
+              "type": "handle<Materials2D.Material2D>",
+              "documentation": "The material of `Materials2D` that shades the pixels of the image, or 0 for none. The draw keeps the values that the material has when the list draws."
             }
           ]
         },
@@ -1350,6 +1360,11 @@
               "name": "hardEdges",
               "type": "bool",
               "documentation": "Whether the outline of the mesh ends without the fade over one pixel, such as where meshes meet edge to edge."
+            },
+            {
+              "name": "material",
+              "type": "handle<Materials2D.Material2D>",
+              "documentation": "The material of `Materials2D` that shades the pixels of the triangles, or 0 for none. The draw keeps the values that the material has when the list draws."
             }
           ]
         },
@@ -1819,6 +1834,122 @@
               "name": "list",
               "type": "handle<DrawList2D>",
               "documentation": "The list."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Materials2D",
+      "kind": "singleton",
+      "documentation": "The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs.",
+      "lua": {
+        "reason": "Scripts make materials with `graphics2d.newMaterial` and give them to the draws of `haylen.graphics2d`, which reach the 2D renderer itself."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a material shades.",
+          "fields": [
+            {
+              "name": "shader",
+              "type": "bytes",
+              "documentation": "The bytes of a `.shader` package whose source includes `haylen/material.glsl`, which the material copies. The tooling compiles one from each source in the content of a plugin."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a material, whose uniforms are zero and whose textures are empty until `set` and `setTexture` fill them.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the material, or 0 for one that stays until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the material shades."
+            }
+          ],
+          "returns": {
+            "type": "handle<Material2D>",
+            "documentation": "The handle of the material."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Releases a material, which no list takes anymore.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<Material2D>",
+              "documentation": "The material."
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "documentation": "Sets a uniform of the shader by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<Material2D>",
+              "documentation": "The material."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the uniform in the source of the shader."
+            },
+            {
+              "name": "values",
+              "type": "list<f32>",
+              "documentation": "The numbers of the value."
+            }
+          ]
+        },
+        {
+          "name": "setTexture",
+          "documentation": "Sets a texture of the shader by name.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<Material2D>",
+              "documentation": "The material."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the texture in the source of the shader."
+            },
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture."
             }
           ]
         }

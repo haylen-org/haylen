@@ -327,7 +327,7 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
         std::visit([this](const auto& drawn) {
             using Kind = std::decay_t<decltype(drawn)>;
             if constexpr (std::is_same_v<Kind, DrawList2D::Shape>) {
-                drawShape(drawn.shape, {.blend = drawn.blend});
+                drawShape(drawn.shape, {.blend = drawn.blend, .material = drawn.material});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Glass>) {
                 drawGlass(drawn.shape, drawn.glass);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Box>) {
@@ -348,10 +348,10 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
                     const bool premultiplied = drawn.texture.getResource()->isPremultiplied();
                     const math::Color color = premultiplied ? drawn.tint.getPremultiplied() : drawn.tint;
                     const graphics::BlendMode::Type blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha;
-                    draw(Sprite{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = color, .order = {.blend = blend}});
+                    draw(Sprite{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = color, .order = {.blend = blend, .material = drawn.material}});
                 }
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Mesh>) {
-                drawMesh(drawn.texture, drawn.vertices, drawn.indices, {.blend = drawn.blend}, drawn.fadeEdges);
+                drawMesh(drawn.texture, drawn.vertices, drawn.indices, {.blend = drawn.blend, .material = drawn.material}, drawn.fadeEdges);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PushClip>) {
                 pushClip(drawn.rect, drawn.radius);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PopClip>) {

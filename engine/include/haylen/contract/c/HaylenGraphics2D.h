@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `899eb8e45a3517eff3c6f5b9ab99d2cb12b2802711b8ffde775014b1dcc409d1`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `3345af72816df0ce73317918776c0f6bc47526e937477ef7a6885b01a465549f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -184,6 +184,7 @@ typedef struct HaylenGraphics2DDrawLists2DShape {
     float softness;
     uint32_t blend;
     HaylenHandle polygon;
+    HaylenHandle material;
 } HaylenGraphics2DDrawLists2DShape;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DShape`, the hash of `haylen.graphics2d.DrawLists2D.Shape`.
@@ -306,6 +307,7 @@ typedef struct HaylenGraphics2DDrawLists2DImage {
     HaylenRect area;
     HaylenRect source;
     HaylenColor tint;
+    HaylenHandle material;
 } HaylenGraphics2DDrawLists2DImage;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DImage`, the hash of `haylen.graphics2d.DrawLists2D.Image`.
@@ -325,6 +327,7 @@ typedef struct HaylenGraphics2DDrawLists2DMesh {
     HaylenColor tint;
     uint32_t blend;
     bool hardEdges;
+    HaylenHandle material;
 } HaylenGraphics2DDrawLists2DMesh;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DMesh`, the hash of `haylen.graphics2d.DrawLists2D.Mesh`.
@@ -356,6 +359,15 @@ typedef struct HaylenGraphics2DDrawLists2DFade {
 
 // The id of the type of `HaylenGraphics2DDrawLists2DFade`, the hash of `haylen.graphics2d.DrawLists2D.Fade`.
 static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_FADE_TYPE = 0xBB4E2F3882B2E8AEULL;
+
+// How a material shades.
+typedef struct HaylenGraphics2DMaterials2DOptions {
+    HaylenStruct header;
+    HaylenBytes shader;
+} HaylenGraphics2DMaterials2DOptions;
+
+// The id of the type of `HaylenGraphics2DMaterials2DOptions`, the hash of `haylen.graphics2d.Materials2D.Options`.
+static const uint64_t HAYLEN_GRAPHICS2D_MATERIALS2D_OPTIONS_TYPE = 0xCFEA2D14E470824FULL;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DCanvases2DTable`.
 static const char HAYLEN_GRAPHICS2D_CANVASES2D_SERVICE[] = "haylen.graphics2d.Canvases2D";
@@ -437,6 +449,21 @@ typedef struct HaylenGraphics2DDrawLists2DTable {
     // Ends the filter that the last `pushFilter` began.
     HaylenResult (*popFilter)(void* self, HaylenHandle list, HaylenError* error);
 } HaylenGraphics2DDrawLists2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DMaterials2DTable`.
+static const char HAYLEN_GRAPHICS2D_MATERIALS2D_SERVICE[] = "haylen.graphics2d.Materials2D";
+
+// The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs.
+typedef struct HaylenGraphics2DMaterials2DTable {
+    // Makes a material, whose uniforms are zero and whose textures are empty until `set` and `setTexture` fill them.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics2DMaterials2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Releases a material, which no list takes anymore.
+    HaylenResult (*release)(void* self, HaylenHandle material, HaylenError* error);
+    // Sets a uniform of the shader by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.
+    HaylenResult (*set)(void* self, HaylenHandle material, HaylenString name, const float* values, size_t valuesCount, HaylenError* error);
+    // Sets a texture of the shader by name.
+    HaylenResult (*setTexture)(void* self, HaylenHandle material, HaylenString name, HaylenHandle texture, HaylenError* error);
+} HaylenGraphics2DMaterials2DTable;
 
 #ifdef __cplusplus
 }

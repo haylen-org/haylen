@@ -128,7 +128,7 @@ The engine part of a plugin reaches every subsystem through the services and reg
 
 | Kind | What it adds | Services |
 | --- | --- | --- |
-| Renderer passes and effects | Passes, materials with the parameters they share, post effects and tone mappings of 3D, canvases and draw lists of 2D and sources of the frame. | `haylen.graphics3d.Passes3D`, `Materials3D`, `Parameters3D`, `PostEffects3D`, `ToneMappings3D`, `haylen.graphics2d.Canvases2D`, `DrawLists2D`, `haylen.graphics.FrameSources` |
+| Renderer passes and effects | Passes, materials with the parameters they share, post effects and tone mappings of 3D, canvases, draw lists and materials of 2D and sources of the frame. | `haylen.graphics3d.Passes3D`, `Materials3D`, `Parameters3D`, `PostEffects3D`, `ToneMappings3D`, `haylen.graphics2d.Canvases2D`, `DrawLists2D`, `Materials2D`, `haylen.graphics.FrameSources` |
 | Physics and navigation backends | A physics engine or a navigation mesh of its own in place of the built-in one, in 2D and in 3D. | `haylen.physics2d.Backends2D`, `Shapes2D`, `haylen.physics3d.Backends3D`, `haylen.navigation2d.Backends2D`, `haylen.navigation3d.Backends3D` |
 | Text and images | Font formats, shapers of text, language segmenters, families of fonts, and decoders of image and video files. | `haylen.text.FontFormats`, `Shapers`, `LanguageSegmenters`, `FontFamilies`, `haylen.graphics.ImageDecoders`, `VideoDecoders` |
 | Animation | Kinds of tracks and of blend nodes, and kinds of skeleton modifiers of 3D, such as a solver of inverse kinematics. | `haylen.animation.Tracks`, `BlendNodes`, `haylen.animation3d.SkeletonModifiers3D` |

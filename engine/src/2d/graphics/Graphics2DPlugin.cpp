@@ -8,6 +8,7 @@
 #include "2d/graphics/Canvases2DService.hpp"
 #include "2d/graphics/DrawLists2DService.hpp"
 #include "2d/graphics/Lighting2DService.hpp"
+#include "2d/graphics/Materials2DService.hpp"
 #include "2d/graphics/NodeLights2D.hpp"
 #include "2d/graphics/PolygonShapes2DService.hpp"
 #include "FrameComponent2D.hpp"
@@ -28,7 +29,7 @@
 
 namespace haylen::graphics2d {
 
-Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)) {}
+Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)) {}
 
 Graphics2DPlugin::~Graphics2DPlugin() = default;
 
@@ -39,6 +40,7 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(renderer);
     definition.provide(Canvases2DClient::kName, canvases->getObject());
     definition.provide(DrawLists2DClient::kName, drawLists->getObject());
+    definition.provide(Materials2DClient::kName, materials->getObject());
     definition.provide(PolygonShapes2DClient::kName, polygons->getObject());
     definition.provide(lighting2d::Lighting2DClient::kName, lighting->getObject());
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
@@ -49,6 +51,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer.start(engine.getGraphics(), engine.getJobs(), composer);
     polygons->start(engine);
+    materials->start(engine);
     drawLists->start(engine);
     canvases->start(engine);
     lighting->start(engine);
@@ -114,6 +117,7 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
 
     screenCanvas.reset();
     drawLists->stop();
+    materials->stop();
     polygons->stop();
     renderer.stop();
 }

@@ -1715,7 +1715,7 @@ void drawBadges(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics
 
 ### Draw lists of plugins of any language
 
-Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines, texts, textures and meshes into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen, of a world or of a render target and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. The service `haylen.graphics2d.PolygonShapes2D` makes the [rounded polygons and the morphs](#rounded-polygons-and-morphs) of plugins, whose handles the shapes and boxes of a list take in `polygon`, and a morph shows its newest progress each time a list draws, so a plugin that moves it records nothing again. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
+Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines, texts, textures and meshes into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen, of a world or of a render target and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. The function `measureText` returns the size that a text takes, so a plugin places what stands around it. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. The service `haylen.graphics2d.PolygonShapes2D` makes the [rounded polygons and the morphs](#rounded-polygons-and-morphs) of plugins, whose handles the shapes and boxes of a list take in `polygon`, and a morph shows its newest progress each time a list draws, so a plugin that moves it records nothing again. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
 
 ```cpp
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
@@ -1761,6 +1761,39 @@ HaylenHandle recordMap(const DrawLists2DClient& lists, HaylenHandle map, HaylenO
 void drawMap(const Canvases2DClient& canvases, HaylenHandle screen, HaylenHandle list) {
     canvases.beginTarget(screen, {});
     canvases.draw(list);
+}
+```
+
+A plugin shades its draws with shaders of its own through the service `haylen.graphics2d.Materials2D`. The function `create` makes a [material](#custom-shaders) from the bytes of a `.shader` package, which the tooling compiles from the source in the content of the plugin, `set` and `setTexture` fill its uniforms and textures by name, and the shapes, images and meshes of a list take its handle in `material`. A draw takes the values that the material has when the list draws, so a plugin that moves a value every frame records nothing again.
+
+```cpp
+#include <array>
+#include <cstdint>
+
+#include "haylen/2d/graphics/DrawLists2DClient.hpp"
+#include "haylen/2d/graphics/Materials2DClient.hpp"
+#include "haylen/io/FilesClient.hpp"
+#include "varn/dataview/DataView.h"
+
+using haylen::graphics2d::DrawLists2DClient;
+using haylen::graphics2d::Materials2DClient;
+
+// Reads the shader from the content of the plugin and makes its material.
+HaylenHandle makeFlames(const haylen::io::FilesClient& files, const Materials2DClient& materials, HaylenOwner owner) {
+    const haylen::io::PackageReaderClient reader = files.open("@studio-effects/shaders/flames.shader");
+    const varn::dataview::DataView bytes = varn::dataview::DataView::allocate(reader.getSize());
+    static_cast<void>(reader.read(0, bytes.handle()));
+    reader.release();
+    return materials.create(owner, {.shader = {bytes.data(), bytes.size()}});
+}
+
+void recordFlames(const DrawLists2DClient& lists, HaylenHandle list, HaylenHandle flames) {
+    lists.addShape(list, {.bounds = {0.0F, 0.0F, 200.0F, 120.0F}, .sweep = 6.2831853F, .color = haylen::math::Color::white(), .material = flames});
+}
+
+void moveFlames(const Materials2DClient& materials, HaylenHandle flames, float time) {
+    const std::array<float, 1> value{time};
+    materials.set(flames, "time", value);
 }
 ```
 

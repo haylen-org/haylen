@@ -143,6 +143,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/PolygonMesh.cpp
   src/2d/graphics/PolygonPainter2D.cpp
   src/2d/graphics/PolygonShape2D.cpp
+  src/2d/graphics/Materials2DService.cpp
   src/2d/graphics/PolygonShapes2DService.cpp
   src/2d/graphics/PolygonTessellation2D.cpp
   src/2d/graphics/Renderer2D.cpp
