@@ -30,7 +30,7 @@ class Meshes3DService;
 class LightProfiles3DService;
 class Models3DService;
 
-// The provider of `haylen.graphics3d.RenderWorlds3D`, which keeps the worlds of plugins, and the instances and the lights that plugins added to any world, by their handles until they are removed or their owners end.
+// The provider of `haylen.graphics3d.RenderWorlds3D`, which keeps the worlds of plugins, and the instances, the lights and the holds that plugins added to any world, by their handles until they are removed or their owners end.
 class RenderWorlds3DService final : public RenderWorlds3DProvider {
   public:
     RenderWorlds3DService(Graphics3DPlugin& graphics, const Meshes3DService& meshSource, const Models3DService& modelSource, const Materials3DService& materialSource, const LightProfiles3DService& profileSource) noexcept : plugin(graphics), meshes(meshSource), models(modelSource), materials(materialSource), profiles(profileSource) {}
@@ -40,7 +40,7 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
         engine = &owner;
     }
 
-    // Takes the instances and the lights out of their worlds and lets go of every world once the plugin stops, before its renderer stops.
+    // Takes the instances, the lights and the holds out of their worlds and lets go of every world once the plugin stops, before its renderer stops.
     void stop();
 
     // Returns the world of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released, whose owner ended or whose tree is gone.
@@ -76,6 +76,8 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     [[nodiscard]] HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) override;
     void setLight(HaylenHandle light, const RenderWorlds3DClient::Light& value) override;
     void removeLight(HaylenHandle light) override;
+    [[nodiscard]] HaylenHandle holdLoading(HaylenHandle world, HaylenOwner owner) override;
+    void releaseLoading(HaylenHandle hold) override;
     [[nodiscard]] RenderWorlds3DClient::LightSample sampleLightProbes(HaylenHandle world, math::Vec3 point, math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics) override;
     [[nodiscard]] HaylenInstance getInstance(HaylenHandle world) override;
     [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) override;
@@ -108,6 +110,11 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
         LightInstance3D light{};
     };
 
+    struct PlacedHold {
+        std::weak_ptr<RenderWorld3D> world;
+        std::shared_ptr<RenderWorld3D::Part> part;
+    };
+
     [[nodiscard]] Placed& find(HaylenHandle instance) const;
 
     // The world of an instance, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` once the world or a part of the instance is gone.
@@ -119,6 +126,7 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     [[nodiscard]] HaylenHandle keep(Placed placed, const core::Lifetime& owner);
     static void leave(const Placed& placed);
     static void leaveLight(const PlacedLight& placed);
+    static void leaveHold(const PlacedHold& placed);
 
     void addPart(RenderWorld3D& world, const Model3D& model, std::size_t node, const math::Mat4& local, const RenderWorld3D::InstanceOptions& options, Placed& placed) const;
     [[nodiscard]] static math::Mat4 place(const Placed& placed, const Part& part, const math::Mat4& transform);
@@ -145,6 +153,7 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     // The instances stand at addresses of their own, so moving one writes the scale that it keeps in place.
     core::OwnedEntries<std::shared_ptr<Placed>> instances{[](const std::shared_ptr<Placed>& placed) { leave(*placed); }};
     core::OwnedEntries<PlacedLight> lights{[](const PlacedLight& placed) { leaveLight(placed); }};
+    core::OwnedEntries<PlacedHold> holds{[](const PlacedHold& placed) { leaveHold(placed); }};
 };
 
 } // namespace haylen::graphics3d

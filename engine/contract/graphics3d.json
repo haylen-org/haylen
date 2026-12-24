@@ -3866,6 +3866,45 @@
           ]
         },
         {
+          "name": "holdLoading",
+          "documentation": "Tells a world that a plugin still makes what belongs in it, such as the tiles of a map that come from a server, for which a capture of the world waits within its bound of frames. Each hold counts by itself, and nothing else waits for it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<RenderWorld3D>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end lets the world go on, or 0 for a hold that stays until `releaseLoading`."
+            }
+          ],
+          "returns": {
+            "type": "handle<LoadingHold3D>",
+            "documentation": "The handle of the hold."
+          }
+        },
+        {
+          "name": "releaseLoading",
+          "documentation": "Ends a hold once the plugin added what the world lacked.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "hold",
+              "type": "handle<LoadingHold3D>",
+              "documentation": "The hold."
+            }
+          ]
+        },
+        {
           "name": "sampleLightProbes",
           "documentation": "Reads the light that the baked grids of light probes give a point, as the renderer reads them for a surface, such as to light what a plugin draws itself or to tell how well a character is seen.",
           "thread": "frame",

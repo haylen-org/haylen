@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 447 of the contract.
+The engine follows version 448 of the contract.
 
 ## The context ai
 
@@ -8436,6 +8436,8 @@ In Lua: Scripts take the render world of a world of nodes with `graphics3d.rende
 | `addLight(world: handle<RenderWorld3D>, light: struct<Light>, owner: owner)` | `handle<Light3D>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a light to a world. |
 | `setLight(light: handle<Light3D>, value: struct<Light>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a light, from the next frame. |
 | `removeLight(light: handle<Light3D>)` | Nothing | `frame` | `stale` | Takes a light out of its world. |
+| `holdLoading(world: handle<RenderWorld3D>, owner: owner)` | `handle<LoadingHold3D>` | `frame` | `stale` | Tells a world that a plugin still makes what belongs in it, such as the tiles of a map that come from a server, for which a capture of the world waits within its bound of frames. Each hold counts by itself, and nothing else waits for it. |
+| `releaseLoading(hold: handle<LoadingHold3D>)` | Nothing | `frame` | `stale` | Ends a hold once the plugin added what the world lacked. |
 | `sampleLightProbes(world: handle<RenderWorld3D>, point: vec3, normal: vec3, layers: u32, harmonics: view)` | `struct<LightSample>` | `frame` | `invalid`, `stale` | Reads the light that the baked grids of light probes give a point, as the renderer reads them for a surface, such as to light what a plugin draws itself or to tell how well a character is seen. |
 | `getInstance(world: handle<RenderWorld3D>)` | `instance` | `frame` | `stale` | Returns a render world as an object of the registered type `RenderWorld3D`, which reaches a script as a world of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the render world itself for as long as it needs it. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<RenderWorld3D>` | `frame` | `invalid`, `stale` | Returns a handle of a render world that a script or another plugin hands over as an object of the registered type `RenderWorld3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render world takes its handle here. |

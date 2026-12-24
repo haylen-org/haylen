@@ -100,15 +100,19 @@ TEST_F(ContractScenes3DTest, AnOwnerThatEndedPlacesNothingInTheWorld) {
     const HaylenOwner owner = lifetimes.create({});
     static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), options, owner));
     static_cast<void>(worlds.addLight(world, worlds.getDefaultLight(), owner));
+    static_cast<void>(worlds.holdLoading(world, owner));
     EXPECT_EQ(shown.size(), 1U);
     EXPECT_EQ(shown.getLightCount(), 1U);
+    EXPECT_TRUE(shown.isLoading());
 
     lifetimes.end(owner);
     EXPECT_THROW(static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), options, owner)), core::ContractError);
     EXPECT_THROW(static_cast<void>(worlds.addModel(world, model, math::Mat4::identity(), options, owner)), core::ContractError);
     EXPECT_THROW(static_cast<void>(worlds.addLight(world, worlds.getDefaultLight(), owner)), core::ContractError);
+    EXPECT_THROW(static_cast<void>(worlds.holdLoading(world, owner)), core::ContractError);
     EXPECT_EQ(shown.size(), 0U);
     EXPECT_EQ(shown.getLightCount(), 0U);
+    EXPECT_FALSE(shown.isLoading());
 }
 
 // A load that names the type of the engine takes the model that the plugin made, and a changed file with other nodes gives the live model its contents.

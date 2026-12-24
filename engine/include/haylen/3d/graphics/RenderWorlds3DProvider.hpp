@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `90c2c2a554119f239847de5485012457e95831b6a306ddd080208bebcaf05e4f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `bec1e05be8a238ac97f82f1f5cfb6e3018a0df731960f926f6a05eafec9dac5b`.
 #pragma once
 
 #include <cstdint>
@@ -64,6 +64,8 @@ class RenderWorlds3DProvider {
     [[nodiscard]] virtual HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) = 0;
     virtual void setLight(HaylenHandle light, const RenderWorlds3DClient::Light& value) = 0;
     virtual void removeLight(HaylenHandle light) = 0;
+    [[nodiscard]] virtual HaylenHandle holdLoading(HaylenHandle world, HaylenOwner owner) = 0;
+    virtual void releaseLoading(HaylenHandle hold) = 0;
     [[nodiscard]] virtual RenderWorlds3DClient::LightSample sampleLightProbes(HaylenHandle world, haylen::math::Vec3 point, haylen::math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics) = 0;
     [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle world) = 0;
     [[nodiscard]] virtual HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) = 0;
@@ -192,6 +194,14 @@ class RenderWorlds3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RenderWorlds3DClient::kName, "removeLight", {}}, [&] { static_cast<RenderWorlds3DProvider*>(self)->removeLight(light); });
     }
 
+    static HaylenResult holdLoadingEntry(void* self, HaylenHandle world, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RenderWorlds3DClient::kName, "holdLoading", {}}, [&] { *result = static_cast<RenderWorlds3DProvider*>(self)->holdLoading(world, owner); });
+    }
+
+    static HaylenResult releaseLoadingEntry(void* self, HaylenHandle hold, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RenderWorlds3DClient::kName, "releaseLoading", {}}, [&] { static_cast<RenderWorlds3DProvider*>(self)->releaseLoading(hold); });
+    }
+
     static HaylenResult sampleLightProbesEntry(void* self, HaylenHandle world, HaylenVec3 point, HaylenVec3 normal, uint32_t layers, varn_dataview* harmonics, HaylenGraphics3DRenderWorlds3DLightSample* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RenderWorlds3DClient::kName, "sampleLightProbes", {}}, [&] { *result = RenderWorlds3DClient::LightSample::toC(static_cast<RenderWorlds3DProvider*>(self)->sampleLightProbes(world, haylen::core::ContractValues::fromC(point), haylen::core::ContractValues::fromC(normal), layers, harmonics)); });
     }
@@ -209,7 +219,7 @@ class RenderWorlds3DProvider {
     }
 
     [[nodiscard]] static const HaylenGraphics3DRenderWorlds3DTable& getTable() noexcept {
-        static constexpr HaylenGraphics3DRenderWorlds3DTable table{.create = &RenderWorlds3DProvider::createEntry, .getOfTree = &RenderWorlds3DProvider::getOfTreeEntry, .getDefaults = &RenderWorlds3DProvider::getDefaultsEntry, .getDefaultLight = &RenderWorlds3DProvider::getDefaultLightEntry, .addMesh = &RenderWorlds3DProvider::addMeshEntry, .addModel = &RenderWorlds3DProvider::addModelEntry, .setOptions = &RenderWorlds3DProvider::setOptionsEntry, .setTransforms = &RenderWorlds3DProvider::setTransformsEntry, .writeTransforms = &RenderWorlds3DProvider::writeTransformsEntry, .teleport = &RenderWorlds3DProvider::teleportEntry, .show = &RenderWorlds3DProvider::showEntry, .hide = &RenderWorlds3DProvider::hideEntry, .setMesh = &RenderWorlds3DProvider::setMeshEntry, .setPalette = &RenderWorlds3DProvider::setPaletteEntry, .setMorphWeights = &RenderWorlds3DProvider::setMorphWeightsEntry, .setCopies = &RenderWorlds3DProvider::setCopiesEntry, .clearCopies = &RenderWorlds3DProvider::clearCopiesEntry, .remove = &RenderWorlds3DProvider::removeEntry, .addLight = &RenderWorlds3DProvider::addLightEntry, .setLight = &RenderWorlds3DProvider::setLightEntry, .removeLight = &RenderWorlds3DProvider::removeLightEntry, .sampleLightProbes = &RenderWorlds3DProvider::sampleLightProbesEntry, .getInstance = &RenderWorlds3DProvider::getInstanceEntry, .fromInstance = &RenderWorlds3DProvider::fromInstanceEntry, .release = &RenderWorlds3DProvider::releaseEntry};
+        static constexpr HaylenGraphics3DRenderWorlds3DTable table{.create = &RenderWorlds3DProvider::createEntry, .getOfTree = &RenderWorlds3DProvider::getOfTreeEntry, .getDefaults = &RenderWorlds3DProvider::getDefaultsEntry, .getDefaultLight = &RenderWorlds3DProvider::getDefaultLightEntry, .addMesh = &RenderWorlds3DProvider::addMeshEntry, .addModel = &RenderWorlds3DProvider::addModelEntry, .setOptions = &RenderWorlds3DProvider::setOptionsEntry, .setTransforms = &RenderWorlds3DProvider::setTransformsEntry, .writeTransforms = &RenderWorlds3DProvider::writeTransformsEntry, .teleport = &RenderWorlds3DProvider::teleportEntry, .show = &RenderWorlds3DProvider::showEntry, .hide = &RenderWorlds3DProvider::hideEntry, .setMesh = &RenderWorlds3DProvider::setMeshEntry, .setPalette = &RenderWorlds3DProvider::setPaletteEntry, .setMorphWeights = &RenderWorlds3DProvider::setMorphWeightsEntry, .setCopies = &RenderWorlds3DProvider::setCopiesEntry, .clearCopies = &RenderWorlds3DProvider::clearCopiesEntry, .remove = &RenderWorlds3DProvider::removeEntry, .addLight = &RenderWorlds3DProvider::addLightEntry, .setLight = &RenderWorlds3DProvider::setLightEntry, .removeLight = &RenderWorlds3DProvider::removeLightEntry, .holdLoading = &RenderWorlds3DProvider::holdLoadingEntry, .releaseLoading = &RenderWorlds3DProvider::releaseLoadingEntry, .sampleLightProbes = &RenderWorlds3DProvider::sampleLightProbesEntry, .getInstance = &RenderWorlds3DProvider::getInstanceEntry, .fromInstance = &RenderWorlds3DProvider::fromInstanceEntry, .release = &RenderWorlds3DProvider::releaseEntry};
         return table;
     }
 };

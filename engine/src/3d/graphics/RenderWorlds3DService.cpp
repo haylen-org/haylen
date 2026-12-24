@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "3d/graphics/LightProfiles3DService.hpp"
+#include "3d/graphics/LoadingHold3D.hpp"
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/Meshes3DService.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
@@ -38,6 +39,7 @@ namespace haylen::graphics3d {
 void RenderWorlds3DService::stop() {
     instances.clear();
     lights.clear();
+    holds.clear();
     worlds.clear();
 }
 
@@ -202,6 +204,12 @@ void RenderWorlds3DService::leaveLight(const PlacedLight& placed) {
     const std::shared_ptr<RenderWorld3D> world = placed.world.lock();
     if (world && world->containsLight(placed.light)) {
         world->removeLight(placed.light);
+    }
+}
+
+void RenderWorlds3DService::leaveHold(const PlacedHold& placed) {
+    if (const std::shared_ptr<RenderWorld3D> world = placed.world.lock()) {
+        world->removePart(*placed.part);
     }
 }
 
@@ -644,6 +652,18 @@ void RenderWorlds3DService::setLight(HaylenHandle light, const RenderWorlds3DCli
 
 void RenderWorlds3DService::removeLight(HaylenHandle light) {
     lights.remove(light, std::format("The light {} of a render world", light));
+}
+
+HaylenHandle RenderWorlds3DService::holdLoading(HaylenHandle world, HaylenOwner owner) {
+    const std::shared_ptr<RenderWorld3D> held = get(world);
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const auto part = std::make_shared<LoadingHold3D>();
+    held->addPart(part);
+    return holds.add({.world = held, .part = part}, lifetime);
+}
+
+void RenderWorlds3DService::releaseLoading(HaylenHandle hold) {
+    holds.remove(hold, std::format("The hold {} of a render world", hold));
 }
 
 RenderWorlds3DClient::LightSample RenderWorlds3DService::sampleLightProbes(HaylenHandle world, math::Vec3 point, math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics) {

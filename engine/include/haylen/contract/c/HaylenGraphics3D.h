@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `38d753dad9e938a9902056726b560d2b8c047da6b606a3e657464ef458cb6d46`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `72aecccafcc679dd530b0cb650cc52078ac0a4d46ebe102738d9bc579bc75f5b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1239,6 +1239,10 @@ typedef struct HaylenGraphics3DRenderWorlds3DTable {
     HaylenResult (*setLight)(void* self, HaylenHandle light, const HaylenGraphics3DRenderWorlds3DLight* value, HaylenError* error);
     // Takes a light out of its world.
     HaylenResult (*removeLight)(void* self, HaylenHandle light, HaylenError* error);
+    // Tells a world that a plugin still makes what belongs in it, such as the tiles of a map that come from a server, for which a capture of the world waits within its bound of frames. Each hold counts by itself, and nothing else waits for it.
+    HaylenResult (*holdLoading)(void* self, HaylenHandle world, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Ends a hold once the plugin added what the world lacked.
+    HaylenResult (*releaseLoading)(void* self, HaylenHandle hold, HaylenError* error);
     // Reads the light that the baked grids of light probes give a point, as the renderer reads them for a surface, such as to light what a plugin draws itself or to tell how well a character is seen.
     HaylenResult (*sampleLightProbes)(void* self, HaylenHandle world, HaylenVec3 point, HaylenVec3 normal, uint32_t layers, varn_dataview* harmonics, HaylenGraphics3DRenderWorlds3DLightSample* result, HaylenError* error);
     // Returns a render world as an object of the registered type `RenderWorld3D`, which reaches a script as a world of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the render world itself for as long as it needs it.

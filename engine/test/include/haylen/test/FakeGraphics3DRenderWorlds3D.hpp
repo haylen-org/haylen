@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e9d6f51a32b13de05cea090bd3680aab6037281c88359bab01f75d99716f4239`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fc5cc7daac6f6da66b8d3c7357130599a776ac70ef614b455e9436e7855fa17b`.
 #pragma once
 
 #include <functional>
@@ -34,6 +34,8 @@ class FakeGraphics3DRenderWorlds3D final : public haylen::graphics3d::RenderWorl
         std::function<HaylenHandle(HaylenHandle world, const haylen::graphics3d::RenderWorlds3DClient::Light& light, HaylenOwner owner)> addLight;
         std::function<void(HaylenHandle light, const haylen::graphics3d::RenderWorlds3DClient::Light& value)> setLight;
         std::function<void(HaylenHandle light)> removeLight;
+        std::function<HaylenHandle(HaylenHandle world, HaylenOwner owner)> holdLoading;
+        std::function<void(HaylenHandle hold)> releaseLoading;
         std::function<haylen::graphics3d::RenderWorlds3DClient::LightSample(HaylenHandle world, haylen::math::Vec3 point, haylen::math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics)> sampleLightProbes;
         std::function<HaylenInstance(HaylenHandle world)> getInstance;
         std::function<HaylenHandle(HaylenInstance instance, HaylenOwner owner)> fromInstance;
@@ -194,6 +196,21 @@ class FakeGraphics3DRenderWorlds3D final : public haylen::graphics3d::RenderWorl
         calls.emplace_back("removeLight");
         if (answers.removeLight) {
             answers.removeLight(light);
+        }
+    }
+
+    [[nodiscard]] HaylenHandle holdLoading(HaylenHandle world, HaylenOwner owner) override {
+        calls.emplace_back("holdLoading");
+        if (answers.holdLoading) {
+            return answers.holdLoading(world, owner);
+        }
+        return {};
+    }
+
+    void releaseLoading(HaylenHandle hold) override {
+        calls.emplace_back("releaseLoading");
+        if (answers.releaseLoading) {
+            answers.releaseLoading(hold);
         }
     }
 

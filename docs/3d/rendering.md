@@ -750,7 +750,7 @@ A capture draws a world through a camera into an image of its own, such as a pos
 - A view of the whole image, at most 1024 pixels on a side, draws first. The automatic exposure measures it once, and every tile takes that exposure.
 - Every tile plans the shadows of the sun from the whole view and takes the lights that reach the whole view, so all of them draw the same shadows and cut the same lights.
 - The noise of the effects and the jitter of temporal antialiasing follow the place of each pixel in the whole image and the frames of each tile, and each tile draws frames until its effects and its antialiasing keep their images, at most 128.
-- A tile also draws on, within the same 128 frames, while the levels of [streamed](../graphics/rendering.md#streaming) textures and meshes or the chunks of a terrain that it needs are on their way, so a capture from a place that no view showed yet holds the detail of every tile.
+- A tile also draws on, within the same 128 frames, while the levels of [streamed](../graphics/rendering.md#streaming) textures and meshes or the chunks of a terrain that it needs are on their way, so a capture from a place that no view showed yet holds the detail of every tile. A plugin that still makes what belongs in the world asks for the same with [`holdLoading`](#scenes-of-plugins).
 - The clouds and the shader of a sky stand at the moment in which the capture began, with the light that they give, though the world runs on, so the sky and the light on every surface pass from tile to tile without a step.
 - The tiles start at multiples of 64 pixels, and the resolution scale of the camera rounds to a 64th, so the smaller images that effects such as bloom shrink a view into meet on whole pixels.
 - An effect that reads farther than the band reads as far as the band in every tile. Ambient occlusion, contact shadows, the reflections and the global illumination of the screen and light shafts stop at 384 pixels, and bloom keeps the levels whose glow stays within them, 6 levels with a radius of 1.
@@ -1063,7 +1063,7 @@ A plugin builds a whole scene of 3D without a script. These services of the plug
 | `haylen.graphics3d.Meshes3D` | Makes meshes from the vertices and the indices of a plugin, changes those of dynamic meshes, and [joins meshes](#join-meshes-in-a-plugin) into one. |
 | `haylen.graphics3d.Materials3D` | Makes materials and changes them while they draw. |
 | `haylen.graphics3d.Models3D` | Makes models of meshes and materials or of the bytes of a glTF file, and places them in trees of nodes. |
-| `haylen.graphics3d.RenderWorlds3D` | Makes render worlds, puts meshes, models and lights into them, and moves, changes and removes these. |
+| `haylen.graphics3d.RenderWorlds3D` | Makes render worlds, puts meshes, models and lights into them, and moves, changes and removes these. Holds the captures of a world while a plugin still fills it. |
 | `haylen.graphics3d.Cameras3D` | Makes the cameras that views show a world through. |
 | `haylen.graphics3d.Views3D` | Draws a render world with a camera into the screen or into a render target of `haylen.graphics.RenderTargets`, whose texture 2D, 3D and the UI show. |
 
@@ -1136,6 +1136,7 @@ These rules hold for all of them:
 - **The world of a scene.** The method `getOfTree` answers the render world of a tree of 3D nodes, so the meshes of a plugin stand among the nodes of the app. An environment, a decal, a fog volume or a probe is a component of a node, which `haylen.nodes.Trees.addComponent` adds to that tree.
 - **Options.** The methods `getDefaults` and `getDefaultLight` answer the values that the engine draws with, and a plugin changes the ones it cares about. A struct of zeros would hide an instance and turn a light off.
 - **Moving.** The methods `writeTransforms`, with a position and a rotation for each instance, and `setTransforms`, with a matrix, move many instances in one call and allocate nothing. The engine checks every number before the first instance moves.
+- **Loading.** A plugin that fills a world over several frames, such as with the tiles of a map that come from a server, calls `holdLoading` when it starts and `releaseLoading` with the handle of the hold once everything stands in the world. A [capture](#captures) that draws meanwhile waits for it, within the 128 frames of each of its tiles.
 - **Scripts.** The method `getInstance` answers a mesh, a material, a model, a camera or a render world as the object that `haylen.graphics3d` knows, and `fromInstance` goes the other way. The object that a script hands over is valid only during the call, so a plugin that keeps it takes its handle there.
 - **A lost device.** Meshes, materials and models come back with another GPU device by themselves. A mesh made with `discardContent` and the picture of a render target come back empty, as [textures of plugins](../graphics/rendering.md#textures-of-plugins-of-any-language) describe.
 

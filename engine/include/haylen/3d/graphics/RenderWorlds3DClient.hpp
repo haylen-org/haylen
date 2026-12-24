@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `37f3798b9b7ab4fe9c93401f0edd35554edd4262f3600b64c5cfba3f5207c4ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b8b30bf99745435f233d97357e0628e63698119d9b55cb8daf88304102f3a280`.
 #pragma once
 
 #include <array>
@@ -570,6 +570,20 @@ class RenderWorlds3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeLight(self, light, failure.getError());
         failure.check(code, kName, "removeLight");
+    }
+
+    [[nodiscard]] HaylenHandle holdLoading(HaylenHandle world, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->holdLoading(self, world, owner, &result, failure.getError());
+        failure.check(code, kName, "holdLoading");
+        return result;
+    }
+
+    void releaseLoading(HaylenHandle hold) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->releaseLoading(self, hold, failure.getError());
+        failure.check(code, kName, "releaseLoading");
     }
 
     [[nodiscard]] RenderWorlds3DClient::LightSample sampleLightProbes(HaylenHandle world, haylen::math::Vec3 point, haylen::math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics) const {
