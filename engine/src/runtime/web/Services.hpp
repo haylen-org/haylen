@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
@@ -57,6 +58,9 @@ class Services final {
     static void endProcess();
     static void followRawMouseOnPage(bool raw);
     static void followRawMouseInWorker(bool raw);
+
+    // The sentence of `HaylenRuntime.appRefusal`, why the app that starts with the page cannot load.
+    [[nodiscard]] static std::string describeRefusal(const core::Json& refusal);
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();
     static void setStatusBar(Window::StatusBar value);

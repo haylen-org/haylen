@@ -339,7 +339,13 @@ class WebChecks:
         "unreadableRuntime": "cannot read the runtime script",
     }
     SHELL_PAGE = "haylen.html"
-    MISSING_PACKAGE_STEPS: ClassVar[list[str]] = ["told why the app did not load", "told why again after a restart", "ran another package", "told the failure once"]
+    MISSING_PACKAGE_STEPS: ClassVar[list[str]] = [
+        "told why the app did not load",
+        "told why again after a restart",
+        "ran another package",
+        "kept the token of the address to itself",
+        "told the failure once",
+    ]
     # The update check: two builds of one app at one address, whose files name the build that they come from, on a server that lets the browser keep every file but the page itself for a year.
     UPDATE_BUILDS = ("first", "second")
     UPDATE_FILES = ("source/main.lua", "plugins/badge/web/badge.js", "plugins/badge/web/build.js")
@@ -546,7 +552,7 @@ class WebChecks:
                     WebStartReport.DRIVER, HeadlessBrowser.software_gpu(), "the loading check of the web", address, str(WebStartReport.START_SECONDS), seconds=WebStartReport.START_SECONDS
                 )
                 self.context.terminal.step(f'Opening the default shell of the web player with a package that the server lacks on "{api}" in a headless browser')
-                address = served.page(f"{WebChecks.query(api)}&package=missing.zip", WebChecks.SHELL_PAGE)
+                address = served.page(f"{WebChecks.query(api)}&package=missing.zip%3Ftoken%3Dsecret", WebChecks.SHELL_PAGE)
                 missing = self.drive("start-steps-check.mjs", HeadlessBrowser.software_gpu(), "the start steps check of the web", address, "missingPackage")
         WebChecks.check_steps(missing, WebChecks.MISSING_PACKAGE_STEPS, f"{page} with a package that the server lacks")
         WebStartReport.check(report, api, page)

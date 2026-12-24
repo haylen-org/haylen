@@ -20,7 +20,8 @@ class StartStepsCheck {
     static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json*", unreadableRuntime: "*haylen.js*" };
     // The failures that the splash shows and logs in the modes that cause one.
     static kFailures = { failedConfiguration: StartStepsCheck.kConfigurationFailure, unreadableRuntime: "The app could not start.\n\nThe browser could not read the script \"haylen.js\"" };
-    static kMissingPackage = "The package at \"missing.zip\" did not download: The server answered 404";
+    // The end of the address of the missing package, whose token the sentence leaves out, and what its server answered.
+    static kMissingPackage = "/missing.zip\" did not download: The server answered 404";
     static kUnreadable = btoa("const = 1;");
 
     constructor(session, mode) {
@@ -50,13 +51,14 @@ class StartStepsCheck {
     // The callback "onError" shows on the splash, whose failure reaches the console, so the lines of the splash count its calls.
     async followMissingPackage() {
         const session = this.session;
-        if (!(await session.stepOnLine("told why the app did not load", `The app could not start.\n\nThe app could not be loaded. ${StartStepsCheck.kMissingPackage}`, { since: 0, seconds: 60 }))) {
+        if (!(await session.stepOnLine("told why the app did not load", StartStepsCheck.kMissingPackage, { since: 0, seconds: 60 }))) {
             return;
         }
 
         session.step("told why again after a restart", await this.restartRefusedApp());
         const run = `(async () => { const bytes = await (await fetch("app.zip")).arrayBuffer(); const { app, error } = await Module.haylen.editor.request("loadZip", { bytes }); return error?.message ?? app.name; })().catch((error) => error.message)`;
         session.step("ran another package", (await session.evaluate(run, { awaitPromise: true, seconds: 30 })) === "Haylen Web Loading");
+        session.step("kept the token of the address to itself", !session.log.some((line) => line.includes("secret")));
         session.step("told the failure once", session.entries.filter((entry) => entry.type === "error" && entry.text.startsWith("The app could not start.")).length === 1);
     }
 
@@ -66,7 +68,7 @@ class StartStepsCheck {
         for (let tries = 0; tries < 10; ++tries) {
             const since = session.log.length;
             await session.pressLetter("r");
-            if (await session.waitForLine(`The app could not be loaded: ${StartStepsCheck.kMissingPackage}`, { since, seconds: 2 })) {
+            if (await session.waitForLine(StartStepsCheck.kMissingPackage, { since, seconds: 2 })) {
                 return true;
             }
         }
