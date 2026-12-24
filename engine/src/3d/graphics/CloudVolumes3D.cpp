@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -92,12 +93,16 @@ CloudVolumes3D::Result CloudVolumes3D::march(Images& images, const Frame& frame)
 }
 
 void CloudVolumes3D::lay(const Images& images, const Frame& frame, const Target& target) {
-    const LayBlock block{
+    LayBlock block{
         .eyes = makeEyes(frame),
         .place = frame.place,
         .size = {static_cast<float>(images.width), static_cast<float>(images.height), static_cast<float>(frame.detail.pixels), 0.0F},
         .settings = {target.light, target.compresses ? 1.0F : 0.0F, frame.farDepth, target.unsignedLight ? 1.0F : 0.0F},
     };
+    for (std::size_t index = 0; index < block.positions.size(); ++index) {
+        const math::Vec3& position = frame.eyes[std::min(index, frame.eyes.size() - 1)].position;
+        block.positions[index] = {position.x, position.y, position.z, 0.0F};
+    }
 
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const Picture& picture = images.gathered[images.current];
@@ -107,6 +112,10 @@ void CloudVolumes3D::lay(const Images& images, const Frame& frame, const Target&
     bindings.textures[1] = picture.clouds.get();
     bindings.samplers[1] = nearest;
     bindings.textures[2] = picture.meters.get();
+    if (target.fog) {
+        bindings.uniformBuffers[kLightsBlock] = {.buffer = target.fog->lights};
+        bindings.storageBuffers[kFogStorage] = target.fog->cells;
+    }
     beginDraw(getViewPipeline(Program::Lay, target, images.views), bindings);
     drawTriangle(block);
     if (CloudLayers3D::isVeiled(frame.options, frame.sight)) {
@@ -352,7 +361,8 @@ gpu::Device::Pipeline CloudVolumes3D::getMotionPipeline(int views) {
 
 // The triangle lies in the pass of the view, whose depth it neither tests nor writes, since it reads the depth of each pixel itself.
 gpu::Device::Pipeline CloudVolumes3D::getViewPipeline(Program program, const Target& target, int views) {
-    const std::uint64_t key = static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(views) << 8U) | (static_cast<std::uint64_t>(target.samples) << 16U) | (static_cast<std::uint64_t>(target.format) << 24U) | (static_cast<std::uint64_t>(target.depthFormat) << 32U) | (target.adds ? std::uint64_t{1} << 40U : 0U);
+    const bool fogged = target.fog && program == Program::Lay;
+    const std::uint64_t key = static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(views) << 8U) | (static_cast<std::uint64_t>(target.samples) << 16U) | (static_cast<std::uint64_t>(target.format) << 24U) | (static_cast<std::uint64_t>(target.depthFormat) << 32U) | (target.adds ? std::uint64_t{1} << 40U : 0U) | (fogged ? std::uint64_t{1} << 41U : 0U);
     if (const gpu::Device::Pipeline found = getShader().findPipeline(key); found.isValid()) {
         return found;
     }
@@ -361,7 +371,14 @@ gpu::Device::Pipeline CloudVolumes3D::getViewPipeline(Program program, const Tar
     const gpu::Device::ColorTarget color{.format = target.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
     const std::array<gpu::Device::ColorTarget, 2> colors{color, color};
     const gpu::Device::DepthStencil depthStencil{.format = target.depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
-    const std::span<const std::string_view> features(&kAdditive, target.adds ? 1 : 0);
+    std::vector<std::string_view> features;
+    if (target.adds) {
+        features.push_back(kAdditive);
+    }
+    if (fogged) {
+        features.push_back(kFog);
+    }
+
     const std::string name = ScreenPass3D::getVariant(*shader, kPrograms[static_cast<std::size_t>(program)], features, views);
     const graphics::Shader::Program& made = shader->getProgram(device, name, views);
     return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(colors.data(), target.adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = target.samples, .label = "haylen-cloudvolumes3d-lay"}));

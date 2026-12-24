@@ -1,12 +1,14 @@
-// The clouds with a body of the atmosphere of 3D. The programs `cloudvolumes3d_billows` and `cloudvolumes3d_wisps` draw one slice each of the two volumes of noise that repeat, once. The program `cloudvolumes3d_march` walks along the ray of each texel of an image that may be smaller than the view through the layer up to the surface that the view sees there, `cloudvolumes3d_gather` joins the texels of a frame, one in each square of four, with the image of the frame before, `cloudvolumes3d_motion` writes how the clouds moved over the pixels that they hide, and `cloudvolumes3d_lay` lays the image over the view. The program `cloudvolumes3d_veil` lays the flat layer of clouds between the eye and those with a body over them. The variant `additive` dims the light that the blended surfaces behind the clouds added, which the view keeps in the second color of its image.
+// The clouds with a body of the atmosphere of 3D. The programs `cloudvolumes3d_billows` and `cloudvolumes3d_wisps` draw one slice each of the two volumes of noise that repeat, once. The program `cloudvolumes3d_march` walks along the ray of each texel of an image that may be smaller than the view through the layer up to the surface that the view sees there, `cloudvolumes3d_gather` joins the texels of a frame, one in each square of four, with the image of the frame before, `cloudvolumes3d_motion` writes how the clouds moved over the pixels that they hide, and `cloudvolumes3d_lay` lays the image over the view. The program `cloudvolumes3d_veil` lays the flat layer of clouds between the eye and those with a body over them. The variant `additive` dims the light that the blended surfaces behind the clouds added, which the view keeps in the second color of its image, and the variant `fog` lays the fog of the view in front of the clouds.
 @include haylen/screen.glsl
 @include haylen/noise.glsl
+@include haylen/3d/draw3d.glsl
 @include haylen/3d/clouds3d.glsl
 @include haylen/3d/stereo3d.glsl
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/view3d.glsl
 
 @feature additive HAYLEN_ADDITIVE
+@feature fog HAYLEN_FOG
 
 @block cloudvolumes3d_slice
 @include_block haylen_noise
@@ -453,13 +455,54 @@ void main() {
 }
 @end
 
+// The fog between the eye and the clouds. A stage pastes it before `haylen_stereo3d`, whose name of the eye of a pixel is that of the camera in the block of the lights.
+@block cloudvolumes3d_fog
+#ifdef HAYLEN_FOG
+#ifdef HAYLEN_STEREO
+// The position of the eye that sees the pixel, which the stage sets before it asks for the fog.
+vec3 fog_eye;
+#define haylen_draw_eye fog_eye
+#endif
+@include_block haylen_view_lights3d
+@include_block haylen_media3d
+@include_block haylen_air3d
+@include_block haylen_view_fog3d
+
+// The light that the fog scatters toward the eye up to a distance along the ray of a pixel, times the exposure of the view, and the share of the light behind it that it lets through. The clouds are a part of the background, so the fog hides as much of them as it hides of the sky, and they hold the air in front of them already.
+vec4 cloud_fog(vec3 direction, float meters, vec2 pixel, int eye) {
+    vec3 from = haylen_lights_eye();
+    float opacity = haylen_fog_light.a > 0.5 ? haylen_fog_limits.y : 1.0;
+    vec4 front = vec4(0.0, 0.0, 0.0, 1.0);
+    float reach = 0.0;
+#ifdef HAYLEN_STORAGE_BUFFERS
+    if (haylen_fog_grid.x > 0.0) {
+        reach = min(haylen_fog_grid.w, meters);
+        front = haylen_fog_gathered(pixel, eye, reach);
+        if (opacity < 1.0) {
+            // The grid holds the fog of the world and its volumes together, and the volumes keep all that they hide.
+            float misty = haylen_fog_through(from + direction * reach, direction, reach);
+            float clouded = haylen_fog_volume_sun.w > 0.5 ? clamp(front.a / max(misty, 1e-6), 1e-6, 1.0) : 1.0;
+            float whole = -log(clamp(misty, 1e-6, 1.0)) - log(clouded);
+            float share = whole > 1e-5 ? -log(clouded) / whole : 0.0;
+            front = vec4(front.rgb * mix(opacity, 1.0, share), (1.0 - (1.0 - misty) * opacity) * clouded);
+        }
+    }
+#endif
+
+    vec4 fog = haylen_media_join(front, haylen_fog_crossed(from, direction, reach, meters, opacity, haylen_fog_left(from, direction, meters, opacity)));
+    return vec4(fog.rgb * haylen_eye.w, fog.a);
+}
+#endif
+@end
+
 @fs cloudvolumes3d_lay_fs
-@include_block haylen_stereo3d
 @include_block haylen_gamut3d
+@include_block cloudvolumes3d_fog
+@include_block haylen_stereo3d
 @include_block haylen_view3d
 @include_block cloudvolumes3d_surface
 
-// For each eye, the matrix, the direction and the numbers of the depth, as the march takes them. The place that takes a pixel of the view to clip space, the size of the clouds with the pixels of the view along a texel of them, and the factor of the light, 1 for a view of 8 bits, which keeps its light compressed, the farthest depth and 1 for a format without light below 0.
+// For each eye, the matrix, the direction and the numbers of the depth, as the march takes them. The place that takes a pixel of the view to clip space, the size of the clouds with the pixels of the view along a texel of them, and the factor of the light, 1 for a view of 8 bits, which keeps its light compressed, the farthest depth and 1 for a format without light below 0. Then the position of each eye, which the fog starts from.
 layout(binding=0) uniform cloudvolumes3d_lay_params {
     mat4 eye_to_world[2];
     vec4 eye_forward[2];
@@ -469,6 +512,7 @@ layout(binding=0) uniform cloudvolumes3d_lay_params {
     vec4 lay_place;
     vec4 lay_size;
     vec4 lay_settings;
+    vec4 lay_eyes[2];
 };
 @sample_type depth_image depth
 @sampler_type depth_sampler nonfiltering
@@ -487,13 +531,15 @@ void main() {
     ivec2 pixel = min(ivec2(gl_FragCoord.xy), ivec2(eye_size[haylen_eye].xy) - 1);
     float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(pixel), 0).r;
     vec4 near = eye_to_world[haylen_eye] * vec4(gl_FragCoord.xy * lay_place.xy + lay_place.zw, 1.0, 1.0);
-    float surface = surface_meters(depth, lay_settings.z, normalize(near.xyz), eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_slope[haylen_eye], eye_depth[haylen_eye]);
+    vec3 direction = normalize(near.xyz);
+    float surface = surface_meters(depth, lay_settings.z, direction, eye_forward[haylen_eye].xyz, eye_size[haylen_eye], eye_slope[haylen_eye], eye_depth[haylen_eye]);
 
     // The four texels around the pixel count by how near they lie and by how well the surface where their march ended fits that of the pixel, and a texel whose clouds lie behind the surface of the pixel shows none.
     vec2 place = gl_FragCoord.xy / lay_size.z - 0.5;
     ivec2 first = ivec2(floor(place));
     vec2 inner = fract(place);
     vec4 gathered = vec4(0.0);
+    float away = 0.0;
     float whole = 0.0;
     for (int corner = 0; corner < 4; ++corner) {
         ivec2 beside = ivec2(corner & 1, corner >> 1);
@@ -502,7 +548,9 @@ void main() {
         vec2 meters = texelFetch(haylen_layer_sampler(meters_image, clouds_sampler), haylen_layer_texel(texel), 0).rg;
         vec2 close = mix(1.0 - inner, inner, vec2(beside));
         float weight = (close.x * close.y + 1e-3) / (0.02 + abs(log2(max(meters.g, 0.01) / max(surface, 0.01))));
-        gathered += clouds * (meters.r < surface * 1.001 ? weight : 0.0);
+        float shown = meters.r < surface * 1.001 ? weight : 0.0;
+        gathered += clouds * shown;
+        away += meters.r * clouds.a * shown;
         whole += weight;
     }
 
@@ -512,6 +560,13 @@ void main() {
     }
 
     vec3 light = clouds.rgb / clouds.a * lay_settings.x;
+#ifdef HAYLEN_FOG
+#ifdef HAYLEN_STEREO
+    fog_eye = lay_eyes[haylen_eye].xyz;
+#endif
+    vec4 fog = cloud_fog(direction, away / gathered.a, gl_FragCoord.xy, haylen_eye);
+    light = light * fog.a + fog.rgb;
+#endif
     if (lay_settings.w > 0.5) {
         light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
     }
@@ -590,5 +645,5 @@ void main() {
 @variants cloudvolumes3d_march [stereo]
 @variants cloudvolumes3d_gather [stereo]
 @variants cloudvolumes3d_motion [stereo]
-@variants cloudvolumes3d_lay [additive] [stereo]
+@variants cloudvolumes3d_lay [additive] [fog] [stereo]
 @variants cloudvolumes3d_veil [additive] [stereo]

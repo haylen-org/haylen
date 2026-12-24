@@ -9509,6 +9509,31 @@ TEST_P(GpuRenderer3DTest, SinksATallWallIntoCloudsWithABody) {
     EXPECT_LT(readLight(readScene(), kSize * 3 / 4, kSize / 2), 0.5F);
 }
 
+// The fog lies in front of clouds with a body for the meters to them alone, so closed black clouds 300 meters overhead take a little under half of the light of a fog that hides the whole sky behind them, and none of it where the fog leaves the background as it is.
+TEST_P(GpuRenderer3DTest, LaysTheFogInFrontOfCloudsWithABodyUpToTheirDistance) {
+    if (!marchesClouds()) {
+        GTEST_SKIP() << kNoCloudVolumes;
+    }
+
+    static_cast<void>(world->addLight({.intensity = 1.0F, .direction = {0.0F, -1.0F, 0.0F}}));
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16};
+    options.clouds = {lighting3d::Environment3D::CloudLayer{.coverage = 1.0F, .density = 200.0F, .height = 400.0F, .size = 100.0F, .color = math::Color::black(), .thickness = 400.0F, .erosion = 0.0F}};
+    world->setEnvironment(lighting3d::Environment3D::create(options));
+    lighting3d::Fog3D::Options mist{.color = math::Color::fromLinear({.r = 0.6F, .g = 0.0F, .b = 0.0F, .a = 1.0F}), .density = 0.002F};
+    world->setFog(lighting3d::Fog3D::create(mist));
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.farPlane = 5000.0F;
+    camera.position = {0.0F, 100.0F, 0.0F};
+    camera.lookAt(camera.position + math::Vec3::up(), math::Vec3::forward());
+    const float light = readScene().getPixel(kSize / 2, kSize / 2).getLinear().r;
+    EXPECT_GT(light, 0.6F * (1.0F - std::exp(-0.6F)) - kLightTolerance);
+    EXPECT_LT(light, 0.6F * (1.0F - std::exp(-0.8F)) + kLightTolerance);
+
+    mist.backgroundOpacity = 0.0F;
+    world->setFog(lighting3d::Fog3D::create(mist));
+    EXPECT_LT(readScene().getPixel(kSize / 2, kSize / 2).getLinear().r, 0.05F);
+}
+
 // A blended surface between the eye and clouds with a body shows, and one behind them hides, though neither writes a depth that the clouds could read.
 TEST_P(GpuRenderer3DTest, DrawsBlendedSurfacesBeforeAndBehindCloudsWithABody) {
     if (!marchesClouds()) {

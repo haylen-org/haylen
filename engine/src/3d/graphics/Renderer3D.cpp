@@ -13575,6 +13575,7 @@ void Renderer3D::State::layClouds(const View& view, bool adds) {
         .compresses = view.compresses,
         .unsignedLight = view.unsignedLight,
         .adds = adds,
+        .fog = fogsBackground(view) ? std::optional(CloudVolumes3D::Fog{.lights = view.lightsBuffer.getGpuBuffer(), .cells = getFogCells(view)}) : std::nullopt,
     };
     cloudVolumes.lay(view.cloudImages, makeCloudFrame(view, eyes), target);
     ++stats.drawCalls;
@@ -13589,6 +13590,7 @@ CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, std::a
         const std::array<float, 16>& rows = eye.viewMatrix.values;
         const std::array<float, 16> clip = (eye.projection * getTurn(eye.viewMatrix)).values;
         eyes[index] = {
+            .position = eye.camera.position,
             .toWorld = getSkyToWorld(eye.steadyProjection, eye.viewMatrix),
             .toPrevious = eye.previousSteadyProjection * getTurn(eye.previousViewMatrix),
             .forward = {-rows[2], -rows[6], -rows[10]},
