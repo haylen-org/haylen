@@ -225,7 +225,7 @@ void DistanceField3D::check(const Edit& edit) const {
         throw std::invalid_argument("An edit that paints a distance field needs a color.");
     }
 
-    if (edit.color && !(std::isfinite(edit.color->r) && std::isfinite(edit.color->g) && std::isfinite(edit.color->b) && std::isfinite(edit.color->a))) {
+    if (edit.color && !isFinite(*edit.color)) {
         throw std::invalid_argument("The color of an edit of a distance field must be finite.");
     }
 
@@ -493,6 +493,23 @@ void DistanceField3D::setValues(std::span<const float> distances) {
 
     std::ranges::transform(distances, values.begin(), [this](float distance) { return clampToBand(distance); });
     ++revision;
+}
+
+void DistanceField3D::setColors(std::span<const math::Color> value) {
+    if (!value.empty() && value.size() != values.size()) {
+        throw std::invalid_argument(std::format("The distance field has {} samples, but the list holds {} colors.", values.size(), value.size()));
+    }
+
+    if (!std::ranges::all_of(value, &DistanceField3D::isFinite)) {
+        throw std::invalid_argument("The colors of a distance field must be finite.");
+    }
+
+    colors.assign(value.begin(), value.end());
+    ++revision;
+}
+
+bool DistanceField3D::isFinite(const math::Color& color) noexcept {
+    return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
 }
 
 std::optional<float> DistanceField3D::getDistance(math::Vec3 point) const noexcept {

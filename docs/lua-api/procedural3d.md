@@ -217,6 +217,21 @@ second:setValues(first:values())
 print(second:distanceAt({4, 4, 4}) < 0) -- true
 ```
 
+### field:colors() and field:setColors(colors)
+
+The method `colors` returns the paint of the solid in a new float buffer, the linear red, green, blue and alpha of each sample in the order of [`field:values`](#fieldvalues-and-fieldsetvaluesdistances), or `nil` for a solid that no edit painted. The method `setColors` takes them back, from a float buffer or a list of numbers, and `nil` takes the paint off. The distances hold no paint, so save both for a solid that a player painted.
+
+```lua
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local first = procedural3d.newDistanceField({edits = {{center = {4, 4, 4}, radius = 2, color = m.color('#FF7BC74D'):linear()}}})
+local second = procedural3d.newDistanceField()
+second:setValues(first:values())
+second:setColors(first:colors())
+print(procedural3d.surface(second):has('color')) -- true
+```
+
 ### field:copy()
 
 Returns a new field with the same samples and colors.
@@ -1420,6 +1435,10 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The blend of an edit of a distance field runs from 0 to the band of the field, <band> meters here. Make the field with a larger band.` | A `blend` past the band. |
 | `The distance field has <count> samples, but the list holds <count> distances.` | A list of `field:setValues` of another length. |
 | `The distances of a distance field must be finite.` | A distance of `field:fill` or `field:setValues` that is not finite. |
+| `The distance field has <count> samples, but the list holds <count> colors.` | A list of `field:setColors` of another length. |
+| `The colors of a distance field take 4 numbers for each sample, but the list holds <count>.` | A list of `field:setColors` that is empty or splits a color. |
+| `The colors of a distance field must be finite.` | A color of `field:setColors` that is not finite. |
+| `A float buffer holds at most 67108864 floats, and <count> were asked for.` | The colors of a painted field of more than 16777216 samples in `field:colors`. |
 | `The level of the surface of a distance field must be finite.` | A `level` of a surface that is not finite. |
 | `The region of a distance field needs corners that are numbers.` | A `region` of a surface with a corner that is no number, such as the result of `0 / 0`. |
 | `The voxel size of a voxel volume must be above 0 and finite, and its origin finite.` | A `voxelSize` that is not above 0. |

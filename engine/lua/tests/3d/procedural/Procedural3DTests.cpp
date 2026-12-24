@@ -58,6 +58,18 @@ TEST_F(Procedural3DTest, TakesTheDistancesOfTheApp) {
     EXPECT_NE(lua("field:apply({shape = 'sphere', relief = {speed = 1}})").find("Unknown option \"speed\"."), std::string::npos);
 }
 
+// A game saves what the player dug and painted, and a surface built from what it loads looks the same.
+TEST_F(Procedural3DTest, KeepsThePaintOfASolidThatItSaves) {
+    fixture.runLua("local options = {width = 9, height = 9, depth = 9, spacing = 1} field = procedural3d.newDistanceField(options) field:apply({center = {4, 4, 4}, radius = 2, color = {0.25, 0.5, 0.75, 1}}) loaded = procedural3d.newDistanceField(options) loaded:setValues(field:values())");
+    EXPECT_EQ(lua("return tostring(loaded:colors())"), "nil");
+    fixture.runLua("before = loaded.revision loaded:setColors(field:colors()) first = procedural3d.surface(field):values('color') second = procedural3d.surface(loaded):values('color')");
+    EXPECT_EQ(lua("for place = 1, #first do if first[place] ~= second[place] then return 'another color' end end return #first > 0 and #first == #second and loaded.revision > before"), "true");
+    EXPECT_NE(lua("loaded:setColors({1, 1, 1, 1})").find("The distance field has 729 samples, but the list holds 1 colors."), std::string::npos);
+    EXPECT_NE(lua("loaded:setColors({1, 1})").find("take 4 numbers for each sample, but the list holds 2."), std::string::npos);
+    fixture.runLua("loaded:setColors(nil)");
+    EXPECT_EQ(lua("return tostring(loaded:colors())"), "nil");
+}
+
 TEST_F(Procedural3DTest, TakesTheSolidOfAMesh) {
     // clang-format off
     fixture.runLua(R"(

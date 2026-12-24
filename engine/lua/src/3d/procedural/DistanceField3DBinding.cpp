@@ -2,11 +2,16 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "3d/procedural/Procedural3DBinding.hpp"
 #include "3d/spatial/MeshBvhBinding.hpp"
@@ -204,6 +209,48 @@ int DistanceField3DBinding::setValues(lua_State* L) {
     return 0;
 }
 
+int DistanceField3DBinding::colors(lua_State* L) {
+    const std::span<const haylen::math::Color> painted = lua::Userdata::check<DistanceField3D>(L, 1).getColors();
+    if (painted.empty()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    auto buffer = std::make_shared<haylen::core::FloatBuffer>(painted.size() * kColorNumbers);
+    const std::span<float> numbers = buffer->getValues();
+    for (std::size_t sample = 0; sample < painted.size(); ++sample) {
+        const haylen::math::Color& color = painted[sample];
+        std::ranges::copy(std::array{color.r, color.g, color.b, color.a}, numbers.subspan(sample * kColorNumbers).begin());
+    }
+
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::move(buffer));
+    return 1;
+}
+
+int DistanceField3DBinding::setColors(lua_State* L) {
+    DistanceField3D& field = lua::Userdata::check<DistanceField3D>(L, 1);
+    luaL_checkany(L, 2);
+    if (lua_isnil(L, 2)) {
+        field.setColors({});
+        return 0;
+    }
+
+    std::vector<float> numbers;
+    lua::core::FloatBufferBinding::readNumbers(L, 2, "colors", numbers);
+    if (numbers.empty() || numbers.size() % kColorNumbers != 0) {
+        throw std::invalid_argument(std::format("The colors of a distance field take 4 numbers for each sample, but the list holds {}.", numbers.size()));
+    }
+
+    std::vector<haylen::math::Color> painted;
+    painted.reserve(numbers.size() / kColorNumbers);
+    for (std::size_t first = 0; first < numbers.size(); first += kColorNumbers) {
+        painted.push_back({numbers[first], numbers[first + 1], numbers[first + 2], numbers[first + 3]});
+    }
+
+    field.setColors(painted);
+    return 0;
+}
+
 int DistanceField3DBinding::distanceAt(lua_State* L) {
     const std::optional<float> distance = lua::Userdata::check<DistanceField3D>(L, 1).getDistance(lua::Stack::read<haylen::math::Vec3>(L, 2));
     if (!distance) {
@@ -282,7 +329,7 @@ void DistanceField3DBinding::addFunctions(lua_State* L) {
 }
 
 void DistanceField3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<DistanceField3D>(L).function("apply", &lua::Binding::native<&apply>).function("addMesh", &lua::Binding::native<&addMesh>).function("fill", &lua::Binding::native<&fill>).function("values", &lua::Binding::native<&values>).function("setValues", &lua::Binding::native<&setValues>).function("distanceAt", &lua::Binding::native<&distanceAt>).function("normalAt", &lua::Binding::native<&normalAt>).function("raycast", &lua::Binding::native<&raycast>).function("copy", &lua::Binding::native<&copy>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("depth", &lua::Binding::native<&depth>).property("spacing", &lua::Binding::native<&spacing>).property("origin", &lua::Binding::native<&origin>).property("band", &lua::Binding::native<&band>).property("bounds", &lua::Binding::native<&bounds>).property("revision", &lua::Binding::native<&revision>).install();
+    lua::ClassBuilder<DistanceField3D>(L).function("apply", &lua::Binding::native<&apply>).function("addMesh", &lua::Binding::native<&addMesh>).function("fill", &lua::Binding::native<&fill>).function("values", &lua::Binding::native<&values>).function("setValues", &lua::Binding::native<&setValues>).function("colors", &lua::Binding::native<&colors>).function("setColors", &lua::Binding::native<&setColors>).function("distanceAt", &lua::Binding::native<&distanceAt>).function("normalAt", &lua::Binding::native<&normalAt>).function("raycast", &lua::Binding::native<&raycast>).function("copy", &lua::Binding::native<&copy>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("depth", &lua::Binding::native<&depth>).property("spacing", &lua::Binding::native<&spacing>).property("origin", &lua::Binding::native<&origin>).property("band", &lua::Binding::native<&band>).property("bounds", &lua::Binding::native<&bounds>).property("revision", &lua::Binding::native<&revision>).install();
 }
 
 } // namespace haylen::lua::procedural3d

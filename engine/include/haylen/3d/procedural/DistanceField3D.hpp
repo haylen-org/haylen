@@ -116,6 +116,14 @@ class DistanceField3D final {
     // Takes every distance in the order of `getValues`. Throws `std::invalid_argument` for another count or a distance that is not finite.
     void setValues(std::span<const float> distances);
 
+    // The linear colors of the samples in the order of `getValues`, or none for a solid that no edit painted.
+    [[nodiscard]] std::span<const math::Color> getColors() const noexcept {
+        return colors;
+    }
+
+    // Takes every color in that order, or takes the paint off the solid for an empty list. Throws `std::invalid_argument` for another count or a color that is not finite.
+    void setColors(std::span<const math::Color> value);
+
     // The distance at a place, blended between the samples around it, or nothing outside the field.
     [[nodiscard]] std::optional<float> getDistance(math::Vec3 point) const noexcept;
 
@@ -194,6 +202,7 @@ class DistanceField3D final {
     static void check(const Options& value);
     void check(const Edit& edit) const;
     static void checkPositive(float value, const char* name);
+    [[nodiscard]] static bool isFinite(const math::Color& color) noexcept;
 
     // The cells of a copy keep the numbers of the field it came from, so the first sample of a copy counts from `first`.
     [[nodiscard]] std::size_t getIndex(int x, int y, int z) const noexcept {
