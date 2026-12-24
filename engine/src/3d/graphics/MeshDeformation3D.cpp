@@ -11,6 +11,7 @@
 
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
 
@@ -254,7 +255,8 @@ math::DualQuat MeshDeformation3D::readTurn(std::span<const float, animation3d::S
     const math::Vec3 y{rows[1], rows[5], rows[9]};
     const math::Vec3 z{rows[2], rows[6], rows[10]};
     const math::Mat3 axes = math::Mat3::fromColumns(x * (1.0F / x.getLength()), y * (1.0F / y.getLength()), z * (1.0F / z.getLength()));
-    return math::DualQuat::fromRotationTranslation(math::Quat::fromMatrix(axes), {rows[3], rows[7], rows[11]});
+    const math::Quat turn = axes.getDeterminant() < 0.0F ? math::Mat4::fromLinear(axes, {}).decompose().rotation : math::Quat::fromMatrix(axes);
+    return math::DualQuat::fromRotationTranslation(turn, {rows[3], rows[7], rows[11]});
 }
 
 } // namespace haylen::graphics3d

@@ -1062,14 +1062,17 @@ void AnimatorComponent3D::Animator::moveRoot(float deltaSeconds) {
         }
     }
 
-    const math::Vec3 moved = node.getRotation().rotate(node.getScale() * step.position);
-    rootDelta = {.position = moved, .turn = step.turn, .seconds = deltaSeconds};
+    // A character mirrored along one of the two axes around its up turns the other way, as its steps do.
+    const math::Vec3 scale = node.getScale();
+    const math::Vec3 moved = node.getRotation().rotate(scale * step.position);
+    const float turn = std::signbit(scale.x) == std::signbit(scale.z) ? step.turn : -step.turn;
+    rootDelta = {.position = moved, .turn = turn, .seconds = deltaSeconds};
     if (!rootMotion->moveNode) {
         return;
     }
 
     node.setPosition(node.getPosition() + moved);
-    node.setRotation((node.getRotation() * math::Quat::fromAxisAngle(math::Vec3::up(), step.turn)).getNormalized());
+    node.setRotation((node.getRotation() * math::Quat::fromAxisAngle(math::Vec3::up(), turn)).getNormalized());
 }
 
 void AnimatorComponent3D::Animator::startLayer(Layer& layer) {

@@ -261,6 +261,31 @@ TEST_F(Skeleton3DTest, SkinsWithMatricesAndDualQuaternions) {
     EXPECT_TRUE(math::Quat::approximately(dualQuats[1].real, pose.getLocalTransforms()[1].rotation));
 }
 
+// A rig whose left arm a tool mirrored from the right one bends the same with dual quaternions as with matrices, whatever axes the mirror of its bone at rest names.
+TEST_F(Skeleton3DTest, BendsABoneThatIsMirroredAtRestWithDualQuaternions) {
+    constexpr math::Quat kRest{0.1F, 0.5F, 0.7F, 0.5F};
+    for (const float x : {-1.0F, 1.0F}) {
+        for (const float y : {-1.0F, 1.0F}) {
+            for (const float z : {-1.0F, 1.0F}) {
+                const math::Transform3D root{{0.0F, 1.0F, 0.0F}, kRest, {x, y, z}};
+                const math::Transform3D wrist{{0.5F, 0.0F, 0.0F}, kRest};
+                const auto skeleton = std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root", .rest = root}, {.name = "Wrist", .parent = 0, .rest = wrist}});
+                const Skin3D skin(skeleton, {{.bone = 0, .inverseBindMatrix = root.toMatrix().getAffineInverse()}, {.bone = 1, .inverseBindMatrix = (root.toMatrix() * wrist.toMatrix()).getAffineInverse()}});
+                Pose3D pose(skeleton);
+                pose.getLocalTransforms()[1].rotation = kRest * math::Quat::fromAxisAngle(math::Vec3::up(), 0.8F);
+                pose.computeModelMatrices();
+                std::vector<math::Mat4> matrices(2);
+                std::vector<math::DualQuat> dualQuats(2);
+                skin.computePalette(pose, matrices);
+                skin.computeDualQuatPalette(pose, dualQuats);
+                for (std::size_t joint = 0; joint < 2; ++joint) {
+                    EXPECT_TRUE(math::Mat4::approximately(dualQuats[joint].toMatrix(), matrices[joint], 1e-5F)) << joint << " " << x << " " << y << " " << z;
+                }
+            }
+        }
+    }
+}
+
 // An additive clip added over its reference pose brings the clip back at full weight, a part of its difference at a lower weight and nothing past its mask, without allocating.
 TEST_F(Skeleton3DTest, AddsAdditiveClipsOverAPoseByWeightAndMask) {
     const std::shared_ptr<const Skeleton3D> skeleton = twist();

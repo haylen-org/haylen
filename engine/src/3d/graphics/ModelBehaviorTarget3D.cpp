@@ -368,7 +368,7 @@ nodes3d::BehaviorValue3D ModelBehaviorTarget3D::readView(Kind kind) const {
     }
 
     if (kind == Kind::ViewRotation) {
-        return view != nullptr ? Value::fromQuat(root.getWorldRotation().getInverse() * view->rotation) : Value::getDefault(Type::Float4);
+        return view != nullptr ? Value::fromQuat(math::Transform3D{.rotation = root.getWorldRotation(), .scale = root.getWorldScale()}.applyInverseRotation(view->rotation)) : Value::getDefault(Type::Float4);
     }
 
     const bool ofOrthographic = kind >= Kind::ViewXmag;

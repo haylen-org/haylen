@@ -10,7 +10,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Quat.hpp"
+#include "haylen/math/Transform3D.hpp"
 
 namespace haylen::gltf {
 struct GltfDocument3D;
@@ -51,21 +51,24 @@ class Skin3D final {
     // Writes the matrix of each joint, the model matrix of its bone as of the last `Pose3D::computeModelMatrices` times its inverse bind matrix. Allocates nothing. Throws `std::invalid_argument` for a pose of another skeleton or a palette of another size than the joints.
     void computePalette(const Pose3D& pose, std::span<math::Mat4> palette) const;
 
-    // Writes the rotation and translation of each joint as a dual quaternion, which blends without the loss of volume of blended matrices at twisted joints. Dual quaternions hold no scale, so the rotation of each joint comes from the rotations of the pose and of its inverse bind matrix, and a skin whose joints scale blends its matrices instead. Allocates nothing. Throws as `computePalette` does, and `std::domain_error` for a joint whose inverse bind matrix scales an axis to zero or to infinity, which holds no rotation.
+    // Writes the rotation and translation of each joint as a dual quaternion, which blends without the loss of volume of blended matrices at twisted joints. Dual quaternions hold no scale, so the rotation of each joint comes from the rotations of the pose and of its inverse bind matrix, and a skin whose joints scale blends its matrices instead. A bone that a negative scale mirrors at rest bends as its matrix does, while one that only the pose mirrors bends without the mirror, which no dual quaternion holds. Allocates nothing. Throws as `computePalette` does, and `std::domain_error` for a joint whose inverse bind matrix scales an axis to zero or to infinity, which holds no rotation.
     void computeDualQuatPalette(const Pose3D& pose, std::span<math::DualQuat> palette) const;
 
     // Writes each matrix of a palette as `kRowFloats` floats into `rows`. Throws `std::invalid_argument` for rows of another size.
     static void writeRows(std::span<const math::Mat4> palette, std::span<float> rows);
 
   private:
+    // The rotation of a placement with the signs of its scale alone.
+    [[nodiscard]] static math::Transform3D getTurn(const math::Transform3D& placed) noexcept;
+
     void checkPose(const Pose3D& pose, std::size_t paletteSize) const;
 
     std::shared_ptr<const Skeleton3D> skeleton;
     std::vector<Joint> joints;
     std::vector<math::Mat4> inverseBindMatrices;
 
-    // The rotation of each inverse bind matrix, which the dual quaternions of the joints take, or nothing for a matrix that scales an axis to zero or to infinity.
-    std::vector<std::optional<math::Quat>> bindRotations;
+    // The rotation and the mirrors of each inverse bind matrix, which the dual quaternions of the joints take, or nothing for a matrix that scales an axis to zero or to infinity.
+    std::vector<std::optional<math::Transform3D>> bindTurns;
 };
 
 } // namespace haylen::animation3d

@@ -63,8 +63,8 @@ void ModifierPose3D::rotateModel(std::size_t bone, const math::Quat& rotation) {
     const std::optional<std::size_t> parent = pose.getSkeleton().getBones()[bone].parent;
     math::Transform3D local = getLocal(bone);
     if (parent) {
-        const math::Quat above = getModel(*parent).rotation;
-        local.rotation = (above.getInverse() * rotation * above * local.rotation).getNormalized();
+        const math::Transform3D above = getModel(*parent);
+        local.rotation = (above.applyInverseRotation(rotation * above.rotation) * local.rotation).getNormalized();
     } else {
         local.rotation = (rotation * local.rotation).getNormalized();
     }
@@ -79,7 +79,7 @@ math::Transform3D ModifierPose3D::resolve(const SkeletonModifier3D::Target& targ
 }
 
 math::Transform3D ModifierPose3D::toLocal(const math::Transform3D& holder, const math::Transform3D& placed) {
-    return {holder.applyInverse(placed.position), (holder.rotation.getInverse() * placed.rotation).getNormalized(), placed.scale / holder.scale};
+    return {holder.applyInverse(placed.position), holder.applyInverseRotation(placed.rotation).getNormalized(), placed.scale / holder.scale};
 }
 
 std::optional<Ground3D::Hit> ModifierPose3D::castGround(const math::Ray3D& ray, std::span<const std::string> categories) const {

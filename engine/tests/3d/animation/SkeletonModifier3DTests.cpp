@@ -619,6 +619,32 @@ TEST_F(SkeletonModifier3DTest, CopiesTheTransformOfABoneOrOfItsTarget) {
     expectNear(posed.pose.getLocalTransforms()[2].position, held, 1e-6F);
 }
 
+// The prop of a character that a negative scale mirrors points where its target points, and a bone under a mirrored one turns by the turn that a modifier asks for.
+TEST_F(SkeletonModifier3DTest, FollowsATargetOnAMirroredCharacter) {
+    constexpr math::Quat kUneven{0.1F, 0.5F, 0.7F, 0.5F};
+    for (const math::Vec3 mirror : {math::Vec3{-1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, -1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, -1.0F}}) {
+        Posed posed(neck());
+        const math::Transform3D character = math::Transform3D{{2.0F, 0.0F, 1.0F}, kUneven, mirror}.foldMirrors();
+        const math::Transform3D target{{3.0F, 1.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.9F)};
+        CopyTransform3D inHand({.bone = "Prop"});
+        inHand.bind(posed.pose.getSkeleton());
+        inHand.setTarget({.transform = target});
+        ModifierPose3D followed(posed.pose, posed.room, character, 1.0F / 60.0F);
+        inHand.apply(followed);
+        const math::Mat4 drawn = character.toMatrix() * followed.getModel(2).toMatrix();
+        expectNear(drawn.getTranslation(), target.position, 1e-4F);
+        expectNear(drawn.applyVector(math::Vec3::forward()), target.applyVector(math::Vec3::forward()), 1e-4F);
+        expectNear(drawn.applyVector(math::Vec3::up()), target.applyVector(math::Vec3::up()), 1e-4F);
+
+        Posed bent(neck());
+        bent.pose.getLocalTransforms()[0].scale = mirror;
+        ModifierPose3D turned = bent.view();
+        const math::Vec3 before = turned.getModel(1).applyVector(math::Vec3::forward());
+        turned.rotateModel(1, kUneven);
+        expectNear(turned.getModel(1).applyVector(math::Vec3::forward()), kUneven.rotate(before), 1e-4F);
+    }
+}
+
 TEST_F(SkeletonModifier3DTest, ConvertsAPartOfOneBoneIntoAPartOfAnother) {
     Posed posed(arm());
     ConvertTransform3D gauge({

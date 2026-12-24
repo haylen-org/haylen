@@ -25,7 +25,7 @@ Skin3D::Skin3D(std::shared_ptr<const Skeleton3D> bent, std::vector<Joint> skinJo
     }
 
     inverseBindMatrices.reserve(joints.size());
-    bindRotations.reserve(joints.size());
+    bindTurns.reserve(joints.size());
     for (std::size_t index = 0; index < joints.size(); ++index) {
         const Joint& joint = joints[index];
         if (joint.bone >= skeleton->getBoneCount()) {
@@ -42,7 +42,7 @@ Skin3D::Skin3D(std::shared_ptr<const Skeleton3D> bent, std::vector<Joint> skinJo
         const math::Vec3 lengths{linear.getColumn(0).getLength(), linear.getColumn(1).getLength(), linear.getColumn(2).getLength()};
         const bool flat = lengths.x == 0.0F || lengths.y == 0.0F || lengths.z == 0.0F || !lengths.isFinite();
         inverseBindMatrices.push_back(joint.inverseBindMatrix);
-        bindRotations.push_back(flat ? std::nullopt : std::optional(joint.inverseBindMatrix.decompose().rotation));
+        bindTurns.push_back(flat ? std::nullopt : std::optional(getTurn(math::Transform3D::fromMatrix(joint.inverseBindMatrix))));
     }
 }
 
@@ -119,7 +119,11 @@ void Skin3D::computePalette(const Pose3D& pose, std::span<math::Mat4> palette) c
     math::MatrixBatch::multiplyPairs(palette, inverseBindMatrices, palette);
 }
 
-// The rotation of a bone in the space of the skeleton is the rotation of each bone above it in turn, which holds even where a scale of zero hides a bone from its matrix.
+math::Transform3D Skin3D::getTurn(const math::Transform3D& placed) noexcept {
+    return {.rotation = placed.rotation, .scale = {std::copysign(1.0F, placed.scale.x), std::copysign(1.0F, placed.scale.y), std::copysign(1.0F, placed.scale.z)}};
+}
+
+// The rotation of a bone in the space of the skeleton is the rotation of each bone above it in turn, which holds even where a scale of zero hides a bone from its matrix. The mirrors of the bones go along, since those of a bone that is mirrored at rest meet the ones of its inverse bind matrix.
 void Skin3D::computeDualQuatPalette(const Pose3D& pose, std::span<math::DualQuat> palette) const {
     checkPose(pose, palette.size());
     const std::span<const math::Mat4> model = pose.getModelMatrices();
@@ -127,17 +131,17 @@ void Skin3D::computeDualQuatPalette(const Pose3D& pose, std::span<math::DualQuat
     const std::span<const Skeleton3D::Bone> bones = skeleton->getBones();
     for (std::size_t index = 0; index < joints.size(); ++index) {
         const std::size_t bone = joints[index].bone;
-        math::Quat rotation = local[bone].rotation;
+        math::Transform3D turn = getTurn(local[bone]);
         for (std::optional<std::size_t> parent = bones[bone].parent; parent; parent = bones[*parent].parent) {
-            rotation = local[*parent].rotation * rotation;
+            turn = getTurn(local[*parent]) * turn;
         }
 
-        if (!bindRotations[index]) {
+        if (!bindTurns[index]) {
             throw std::domain_error(std::format("The inverse bind matrix of joint {} of the skin scales an axis to zero or to infinity, so it holds no rotation for dual quaternion skinning. Skin it with matrices.", index));
         }
 
         const math::Vec3 translation = model[bone].apply(inverseBindMatrices[index].getTranslation());
-        palette[index] = math::DualQuat::fromRotationTranslation((rotation * *bindRotations[index]).getNormalized(), translation);
+        palette[index] = math::DualQuat::fromRotationTranslation((turn * *bindTurns[index]).foldMirrors().rotation.getNormalized(), translation);
     }
 }
 

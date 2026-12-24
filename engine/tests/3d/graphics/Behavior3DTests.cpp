@@ -392,7 +392,8 @@ TEST_F(Behavior3DTest, SetsTheWeightsOfTheMorphTargets) {
 // A graph sees the camera of the last frame in the space of the root of its copy, and none before a view shows its world.
 TEST_F(Behavior3DTest, ReadsTheCameraThatShowsItsCopy) {
     ASSERT_TRUE(app.readShaders3D());
-    const Behavior3D behavior = behaviorOf(place("house.glb", {2.0F, 0.0F, 0.0F}));
+    nodes3d::Node3D root = place("house.glb", {2.0F, 0.0F, 0.0F});
+    const Behavior3D behavior = behaviorOf(root);
     constexpr std::string_view kPosition = "/extensions/KHR_interactivity/activeCamera/position";
     EXPECT_TRUE(std::isnan(behavior.getProperty(kPosition).numbers[0]));
 
@@ -409,6 +410,16 @@ TEST_F(Behavior3DTest, ReadsTheCameraThatShowsItsCopy) {
     EXPECT_NEAR(behavior.getProperty("/extensions/KHR_interactivity/activeCamera/perspective/yfov").getFloat(), camera.fieldOfView, 1e-4);
     EXPECT_NEAR(behavior.getProperty("/extensions/KHR_interactivity/activeCamera/perspective/zfar").getFloat(), 40.0, 1e-4);
     EXPECT_TRUE(std::isnan(behavior.getProperty("/extensions/KHR_interactivity/activeCamera/orthographic/xmag").getFloat()));
+
+    // The camera looks the same way through the copy that a negative scale mirrors.
+    for (const math::Vec3 mirror : {math::Vec3{-1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, -1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, -1.0F}}) {
+        root.setScale(mirror);
+        camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F);
+        app.frames(1);
+        const Value turn = behavior.getProperty("/extensions/KHR_interactivity/activeCamera/rotation");
+        const nodes3d::Node3D shown = root.add({.rotation = {static_cast<float>(turn.numbers[0]), static_cast<float>(turn.numbers[1]), static_cast<float>(turn.numbers[2]), static_cast<float>(turn.numbers[3])}});
+        EXPECT_TRUE(math::Vec3::approximately(shown.getWorldMatrix().applyVector(math::Vec3::forward()), camera.rotation.rotate(math::Vec3::forward()), 1e-4F)) << mirror.x << " " << mirror.y << " " << mirror.z;
+    }
 }
 
 // A copy keeps its handle as its file reloads, and the graph starts again from the new file.

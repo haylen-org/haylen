@@ -933,6 +933,26 @@ TEST_F(Animator3DTest, TurnsItsNodeAlongTheCurveOfTheClipOrLeavesTheMotionToTheA
     EXPECT_EQ(animator.getRootDelta().position, math::Vec3{});
 }
 
+// The mirror image of a character walks the mirror image of its curve.
+TEST_F(Animator3DTest, WalksTheCurveOfTheClipMirroredWithItsCharacter) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    std::vector<nodes3d::Node3D> walkers;
+    std::vector<Animator3D> animators;
+    for (const math::Vec3 mirror : {math::Vec3{1.0F, 1.0F, 1.0F}, math::Vec3{-1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, -1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, -1.0F}}) {
+        Animator3D& animator = animators.emplace_back(addAnimator(walkers.emplace_back(tree->add({.scale = mirror}))));
+        animator.setSkeleton(arm());
+        animator.addClip(curve());
+        animator.setRootMotion(Animator3D::RootMotion{.bone = "Root"});
+        animator.setClip("curve");
+    }
+
+    app.frames(90, 1.0 / 60.0);
+    for (std::size_t walker = 1; walker < walkers.size(); ++walker) {
+        const math::Mat4 mirror = math::Mat4::compose({}, math::Quat::identity(), walkers[walker].getScale());
+        EXPECT_TRUE(math::Mat4::approximately(walkers[walker].getWorldMatrix(), mirror * walkers[0].getWorldMatrix(), 1e-4F)) << walker;
+    }
+}
+
 // A crowd moves its clips on the job system and shares the poses of the walkers in step, while its events reach the listeners in the order of the animators, and a frame of it allocates nothing.
 TEST_F(Animator3DTest, MovesACrowdOnTheJobSystemWithItsEventsInTheOrderOfItsAnimators) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
