@@ -25,7 +25,7 @@ function Menu:enter()
         padding = {32, 48},
         gap = 24,
         ui.pageHeader{id = 'header', title = haylen.config.name, caption = Menu.caption()},
-        ui.segmentedControl{id = 'filter', width = Menu.filterWidth, items = catalog.filters, selected = catalog.filter, onChange = function(event)
+        ui.segmentedControl{id = 'filter', accessibilityLabel = 'Tests to show', width = Menu.filterWidth, items = catalog.filters, selected = catalog.filter, onChange = function(event)
             self:filter(event.value)
         end},
         ui.row{id = 'actions', gap = 16, children = self:actions()},

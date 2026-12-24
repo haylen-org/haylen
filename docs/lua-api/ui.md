@@ -1830,7 +1830,7 @@ The grid only reports moves, so the app moves its items and sets the new slots. 
 | `selected` | string | none | The id of the highlighted slot. |
 | `draggable` | boolean | `true` | Lets the player drag and carry items. Without it, accept selects a slot. Slots take the drops of payloads whose type `accepts` names, `'item'` by default. |
 
-A slot is a table with a unique `id` string and these optional keys: `image`, `count` and `enabled`. The `count` is text drawn on a dark pill in the bottom corner on the end side, in the theme colors `tooltip` and `onTooltip`, so it reads over any picture. Slots without an id raise `The property "slots" of a "slotGrid" must hold objects with an id.`. A repeated id raises `The property "slots" of a "slotGrid" uses the slot id "<id>" more than once.`. An unknown key raises `Unknown key "<key>" in "slotGrid.slots".`.
+A slot is a table with a unique `id` string and these optional keys: `image`, `count`, `accessibilityLabel` and `enabled`. The `accessibilityLabel` is what screen readers say that the slot holds, such as `Potion`, before its count. Nothing draws it, so give one to every slot, an empty one included. The `count` is text drawn on a dark pill in the bottom corner on the end side, in the theme colors `tooltip` and `onTooltip`, so it reads over any picture. Slots without an id raise `The property "slots" of a "slotGrid" must hold objects with an id.`. A repeated id raises `The property "slots" of a "slotGrid" uses the slot id "<id>" more than once.`. An unknown key raises `Unknown key "<key>" in "slotGrid.slots".`.
 
 ```lua
 local ui = require('haylen.ui')

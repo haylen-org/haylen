@@ -119,7 +119,7 @@ function Values:enter()
                             self.value = event.value
                         end}},
                     },
-                    ui.segmentedControl{id = 'kind', selected = self.kind, items = {{id = 'text', text = 'Text'}, {id = 'number', text = 'Number'}, {id = 'boolean', text = 'Boolean'}, {id = 'list', text = 'List'}}, onChange = function(event)
+                    ui.segmentedControl{id = 'kind', accessibilityLabel = 'Type of the value', selected = self.kind, items = {{id = 'text', text = 'Text'}, {id = 'number', text = 'Number'}, {id = 'boolean', text = 'Boolean'}, {id = 'list', text = 'List'}}, onChange = function(event)
                         self.kind = event.value
                     end},
                     ui.grid{columns = 3, gap = 12, children = buttons},

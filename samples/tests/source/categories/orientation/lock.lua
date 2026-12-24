@@ -43,7 +43,7 @@ function Lock:enter()
         content = {ui.row{gap = 24, grow = 1, align = 'stretch',
             ui.card{width = 760, align = 'stretch', gap = 12,
                 ui.sectionTitle{text = 'Lock'},
-                ui.segmentedControl{id = 'lock', items = {{id = 'portrait', text = 'Portrait'}, {id = 'landscape', text = 'Landscape'}, {id = 'any', text = 'Any'}}, selected = self.lock, onChange = function(event)
+                ui.segmentedControl{id = 'lock', accessibilityLabel = 'Lock', items = {{id = 'portrait', text = 'Portrait'}, {id = 'landscape', text = 'Landscape'}, {id = 'any', text = 'Any'}}, selected = self.lock, onChange = function(event)
                     self.lock = event.value
                     self.answer = 'The system has not answered yet.'
                     haylen.spawn(function()

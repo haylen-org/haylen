@@ -45,9 +45,9 @@ function Themes:nodes()
     for index, name in ipairs(Themes.names) do
         themes[index] = {id = name, text = name:sub(1, 1):upper() .. name:sub(2)}
     end
-    local slots = {{id = 'a', image = 'interface/icons/sword.png'}, {id = 'b', image = 'interface/icons/apple.png', count = 3}, {id = 'c'}, {id = 'd', image = 'interface/themes/fantasy/icons/gem.png'}}
+    local slots = {{id = 'a', accessibilityLabel = 'Sword', image = 'interface/icons/sword.png'}, {id = 'b', accessibilityLabel = 'Apple', image = 'interface/icons/apple.png', count = 3}, {id = 'c', accessibilityLabel = 'Empty slot'}, {id = 'd', accessibilityLabel = 'Gem', image = 'interface/themes/fantasy/icons/gem.png'}}
     return {
-        ui.row{gap = 24, ui.label{text = 'Theme', font = 'heading'}, ui.segmentedControl{id = 'theme', width = 720, items = themes, selected = ui.theme(), onChange = function(event)
+        ui.row{gap = 24, ui.label{text = 'Theme', font = 'heading'}, ui.segmentedControl{id = 'theme', accessibilityLabel = 'Theme', width = 720, items = themes, selected = ui.theme(), onChange = function(event)
             ui.setTheme(event.value)
             self:describe()
         end}},
@@ -71,7 +71,7 @@ function Themes:nodes()
                     ui.slotGrid{columns = 4, slotSize = 80, slots = slots, selected = 'a'},
                     ui.label{text = 'The map tab'},
                 },
-                ui.segmentedControl{items = {{id = 'day', text = 'Day'}, {id = 'night', text = 'Night'}}, selected = 'day'},
+                ui.segmentedControl{accessibilityLabel = 'Time of day', items = {{id = 'day', text = 'Day'}, {id = 'night', text = 'Night'}}, selected = 'day'},
                 ui.row{wrap = true, gap = 12,
                     ui.button{text = 'Alert', onClick = function() ui.presentAlert{title = 'Set sail?', message = 'Alerts take the dialog surface of the theme.', actions = {{id = 'stay', text = 'Stay', role = 'cancel'}, {id = 'sail', text = 'Sail'}}, owner = self} end},
                     ui.button{text = 'Toast', onClick = function() ui.showMessage{text = 'A toast on its own surface', tone = 'success', owner = self} end},

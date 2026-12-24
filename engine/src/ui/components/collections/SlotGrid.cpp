@@ -11,7 +11,6 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -52,7 +51,7 @@ void SlotGrid::readSlots(PropertyReader& reader, std::string_view name, Invalida
             reader.fail(name, "must hold objects with an id");
         }
 
-        core::JsonValidator::requireKnownKeys(entry, {"id", "image", "count", "enabled"}, "\"slotGrid.slots\"");
+        core::JsonValidator::requireKnownKeys(entry, {"id", "image", "count", "accessibilityLabel", "enabled"}, "\"slotGrid.slots\"");
         Slot slot{.id = entry.at("id").get<std::string>()};
         if (!ids.insert(slot.id).second) {
             reader.fail(name, "uses the slot id \"" + slot.id + "\" more than once");
@@ -68,6 +67,10 @@ void SlotGrid::readSlots(PropertyReader& reader, std::string_view name, Invalida
 
         if (const auto count = entry.find("count"); count != entry.end()) {
             slot.count = TextValue::fromJson(*count, "slotGrid.slots.count");
+        }
+
+        if (const auto label = entry.find("accessibilityLabel"); label != entry.end()) {
+            slot.accessibilityLabel = TextValue::fromJson(*label, "slotGrid.slots.accessibilityLabel");
         }
 
         if (const auto enabled = entry.find("enabled"); enabled != entry.end()) {
@@ -87,7 +90,7 @@ void SlotGrid::readSlots(PropertyReader& reader, std::string_view name, Invalida
 core::Json SlotGrid::writeSlots(std::string_view) const {
     core::Json list = core::Json::array();
     for (const Slot& slot : slots) {
-        core::Json entry{{"id", slot.id}, {"image", slot.image}, {"count", PropertyWriter::toJson(slot.count)}, {"enabled", slot.enabled}};
+        core::Json entry{{"id", slot.id}, {"image", slot.image}, {"count", PropertyWriter::toJson(slot.count)}, {"accessibilityLabel", PropertyWriter::toJson(slot.accessibilityLabel)}, {"enabled", slot.enabled}};
         list.push_back(std::move(entry));
     }
 
@@ -215,6 +218,8 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D&
         Widgets::focusItem(context, state.id, state.bounds);
     }
 
+    addPart(context, item, slot, area);
+
     const bool draggable = getCommon().draggable;
     const bool moves = draggable || !getCommon().accepts.empty();
     const DragAndDrop::Result moved = moves ? DragAndDrop::handle(context, *this, slot.id, slot.image, state.id, area) : DragAndDrop::Result{};
@@ -255,9 +260,23 @@ void SlotGrid::paintCount(Painter& painter, Context& context, std::string_view c
     Typography::drawAligned(painter, context, Theme::Font::Caption, pill, context.getColor(Theme::Color::OnTooltip), count, Alignment::Center);
 }
 
+void SlotGrid::addPart(Context& context, ItemStack::Id item, const Slot& slot, const math::Rect2D& area) const {
+    if (!context.getAccessibility().isEnabled()) {
+        return;
+    }
+
+    std::string& label = context.getFrameText();
+    label.assign(context.getText(slot.accessibilityLabel));
+    if (const std::string_view count = context.getText(slot.count); !count.empty()) {
+        label.append(label.empty() ? "" : ", ").append(count);
+    }
+
+    const std::uint8_t states = (slot.id == selected ? platform::AccessibilityElement::Selected : 0) | (slot.enabled ? 0 : platform::AccessibilityElement::Disabled);
+    context.getAccessibility().addPart(context, item, area, platform::AccessibilityElement::Role::Button, label, states);
+}
+
 bool SlotGrid::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::List;
-    element.value.assign(selected);
     return true;
 }
 

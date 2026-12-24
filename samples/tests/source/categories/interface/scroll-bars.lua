@@ -62,7 +62,7 @@ function ScrollBars:enter()
         fixed = true,
         content = {
             ui.row{gap = 24,
-                ui.segmentedControl{id = 'scale', items = ScrollBars.scales, selected = 'design', onChange = function(event) self:applyScale(event.value) end},
+                ui.segmentedControl{id = 'scale', accessibilityLabel = 'Scale', items = ScrollBars.scales, selected = 'design', onChange = function(event) self:applyScale(event.value) end},
                 ui.label{id = 'gap', grow = 1, color = 'textMuted'},
             },
             ui.scroll{id = 'cards', grow = 1, height = 0, ui.grid{minColumnWidth = 400, gap = 16, children = self:cards()}},

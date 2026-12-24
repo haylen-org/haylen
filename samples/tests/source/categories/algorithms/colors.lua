@@ -38,7 +38,7 @@ function Colors:enter()
         hint = 'Pick a picture, and change how many cosines its placeholder keeps and how many colors its palette has. Each swatch writes its name in black or white, whichever reads better on it, with the contrast of the two.',
         code = Colors.code,
         controls = {
-            ui.segmentedControl{id = 'picture', items = items, selected = self.picture, onChange = function(event)
+            ui.segmentedControl{id = 'picture', accessibilityLabel = 'Picture', items = items, selected = self.picture, onChange = function(event)
                 self.picture = event.value
                 self:analyze()
             end},

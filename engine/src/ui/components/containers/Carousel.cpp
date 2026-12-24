@@ -81,6 +81,10 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
         Widgets::focusItem(context, swipe.id, swipe.bounds);
     }
 
+    if (!indicators) {
+        addPosition(context, swipe.id, area, count);
+    }
+
     int target = page;
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     const bool sliding = press && press->isHeld() && (press->part == swipe.id || press->won == GestureArena::Gesture::ScrollHorizontal);
@@ -238,6 +242,8 @@ int Carousel::interactIndicators(Context& context, const math::Rect2D& bounds, s
         Widgets::focusItem(context, pages.id, pages.bounds);
     }
 
+    addPosition(context, pages.id, pages.bounds, count);
+
     for (std::size_t index = 0; index < count; ++index) {
         context.pushId(static_cast<int>(index));
         const Widgets::Interaction state = Widgets::interact(context, getDot(context, dots, index).expanded(size * 0.5F), size, "##dot", false);
@@ -253,6 +259,21 @@ int Carousel::interactIndicators(Context& context, const math::Rect2D& bounds, s
     }
 
     return picked;
+}
+
+void Carousel::addPosition(Context& context, ItemStack::Id target, const math::Rect2D& area, std::size_t count) {
+    if (!context.getAccessibility().isEnabled() || count < 2) {
+        return;
+    }
+
+    if (page != describedPage || count != describedCount) {
+        describedPage = page;
+        describedCount = count;
+        positionText.arguments = core::Variant::fromMap({{"page", core::Variant::fromInteger(page)}, {"count", core::Variant::fromInteger(static_cast<std::int64_t>(count))}});
+        positionText.translation.revision = 0;
+    }
+
+    context.getAccessibility().addValuePart(context, target, area, platform::AccessibilityElement::Role::Slider, context.getText(EngineTexts::Id::Page), context.getText(positionText), platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement);
 }
 
 void Carousel::paint(PaintContext&, Painter& painter) {

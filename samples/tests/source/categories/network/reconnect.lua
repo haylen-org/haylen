@@ -31,7 +31,7 @@ function Reconnect:enter()
         focus = 'target',
         content = {ui.row{grow = 1, gap = 24,
             ui.panel{width = 560, align = 'stretch', gap = 12,
-                ui.segmentedControl{id = 'target', items = Reconnect.targets, selected = self.target, onChange = function(event)
+                ui.segmentedControl{id = 'target', accessibilityLabel = 'Service', items = Reconnect.targets, selected = self.target, onChange = function(event)
                     self.target = event.value
                     self:set('url', {text = services[self.target]})
                 end},

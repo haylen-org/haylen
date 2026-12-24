@@ -48,7 +48,7 @@ function Rotation:enter()
                 ui.button{id = 'quarter', text = 'Quarter turn', grow = 1, onClick = function() self:turn() end},
                 ui.button{id = 'shake', text = 'Shake', grow = 1, onClick = function() camera:addTrauma(0.8) end},
             },
-            ui.segmentedControl{id = 'mode', items = {{id = 'smooth', text = 'Ease the turns'}, {id = 'instant', text = 'Turn at once'}, {id = 'upright', text = 'Stay upright'}}, selected = camera.rotationMode, onChange = function(event)
+            ui.segmentedControl{id = 'mode', accessibilityLabel = 'Rotation of the camera', items = {{id = 'smooth', text = 'Ease the turns'}, {id = 'instant', text = 'Turn at once'}, {id = 'upright', text = 'Stay upright'}}, selected = camera.rotationMode, onChange = function(event)
                 camera.rotationMode = event.value
             end},
         },

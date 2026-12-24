@@ -57,8 +57,8 @@ function Playground:enter()
         code = Playground.code,
         hint = 'Pick a tool and click or tap the room. The sliders set the next body and change the chosen one, whose card reads its values. R or the X button starts over.',
         controls = {
-            ui.segmentedControl{id = 'tool', items = Playground.tools, selected = 'drop', onChange = function(event) self:pickTool(event.value) end},
-            ui.segmentedControl{id = 'kind', items = Playground.kinds, selected = 'box', onChange = function(event) self.kind = event.value end},
+            ui.segmentedControl{id = 'tool', accessibilityLabel = 'Tool', items = Playground.tools, selected = 'drop', onChange = function(event) self:pickTool(event.value) end},
+            ui.segmentedControl{id = 'kind', accessibilityLabel = 'Body', items = Playground.kinds, selected = 'box', onChange = function(event) self.kind = event.value end},
             ui.sectionTitle{text = 'The body'},
             slider('density', 'Density', 0.1, 20, 0.1, 1),
             slider('friction', 'Friction', 0, 1.5, 0.05, 2),

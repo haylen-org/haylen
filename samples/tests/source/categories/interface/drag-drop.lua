@@ -38,7 +38,7 @@ function DragDrop:slots()
     for index = 1, DragDrop.crateSize do
         local id = 'crate-' .. index
         local icon = self.crate[id]
-        slots[index] = {id = id, image = icon and layout.icon(icon) or nil}
+        slots[index] = {id = id, accessibilityLabel = icon or 'Empty slot', image = icon and layout.icon(icon) or nil}
     end
     return slots
 end

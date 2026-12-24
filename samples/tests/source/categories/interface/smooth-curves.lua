@@ -64,7 +64,7 @@ function SmoothCurves:enter()
         fixed = true,
         content = {
             ui.row{gap = 24,
-                ui.segmentedControl{id = 'scale', items = SmoothCurves.scales, selected = 'design', onChange = function(event) self:applyScale(event.value) end},
+                ui.segmentedControl{id = 'scale', accessibilityLabel = 'Scale', items = SmoothCurves.scales, selected = 'design', onChange = function(event) self:applyScale(event.value) end},
                 ui.label{id = 'density', grow = 1, color = 'textMuted'},
             },
             ui.row{grow = 1, gap = 16,

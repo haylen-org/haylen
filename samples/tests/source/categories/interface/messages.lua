@@ -40,7 +40,7 @@ function Messages:enter()
         content = {layout.columns{
             ui.column{grow = 1, gap = 24,
                 layout.section('Toasts at every position', {
-                    ui.segmentedControl{id = 'arrangement', items = {{id = 'list', text = 'List'}, {id = 'deck', text = 'Deck that opens'}, {id = 'depth', text = 'Deck'}}, selected = 'deck', onChange = function(event) self:arrange(event.value) end},
+                    ui.segmentedControl{id = 'arrangement', accessibilityLabel = 'Arrangement of the toasts', items = {{id = 'list', text = 'List'}, {id = 'deck', text = 'Deck that opens'}, {id = 'depth', text = 'Deck'}}, selected = 'deck', onChange = function(event) self:arrange(event.value) end},
                     ui.panel{height = 220, justify = 'spaceBetween', padding = 16,
                         ui.row{justify = 'spaceBetween', buttons[1], buttons[2], buttons[3]},
                         ui.label{text = 'The screen', align = 'center', color = 'textMuted'},

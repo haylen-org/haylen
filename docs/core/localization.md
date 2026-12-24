@@ -288,6 +288,8 @@ The interface writes a few texts by itself, such as the commands of the edit men
 | `haylen.ui.noPreview` | `This file has no preview.` | A `filePreview` shows it under the name of a file whose type has no view. |
 | `haylen.ui.opacity` | `Opacity` | Screen readers read it for the opacity of the picker of a `colorField`. |
 | `haylen.ui.outputMirror` | `On the external display` | Screen readers read it on iPhones and iPads for the elements of another display. |
+| `haylen.ui.page` | `Page` | Screen readers read it for the control that turns the pages of a `carousel`. |
+| `haylen.ui.pagePosition` | `{page} of {count}` | Screen readers read it for the page of a `carousel` that shows. |
 | `haylen.ui.paste` | `Paste` | The edit menu of a text field shows it where the system has no edit menu. |
 | `haylen.ui.previousMonth` | `Previous month` | Screen readers read it for a button of the calendar of a `datePicker`. |
 | `haylen.ui.remove` | `Remove` | Screen readers read it for the cross of a `chip`. |

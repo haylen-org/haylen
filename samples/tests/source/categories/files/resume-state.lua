@@ -30,7 +30,7 @@ function ResumeState:enter()
             },
             ui.panel{width = 560, grow = 1, gap = 16,
                 ui.sectionTitle{text = 'What the app keeps now'},
-                ui.segmentedControl{id = 'screen', items = ResumeState.screens, selected = 'map', onChange = function(event)
+                ui.segmentedControl{id = 'screen', accessibilityLabel = 'Screen', items = ResumeState.screens, selected = 'map', onChange = function(event)
                     self.state.screen = event.value
                     self:keep()
                 end},

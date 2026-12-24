@@ -11,6 +11,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -83,6 +84,9 @@ class SlotGrid final : public Component {
         std::string id;
         std::string image{};
         TextValue count{};
+
+        // What screen readers say the slot holds.
+        TextValue accessibilityLabel{};
         bool enabled = true;
     };
 
@@ -92,6 +96,8 @@ class SlotGrid final : public Component {
     [[nodiscard]] float getGap(Context& context) const;
     [[nodiscard]] math::Rect2D getSlotArea(Context& context, const math::Rect2D& bounds, std::size_t index) const;
     void drawSlot(Context& context, std::size_t index, const math::Rect2D& area, bool focusTarget);
+    // While the accessibility tree is enabled, every slot reads as an element of the grid, its label and its count separated by a comma, with whether it is selected.
+    void addPart(Context& context, ItemStack::Id item, const Slot& slot, const math::Rect2D& area) const;
     static void paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect2D& area);
 
     std::vector<Slot> slots;

@@ -59,7 +59,7 @@ function MatchTools:enter()
         hint = 'The left lane is where the server moves the boat and the right lane is what the player hears. Pick a network and compare the strip below, then record the match and watch the right lane play it again.',
         controls = {
             ui.label{text = 'Simulated network', font = 'caption', color = 'textMuted'},
-            ui.segmentedControl{id = 'network', items = {{id = 'none', text = 'None'}, {id = 'wifi', text = 'Wi-Fi'}, {id = 'mobile', text = 'Mobile'}, {id = 'poor', text = 'Poor'}}, selected = 'poor', onChange = function(event) self:setNetwork(event.value) end},
+            ui.segmentedControl{id = 'network', accessibilityLabel = 'Simulated network', items = {{id = 'none', text = 'None'}, {id = 'wifi', text = 'Wi-Fi'}, {id = 'mobile', text = 'Mobile'}, {id = 'poor', text = 'Poor'}}, selected = 'poor', onChange = function(event) self:setNetwork(event.value) end},
             ui.button{id = 'record', text = 'Record 3 seconds', onClick = function() self:record() end},
         },
         view = {1640, 760},

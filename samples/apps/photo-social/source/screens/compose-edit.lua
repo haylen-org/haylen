@@ -34,7 +34,7 @@ function ComposeEdit:layoutChanged(wide)
     local space = Style.space
     local preview = ui.image{id = 'preview', image = self.ready and Compose.preview or Compose.look(), fit = 'cover', aspectRatio = 1, accessibilityLabel = 'The picture of the post'}
     local tools = ui.column{gap = space.m, padding = wide and 0 or {space.m, 0},
-        ui.row{padding = {0, space.m}, ui.segmentedControl{id = 'crop', items = ComposeEdit.crops, selected = Compose.crop, grow = 1, onChange = function(event)
+        ui.row{padding = {0, space.m}, ui.segmentedControl{id = 'crop', accessibilityLabel = 'Crop', items = ComposeEdit.crops, selected = Compose.crop, grow = 1, onChange = function(event)
             self:change('crop', event.value)
         end}},
         ui.label{text = 'Filters', font = 'button', color = 'textMuted', margin = {0, space.m}},

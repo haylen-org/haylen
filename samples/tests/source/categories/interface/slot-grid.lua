@@ -30,7 +30,7 @@ function SlotGrid.slots(grid, prefix, size)
     for index = 1, size do
         local id = prefix .. '-' .. index
         local item = grid[id]
-        list[index] = {id = id, image = item and layout.icon(item.icon) or nil, count = item and item.count or nil}
+        list[index] = {id = id, accessibilityLabel = item and item.icon or 'Empty slot', image = item and layout.icon(item.icon) or nil, count = item and item.count or nil}
     end
     return list
 end

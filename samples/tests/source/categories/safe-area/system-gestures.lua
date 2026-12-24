@@ -53,7 +53,7 @@ function SystemGestures:enter()
             ui.scroll{grow = 1, align = 'stretch', ui.column{gap = 24, align = 'stretch',
                 ui.card{gap = 12,
                     ui.sectionTitle{text = 'System gestures'},
-                    ui.segmentedControl{id = 'gestures', items = SystemGestures.modes, selected = window.systemGestures(), onChange = function(event) window.setSystemGestures(event.value) end},
+                    ui.segmentedControl{id = 'gestures', accessibilityLabel = 'System gestures', items = SystemGestures.modes, selected = window.systemGestures(), onChange = function(event) window.setSystemGestures(event.value) end},
                 },
                 ui.card{gap = 12, ui.sectionTitle{text = 'Platforms'}, areas.platformTable('What the gestures do', SystemGestures.platforms)},
             }},

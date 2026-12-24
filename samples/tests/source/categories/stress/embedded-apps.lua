@@ -66,7 +66,7 @@ function EmbeddedApps:enter()
             self.readout.node,
             ui.divider{},
             ui.label{text = 'Embedded apps', font = 'caption', color = 'textMuted'},
-            ui.segmentedControl{id = 'count', items = EmbeddedApps.counts, selected = tostring(EmbeddedApps.startCount), onChange = function(event) self:show(tonumber(event.value)) end},
+            ui.segmentedControl{id = 'count', accessibilityLabel = 'Embedded apps', items = EmbeddedApps.counts, selected = tostring(EmbeddedApps.startCount), onChange = function(event) self:show(tonumber(event.value)) end},
             ui.button{id = 'restart', text = 'Start them again', onClick = function() self:restart() end},
         },
         focus = 'count',

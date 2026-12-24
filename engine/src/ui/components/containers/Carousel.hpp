@@ -9,8 +9,11 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
@@ -73,6 +76,9 @@ class Carousel final : public Component {
     [[nodiscard]] int interactIndicators(Context& context, const math::Rect2D& bounds, std::size_t count);
     void turn(Context& context, int target, std::size_t count);
 
+    // Reads the focus target of the carousel to screen readers as a slider over its pages, which tells the page that shows and how many there are and turns the pages.
+    void addPosition(Context& context, ItemStack::Id target, const math::Rect2D& area, std::size_t count);
+
     int page = 1;
     bool loop = false;
     bool indicators = true;
@@ -89,6 +95,11 @@ class Carousel final : public Component {
     // The states of the back and forward arrows and the dot under the pointer, which the highlight paints.
     std::array<InteractionState, 2> arrowStates{};
     int hoveredDot = -1;
+
+    // The position that screen readers read, which keeps its translation until the page or the count of pages changes.
+    TextValue positionText = EngineTexts::toValue(EngineTexts::Id::PagePosition);
+    int describedPage = 0;
+    std::size_t describedCount = 0;
 };
 
 } // namespace haylen::ui

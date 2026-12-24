@@ -66,7 +66,7 @@ function Lifecycle:enter()
         ui.button{id = 'chime', text = 'Play a chime', variant = 'primary', onClick = function() audio.play(sounds.get('audio/ui/confirm.ogg'), {bus = 'ui'}) end},
         ui.toggle{id = 'mute', text = 'Mute while not active', checked = self.saved.muteOnFocusLoss, onChange = function(event) haylen.setLifecycle({muteOnFocusLoss = event.checked}) end},
         ui.label{text = 'Halt the app', font = 'caption'},
-        ui.segmentedControl{id = 'halt', items = {{id = 'never', text = 'Never'}, {id = 'background', text = 'In the background'}, {id = 'inactive', text = 'While not active'}}, selected = self.saved.halt, onChange = function(event) haylen.setLifecycle({halt = event.value}) end},
+        ui.segmentedControl{id = 'halt', accessibilityLabel = 'Halt the app', items = {{id = 'never', text = 'Never'}, {id = 'background', text = 'In the background'}, {id = 'inactive', text = 'While not active'}}, selected = self.saved.halt, onChange = function(event) haylen.setLifecycle({halt = event.value}) end},
     }
     for _, note in ipairs(kNotes) do
         controls[#controls + 1] = ui.label{text = note, color = 'textMuted', font = 'caption'}

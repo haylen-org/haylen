@@ -114,6 +114,8 @@ TEST_F(AccessibilityTreeTest, DescribesEveryKindWithItsRoleLabelValueAndState) {
             ui.radioGroup{items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, selected = 'hard', accessibilityLabel = 'Difficulty'},
             ui.segmentedControl{id = 'quality', items = {{id = 'low', text = 'Low'}, {id = 'medium', text = 'Medium'}, {id = 'high', text = 'High', enabled = false}}, selected = 'medium', accessibilityLabel = 'Quality'},
             ui.progress{value = 0.5, text = 'Download'},
+            ui.slotGrid{accessibilityLabel = 'Bag', slots = {{id = 'one', accessibilityLabel = 'Potion', count = 3}, {id = 'two', accessibilityLabel = 'Empty slot'}}, selected = 'one'},
+            ui.carousel{page = 2, height = 40, ui.label{text = 'Dawn'}, ui.label{text = 'Dusk'}, ui.label{text = 'Night'}},
             ui.image{image = 'map.svg'},
             ui.image{image = 'map.svg', accessibilityLabel = 'Map'},
             ui.richText{text = 'A [b]bold[/b] [lb]word[rb]'},
@@ -165,6 +167,14 @@ TEST_F(AccessibilityTreeTest, DescribesEveryKindWithItsRoleLabelValueAndState) {
     EXPECT_EQ(get("Low").actions, Element::Activate);
     EXPECT_EQ(get("High").states, Element::Disabled);
     EXPECT_EQ(get("Download").value, "50%");
+
+    // The slots of a grid read their name and their count, and the pages of a carousel tell where they stand.
+    EXPECT_EQ(get("Potion, 3").parent, get("Bag").id);
+    EXPECT_TRUE(get("Potion, 3").has(Element::Selected));
+    EXPECT_FALSE(get("Empty slot").has(Element::Selected));
+    EXPECT_EQ(get("Page").role, Element::Role::Slider);
+    EXPECT_EQ(get("Page").value, "2 of 3");
+    EXPECT_EQ(get("Page").actions, Element::Focus | Element::Increment | Element::Decrement);
 
     // Images are decorative until they have a label, hidden nodes leave their children out and the app names roles and hints of its own.
     EXPECT_EQ(get("Map").role, Element::Role::Image);

@@ -133,7 +133,7 @@ function Profile:headTemplate()
             ui.label{part = 'accountText', bind = {text = 'accountText'}, text = '', color = 'textMuted', grow = 1},
             ui.button{part = 'account', bind = {text = 'accountAction'}, text = '', variant = 'link'},
         },
-        ui.segmentedControl{part = 'section', bind = {visible = 'mine', selected = 'section'}, items = Profile.sections, selected = 'posts', visible = false},
+        ui.segmentedControl{part = 'section', accessibilityLabel = 'Section of the profile', bind = {visible = 'mine', selected = 'section'}, items = Profile.sections, selected = 'posts', visible = false},
     }
 end
 

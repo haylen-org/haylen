@@ -79,7 +79,7 @@ function StreamedMap:enter()
                 ui.button{id = 'zoomIn', text = 'Zoom in', grow = 1, onClick = function() self:zoomBy(2) end},
             },
             ui.label{text = 'Build time per frame', font = 'caption', color = 'textMuted'},
-            ui.segmentedControl{id = 'budget', items = StreamedMap.budgets, selected = tostring(StreamedMap.startBudget), onChange = function(event) self:setBudget(tonumber(event.value)) end},
+            ui.segmentedControl{id = 'budget', accessibilityLabel = 'Build time per frame', items = StreamedMap.budgets, selected = tostring(StreamedMap.startBudget), onChange = function(event) self:setBudget(tonumber(event.value)) end},
             ui.toggle{id = 'outlines', text = 'Chunk outlines', checked = true, onChange = function(event) self.outlines = event.checked end},
             ui.button{id = 'newWorld', text = 'New world', onClick = function() self:newWorld() end},
         },

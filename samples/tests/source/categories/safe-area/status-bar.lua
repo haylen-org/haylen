@@ -53,7 +53,7 @@ function StatusBar:enter()
             ui.scroll{grow = 1, align = 'stretch', ui.column{gap = 24, align = 'stretch',
                 ui.card{gap = 12,
                     ui.sectionTitle{text = 'Status bar'},
-                    ui.segmentedControl{id = 'bar', items = {{id = 'hidden', text = 'Hidden'}, {id = 'auto', text = 'Auto'}, {id = 'light', text = 'Light'}, {id = 'dark', text = 'Dark'}}, selected = self.bar, onChange = function(event)
+                    ui.segmentedControl{id = 'bar', accessibilityLabel = 'Status bar', items = {{id = 'hidden', text = 'Hidden'}, {id = 'auto', text = 'Auto'}, {id = 'light', text = 'Light'}, {id = 'dark', text = 'Dark'}}, selected = self.bar, onChange = function(event)
                         self.bar = event.value
                         window.setStatusBar(event.value)
                     end},

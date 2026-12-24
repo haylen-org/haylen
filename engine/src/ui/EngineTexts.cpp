@@ -62,6 +62,10 @@ std::optional<std::string_view> EngineTexts::findDefault(std::string_view key) n
         return platform::Accessibility::kOutputMirrorLabel;
     case Id::ListEnd:
         return "End of the list";
+    case Id::Page:
+        return "Page";
+    case Id::PagePosition:
+        return "{page} of {count}";
     }
 
     return std::nullopt;

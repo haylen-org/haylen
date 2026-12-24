@@ -129,7 +129,7 @@ function ManyMeshes:enter()
                 ui.button{id = 'remove', text = 'Remove ' .. Readout.count(ManyMeshes.step), grow = 1, onClick = function() self:removeToys(ManyMeshes.step) end},
             },
             ui.label{text = 'Motion', font = 'caption', color = 'textMuted'},
-            ui.segmentedControl{id = 'motion', items = ManyMeshes.motions, selected = 'every', onChange = function(event) self:setMotion(event.value) end},
+            ui.segmentedControl{id = 'motion', accessibilityLabel = 'Motion', items = ManyMeshes.motions, selected = 'every', onChange = function(event) self:setMotion(event.value) end},
             ui.label{id = 'motionHelp', text = ManyMeshes.help.every, font = 'caption'},
             ui.toggle{id = 'lods', text = 'Levels of detail', checked = true, onChange = function(event) self:setLods(event.checked) end},
             ui.toggle{id = 'shadows', text = 'Shadows of the sun', checked = true, onChange = function(event) self:setShadows(event.checked) end},

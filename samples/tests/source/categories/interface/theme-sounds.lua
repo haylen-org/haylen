@@ -72,7 +72,7 @@ function ThemeSounds:nodes()
             end},
             ui.checkbox{text = 'Show hints', checked = true, onChange = self:heardFrom('Show hints')},
             ui.radioGroup{items = {{id = 'easy', text = 'Easy'}, {id = 'normal', text = 'Normal'}, {id = 'hard', text = 'Hard'}}, selected = 'normal', onChange = self:heardFrom('Difficulty')},
-            ui.segmentedControl{items = {{id = 'day', text = 'Day'}, {id = 'night', text = 'Night'}}, selected = 'day', onChange = self:heardFrom('Time of day')},
+            ui.segmentedControl{accessibilityLabel = 'Time of day', items = {{id = 'day', text = 'Day'}, {id = 'night', text = 'Night'}}, selected = 'day', onChange = self:heardFrom('Time of day')},
         }),
         layout.section('Steps and typing', {grow = 1, align = 'stretch',
             ui.slider{value = 5, min = 0, max = 10, step = 1, showValue = true, onChange = self:heardFrom('Volume')},

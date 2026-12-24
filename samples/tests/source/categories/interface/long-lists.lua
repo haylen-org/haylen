@@ -79,7 +79,7 @@ function LongLists:columns()
         }),
         layout.section('Scroll to an entry', {grow = 1, align = 'stretch',
             ui.numberField{id = 'target', accessibilityLabel = 'Entry to scroll to', value = self.target, min = 1, max = LongLists.count, onChange = function(event) self.target = event.value end},
-            ui.segmentedControl{id = 'align', items = {{id = 'start', text = 'Start'}, {id = 'center', text = 'Center'}, {id = 'end', text = 'End'}}, selected = self.align, onChange = function(event)
+            ui.segmentedControl{id = 'align', accessibilityLabel = 'Place of the entry', items = {{id = 'start', text = 'Start'}, {id = 'center', text = 'Center'}, {id = 'end', text = 'End'}}, selected = self.align, onChange = function(event)
                 self.align = event.value
             end},
             ui.button{id = 'go', text = 'Go', variant = 'primary', align = 'stretch', onClick = function()
