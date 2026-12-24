@@ -5145,7 +5145,7 @@ ui.removeImage('@portrait')
 
 #### Events and handlers
 
-Components report what the player does as events. A key of a node table is a handler when it starts with `on` followed by an upper-case letter and holds a function. It answers the event named by the rest of the key, with a lower-case first letter: `onClick` answers `click` and `onChange` answers `change`. A handler key that holds anything other than a function is read as a property, and raises `The property "<key>" of a "<kind>" does not exist.`. The engine does not check that the kind reports the event, so a handler for an event the kind never reports is never called.
+Components report what the player does as events. A key of a node table is a handler when it starts with `on` followed by an upper-case letter and holds a function. It answers the event named by the rest of the key, with a lower-case first letter: `onClick` answers `click` and `onChange` answers `change`. A handler key that holds anything other than a function is read as a property, and raises `The property "<key>" of a "<kind>" does not exist.`. A function under any other key raises `The property "<key>" of a "<kind>" takes no function. A handler of an event starts with "on" and an upper-case letter, such as "onClick".`, and an object, such as a `Color` in place of its text, raises `The property "<key>" of a "<kind>" takes a boolean, a number, a string or a table of them, not a <type>.`. The engine does not check that the kind reports the event, so a handler for an event the kind never reports is never called.
 
 A node with handlers and no `id` gets an id from the engine, such as `#1`, which handlers see as `event.id`. The method `gui:set` adds or replaces handlers, `gui:removeHandler` removes one, and the handlers of a node leave with it. A handler receives one table with the values of the event plus these fields:
 
@@ -7524,6 +7524,8 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The property "items.iconColor" of a "<kind>" must name a theme color such as "accent" or "textMuted", or be "false".` | Raised by [Items](#items), as its section explains. |
 | `A UI image made at run time has a name that starts with "@" and holds no "/", such as "@minimap", not "<name>".` | Raised by `ui.setImage`, as its section explains. |
 | `The property "<key>" of a "<kind>" does not exist.` | Raised by [Events and handlers](#events-and-handlers), as its section explains. |
+| `The property "<key>" of a "<kind>" takes a boolean, a number, a string or a table of them, not a <type>.` | Raised by [Events and handlers](#events-and-handlers), as its section explains. |
+| `The property "<key>" of a "<kind>" takes no function. A handler of an event starts with "on" and an upper-case letter, such as "onClick".` | Raised by [Events and handlers](#events-and-handlers), as its section explains. |
 | `A screen needs a "build" method that returns the node table of its GUI.` | Raised by `ui.Screen`, as its section explains. |
 | `The "build" method of a screen must return a node table, not <type>.` | Raised by `ui.Screen`, as its section explains. |
 | `The "duration" of a navigation transition is a finite number of seconds, 0 or more.` | Raised by [Transitions](#transitions), as its section explains. |

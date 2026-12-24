@@ -49,6 +49,7 @@
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/MountLink.hpp"
 #include "haylen/ui/PopupPlacement.hpp"
+#include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -152,7 +153,7 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
     const int base = lua_gettop(L);
     haylen::core::Json json = haylen::core::Json::object();
     lua_getfield(L, node, "kind");
-    const bool collection = lua_type(L, -1) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, -1) == "collection";
+    const std::string kind = lua_type(L, -1) == LUA_TSTRING ? lua::Stack::read<std::string>(L, -1) : std::string();
     lua_pop(L, 1);
 
     lua_newtable(L);
@@ -180,7 +181,7 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
             lua_setfield(L, collected, event->c_str());
             hasHandlers = true;
         } else if (const std::string name = lua::Stack::read<std::string>(L, key); name != "children") {
-            json[name] = collection && name == "types" ? convertTypes(L, value, depth, count) : lua::JsonConverter::read(L, value);
+            json[name] = kind == "collection" && name == "types" ? convertTypes(L, value, depth, count) : convertValue(L, value, name, kind);
         }
 
         lua_pop(L, 1);
@@ -226,6 +227,24 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
 
     lua_settop(L, base);
     return json;
+}
+
+haylen::core::Json UiBinding::convertValue(lua_State* L, int index, std::string_view name, std::string_view kind) {
+    try {
+        return lua::JsonConverter::read(L, index);
+    } catch (const std::invalid_argument& failure) {
+        const std::string property = std::format("The property \"{}\" of {}", name, haylen::ui::PropertyReader::describeKind(kind.empty() ? "node" : kind));
+        if (lua_isfunction(L, index)) {
+            throw std::invalid_argument(property + " takes no function. A handler of an event starts with \"on\" and an upper-case letter, such as \"onClick\".");
+        }
+
+        if (!lua_isuserdata(L, index)) {
+            throw std::invalid_argument(property + " is invalid: " + failure.what());
+        }
+
+        const bool named = luaL_getmetafield(L, index, "__name") == LUA_TSTRING;
+        throw std::invalid_argument(std::format("{} takes a boolean, a number, a string or a table of them, not a {}.", property, named ? lua_tostring(L, -1) : luaL_typename(L, index)));
+    }
 }
 
 haylen::core::Json UiBinding::convertTemplate(lua_State* L, int index) {
@@ -291,7 +310,7 @@ haylen::core::Json UiBinding::convertTypes(lua_State* L, int index, std::size_t 
 }
 
 // Converts a properties table for `set`, collecting its handlers by event name into the table at the collected index. Every other key must be a property, and the types of a collection convert their templates.
-haylen::core::Json UiBinding::convertProperties(lua_State* L, int index, int collected, bool collection) {
+haylen::core::Json UiBinding::convertProperties(lua_State* L, int index, int collected, std::string_view kind) {
     luaL_checktype(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     haylen::core::Json json = haylen::core::Json::object();
@@ -306,7 +325,7 @@ haylen::core::Json UiBinding::convertProperties(lua_State* L, int index, int col
             luaL_argcheck(L, lua_type(L, key) == LUA_TSTRING, index, "property names must be strings");
             const std::string name = lua::Stack::read<std::string>(L, key);
             std::size_t count = 0;
-            json[name] = collection && name == "types" ? convertTypes(L, value, 1, count) : lua::JsonConverter::read(L, value);
+            json[name] = kind == "collection" && name == "types" ? convertTypes(L, value, 1, count) : convertValue(L, value, name, kind);
         }
 
         lua_pop(L, 1);
@@ -542,7 +561,7 @@ int UiBinding::guiSet(lua_State* L) {
     lua_newtable(L);
     const int collected = lua_gettop(L);
     const haylen::ui::Component* node = self.find(id);
-    self.set(id, convertProperties(L, 3, collected, node != nullptr && node->getKind() == "collection"));
+    self.set(id, convertProperties(L, 3, collected, node != nullptr ? node->getKind() : std::string_view()));
 
     storeHandlers(L, handlers, id, collected);
     listenToEvents(L, self, id, collected);

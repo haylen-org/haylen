@@ -388,7 +388,9 @@ TEST_F(UiTest, ReportsMistakes) {
     EXPECT_NE(fixture.lua("ui.mount(ui.column{ui.label{}, children = {}})").find("not both"), std::string::npos);
     EXPECT_NE(fixture.lua("ui.mount(ui.label{}, {placement = 'floor'})").find("must be \"safe\" or \"screen\""), std::string::npos);
     EXPECT_NE(fixture.lua("ui.mount(ui.label{}, {depth = 1})").find("Unknown option \"depth\""), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.mount(ui.label{text = function() end})").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.mount(ui.button{click = function() end})").find("The property \"click\" of a \"button\" takes no function. A handler of an event starts with \"on\" and an upper-case letter, such as \"onClick\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.mount(ui.label{color = require('haylen.math').color('#FF66CCFF')})").find("The property \"color\" of a \"label\" takes a boolean, a number, a string or a table of them, not a haylen.Color."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.mount(ui.slider{id = 'volume'}):set('volume', {value = 0 / 0})").find("The property \"value\" of a \"slider\" is invalid: A number that is not finite cannot be converted to JSON."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.mount({kind = 'label', [true] = 1})").find("keys must be strings"), std::string::npos);
 
     // clang-format off
