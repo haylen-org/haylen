@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -20,6 +21,7 @@ ContractApplication::~ContractApplication() {
 void ContractApplication::start(Engine& engine) {
     session = engine.getDevelopmentSession();
     if (session != nullptr) {
+        debugger.attach(session);
         session->setAdapter(&debugger);
         const io::PackageWatcher::Rule folder{.folder = std::string(io::Path::directory(entry)), .extension = {}};
         if (auto* hotReload = engine.findService<platform::HotReloadPlugin>()) {
@@ -59,6 +61,7 @@ void ContractApplication::detach() noexcept {
     reloads.disconnect();
     if (session != nullptr) {
         session->setAdapter(nullptr);
+        debugger.attach(nullptr);
         session = nullptr;
     }
 }
@@ -67,8 +70,17 @@ bool ContractApplication::Debugger::isHalted() const noexcept {
     return runtime.isHalted();
 }
 
+// A request that the runtime refuses, such as every request to a runtime without a debugger, is answered with its sentence, since the editor waits for the answer.
 void ContractApplication::Debugger::receive(Json message) {
-    runtime.receiveDebugMessage(message.dump());
+    try {
+        runtime.receiveDebugMessage(message.dump());
+    } catch (const ContractError& refusal) {
+        if (session == nullptr || message.value("type", "") != "request") {
+            throw;
+        }
+
+        session->sendDebug({{"seq", ++sequence}, {"type", "response"}, {"request_seq", message.value("seq", 0)}, {"success", false}, {"command", message.value("command", "")}, {"message", refusal.what()}});
+    }
 }
 
 void ContractApplication::Debugger::disconnect() {

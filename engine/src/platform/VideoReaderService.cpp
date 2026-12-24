@@ -41,15 +41,15 @@ void VideoReaderService::seek(double seconds) {
     decoder->seek(seconds);
 }
 
-void VideoReaderService::play(double rate) noexcept {
+void VideoReaderService::play(double rate) {
     decoder->play(rate);
 }
 
-void VideoReaderService::pause() noexcept {
+void VideoReaderService::pause() {
     decoder->pause();
 }
 
-double VideoReaderService::getTime() noexcept {
+double VideoReaderService::getTime() {
     return decoder->getTime();
 }
 

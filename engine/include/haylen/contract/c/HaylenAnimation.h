@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `f82c2e5804d315fdd179e1a57e26ff6662f8bb19fef21afe7d379870ebbeb13e`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `9aa0a60b46bb00b193da85244c950331fe3b71bd04d44192a97eff806b4ca9af`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -190,7 +190,6 @@ typedef struct HaylenAnimationTrackTable {
     // Applies the value of a target of the track for one update of an animator.
     HaylenResult (*apply)(void* self, const HaylenAnimationTrackSample* sample, HaylenError* error);
     // Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play.
-    // The pointer may be null. The animator blends the target from zero, and a target that no clip keys anymore goes to zero.
     HaylenResult (*getRest)(void* self, uint64_t tree, uint64_t node, HaylenString target, HaylenVec4* result, HaylenError* error);
 } HaylenAnimationTrackTable;
 

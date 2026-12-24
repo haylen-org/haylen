@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4f493b09b94b3c21e44957f3f1dc4a6d841893f28f0993a16a19828e6acbe8be`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `7ffeb076c1d2ad547fc8b14cc2c0b26b1508263572e9341025817073e2225150`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -608,9 +608,9 @@ typedef struct HaylenCoreApplicationTable {
     // Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call.
     // The pointer may be null. Every changed source starts the app again.
     HaylenResult (*reload)(void* self, HaylenString path, HaylenBytes source, uint32_t* result, HaylenError* error);
-    // Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure.
-    // The pointer may be null. A call then does nothing.
-    void (*receiveDebugMessage)(void* self, HaylenString message);
+    // Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A failure answers the request of the message with its sentence, so an editor that attaches to a runtime without a debugger says so.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The runtime of the app has no debugger."
+    HaylenResult (*receiveDebugMessage)(void* self, HaylenString message, HaylenError* error);
     // Tells the runtime that the debugger client left, so it forgets its breakpoints and lets a halt go.
     // The pointer may be null. A call then does nothing.
     void (*disconnectDebugger)(void* self);

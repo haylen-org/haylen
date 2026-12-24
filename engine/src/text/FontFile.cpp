@@ -231,8 +231,15 @@ hb_bool_t FontFile::readExtents(hb_font_t*, void* shared, hb_codepoint_t glyph, 
 hb_bool_t FontFile::drawGlyph(hb_font_t*, void* shared, hb_codepoint_t glyph, hb_draw_funcs_t* funcs, void* data, void*) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, 0, [&]() -> hb_bool_t {
+        // A glyph whose box is empty draws nothing, such as a space, so a face of colored glyphs alone is never asked for its outline.
+        const FontFace& drawn = getSharedFace(shared);
+        const FontFace::Glyph measured = drawn.measure(glyph);
+        if (measured.left == measured.right) {
+            return 1;
+        }
+
         OutlinePen pen(funcs, data);
-        getSharedFace(shared).drawOutline(glyph, pen);
+        drawn.drawOutline(glyph, pen);
         pen.finish();
         return 1;
     });

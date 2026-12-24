@@ -1,11 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -14,13 +16,18 @@
 #include "TinyLanguage.h"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Application.hpp"
+#include "haylen/core/ApplicationClient.hpp"
+#include "haylen/core/ApplicationProvider.hpp"
 #include "haylen/core/Applications.hpp"
+#include "haylen/core/ApplicationsClient.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -132,6 +139,31 @@ class ApplicationsTest : public ::testing::Test {
         int sequence = 0;
         int revision = 0;
         test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
+    };
+
+    // The runtime of a language without a debugger, which gives only what every runtime needs.
+    class QuietRuntime final : public ApplicationProvider {
+      public:
+        void start(std::span<const std::byte>, ApplicationClient::Form, const HaylenKernel*) override {}
+        void stop() noexcept override {}
+    };
+
+    // The plugin of the process that adds the kind `quiet`.
+    class QuietPlugin final : public Plugin {
+      public:
+        void define(PluginDefinition& definition) override {
+            definition.setId("test.quiet");
+            definition.setScope(PluginDefinition::Scope::Process);
+            definition.require(ApplicationsClient::kName, applications);
+        }
+
+        void startProcess(Kernel&) override {
+            ApplicationsClient(applications).add({.kind = "quiet", .entry = "source/quiet/main.quiet"}, runtime.getClient(), getOwner());
+        }
+
+      private:
+        HaylenObject applications{};
+        QuietRuntime runtime;
     };
 
     [[nodiscard]] static Applications::Factory makeFactory() {
@@ -307,6 +339,17 @@ TEST_F(ApplicationsTest, HaltsAnAppOfTheRuntimeAtABreakpointOfTheDebuggerClient)
     ASSERT_EQ(server.find("response", "continue").size(), 1U);
     EXPECT_TRUE(server.find("response", "continue").front().at("success").get<bool>());
     EXPECT_FALSE(fixture.engine().isHalted());
+}
+
+// The editor waits for the answer of every request, so a runtime without a debugger refuses each one with the reason.
+TEST_F(ApplicationsTest, TellsTheDebuggerClientThatTheRuntimeOfTheAppHasNoDebugger) {
+    DebuggingServer server;
+    test::EngineFixture fixture({{"haylen.json", R"({"kind": "quiet"})"}, {"source/quiet/main.quiet", "Hush."}}, nullptr, {.developmentServer = server.getUrl(), .processPlugins = [](PluginSet& set) { set.add(std::make_unique<QuietPlugin>()); }});
+    ASSERT_TRUE(fixture.frameUntil([&] { return !server.find("response", "setBreakpoints").empty(); }));
+    const Json answer = server.find("response", "setBreakpoints").front();
+    EXPECT_FALSE(answer.at("success").get<bool>());
+    EXPECT_EQ(answer.at("request_seq"), 1);
+    EXPECT_EQ(answer.at("message"), "The runtime of the app has no debugger.");
 }
 
 TEST_F(ApplicationsTest, ShowsWhyAnAppOfAnotherRuntimeDoesNotStart) {

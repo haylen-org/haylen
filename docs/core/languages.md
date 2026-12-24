@@ -243,7 +243,7 @@ A failure, such as a source that does not compile, rejects the file with the sen
 
 ## Debugging a runtime
 
-The editor attaches to the debugger of a runtime the same way it attaches to the debugger of Lua, through the port of `haylen app run --debugger-port` and the development server. While an app of the runtime plays, the messages of the client reach `receiveDebugMessage` of the runtime as the JSON text of requests of the Debug Adapter Protocol, such as `setBreakpoints` and `continue`, in the place of the debugger of Lua. The runtime answers through the service `haylen.platform.DebugChannel` of the engine, which `start` finds through its kernel:
+The editor attaches to the debugger of a runtime the same way it attaches to the debugger of Lua, through the port of `haylen app run --debugger-port` and the development server. While an app of the runtime plays, the messages of the client reach `receiveDebugMessage` of the runtime as the JSON text of requests of the Debug Adapter Protocol, such as `setBreakpoints` and `continue`, in the place of the debugger of Lua. A runtime without a debugger leaves the function out, and the engine answers every request of the editor with that reason. The runtime answers through the service `haylen.platform.DebugChannel` of the engine, which `start` finds through its kernel:
 
 - The function `send` hands the client the JSON text of a response or an event, such as the event `stopped` of a breakpoint.
 - The function `canHalt` tells whether the frames may halt, which a web page and an app outside development never do.

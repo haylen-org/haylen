@@ -151,7 +151,6 @@
         },
         {
           "name": "getRest",
-          "optional": {"answers": null, "documentation": "The animator blends the target from zero, and a target that no clip keys anymore goes to zero."},
           "documentation": "Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],

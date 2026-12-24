@@ -5001,13 +5001,10 @@
         },
         {
           "name": "evaluate",
-          "optional": {"answers": null},
+          "optional": {"fails": "The operation computes no outputs of a node without entries and without a trigger."},
           "documentation": "Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed.",
           "thread": "frame",
-          "errors": [
-            "failed",
-            "invalid"
-          ],
+          "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
             {
               "name": "node",
@@ -5023,7 +5020,7 @@
         },
         {
           "name": "activate",
-          "optional": {"answers": null},
+          "optional": {"fails": "The operation runs no node that a flow or a trigger activates."},
           "documentation": "Runs a node that a flow or its trigger activates.",
           "thread": "frame",
           "errors": [

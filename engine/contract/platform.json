@@ -373,10 +373,10 @@
         },
         {
           "name": "setParams",
-          "optional": {"answers": null},
+          "optional": {"fails": "The view takes no parameters once it is made."},
           "documentation": "Hands the view the parameters that its node holds now.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["failed", "unsupported"],
           "parameters": [
             {"name": "params", "type": "string", "documentation": "The parameters as a JSON object."}
           ]
@@ -537,10 +537,10 @@
         },
         {
           "name": "setParams",
-          "optional": {"answers": null},
-          "documentation": "Takes the parameters that the node holds now, every time the app changes them.",
+          "optional": {"fails": "The content takes no parameters once it is made."},
+          "documentation": "Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears the event `failed` with the sentence.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["failed", "unsupported"],
           "parameters": [
             {"name": "params", "type": "string", "documentation": "The parameters of the node as a JSON object."}
           ]
@@ -702,28 +702,28 @@
         },
         {
           "name": "play",
-          "optional": {"answers": null},
-          "documentation": "Plays a reader with a clock of its own at a rate, while other readers ignore it.",
+          "optional": {"fails": "The reader has a clock of its own and no \"play\", so it never plays."},
+          "documentation": "Plays a reader with a clock of its own at a rate, which the engine asks of such a reader alone.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["failed", "unsupported"],
           "parameters": [
             {"name": "rate", "type": "f64", "documentation": "How fast the video plays, 1 for its own speed."}
           ]
         },
         {
           "name": "pause",
-          "optional": {"answers": null},
-          "documentation": "Pauses a reader with a clock of its own, while other readers ignore it.",
+          "optional": {"fails": "The reader has a clock of its own and no \"pause\", so it never pauses."},
+          "documentation": "Pauses a reader with a clock of its own, which the engine asks of such a reader alone.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["failed", "unsupported"],
           "parameters": []
         },
         {
           "name": "getTime",
-          "optional": {"answers": 0, "documentation": "The playback keeps the time itself, as for every reader without a clock of its own."},
-          "documentation": "Answers the time that a reader with a clock of its own shows, or 0 for other readers.",
+          "optional": {"fails": "The reader has a clock of its own and no \"getTime\", so nothing tells its time."},
+          "documentation": "Answers the time that a reader with a clock of its own shows, which the engine asks of such a reader alone.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["failed", "unsupported"],
           "parameters": [],
           "returns": {"type": "f64", "documentation": "The time in seconds."}
         },

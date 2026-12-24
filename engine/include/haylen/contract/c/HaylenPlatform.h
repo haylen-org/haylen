@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a9c7ea9e9d104bc9137456ee9800a8620dd59b2745d0b09df87c06d57238b73e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b48b453b15b8ac09a57946569942785073a0fa1459564b8a8626ecfc866b082d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1532,8 +1532,8 @@ typedef struct HaylenPlatformNativeViewTable {
     // Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it.
     HaylenResult (*update)(void* self, const HaylenPlatformNativeViewFrame* frame, HaylenError* error);
     // Hands the view the parameters that its node holds now.
-    // The pointer may be null. A call then does nothing.
-    void (*setParams)(void* self, HaylenString params);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The view takes no parameters once it is made."
+    HaylenResult (*setParams)(void* self, HaylenString params, HaylenError* error);
     // Hands a view of the `texture` or the `stream` mode a pointer that its node took, since the platform shows such a view only as a picture.
     // The pointer may be null. A call then does nothing.
     HaylenResult (*pointer)(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error);
@@ -1577,9 +1577,9 @@ typedef struct HaylenPlatformNativeViewContentTable {
     // Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made.
     // The pointer may be null. Screen readers find nothing inside the view.
     HaylenString (*getAccessible)(void* self);
-    // Takes the parameters that the node holds now, every time the app changes them.
-    // The pointer may be null. A call then does nothing.
-    void (*setParams)(void* self, HaylenString params);
+    // Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears the event `failed` with the sentence.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The content takes no parameters once it is made."
+    HaylenResult (*setParams)(void* self, HaylenString params, HaylenError* error);
     // Hears that the view hides or shows again, such as when its node scrolls out of sight.
     // The pointer may be null. A call then does nothing.
     void (*setVisible)(void* self, bool visible);
@@ -1609,15 +1609,15 @@ typedef struct HaylenPlatformVideoReaderTable {
     HaylenResult (*readAudio)(void* self, double until, HaylenPlatformVideoReaderAudio* result, HaylenError* error);
     // Moves the decoding to a time, from where the next frame and the next samples come.
     HaylenResult (*seek)(void* self, double seconds, HaylenError* error);
-    // Plays a reader with a clock of its own at a rate, while other readers ignore it.
-    // The pointer may be null. A call then does nothing.
-    void (*play)(void* self, double rate);
-    // Pauses a reader with a clock of its own, while other readers ignore it.
-    // The pointer may be null. A call then does nothing.
-    void (*pause)(void* self);
-    // Answers the time that a reader with a clock of its own shows, or 0 for other readers.
-    // The pointer may be null. The playback keeps the time itself, as for every reader without a clock of its own.
-    double (*getTime)(void* self);
+    // Plays a reader with a clock of its own at a rate, which the engine asks of such a reader alone.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The reader has a clock of its own and no "play", so it never plays."
+    HaylenResult (*play)(void* self, double rate, HaylenError* error);
+    // Pauses a reader with a clock of its own, which the engine asks of such a reader alone.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The reader has a clock of its own and no "pause", so it never pauses."
+    HaylenResult (*pause)(void* self, HaylenError* error);
+    // Answers the time that a reader with a clock of its own shows, which the engine asks of such a reader alone.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The reader has a clock of its own and no "getTime", so nothing tells its time."
+    HaylenResult (*getTime)(void* self, double* result, HaylenError* error);
     // Lets the reader go, with the reader of its file.
     void (*release)(void* self);
 } HaylenPlatformVideoReaderTable;

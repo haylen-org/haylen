@@ -828,7 +828,6 @@
         },
         {
           "name": "run",
-          "optional": {"answers": null},
           "documentation": "Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],

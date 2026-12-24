@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `50a8c3a0d49d4f2d076678b50acd0cdd2166f95f35d01d6a9a15583ce7127109`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `015a1c84d6122a04e9443cb98e4dd8f5272e43872109c5b11f4c6191ff5ccd54`.
 #pragma once
 
 #include <cstdint>
@@ -43,9 +43,7 @@ class TrackProvider {
     }
 
     virtual void apply(const TrackClient::Sample& sample) = 0;
-    [[nodiscard]] virtual haylen::math::Vec4 getRest(std::uint64_t /*tree*/, std::uint64_t /*node*/, std::string_view /*target*/) {
-        return {};
-    }
+    [[nodiscard]] virtual haylen::math::Vec4 getRest(std::uint64_t tree, std::uint64_t node, std::string_view target) = 0;
 
   protected:
     TrackProvider() = default;

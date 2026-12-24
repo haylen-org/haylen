@@ -39,6 +39,10 @@ void PlatformView::hide() {
     }
 }
 
+void PlatformView::setParams(std::string_view params) {
+    guard([&] { client.setParams(params); });
+}
+
 bool PlatformView::moves(const platform::NativeViewClient::Frame& frame) const noexcept {
     if (!frame.visible) {
         return shown;

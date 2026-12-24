@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fce299ec246495110121ad848120279541720171896d8611c096478c43ba1cef`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `16769e0c3cefb920176592be6272330c9fbf914259cae4c51589bfffea32f00c`.
 #pragma once
 
 #include <functional>
@@ -33,7 +33,7 @@ class FakePlatformNativeView final : public haylen::platform::NativeViewProvider
         }
     }
 
-    void setParams(std::string_view params) noexcept override {
+    void setParams(std::string_view params) override {
         calls.emplace_back("setParams");
         if (answers.setParams) {
             answers.setParams(params);

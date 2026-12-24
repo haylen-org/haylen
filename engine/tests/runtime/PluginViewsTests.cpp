@@ -178,7 +178,6 @@ TEST_F(PluginViewsTest, ShowsLayeredViewsInTheWindowOfTheirOutput) {
     children.forget = [&forgotten](std::uint64_t, std::uint64_t window) { forgotten.push_back(window); };
     children.canOverlay = [] { return false; };
     PluginViews views(makers, children);
-    contentWindow = 7;
 
     try {
         HaylenCallback ignored = core::ContractCallback::make<NativeViewsClient::Event>([](const NativeViewsClient::Event&) {});
@@ -189,6 +188,20 @@ TEST_F(PluginViewsTest, ShowsLayeredViewsInTheWindowOfTheirOutput) {
     }
 
     EXPECT_FALSE(released);
+
+    // A content without a child window fails with the view, its plugin and the function that gives the window.
+    contentWindow = 0;
+    try {
+        HaylenCallback ignored = core::ContractCallback::make<NativeViewsClient::Event>([](const NativeViewsClient::Event&) {});
+        views.create(ignored, {.id = 4, .plugin = "maps", .view = "island", .params = "{}", .mode = NativeViewsClient::Mode::Layered, .output = 2}).release();
+        ADD_FAILURE() << "A layered view without a window was made.";
+    } catch (const core::ContractError& error) {
+        EXPECT_STREQ(error.what(), "The native view \"island\" of the plugin \"maps\" has no child window, which the layered mode shows. Return the window in \"getWindow\" of its content, or give the node the mode \"stream\".");
+    }
+
+    EXPECT_TRUE(released);
+    released = false;
+    contentWindow = 7;
 
     // clang-format off
     HaylenCallback listener = core::ContractCallback::make<NativeViewsClient::Event>([this](const NativeViewsClient::Event& event) {

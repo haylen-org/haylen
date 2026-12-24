@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `46d87f18ff0ab18783950e5318671daf00f6ce1f8e3a460ea1ac00e1f0bf33c4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2d2625ce9559712875f6f65c41cff3f3551610bb4bb208ab11cb9d6e97aec2c6`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 
 namespace haylen::graphics3d {
@@ -42,8 +43,12 @@ class BehaviorOperation3DProvider {
     }
 
     [[nodiscard]] virtual BehaviorOperation3DClient::Node create(HaylenSink sockets, const BehaviorOperation3DClient::Options& options) = 0;
-    virtual void evaluate(std::uint64_t /*node*/, BehaviorCall3DClient /*call*/) {}
-    virtual void activate(std::uint64_t /*node*/, BehaviorCall3DClient /*call*/, const BehaviorOperation3DClient::Activation& /*activation*/) {}
+    virtual void evaluate(std::uint64_t /*node*/, BehaviorCall3DClient /*call*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The operation computes no outputs of a node without entries and without a trigger.");
+    }
+    virtual void activate(std::uint64_t /*node*/, BehaviorCall3DClient /*call*/, const BehaviorOperation3DClient::Activation& /*activation*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The operation runs no node that a flow or a trigger activates.");
+    }
     virtual void destroy(std::uint64_t /*node*/) noexcept {}
 
   protected:

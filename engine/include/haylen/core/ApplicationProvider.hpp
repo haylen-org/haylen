@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d8c409140421ceed28fbb81e17d227ab1d1ce8e8cfc5719fb8c6424eedb298ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `adc17f50d1426c83130cdaff2109d88bb852c3c9d08eca01f4c907de708bbdf9`.
 #pragma once
 
 #include <cstddef>
@@ -9,6 +9,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ApplicationClient.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -45,7 +46,9 @@ class ApplicationProvider {
     [[nodiscard]] virtual ApplicationClient::Change reload(std::string_view /*path*/, std::span<const std::byte> /*source*/) {
         return ApplicationClient::Change::Restart;
     }
-    virtual void receiveDebugMessage(std::string_view /*message*/) noexcept {}
+    virtual void receiveDebugMessage(std::string_view /*message*/) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime of the app has no debugger.");
+    }
     virtual void disconnectDebugger() noexcept {}
     [[nodiscard]] virtual bool isHalted() noexcept {
         return false;
@@ -64,8 +67,8 @@ class ApplicationProvider {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ApplicationClient::kName, "reload", {}}, [&] { *result = static_cast<std::uint32_t>(static_cast<ApplicationProvider*>(self)->reload(core::ContractValues::fromC(path), core::ContractValues::fromC(source))); });
     }
 
-    static void receiveDebugMessageEntry(void* self, HaylenString message) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, ApplicationClient::kName, "receiveDebugMessage", {}}, [&]() noexcept { static_cast<ApplicationProvider*>(self)->receiveDebugMessage(core::ContractValues::fromC(message)); });
+    static HaylenResult receiveDebugMessageEntry(void* self, HaylenString message, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ApplicationClient::kName, "receiveDebugMessage", {}}, [&] { static_cast<ApplicationProvider*>(self)->receiveDebugMessage(core::ContractValues::fromC(message)); });
     }
 
     static void disconnectDebuggerEntry(void* self) noexcept {

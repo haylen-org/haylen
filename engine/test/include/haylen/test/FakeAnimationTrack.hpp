@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `c942a54c05a93e226859a91ff13d8b672953766665bb7e7bd35db99b9018f1ed`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `12d37b0a99d7f1f33f7ab2df5c5b1dc980174a013d7f6fd472a740de3b22946b`.
 #pragma once
 
 #include <functional>
@@ -32,7 +32,7 @@ class FakeAnimationTrack final : public haylen::animation::TrackProvider {
         if (answers.getRest) {
             return answers.getRest(tree, node, target);
         }
-        return haylen::animation::TrackProvider::getRest(tree, node, target);
+        return {};
     }
 };
 

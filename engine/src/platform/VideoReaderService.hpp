@@ -19,9 +19,9 @@ class VideoReaderService final : public VideoReaderProvider {
     [[nodiscard]] VideoReaderClient::Frame readFrame() override;
     [[nodiscard]] VideoReaderClient::Audio readAudio(double until) override;
     void seek(double seconds) override;
-    void play(double rate) noexcept override;
-    void pause() noexcept override;
-    [[nodiscard]] double getTime() noexcept override;
+    void play(double rate) override;
+    void pause() override;
+    [[nodiscard]] double getTime() override;
     void release() noexcept override;
 
   private:

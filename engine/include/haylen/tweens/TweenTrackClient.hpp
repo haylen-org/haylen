@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `9e9ea7def3fb10687300037b663584c8238a5e3cd36203ead6b2313b5a37bdb4`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `e27a5fea5f951664ea3f06e80aaa6013ef4c878e60b6175aba78566e066c3ac7`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenTweens.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 
 namespace haylen::tweens {
@@ -58,11 +59,15 @@ class TweenTrackClient final {
         return table->isAlive(self);
     }
 
-    [[nodiscard]] float getDistance() const noexcept {
+    [[nodiscard]] float getDistance() const {
         if (table->getDistance == nullptr) {
-            return 0.0F;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The track tells no distance, so its tween takes a duration and no speed.");
         }
-        return table->getDistance(self);
+        float result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getDistance(self, &result, failure.getError());
+        failure.check(code, kName, "getDistance");
+        return result;
     }
 
     void release() const noexcept {

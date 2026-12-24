@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8f13f10682a8c3e02ada71d81a47cd5d5b9bb336679e9c48379692448cc7e8f1`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6040dcf3a6619fed24fe8588df557f04f74f5a9a31222d37aee4907be434c63b`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenCore.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -71,11 +72,13 @@ class ApplicationClient final {
         return static_cast<ApplicationClient::Change>(result);
     }
 
-    void receiveDebugMessage(std::string_view message) const noexcept {
+    void receiveDebugMessage(std::string_view message) const {
         if (table->receiveDebugMessage == nullptr) {
-            return;
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime of the app has no debugger.");
         }
-        table->receiveDebugMessage(self, core::ContractValues::toC(message));
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->receiveDebugMessage(self, core::ContractValues::toC(message), failure.getError());
+        failure.check(code, kName, "receiveDebugMessage");
     }
 
     void disconnectDebugger() const noexcept {

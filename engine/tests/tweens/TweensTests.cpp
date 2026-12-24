@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenTweens.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EasingRegistry.hpp"
@@ -42,6 +43,7 @@
 #include "haylen/tweens/TweenTrackProvider.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "tweens/ContractTrack.hpp"
 
 namespace haylen::tweens {
 
@@ -548,6 +550,36 @@ TEST_F(TweensTest, AnimatesTheTracksOfPlugins) {
     EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animateTrack(refused.getClient(), {}, options)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(refused.releases, 2);
     EXPECT_EQ(parent.releases, 1);
+}
+
+// A track of C without `getDistance` serves a tween of a duration, which never asks for the distance, and fails a tween of a speed with the reason in place of a jump to its end.
+TEST_F(TweensTest, ATrackWithoutADistanceFailsATweenOfASpeedAlone) {
+    HaylenTweensTweenTrackTable table{};
+    // clang-format off
+    table.begin = [](void*, HaylenError*) { return HaylenResult{HAYLEN_RESULT_OK}; };
+    table.render = [](void* self, float progress, std::int32_t, HaylenError*) {
+        *static_cast<float*>(self) = progress;
+        return HaylenResult{HAYLEN_RESULT_OK};
+    };
+    table.release = [](void*) {};
+    // clang-format on
+    float progress = -1.0F;
+
+    core::PropertyTween timed(2.0F);
+    timed.addTrack(std::make_unique<ContractTrack>(TweenTrackClient({&table, &progress})));
+    timed.renderStart();
+    EXPECT_FLOAT_EQ(timed.getDuration(), 2.0F);
+    EXPECT_FLOAT_EQ(progress, 0.0F);
+
+    core::PropertyTween paced(2.0F, true);
+    paced.addTrack(std::make_unique<ContractTrack>(TweenTrackClient({&table, &progress})));
+    try {
+        paced.renderStart();
+        ADD_FAILURE() << "A tween of a speed played a track without a distance.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+        EXPECT_STREQ(error.what(), "The track tells no distance, so its tween takes a duration and no speed.");
+    }
 }
 
 } // namespace haylen::tweens

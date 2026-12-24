@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `957a98c316fedc4bc2b77b40470104f1792ccef55cc2b5c0a8fbdadc152cd044`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `5910872df29995ae31c760e3889a2776c3163ea8399d8db6ea01ffc03e9867f3`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/tweens/TweenTrackClient.hpp"
 
@@ -43,8 +44,8 @@ class TweenTrackProvider {
     [[nodiscard]] virtual bool isAlive() noexcept {
         return true;
     }
-    [[nodiscard]] virtual float getDistance() noexcept {
-        return 0.0F;
+    [[nodiscard]] virtual float getDistance() {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The track tells no distance, so its tween takes a duration and no speed.");
     }
     virtual void release() noexcept = 0;
 
@@ -64,8 +65,8 @@ class TweenTrackProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TweenTrackClient::kName, "isAlive", {}}, [&]() noexcept { return static_cast<TweenTrackProvider*>(self)->isAlive(); });
     }
 
-    static float getDistanceEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TweenTrackClient::kName, "getDistance", {}}, [&]() noexcept { return static_cast<TweenTrackProvider*>(self)->getDistance(); });
+    static HaylenResult getDistanceEntry(void* self, float* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweenTrackClient::kName, "getDistance", {}}, [&] { *result = static_cast<TweenTrackProvider*>(self)->getDistance(); });
     }
 
     static void releaseEntry(void* self) noexcept {

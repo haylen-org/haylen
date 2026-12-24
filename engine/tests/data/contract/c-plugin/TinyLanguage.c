@@ -266,11 +266,12 @@ static uint32_t tinyNumberAfter(const char* text, const char* key, const char** 
 }
 
 // Keeps the lines of `setBreakpoints`, lets a halt go on `continue` and refuses every other request, which a test runtime needs no more than.
-static void tinyReceiveDebugMessage(void* self, HaylenString message) {
+static HaylenResult tinyReceiveDebugMessage(void* self, HaylenString message, HaylenError* error) {
     TinyState* state = (TinyState*)self;
     char text[1024];
     char response[512];
     const char* next = NULL;
+    (void)error;
     const size_t size = message.size < sizeof text - 1 ? message.size : sizeof text - 1;
     memcpy(text, message.data, size);
     text[size] = '\0';
@@ -294,18 +295,19 @@ static void tinyReceiveDebugMessage(void* self, HaylenString message) {
 
         snprintf(response + written, sizeof response - (size_t)written, "]}}");
         tinySend(state, response);
-        return;
+        return HAYLEN_RESULT_OK;
     }
 
     if (strstr(text, "\"command\":\"continue\"") != NULL) {
         state->resumed = 1;
         snprintf(response, sizeof response, "{\"type\":\"response\",\"request_seq\":%u,\"command\":\"continue\",\"success\":true}", (unsigned)sequence);
         tinySend(state, response);
-        return;
+        return HAYLEN_RESULT_OK;
     }
 
     snprintf(response, sizeof response, "{\"type\":\"response\",\"request_seq\":%u,\"success\":false,\"message\":\"The tiny language answers only setBreakpoints and continue.\"}", (unsigned)sequence);
     tinySend(state, response);
+    return HAYLEN_RESULT_OK;
 }
 
 static void tinyDisconnectDebugger(void* self) {

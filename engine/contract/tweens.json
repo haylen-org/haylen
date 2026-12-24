@@ -372,10 +372,10 @@
         },
         {
           "name": "getDistance",
-          "optional": {"answers": 0, "documentation": "A tween that moves at a speed ends at once."},
-          "documentation": "The longest distance that a value of the track travels, which a tween that moves at a speed divides by its speed.",
+          "optional": {"fails": "The track tells no distance, so its tween takes a duration and no speed."},
+          "documentation": "The longest distance that a value of the track travels, which only a tween that moves at a speed asks and divides by its speed.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["failed", "unsupported"],
           "parameters": [],
           "returns": {
             "type": "f32",

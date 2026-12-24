@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `0931bd012f0723ecb590e8cd673f0735825845342314b6f4cd4e95b65b2fb23b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `90db710ff678d6edc0b1ec1d495db1e8e3b3f0e225943a4fcbd08123cfb81f22`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 #include "haylen/3d/graphics/BehaviorCall3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGraphics3D.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -166,7 +167,7 @@ class BehaviorOperation3DClient final {
 
     void evaluate(std::uint64_t node, BehaviorCall3DClient call) const {
         if (table->evaluate == nullptr) {
-            return;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The operation computes no outputs of a node without entries and without a trigger.");
         }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->evaluate(self, node, call.getObject(), failure.getError());
@@ -175,7 +176,7 @@ class BehaviorOperation3DClient final {
 
     void activate(std::uint64_t node, BehaviorCall3DClient call, const BehaviorOperation3DClient::Activation& activation) const {
         if (table->activate == nullptr) {
-            return;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The operation runs no node that a flow or a trigger activates.");
         }
         const HaylenGraphics3DBehaviorOperation3DActivation activationValue = BehaviorOperation3DClient::Activation::toC(activation);
         haylen::core::ContractGuard::Collector failure;

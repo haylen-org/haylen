@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e74d547b2160ae6d5eb6dbffbe68901ff57492b0affcb691688dedc2563d7806`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `516784acdbe44bf4a258104dc11e3c57e13df391d0f73ca3fbf10946dde046d2`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -190,25 +191,33 @@ class VideoReaderClient final {
         failure.check(code, kName, "seek");
     }
 
-    void play(double rate) const noexcept {
+    void play(double rate) const {
         if (table->play == nullptr) {
-            return;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The reader has a clock of its own and no \"play\", so it never plays.");
         }
-        table->play(self, rate);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->play(self, rate, failure.getError());
+        failure.check(code, kName, "play");
     }
 
-    void pause() const noexcept {
+    void pause() const {
         if (table->pause == nullptr) {
-            return;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The reader has a clock of its own and no \"pause\", so it never pauses.");
         }
-        table->pause(self);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->pause(self, failure.getError());
+        failure.check(code, kName, "pause");
     }
 
-    [[nodiscard]] double getTime() const noexcept {
+    [[nodiscard]] double getTime() const {
         if (table->getTime == nullptr) {
-            return 0.0;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The reader has a clock of its own and no \"getTime\", so nothing tells its time.");
         }
-        return table->getTime(self);
+        double result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getTime(self, &result, failure.getError());
+        failure.check(code, kName, "getTime");
+        return result;
     }
 
     void release() const noexcept {

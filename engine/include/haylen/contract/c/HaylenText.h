@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `e011ba15fa792c2f09559a67ce69131a779ef98d9bcca16e1b542a225fff00ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `0cbe8c2fd368a89bd8370007a19056754d52810975a5de250d2a6c1b9ed28b14`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -228,7 +228,7 @@ typedef struct HaylenTextFontFaceTable {
     // Measures a glyph.
     HaylenResult (*measure)(void* self, uint32_t glyph, HaylenTextFontFaceGlyph* result, HaylenError* error);
     // Writes the segments of the outline of a glyph into the sink in order, each contour from its `move`.
-    // The pointer may be null. A call then does nothing.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The face draws no outlines, so every glyph that it draws is a colored one."
     HaylenResult (*drawOutline)(void* self, uint32_t glyph, HaylenSink segments, HaylenError* error);
     // Paints a colored glyph so its box fills an image, in RGBA8 pixels of sRGB with straight alpha from the top row. The engine asks for each size that the glyph draws at.
     // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The face paints no colored glyphs."

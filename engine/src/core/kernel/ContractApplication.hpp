@@ -27,7 +27,7 @@ class ContractApplication final : public Application {
     void stop(Engine& engine) override;
 
   private:
-    // Hands the messages of the debugger client to the runtime.
+    // Hands the messages of the debugger client to the runtime, and answers the requests that the runtime refuses.
     class Debugger final : public platform::DevelopmentSession::Extension {
       public:
         explicit Debugger(ApplicationClient value) noexcept : runtime(value) {}
@@ -36,8 +36,14 @@ class ContractApplication final : public Application {
         void receive(Json message) override;
         void disconnect() override;
 
+        void attach(platform::DevelopmentSession* value) noexcept {
+            session = value;
+        }
+
       private:
         ApplicationClient runtime;
+        platform::DevelopmentSession* session = nullptr;
+        int sequence = 0;
     };
 
     // Hands the runtime the bytes of every changed file of the folder of the entry.

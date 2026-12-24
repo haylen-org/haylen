@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `e157b8cc14994ace46274268a20eb5de58c61a6948e57f0a0249c3c7fe9d7240`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `9fa494c72c57467b9bfa490609db0d07ce66f656d6d71661c67cb27b6e220613`.
 #pragma once
 
 #include <array>
@@ -180,7 +180,7 @@ class FontFaceClient final {
 
     void drawOutline(std::uint32_t glyph, HaylenSink segments) const {
         if (table->drawOutline == nullptr) {
-            return;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The face draws no outlines, so every glyph that it draws is a colored one.");
         }
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->drawOutline(self, glyph, segments, failure.getError());

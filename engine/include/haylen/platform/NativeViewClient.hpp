@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e8c349582ece38ad3b95db07960064ebb972e8763da03b86570a1edee1d7d054`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `14b6720476b4d08b6fb23b42e0d22c21e90a443bca7d8e224602ba61a0727812`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -231,11 +232,13 @@ class NativeViewClient final {
         failure.check(code, kName, "update");
     }
 
-    void setParams(std::string_view params) const noexcept {
+    void setParams(std::string_view params) const {
         if (table->setParams == nullptr) {
-            return;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The view takes no parameters once it is made.");
         }
-        table->setParams(self, haylen::core::ContractValues::toC(params));
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setParams(self, haylen::core::ContractValues::toC(params), failure.getError());
+        failure.check(code, kName, "setParams");
     }
 
     void pointer(const NativeViewClient::Pointer& pointer) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `95fef40325ea908720d31922e098d8dd47e8f55033d2f9da1ed280899c9db327`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `2e6dee4a60b562db4a04de7974bf28904e3b3117116036269e3d78ea0365a139`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,9 @@ class FontFaceProvider {
     [[nodiscard]] virtual FontFaceClient::Metrics getMetrics() = 0;
     [[nodiscard]] virtual std::uint32_t findGlyph(char32_t codePoint) = 0;
     [[nodiscard]] virtual FontFaceClient::Glyph measure(std::uint32_t glyph) = 0;
-    virtual void drawOutline(std::uint32_t /*glyph*/, HaylenSink /*segments*/) {}
+    virtual void drawOutline(std::uint32_t /*glyph*/, HaylenSink /*segments*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The face draws no outlines, so every glyph that it draws is a colored one.");
+    }
     virtual void paint(std::uint32_t /*glyph*/, std::int32_t /*width*/, std::int32_t /*height*/, varn_dataview* /*target*/) {
         throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The face paints no colored glyphs.");
     }

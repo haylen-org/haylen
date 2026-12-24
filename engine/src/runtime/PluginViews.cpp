@@ -117,7 +117,7 @@ void PluginViews::PluginView::start(NativeViewMakerClient maker, const NativeVie
 
     window = content->getWindow();
     if (window == 0) {
-        throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The native view \"{}\" of the plugin \"{}\" made no child window for the layered mode.", options.view, options.plugin));
+        throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The native view \"{}\" of the plugin \"{}\" has no child window, which the layered mode shows. Return the window in \"getWindow\" of its content, or give the node the mode \"stream\".", options.view, options.plugin));
     }
 
     if (views.children.adopt) {
@@ -139,7 +139,7 @@ void PluginViews::PluginView::update(const NativeViewClient::Frame& frame) {
 }
 
 // A view whose output closed holds no content until its node releases it.
-void PluginViews::PluginView::setParams(std::string_view params) noexcept {
+void PluginViews::PluginView::setParams(std::string_view params) {
     if (content) {
         content->setParams(params);
     }

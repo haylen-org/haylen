@@ -3373,10 +3373,10 @@
         },
         {
           "name": "receiveDebugMessage",
-          "optional": {"answers": null},
-          "documentation": "Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure.",
+          "optional": {"fails": "The runtime of the app has no debugger."},
+          "documentation": "Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A failure answers the request of the message with its sentence, so an editor that attaches to a runtime without a debugger says so.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["failed", "unsupported"],
           "parameters": [
             {
               "name": "message",

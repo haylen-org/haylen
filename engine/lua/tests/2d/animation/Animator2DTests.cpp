@@ -187,6 +187,10 @@ class Animator2DPluginsTest : public ::testing::Test {
             value = sample.value.x;
         }
 
+        [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t, std::uint64_t, std::string_view) override {
+            return {};
+        }
+
         int samples = 0;
         float value = 0.0F;
     };

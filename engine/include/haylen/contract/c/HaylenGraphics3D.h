@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9acbfc08291a769fd2d00555786e9cecb3f10e307f364685840c48115d13efd0`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `83eba44a5f330c4fe6825c28e50fb4dc2b1d670a4697f6a9b9e5e719401a5cb7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -987,10 +987,10 @@ typedef struct HaylenGraphics3DBehaviorOperation3DTable {
     // Declares the sockets of a node, in the order that the operation names them by when it runs. A node whose file declares other sockets for the operation does nothing. Fails with `invalid` for a configuration that breaks the rules of the operation, which stops the graph with the sentence, and with `unsupported` for one that the operation does not know, whose node does nothing.
     HaylenResult (*create)(void* self, HaylenSink sockets, const HaylenGraphics3DBehaviorOperation3DOptions* options, HaylenGraphics3DBehaviorOperation3DNode* result, HaylenError* error);
     // Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed.
-    // The pointer may be null. A call then does nothing.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The operation computes no outputs of a node without entries and without a trigger."
     HaylenResult (*evaluate)(void* self, uint64_t node, HaylenObject call, HaylenError* error);
     // Runs a node that a flow or its trigger activates.
-    // The pointer may be null. A call then does nothing.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The operation runs no node that a flow or a trigger activates."
     HaylenResult (*activate)(void* self, uint64_t node, HaylenObject call, const HaylenGraphics3DBehaviorOperation3DActivation* activation, HaylenError* error);
     // Lets go of a node once no graph runs it.
     // The pointer may be null. A call then does nothing.

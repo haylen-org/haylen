@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `0b87768e05ce1f7840584f149ec1c7bcaee73b2b6be4bb014a28d104675db99e`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `e90c62cc7b8a16d9628aaf7a27a2eafd6c7b08086beae809c88644217d079e31`.
 #pragma once
 
 #include <cstdint>
@@ -81,6 +81,9 @@ class ComponentTypeClient final {
         if (table->create == nullptr) {
             return "the function \"create\"";
         }
+        if (table->run == nullptr) {
+            return "the function \"run\"";
+        }
         return {};
     }
 
@@ -101,9 +104,6 @@ class ComponentTypeClient final {
     }
 
     void run(Phase phase, const ComponentTypeClient::Batch& batch) const {
-        if (table->run == nullptr) {
-            return;
-        }
         const HaylenNodesComponentTypeBatch batchValue = ComponentTypeClient::Batch::toC(batch);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->run(self, static_cast<std::uint32_t>(phase), &batchValue, failure.getError());

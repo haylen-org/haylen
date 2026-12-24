@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e89e83b8ce25f14c30488e91f2936139dd9f04db89bac65304a7d962e1d8a7cd`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `eed172fee8e42749bd984fd4f0b6baa7ed00e7e5973e04b3877dfb4ec2db442f`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/platform/VideoReaderClient.hpp"
 
@@ -42,10 +43,14 @@ class VideoReaderProvider {
     [[nodiscard]] virtual VideoReaderClient::Frame readFrame() = 0;
     [[nodiscard]] virtual VideoReaderClient::Audio readAudio(double until) = 0;
     virtual void seek(double seconds) = 0;
-    virtual void play(double /*rate*/) noexcept {}
-    virtual void pause() noexcept {}
-    [[nodiscard]] virtual double getTime() noexcept {
-        return 0.0;
+    virtual void play(double /*rate*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The reader has a clock of its own and no \"play\", so it never plays.");
+    }
+    virtual void pause() {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The reader has a clock of its own and no \"pause\", so it never pauses.");
+    }
+    [[nodiscard]] virtual double getTime() {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The reader has a clock of its own and no \"getTime\", so nothing tells its time.");
     }
     virtual void release() noexcept = 0;
 
@@ -69,16 +74,16 @@ class VideoReaderProvider {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<VideoReaderProvider*>(self)->seek(seconds); });
     }
 
-    static void playEntry(void* self, double rate) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, VideoReaderClient::kName, "play", {}}, [&]() noexcept { static_cast<VideoReaderProvider*>(self)->play(rate); });
+    static HaylenResult playEntry(void* self, double rate, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoReaderClient::kName, "play", {}}, [&] { static_cast<VideoReaderProvider*>(self)->play(rate); });
     }
 
-    static void pauseEntry(void* self) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, VideoReaderClient::kName, "pause", {}}, [&]() noexcept { static_cast<VideoReaderProvider*>(self)->pause(); });
+    static HaylenResult pauseEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoReaderClient::kName, "pause", {}}, [&] { static_cast<VideoReaderProvider*>(self)->pause(); });
     }
 
-    static double getTimeEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, VideoReaderClient::kName, "getTime", {}}, [&]() noexcept { return static_cast<VideoReaderProvider*>(self)->getTime(); });
+    static HaylenResult getTimeEntry(void* self, double* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoReaderClient::kName, "getTime", {}}, [&] { *result = static_cast<VideoReaderProvider*>(self)->getTime(); });
     }
 
     static void releaseEntry(void* self) noexcept {

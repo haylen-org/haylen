@@ -46,9 +46,8 @@ class PlatformView final {
     // Whether the frame shows the view where the last frame that showed it did not, or shows a view that is hidden.
     [[nodiscard]] bool moves(const platform::NativeViewClient::Frame& frame) const noexcept;
 
-    void setParams(std::string_view params) const noexcept {
-        client.setParams(params);
-    }
+    // Hands the view the parameters of its node. A view that takes none fails with the reason.
+    void setParams(std::string_view params);
 
     // Follows the focus of the GUI on the node of the view, at the entry that moved it onto the node or nothing while the node does not hold it: the focus that comes gives the view the keyboard, unless the view took it by itself, such as by a click, and the focus that leaves takes the keyboard back from the view.
     void followFocus(std::optional<platform::NativeViewClient::FocusEntry> entry) noexcept;

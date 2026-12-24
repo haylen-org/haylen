@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d7bbaa36947c994a059abe63dcf84a1fc4e12ec67df5ab1eb20da3549b52f0f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `2333ac3e9ea6c7a2d2b912fdb7b4d99b0a4bc84c362c434fe18b8e7ae45dada9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -219,7 +219,6 @@ typedef struct HaylenNodesComponentTypeTable {
     // The pointer may be null. A call then does nothing.
     void (*destroy)(void* self, HaylenInstance component);
     // Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties.
-    // The pointer may be null. A call then does nothing.
     HaylenResult (*run)(void* self, uint32_t phase, const HaylenNodesComponentTypeBatch* batch, HaylenError* error);
     // Tells whether a component whose node is on moves by itself, such as an animator that plays, so an app that redraws on change keeps drawing while it moves.
     // The pointer may be null. An app that redraws on change draws the component again only when something else asks for a frame.

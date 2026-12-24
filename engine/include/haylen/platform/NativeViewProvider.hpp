@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7a32ea5f8c8b11cdf405db88ac10846a436335d86bb209f648206cad2360fdf3`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3f91465aaebbed60f71670a52173167406709778b2c76d3694e28d15237d1496`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
@@ -42,7 +43,9 @@ class NativeViewProvider {
     }
 
     virtual void update(const NativeViewClient::Frame& frame) = 0;
-    virtual void setParams(std::string_view /*params*/) noexcept {}
+    virtual void setParams(std::string_view /*params*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The view takes no parameters once it is made.");
+    }
     virtual void pointer(const NativeViewClient::Pointer& /*pointer*/) {}
     virtual void key(const NativeViewClient::Key& /*key*/) {}
     virtual void text(std::string_view /*text*/) noexcept {}
@@ -63,8 +66,8 @@ class NativeViewProvider {
         // clang-format on
     }
 
-    static void setParamsEntry(void* self, HaylenString params) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeViewClient::kName, "setParams", {}}, [&]() noexcept { static_cast<NativeViewProvider*>(self)->setParams(haylen::core::ContractValues::fromC(params)); });
+    static HaylenResult setParamsEntry(void* self, HaylenString params, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewClient::kName, "setParams", {}}, [&] { static_cast<NativeViewProvider*>(self)->setParams(haylen::core::ContractValues::fromC(params)); });
     }
 
     static HaylenResult pointerEntry(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error) noexcept {

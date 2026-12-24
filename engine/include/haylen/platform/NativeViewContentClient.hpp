@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `544c7099879e65f9a7521a867c5125a35a4b79e5e697ed5a5b0f52c4e316bc47`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `12e950cedd628adfe811d7b23a03b97c2ada5b6d0e579d32f70d597308381254`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
@@ -49,11 +50,13 @@ class NativeViewContentClient final {
         return haylen::core::ContractValues::fromC(table->getAccessible(self));
     }
 
-    void setParams(std::string_view params) const noexcept {
+    void setParams(std::string_view params) const {
         if (table->setParams == nullptr) {
-            return;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The content takes no parameters once it is made.");
         }
-        table->setParams(self, haylen::core::ContractValues::toC(params));
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setParams(self, haylen::core::ContractValues::toC(params), failure.getError());
+        failure.check(code, kName, "setParams");
     }
 
     void setVisible(bool visible) const noexcept {

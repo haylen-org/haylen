@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5ab3cdc6ab8af571bb0c8ab7c001b9a9a2c669dcc8935336661123c5d31d5d76`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `46e13174547618bc8aec6e78c39257bc5738f2f17bd0cfd66ebcd5546eeb682d`.
 #pragma once
 
 #include <functional>
@@ -39,7 +39,7 @@ class FakeCoreApplication final : public haylen::core::ApplicationProvider {
         return haylen::core::ApplicationProvider::reload(path, source);
     }
 
-    void receiveDebugMessage(std::string_view message) noexcept override {
+    void receiveDebugMessage(std::string_view message) override {
         calls.emplace_back("receiveDebugMessage");
         if (answers.receiveDebugMessage) {
             answers.receiveDebugMessage(message);

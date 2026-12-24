@@ -62,7 +62,7 @@ class PluginViews final : public NativeViewsProvider {
         void start(NativeViewMakerClient maker, const NativeViewsClient::Options& options);
 
         void update(const NativeViewClient::Frame& frame) override;
-        void setParams(std::string_view params) noexcept override;
+        void setParams(std::string_view params) override;
         void pointer(const NativeViewClient::Pointer& pointer) override;
         void key(const NativeViewClient::Key& key) override;
         void text(std::string_view text) noexcept override;

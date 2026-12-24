@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6e9c560aff7569e2be076161fcece01290463ea9669e5b54ab7bbe81bbe596a7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d7747c48c498a7760b8a8246dcac1b631f90db225203cb4149a63ae5fd669c60`.
 #pragma once
 
 #include <cstddef>
@@ -37,19 +37,15 @@ class ScriptedNativeViewProvider final : public haylen::platform::NativeViewProv
         // clang-format on
     }
 
-    void setParams(std::string_view params) noexcept override {
-        try {
-            // clang-format off
-            const bool given = tryMethod("setParams", [&](lua_State* L) {
-                haylen::lua::Stack::push(L, params);
-                callMethod(L, 1, 0);
-            });
-            // clang-format on
-            if (!given) {
-                haylen::platform::NativeViewProvider::setParams(params);
-            }
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
+    void setParams(std::string_view params) override {
+        // clang-format off
+        const bool given = tryMethod("setParams", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, params);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+        if (!given) {
+            haylen::platform::NativeViewProvider::setParams(params);
         }
     }
 
