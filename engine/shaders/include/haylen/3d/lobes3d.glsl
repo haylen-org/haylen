@@ -336,7 +336,7 @@ vec3 haylen_reflect_toon(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
 // How much a strand along `along` reflects toward the half vector `h`, the sine of the angle between them raised to the sharpness of the highlight and scaled so its energy stays as the sharpness changes.
 float haylen_strand_highlight(vec3 along, vec3 h, float sharpness) {
     float along_h = dot(along, h);
-    float sine = sqrt(max(1.0 - along_h * along_h, 0.0));
+    float sine = sqrt(max(1.0 - along_h * along_h, 1e-8));
     return (sharpness + 2.0) / (2.0 * kHaylenPi) * pow(sine, sharpness);
 }
 
