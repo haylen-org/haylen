@@ -8134,7 +8134,7 @@ TEST_P(GpuRenderer3DTest, LeavesWakesInTheirPlaceAndCarriesThemWithTheCurrent) {
         if (waits) {
             EXPECT_TRUE(fixture->frameUntil([&] {
                 advance();
-                return sea.getTexture("water_wake_map").isValid();
+                return sea.getTexture("water_wake_map").isValid() && !fixture->engine().getFrameComposer().isFollowingSimulations();
             })) << "The wake never ran.";
         }
 
@@ -8165,7 +8165,7 @@ TEST_P(GpuRenderer3DTest, LeavesWakesInTheirPlaceAndCarriesThemWithTheCurrent) {
         GTEST_SKIP() << support.reason;
     }
 
-    // The programs of the wake compile in the background, so a first wake waits for them and those that follow run every step.
+    // The programs of the wake compile in the background, so a first wake waits until its simulation runs, which takes longer than its map to exist, and those that follow run every step.
     static_cast<void>(run(false, {}, true));
     const Wake still = run(false, {}, false);
     const Wake moving = run(true, {}, false);
