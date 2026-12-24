@@ -61,6 +61,8 @@ void Animator3D::removeClip(std::string_view name) {
         return;
     }
 
+    // The name may be the one that the clip itself holds, which lives as long as the clip.
+    const std::shared_ptr<const Clip3D> removed = *found;
     target.animator.clips.erase(found);
     if (target.animator.player && target.animator.player->getClip().getName() == name) {
         target.animator.start();
