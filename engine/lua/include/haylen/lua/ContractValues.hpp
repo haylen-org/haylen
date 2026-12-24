@@ -169,7 +169,7 @@ class ContractValues final {
     // Makes a new owner of the kernel and returns the connection that ends it, which the owner of scripts at the index `owner` of the stack also ends, or nothing with an index of 0, so a function of scripts that registers through the contract hands that connection back as its own.
     [[nodiscard]] static haylen::core::Connection makeOwner(lua_State* L, int owner, HaylenOwner& made);
 
-    // Pushes a callback that the C++ layer hands to a script as a function that takes the table of its struct, which releases the callback when the script calls `release` or lets go of it.
+    // Pushes a callback that the C++ layer hands to a script as a function that takes the table of its struct, which releases the callback when the script calls `release` or lets go of it, or `nil` for a callback that nobody gave.
     static void pushCallback(lua_State* L, HaylenCallback callback, CallbackWriter write);
 
     // Makes a callback of a Lua function, or of a callback that the contract handed to the script, which receives the table of its struct on the frame thread and lets go of the function once the receiver releases the callback.

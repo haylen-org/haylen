@@ -284,6 +284,12 @@ haylen::core::Connection ContractValues::makeOwner(lua_State* L, int owner, Hayl
 }
 
 void ContractValues::pushCallback(lua_State* L, HaylenCallback callback, CallbackWriter write) {
+    if (callback.invoke == nullptr) {
+        haylen::core::ContractCallback(callback).release();
+        lua_pushnil(L);
+        return;
+    }
+
     auto* data = static_cast<CallbackData*>(lua_newuserdatauv(L, sizeof(CallbackData), 0));
     new (data) CallbackData{.callback = haylen::core::ContractCallback(callback), .write = write};
     if (Userdata::newMetatable(L, kCallbackType)) {
