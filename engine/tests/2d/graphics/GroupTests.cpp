@@ -18,6 +18,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -400,6 +401,29 @@ TEST_F(Group2DTest, MasksAGroupByAGradientOrAPicture) {
     ASSERT_EQ(errors.size(), 2U);
     EXPECT_EQ(errors[0], "The mask of a group needs a gradient or an image, and only one of them.");
     EXPECT_EQ(errors[1], "The \"popMask\" call has no matching \"pushMask\".");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A mask that no draw shows, such as a cube, is refused, and the draws that follow lie in no group.
+TEST_F(Group2DTest, LeavesNoGroupOpenAfterAMaskItCannotDraw) {
+    const graphics::Texture cube = fixture.engine().getGraphics().createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Cube, .width = 4, .height = 4, .layers = 6}, math::Color::white());
+    const Renderer2D::GroupMask mask{.area = {0.0F, 0.0F, 10.0F, 10.0F}, .image = cube};
+    std::vector<std::string> errors;
+    std::vector<std::size_t> open;
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(camera);
+        record(errors, [&renderer, &mask] { renderer.beginGroup({.mask = mask}); });
+        open.push_back(renderer.getOpenGroupCount());
+        record(errors, [&renderer, &mask] { renderer.beginGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 4.0F}}), .mask = mask}); });
+        open.push_back(renderer.getOpenGroupCount());
+    });
+    // clang-format on
+    ASSERT_EQ(errors.size(), 2U);
+    EXPECT_NE(errors[0].find("A texture of the kind \"cube\" is no image that a draw shows."), std::string::npos) << errors[0];
+    EXPECT_EQ(errors[1], errors[0]);
+    EXPECT_EQ(open, (std::vector<std::size_t>{0U, 0U}));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

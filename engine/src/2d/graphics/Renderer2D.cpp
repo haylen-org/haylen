@@ -1407,6 +1407,8 @@ void Renderer2D::beginGroup(const GroupOptions& options) {
         return;
     }
 
+    const std::size_t around = state->groups.size();
+    const math::Color tint = state->tint;
     const bool outside = options.mask->mode == MaskMode::Outside;
     if (options.filter.blur > 0.0F || options.filter.blurMap || options.filter.dropShadow) {
         openGroup(group);
@@ -1419,7 +1421,15 @@ void Renderer2D::beginGroup(const GroupOptions& options) {
         openGroup(masked);
     }
 
-    drawGroupMask(*options.mask);
+    // A mask that cannot draw leaves no group open and no other tint behind its error.
+    try {
+        drawGroupMask(*options.mask);
+    } catch (...) {
+        state->tint = tint;
+        closeGroups(around);
+        throw;
+    }
+
     endMaskShape();
 }
 
