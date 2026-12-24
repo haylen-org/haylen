@@ -345,8 +345,9 @@ jobs:
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+      # The job links the two test programs alone, since every program of the tree with the sanitizers fills the disk of the runner, and only these two run here.
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }} --cmake-target haylen-tests --cmake-target haylen-lua-tests
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
