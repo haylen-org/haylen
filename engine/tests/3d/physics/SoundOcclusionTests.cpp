@@ -111,6 +111,20 @@ TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
     EXPECT_THROW(occlusion.add(hidden), std::logic_error);
 }
 
+// A voice may play on after the scene whose wall hid it, and nothing hides it any more.
+TEST_F(SoundOcclusion3DTest, OpensItsVoicesWhenTheWorldEnds) {
+    const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
+    world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
+    const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
+    SoundOcclusion3D occlusion(world, client, {.smoothing = 0.0F});
+    occlusion.add(hidden);
+    run(world, 1);
+    ASSERT_GT(mixer.getOcclusion(hidden).direct, 0.0F);
+
+    world.destroy();
+    EXPECT_EQ(mixer.getOcclusion(hidden).direct, 0.0F);
+}
+
 TEST_F(SoundOcclusion3DTest, RefusesVoicesOutsideTheWorldAndOptionsOutOfRange) {
     SoundOcclusion3D occlusion(world, client, {});
     const audio::Mixer::VoiceId flat = mixer.play(audio::Sound::fromSamples(std::vector<float>(kRate, 0.5F), 1, kRate), {.loop = true});

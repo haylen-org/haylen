@@ -22,6 +22,7 @@ SoundOcclusion3D::SoundOcclusion3D(World& owner, audio::MixerClient sounds, Opti
 
     check(options);
     hook = world.addStepHook(World::StepPhase::After, [this](float deltaSeconds) { update(deltaSeconds); });
+    ending = world.addDestroyHook([this] { destroy(); });
 }
 
 SoundOcclusion3D::~SoundOcclusion3D() {
@@ -34,7 +35,9 @@ void SoundOcclusion3D::destroy() noexcept {
     }
 
     world.removeStepHook(hook);
+    world.removeDestroyHook(ending);
     hook = 0;
+    ending = 0;
     for (const Followed& followed : voices) {
         clear(followed.voice);
     }
