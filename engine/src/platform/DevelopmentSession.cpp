@@ -43,6 +43,10 @@ void DevelopmentSession::setOverlay(std::shared_ptr<io::OverlayPackage> value) {
 }
 
 void DevelopmentSession::setExtension(std::unique_ptr<Extension> value) {
+    if (extension != nullptr) {
+        throw std::logic_error("The development session already holds the development tools of a language. The debugger of another language takes the messages of the editor only while its app plays.");
+    }
+
     extension = std::move(value);
 }
 

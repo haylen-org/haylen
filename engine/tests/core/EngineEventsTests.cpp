@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -55,12 +56,35 @@ class EngineEventsTest : public ::testing::Test {
         std::vector<std::string>& log;
     };
 
+    // Writes every call of the host that it hears, and adds the next observer inside the first call.
+    class CallRecorder final : public Engine::EntryObserver {
+      public:
+        CallRecorder(std::vector<std::string>& entries, std::string label, std::function<void()> hook) : log(entries), name(std::move(label)), inFirstCall(std::move(hook)) {}
+
+        void enter(std::string_view stage) noexcept override {
+            log.push_back(name + " enters " + std::string(stage));
+            if (const std::function<void()> hook = std::exchange(inFirstCall, nullptr)) {
+                hook();
+            }
+        }
+        void leave() noexcept override {
+            log.push_back(name + " leaves");
+        }
+
+      private:
+        std::vector<std::string>& log;
+        std::string name;
+        std::function<void()> inFirstCall;
+    };
+
     void sendKeyboard(const math::Rect2D& frame) {
         fixture.engine().handleEvent({.type = platform::Event::Type::KeyboardChanged, .keyboardFrame = frame});
     }
 
     std::vector<std::string> heard;
     Recorder* recorder = nullptr;
+    // The observers of an engine write into the list until the engine is gone, so it stands before the fixture.
+    std::vector<std::string> calls;
     // clang-format off
     test::EngineFixture fixture{{{"haylen.json", R"({"name": "Events", "identifier": "com.haylen.app.events", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}}, std::make_unique<test::TestApplication>(nullptr, [this](PluginSet& set) {
         auto made = std::make_unique<Recorder>(heard);
@@ -82,6 +106,22 @@ TEST_F(EngineEventsTest, RegistersTheEventsItPublishes) {
     EXPECT_EQ(resized.getName(), "WindowResized");
     EXPECT_EQ(resized.getEventName(), "windowResized");
     EXPECT_NE(resized.findProperty("width"), nullptr);
+}
+
+// Two languages in one app each time the calls of the host, so an observer never takes the place of another and each one hears the end of exactly the calls whose beginning it heard.
+TEST_F(EngineEventsTest, EveryObserverHearsWholeCallsOfTheHost) {
+    Engine& engine = fixture.engine();
+    // clang-format off
+    engine.addEntryObserver(std::make_shared<CallRecorder>(calls, "first", [this, &engine] {
+        engine.addEntryObserver(std::make_shared<CallRecorder>(calls, "second", nullptr));
+    }));
+    // clang-format on
+    static_cast<void>(engine.isBackCaptured());
+    EXPECT_EQ(calls, (std::vector<std::string>{"first enters back", "first leaves"}));
+
+    calls.clear();
+    static_cast<void>(engine.isBackCaptured());
+    EXPECT_EQ(calls, (std::vector<std::string>{"first enters back", "second enters back", "second leaves", "first leaves"}));
 }
 
 TEST_F(EngineEventsTest, ListenersReadTheValuesOfTheEvent) {

@@ -23,7 +23,7 @@ void ExecutionBudgetPlugin::start(haylen::core::Engine& engine) {
         return;
     }
 
-    engine.setEntryObserver(budget);
+    engine.addEntryObserver(budget);
 
     // clang-format off
     stopping = haylen::core::ScopedConnection(engine.getEvents().on<haylen::core::Engine::AppStopping>([budget](const haylen::core::Engine::AppStopping&, haylen::core::EventBus::Event&) {

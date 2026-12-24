@@ -219,20 +219,20 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.stageHooksService->setScope(current.plugins.get());
 }
 
-Engine::EntryScope::EntryScope(const Engine& owner, std::string_view stage) noexcept : observer(owner.state->entryObserver) {
-    if (observer != nullptr) {
-        observer->enter(stage);
+Engine::EntryScope::EntryScope(const Engine& owner, std::string_view stage) noexcept : engine(owner), entered(owner.state->entryObservers.size()) {
+    for (std::size_t index = 0; index < entered; ++index) {
+        engine.state->entryObservers[index]->enter(stage);
     }
 }
 
 Engine::EntryScope::~EntryScope() {
-    if (observer != nullptr) {
-        observer->leave();
+    for (std::size_t index = entered; index > 0; --index) {
+        engine.state->entryObservers[index - 1]->leave();
     }
 }
 
-void Engine::setEntryObserver(std::shared_ptr<EntryObserver> value) noexcept {
-    state->entryObserver = std::move(value);
+void Engine::addEntryObserver(std::shared_ptr<EntryObserver> observer) {
+    state->entryObservers.push_back(std::move(observer));
 }
 
 // The end of the engine counts as the stop of the app, so the code of the app that runs while the plugins let go of it, such as its finalizers, is timed like the rest of the stop.

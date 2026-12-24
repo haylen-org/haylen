@@ -84,12 +84,20 @@ The development tools of the engine reach the code of the app through hooks that
 
 | Hook | What it does |
 | --- | --- |
-| `Engine::setEntryObserver` | Hears every call of the host into the engine, which the execution budget times. |
+| `Engine::addEntryObserver` | Hears every call of the host into the engine, which the execution budget times. |
 | `Application::prepareDevelopment` | Gives the session the development tools of the language before an app starts, through `DevelopmentSession::setExtension`, which keeps its debugger for every app that restarts in the session. |
 | `HotReloadPlugin::setScripts` | Reloads the code of the files that changed in place, or names why the app restarts. |
 | `DebugPlugin::setScriptMemory`, `setScriptSignals` and `setScriptValues` | Give the statistics the memory and the signals of the scripts and the inspector their values. |
 
-Each hook holds one runtime at a time, so one app runs the code of one language. The Lua layer fills the hooks from its plugins and its modules, and empties each one when its runtime stops.
+The Lua layer fills the hooks from its plugins and its modules, and empties each one when its runtime stops. The engine takes any number of entry observers. Each other hook holds one runtime, and a second one that fills it gets an error. A runtime that runs next to Lua uses the places that take any number:
+
+| Need | Place |
+| --- | --- |
+| Debug its code from an editor | `DevelopmentSession::setAdapter`, while its app plays. |
+| Reload its files | `HotReloadPlugin::addHandler`, or the service `haylen.platform.ReloadHandlers`. |
+| Show its memory | The service `haylen.core.Memory`. |
+| Show its counts in the statistics | The service `haylen.debug.Monitors`. |
+| Show its values in the inspector | The service `haylen.debug.InspectorRoots`. |
 
 The core still knows the files of Lua. The package watcher and the hot reload treat the files of `source/` that end in `.lua` as code and restart the app for `source/main.lua`. A protected release knows no language: the compiler that the content tool hands the release builder names the files that are modules and the format of their bytecode, which the bootstrap of the app records as `moduleAbi`.
 

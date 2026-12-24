@@ -120,7 +120,7 @@ struct EngineState {
     std::unique_ptr<StageHooksService> stageHooksService;
 
     std::unique_ptr<JobSystem> jobs;
-    std::shared_ptr<Engine::EntryObserver> entryObserver;
+    std::vector<std::shared_ptr<Engine::EntryObserver>> entryObservers;
 
     // The error that stopped the app with the screen of the engine, which draws while no screen that a plugin adds to `errorScreensService` shows the error.
     std::unique_ptr<ErrorScreen> errorScreen;

@@ -130,8 +130,8 @@ class HotReloadPlugin final : public core::Plugin {
         return session != nullptr;
     }
 
-    // Gives the plugin what reloads the code of the scripts of the app while the app runs in development, or none.
-    void setScripts(Scripts* value) noexcept;
+    // Gives the plugin what reloads the code of the scripts of the app while the app runs in development, or none. Throws `std::logic_error` while another runtime holds the place, since the sources of a second language reload through `addHandler`.
+    void setScripts(Scripts* value);
 
     // Hands the changed files that the rule names to the handler, before the rules of hot reload and the handlers added before it, until the connection disconnects or the owner ends, while blocking the connection passes the files on. The session watches those files and the development server pushes them. Throws `std::invalid_argument` for a rule without a folder and an extension, a folder outside the source and the content of the app and its plugins, an extension without its dot and an owner that already ended.
     core::Connection addHandler(io::PackageWatcher::Rule rule, std::shared_ptr<Handler> handler, core::Lifetime owner = {});

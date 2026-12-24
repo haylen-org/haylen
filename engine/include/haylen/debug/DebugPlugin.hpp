@@ -286,20 +286,20 @@ class DebugPlugin final : public core::Plugin {
     // Moves the statistics to the next mode, from `off` to `compact` to `full` and back to `off`, as their key does.
     void cycleStatsMode() noexcept;
 
-    // Gives the statistics the reader of the bytes that the scripts of the app hold, which the plugin that runs them sets while they run, or an empty reader once they stopped.
+    // Gives the statistics the reader of the bytes that the scripts of the app hold, which the plugin that runs them sets while they run, or an empty reader once they stopped. Throws `std::logic_error` while another runtime holds the place, since the memory of a second one counts through the service `haylen.core.Memory`.
     void setScriptMemory(std::function<std::size_t()> reader);
 
     // The bytes that the scripts of the app hold, or 0 for an app without scripts.
     [[nodiscard]] std::size_t getScriptMemory() const;
 
-    // Gives the statistics the reader of the named signals of the scripts of the app with their listeners, or an empty reader once the scripts stopped.
+    // Gives the statistics the reader of the named signals of the scripts of the app with their listeners, or an empty reader once the scripts stopped. Throws `std::logic_error` while another runtime holds the place, since a second one shows its counts through the service `haylen.debug.Monitors`.
     void setScriptSignals(std::function<void(std::vector<core::EventBus::Topic>&)> reader);
 
     // Reads the named signals of the scripts of the app into the storage of the list, which an app without scripts leaves empty.
     void readScriptSignals(std::vector<core::EventBus::Topic>& signals) const;
 
-    // Gives the inspector the provider of the values of the scripts of the app, such as the values of its Lua state, or none.
-    void setScriptValues(debug::Inspector::Provider* value) noexcept;
+    // Gives the inspector the provider of the values of the scripts of the app, such as the values of its Lua state, or none. Throws `std::logic_error` while another runtime holds the place, since a second one adds a root of its own through the service `haylen.debug.InspectorRoots`.
+    void setScriptValues(debug::Inspector::Provider* value);
 
     // Lists the object under the name in the root `objects` of the inspector, with the properties that its registered type marks with `inspect`, until its lifetime ends. Throws `std::invalid_argument` for a name that another object holds and `std::logic_error` for a type that is not registered.
     template <typename T> void watch(std::string name, T& object, core::Lifetime lifetime) {

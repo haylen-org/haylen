@@ -954,6 +954,10 @@ std::string DebugPlugin::describeNames(const std::vector<std::string>& names) {
 }
 
 void DebugPlugin::setScriptMemory(std::function<std::size_t()> reader) {
+    if (reader && scriptMemory) {
+        throw std::logic_error("The statistics already show the memory of one language of the app. Count the memory of the other language through the service \"haylen.core.Memory\".");
+    }
+
     scriptMemory = std::move(reader);
 }
 
@@ -962,6 +966,10 @@ std::size_t DebugPlugin::getScriptMemory() const {
 }
 
 void DebugPlugin::setScriptSignals(std::function<void(std::vector<core::EventBus::Topic>&)> reader) {
+    if (reader && scriptSignals) {
+        throw std::logic_error("The statistics already show the signals of one language of the app. Show the counts of the other language through the service \"haylen.debug.Monitors\".");
+    }
+
     scriptSignals = std::move(reader);
 }
 
@@ -975,7 +983,11 @@ void DebugPlugin::readScriptSignals(std::vector<core::EventBus::Topic>& signals)
     signals.clear();
 }
 
-void DebugPlugin::setScriptValues(debug::Inspector::Provider* value) noexcept {
+void DebugPlugin::setScriptValues(debug::Inspector::Provider* value) {
+    if (value != nullptr && inspector.hasScripts()) {
+        throw std::logic_error("The inspector already shows the values of one language of the app. Add a root for the other language through the service \"haylen.debug.InspectorRoots\".");
+    }
+
     inspector.setScripts(value);
 }
 

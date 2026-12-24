@@ -550,8 +550,8 @@ class Engine final {
     void postInput(const platform::Event& event);
     void stop();
 
-    // Gives the engine the observer of the calls of the host into it, or none. The engine shares the observer, and so does every call that runs, so a plugin that made the observer and leaves while the engine ends never takes it from the call that ends the engine.
-    void setEntryObserver(std::shared_ptr<EntryObserver> value) noexcept;
+    // Adds an observer of the calls of the host into the engine, which hears every call that starts from then on. The engine keeps the observer until the engine itself is gone, so a plugin that made the observer and leaves while the engine ends never takes it from the call that ends the engine.
+    void addEntryObserver(std::shared_ptr<EntryObserver> observer);
 
     [[nodiscard]] const AppConfig& getConfig() const noexcept;
     [[nodiscard]] platform::Window& getWindow() noexcept;
@@ -804,7 +804,7 @@ class Engine final {
     void finishRestoring();
     void reportFailures(const std::vector<std::exception_ptr>& failures);
 
-    // Tells the observer of the calls of the host that one runs, for as long as the scope lives.
+    // Tells the observers of the calls of the host that one runs, for as long as the scope lives. An observer added during the call hears the next one, so each hears the end of exactly the calls whose beginning it heard.
     class EntryScope final {
       public:
         EntryScope(const Engine& owner, std::string_view stage) noexcept;
@@ -814,7 +814,8 @@ class Engine final {
         EntryScope& operator=(const EntryScope&) = delete;
 
       private:
-        std::shared_ptr<EntryObserver> observer;
+        const Engine& engine;
+        std::size_t entered;
     };
 
     [[noreturn]] static void throwMissingService(std::string_view service);

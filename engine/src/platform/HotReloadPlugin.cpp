@@ -76,7 +76,11 @@ core::Json HotReloadPlugin::Report::toJson() const {
     return {{"revision", revision}, {"outcome", state}, {"restarted", false}, {"files", std::move(changes)}, {"modules", modules}, {"restored", restored}, {"assets", assets}, {"rejected", std::move(rejections)}, {"resumed", resumed}, {"milliseconds", milliseconds}};
 }
 
-void HotReloadPlugin::setScripts(Scripts* value) noexcept {
+void HotReloadPlugin::setScripts(Scripts* value) {
+    if (value != nullptr && scripts != nullptr) {
+        throw std::logic_error("Hot reload already reloads the code of one language of the app. Add a reload handler for the files of the other language.");
+    }
+
     scripts = value;
 }
 

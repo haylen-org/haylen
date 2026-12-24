@@ -26,7 +26,9 @@ development::ModuleGraph* HotReloadModule::getGraph() noexcept {
 }
 
 void HotReloadModule::stop(haylen::core::Engine& engine) {
-    engine.getService<haylen::platform::HotReloadPlugin>().setScripts(nullptr);
+    if (reload != nullptr) {
+        engine.getService<haylen::platform::HotReloadPlugin>().setScripts(nullptr);
+    }
 }
 
 } // namespace haylen::lua::modules

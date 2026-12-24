@@ -122,7 +122,7 @@ class DevelopmentSession final {
     // Delivers what the development server sent since the last call, on the frame thread.
     void pump();
 
-    // Gives the session the extension of the runtime of the scripts of the app, which it keeps from then on.
+    // Gives the session the extension of the runtime of the scripts of the app, which it keeps from then on. Throws `std::logic_error` for a second one, since the debugger of another runtime takes the messages of the client through `setAdapter` while its app plays.
     void setExtension(std::unique_ptr<Extension> value);
     [[nodiscard]] Extension* getExtension() const noexcept {
         return extension.get();

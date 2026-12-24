@@ -1,11 +1,20 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <memory>
 #include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/HotReloadPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {
@@ -18,6 +27,31 @@ class HotReloadPluginTest : public ::testing::Test {
         failure.setCode(core::AppError::Code::Syntax);
         return failure;
     }
+
+    // The hot reload of the code of a language that reloads nothing.
+    class EmptyScripts final : public HotReloadPlugin::Scripts {
+      public:
+        [[nodiscard]] bool isLoaded(std::string_view) const override {
+            return false;
+        }
+        [[nodiscard]] std::string findRestartReason(core::Engine&, const std::string&) const override {
+            return {};
+        }
+        void remove(core::Engine&, const std::string&) override {}
+        [[nodiscard]] bool reload(core::Engine&, const std::vector<std::string>&, HotReloadPlugin::Report&, std::string&) override {
+            return true;
+        }
+    };
+
+    // The development tools of a language that debug nothing.
+    class EmptyExtension final : public DevelopmentSession::Extension {
+      public:
+        [[nodiscard]] bool isHalted() const noexcept override {
+            return false;
+        }
+        void receive(core::Json) override {}
+        void disconnect() override {}
+    };
 
     // Hands hot reload how the sources that the server builds turned out and plays a frame.
     void build(std::optional<core::AppError> failure) {
@@ -50,6 +84,29 @@ TEST_F(HotReloadPluginTest, KeepsAnotherErrorWhenTheShadersCompileAgain) {
     const core::AppError* shown = fixture.engine().getError();
     ASSERT_NE(shown, nullptr);
     EXPECT_EQ(shown->getMessage(), "The scene failed.");
+}
+
+// A second language never takes the debugger, the reload or the memory of the first one, and a language that stopped leaves its place.
+TEST_F(HotReloadPluginTest, KeepsTheFirstLanguageThatFillsAHook) {
+    DevelopmentSession& session = fixture.developmentSession();
+    session.setExtension(std::make_unique<EmptyExtension>());
+    const DevelopmentSession::Extension* first = session.getExtension();
+    EXPECT_THROW(session.setExtension(std::make_unique<EmptyExtension>()), std::logic_error);
+    EXPECT_EQ(session.getExtension(), first);
+
+    HotReloadPlugin& reload = fixture.engine().getService<HotReloadPlugin>();
+    EmptyScripts scripts;
+    EmptyScripts others;
+    reload.setScripts(&scripts);
+    EXPECT_THROW(reload.setScripts(&others), std::logic_error);
+    reload.setScripts(nullptr);
+    reload.setScripts(&others);
+    reload.setScripts(nullptr);
+
+    debug::DebugPlugin& debug = fixture.engine().getService<debug::DebugPlugin>();
+    debug.setScriptMemory([] { return std::size_t{1}; });
+    EXPECT_THROW(debug.setScriptMemory([] { return std::size_t{2}; }), std::logic_error);
+    EXPECT_EQ(debug.getScriptMemory(), 1U);
 }
 
 } // namespace haylen::platform

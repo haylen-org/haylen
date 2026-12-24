@@ -23,6 +23,9 @@ class TypeInspector final : public Inspector::Provider {
     void setScripts(Inspector::Provider* value) noexcept {
         scripts = value;
     }
+    [[nodiscard]] bool hasScripts() const noexcept {
+        return scripts != nullptr;
+    }
 
     // Lists the object under the name until its owner ends or `unwatch` takes it away, so the inspector never reads an object that is gone. Throws `std::invalid_argument` for an empty name, a name that another object holds or an owner that already ended.
     void watch(std::string name, const core::TypeDescriptor& type, void* object, core::Lifetime owner);
