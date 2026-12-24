@@ -52,6 +52,7 @@ class TextureProgram3D::Compiler final {
 
     [[nodiscard]] Sources compileGraph(const TextureGraph3D& graph, const Sources& inputs, std::span<const TextureGraph3D::Port> outputs, std::size_t depth);
     [[nodiscard]] Sources compileNode(const Scope& scope, std::size_t place);
+    void countNode();
     [[nodiscard]] Sources expand(const Scope& scope, const TextureGraph3D::Node& node, const TextureGraph3D& definition, const std::string& owner);
     [[nodiscard]] Operand readImage(const Scope& scope, const TextureGraph3D::Node& node, const Operations::Operation& operation, std::vector<Operand> inputs, std::size_t lanes, const std::string& owner);
 
@@ -179,11 +180,14 @@ TextureProgram3D::Compiler::Sources TextureProgram3D::Compiler::compileGraph(con
     return made;
 }
 
-TextureProgram3D::Compiler::Sources TextureProgram3D::Compiler::compileNode(const Scope& scope, std::size_t place) {
+void TextureProgram3D::Compiler::countNode() {
     if (++nodes > kMaxNodes) {
         fail(std::format("it runs more than {} nodes.", kMaxNodes));
     }
+}
 
+TextureProgram3D::Compiler::Sources TextureProgram3D::Compiler::compileNode(const Scope& scope, std::size_t place) {
+    countNode();
     const TextureGraph3D::Node& node = scope.graph.nodes[place];
     const std::string owner = node.name.empty() ? std::format("its node {}", place) : std::format("its node {} \"{}\"", place, node.name);
     if (node.outputs.empty()) {
@@ -231,6 +235,7 @@ TextureProgram3D::Compiler::Sources TextureProgram3D::Compiler::compileNode(cons
     case Operations::Role::Separate: {
         Sources lanesByName;
         for (const TextureGraph3D::Port& part : node.outputs) {
+            countNode();
             const auto lane = static_cast<float>(readLane(part.name, owner));
             const Operand index = addConstant({lane, lane, lane, lane}, 1);
             lanesByName.emplace(part.name, Source{.numbers = addStep(*Operations::find("extract"), {inputs.front(), index}, 1, owner)});

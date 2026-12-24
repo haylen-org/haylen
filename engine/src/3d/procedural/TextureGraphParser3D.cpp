@@ -146,6 +146,7 @@ TextureGraphParser3D::Ports TextureGraphParser3D::readPorts(const core::Json& ob
 
     if (found->is_object()) {
         for (const auto& [name, port] : found->items()) {
+            checkName(name);
             ports.push_back(readPort(port, name, owner, graphInputs, nodes));
         }
 
@@ -283,7 +284,19 @@ const core::Json* TextureGraphParser3D::findList(const core::Json& object, std::
 
 std::string TextureGraphParser3D::readText(const core::Json& object, std::string_view key) {
     const auto found = object.find(key);
-    return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();
+    if (found == object.end() || !found->is_string()) {
+        return {};
+    }
+
+    std::string text = found->get<std::string>();
+    checkName(text);
+    return text;
+}
+
+void TextureGraphParser3D::checkName(std::string_view name) {
+    if (name.size() > kMaxNameLength) {
+        fail(std::format("it holds a name of more than {} characters.", kMaxNameLength));
+    }
 }
 
 std::optional<std::size_t> TextureGraphParser3D::readIndex(const core::Json& object, std::string_view key) {

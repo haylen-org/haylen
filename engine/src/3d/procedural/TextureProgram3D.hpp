@@ -22,7 +22,7 @@ class TextureProgram3D final {
   public:
     using Texel = TextureNoise3D::Texel;
 
-    // The most nodes that a program runs once the node types that the file defines are written out, and how deep those types may use each other.
+    // The most nodes that a program runs once the node types that the file defines are written out, where each output of a node that separates a value counts as one more, and how deep those types may use each other.
     static constexpr std::size_t kMaxNodes = 4096;
     static constexpr std::size_t kMaxDepth = 8;
 

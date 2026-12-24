@@ -125,6 +125,24 @@ TEST_F(TextureProgram3DTest, RefusesTheGraphsThatNoTextureShows) {
     ])");
     // clang-format on
     EXPECT_EQ(refuse(extension), "its node 0 is a \"echo\", whose definitions use each other more than 8 times deep.");
+
+    // Every output of a node that separates a value takes memory of its own, and every step keeps the name of its node.
+    core::Json outputs = core::Json::array();
+    for (std::size_t output = 0; output < TextureGraphParser3D::kMaxPorts; ++output) {
+        outputs.push_back({{"name", "outx"}, {"type", "float"}});
+    }
+
+    core::Json wide = makeExtension(core::Json::parse(R"({"nodetype": "separate2", "outputs": {"out": {"type": "float"}}})"));
+    core::Json& graph = wide["procedurals"][0];
+    for (std::size_t node = 1; node <= TextureProgram3D::kMaxNodes / TextureGraphParser3D::kMaxPorts; ++node) {
+        const core::Json input{{"type", "float"}, {"node", node - 1}, {"output", 0U}};
+        graph["nodes"][node] = {{"nodetype", "separate2"}, {"inputs", {{"in", input}}}, {"outputs", outputs}};
+        graph["outputs"]["out"] = {{"type", "float"}, {"node", node}, {"output", 0U}};
+    }
+
+    EXPECT_EQ(refuse(wide), "it runs more than 4096 nodes.");
+    graph["nodes"][0]["name"] = std::string(TextureGraphParser3D::kMaxNameLength + 1, 'a');
+    EXPECT_EQ(refuse(wide), "it holds a name of more than 1024 characters.");
 }
 
 } // namespace haylen::procedural3d

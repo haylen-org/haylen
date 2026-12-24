@@ -19,6 +19,7 @@ class TextureGraphParser3D final {
     static constexpr std::size_t kMaxNodes = 1024;
     static constexpr std::size_t kMaxPorts = 64;
     static constexpr std::size_t kMaxDefinitions = 256;
+    static constexpr std::size_t kMaxNameLength = 1024;
 
     // A node type that the file defines itself: the name of the operation, the type of its first output, which tells apart the definitions of one operation, and the graph that computes it, whose inputs hold the values that a node leaves out.
     struct Definition {
@@ -51,6 +52,7 @@ class TextureGraphParser3D final {
     // The list under a key of the graph, or null for one that it lacks.
     [[nodiscard]] static const core::Json* findList(const core::Json& object, std::string_view key, std::size_t limit);
     [[nodiscard]] static std::string readText(const core::Json& object, std::string_view key);
+    static void checkName(std::string_view name);
     [[nodiscard]] static std::optional<std::size_t> readIndex(const core::Json& object, std::string_view key);
 
     [[noreturn]] static void fail(const std::string& sentence);
