@@ -120,9 +120,14 @@ std::uint64_t Downloader::fetch(std::shared_ptr<const ShardSet> shardSet, std::s
     return id;
 }
 
+// The store of a release outlives the app that plays it, so on the web an answer may come after a restart, when the jobs of the app that asked are gone.
 void Downloader::loadHeld(std::vector<Digest> storedIds) {
     // clang-format off
     store->load(storedIds, [this, &pool = jobs, owner = lifetime.getLifetime(), storedIds](bool) {
+        if (owner.isEnded()) {
+            return;
+        }
+
         pool.postToFrame([this, owner, storedIds] {
             if (owner.isEnded()) {
                 return;
@@ -919,6 +924,10 @@ void Downloader::complete(std::uint64_t id, core::Result<void, Error> brought) {
     // The callbacks run in a later turn of the loop, so callers never meet them inside their own call.
     // clang-format off
     auto finish = [&pool = jobs, owner = lifetime.getLifetime(), callbacks = std::move(request.callbacks), progress = request.progress](core::Result<void, Error> result) mutable {
+        if (owner.isEnded()) {
+            return;
+        }
+
         pool.postToFrame([owner, callbacks = std::move(callbacks), progress, result = std::move(result)] {
             if (owner.isEnded()) {
                 return;
