@@ -18,7 +18,7 @@ class JsonReader;
 
 namespace haylen::animation3d {
 
-// The kind `springBones`: lets chains of bones swing as springs in the world, such as hair, a tail, ears or the folds of clothes, so they lag behind as the character moves, sway back toward the pose of the clips, fall under gravity and stay out of spheres and capsules on the bones of the body. Each joint of a chain moves as a point that keeps the length of its bone, and the bones turn toward the points. It keeps the points between updates, which the snapshots of the animator keep too, and it moves on while the points still swing.
+// The kind `springBones`: lets chains of bones swing as springs in the world, such as hair, a tail, ears or the folds of clothes, so they lag behind as the character moves, sway back toward the pose of the clips, fall under gravity and stay out of spheres and capsules on the bones of the body. Each joint of a chain moves as a point that keeps the length of its bone, and the bones turn toward the points. It keeps the points and their velocities between updates, which the snapshots of the animator keep too, and it moves on while the points still swing.
 class SpringBones3D final : public SkeletonModifier3D {
   public:
     // The longest step of the springs in seconds, so a long frame runs as several steps.
@@ -27,7 +27,7 @@ class SpringBones3D final : public SkeletonModifier3D {
     // The most steps of one update, which share a longer frame among them.
     static constexpr std::size_t kMaxSteps = 16;
 
-    // How far in meters a point moves in a step while it still swings.
+    // How far in meters a point moves in a step of `kStep` while it still swings.
     static constexpr float kRest = 1e-4F;
 
     // A sphere on a bone, or a capsule from its offset to its end, which the joints of the chains stay out of.
@@ -79,13 +79,13 @@ class SpringBones3D final : public SkeletonModifier3D {
     [[nodiscard]] static std::shared_ptr<SpringBones3D> read(const core::JsonReader& description);
 
   private:
-    // A bone of a chain that turns toward the point of its child, with the place of the segment above it in the list or none for the first bone of a chain, and the points of its child in the world now and a step before.
+    // A bone of a chain that turns toward the point of its child, with the place of the segment above it in the list or none for the first bone of a chain, and the place and the velocity of its child in the world.
     struct Segment {
         std::size_t bone = 0;
         std::size_t child = 0;
         std::optional<std::size_t> above{};
         math::Vec3 current{};
-        math::Vec3 previous{};
+        math::Vec3 velocity{};
     };
 
     // What the clips give a segment in an update: where its bone sits, the direction toward its child and the length of the bone, in the world.
@@ -110,6 +110,7 @@ class SpringBones3D final : public SkeletonModifier3D {
     // The point moved along the line from the head so it lies the length away from it.
     [[nodiscard]] static math::Vec3 keepLength(math::Vec3 point, math::Vec3 head, float length);
 
+    [[nodiscard]] static bool isSwinging(const Segment& segment) noexcept;
     [[nodiscard]] static bool isAmount(float amount);
 
     Settings settings;

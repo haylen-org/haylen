@@ -110,12 +110,12 @@ class SkeletonModifier3DTest : public ::testing::Test {
         });
     }
 
-    // Runs updates of a sixtieth of a second, each from the rest pose as the clips of an animator write it, with the skeleton at the place in the world, and returns where the tip of the arm lies in the world.
-    static math::Vec3 swing(Posed& posed, SkeletonModifier3D& modifier, const math::Transform3D& world, std::size_t updates) {
+    // Runs updates of the seconds, a sixtieth of a second by default, each from the rest pose as the clips of an animator write it, with the skeleton at the place in the world, and returns where the tip of the arm lies in the world.
+    static math::Vec3 swing(Posed& posed, SkeletonModifier3D& modifier, const math::Transform3D& world, std::size_t updates, float seconds = 1.0F / 60.0F) {
         math::Vec3 tip;
         for (std::size_t update = 0; update < updates; ++update) {
             posed.pose.setRest();
-            ModifierPose3D moved(posed.pose, posed.room, world, 1.0F / 60.0F);
+            ModifierPose3D moved(posed.pose, posed.room, world, seconds);
             modifier.apply(moved);
             tip = world.apply(moved.getModel(3).position);
         }
@@ -330,6 +330,28 @@ TEST_F(SkeletonModifier3DTest, LetsSpringBonesLagBehindAMoveAndReturnToThePoseOf
 
     EXPECT_THROW(SpringBones3D(SpringBones3D::Settings{}), std::invalid_argument);
     EXPECT_THROW(SpringBones3D({.chains = {BoneChain3D("Shoulder", "Tip")}, .damping = -1.0F}), std::invalid_argument);
+}
+
+// The time of the frames of a display wavers around the longest step of the springs, so some frames run as one step and others as two, which never gives the swing a push.
+TEST_F(SkeletonModifier3DTest, SwingsSpringBonesAlikeOverEvenAndUnevenFrames) {
+    Posed even(arm());
+    Posed uneven(arm());
+    const SpringBones3D::Settings settings{.chains = {BoneChain3D("Shoulder", "Tip")}, .damping = 2.0F};
+    SpringBones3D first(settings);
+    SpringBones3D second(settings);
+    first.bind(even.pose.getSkeleton());
+    second.bind(uneven.pose.getSkeleton());
+    static_cast<void>(swing(even, first, {}, 1));
+    static_cast<void>(swing(uneven, second, {}, 1));
+
+    // The character steps up a little, and the arm sways after it.
+    const math::Transform3D raised{.position = {0.0F, 0.2F, 0.0F}};
+    for (int frame = 0; frame < 30; ++frame) {
+        const math::Vec3 tip = swing(even, first, raised, 2);
+        static_cast<void>(swing(uneven, second, raised, 1, 0.0165F));
+        const math::Vec3 other = swing(uneven, second, raised, 1, 2.0F / 60.0F - 0.0165F);
+        ASSERT_LT(math::Vec3::distance(tip, other), 0.1F) << frame;
+    }
 }
 
 TEST_F(SkeletonModifier3DTest, StandsTheFeetOnTheGroundAndDropsTheHipsForTheLowestFoot) {

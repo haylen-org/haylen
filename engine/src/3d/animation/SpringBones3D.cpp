@@ -69,7 +69,7 @@ void SpringBones3D::apply(ModifierPose3D& pose) {
         for (std::size_t index = 0; index < segments.size(); ++index) {
             const Animated& rest = animated[index];
             segments[index].current = rest.head + rest.direction * rest.length;
-            segments[index].previous = segments[index].current;
+            segments[index].velocity = {};
         }
         started = true;
     }
@@ -111,7 +111,7 @@ void SpringBones3D::measure(ModifierPose3D& pose) {
     }
 }
 
-// Each point moves by what it kept of its last step, the pull back toward where the clips put it and gravity, then keeps the length of its bone from the point above it and leaves the colliders.
+// Each point moves by what it kept of its velocity, which the steps of frames of any length share, the pull back toward where the clips put it and gravity, then keeps the length of its bone from the point above it and leaves the colliders.
 void SpringBones3D::step(float seconds) {
     const float keep = math::Math::exp(-settings.damping * seconds);
     const float squared = seconds * seconds;
@@ -122,11 +122,11 @@ void SpringBones3D::step(float seconds) {
         const math::Vec3 head = segment.above ? segments[*segment.above].current : rest.head;
         const math::Vec3 wanted = head + rest.direction * rest.length;
         const math::Vec3 pull = (wanted - segment.current) * settings.stiffness + settings.gravity;
-        const math::Vec3 moved = segment.current + (segment.current - segment.previous) * keep + pull * squared;
+        const math::Vec3 moved = segment.current + segment.velocity * (keep * seconds) + pull * squared;
         const math::Vec3 next = collide(moved, head, rest.length);
-        swinging = swinging || (next - segment.current).getLength() > kRest;
-        segment.previous = segment.current;
+        segment.velocity = (next - segment.current) / seconds;
         segment.current = next;
+        swinging = swinging || isSwinging(segment);
     }
 }
 
@@ -150,6 +150,10 @@ math::Vec3 SpringBones3D::keepLength(math::Vec3 point, math::Vec3 head, float le
     return along.isZero() ? point : head + along.getNormalized() * length;
 }
 
+bool SpringBones3D::isSwinging(const Segment& segment) noexcept {
+    return segment.velocity.getLength() * kStep > kRest;
+}
+
 bool SpringBones3D::isAmount(float amount) {
     return std::isfinite(amount) && amount >= 0.0F;
 }
@@ -158,7 +162,6 @@ void SpringBones3D::shiftOrigin(const math::DVec3& offset) {
     SkeletonModifier3D::shiftOrigin(offset);
     for (Segment& segment : segments) {
         segment.current = offset.rebase(segment.current);
-        segment.previous = offset.rebase(segment.previous);
     }
 }
 
@@ -171,7 +174,7 @@ void SpringBones3D::save(std::vector<float>& values) const {
     values.clear();
     values.push_back(started ? 1.0F : 0.0F);
     for (const Segment& segment : segments) {
-        values.insert(values.end(), {segment.current.x, segment.current.y, segment.current.z, segment.previous.x, segment.previous.y, segment.previous.z});
+        values.insert(values.end(), {segment.current.x, segment.current.y, segment.current.z, segment.velocity.x, segment.velocity.y, segment.velocity.z});
     }
 }
 
@@ -185,8 +188,8 @@ void SpringBones3D::restore(std::span<const float> values) {
     for (std::size_t index = 0; index < segments.size(); ++index) {
         const float* at = values.data() + 1 + index * 6;
         segments[index].current = {at[0], at[1], at[2]};
-        segments[index].previous = {at[3], at[4], at[5]};
-        swinging = swinging || (segments[index].current - segments[index].previous).getLength() > kRest;
+        segments[index].velocity = {at[3], at[4], at[5]};
+        swinging = swinging || isSwinging(segments[index]);
     }
 }
 
