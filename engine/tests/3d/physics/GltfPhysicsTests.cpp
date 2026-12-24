@@ -215,6 +215,9 @@ TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
         World world({}, backend);
         // clang-format off
         const gltf::Document document = read([&each, inDoor, way](core::Json& file) {
+            // The cart stands aside, since a door that no drive brakes slides into the place that the file gives it.
+            file["nodes"][2]["translation"] = {3, 1, 5};
+
             core::Json drive = core::Json::parse(each.drive);
             drive["type"] = "linear";
             drive["axis"] = 0;
