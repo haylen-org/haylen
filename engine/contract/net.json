@@ -1448,7 +1448,7 @@
             {"name": "host", "type": "string", "documentation": "The address that a server binds, every network of the machine for an empty one, or the address of the server of a client."},
             {"name": "port", "type": "u32", "documentation": "The port of the server, where 0 lets the system pick the one that a server binds."},
             {"name": "maxMessageSize", "type": "u64", "documentation": "The largest message in bytes of the reliable channels of a server, 262144 for 0. A client takes the one of its server."},
-            {"name": "maxClients", "type": "u32", "documentation": "The most clients of a server, 64 for 0."},
+            {"name": "maxConnections", "type": "u32", "documentation": "The most clients of a server, 64 for 0."},
             {"name": "timeout", "type": "f64", "documentation": "The seconds of silence after which a connection ends, 10 for 0."},
             {"name": "resumeWindow", "type": "f64", "documentation": "The seconds in which a player whose connection fell silent joins again as the same player, 60 for 0. A value below 0 lets no player resume."},
             {"name": "secretKey", "type": "bytes", "documentation": "The secret key of a server in 32 bytes, whose public key its clients name in `serverKey`, or none."},
@@ -1471,8 +1471,10 @@
             {"name": "host", "type": "string", "documentation": "The address that a server listens on, every network of the machine for an empty one."},
             {"name": "port", "type": "u32", "documentation": "The port that a server listens on, where 0 lets the system pick one."},
             {"name": "maxMessageSize", "type": "u64", "documentation": "The largest message in bytes that the session takes, 262144 for 0 on a server and 16777216 for 0 on a client, which sends no message larger than the one of its server."},
+            {"name": "maxConnections", "type": "u32", "documentation": "The most clients of a server, 1024 for 0."},
             {"name": "certificateFile", "type": "string", "documentation": "The PEM file of the certificate chain of a server for `wss://` addresses, or none."},
-            {"name": "keyFile", "type": "string", "documentation": "The PEM file of the key of the certificate, or none."}
+            {"name": "keyFile", "type": "string", "documentation": "The PEM file of the key of the certificate, or none."},
+            {"name": "keepAlive", "type": "f32", "documentation": "The seconds after which a server asks each client for a sign of life, 10 for 0. A value below 0 never asks."}
           ]
         },
         {

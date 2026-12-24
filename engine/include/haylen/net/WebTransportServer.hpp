@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <span>
@@ -38,6 +39,9 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
         Development,
     };
 
+    // Returns the current time in seconds, which tests replace. Without one, the server reads the steady clock.
+    using Clock = std::function<double()>;
+
     // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of the reliable channels, the most clients connected at once, beyond which the server ignores new ones, where the certificate comes from, the certificate chain and its key in PEM files, the seconds of silence after which the server asks a client for a sign of life, or 0 to never ask, and the sentence that ends the failure of the socket, such as what the project of the app lacks for network access.
     struct Options {
         std::string host = "0.0.0.0";
@@ -49,7 +53,11 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
         std::string keyFile{};
         float keepAlive = WebTransport::kDefaultKeepAlive;
         std::string failureHint{};
+        Clock clock{};
     };
+
+    // The seconds that a client has to join from its first datagram on. One that says nothing more leaves then, so it never keeps the place of a player.
+    static constexpr double kJoinTime = 10.0;
 
     // What the server tells the app besides the events of its peer.
     enum class EventKind : std::uint8_t {

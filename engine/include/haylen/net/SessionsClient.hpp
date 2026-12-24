@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9513f3c1d4f460efce0bf0cc0e6b5522caee87993bb92f8cba7c70aaa975aa5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8be2e272e12a01777b98e8b4102c9604a87221e3503275ce25bbcb3ca3a9f2e9`.
 #pragma once
 
 #include <cstddef>
@@ -25,7 +25,7 @@ class SessionsClient final {
         std::string_view host{};
         std::uint32_t port{};
         std::uint64_t maxMessageSize{};
-        std::uint32_t maxClients{};
+        std::uint32_t maxConnections{};
         double timeout{};
         double resumeWindow{};
         std::span<const std::byte> secretKey{};
@@ -46,7 +46,7 @@ class SessionsClient final {
             result.host = haylen::core::ContractValues::toC(value.host);
             result.port = value.port;
             result.maxMessageSize = value.maxMessageSize;
-            result.maxClients = value.maxClients;
+            result.maxConnections = value.maxConnections;
             result.timeout = value.timeout;
             result.resumeWindow = value.resumeWindow;
             result.secretKey = haylen::core::ContractValues::toC(value.secretKey);
@@ -65,7 +65,7 @@ class SessionsClient final {
             result.host = haylen::core::ContractValues::fromC(value.host);
             result.port = value.port;
             result.maxMessageSize = value.maxMessageSize;
-            result.maxClients = value.maxClients;
+            result.maxConnections = value.maxConnections;
             result.timeout = value.timeout;
             result.resumeWindow = value.resumeWindow;
             result.secretKey = haylen::core::ContractValues::fromC(value.secretKey);
@@ -89,8 +89,10 @@ class SessionsClient final {
         std::string_view host{};
         std::uint32_t port{};
         std::uint64_t maxMessageSize{};
+        std::uint32_t maxConnections{};
         std::string_view certificateFile{};
         std::string_view keyFile{};
+        float keepAlive{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetSessionsWebSocketOptions toC(const WebSocketOptions& value) noexcept {
@@ -103,8 +105,10 @@ class SessionsClient final {
             result.host = haylen::core::ContractValues::toC(value.host);
             result.port = value.port;
             result.maxMessageSize = value.maxMessageSize;
+            result.maxConnections = value.maxConnections;
             result.certificateFile = haylen::core::ContractValues::toC(value.certificateFile);
             result.keyFile = haylen::core::ContractValues::toC(value.keyFile);
+            result.keepAlive = value.keepAlive;
             return result;
         }
         [[nodiscard]] static WebSocketOptions fromC(const HaylenNetSessionsWebSocketOptions& value) noexcept {
@@ -115,8 +119,10 @@ class SessionsClient final {
             result.host = haylen::core::ContractValues::fromC(value.host);
             result.port = value.port;
             result.maxMessageSize = value.maxMessageSize;
+            result.maxConnections = value.maxConnections;
             result.certificateFile = haylen::core::ContractValues::fromC(value.certificateFile);
             result.keyFile = haylen::core::ContractValues::fromC(value.keyFile);
+            result.keepAlive = value.keepAlive;
             result.next = value.header.next;
             return result;
         }

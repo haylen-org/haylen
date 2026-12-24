@@ -40,6 +40,9 @@ class UdpConnection final {
         return id;
     }
 
+    // Whether the pieces of a channel that wait for their acknowledgement leave room for a message of the size, which the unreliable channel always has.
+    [[nodiscard]] bool canSend(Peer::Channel channel, std::size_t size) const noexcept;
+
     // Queues a message for the next write. Throws a failure of the code `busy` when the pieces of a reliable channel that wait for their acknowledgement leave no room for it.
     void send(Peer::Channel channel, std::span<const std::byte> data);
 
@@ -181,6 +184,7 @@ class UdpConnection final {
         return static_cast<std::int16_t>(static_cast<std::uint16_t>(value - than)) > 0;
     }
 
+    [[nodiscard]] static std::size_t countWaiting(const Outbox& outbox) noexcept;
     [[nodiscard]] static std::uint32_t countPieces(std::uint64_t size) noexcept;
     [[nodiscard]] static Peer::Channel toChannel(std::uint8_t outbox) noexcept;
     [[nodiscard]] static std::size_t reserve(Outbox& outbox, std::size_t size);

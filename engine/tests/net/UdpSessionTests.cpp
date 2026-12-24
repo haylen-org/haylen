@@ -15,12 +15,15 @@
 #include <tuple>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ByteWriter.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/ConnectToken.hpp"
 #include "haylen/net/UdpSession.hpp"
 #include "haylen/net/UdpSocket.hpp"
 #include "net/NetworkEndpoint.hpp"
+#include "net/PeerBacklog.hpp"
 #include "net/PeerContractTest.hpp"
 #include "net/StunMessage.hpp"
 
@@ -266,7 +269,7 @@ TEST_F(UdpSessionTest, FollowsAClientThatChangesItsAddress) {
 
 // A server that holds as many clients as it takes refuses the next one, which hears why.
 TEST_F(UdpSessionTest, RefusesAClientOnceTheServerIsFull) {
-    const Peer server = harness.addServer({.maxClients = 1});
+    const Peer server = harness.addServer({.maxConnections = 1});
     const Peer first = harness.addClient({});
     static_cast<void>(harness.waitFor(first, 1));
 
@@ -274,6 +277,50 @@ TEST_F(UdpSessionTest, RefusesAClientOnceTheServerIsFull) {
     EXPECT_EQ(waitForNotices(harness.getSession(2)), (std::vector<std::string>{"failed serverFull " + describeServer() + " holds as many players as it takes."}));
     EXPECT_TRUE(harness.settle(second).empty());
     EXPECT_EQ(second.getLocalPlayer(), 0U);
+}
+
+// A server sends a new player a whole level at once, far more than a connection holds, and every message arrives in its order.
+TEST_F(UdpSessionTest, KeepsTheMessagesOfABurstUntilTheClientTakesThem) {
+    const Peer server = harness.addServer({});
+    const Peer client = harness.addClient({});
+    static_cast<void>(harness.waitFor(server, 1));
+    static_cast<void>(harness.waitFor(client, 1));
+
+    constexpr std::size_t kMessages = 8;
+    for (std::size_t index = 0; index < kMessages; ++index) {
+        const std::string message(200000, static_cast<char>('a' + index));
+        server.send(2, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf(message));
+    }
+
+    const std::vector<PeerHarness::Received> events = harness.waitFor(client, kMessages);
+    ASSERT_EQ(events.size(), kMessages);
+    for (std::size_t index = 0; index < kMessages; ++index) {
+        ASSERT_EQ(events[index].data, std::string(200000, static_cast<char>('a' + index)));
+    }
+}
+
+// A client that takes nothing leaves the server once too much waits for it, and no send of the server fails before that.
+TEST_F(UdpSessionTest, LetsAClientGoThatTakesNoMessages) {
+    const Peer server = harness.addServer({});
+    const Peer client = harness.addClient({});
+    static_cast<void>(harness.waitFor(server, 1));
+
+    const std::vector<std::byte> message(262144);
+    std::uint64_t sent = 0;
+    bool reached = true;
+    while (reached && sent < 4 * PeerBacklog::kMaxBytes) {
+        try {
+            server.send(2, Peer::Channel::ReliableOrdered, message);
+            sent += message.size();
+        } catch (const core::ContractError& error) {
+            EXPECT_EQ(error.getResult(), HAYLEN_RESULT_NOT_FOUND);
+            reached = false;
+        }
+    }
+
+    EXPECT_FALSE(reached);
+    EXPECT_GT(sent, PeerBacklog::kMaxBytes);
+    EXPECT_EQ(describe(harness.waitFor(server, 1)), (std::vector<std::string>{"left 2"}));
 }
 
 // A client whose server never answers gives up once the timeout passed, with a sentence that names the address.
@@ -469,7 +516,7 @@ TEST_F(UdpSessionTest, RefusesOptionsOutOfTheirRanges) {
     EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Member})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .port = 65536})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .maxMessageSize = UdpSession::kMaxMessageSize + 1})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .maxClients = 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .maxConnections = 0})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .timeout = 0.0})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .resumeWindow = -1.0})), std::invalid_argument);
 

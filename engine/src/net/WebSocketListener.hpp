@@ -33,6 +33,9 @@ class WebSocketListener final {
     void sendText(std::uint32_t player, std::string text);
     void sendBinary(std::uint32_t player, std::span<const std::byte> data);
 
+    // The bytes of the messages that wait for the client to take them.
+    [[nodiscard]] std::uint64_t getWaitingBytes(std::uint32_t player) const;
+
     // Ends the connection of the player with the code and the reason, and nothing of it reaches the server after.
     void close(std::uint32_t player, int code, std::string_view reason);
 

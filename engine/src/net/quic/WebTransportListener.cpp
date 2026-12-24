@@ -1,6 +1,7 @@
 #include "net/WebTransportListener.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <functional>
 #include <map>
 #include <optional>
@@ -21,7 +22,7 @@ namespace haylen::net {
 struct WebTransportListener::Connections final : public QuicConnection::Routes {
     // One connection of a client, which joins the server once the two bidirectional streams of its session arrived. The network may bring the second one first, so the one with the lower ID carries the ordered messages, and the bytes that arrive before both did wait for it.
     struct Session final : public Http3Connection::Listener {
-        explicit Session(Connections& value) noexcept : owner(value) {}
+        Session(Connections& value, double now) noexcept : owner(value), acceptedAt(now) {}
 
         void sessionOpened() override;
         void streamOpened(std::int64_t stream, bool bidirectional) override;
@@ -38,13 +39,14 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
 
         Connections& owner;
         std::unique_ptr<Http3Connection> http;
+        double acceptedAt = 0.0;
         std::uint32_t player = 0;
         std::int64_t orderedStream = -1;
         std::int64_t unorderedStream = -1;
         std::vector<std::byte> early;
     };
 
-    Connections(WebTransportServer& value, std::unique_ptr<QuicTls> serverTls, std::size_t limit, float silence) noexcept : server(value), tls(std::move(serverTls)), maxConnections(limit), keepAlive(silence) {}
+    Connections(WebTransportServer& value, std::unique_ptr<QuicTls> serverTls, std::size_t limit, float silence, WebTransportServer::Clock time) noexcept : server(value), tls(std::move(serverTls)), maxConnections(limit), keepAlive(silence), clock(std::move(time)) {}
 
     // The connections end before the routes that they remove.
     ~Connections() override {
@@ -60,6 +62,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
     void receive(std::span<const std::uint8_t> datagram, std::string_view host, int port);
     void send(std::string_view host, int port, std::span<const std::byte> packet);
     void flush();
+    void endLate();
     void removeClosed();
     [[nodiscard]] Session* find(std::uint32_t player) const noexcept;
 
@@ -67,6 +70,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
     std::unique_ptr<QuicTls> tls;
     std::size_t maxConnections = 0;
     float keepAlive = 0.0F;
+    WebTransportServer::Clock clock;
     std::unique_ptr<UdpSocket> socket;
     std::map<std::string, QuicConnection*, std::less<>> routes;
     std::map<std::uint32_t, Session*> players;
@@ -76,7 +80,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
 WebTransportListener::WebTransportListener(core::JobSystem& jobs, const WebTransportServer::Options& options, WebTransportServer& owner) {
     const bool development = options.certificate == WebTransportServer::Certificate::Development;
     std::unique_ptr<QuicTls> tls = development ? QuicTls::makeDevelopmentServer() : QuicTls::makeServer(options.certificateFile, options.keyFile);
-    connections = std::make_unique<Connections>(owner, std::move(tls), options.maxConnections, options.keepAlive);
+    connections = std::make_unique<Connections>(owner, std::move(tls), options.maxConnections, options.keepAlive, options.clock ? options.clock : &WebTransportListener::getSteadySeconds);
     UdpSocket::Options settings;
     settings.host = options.host;
     settings.port = options.port;
@@ -92,6 +96,10 @@ WebTransportListener::WebTransportListener(core::JobSystem& jobs, const WebTrans
         held.server.fail(text);
     });
     // clang-format on
+}
+
+double WebTransportListener::getSteadySeconds() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 // Each client hears its session close, and the socket sends the closes before it ends.
@@ -120,6 +128,7 @@ std::string WebTransportListener::getCertificateHash() const {
 
 void WebTransportListener::pump() {
     connections->socket->pump();
+    connections->endLate();
     connections->flush();
     connections->removeClosed();
 }
@@ -145,6 +154,11 @@ void WebTransportListener::write(std::uint32_t player, Peer::Channel channel, st
         session->http->writeDatagram(data);
         return;
     }
+}
+
+std::uint64_t WebTransportListener::getWaitingBytes(std::uint32_t player) const noexcept {
+    const Connections::Session* session = connections->find(player);
+    return session != nullptr ? session->http->getQuic().getBufferedAmount() : 0;
 }
 
 void WebTransportListener::close(std::uint32_t player, std::string_view reason) {
@@ -203,7 +217,7 @@ void WebTransportListener::Connections::receive(std::span<const std::uint8_t> da
         return;
     }
 
-    auto session = std::make_unique<Session>(*this);
+    auto session = std::make_unique<Session>(*this, clock());
     session->http = Http3Connection::accept(*tls, *sender, port, bytes, *session, *this);
     if (session->http) {
         session->http->getQuic().setKeepAlive(keepAlive);
@@ -224,6 +238,16 @@ void WebTransportListener::Connections::flush() {
             send(host, port, packet);
         });
         // clang-format on
+    }
+}
+
+// A session whose player left closes already, so ending it again changes nothing.
+void WebTransportListener::Connections::endLate() {
+    const double now = clock();
+    for (const std::unique_ptr<Session>& session : sessions) {
+        if (session->player == 0 && now - session->acceptedAt > WebTransportServer::kJoinTime) {
+            session->http->close(0, "The client did not open the streams of its session in time.");
+        }
     }
 }
 

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 443 of the contract.
+The engine follows version 444 of the contract.
 
 ## The context ai
 
@@ -11472,7 +11472,7 @@ A session over UDP of native apps and dedicated servers.
 | `host` | `string` | The address that a server binds, every network of the machine for an empty one, or the address of the server of a client. |
 | `port` | `u32` | The port of the server, where 0 lets the system pick the one that a server binds. |
 | `maxMessageSize` | `u64` | The largest message in bytes of the reliable channels of a server, 262144 for 0. A client takes the one of its server. |
-| `maxClients` | `u32` | The most clients of a server, 64 for 0. |
+| `maxConnections` | `u32` | The most clients of a server, 64 for 0. |
 | `timeout` | `f64` | The seconds of silence after which a connection ends, 10 for 0. |
 | `resumeWindow` | `f64` | The seconds in which a player whose connection fell silent joins again as the same player, 60 for 0. A value below 0 lets no player resume. |
 | `secretKey` | `bytes` | The secret key of a server in 32 bytes, whose public key its clients name in `serverKey`, or none. |
@@ -11496,8 +11496,10 @@ A session over WebSockets, whose clients run on every platform.
 | `host` | `string` | The address that a server listens on, every network of the machine for an empty one. |
 | `port` | `u32` | The port that a server listens on, where 0 lets the system pick one. |
 | `maxMessageSize` | `u64` | The largest message in bytes that the session takes, 262144 for 0 on a server and 16777216 for 0 on a client, which sends no message larger than the one of its server. |
+| `maxConnections` | `u32` | The most clients of a server, 1024 for 0. |
 | `certificateFile` | `string` | The PEM file of the certificate chain of a server for `wss://` addresses, or none. |
 | `keyFile` | `string` | The PEM file of the key of the certificate, or none. |
+| `keepAlive` | `f32` | The seconds after which a server asks each client for a sign of life, 10 for 0. A value below 0 never asks. |
 
 #### The struct `Sessions.IceServer` of net
 

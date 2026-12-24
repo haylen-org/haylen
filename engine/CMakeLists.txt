@@ -892,6 +892,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/NetworkToolsPlugin.cpp
   src/net/NetworkWindow.cpp
   src/net/Peer.cpp
+  src/net/PeerBacklog.cpp
   src/net/PeerEvents.cpp
   src/net/PeerWatch.cpp
   src/net/RemoteFile.cpp

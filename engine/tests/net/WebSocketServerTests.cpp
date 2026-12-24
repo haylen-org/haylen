@@ -11,14 +11,20 @@
 #include <string_view>
 #include <thread>
 #include <tuple>
+#include <utility>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/net/WebSocketServer.hpp"
+#include "net/PeerBacklog.hpp"
 #include "net/PeerContractTest.hpp"
+#include "net/WebSocketProtocol.hpp"
 #include "support/LoopbackServer.hpp"
 #include "support/LoopbackWebSocket.hpp"
+#include "varn/socket/SocketTransport.h"
 
 namespace haylen::net {
 
@@ -27,6 +33,8 @@ class WebSocketServerTest : public ::testing::Test {
     // A WebSocket server on this machine with clients whose WebSockets connect to it, all on the event loop of one job system, which each step polls before it pumps the sockets.
     class Harness final : public PeerHarness {
       public:
+        explicit Harness(const WebSocketServer::Options& options = {.host = "127.0.0.1", .maxMessageSize = 4096}) : server(WebSocketServer::create(jobs, options)) {}
+
         [[nodiscard]] std::string_view getName() const noexcept override {
             return "WebSocketServer";
         }
@@ -66,6 +74,18 @@ class WebSocketServerTest : public ::testing::Test {
             EXPECT_TRUE(done());
         }
 
+        // Connects a stranger to the server, who asks for a WebSocket and never reads what the server answers.
+        void connectStranger() {
+            const WebSocketProtocol::Address address = WebSocketProtocol::parseAddress("ws://127.0.0.1:" + std::to_string(server->getPort()));
+            // clang-format off
+            stranger = varn::socket::SocketTransport::connectAsync(jobs.getScheduler(), address.host, address.port, 10000, 4096, [this, address](std::shared_ptr<varn::socket::TcpConnection> connection, const std::string& error) {
+                ASSERT_TRUE(connection) << error;
+                silent = std::move(connection);
+                silent->sendAsync(WebSocketProtocol::makeRequest(address, WebSocketProtocol::makeKey(), {}), [](bool, const std::string&) {});
+            });
+            // clang-format on
+        }
+
         [[nodiscard]] WebSocketServer& getServer() noexcept {
             return *server;
         }
@@ -74,8 +94,10 @@ class WebSocketServerTest : public ::testing::Test {
         static constexpr std::chrono::milliseconds kPollBudget{5};
 
         core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
-        std::shared_ptr<WebSocketServer> server = WebSocketServer::create(jobs, {.host = "127.0.0.1", .port = 0, .maxMessageSize = 4096});
+        std::shared_ptr<WebSocketServer> server;
         std::vector<std::shared_ptr<WebSocket>> sockets;
+        std::shared_ptr<varn::socket::ConnectAttempt> stranger;
+        std::shared_ptr<varn::socket::TcpConnection> silent;
     };
 
     [[nodiscard]] static std::unique_ptr<PeerHarness> makeHarness() {
@@ -147,6 +169,61 @@ TEST_F(WebSocketServerTest, DropsAClientThatSendsText) {
 
     harness.stepUntil([&seen] { return seen.closedCode.has_value(); });
     EXPECT_EQ(seen.closedCode, 1003);
+}
+
+// A stranger who reads nothing leaves once too much waits for it, and no send of the server fails before that or touches the client that left.
+TEST_F(WebSocketServerTest, LetsAClientGoThatNeverReads) {
+    const Peer server = harness.getServer().addPeer();
+    harness.connectStranger();
+    ASSERT_EQ(harness.waitFor(server, 1).size(), 1U);
+
+    const std::vector<std::byte> message(4096);
+    std::uint64_t sent = 0;
+    bool reached = true;
+    while (reached && sent < 4 * PeerBacklog::kMaxBytes) {
+        try {
+            server.send(2, Peer::Channel::ReliableOrdered, message);
+            sent += message.size();
+        } catch (const core::ContractError& error) {
+            EXPECT_EQ(error.getResult(), HAYLEN_RESULT_NOT_FOUND);
+            reached = false;
+        }
+    }
+
+    EXPECT_FALSE(reached);
+    EXPECT_GT(sent, PeerBacklog::kMaxBytes);
+    const std::vector<PeerHarness::Received> events = harness.waitFor(server, 1);
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(events[0].kind, Peer::EventKind::Left);
+}
+
+// A player whose laptop closed gives no sign of life, so the match goes on without it, while a player who has nothing to say stays.
+TEST_F(WebSocketServerTest, LetsAClientGoThatGivesNoSignOfLife) {
+    Harness asking({.host = "127.0.0.1", .maxMessageSize = 4096, .keepAlive = 0.5F});
+    const Peer server = asking.getServer().addPeer();
+    const Peer quiet = asking.connect()->addPeer();
+    ASSERT_EQ(asking.waitFor(server, 1).size(), 1U);
+    asking.connectStranger();
+
+    const std::vector<PeerHarness::Received> events = asking.waitFor(server, 2);
+    ASSERT_EQ(events.size(), 2U);
+    EXPECT_EQ(events[1].kind, Peer::EventKind::Left);
+    EXPECT_EQ(events[1].player, 3U);
+    EXPECT_NO_THROW(static_cast<void>(server.getStats(2)));
+}
+
+TEST_F(WebSocketServerTest, RefusesAClientBeyondItsConnections) {
+    Harness limited({.host = "127.0.0.1", .maxMessageSize = 4096, .maxConnections = 1});
+    const Peer server = limited.getServer().addPeer();
+    const Peer first = limited.connect()->addPeer();
+    ASSERT_EQ(limited.waitFor(server, 1).size(), 1U);
+
+    const std::shared_ptr<WebSocket> late = limited.connect();
+    Seen seen;
+    watch(*late, seen);
+    limited.stepUntil([&seen] { return seen.closedCode.has_value(); });
+    EXPECT_NE(seen.failure.find("503"), std::string::npos) << seen.failure;
+    EXPECT_TRUE(limited.settle(server).empty());
 }
 
 TEST_F(WebSocketServerTest, TellsEveryClientThatTheServerLeft) {

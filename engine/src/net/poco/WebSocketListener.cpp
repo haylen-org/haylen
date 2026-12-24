@@ -1,10 +1,12 @@
 #include "net/WebSocketListener.hpp"
 
+#include <cmath>
 #include <map>
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/MessageFraming.hpp"
+#include "net/PeerBacklog.hpp"
 #include "varn/http/HttpTypes.h"
 #include "varn/http/drivers/reactor/ReactorHttpServer.h"
 
@@ -24,6 +26,9 @@ WebSocketListener::WebSocketListener(core::JobSystem& jobs, const WebSocketServe
     settings.certFile = options.certificateFile;
     settings.keyFile = options.keyFile;
     settings.compress = false;
+
+    // A WebSocket starts with a request without a body, so nobody makes the server hold one.
+    settings.maxRequestBodyBytes = 0;
 
     // clang-format off
     const varn::http::HttpHandler answerUpgrade = [](varn::http::HttpRequest, std::shared_ptr<varn::http::HttpResponse> response) {
@@ -54,13 +59,20 @@ int WebSocketListener::getPort() const noexcept {
     return connections->http->port();
 }
 
+// A send that finds the connection broken ends it at once, which takes it out of the list, so each send holds the connection until it returns.
 void WebSocketListener::sendText(std::uint32_t player, std::string text) {
-    connections->open.at(player)->send(std::make_shared<const std::string>(std::move(text)), false, {});
+    const std::shared_ptr<varn::http::WebSocketConnection> connection = connections->open.at(player);
+    connection->send(std::make_shared<const std::string>(std::move(text)), false, {});
 }
 
 void WebSocketListener::sendBinary(std::uint32_t player, std::span<const std::byte> data) {
     auto message = std::make_shared<const std::string>(reinterpret_cast<const char*>(data.data()), data.size());
-    connections->open.at(player)->send(std::move(message), true, {});
+    const std::shared_ptr<varn::http::WebSocketConnection> connection = connections->open.at(player);
+    connection->send(std::move(message), true, {});
+}
+
+std::uint64_t WebSocketListener::getWaitingBytes(std::uint32_t player) const {
+    return connections->open.at(player)->bufferedAmount();
 }
 
 void WebSocketListener::close(std::uint32_t player, int code, std::string_view reason) {
@@ -80,11 +92,11 @@ WebSocketListener* WebSocketListener::findOpen(const std::weak_ptr<WebSocketServ
     return listener != nullptr && listener->connections->open.contains(player) ? listener : nullptr;
 }
 
-// A server without its peer holds no listener, so a connection that arrives once it stopped is refused.
+// A server without its peer holds no listener, so a connection that arrives once it stopped is refused, and so is one beyond the connections of the options.
 void WebSocketListener::accept(const std::weak_ptr<WebSocketServer>& owner, std::string_view address, const std::shared_ptr<varn::http::WebSocketConnection>& connection) {
     const std::shared_ptr<WebSocketServer> server = owner.lock();
     WebSocketListener* listener = server ? server->listener.get() : nullptr;
-    if (listener == nullptr) {
+    if (listener == nullptr || listener->connections->open.size() >= server->options.maxConnections) {
         connection->reject(503);
         return;
     }
@@ -92,6 +104,10 @@ void WebSocketListener::accept(const std::weak_ptr<WebSocketServer>& owner, std:
     const std::uint32_t player = server->admit();
     varn::http::WebSocketOptions settings;
     settings.maxMessageBytes = static_cast<std::size_t>(server->options.maxMessageSize) + MessageFraming::kPacketHeaderSize;
+    settings.pingIntervalMs = static_cast<long long>(std::ceil(static_cast<double>(server->options.keepAlive) * 1000.0));
+
+    // The server ends a client whose backlog is full before it sends more, so the largest message always finds room.
+    settings.maxQueuedBytes = static_cast<std::size_t>(PeerBacklog::kMaxBytes) + settings.maxMessageBytes;
     connection->accept(settings);
     listener->connections->open.emplace(player, connection);
 

@@ -1072,7 +1072,7 @@ local Server = {matches = {}}
 
 function Server:enter()
     self.sockets = net.newWebSocketServer({port = 7400})
-    self.session = net.newUdpSession({role = 'server', port = 7401, maxClients = 32})
+    self.session = net.newUdpSession({role = 'server', port = 7401, maxConnections = 32})
     self.matches[1] = PredictionServer.new(self.sockets:addPeer())
     self.matches[2] = PredictionServer.new(self.session:addPeer())
     events.on('appQuitRequested', function()

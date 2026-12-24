@@ -41,7 +41,7 @@ end
 function Server.listen(socketPort, sessionPort, clients)
     return {
         net.newWebSocketServer({port = socketPort}):addPeer(),
-        net.newUdpSession({role = 'server', port = sessionPort, maxClients = clients}):addPeer(),
+        net.newUdpSession({role = 'server', port = sessionPort, maxConnections = clients}):addPeer(),
     }
 end
 

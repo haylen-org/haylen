@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9969280571c43e2e1fbb0f6c6113508bc8e2c444128238438f6724e7ff530595`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a593cd29ac3d00cbb22defe3f3dd7d711f6768ed999a90d2928ac0ae4234a4b3`.
 #pragma once
 
 #include <cstddef>
@@ -162,8 +162,8 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
         lua_setfield(L, -2, "port");
         haylen::lua::Stack::push(L, value.maxMessageSize);
         lua_setfield(L, -2, "maxMessageSize");
-        haylen::lua::Stack::push(L, value.maxClients);
-        lua_setfield(L, -2, "maxClients");
+        haylen::lua::Stack::push(L, value.maxConnections);
+        lua_setfield(L, -2, "maxConnections");
         haylen::lua::Stack::push(L, value.timeout);
         lua_setfield(L, -2, "timeout");
         haylen::lua::Stack::push(L, value.resumeWindow);
@@ -201,7 +201,7 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
     }
 
     static void pushNetSessionsWebSocketOptions(lua_State* L, const haylen::net::SessionsClient::WebSocketOptions& value) {
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 10);
         haylen::lua::Stack::push(L, value.role);
         lua_setfield(L, -2, "role");
         haylen::lua::Stack::push(L, value.url);
@@ -214,10 +214,14 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
         lua_setfield(L, -2, "port");
         haylen::lua::Stack::push(L, value.maxMessageSize);
         lua_setfield(L, -2, "maxMessageSize");
+        haylen::lua::Stack::push(L, value.maxConnections);
+        lua_setfield(L, -2, "maxConnections");
         haylen::lua::Stack::push(L, value.certificateFile);
         lua_setfield(L, -2, "certificateFile");
         haylen::lua::Stack::push(L, value.keyFile);
         lua_setfield(L, -2, "keyFile");
+        haylen::lua::Stack::push(L, value.keepAlive);
+        lua_setfield(L, -2, "keepAlive");
     }
 
     static void pushNetSessionsWebTransportOptions(lua_State* L, const haylen::net::SessionsClient::WebTransportOptions& value) {

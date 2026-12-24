@@ -24,19 +24,24 @@ class WebSocketServerPeer;
 // A WebSocket server for a session of players, which a dedicated server or an app on a desktop opens for clients of every platform, the page of a browser included, whose WebSockets join it through `WebSocket::addPeer`. It listens while it holds its peer, the server of the session with the ID 1, and every client that connects joins the peer as the next ID from 2 up. The server first sends each client a text message with the IDs, `{"player":2,"server":1,"maxMessageSize":262144}`, and then carries every message of a channel as one binary message in the form of `MessageFraming`, so a server or a client of another language reaches it. A WebSocket delivers every message once and in order, so the `unreliable` channel arrives as the reliable ones do. Its connections run on the event loop of the job system it was given, and the peer keeps the server alive.
 class WebSocketServer final : public std::enable_shared_from_this<WebSocketServer> {
   public:
-    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of every channel, and the certificate and its key in PEM files for `wss://` addresses.
+    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of every channel, the most clients connected at once, beyond which the server refuses new ones with the status 503, the certificate and its key in PEM files for `wss://` addresses, and the seconds after which the server asks each client for a sign of life, or 0 to never ask. A client that gave none by the next time leaves, such as a player who lost the network.
     struct Options {
         std::string host = "0.0.0.0";
         int port = 0;
         std::uint64_t maxMessageSize = 262144;
+        std::uint32_t maxConnections = 1024;
         std::string certificateFile{};
         std::string keyFile{};
+        float keepAlive = 10.0F;
     };
 
     static constexpr std::uint32_t kServerPlayer = 1;
 
     // The largest message that a server takes, which leaves its channel byte room in the largest message of a WebSocket.
     static constexpr std::uint64_t kMaxMessageSize = 2147483646;
+
+    // The option `keepAlive` stays below this time, as that of a `WebTransportServer`.
+    static constexpr float kMaxKeepAlive = 30.0F;
 
     // Throws `std::invalid_argument` for options out of their ranges.
     [[nodiscard]] static std::shared_ptr<WebSocketServer> create(core::JobSystem& jobSystem, const Options& settings);

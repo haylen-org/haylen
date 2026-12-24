@@ -7,6 +7,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
+#include "net/PeerBacklog.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/WebSocketListener.hpp"
 #include "net/WebSocketServerPeer.hpp"
@@ -24,6 +25,14 @@ std::shared_ptr<WebSocketServer> WebSocketServer::create(core::JobSystem& jobSys
 
     if (settings.maxMessageSize == 0 || settings.maxMessageSize > kMaxMessageSize) {
         throw std::invalid_argument("A WebSocket server needs a largest message between 1 and 2147483646 bytes.");
+    }
+
+    if (settings.maxConnections == 0) {
+        throw std::invalid_argument("A WebSocket server needs room for at least one client in \"maxConnections\".");
+    }
+
+    if (!(settings.keepAlive >= 0.0F && settings.keepAlive < kMaxKeepAlive)) {
+        throw std::invalid_argument(std::format("The \"keepAlive\" of a WebSocket server is a time in seconds below {}, or 0 for none.", static_cast<int>(kMaxKeepAlive)));
     }
 
     if (settings.certificateFile.empty() != settings.keyFile.empty()) {
@@ -122,10 +131,17 @@ void WebSocketServer::send(std::uint32_t player, Peer::Channel channel, std::spa
         throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), options.maxMessageSize, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
+    if (PeerBacklog::isFull(listener->getWaitingBytes(player))) {
+        PeerBacklog::report(player);
+        drop(player, 1008, PeerBacklog::kReason);
+        return;
+    }
+
+    // A send may find the connection broken, which ends the client at once, so nothing of the client is touched after it.
+    client.sentBytes += data.size();
     packet.clear();
     MessageFraming::writePacket(packet, channel, data);
     listener->sendBinary(player, packet);
-    client.sentBytes += data.size();
 }
 
 void WebSocketServer::receive(HaylenSink sink) {

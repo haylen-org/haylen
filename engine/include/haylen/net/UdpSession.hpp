@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
@@ -50,7 +51,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
         std::string host{};
         int port = 0;
         std::uint64_t maxMessageSize = 262144;
-        std::uint32_t maxClients = 64;
+        std::uint32_t maxConnections = 64;
         double timeout = 10.0;
         double resumeWindow = 60.0;
         std::optional<Key> secretKey{};
@@ -125,6 +126,9 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
   private:
     friend class UdpSessionPeer;
 
+    // The messages of a reliable channel that a server keeps for a client whose connection takes no more yet, in their order.
+    using Line = std::deque<std::vector<std::byte>>;
+
     // The other side of a connection: a client for a server, or the server for a client. A server keeps the ephemeral key that the client joined with and the accept it answered, which it repeats when the hello comes again.
     struct Remote {
         std::unique_ptr<UdpConnection> connection;
@@ -137,6 +141,8 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
         std::vector<std::byte> tokenData;
         std::string host;
         int port = 0;
+        std::array<Line, 2> lines;
+        std::uint64_t waitingBytes = 0;
     };
 
     // A player whose connection fell silent, which may join again with the key to resume until its window ends.
@@ -185,6 +191,8 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void sendHello();
     void expire();
     void writeConnections();
+    void sendToClient(std::uint64_t id, Remote& remote, Peer::Channel channel, std::span<const std::byte> data);
+    static void sendWaiting(Remote& remote);
     void sendPacket(std::string_view host, int port, std::span<const std::byte> packet);
     void sendDisconnect(std::uint64_t id, Remote& remote);
     void leave(std::uint64_t id, bool resumable);

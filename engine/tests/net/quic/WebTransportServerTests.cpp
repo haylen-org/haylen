@@ -18,9 +18,11 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/WebTransport.hpp"
 #include "haylen/net/WebTransportServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
+#include "net/PeerBacklog.hpp"
 #include "net/PeerContractTest.hpp"
 #include "net/quic/QuicWebTransports.hpp"
 
@@ -31,7 +33,7 @@ class WebTransportServerTest : public ::testing::Test {
     // A WebTransport server on this machine with clients whose sessions reach it over QUIC through the WebTransport client of the engine, all on the event loop of one job system, which each step polls before it pumps and flushes the server and the client, as the plugins do in a frame. The clients trust the certificate for development of the server through its hash.
     class Harness final : public PeerHarness {
       public:
-        explicit Harness(std::uint32_t maxConnections = WebTransportServer::Options{}.maxConnections) : server(WebTransportServer::create(jobs, makeOptions(maxConnections))) {
+        explicit Harness(std::uint32_t maxConnections = WebTransportServer::Options{}.maxConnections, WebTransportServer::Clock clock = {}) : server(WebTransportServer::create(jobs, makeOptions(maxConnections, std::move(clock)))) {
             transports.attach(jobs, {});
         }
 
@@ -104,8 +106,8 @@ class WebTransportServerTest : public ::testing::Test {
             }
         }
 
-        [[nodiscard]] static WebTransportServer::Options makeOptions(std::uint32_t maxConnections) {
-            return {.host = "127.0.0.1", .port = 0, .maxConnections = maxConnections, .certificate = WebTransportServer::Certificate::Development};
+        [[nodiscard]] static WebTransportServer::Options makeOptions(std::uint32_t maxConnections, WebTransportServer::Clock clock = {}) {
+            return {.host = "127.0.0.1", .port = 0, .maxConnections = maxConnections, .certificate = WebTransportServer::Certificate::Development, .clock = std::move(clock)};
         }
 
       private:
@@ -213,6 +215,43 @@ TEST_F(WebTransportServerTest, LetsAClientBeyondItsConnectionsGo) {
 
     EXPECT_TRUE(Harness::isJoined(peers.front(), 2));
     EXPECT_FALSE(Harness::isJoined(peers.front(), 3));
+}
+
+// A stranger who opens a session and says nothing more holds the only place of the server until its time to join ran out.
+TEST_F(WebTransportServerTest, LetsAClientGoThatNeverJoins) {
+    double time = 0.0;
+    Harness limited(1, [&time] { return time; });
+    const Peer server = limited.getServer().addPeer();
+    limited.stepUntil([&limited] { return limited.getServer().getPort() != 0; });
+    const std::string url = "https://127.0.0.1:" + std::to_string(limited.getServer().getPort()) + "/match";
+    const std::shared_ptr<WebTransport> stranger = WebTransport::connect(limited.getTransports(), url, {.serverCertificateHashes = {limited.getServer().getCertificateHash()}});
+    // clang-format off
+    const auto reaches = [&limited, &stranger](WebTransport::State state) {
+        limited.stepUntil([&stranger, state] {
+            stranger->pump();
+            return stranger->getState() == state;
+        });
+    };
+    // clang-format on
+    reaches(WebTransport::State::Open);
+
+    time = WebTransportServer::kJoinTime + 1.0;
+    reaches(WebTransport::State::Closed);
+    const Peer client = limited.connect()->addPeer(2);
+    limited.stepUntil([&server] { return Harness::isJoined(server, 2); });
+}
+
+TEST_F(WebTransportServerTest, LetsAClientGoThatTakesNoMessages) {
+    const std::vector<Peer> peers = harness.startServer(1);
+    const std::vector<std::byte> message(static_cast<std::size_t>(WebTransportServer::kMaxMessageSize));
+    std::uint64_t sent = 0;
+    while (Harness::isJoined(peers.front(), 2) && sent < 4 * PeerBacklog::kMaxBytes) {
+        peers.front().send(2, Peer::Channel::ReliableOrdered, message);
+        sent += message.size();
+    }
+
+    EXPECT_FALSE(Harness::isJoined(peers.front(), 2));
+    EXPECT_GT(sent, PeerBacklog::kMaxBytes);
 }
 
 TEST_F(WebTransportServerTest, RefusesACertificateThatTheOptionsDoNotName) {

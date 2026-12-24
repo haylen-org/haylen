@@ -30,6 +30,10 @@ void WebTransportListener::flush() {}
 
 void WebTransportListener::write(std::uint32_t, Peer::Channel, std::span<const std::byte>) {}
 
+std::uint64_t WebTransportListener::getWaitingBytes(std::uint32_t) const noexcept {
+    return 0;
+}
+
 void WebTransportListener::close(std::uint32_t, std::string_view) {}
 
 double WebTransportListener::getRoundTrip(std::uint32_t) const noexcept {

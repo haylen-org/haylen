@@ -334,8 +334,10 @@ Makes a WebSocket server for a session of players and returns a [`WebSocketServe
 | `host` | string | `'0.0.0.0'` | The address to listen on. `'0.0.0.0'` takes every network of the machine, and `'127.0.0.1'` takes only this machine. |
 | `port` | integer | `0` | The port to listen on, from `0` to `65535`. With `0` the system picks a free port, which [`server.port`](#serverport) reads. |
 | `maxMessageSize` | integer | `262144` | The largest message in bytes of every channel, from `1` to `2147483646`, which the server sends its clients so both sides take the same. |
+| `maxConnections` | integer | `1024` | The most clients connected at once, at least `1`. The server refuses new clients beyond them with the status `503`. |
 | `certificateFile` | string | none | The path of the certificate in a PEM file, so clients connect with `wss://` addresses. It goes with `keyFile`. |
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
+| `keepAlive` | number | `10` | The seconds after which the server asks each client for a sign of life, over and over. A client that gave none by the next time leaves, such as a player whose laptop closed, and one that has nothing to say stays. It is below `30`, and `0` never asks. |
 
 ```lua
 local net = require('haylen.net')
@@ -396,8 +398,8 @@ Makes a session of players over UDP for native apps and dedicated servers, and r
 | `host` | string | none | The address of the server for a client, which a client needs. A server binds it, every network of the machine when it is missing, and `'127.0.0.1'` takes only this machine. |
 | `port` | integer | `0` | The port of the server for a client, from `1` to `65535`. A server binds it, from `0` to `65535`, where `0` lets the system pick a free port that [`session.port`](#sessionport) reads. |
 | `maxMessageSize` | integer | `262144` | The largest message in bytes of the reliable channels, from `1` to `563200`, which the server tells its clients. The largest unreliable message is this size or `4400` bytes, whichever is smaller. |
-| `maxClients` | integer | `64` | The clients that a server takes at most. |
-| `timeout` | number | `10` | The seconds without a packet of the other side after which a connection ends, above `0`. |
+| `maxConnections` | integer | `64` | The most clients connected at once, at least `1`. The server refuses new clients beyond them with the code `serverFull`. |
+| `timeout` | number | `10` | The seconds without a packet of the other side after which a connection ends, above `0`. Both sides send a sign of life four times in a second by themselves, so a player who has nothing to say stays, and the session needs no `keepAlive`. |
 | `resumeWindow` | number | `60` | The seconds after a connection ended in which its client joins again as the same player, `0` or more, where `0` lets no player resume. |
 | `secretKey` | string | none | The secret static key of a server, 32 bytes from [`net.sessionKeys`](#netsessionkeys), which lets its clients check that they reach this server. Only a server takes it. |
 | `serverKey` | string | none | The public static key of the server, 32 bytes, with which a client reaches that server alone. Only a client takes it. |
@@ -413,7 +415,7 @@ Every connection is encrypted and authenticated, as the [network architecture gu
 ```lua
 local net = require('haylen.net')
 
-local server = net.newUdpSession({role = 'server', port = 7400, maxClients = 16})
+local server = net.newUdpSession({role = 'server', port = 7400, maxConnections = 16})
 local host = server:addPeer()
 
 local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
@@ -1186,6 +1188,8 @@ Sends the string `data` to the player with the ID `player`, which the peer reach
 | `'reliableUnordered'` | Every message arrives once, in any order. |
 | `'unreliable'` | A message arrives at most once, in any order, or never, which suits a state that the next message replaces. |
 
+A server keeps up to 16 MiB of reliable messages for a client that is slow to take them, and a client with more leaves, as [the guide](../network/architecture.md#a-client-that-does-not-keep-up) explains.
+
 ```lua
 local net = require('haylen.net')
 
@@ -1722,7 +1726,7 @@ A client hears these sentences of its handshake, where `<server>` is its `host` 
 
 | Sentence | Cause |
 | --- | --- |
-| `The server at "<server>" holds as many players as it takes.` | The server holds `maxClients` clients. |
+| `The server at "<server>" holds as many players as it takes.` | The server holds `maxConnections` clients. |
 | `The server at "<server>" speaks another version of the protocol of sessions, so the app and the server need the same version of Haylen.` | The app and the server run different versions of Haylen. |
 | `The server at "<server>" no longer knows the player <player>, whose time to join again ran out.` | The client asked for its player back after `resumeWindow`. |
 | `The server at "<server>" takes only players with a connect token of its backend. Hand the session the token in "token".` | The server has a `tokenKey`, and the client has no `token`. |
@@ -2494,7 +2498,7 @@ A `LobbyServer`, named `haylen.LobbyServer` in messages, is the server that [`ne
 Serves the lobbies to the clients of `peer` too, the peer of a server of any transport, such as the one of [`net.newWebSocketServer`](#netnewwebsocketserveroptions) for pages and the one of [`net.newUdpSession`](#netnewudpsessionoptions) for native apps, whose players then share the lobbies. The server takes the peer, so the app no longer uses it. The peers of one server need the same `maxMessageSize`, of `109407` or more, so every message of a player reaches the players of the other peers, and a peer with another one is an error.
 
 ```lua
-lobbies:addPeer(net.newUdpSession({role = 'server', port = 7401, maxClients = 500}):addPeer())
+lobbies:addPeer(net.newUdpSession({role = 'server', port = 7401, maxConnections = 500}):addPeer())
 ```
 
 ### server:stats()
@@ -2612,7 +2616,7 @@ end
 | Code | Cause |
 | --- | --- |
 | `badData` | The other side sent bytes that break the form of its protocol, or that no session of players or state replicator of the same types sends, or the bytes of `net.newReplay` are no recording. |
-| `busy` | The other side takes nothing more until it caught up, such as a server that allows no more streams at once or a UDP client that acknowledged nothing for a while. The same call works later. |
+| `busy` | The other side takes nothing more until it caught up, such as a server that allows no more streams at once or a UDP server that acknowledged nothing of a client for a while. The same call works later. The peer of a server never fails with it, since [a client that does not keep up leaves](../network/architecture.md#a-client-that-does-not-keep-up). |
 | `cancelled` | The owner or the cancellation of a call ended first, or the player turned the sign-in down. |
 | `failed` | Any other failure, such as a refused connection, a host that does not resolve or a port that another program holds. |
 | `invalid` | The call got a value that it does not take, such as an unknown option, an address of another scheme or broken bytes of MessagePack, or it does not fit the state of its object, such as a second peer of a session that holds one. |
@@ -2739,11 +2743,13 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A local network holds a server with its clients or members, never both.` | The method `network:addPeer` mixes members with a server or clients. |
 | `The player <id> does not reach the player <other>.` | The methods `peer:send`, `peer:stats` or `peer:disconnect`, or the method `session:tokenData` of a UDP session, name a player that the peer does not reach. |
 | `A message of <size> bytes is larger than the <largest> bytes that the channel "<channel>" carries.` | The data of `peer:send` is larger than `peer:maxMessageSize` of its channel. |
-| `The connection holds <count> pieces of messages that wait for the other side to acknowledge them, so it takes the <count> pieces of this message only once the other side acknowledged more.` | The method `peer:send` of a UDP session or of a direct session sent more on the reliable channels than the network carries, with the code `busy`. Send it again in a later frame. |
+| `The connection holds <count> pieces of messages that wait for the other side to acknowledge them, so it takes the <count> pieces of this message only once the other side acknowledged more.` | The method `peer:send` of the client of a UDP session or of a direct session sent more on the reliable channels than the network carries, with the code `busy`. Send it again in a later frame. |
 | `The peer is closed.` | A method of a peer ran after `peer:close`. |
 | `A WebSocket server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebSocketServer` is empty. |
 | `A WebSocket server listens on a port from 0 to 65535, where 0 lets the system pick one.` | The option `port` of `net.newWebSocketServer` is out of its range. |
 | `A WebSocket server needs a largest message between 1 and 2147483646 bytes.` | The option `maxMessageSize` of `net.newWebSocketServer` is out of its range. |
+| `A WebSocket server needs room for at least one client in "maxConnections".` | The option `maxConnections` of `net.newWebSocketServer` is `0`. |
+| `The "keepAlive" of a WebSocket server is a time in seconds below 30, or 0 for none.` | The option `keepAlive` of `net.newWebSocketServer` is something else. |
 | `A WebSocket server with TLS needs both "certificateFile" and "keyFile".` | Only one of the two options was given. |
 | `A WebSocket server holds one peer at a time, which it already has.` | The method `server:addPeer` ran while the server holds a peer. |
 | `This platform accepts no connections, as the page of a browser does not, so it opens no WebSocket server.` | The method `server:addPeer` ran in the browser build. |
@@ -2762,7 +2768,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A client of a UDP session connects to a port from 1 to 65535, and <port> is not one.` | The option `port` of a client is out of its range. |
 | `A server of a UDP session binds a port from 0 to 65535, where 0 lets the system pick one, and <port> is not one.` | The option `port` of a server is out of its range. |
 | `A UDP session needs a largest message between 1 and 563200 bytes.` | The option `maxMessageSize` of `net.newUdpSession` is out of its range. |
-| `A server of a UDP session takes at least one client in "maxClients".` | The option `maxClients` is `0`. |
+| `A server of a UDP session takes at least one client in "maxConnections".` | The option `maxConnections` is `0`. |
 | `A UDP session needs a timeout of more than 0 seconds.` | The option `timeout` is not above `0` or not finite. |
 | `A UDP session needs a window to resume of 0 seconds or more, where 0 lets no player resume.` | The option `resumeWindow` is negative or not finite. |
 | `A UDP session needs rates of handshakes and packets above 0 per second.` | The option `maxHandshakesPerSecond` or `maxPacketsPerSecond` is not above `0` or not finite. |

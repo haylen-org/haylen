@@ -127,7 +127,7 @@ A UDP session carries a session of a server and its clients between native apps 
 local net = require('haylen.net')
 
 -- The dedicated server, or the app that hosts the match.
-local server = net.newUdpSession({role = 'server', port = 7400, maxClients = 16})
+local server = net.newUdpSession({role = 'server', port = 7400, maxConnections = 16})
 local host = server:addPeer()
 
 -- Every player of a native app.
@@ -491,6 +491,17 @@ The tests `WebTransportSessionTest` connect a session without a WebTransport cli
 Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
 
 A WebSocket of the engine, the WebSocket server, the UDP and direct sessions and the QUIC connections of WebTransport run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, visionOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
+
+## A client that does not keep up
+
+A server meets strangers. One may connect and read nothing, and another may open a connection and never join. No client raises an error in the code of a server or takes its memory without a bound, on the servers of WebSockets, of WebTransport and of UDP alike:
+
+- **A client that takes no messages leaves.** The server keeps the reliable messages that a client is slow to take. Once more than 16 MiB wait for one client, the next message to it ends its connection. The peer hears `left`, and the log names the player and the reason. A player on a bad line meets the same bound, but a game that still plays never comes near it: 16 MiB are more than a minute of a line of 2 megabits in a second.
+- **A client that is gone leaves.** The server notices it by the option `keepAlive`, or by the option `timeout` of a UDP session.
+- **A client that never joins goes.** A WebTransport server lets go of a client that did not open the streams of its session within 10 seconds, and a WebSocket server of one that did not send its request within 30. A UDP server keeps nothing of a client before it joins.
+- **The option `maxConnections` bounds the clients at once.** Set it to the players that the match takes, and a few more for those who join again.
+
+The client of a UDP session that sends faster than its server takes gets the code `busy` instead, since that app can wait and send again.
 
 ## What each platform carries
 

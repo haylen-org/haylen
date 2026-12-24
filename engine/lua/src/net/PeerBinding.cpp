@@ -252,15 +252,17 @@ template <typename Session> int PeerBinding::receiveNotices(lua_State* L) {
     return 1;
 }
 
-// Makes a WebSocket server with `newWebSocketServer({host = address, port = number, maxMessageSize = bytes, certificateFile = path, keyFile = path})`, which listens once its peer is added.
+// Makes a WebSocket server with `newWebSocketServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificateFile = path, keyFile = path, keepAlive = seconds})`, which listens once its peer is added.
 int PeerBinding::newWebSocketServer(lua_State* L) {
     haylen::net::WebSocketServer::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kServerOptions})) {
         fields->read("host", options.host);
         fields->read("port", options.port);
         fields->read("maxMessageSize", options.maxMessageSize);
+        fields->read("maxConnections", options.maxConnections);
         fields->read("certificateFile", options.certificateFile);
         fields->read("keyFile", options.keyFile);
+        fields->read("keepAlive", options.keepAlive);
     }
 
     lua::Userdata::emplace<haylen::net::WebSocketServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebSocketServer(options));
@@ -311,7 +313,7 @@ int PeerBinding::newUdpSession(lua_State* L) {
     fields.read("host", options.host);
     fields.read("port", options.port);
     fields.read("maxMessageSize", options.maxMessageSize);
-    fields.read("maxClients", options.maxClients);
+    fields.read("maxConnections", options.maxConnections);
     fields.read("timeout", options.timeout);
     fields.read("resumeWindow", options.resumeWindow);
     options.secretKey = readKey(L, fields, "secretKey");

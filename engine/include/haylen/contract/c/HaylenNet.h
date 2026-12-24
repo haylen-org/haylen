@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `bbed3f94220eff7b15b30b0d6fc0a0e81622fce89f8340741fc2a3269d104972`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6685736d195ed83e6ca367d747e0e2c8a3525ec3d941fdc41cd6a777abee568c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -322,7 +322,7 @@ typedef struct HaylenNetSessionsUdpOptions {
     HaylenString host;
     uint32_t port;
     uint64_t maxMessageSize;
-    uint32_t maxClients;
+    uint32_t maxConnections;
     double timeout;
     double resumeWindow;
     HaylenBytes secretKey;
@@ -347,8 +347,10 @@ typedef struct HaylenNetSessionsWebSocketOptions {
     HaylenString host;
     uint32_t port;
     uint64_t maxMessageSize;
+    uint32_t maxConnections;
     HaylenString certificateFile;
     HaylenString keyFile;
+    float keepAlive;
 } HaylenNetSessionsWebSocketOptions;
 
 // The id of the type of `HaylenNetSessionsWebSocketOptions`, the hash of `haylen.net.Sessions.WebSocketOptions`.

@@ -24,6 +24,10 @@ void WebSocketListener::sendText(std::uint32_t, std::string) {}
 
 void WebSocketListener::sendBinary(std::uint32_t, std::span<const std::byte>) {}
 
+std::uint64_t WebSocketListener::getWaitingBytes(std::uint32_t) const {
+    return 0;
+}
+
 void WebSocketListener::close(std::uint32_t, int, std::string_view) {}
 
 } // namespace haylen::net

@@ -8,6 +8,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/WebTransportSession.hpp"
+#include "net/PeerBacklog.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/WebTransportListener.hpp"
 #include "net/WebTransportServerPeer.hpp"
@@ -194,6 +195,12 @@ void WebTransportServer::send(std::uint32_t player, Peer::Channel channel, std::
 
     if (data.size() > largest) {
         throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
+    }
+
+    if (channel != Peer::Channel::Unreliable && PeerBacklog::isFull(listener->getWaitingBytes(player))) {
+        PeerBacklog::report(player);
+        drop(player, PeerBacklog::kReason);
+        return;
     }
 
     packet.clear();

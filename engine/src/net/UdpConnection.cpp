@@ -29,6 +29,14 @@ Peer::Channel UdpConnection::toChannel(std::uint8_t outbox) noexcept {
     return outbox == 0 ? Peer::Channel::ReliableOrdered : Peer::Channel::ReliableUnordered;
 }
 
+std::size_t UdpConnection::countWaiting(const Outbox& outbox) noexcept {
+    return static_cast<std::uint16_t>(outbox.next - outbox.oldest);
+}
+
+bool UdpConnection::canSend(Peer::Channel channel, std::size_t size) const noexcept {
+    return channel == Peer::Channel::Unreliable || countWaiting(outboxes[channel == Peer::Channel::ReliableOrdered ? 0 : 1]) + countPieces(size) <= kWindow;
+}
+
 void UdpConnection::send(Peer::Channel channel, std::span<const std::byte> data) {
     const std::uint32_t count = countPieces(data.size());
     sentBytes += data.size();
@@ -52,8 +60,8 @@ void UdpConnection::send(Peer::Channel channel, std::span<const std::byte> data)
     }
 
     Outbox& outbox = outboxes[channel == Peer::Channel::ReliableOrdered ? 0 : 1];
-    const std::size_t waiting = static_cast<std::uint16_t>(outbox.next - outbox.oldest);
-    if (waiting + count > kWindow) {
+    if (!canSend(channel, data.size())) {
+        const std::size_t waiting = countWaiting(outbox);
         sentBytes -= data.size();
         throw Failure::makeError(Failure::Code::Busy, std::format("The connection holds {} pieces of messages that wait for the other side to acknowledge them, so it takes the {} pieces of this message only once the other side acknowledged more.", waiting, count));
     }

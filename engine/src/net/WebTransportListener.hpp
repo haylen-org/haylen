@@ -38,6 +38,9 @@ class WebTransportListener final {
     // Writes the bytes of a channel to the session of the player: the reliable channels on its streams and the unreliable one in a datagram.
     void write(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
 
+    // The bytes of the messages on the reliable channels that wait for the client to take them.
+    [[nodiscard]] std::uint64_t getWaitingBytes(std::uint32_t player) const noexcept;
+
     // Ends the session of the player with the reason, and nothing of it reaches the server after.
     void close(std::uint32_t player, std::string_view reason);
 
@@ -49,6 +52,8 @@ class WebTransportListener final {
 
   private:
     struct Connections;
+
+    [[nodiscard]] static double getSteadySeconds();
 
     std::unique_ptr<Connections> connections;
 };

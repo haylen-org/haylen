@@ -248,7 +248,7 @@ SessionClient SessionsService::openUdp(const SessionsClient::UdpOptions& options
     checkRole(options.role, false);
     UdpSession::Options settings{.role = options.role, .host = std::string(options.host), .port = ContractArguments::readPort(options.port)};
     ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
-    ContractArguments::set(settings.maxClients, options.maxClients);
+    ContractArguments::set(settings.maxConnections, options.maxConnections);
     ContractArguments::set(settings.timeout, options.timeout);
     ContractArguments::set(settings.resumeWindow, options.resumeWindow);
     settings.resumeWindow = std::max(settings.resumeWindow, 0.0);
@@ -275,6 +275,9 @@ SessionClient SessionsService::openWebSocket(const SessionsClient::WebSocketOpti
     WebSocketServer::Options settings{.port = ContractArguments::readPort(options.port), .certificateFile = std::string(options.certificateFile), .keyFile = std::string(options.keyFile)};
     ContractArguments::set(settings.host, options.host);
     ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
+    ContractArguments::set(settings.maxConnections, options.maxConnections);
+    ContractArguments::set(settings.keepAlive, options.keepAlive);
+    settings.keepAlive = std::max(settings.keepAlive, 0.0F);
     return hold(ContractArguments::checked([&] { return std::make_unique<WebSocketHost>(*this, plugin.createWebSocketServer(settings)); }));
 }
 

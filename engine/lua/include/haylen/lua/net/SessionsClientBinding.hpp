@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f474e8a51a4a891bc6b312fef3b5301bf0dbb60d368b85168158a71cf216421`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ba8a75e9d8818ed7dc34c45f269bfbe28e12620a99fdfa009648441843cfbba0`.
 #pragma once
 
 #include <array>
@@ -166,7 +166,7 @@ class SessionsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "host", [&] { result.host = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "port", [&] { result.port = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxMessageSize", [&] { result.maxMessageSize = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "maxClients", [&] { result.maxClients = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxConnections", [&] { result.maxConnections = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "timeout", [&] { result.timeout = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "resumeWindow", [&] { result.resumeWindow = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "secretKey", [&] { result.secretKey = haylen::lua::ContractValues::readBytes(L, -1, storage); });
@@ -202,8 +202,10 @@ class SessionsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "host", [&] { result.host = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "port", [&] { result.port = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxMessageSize", [&] { result.maxMessageSize = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxConnections", [&] { result.maxConnections = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "certificateFile", [&] { result.certificateFile = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "keyFile", [&] { result.keyFile = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "keepAlive", [&] { result.keepAlive = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

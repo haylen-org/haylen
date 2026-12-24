@@ -12,6 +12,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/UdpSocket.hpp"
+#include "net/PeerBacklog.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/RateLimit.hpp"
 #include "net/StunMessage.hpp"
@@ -49,8 +50,8 @@ std::shared_ptr<UdpSession> UdpSession::create(core::JobSystem& jobSystem, Optio
         throw std::invalid_argument(std::format("A UDP session needs a largest message between 1 and {} bytes.", kMaxMessageSize));
     }
 
-    if (options.maxClients == 0) {
-        throw std::invalid_argument("A server of a UDP session takes at least one client in \"maxClients\".");
+    if (options.maxConnections == 0) {
+        throw std::invalid_argument("A server of a UDP session takes at least one client in \"maxConnections\".");
     }
 
     if (!std::isfinite(options.timeout) || options.timeout <= 0.0) {
@@ -344,7 +345,7 @@ void UdpSession::hearHello(std::span<const std::byte> packet, std::string_view h
         }
     }
 
-    if (active == remotes.end() && remotes.size() >= options.maxClients) {
+    if (active == remotes.end() && remotes.size() >= options.maxConnections) {
         refuse(UdpProtocol::Refusal::Full);
         return;
     }
@@ -647,6 +648,7 @@ void UdpSession::expire() {
 void UdpSession::writeConnections() {
     for (auto& [id, remote] : remotes) {
         Remote& target = remote;
+        sendWaiting(remote);
         remote.connection->write(now, [this, &target](std::span<const std::byte> packet) { sendPacket(target.host, target.port, target.cipher->seal(packet)); });
     }
 }
@@ -740,7 +742,42 @@ void UdpSession::send(std::uint32_t player, Peer::Channel channel, std::span<con
         throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
+    if (options.role == Peer::Role::Server && channel != Peer::Channel::Unreliable) {
+        sendToClient(found->first, found->second, channel, data);
+        return;
+    }
+
     found->second.connection->send(channel, data);
+}
+
+// A connection holds a window of messages that wait for their acknowledgement, and a server keeps the ones beyond it, so neither a burst for a new player nor a client that acknowledges nothing raises an error in its code.
+void UdpSession::sendToClient(std::uint64_t id, Remote& remote, Peer::Channel channel, std::span<const std::byte> data) {
+    Line& line = remote.lines[channel == Peer::Channel::ReliableOrdered ? 0 : 1];
+    if (line.empty() && remote.connection->canSend(channel, data.size())) {
+        remote.connection->send(channel, data);
+        return;
+    }
+
+    if (PeerBacklog::isFull(remote.waitingBytes)) {
+        PeerBacklog::report(remote.player);
+        sendDisconnect(id, remote);
+        leave(id, false);
+        return;
+    }
+
+    line.emplace_back(data.begin(), data.end());
+    remote.waitingBytes += data.size();
+}
+
+void UdpSession::sendWaiting(Remote& remote) {
+    for (const Peer::Channel channel : {Peer::Channel::ReliableOrdered, Peer::Channel::ReliableUnordered}) {
+        Line& line = remote.lines[channel == Peer::Channel::ReliableOrdered ? 0 : 1];
+        while (!line.empty() && remote.connection->canSend(channel, line.front().size())) {
+            remote.connection->send(channel, line.front());
+            remote.waitingBytes -= line.front().size();
+            line.pop_front();
+        }
+    }
 }
 
 void UdpSession::receivePeer(HaylenSink sink) {
