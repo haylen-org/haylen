@@ -26,7 +26,7 @@ function MatchCheck.write(kind, fact)
     log.info(MatchCheck.mark .. json.encode(fact))
 end
 
--- Follows a match of a player in every frame until its seconds are over. A player who hosts plays on until the other one leaves a duel or the script ends its party.
+-- Follows the match of a player in every frame, which its entry holds or, in practice, its scene, until its seconds are over. A player who hosts plays on until the other one leaves a duel or the script ends its party.
 function MatchCheck:update(dt, entry)
     local match = entry.match
     if self.finished then

@@ -67,9 +67,9 @@ function Match:update(dt)
     if self.entry then
         self.entry:update()
         self.match = self.entry.match
-        if self.request.check then
-            self.request.check:update(dt, self.entry)
-        end
+    end
+    if self.request.check then
+        self.request.check:update(dt, self.entry or self)
     end
     if self.match and not (self.entry and self.entry.failure) then
         self.match:update(dt, self:command())
