@@ -523,7 +523,7 @@ class Material3D final {
     // Whether the displacement map of the standard surface moves the vertices of its mesh, so every pass draws it through the variants of the displacement.
     [[nodiscard]] bool isDisplaced() const noexcept;
 
-    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, the light map, the transmission, the thickness, the retroreflection, the bump, the displacement, the ramp of a toon surface and the transmission scatter and its color.
+    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, the light map, the transmission, the thickness, the retroreflection, the bump, the displacement, the ramp of a toon surface, the transmission scatter and its color, the direction of the light map and the shadow mask.
     [[nodiscard]] static std::array<const Map*, 29> getMaps(const Options& options) noexcept;
 
     // The transforms of the textures of the material in the order of the rows that the standard surface reads them in: the base color, the metallic and roughness, the normal, the occlusion and the emissive texture.
