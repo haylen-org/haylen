@@ -110,13 +110,20 @@ vec4 iris(float progress) {
     return mix(color, picture, inside);
 }
 
+// A page that turns at a slant ends at its sides too, where its layers show what lies under them.
+bool on_page(vec2 point) {
+    return point == clamp(point, 0.0, 1.0);
+}
+
 vec4 page_turn(float progress) {
-    // The page is measured along the axis opposite to its motion, from 0 at the edge that stays down to 1 at the edge that lifts first.
-    vec2 axis = -vec2(cos(settings.w), sin(settings.w));
-    float low = min(min(dot(vec2(0.0, 0.0), axis), dot(vec2(1.0, 0.0), axis)), min(dot(vec2(0.0, 1.0), axis), dot(vec2(1.0, 1.0), axis)));
-    float high = max(max(dot(vec2(0.0, 0.0), axis), dot(vec2(1.0, 0.0), axis)), max(dot(vec2(0.0, 1.0), axis), dot(vec2(1.0, 1.0), axis)));
-    float span = high - low;
+    // The page is measured along the axis opposite to its motion on the screen, from 0 at the edge or corner that stays down to 1 at the one that lifts first, and a step of 1 moves a point of the images by `page`.
+    vec2 scale = vec2(image.z, 1.0);
+    vec2 motion = -vec2(cos(settings.w), sin(settings.w));
+    vec2 axis = motion * scale;
+    float low = min(axis.x, 0.0) + min(axis.y, 0.0);
+    float span = abs(axis.x) + abs(axis.y);
     float along = (dot(uv, axis) - low) / span;
+    vec2 page = motion * span / scale;
 
     // The page wraps around a cylinder whose fold line moves from the lifting edge until the whole page has turned past the other edge.
     float radius = 0.08;
@@ -137,13 +144,15 @@ vec4 page_turn(float progress) {
         front = fold + radius * bend;
         shade = 1.0 - 0.35 * sin(bend);
     }
-    if (back <= 1.0) {
-        vec3 paper = mix(sample_from(uv + axis * (back - along) * span).rgb, vec3(0.92), 0.75);
+    vec2 back_point = uv + page * (back - along);
+    if (on_page(back_point)) {
+        vec3 paper = mix(sample_from(back_point).rgb, vec3(0.92), 0.75);
         return vec4(paper * (0.85 + 0.15 * shade), 1.0);
     }
-    if (front <= 1.0) {
-        vec4 page = sample_from(uv + axis * (front - along) * span);
-        return vec4(page.rgb * shade, page.a);
+    vec2 front_point = uv + page * (front - along);
+    if (on_page(front_point)) {
+        vec4 printed = sample_from(front_point);
+        return vec4(printed.rgb * shade, printed.a);
     }
     return sample_to(uv);
 }
