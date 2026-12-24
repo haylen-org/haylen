@@ -22,6 +22,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "support/AllocationTracker.hpp"
@@ -181,9 +182,9 @@ TEST_F(JobSystemTest, RunDeliversValuesOnTheFrameThread) {
 
     std::atomic<bool> done{false};
     // clang-format off
-    jobs.run([] { return 21 * 2; }, [&](JobSystem::Result<int> result) {
+    jobs.run([] { return 21 * 2; }, [&](const Result<int>& result) {
         ASSERT_TRUE(result.isOk());
-        EXPECT_EQ(*result.value, 42);
+        EXPECT_EQ(result.getValue(), 42);
         EXPECT_EQ(std::this_thread::get_id(), frameThread);
         done = true;
     });
@@ -197,8 +198,8 @@ TEST_F(JobSystemTest, RunReportsExceptions) {
 
     std::string error;
     std::string unknownError;
-    jobs.run([]() -> int { throw std::runtime_error("decode failed"); }, [&](JobSystem::Result<int> result) { error = result.error; });
-    jobs.run([]() -> int { throw 7; }, [&](JobSystem::Result<int> result) { unknownError = result.error; });
+    jobs.run([]() -> int { throw std::runtime_error("decode failed"); }, [&](const Result<int>& result) { error = result.getFailure().message; });
+    jobs.run([]() -> int { throw 7; }, [&](const Result<int>& result) { unknownError = result.getFailure().message; });
 
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return !error.empty() && !unknownError.empty(); }));
     EXPECT_EQ(error, "decode failed");
@@ -460,7 +461,7 @@ TEST_F(JobSystemTest, AnOwnerThatEndedCancelsItsTasksAndCompletions) {
     LifetimeSource completing;
     std::atomic<bool> worked{false};
     bool completed = false;
-    const TaskHandle running = jobs.run([&worked] { return worked = true; }, [&completed](JobSystem::Result<bool>) { completed = true; }, {.owner = completing.getLifetime()});
+    const TaskHandle running = jobs.run([&worked] { return worked = true; }, [&completed](const Result<bool>&) { completed = true; }, {.owner = completing.getLifetime()});
     running.wait();
     completing.end();
     jobs.poll(std::chrono::milliseconds(50));

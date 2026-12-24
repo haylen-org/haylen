@@ -35,6 +35,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"

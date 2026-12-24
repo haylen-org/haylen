@@ -8,7 +8,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -41,25 +40,6 @@ class TaskStore;
 // Owns the scheduler of Varn, with its worker pools and its event loop, runs tasks on the pools and hands results back to the frame thread through the event loop. A task runs after the tasks it names, and a task whose owner ended before it started never runs. Exceptions that escape a task reach the error handler on the frame thread.
 class JobSystem final {
   public:
-    // The answer of the contexts that `core::Result` has not reached yet.
-    template <typename T> struct Result {
-        std::optional<T> value{};
-        std::string error;
-
-        Result() = default;
-        Result(core::Result<T> answer) {
-            if (answer.isOk()) {
-                value.emplace(std::move(answer).getValue());
-            } else {
-                error = answer.getFailure().message;
-            }
-        }
-
-        [[nodiscard]] bool isOk() const noexcept {
-            return value.has_value();
-        }
-    };
-
     // What a poll of the event loop did: whether any job, timer or socket callback ran, whether work remains, and the milliseconds the loop can wait before it has work of its own, which is -1 when only work from outside can bring any.
     struct Poll {
         bool ran = false;

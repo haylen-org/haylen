@@ -7,6 +7,7 @@
 
 #include "2d/lighting/OccluderBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"

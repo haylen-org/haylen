@@ -13,6 +13,7 @@
 #include "development/ModuleHotReload.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/SceneManager.hpp"

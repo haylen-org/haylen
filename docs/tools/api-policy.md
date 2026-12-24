@@ -94,6 +94,7 @@ A value that names something inside a world, such as a `Body3D`, a `Node3D` or a
 - An event of an object uses the word of the same moment on the event bus, such as `'connected'` and `'closed'` of a socket and `'complete'` of a video. A name that an object lacks raises one sentence for every object, `The <object> has no event "<name>". Its events are "<a>" and "<b>".`, through `lua::ObjectEvents`.
 - Every function that registers a listener, starts a task or starts a job takes an `owner`. Without one it takes the default owner. So nothing runs for an owner that is gone, as the [owners of `haylen.events`](../lua-api/events.md#owners) describe.
 - An asynchronous call of the C++ API that answers through a callback, such as those of `platform::Window`, `platform::System`, `platform::Bridge` and `platform::Screens`, takes an empty callback when the caller does not want the answer, and the answer then reaches nobody.
+- A callback of the C++ API that may bring a failure takes one [`core::Result<T>`](../core/bindings.md#what-the-core-gives), which holds the value or the failure and never both, and `core::Result<void>` where there is no value. The failure is a `core::Failure` with the `code`, the `message` and the `data` that Lua reads. A context whose callers act on more than the code names an exception of its own as the error of the result, such as `assets::LoadError` and `content::Error`, which derives `core::FailureSource`. An answer that finds nothing is no failure, so it is a value, such as the empty `std::optional` of a pick.
 
 ### Asynchronous calls
 
@@ -102,7 +103,7 @@ A value that names something inside a world, such as a `Body3D`, a `Node3D` or a
 - Every promise settles. Work that ends before it finishes, because the app cancelled it or its owner ended, rejects its promise with the code `cancelled`.
 - A call takes an `owner` and a `cancel` in its options, a [`Cancellation`](../lua-api/haylen.md#cancellation) of `haylen.newCancellation()`, and gives up when either ends it.
 - A rejection that the app asked for, such as a cancellation, never stops the app. Its failure has the `code` `cancelled`, and a task that raises such a failure ends without the error screen too.
-- A rejection that the app may act on carries a table next to its message, which `await` returns as its third value. The table holds the one shape `{code, message, data}` and the same fields as the other failures of its module, such as the `code` and the IDs of the content failures.
+- A rejection that the app may act on carries a table next to its message, which `await` returns as its third value. The table holds the one shape `{code, message, data}` and the same fields as the other failures of its module, such as the `code` of the content failures and the IDs in their `data`.
 - A promise resolves with one value, which follows the rules of returns, so its result grows like any other.
 
 ### Capabilities that a platform may gate
@@ -129,7 +130,7 @@ Each platform decides on its own when a person grants a capability, such as the 
 ### Errors
 
 - An error message is a complete sentence that says what was wrong and what is expected. The messages that a reference page lists are part of the API.
-- Every failure that apps tell apart takes one shape, the table `{code, message, data}`, whose stable `code`, such as `unsupported` or `timeout`, apps compare instead of the message. The errors of the bridge, the rejections of promises, the `error` events and the errors that a function raises share it. A failure that nothing tells apart from the others takes the code `failed`, so every rejection has a code to read. A binding raises a failure by throwing a `lua::CodedError`, and `tostring` reads the table as its message.
+- Every failure that apps tell apart takes one shape, the table `{code, message, data}`, whose stable `code`, such as `unsupported` or `timeout`, apps compare instead of the message. The errors of the bridge, the rejections of promises and the `error` events share it. A failure that nothing tells apart from the others takes the code `failed`, so every rejection has a code to read. An error that a function raises at once is a string with the line of the script that called it, such as for a wrong argument. Only a failure that the script may act on, such as an algorithm that this device cannot run, raises the table, which a binding does by throwing a `lua::CodedError` and which `tostring` reads as its message.
 
 ## One vocabulary
 

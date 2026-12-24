@@ -1,5 +1,4 @@
 #include "haylen/lua/modules/AssetsModule.hpp"
-#include "haylen/core/Failure.hpp"
 
 #include <memory>
 #include <stdexcept>
@@ -14,6 +13,7 @@
 #include "haylen/assets/ContractAsset.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -73,11 +73,6 @@ void AssetsModule::addScriptedForm(const std::string& type) {
 void AssetsModule::reject(const Promise& promise, const haylen::assets::LoadError& error, const std::string& path) {
     haylen::core::Failure failure = error.getFailure();
     failure.data = {{"path", path}};
-    if (error.getProblem() == haylen::assets::LoadError::Problem::Cancelled) {
-        promise.rejectHandled(std::move(failure));
-        return;
-    }
-
     promise.reject(std::move(failure));
 }
 

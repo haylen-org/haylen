@@ -83,15 +83,7 @@ void Promise::settle(haylen::core::Result<void> result) const {
     if (result.isOk()) {
         resolve(true);
     } else {
-        fail(std::move(result).getFailure());
-    }
-}
-
-void Promise::fail(haylen::core::Failure failure) const {
-    if (failure.code == haylen::core::Failure::kCancelled) {
-        rejectHandled(std::move(failure));
-    } else {
-        reject(std::move(failure));
+        reject(std::move(result).getFailure());
     }
 }
 
@@ -109,7 +101,8 @@ void Promise::reject(haylen::core::Failure failure) const {
         return;
     }
 
-    rejectDescribed(promise, std::move(failure), false);
+    const bool handled = failure.code == haylen::core::Failure::kCancelled;
+    rejectDescribed(promise, std::move(failure), handled);
 }
 
 void Promise::rejectHandled(haylen::core::Failure failure) const {

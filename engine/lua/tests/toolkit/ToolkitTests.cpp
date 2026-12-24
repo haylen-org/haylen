@@ -337,7 +337,7 @@ TEST(PromiseTest, RejectsWithTheOneFailureShapeFromAnyThread) {
     std::thread worker([&] { missing.reject({.code = "notFound", .message = "The map is missing.", .data = {{"path", "maps/island.json"}}}); });
     worker.join();
     cancelled.rejectHandled({.code = "cancelled", .message = "The load was cancelled."});
-    unawaited.rejectHandled({.code = "cancelled", .message = "Nothing awaits this load."});
+    unawaited.reject({.code = "cancelled", .message = "Nothing awaits this load."});
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #results") == "2"; }));
     EXPECT_EQ(fixture.lua("return results[1]"), "nil | The map is missing. | The map is missing. | notFound | maps/island.json");
     EXPECT_EQ(fixture.lua("return results[2]"), "cancelled nil");

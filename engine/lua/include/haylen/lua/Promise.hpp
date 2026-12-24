@@ -12,7 +12,6 @@
 
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureSource.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/lua/Cancellation.hpp"
@@ -52,10 +51,10 @@ class Promise final {
     // The function runs on the frame thread when the coroutine resumes and pushes exactly one value.
     void resolveWith(std::function<void(lua_State* L)> pushValue) const;
 
-    // Settles the promise with the result of a job on the frame thread: it rejects with the failure of a job that failed, handled when its code is `core::Failure::kCancelled`, or resolves with the value the job made, which `pushValue(L, value)` pushes for every coroutine that awaits it.
+    // Settles the promise with the result of a job on the frame thread: it rejects with the failure of a job that failed, as `reject` does, or resolves with the value the job made, which `pushValue(L, value)` pushes for every coroutine that awaits it.
     template <typename T, typename Push> void settle(haylen::core::Result<T> result, Push pushValue) const {
         if (!result.isOk()) {
-            fail(std::move(result).getFailure());
+            reject(std::move(result).getFailure());
             return;
         }
 
@@ -74,18 +73,13 @@ class Promise final {
         settle(result.isOk() ? haylen::core::Result<void>() : haylen::core::Result<void>(result.getFailure().getFailure()));
     }
 
-    // Settles the promise with the answer of a context that `core::Result` has not reached yet.
-    template <typename T, typename Push> void settle(haylen::core::JobSystem::Result<T> result, Push pushValue) const {
-        settle(result.isOk() ? haylen::core::Result<T>(std::move(*result.value)) : haylen::core::Result<T>(haylen::core::Failure{.message = std::move(result.error)}), std::move(pushValue));
-    }
-
     // Rejects with the failure of the code `failed` and the message. A rejection that nothing awaits or catches stops the app like a failed task, as `async.onFailure` receives it.
     void reject(std::string message) const;
 
     // Rejects like `reject` with a failure that reaches the app another way, such as through an error handler or the log, or that the app asked for, such as a cancellation, so the rejection never stops the app when nothing awaits it.
     void rejectHandled(std::string message) const;
 
-    // Rejects with the failure from any thread, which Lua receives as the table `{code = code, message = message, data = data}`, the third result of `await` after the message, without `data` while it is null, and the handled one never stops the app when nothing awaits it, like `rejectHandled`. The table of the failure lives in the Lua state, so the promise settles once the frame thread built it. Throws `std::invalid_argument` when Lua cannot hold the data, as `resolve` rejects such a value.
+    // Rejects with the failure from any thread, which Lua receives as the table `{code = code, message = message, data = data}`, the third result of `await` after the message, without `data` while it is null, and the handled one never stops the app when nothing awaits it, nor does `reject` with the code `core::Failure::kCancelled`, since the app gave that call up. The table of the failure lives in the Lua state, so the promise settles once the frame thread built it. Throws `std::invalid_argument` when Lua cannot hold the data, as `resolve` rejects such a value.
     void reject(haylen::core::Failure failure) const;
     void rejectHandled(haylen::core::Failure failure) const;
 
@@ -97,9 +91,6 @@ class Promise final {
   private:
     // The metatable name of the promises of Varn.
     static constexpr const char* kVarnType = "varn.Promise";
-
-    // Rejects with the failure of a result.
-    void fail(haylen::core::Failure failure) const;
 
     static void pushFailure(lua_State* L, const haylen::core::Failure& failure);
     static void rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, haylen::core::Failure failure, bool handled);
