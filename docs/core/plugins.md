@@ -25,7 +25,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* ke
 
 ## A plugin of C++
 
-A plugin of C++ derives from `haylen::core::Plugin` of `haylen/core/Plugin.hpp` and fills its definition in `define` through a `core::PluginDefinition`, which keeps every text and list that the definition points to. The face of C++ fills the lifecycle with its own virtual functions, `start`, `stop`, `startProcess` and `stopProcess`, and hooks member functions to stages with `hook`, which receive the engine and the context of the stage.
+A plugin of C++ derives from `haylen::core::Plugin` of `haylen/core/Plugin.hpp` and fills its definition in `define` through a `core::PluginDefinition`, which keeps every text and list that the definition points to. The face of C++ fills the lifecycle with its own virtual functions, `start`, `stop`, `startProcess` and `stopProcess`, and hooks member functions to stages with `hook`, which receive the engine and the context of the stage. A plugin that holds objects of other plugins, such as a runtime of scripts, lets go of them in `releaseObjects`, which runs after every plugin of its scope stopped and before the first one is destroyed.
 
 ```cpp
 #include <string_view>

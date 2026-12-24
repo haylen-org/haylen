@@ -38,8 +38,14 @@ PluginScope::PluginScope(PluginSet plugins, ServiceRegistry& services, PluginSco
     registerServices();
 }
 
-// The plugins of the scope go in the reverse order of their start, so a plugin goes before the plugins it builds on.
+// Every plugin lets go of the objects of the others first, and then the plugins go in the reverse order of their start, so a plugin goes before the plugins it builds on.
 PluginScope::~PluginScope() {
+    for (auto member = members.rbegin(); member != members.rend(); ++member) {
+        if (Plugin* face = member->getFace(); face != nullptr && !member->inherited) {
+            face->releaseObjects();
+        }
+    }
+
     for (auto member = members.rbegin(); member != members.rend(); ++member) {
         if (!member->inherited) {
             member->entry->face.reset();

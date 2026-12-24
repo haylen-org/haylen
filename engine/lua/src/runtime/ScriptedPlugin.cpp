@@ -132,7 +132,7 @@ ScriptedPlugin::Provided* ScriptedPlugin::findProvided(std::string_view name, bo
     return found == provided.end() ? nullptr : &*found;
 }
 
-// The plugin keeps its table from the moment it loaded, so a `start` that fails still lets go of what the plugin added when it stops. What `start` registers without an owner belongs to the table of the plugin.
+// What `start` registers without an owner belongs to the table of the plugin.
 void ScriptedPlugin::start(haylen::core::Engine& engine) {
     script = &engine.getService<ScriptPlugin>();
     published = &script->getPublishedServices();
@@ -389,6 +389,20 @@ void ScriptedPlugin::stop(haylen::core::Engine&) {
 
     release(stopping);
     script->getLifetimes().end(contributions);
+}
+
+// A plugin whose start failed never stops, so what it took before the failure goes here, before the Lua state closes.
+void ScriptedPlugin::releaseObjects() noexcept {
+    for (const std::uint64_t service : std::exchange(services, {})) {
+        published->removeTable(service);
+    }
+
+    for (const Provided& service : provided) {
+        service.provider->unbindTable();
+    }
+
+    clients.clear();
+    table.reset();
 }
 
 void ScriptedPlugin::call(const Reference& target, const char* name) {

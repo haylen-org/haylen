@@ -246,7 +246,7 @@ Engine::~Engine() {
 
     current.jobs->stop();
 
-    // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, the audio and the assets outlive it, since its owners still end their requests while it closes.
+    // The plugins first let go of the objects of one another, so a plugin that runs scripts closes their runtime while every plugin still exists, and then they go in reverse order. The motion of gamepads, the audio and the assets outlive it, since its owners still end their requests while it closes.
     current.errorScreensService->hide();
     current.pluginsService.setScope(nullptr);
     current.plugins.reset();

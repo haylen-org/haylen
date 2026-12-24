@@ -35,7 +35,7 @@ class SearchersService;
 class Warnings;
 struct Config;
 
-// The engine plugin of the Lua layer, which an app that runs Lua adds after the plugins of the engine, which reads the `lua` section of `haylen.json` and which provides `haylen.lua.Modules`, `haylen.lua.Searchers`, `haylen.lua.Autoloads` and `haylen.lua.Services`, where plugins of every language add, replace and find Lua modules, add autoloads and publish the services that scripts reach. Its start creates the Lua runtime of Varn on the scheduler of the engine, prepares the Lua state for the app, installs every Lua module in order and takes the modules that reach native code out of the state of an app without native access. It keeps the settings of the `lua` section of `haylen.json`, runs the jobs of `haylen.jobs` and the autoloads of the app, writes the warnings of Lua to the log, and closes the Lua state when the engine lets go of it, after every service of the engine released the Lua values it held.
+// The engine plugin of the Lua layer, which an app that runs Lua adds after the plugins of the engine, which reads the `lua` section of `haylen.json` and which provides `haylen.lua.Modules`, `haylen.lua.Searchers`, `haylen.lua.Autoloads` and `haylen.lua.Services`, where plugins of every language add, replace and find Lua modules, add autoloads and publish the services that scripts reach. Its start creates the Lua runtime of Varn on the scheduler of the engine, prepares the Lua state for the app, installs every Lua module in order and takes the modules that reach native code out of the state of an app without native access. It keeps the settings of the `lua` section of `haylen.json`, runs the jobs of `haylen.jobs` and the autoloads of the app, writes the warnings of Lua to the log, and closes the Lua state once every plugin stopped and released the Lua values it held, while the plugins whose objects the scripts still hold exist.
 class ScriptPlugin final : public haylen::core::Plugin {
   public:
     ScriptPlugin();
@@ -49,6 +49,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
     void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;
     void stop(haylen::core::Engine& engine) override;
+    void releaseObjects() noexcept override;
     void fixedUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void update(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void lateUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
@@ -74,7 +75,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
         return modules.get<T>();
     }
 
-    // The Lua state of the app, which exists from the start of the plugin until the engine lets go of it.
+    // The Lua state of the app, which exists from the start of the plugin until every plugin stopped.
     [[nodiscard]] lua_State* getState() const noexcept;
     [[nodiscard]] varn::runtime::Runtime& getRuntime() noexcept;
     [[nodiscard]] const Config& getConfig() const noexcept;

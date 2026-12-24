@@ -129,6 +129,68 @@ class AppPluginTest : public ::testing::Test {
         std::string plugin;
     };
 
+    // A plugin whose objects scripts hold, which logs the last call of an object and its own end.
+    class KeeperPlugin final : public haylen::core::Plugin {
+      public:
+        static constexpr std::string_view kService = "game.Keeper";
+
+        explicit KeeperPlugin(std::vector<std::string>& calls) : log(calls) {}
+
+        ~KeeperPlugin() override {
+            log.emplace_back("plugin destroyed");
+        }
+
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("game.keeper");
+            definition.setName("Keeper");
+            definition.provide(*this);
+        }
+        void stop(haylen::core::Engine&) override {
+            log.emplace_back("plugin stopped");
+        }
+
+        // Leaves an object of the plugin on the stack, whose finalizer calls the plugin.
+        void pushObject(lua_State* L) {
+            *static_cast<KeeperPlugin**>(lua_newuserdatauv(L, sizeof(KeeperPlugin*), 0)) = this;
+            lua_createtable(L, 0, 1);
+            lua_pushcfunction(L, &lua::Binding::native<&releaseObject>);
+            lua_setfield(L, -2, "__gc");
+            lua_setmetatable(L, -2);
+        }
+
+      private:
+        static int releaseObject(lua_State* L) {
+            (*static_cast<KeeperPlugin**>(lua_touserdata(L, 1)))->log.emplace_back("object released");
+            return 0;
+        }
+
+        std::vector<std::string>& log;
+    };
+
+    // Runs a Lua app with the plugin `game.keeper`, which starts after the plugins of the Lua layer.
+    class KeeperApplication final : public haylen::core::Application {
+      public:
+        explicit KeeperApplication(std::vector<std::string>& calls) : log(calls) {}
+
+        void configurePlugins(haylen::core::PluginSet& set) override {
+            application.configurePlugins(set);
+            set.add(std::make_unique<KeeperPlugin>(log));
+        }
+        void configure(haylen::core::AppConfig& config) override {
+            application.configure(config);
+        }
+        void start(haylen::core::Engine& engine) override {
+            application.start(engine);
+        }
+        void stop(haylen::core::Engine& engine) override {
+            application.stop(engine);
+        }
+
+      private:
+        std::vector<std::string>& log;
+        lua::Application application;
+    };
+
     // Adds the plugin to the set of the engine and its module before the Lua of the app runs, the way a C++ app keeps a Lua application. The script plugin runs already, so the module installs at once.
     class PluginApplication final : public haylen::core::Application {
       public:
@@ -157,6 +219,20 @@ TEST_F(AppPluginTest, RunsAPluginOfTheAppWithItsLuaModule) {
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return before .. ' ' .. counter.updates()"), "0 3");
     EXPECT_NE(fixture.engine().findService<CounterPlugin>(), nullptr);
+}
+
+// The Lua state closes once every plugin stopped and before the first one is destroyed, so an object that a script holds until the end still reaches a plugin that started after the scripts.
+TEST_F(AppPluginTest, ReleasesTheObjectsOfScriptsBeforeAPluginOfTheAppIsDestroyed) {
+    std::vector<std::string> calls;
+    {
+        test::LuaFixture fixture({}, std::make_unique<KeeperApplication>(calls));
+        lua_State* L = fixture.engine().getService<lua::ScriptPlugin>().getState();
+        fixture.engine().getService<KeeperPlugin>().pushObject(L);
+        lua_setglobal(L, "kept");
+        fixture.frames(1);
+    }
+
+    EXPECT_EQ(calls, (std::vector<std::string>{"plugin stopped", "object released", "plugin destroyed"}));
 }
 
 // The modules of the engine install in order when the script plugin starts, and a module added later installs at once, after them.

@@ -45,6 +45,7 @@ class ScriptedPlugin final : public haylen::core::Plugin {
     void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;
     void stop(haylen::core::Engine& engine) override;
+    void releaseObjects() noexcept override;
 
   private:
     // The module of a plugin, after its id.

@@ -39,6 +39,9 @@ class Plugin {
     virtual void startProcess(Kernel& kernel);
     virtual void stopProcess(Kernel& kernel);
 
+    // Lets go of what the plugin holds of other plugins, such as the runtime of scripts that keep objects of them. It runs once every plugin of the scope stopped and before the first one is destroyed, in the reverse order of the start, also for a plugin whose start failed, so the last call to an object always finds the plugin that made it.
+    virtual void releaseObjects() noexcept;
+
     // The lifetime of the plugin in the engine that runs it, which starts with the plugin and ends when it stops, so what the plugin registers under it, such as a listener or a request of frames, ends with it.
     [[nodiscard]] Lifetime getLifetime() const noexcept {
         return pluginLifetime.getLifetime();

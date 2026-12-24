@@ -276,7 +276,7 @@ A Lua app runs as a `lua::Application`, which adds the plugins of the Lua layer 
 
 | Plugin | Duties |
 | --- | --- |
-| `haylen.lua` | The `lua::ScriptPlugin`. It creates the Lua runtime of Varn on the scheduler of the job system, prepares the Lua state, installs every Lua module and takes the modules that reach native code out of the state of an app without native access. It runs the autoloads of the app and resumes the Lua jobs of `haylen.jobs` within the budget of the frame during `update`, writes the warnings of Lua to the log, gives the statistics the memory of the Lua state and closes the Lua state once the engine lets go of it. |
+| `haylen.lua` | The `lua::ScriptPlugin`. It creates the Lua runtime of Varn on the scheduler of the job system, prepares the Lua state, installs every Lua module and takes the modules that reach native code out of the state of an app without native access. It runs the autoloads of the app and resumes the Lua jobs of `haylen.jobs` within the budget of the frame during `update`, writes the warnings of Lua to the log, gives the statistics the memory of the Lua state and closes the Lua state once every plugin stopped, before the first plugin is destroyed. |
 | `haylen.lua.execution-budget` | Gives the code that stops an app in development or an embedded app the whole execution budget, which the script plugin gives the Lua state from before the code of the app runs until the state closed. |
 | `haylen.lua.debugger` | Lets the Lua debugger of the development session follow the Lua state of the app and hands it the requests of its editor at the start of every frame, as [the debugger](#the-debugger) describes. |
 | `haylen.lua.determinism-check` | Warns in development about each place in a step of a simulation that reads what differs between machines, such as the clock of the system, as [`haylen.snapshots`](../lua-api/snapshots.md) describes. |
@@ -1054,10 +1054,10 @@ The engine shuts down in a fixed order:
 2. It stops the application, and stops the plugins in reverse order of registration. The script plugin of a Lua app stops before the plugins of the engine that it builds on. It stops the autoloads, closes the scenes that are left and then ends every owner of the scripts, with everything that scripts registered without an owner, while the Lua state and every plugin under it still run.
 3. It cancels pending asset callbacks, and closes the bridge and the system. The timers, tweens and scenes plugins dropped their timers, tweens and scenes as they stopped, and they start none from then on, and the input plugin dropped the listeners of the input and stopped the motion sensors of the gamepads.
 4. It stops the job system, which cancels the tasks that no worker started and lets go of what they hold, stops the scheduler and joins the worker pools.
-5. It releases the plugins in reverse order of registration, so the script plugin of a Lua app, which comes after the plugins of the engine, releases its modules and closes the Lua state while the plugins of the engine, audio and assets still exist.
-6. Only then does it release audio, assets, the default font, the renderer and, last, the graphics device.
+5. Every plugin, in reverse order of registration, lets go of the objects of others that it holds, in `releaseObjects`. The script plugin of a Lua app releases its modules and closes the Lua state there, so the finalizer of every object that a script still holds finds the plugin that made it, whatever the place of that plugin in the set. That plugin already stopped, so what it answers after `stop` has to be safe.
+6. Only then does it destroy the plugins, in reverse order of registration, and after them the assets, the renderer and, last, the graphics device.
 
-So a plugin releases every Lua value it holds in `stop`, because the Lua state is gone by the time the plugins of the engine are destroyed.
+So a plugin releases every Lua value it holds in `stop`, because the Lua state is gone by the time the first plugin is destroyed.
 
 ### GPU objects
 

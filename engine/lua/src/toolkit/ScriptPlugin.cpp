@@ -68,8 +68,10 @@ ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModu
     lua::modules::BuiltInModules::registerAll(modules, AppModules::getEntries());
 }
 
-// The engine lets go of its plugins once every service released the Lua values it held, so the Lua state closes here, after the owner of the scripts ended with what they registered through the contract and after the modules, and the execution budget of development counts the memory that the state frees as it closes.
-ScriptPlugin::~ScriptPlugin() {
+ScriptPlugin::~ScriptPlugin() = default;
+
+// Every service released the Lua values it held by now, so the Lua state closes here, after the owner of the scripts ended with what they registered through the contract and after the modules, and the execution budget of development counts the memory that the state frees as it closes.
+void ScriptPlugin::releaseObjects() noexcept {
     if (scripts != 0) {
         getLifetimes().end(scripts);
     }

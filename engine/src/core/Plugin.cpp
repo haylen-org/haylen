@@ -17,6 +17,8 @@ void Plugin::startProcess(Kernel&) {}
 
 void Plugin::stopProcess(Kernel&) {}
 
+void Plugin::releaseObjects() noexcept {}
+
 void Plugin::describe(PluginDefinition& definition) {
     define(definition);
     definition.setEntries({.self = this, .start = &Plugin::startEntry, .stop = &Plugin::stopEntry, .startProcess = &Plugin::startProcessEntry, .stopProcess = &Plugin::stopProcessEntry});
