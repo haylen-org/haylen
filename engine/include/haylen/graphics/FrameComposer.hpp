@@ -175,7 +175,7 @@ class FrameComposer final : public debug::StatsSource {
     // The algorithms that sort, sum and count the numbers of storage buffers with dispatches of the frame.
     [[nodiscard]] GpuAlgorithms& getAlgorithms() noexcept;
 
-    // Draws a pass over an image in the next frame of the GPU, which `submitWork` submits when the frame draws nothing, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that fails before them still draws them, and one that is dropped or whose GPU device was lost draws none. Throws `std::logic_error` once the frame renders.
+    // Draws a pass over an image in the next frame of the GPU, which `submitWork` submits when the frame draws nothing, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that fails before them still draws them, those of a frame that is dropped wait for the next one, and a lost GPU device takes them with it. Throws `std::logic_error` once the frame renders.
     void addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures);
 
     // Takes the simulation further in every frame until it is ready, which a simulation asks for while a program of it compiles or its steps wait for one.

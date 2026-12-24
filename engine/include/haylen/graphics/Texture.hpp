@@ -57,7 +57,7 @@ class Texture final {
         Wrap wrapV = Wrap::Clamp;
         Wrap wrapW = Wrap::Clamp;
 
-        // Keeps smaller copies of the image down to one pixel, which a texture drawn smaller than its size samples, blended by `mipFilter`. Unset, a texture made from an image keeps them when the filter that draws it smaller is linear, so art drawn far below its size stays smooth, while pixel art with the nearest filter keeps its hard pixels. Render targets and textures that change in place never have them.
+        // Keeps smaller copies of the image down to one pixel, which a texture drawn smaller than its size samples, blended by `mipFilter`. Unset, a texture made from an image keeps them when the filter that draws it smaller is linear, so art drawn far below its size stays smooth, while pixel art with the nearest filter keeps its hard pixels. Render targets and textures that change in place keep them only when it is `true`, and the GPU generates them.
         std::optional<bool> mipmaps{};
 
         // The most samples of anisotropic filtering, which a texture drawn much smaller along one side than the other takes along its longer side. Unset, a texture whose filters are all linear and that has mipmaps takes the most that the device has, and the others take one.

@@ -314,7 +314,7 @@ class Device final {
     // The bytes of memory that the GPU device holds for later beyond what its objects take.
     [[nodiscard]] std::size_t getSpareBytes() const noexcept;
 
-    // Reads the pixels of a render target as the frame that asks for them renders it, with straight colors and the top row first. The copy starts once that frame is submitted and the GPU finishes it without the frame thread waiting, where the graphics API allows, and the callback receives the image on the frame thread in a later frame, after the task pool turned the copy into straight colors. A read whose owner ended by then never calls back, and so does a capture.
+    // Reads the pixels of a render target as the frame that asks for them renders it, with straight colors and the top row first. The copy starts once that frame is submitted and the GPU finishes it without the frame thread waiting, where the graphics API allows, and the callback receives the image on the frame thread in a later frame, after the task pool turned the copy into straight colors. A read whose owner ended by then never calls back, and neither does a capture.
     void readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner = {});
 
     // Reads the light of a render target the way `readTarget` reads its pixels, with every channel as the format of the target holds it, above 1, below 0, infinite or not a number, premultiplied by its alpha as the target holds it, such as the light of a 3D view in a target of half floats before any tone mapping. A target of 8 bits gives its bytes over 255. A read whose owner ended by then never calls back.
