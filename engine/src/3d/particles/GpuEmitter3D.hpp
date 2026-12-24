@@ -274,8 +274,11 @@ class GpuEmitter3D final {
     // Notes particles that are born in the box of the world with at most the inherited speed.
     void noteBirths(std::size_t made, const math::Box3D& from, float inherited, const Moment& moment);
 
+    // Joins a box of the space of the particles with the bounds that bring the particles that leave them back on the other side.
+    [[nodiscard]] math::Box3D addWrap(const math::Box3D& box, const EmitterPlace3D& place) const;
+
     // Joins a box of the space of the particles with where the surfaces and the bounds of the emitter at the place set down what it holds.
-    [[nodiscard]] math::Box3D addSurfaces(const math::Box3D& box, const EmitterPlace3D& place) const;
+    [[nodiscard]] math::Box3D addSurfaces(const math::Box3D& moved, const EmitterPlace3D& place) const;
 
     // The boxes in the world of the particles that may live, with their whole way from their birth on, and of their copies, with the emitter at the place.
     [[nodiscard]] math::Box3D getPlaces(const EmitterPlace3D& place) const;

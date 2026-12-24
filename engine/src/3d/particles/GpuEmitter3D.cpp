@@ -574,8 +574,18 @@ math::Mat4 GpuEmitter3D::getFromWorld(const EmitterPlace3D& place) {
     return math::Mat4::compose(inverse.rotate(place.position * -1.0F), inverse, {1.0F, 1.0F, 1.0F});
 }
 
-math::Box3D GpuEmitter3D::addSurfaces(const math::Box3D& box, const EmitterPlace3D& place) const {
+math::Box3D GpuEmitter3D::addWrap(const math::Box3D& box, const EmitterPlace3D& place) const {
+    if (!config.bounds || config.boundsMode != EmitterConfig3D::BoundsMode::Wrap) {
+        return box;
+    }
+
+    const math::Box3D whole{config.bounds->min * place.scale, config.bounds->max * place.scale};
+    return box.merged(place.local ? whole : whole.transformed(getToWorld(place)));
+}
+
+math::Box3D GpuEmitter3D::addSurfaces(const math::Box3D& moved, const EmitterPlace3D& place) const {
     using Type = EmitterConfig3D::Collision::Type;
+    const math::Box3D box = addWrap(moved, place);
     const EmitterConfig3D::Collision& collision = config.collision;
     const float touch = reach.extent * place.scale * collision.sizeScale;
     if (collision.type == Type::Heights && heights) {
@@ -596,8 +606,7 @@ math::Box3D GpuEmitter3D::addSurfaces(const math::Box3D& box, const EmitterPlace
         return box.expanded(collision.thickness + touch);
     }
 
-    const bool wraps = config.bounds && config.boundsMode == EmitterConfig3D::BoundsMode::Wrap;
-    if (collision.type != Type::Floor && collision.type != Type::Bounds && !wraps) {
+    if (collision.type != Type::Floor && collision.type != Type::Bounds) {
         return box;
     }
 
@@ -605,14 +614,10 @@ math::Box3D GpuEmitter3D::addSurfaces(const math::Box3D& box, const EmitterPlace
     math::Box3D placed = inside;
     if (collision.type == Type::Floor) {
         placed.max.y = std::max(placed.max.y, collision.y * place.scale + touch);
-    } else if (collision.type == Type::Bounds) {
+    } else {
         const math::Vec3 low = collision.area.min * place.scale;
         const math::Vec3 high = collision.area.max * place.scale;
         placed = placed.merged({math::Vec3::min(math::Vec3::max(inside.min, low), high), math::Vec3::min(math::Vec3::max(inside.max, low), high)});
-    }
-
-    if (wraps) {
-        placed = placed.merged({config.bounds->min * place.scale, config.bounds->max * place.scale});
     }
 
     return placed == inside ? box : box.merged(place.local ? placed : placed.transformed(getToWorld(place)));
