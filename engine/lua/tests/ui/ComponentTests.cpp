@@ -250,6 +250,16 @@ TEST_F(ComponentTest, DragsSlidersAndTypesText) {
     EXPECT_THROW(gui->command(getUi().getContext(), "count", "shake", haylen::core::Json::object()), std::invalid_argument);
 }
 
+// A person who only passes through a number field changes nothing, also when the field shows its number rounded.
+TEST_F(ComponentTest, KeepsTheNumberOfAFieldThatNobodyTypesIn) {
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "numberField", "id": "count", "value": 2.5, "max": 9}, {"kind": "textField", "id": "name"}]})");
+    click(*gui, "count");
+    click(*gui, "name");
+    frames(2);
+    EXPECT_EQ(gui->getProperties("count")->at("value"), 2.5);
+    EXPECT_EQ(std::ranges::count(getEventNames(), "count:change"), 0);
+}
+
 TEST_F(ComponentTest, SelectsInContainersAndCollections) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [

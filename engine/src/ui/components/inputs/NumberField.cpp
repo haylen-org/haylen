@@ -160,9 +160,12 @@ void NumberField::render(Context& context, const math::Rect2D& bounds) {
         next = std::clamp(value + (raise ? step : -step), minimum, maximum);
         context.playSound(Theme::Sound::Step);
     } else if (typed.changed || committed) {
-        // A typed number inside the range counts at once, and one outside it waits until the editing ends, which brings it into the range.
+        // A typed number inside the range counts at once, and one outside it waits until the editing ends, which brings it into the range. The text that the number itself shows, rounded to the decimals, is no typed number, so a visit to the field leaves the number as it was.
         const std::optional<double> parsed = parseText();
-        if (parsed && (committed || (*parsed >= minimum && *parsed <= maximum))) {
+        std::string shown;
+        Typography::appendNumber(shown, value, decimals);
+        const bool written = typed.changed || text != shown;
+        if (parsed && written && (committed || (*parsed >= minimum && *parsed <= maximum))) {
             next = std::clamp(*parsed, minimum, maximum);
         }
     }
