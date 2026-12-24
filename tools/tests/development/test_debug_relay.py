@@ -63,8 +63,10 @@ class DebugRelayTest:
                 "command": "setBreakpoints",
                 "body": {"breakpoints": [{"verified": True, "source": {"path": "source/main.lua"}}]},
             }
+            relay.from_app(first, {"seq": 1, "type": "response", "request_seq": 1, "success": True, "command": "initialize"})
             relay.from_app(first, answer)
             relay.from_app(first, {"seq": 2, "type": "event", "event": "initialized"})
+            assert DebugMessage.read(stream)["command"] == "initialize"
             assert DebugMessage.read(stream)["body"]["breakpoints"][0]["source"]["path"] == script
             assert DebugMessage.read(stream)["event"] == "initialized"
 
@@ -105,6 +107,50 @@ class DebugRelayTest:
         again = DebugRelay(fixture.layout, relay.port, fixture.context.terminal)
         assert again.port == relay.port
         again.close()
+
+    def test_the_editor_hears_that_a_halted_app_left_and_goes_on_with_the_next_one(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        relay = DebugRelay(fixture.layout, 0, fixture.context.terminal)
+        editor, connection = socket.socketpair()
+        editor.settimeout(5)
+        stream = editor.makefile("rb")
+        relay.editor = connection
+        try:
+            first = DebugRelayTest.App()
+            relay.app_connected(first)
+            relay.from_editor({"seq": 1, "type": "request", "command": "initialize", "arguments": {}})
+            relay.from_app(first, {"seq": 1, "type": "response", "request_seq": 1, "success": True, "command": "initialize"})
+            relay.from_app(first, {"seq": 2, "type": "event", "event": "stopped", "body": {"reason": "breakpoint", "threadId": 1}})
+            assert [DebugMessage.read(stream)["command"], DebugMessage.read(stream)["event"]] == ["initialize", "stopped"]
+            relay.from_editor({"seq": 2, "type": "request", "command": "evaluate", "arguments": {"expression": "score"}})
+            relay.from_editor({"seq": 3, "type": "request", "command": "setExceptionBreakpoints", "arguments": {"filters": []}})
+
+            # The app that another one replaces goes on without the editor, which hears how its requests ended.
+            second = DebugRelayTest.App()
+            relay.app_connected(second)
+            assert first.messages[-1]["command"] == "disconnect"
+            failed = DebugMessage.read(stream)
+            assert (failed["request_seq"], failed["success"], failed["message"]) == (2, False, "The app left before it answered.")
+            assert DebugMessage.read(stream)["event"] == "continued"
+
+            # The next app answers the request that configures the debugger, which the first one left without an answer.
+            assert [message["command"] for message in second.messages] == ["initialize", "setExceptionBreakpoints"]
+            relay.from_app(second, {"seq": 1, "type": "response", "request_seq": second.messages[1]["seq"], "success": True, "command": "setExceptionBreakpoints"})
+            assert DebugMessage.read(stream)["request_seq"] == 3
+
+            # An app that went on before it left has no halt to end.
+            relay.from_app(second, {"seq": 2, "type": "event", "event": "stopped", "body": {"reason": "step", "threadId": 1}})
+            relay.from_editor({"seq": 4, "type": "request", "command": "continue", "arguments": {"threadId": 1}})
+            relay.from_app(second, {"seq": 3, "type": "response", "request_seq": 4, "success": True, "command": "continue"})
+            relay.app_left(second)
+            third = DebugRelayTest.App()
+            relay.app_connected(third)
+            relay.from_app(third, {"seq": 1, "type": "event", "event": "output", "body": {"output": "Ready."}})
+            assert [DebugMessage.read(stream).get("event") for _ in range(3)] == ["stopped", None, "output"]
+        finally:
+            stream.close()
+            editor.close()
+            relay.close()
 
     def test_an_app_that_stops_before_it_answers_never_keeps_a_later_editor_waiting(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)

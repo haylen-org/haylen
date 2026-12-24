@@ -14,10 +14,12 @@ from haylen.model.package_layout import PackageLayout
 
 
 class DebugRelay:
-    """Carries the messages of the Debug Adapter Protocol between one editor, which attaches to a TCP port of this machine, and the app that connected last to the development server, whose engine runs the debugger. The paths of the editor become package paths, such as `source/main.lua`, and back. The relay keeps the requests that configure the debugger and sends them again to an app that connects later, such as one that restarted, answering none of them twice, and holds the requests of the editor while no app is connected."""
+    """Carries the messages of the Debug Adapter Protocol between one editor, which attaches to a TCP port of this machine, and the app that connected last to the development server, whose engine runs the debugger. The paths of the editor become package paths, such as `source/main.lua`, and back. The relay keeps the requests that configure the debugger and sends them again to an app that connects later, such as one that restarted, answering none of them twice, and holds the requests of the editor while no app is connected. When the app that the editor debugs leaves, or another one takes its place, the relay tells the editor that its halt ended and which of its requests nobody answers any more."""
 
     # The requests that configure the debugger, which the relay sends again to an app that connects after them.
     CONFIGURATION = ("initialize", "attach", "setBreakpoints", "setExceptionBreakpoints", "configurationDone")
+    # The requests whose answer says that a halted app goes on.
+    RESUMING = ("continue", "next", "stepIn", "stepOut")
     # The sequence numbers of the requests that the relay sends again start here, so the answers of the app to them never reach the editor.
     REPLAY_SEQUENCE = 1 << 40
 
@@ -37,6 +39,9 @@ class DebugRelay:
         self.replayed = DebugRelay.REPLAY_SEQUENCE
         # The events "initialized" that the app still sends for the requests that the relay sent it again.
         self.silenced = 0
+        # Whether the editor shows the app halted, and the requests of the editor that the app has not answered, by their sequence numbers.
+        self.halted = False
+        self.unanswered: dict[int, dict] = {}
 
     def start(self) -> None:
         threading.Thread(target=self.accept, daemon=True).start()
@@ -98,6 +103,8 @@ class DebugRelay:
                 self.editor = None
             self.configuration.clear()
             self.pending.clear()
+            self.unanswered.clear()
+            self.halted = False
             app = self.app
         if app is not None:
             self.send_app(app, self.replay_request("disconnect"))
@@ -120,8 +127,14 @@ class DebugRelay:
             if app is None:
                 self.pending.append(converted)
                 return
-            self.remember(converted)
+            self.hand_over(converted)
         self.send_app(app, converted)
+
+    def hand_over(self, message: dict) -> None:
+        """Keeps a message of the editor that goes to the app: a request until the app answers it, and one that configures the debugger also for the apps that connect later."""
+        self.remember(message)
+        if message.get("type") == "request":
+            self.unanswered[message.get("seq")] = message
 
     def remember(self, message: dict) -> None:
         """Keeps a request that configures the debugger, the last one of its kind, and of the breakpoints the last one of each file."""
@@ -146,6 +159,7 @@ class DebugRelay:
             if message.get("type") == "event" and message.get("event") == "initialized" and self.silenced > 0:
                 self.silenced -= 1
                 return
+            self.follow(message)
             if self.editor is None:
                 return
             editor = self.editor
@@ -154,21 +168,53 @@ class DebugRelay:
         with contextlib.suppress(OSError):
             editor.sendall(DebugMessage.frame(converted))
 
+    def follow(self, message: dict) -> None:
+        """Notes the halt that the app tells of or ends, and the request that it answers."""
+        if message.get("type") == "response":
+            self.unanswered.pop(message.get("request_seq"), None)
+            if message.get("success") and message.get("command") in DebugRelay.RESUMING:
+                self.halted = False
+        elif message.get("event") in ("stopped", "continued"):
+            self.halted = message["event"] == "stopped"
+
+    def end_app(self) -> None:
+        """Ends what the editor waits for from an app that it debugs no more. The next app gets and answers a request that configures the debugger, every other request fails, and a halt ends. The editor hears it before anything of the next app, so the caller holds the lock."""
+        halted, self.halted = self.halted, False
+        configuration = list(self.configuration.values())
+        lost = [request for request in self.unanswered.values() if request not in configuration]
+        self.unanswered = {number: request for number, request in self.unanswered.items() if request in configuration}
+        if self.editor is None:
+            return
+
+        messages = [{"type": "response", "request_seq": request["seq"], "success": False, "command": request.get("command"), "message": "The app left before it answered."} for request in lost]
+        if halted:
+            messages.append({"type": "event", "event": "continued", "body": {"threadId": 1, "allThreadsContinued": True}})
+
+        with contextlib.suppress(OSError):
+            for message in messages:
+                self.replayed += 1
+                self.editor.sendall(DebugMessage.frame({"seq": self.replayed, **message}))
+
     def app_connected(self, client: DevelopmentClient) -> None:
-        """Makes the app that connected last the one the editor debugs, sends it the configuration of the editor again and then what the editor sent while no app was connected."""
+        """Makes the app that connected last the one the editor debugs, sends it the configuration of the editor again and then what the editor sent while no app was connected. The app that it replaces forgets the editor, so it goes on when it halts."""
         with self.lock:
-            self.app = client
+            replaced, self.app = self.app, client
+            self.end_app()
+            release = self.replay_request("disconnect") if replaced is not None and self.editor is not None else None
             # An app that left before it answered the configuration never sends the event that the relay would have kept from the editor.
             self.silenced = 0
             if self.editor is None:
                 return
 
-            replay = [self.replay_request(request["command"], request.get("arguments")) for request in self.configuration.values()]
-            self.silenced = sum(1 for request in replay if request["command"] == "initialize")
+            unanswered = list(self.unanswered.values())
+            replay = [request if request in unanswered else self.replay_request(request["command"], request.get("arguments")) for request in self.configuration.values()]
+            self.silenced = sum(1 for request in replay if request["command"] == "initialize" and request not in unanswered)
             pending, self.pending = self.pending, []
             for message in pending:
-                self.remember(message)
+                self.hand_over(message)
 
+        if release is not None:
+            self.send_app(replaced, release)
         for message in [*replay, *pending]:
             self.send_app(client, message)
 
@@ -176,3 +222,4 @@ class DebugRelay:
         with self.lock:
             if self.app is client:
                 self.app = None
+                self.end_app()
