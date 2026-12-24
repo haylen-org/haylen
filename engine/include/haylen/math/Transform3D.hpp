@@ -8,7 +8,7 @@ namespace haylen::math {
 
 // The placement of an object in 3D: it scales a point by `scale`, turns it by `rotation` and moves it by `position`, in that order.
 struct Transform3D {
-    Vec3 position;
+    Vec3 position{};
     Quat rotation{};
     Vec3 scale{1.0F, 1.0F, 1.0F};
 

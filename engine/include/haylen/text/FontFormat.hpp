@@ -15,7 +15,7 @@ class FontFormat {
   public:
     // A font file ready for a font: the bytes of a TrueType or OpenType font or collection, or with a face, the bytes of the file that the face reads, which stay where they are while the face lives.
     struct Decoded {
-        std::vector<std::uint8_t> bytes;
+        std::vector<std::uint8_t> bytes{};
         std::shared_ptr<const FontFace> face{};
     };
 
