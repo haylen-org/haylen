@@ -62,7 +62,7 @@ class GltfPhysicsBuilder3D final {
 
     [[nodiscard]] Joint::Options describeJoint(std::size_t node, const Parser::JointKind& kind, bool reversed) const;
     void applyLimit(Joint::Options& options, const Parser::Limit& limit, std::size_t node, bool reversed) const;
-    void applyDrive(Joint::Options& options, const Parser::Drive& drive, std::size_t node, bool reversed) const;
+    static void applyDrive(Joint::Options& options, const Parser::Drive& drive, bool reversed);
 
     [[nodiscard]] static Body::Transform relative(const Body::Transform& base, const Body::Transform& part);
     [[nodiscard]] static std::optional<Body> findBody(const std::vector<GltfPhysics3D::NodeBody>& bodies, std::size_t node);

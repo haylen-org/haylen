@@ -193,6 +193,7 @@ TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
         {.drive = R"({"mode": "force", "damping": 4, "velocityTarget": 3})", .damping = 2.0F, .speed = 3.0F},
         {.drive = R"({"mode": "acceleration", "damping": 2, "velocityTarget": 3})", .damping = 2.0F, .speed = 3.0F},
         {.drive = R"({"mode": "force", "damping": 4})", .damping = 2.0F, .start = 3.0F},
+        {.drive = R"({"mode": "force", "positionTarget": 1, "velocityTarget": 1})", .start = 3.0F},
         {.drive = R"({"mode": "force", "stiffness": 8, "damping": 4, "positionTarget": 1, "velocityTarget": 1})", .stiffness = 4.0F, .damping = 2.0F, .place = 1.0F, .speed = 1.0F},
         {.drive = R"({"mode": "acceleration", "stiffness": 4, "damping": 2, "positionTarget": 1, "velocityTarget": 1})", .stiffness = 4.0F, .damping = 2.0F, .place = 1.0F, .speed = 1.0F},
     });

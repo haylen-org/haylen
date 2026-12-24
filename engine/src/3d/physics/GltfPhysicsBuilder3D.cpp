@@ -288,7 +288,7 @@ Joint::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Parse
     for (const Parser::Drive& drive : kind.drives) {
         Parser::Drive turned = drive;
         turned.axis = (drive.axis - first + 3) % 3;
-        applyDrive(joint, turned, node, reversed);
+        applyDrive(joint, turned, reversed);
     }
 
     return joint;
@@ -354,10 +354,10 @@ void GltfPhysicsBuilder3D::applyLimit(Joint::Options& joint, const Parser::Limit
     joint.axes[base + axis] = {.mode = Joint::AxisMode::Limited, .lower = lower, .upper = upper, .limitSpring = spring};
 }
 
-// A drive pushes by its stiffness toward its position and by its damping toward its velocity, with forces or with accelerations, as the motor of position of each axis of a joint of six degrees of freedom does through its spring. The turns of the joint share one target rotation.
-void GltfPhysicsBuilder3D::applyDrive(Joint::Options& joint, const Parser::Drive& drive, std::size_t node, bool reversed) const {
+// A drive pushes by its stiffness toward its position and by its damping toward its velocity, with forces or with accelerations, as the motor of position of each axis of a joint of six degrees of freedom does through its spring. A drive without either pushes nothing, so its axis takes no motor. The turns of the joint share one target rotation.
+void GltfPhysicsBuilder3D::applyDrive(Joint::Options& joint, const Parser::Drive& drive, bool reversed) {
     if (drive.stiffness == 0.0F && drive.damping == 0.0F) {
-        refuse(node, "has a drive without a \"stiffness\" and a \"damping\", which drives nothing. Give the drive a \"stiffness\" to reach its \"positionTarget\" or a \"damping\" to reach its \"velocityTarget\"");
+        return;
     }
 
     const float sign = reversed ? -1.0F : 1.0F;
