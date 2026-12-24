@@ -33,6 +33,8 @@ class WindowsFormatterTest : public ::testing::Test {
 // The ICU of Windows writes the numbers, the compact numbers, the amounts and the lists.
 TEST_F(WindowsFormatterTest, WritesNumbersAndListsThroughTheIcuOfWindows) {
     EXPECT_EQ(formatter.formatNumber("en", 1234.5, styled(Client::NumberStyle::Decimal)), "1,234.5");
+    EXPECT_EQ(formatter.formatNumber("en", -1234.5, styled(Client::NumberStyle::Decimal)), "-1,234.5");
+    EXPECT_EQ(formatter.formatNumber("en", -0.0001, styled(Client::NumberStyle::Decimal)), "0");
     EXPECT_EQ(formatter.formatNumber("de", 0.25, styled(Client::NumberStyle::Percent)), "25\u00A0%");
     EXPECT_EQ(formatter.formatNumber("en", 1235.4, styled(Client::NumberStyle::Currency, "JPY")), "¥1,235");
     EXPECT_EQ(formatter.formatNumber("en", 1234, styled(Client::NumberStyle::Compact)), "1.2K");

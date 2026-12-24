@@ -79,7 +79,15 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
         setNumberAttribute(format.get(), kMaximumFractionDigits, options.maximumFractionDigits);
     }
 
-    return write(language, [&](wchar_t* text, std::int32_t capacity, Status* written) { return formatDouble(format.get(), value, text, capacity, nullptr, written); });
+    const auto writeNumber = [&](double number) { return write(language, [&](wchar_t* text, std::int32_t capacity, Status* written) { return formatDouble(format.get(), number, text, capacity, nullptr, written); }); };
+
+    if (value > 0.0) {
+        return writeNumber(value);
+    }
+
+    // ICU writes a number that rounds to zero from below as "-0", which reads as no number to people.
+    const std::string text(writeNumber(value));
+    return writeNumber(writeNumber(-0.0) == text ? 0.0 : value);
 }
 
 std::string_view Formatter::formatDate(std::string_view language, std::int64_t seconds, const Client::DateOptions& options) {

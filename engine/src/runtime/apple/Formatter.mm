@@ -33,7 +33,13 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
         formatter.maximumFractionDigits = static_cast<NSUInteger>(options.maximumFractionDigits);
     }
 
-    result = [formatter stringFromNumber:@(value)].UTF8String;
+    // Foundation writes a number that rounds to zero from below as "-0", which reads as no number to people.
+    NSString* text = [formatter stringFromNumber:@(value)];
+    if (value <= 0.0 && [text isEqualToString:[formatter stringFromNumber:@(-0.0)]]) {
+        text = [formatter stringFromNumber:@(0.0)];
+    }
+
+    result = text.UTF8String;
     return result;
 }
 

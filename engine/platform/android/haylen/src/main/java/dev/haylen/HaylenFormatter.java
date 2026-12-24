@@ -56,7 +56,13 @@ final class HaylenFormatter {
             format.setMaximumFractionDigits(maximum);
         }
 
-        return toBytes(format.format(value));
+        // ICU writes a number that rounds to zero from below as "-0", which reads as no number to people.
+        String text = format.format(value);
+        if (value <= 0.0 && text.equals(format.format(-0.0))) {
+            text = format.format(0.0);
+        }
+
+        return toBytes(text);
     }
 
     // Called from the frame thread of the engine, whose date style runs from 0 for the short style to 3 for the full one, and whose moment is in the zone of the device or at a fixed offset in minutes.

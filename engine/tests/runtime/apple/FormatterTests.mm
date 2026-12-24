@@ -33,6 +33,8 @@ class AppleFormatterTest : public ::testing::Test {
 // Foundation writes the numbers, the amounts and the lists joined with "and", and the formatter of the CLDR the compact numbers and the lists joined with "or".
 TEST_F(AppleFormatterTest, WritesNumbersAndListsThroughFoundation) {
     EXPECT_EQ(formatter.formatNumber("en", 1234.5, styled(Client::NumberStyle::Decimal)), "1,234.5");
+    EXPECT_EQ(formatter.formatNumber("en", -1234.5, styled(Client::NumberStyle::Decimal)), "-1,234.5");
+    EXPECT_EQ(formatter.formatNumber("en", -0.0001, styled(Client::NumberStyle::Decimal)), "0");
     EXPECT_EQ(formatter.formatNumber("de", 0.25, styled(Client::NumberStyle::Percent)), "25\u00A0%");
     EXPECT_EQ(formatter.formatNumber("en", 1235.4, styled(Client::NumberStyle::Currency, "JPY")), "¥1,235");
     EXPECT_EQ(formatter.formatNumber("en", 1234, styled(Client::NumberStyle::Compact)), "1.2K");
