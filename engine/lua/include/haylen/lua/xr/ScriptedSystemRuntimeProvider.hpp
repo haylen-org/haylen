@@ -1,7 +1,6 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `47f30864558abf60f49ba5f7fd80576dc63993307e022a36fb43b479e502d36e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f1aa771583e99a3128ec5612eabe240808b2c0403bf68b9365ac18426a386829`.
 #pragma once
 
-#include <exception>
 #include <lua.hpp>
 #include <memory>
 #include <string_view>
@@ -27,18 +26,14 @@ class ScriptedSystemRuntimeProvider final : public haylen::xr::SystemRuntimeProv
         return getObject();
     }
 
-    [[nodiscard]] haylen::xr::RuntimeClient getRuntime() noexcept override {
+    [[nodiscard]] haylen::xr::RuntimeClient getRuntime() override {
         haylen::xr::RuntimeClient result{};
-        try {
-            // clang-format off
-            runMethod("getRuntime", [&](lua_State* L) {
-                callMethod(L, 0, 1);
-                result = readXrRuntimeObject(L, -1, objects);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
-        }
+        // clang-format off
+        runMethod("getRuntime", [&](lua_State* L) {
+            callMethod(L, 0, 1);
+            result = readXrRuntimeObject(L, -1, objects);
+        });
+        // clang-format on
         return result;
     }
 

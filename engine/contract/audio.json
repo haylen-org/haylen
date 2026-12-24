@@ -22,7 +22,7 @@
       "functions": [
         {"name": "getInfo", "documentation": "Returns what the sound holds.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Info>", "documentation": "What the sound holds."}},
         {"name": "open", "documentation": "Opens a stream that reads the frames of the sound from its start, which one thread at a time reads.", "thread": "any", "errors": ["failed"], "parameters": [], "returns": {"type": "object<SoundStream>", "documentation": "The stream, which the caller releases."}},
-        {"name": "share", "documentation": "Returns another reference to the sound, such as the one that the mixer keeps while a voice plays it.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "object<Sound>", "documentation": "The reference, which its receiver releases."}},
+        {"name": "share", "documentation": "Returns another reference to the sound, such as the one that the mixer keeps while a voice plays it.", "thread": "any", "errors": ["failed"], "parameters": [], "returns": {"type": "object<Sound>", "documentation": "The reference, which its receiver releases."}},
         {"name": "release", "documentation": "Lets go of one reference to the sound.", "thread": "any", "errors": [], "parameters": []}
       ]
     },

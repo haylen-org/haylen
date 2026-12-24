@@ -1,6 +1,5 @@
 #include "2d/navigation/ContractBackend2D.hpp"
 
-#include <format>
 #include <stdexcept>
 
 #include "2d/navigation/ContractNavMesh2D.hpp"
@@ -26,7 +25,7 @@ std::unique_ptr<NavMeshBackend2D> ContractBackend2D::bake(const SourceGeometry2D
     const Geometry2D geometry = ContractTypes2D::toContract(source, lists);
     const BakeSettings2D crossing = ContractTypes2D::toContract(settings);
     const NavMesh2DClient mesh = core::ContractError::asInvalidArgument([this, &geometry, &crossing] { return client.bake(geometry, crossing); });
-    return take(mesh);
+    return std::make_unique<ContractNavMesh2D>(mesh);
 }
 
 // The plugin answers `invalid` with a sentence that names the file for bytes that it cannot read, which the asset reports as a damaged file.
@@ -40,14 +39,6 @@ std::unique_ptr<NavMeshBackend2D> ContractBackend2D::decode(std::span<const std:
         }
 
         throw content::Error(content::Error::Code::UnsupportedFormat, failure.what());
-    }
-
-    return take(mesh);
-}
-
-std::unique_ptr<NavMeshBackend2D> ContractBackend2D::take(NavMesh2DClient mesh) const {
-    if (!mesh.isPresent()) {
-        throw std::runtime_error(std::format("The 2D navigation backend \"{}\" of a plugin answered without a navigation mesh.", name));
     }
 
     return std::make_unique<ContractNavMesh2D>(mesh);

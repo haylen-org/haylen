@@ -5,7 +5,7 @@
 
 namespace haylen::platform {
 
-CoverClient CoversService::cover() noexcept {
+CoverClient CoversService::cover() {
     auto made = std::make_unique<Cover>(*this);
     const CoverClient client = made->getClient();
     {

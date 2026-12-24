@@ -73,6 +73,7 @@ class ContractGeneratorTest:
             "context": "broken",
             "documentation": "A broken context.",
             "enums": [{"name": "Empty", "documentation": "Nothing."}],
+            "interfaces": [{"name": "Tool", "documentation": "A tool.", "functions": []}],
             "services": [
                 {
                     "name": "Things",
@@ -93,6 +94,7 @@ class ContractGeneratorTest:
                         {**function, "name": "spin", "thread": "frame", "errors": [], "parameters": [{"name": "angle", "type": "angle", "documentation": "An angle."}]},
                         {**function, "name": "store", "thread": "frame", "errors": [], "parameters": [{"name": "value", "type": "variant", "documentation": "a value"}]},
                         {**function, "name": "attach", "thread": "frame", "errors": [], "parameters": [{"name": "scope", "type": "kernel", "documentation": "The scope."}]},
+                        {**function, "name": "find", "thread": "frame", "errors": [], "returns": {"type": "object<Tool>", "documentation": "The tool."}},
                         {**function, "name": "getObject", "thread": "frame", "errors": [], "parameters": []},
                         {**function, "name": "close", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "code", "type": "u32", "documentation": "The code."}]},
                     ],
@@ -113,6 +115,7 @@ class ContractGeneratorTest:
             'The file `broken.json` gives the function "Things.move" the boolean parameter "fast" next to other parameters. A boolean is only the one switch of a function, so move it into an options struct or make it an enum.',
             'The file `broken.json` describes the function "Things.use", which takes a struct, without the error "unsupported". A plugin may chain a struct that the provider does not know and mark it as required, which fails the call, so add "unsupported" to its errors.',
             'The file `broken.json` describes the function "Things.store" without errors, but it carries a variant, whose conversion fails with "invalid" for a value that a language cannot hold. Add "invalid" to its errors.',
+            'The file `broken.json` describes the function "Things.find" without errors, but it returns an object, and its client fails with "failed" for a call that succeeds without one. Add "failed" to its errors, or mark the object as "optional" when it may be missing.',
             'The file `broken.json` names the function "Things.getObject", which every generated client and provider keeps for itself. Give the function another name.',
             'The file `broken.json` names a parameter of the function "Things.close" "code", which the generated client of a function that fails keeps for its own values. Give the parameter another name.',
         ]

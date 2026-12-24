@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8bc6be7146af7e856f77ee7c36afc56ccf29924d30739cd95fd9dddc3092fd23`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `61a5ca89b72af67317c86d5ff436aecf90b9363c736de9b7b6a9489c474651af`.
 #pragma once
 
 #include <array>
@@ -320,6 +320,7 @@ class Backend3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createSimulation(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createSimulation");
+        failure.require(result, kName, "createSimulation");
         return Simulation3DClient(result);
     }
 
@@ -329,6 +330,7 @@ class Backend3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createShape(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createShape");
+        failure.require(result, kName, "createShape");
         return Shape3DClient(result);
     }
 
@@ -338,6 +340,7 @@ class Backend3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createSoftBodyShape(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createSoftBodyShape");
+        failure.require(result, kName, "createSoftBodyShape");
         return SoftBodyShape3DClient(result);
     }
 

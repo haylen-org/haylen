@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `bfa50e48d5297be92640d970671b811ad76052724450b887d7c5d28fb8897c15`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `9bc2bad6d25b7a69b6dab53915d0de31785fcd53785ef596643a408ec3d20c99`.
 #pragma once
 
 #include <cstdint>
@@ -41,6 +41,7 @@ class PaintersProvider {
         return {};
     }
 
+    [[nodiscard]] virtual PaintersClient::Record getRecord() = 0;
     [[nodiscard]] virtual HaylenHandle add(PainterClient painter, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle painter) = 0;
     [[nodiscard]] virtual std::uint32_t paintAll(std::uint32_t strokes, std::string_view label) = 0;
@@ -49,6 +50,10 @@ class PaintersProvider {
     PaintersProvider() = default;
 
   private:
+    static HaylenResult getRecordEntry(void* self, HaylenTestPaintersRecord* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "getRecord", {}}, [&] { *result = PaintersClient::Record::toC(static_cast<PaintersProvider*>(self)->getRecord()); });
+    }
+
     static HaylenResult addEntry(void* self, HaylenObject painter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "add", {}}, [&] { *result = static_cast<PaintersProvider*>(self)->add(PainterClient(painter), owner); });
     }
@@ -62,7 +67,7 @@ class PaintersProvider {
     }
 
     [[nodiscard]] static const HaylenTestPaintersTable& getTable() noexcept {
-        static constexpr HaylenTestPaintersTable table{.add = &PaintersProvider::addEntry, .remove = &PaintersProvider::removeEntry, .paintAll = &PaintersProvider::paintAllEntry};
+        static constexpr HaylenTestPaintersTable table{.getRecord = &PaintersProvider::getRecordEntry, .add = &PaintersProvider::addEntry, .remove = &PaintersProvider::removeEntry, .paintAll = &PaintersProvider::paintAllEntry};
         return table;
     }
 };

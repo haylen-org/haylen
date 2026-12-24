@@ -43,6 +43,14 @@ class ContractGuard final {
             }
         }
 
+        // Fails a call of `function` of `holder` that answered `HAYLEN_RESULT_OK` without an object that the description does not mark as one that may be missing: the object that the call returns, or the one in the field of the struct that it returns.
+        static void require(HaylenObject object, std::string_view holder, std::string_view function, std::string_view field = {}) {
+            if (object.table == nullptr) {
+                const std::string missing = field.empty() ? "the object that it has to return" : "the object \"" + std::string(field) + "\" that its answer has to hold";
+                throw ContractError(HAYLEN_RESULT_FAILED, "The call \"" + std::string(function) + "\" of \"" + std::string(holder) + "\" succeeded without " + missing + ". Report it to the author of the plugin that provides it.");
+            }
+        }
+
         // Throws the failure of a call with its sentence, or with one that starts with the subject for a callee that gave none.
         [[noreturn]] void raise(HaylenResult result, const std::string& subject) const {
             if (kept == HAYLEN_RESULT_OK && !message.empty()) {

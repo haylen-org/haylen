@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `bfbff1f5fb130c09a2357ffbf433c95c5efb038cd6446ff7d7cdff5f6c0e9126`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `63b240c3dfb3b0fbe883ca9eb2a01c711df460c74e57fa1054919427ad04ece0`.
 #pragma once
 
 #include <array>
@@ -74,6 +74,7 @@ class OutputClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, &requestValue, mix.getObject(), &result, failure.getError());
         failure.check(code, kName, "open");
+        failure.require(result, kName, "open");
         return PlaybackClient(result);
     }
 

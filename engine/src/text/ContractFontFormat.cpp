@@ -1,7 +1,6 @@
 #include "text/ContractFontFormat.hpp"
 
 #include <memory>
-#include <stdexcept>
 #include <utility>
 
 #include "platform/BoundaryGuard.hpp"
@@ -31,12 +30,8 @@ FontFormat::Decoded ContractFontFormat::decode(std::vector<std::uint8_t> file, u
         return unpacked;
     }
 
-    const FontFaceClient opened = client.open(bytes, face);
-    if (!opened.isPresent()) {
-        throw std::runtime_error("The font format of a plugin opened no face of the font. Report it to the author of the plugin.");
-    }
-
-    return {.bytes = std::move(file), .face = std::make_shared<ContractFontFace>(opened)};
+    auto opened = std::make_shared<ContractFontFace>(client.open(bytes, face));
+    return {.bytes = std::move(file), .face = std::move(opened)};
 }
 
 void ContractFontFormat::collectExtension(void* user, const void* item) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e72c6f744a1589f20a6dccf969990e3f08ba90a1afad0eb9cc3e45e747e1f681`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6c85d1fb5a6eef54fba53e62e98c839c3a18d25f054229b238f0426201fabc1b`.
 #pragma once
 
 #include <cstdint>
@@ -38,14 +38,14 @@ class CoversProvider {
         return {};
     }
 
-    [[nodiscard]] virtual CoverClient cover() noexcept = 0;
+    [[nodiscard]] virtual CoverClient cover() = 0;
 
   protected:
     CoversProvider() = default;
 
   private:
-    static HaylenObject coverEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<CoversProvider*>(self)->cover().getObject(); });
+    static HaylenResult coverEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<CoversProvider*>(self)->cover().getObject(); });
     }
 
     [[nodiscard]] static const HaylenPlatformCoversTable& getTable() noexcept {

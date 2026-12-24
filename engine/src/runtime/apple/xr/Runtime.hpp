@@ -27,7 +27,7 @@ class API_AVAILABLE(visionos(26.0)) Runtime final : public haylen::xr::RuntimePr
       public:
         explicit System(std::shared_ptr<Runtime> value) : runtime(std::move(value)) {}
 
-        [[nodiscard]] haylen::xr::RuntimeClient getRuntime() noexcept override {
+        [[nodiscard]] haylen::xr::RuntimeClient getRuntime() override {
             return runtime->getClient();
         }
 

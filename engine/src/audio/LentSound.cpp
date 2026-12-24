@@ -29,7 +29,7 @@ SoundStreamClient LentSound::open() {
 }
 
 // Every reference is the same object, which counts them, so sharing allocates nothing and the last release ends it.
-SoundClient LentSound::share() noexcept {
+SoundClient LentSound::share() {
     references.fetch_add(1, std::memory_order_relaxed);
     return getClient();
 }

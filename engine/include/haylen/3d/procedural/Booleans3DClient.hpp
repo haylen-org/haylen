@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `c48c192d2d255d7cea045cd28b954e68ad7e9ac4079861740fb5f840ee2ab60a`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `8a7a2b3f567e87d36f119bd7d4aa42e941e0d689fbe59d149a6b4870bcecd498`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,7 @@ class Booleans3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getLatest(self, &result, failure.getError());
         failure.check(code, kName, "getLatest");
+        failure.require(result, kName, "getLatest");
         return Boolean3DClient(result);
     }
 

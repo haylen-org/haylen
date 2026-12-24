@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `2dfbe5616a1e8e8c59fa4ac65c20389c381ed05128fb095cc5dbfc9abb009a19`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c635a4d045de41713b7b9836a0b7ae6dcbffb02493f9e51914fbb165e6530b08`.
 #pragma once
 
 #include <cstdint>
@@ -39,14 +39,14 @@ class SystemRuntimeProvider {
         return {};
     }
 
-    [[nodiscard]] virtual RuntimeClient getRuntime() noexcept = 0;
+    [[nodiscard]] virtual RuntimeClient getRuntime() = 0;
 
   protected:
     SystemRuntimeProvider() = default;
 
   private:
-    static HaylenObject getRuntimeEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SystemRuntimeClient::kName, "getRuntime", {}}, [&]() noexcept { return static_cast<SystemRuntimeProvider*>(self)->getRuntime().getObject(); });
+    static HaylenResult getRuntimeEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SystemRuntimeClient::kName, "getRuntime", {}}, [&] { *result = static_cast<SystemRuntimeProvider*>(self)->getRuntime().getObject(); });
     }
 
     [[nodiscard]] static const HaylenXrSystemRuntimeTable& getTable() noexcept {

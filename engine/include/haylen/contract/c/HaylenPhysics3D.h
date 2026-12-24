@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2931d1e4f8bb5e24015dbb992c5335d6371d1ca701c6c6b525de1b146c56449e`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `29dc880e0045104e02d17c6ff2a74085e4656a77a258543d370cf95400552925`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1269,7 +1269,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Changes which bodies a body collides with.
     HaylenResult (*setBodyFilter)(void* self, HaylenHandle body, const HaylenPhysics3DSimulation3DFilter* value, HaylenError* error);
     // Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases.
-    HaylenObject (*getBodyShape)(void* self, HaylenHandle body);
+    HaylenResult (*getBodyShape)(void* self, HaylenHandle body, HaylenObject* result, HaylenError* error);
     // Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed.
     HaylenResult (*setBodyShape)(void* self, HaylenHandle body, HaylenObject shape, const HaylenPhysics3DSimulation3DShapeChange* change, HaylenError* error);
     // Returns the children of the own copy of a mutable compound of a body.

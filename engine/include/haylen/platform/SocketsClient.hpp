@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e609ffce63cd234ad114a4d4bdbefe233dc12688219d5c1620ecb11dc5f7352e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1ae5d84b46f0f82e92bc84f8e82ddff17c4af7ce9c1b11c32c8ed8f34729b1f0`.
 #pragma once
 
 #include <array>
@@ -111,6 +111,7 @@ class SocketsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->connect(self, haylen::core::ContractValues::toC(host), port, &optionsValue, events, &result, failure.getError());
         failure.check(code, kName, "connect");
+        failure.require(result, kName, "connect");
         return SocketConnectionClient(result);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `fc0f547833649bd78ca5fea34bd6f15d01ce92f3c9a98d2ffdb291718c368a32`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ed09ef4e4c5703e5645c5bc3856bdb509a38bdee2445cf37bc354654111b651e`.
 #pragma once
 
 #include <array>
@@ -123,6 +123,7 @@ class MatchmakerClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->hostLobby(self, events, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "hostLobby");
+        failure.require(result, kName, "hostLobby");
         return LobbyClient(result);
     }
 
@@ -131,6 +132,7 @@ class MatchmakerClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->joinLobby(self, haylen::core::ContractValues::toC(lobby), events, &result, failure.getError());
         failure.check(code, kName, "joinLobby");
+        failure.require(result, kName, "joinLobby");
         return LobbyClient(result);
     }
 

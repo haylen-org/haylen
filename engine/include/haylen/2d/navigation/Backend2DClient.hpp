@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `93d210e13ae2b96edba8eab2fd057c2906c6c0ec41f0cd6b67d86742dd8799e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `27c3e3b2bb7701cb4214e0badbc72f7336dc81440769e9e7a0d7e949c8361b1f`.
 #pragma once
 
 #include <cstddef>
@@ -42,6 +42,7 @@ class Backend2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->bake(self, &geometryValue, &settingsValue, &result, failure.getError());
         failure.check(code, kName, "bake");
+        failure.require(result, kName, "bake");
         return NavMesh2DClient(result);
     }
 
@@ -50,6 +51,7 @@ class Backend2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->decode(self, haylen::core::ContractValues::toC(bytes), haylen::core::ContractValues::toC(file), &result, failure.getError());
         failure.check(code, kName, "decode");
+        failure.require(result, kName, "decode");
         return NavMesh2DClient(result);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `584018b44877dff8a75261fa29465051741d57b75dfff0750668f3fa7a186616`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `38226b1574746ae61be6de1821065ef20d72c4b606dccd730083998b35cb2972`.
 #pragma once
 
 #include <array>
@@ -155,6 +155,7 @@ class NativeViewsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openOverlay(self, output, &result, failure.getError());
         failure.check(code, kName, "openOverlay");
+        failure.require(result, kName, "openOverlay");
         return NativeOverlayClient(result);
     }
 
@@ -167,6 +168,7 @@ class NativeViewsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->create(self, events, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "create");
+        failure.require(result, kName, "create");
         return NativeViewClient(result);
     }
 

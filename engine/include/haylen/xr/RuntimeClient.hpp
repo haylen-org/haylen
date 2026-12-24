@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `a741e1f42e9ecc7defdd2086ead4fa4e7672e5e641c0c7faee77f7587ec4cc95`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4ad88cfcde7cdb96be7b5154f3ceab8bb5c55bfcadcf996b261bef4b0cc485a5`.
 #pragma once
 
 #include <array>
@@ -156,6 +156,7 @@ class RuntimeClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, &requestValue, events, tracking.getObject(), &result, failure.getError());
         failure.check(code, kName, "open");
+        failure.require(result, kName, "open");
         return SessionClient(result);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `7ebbf07de240e3e2dd3177ad6429321ebef128e7871a395cd9b9f813bdf4c08f`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e305bb8cbca6feee4debe12498bacde8896e154b42d83e22fc9fbe3d34c75e4f`.
 #pragma once
 
 #include <functional>
@@ -19,7 +19,7 @@ class FakeXrSystemRuntime final : public haylen::xr::SystemRuntimeProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] haylen::xr::RuntimeClient getRuntime() noexcept override {
+    [[nodiscard]] haylen::xr::RuntimeClient getRuntime() override {
         calls.emplace_back("getRuntime");
         if (answers.getRuntime) {
             return answers.getRuntime();

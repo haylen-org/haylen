@@ -439,7 +439,7 @@ class CppLayerWriter:
         return expression
 
     def client_function(self, context: str, owner: str, function: dict[str, Any], answers_absent: bool) -> list[str]:
-        """The function of a client that calls the table. The client of a service that answers without a provider throws `unsupported` with its sentence from a function that can fail, and returns at once, with a value-initialized result, from one that cannot."""
+        """The function of a client that calls the table. The client of a service that answers without a provider throws `unsupported` with its sentence from a function that can fail, and returns at once, with a value-initialized result, from one that cannot. A call that succeeds without an object that the description does not mark as one that may be missing fails with a sentence that names it."""
         core = ContractNames.scope(context, "core")
         fails = bool(function.get("errors"))
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
@@ -475,6 +475,8 @@ class CppLayerWriter:
 
         if fails:
             lines += [f"        const HaylenResult code = {call};", f'        failure.check(code, kName, "{function["name"]}");']
+            for path in self.description.required_objects(context, owner, function["returns"]) if returned is not None else []:
+                lines.append(f'        failure.require(result{f".{path}" if path else ""}, kName, "{function["name"]}"{f', "{path}"' if path else ""});')
         elif returned is not None and not out:
             lines.append(f"        return {self.from_c(context, owner, returned, call)};")
         else:

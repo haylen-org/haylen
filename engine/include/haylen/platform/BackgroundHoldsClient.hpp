@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8234b17af280dc834e4a75b6b71dff529976875d7a3fd6269386a75331ab64f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `523aa13fc0efbb92372c3e17f07b16ec29f006e14282a5c7ad3d33cec2e4aefc`.
 #pragma once
 
 #include <cstdint>
@@ -82,6 +82,7 @@ class BackgroundHoldsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->hold(self, expired, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "hold");
+        failure.require(result, kName, "hold");
         return BackgroundHoldClient(result);
     }
 

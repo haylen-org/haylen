@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `5229668614af9b3511067d29a00719af34eea7f2918479c9a6d7efecd9ddd837`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `cb8ce711cbc2f14ef13e98006ced9df92f69e8db8ae2abf1e9eb42197743dfa3`.
 #pragma once
 
 #include <array>
@@ -628,6 +628,7 @@ class NavMesh2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createCrowd(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createCrowd");
+        failure.require(result, kName, "createCrowd");
         return Crowd2DClient(result);
     }
 

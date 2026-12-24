@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `dc50c7e984ecacd6890b646dea74e9f0c31fa7676309e79473bae5bb831c7dd9`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `badbee5245c20ffd9e219199cdb9b76c8e4a566fe97d47ff33228e15d0b85eaa`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,7 @@ class BehaviorNodesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
+        failure.require(result, kName, "find");
         return BehaviorNodeClient(result);
     }
 

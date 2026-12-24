@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d3d698e9d4b1e8e3efa573c21d4aabb4b8f45a12dcb9965213a897ab0a40462b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `7e5cadaa30f8f684f000d356e18da01b6ea19ed5641664cea056ae1ac06adbd0`.
 #pragma once
 
 #include <cstddef>
@@ -106,7 +106,7 @@ class Simulation3DProvider {
     virtual void setBodyEvents(HaylenHandle body, const Simulation3DClient::Events& value) = 0;
     [[nodiscard]] virtual Simulation3DClient::Filter getBodyFilter(HaylenHandle body) noexcept = 0;
     virtual void setBodyFilter(HaylenHandle body, const Simulation3DClient::Filter& value) = 0;
-    [[nodiscard]] virtual Shape3DClient getBodyShape(HaylenHandle body) noexcept = 0;
+    [[nodiscard]] virtual Shape3DClient getBodyShape(HaylenHandle body) = 0;
     virtual void setBodyShape(HaylenHandle body, Shape3DClient shape, const Simulation3DClient::ShapeChange& change) = 0;
     [[nodiscard]] virtual std::uint64_t getChildCount(HaylenHandle body) noexcept = 0;
     [[nodiscard]] virtual std::uint64_t addChild(HaylenHandle body, const ShapeChild3D& child) = 0;
@@ -439,8 +439,8 @@ class Simulation3DProvider {
         // clang-format on
     }
 
-    static HaylenObject getBodyShapeEntry(void* self, HaylenHandle body) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation3DProvider*>(self)->getBodyShape(body).getObject(); });
+    static HaylenResult getBodyShapeEntry(void* self, HaylenHandle body, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<Simulation3DProvider*>(self)->getBodyShape(body).getObject(); });
     }
 
     static HaylenResult setBodyShapeEntry(void* self, HaylenHandle body, HaylenObject shape, const HaylenPhysics3DSimulation3DShapeChange* change, HaylenError* error) noexcept {

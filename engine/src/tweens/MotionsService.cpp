@@ -22,12 +22,7 @@ HaylenHandle MotionsService::add(std::string_view name, MotionFactoryClient fact
             throw std::invalid_argument(std::format("There is no motion named \"{}\". Add the plugin that provides it, or add the motion first.", motionName));
         }
 
-        const MotionClient made = factory.make(parameters);
-        if (!made.isPresent()) {
-            throw std::invalid_argument(std::format("The plugin that provides the motion \"{}\" made none for these parameters.", motionName));
-        }
-
-        return std::make_shared<ContractMotion>(made);
+        return std::make_shared<ContractMotion>(factory.make(parameters));
     };
     // clang-format on
 

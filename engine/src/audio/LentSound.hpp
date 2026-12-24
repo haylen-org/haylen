@@ -21,7 +21,7 @@ class LentSound final : public SoundProvider {
 
     [[nodiscard]] SoundClient::Info getInfo() noexcept override;
     [[nodiscard]] SoundStreamClient open() override;
-    [[nodiscard]] SoundClient share() noexcept override;
+    [[nodiscard]] SoundClient share() override;
     void release() noexcept override;
 
   private:

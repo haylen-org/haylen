@@ -74,7 +74,36 @@
           ]
         }
       ],
+      "structs": [
+        {
+          "name": "Record",
+          "documentation": "The most strokes that a painter painted.",
+          "fields": [
+            {
+              "name": "painter",
+              "type": "object<Painter>",
+              "documentation": "The painter."
+            },
+            {
+              "name": "strokes",
+              "type": "u32",
+              "documentation": "Its strokes."
+            }
+          ]
+        }
+      ],
       "functions": [
+        {
+          "name": "getRecord",
+          "documentation": "Returns the most strokes that a painter painted in one round.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Record>",
+            "documentation": "The strokes with their painter."
+          }
+        },
         {
           "name": "add",
           "documentation": "Adds a painter under an owner, whose end removes it.",

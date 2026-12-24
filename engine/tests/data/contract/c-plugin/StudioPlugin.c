@@ -239,11 +239,15 @@ static void badgeRelease(void* self) {
     (void)self;
 }
 
+// The file "BADGELESS" holds no picture, and the format breaks the contract for it: it succeeds without the object that it has to return.
 static HaylenResult badgeOpen(void* self, HaylenBytes file, HaylenObject* result, HaylenError* error) {
     static const HaylenGraphicsVectorPictureTable pictureTable = {badgeGetSize, badgeRasterize, badgeListAreas, badgeRelease};
     (void)self;
-    (void)file;
     (void)error;
+    if (file.size == 9 && memcmp(file.data, "BADGELESS", 9) == 0) {
+        return HAYLEN_RESULT_OK;
+    }
+
     result->table = &pictureTable;
     result->self = NULL;
     return HAYLEN_RESULT_OK;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `934f56ad6fe6eb6c806431e8d3834dab7e7df19664ba0f404c95177a015ee272`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2793d96d6b30dd36a59b5f86b95a45e969dd8b40c4c296bfad9db1c75b71a1c8`.
 #pragma once
 
 #include <array>
@@ -1665,8 +1665,13 @@ class Simulation3DClient final {
         failure.check(code, kName, "setBodyFilter");
     }
 
-    [[nodiscard]] Shape3DClient getBodyShape(HaylenHandle body) const noexcept {
-        return Shape3DClient(table->getBodyShape(self, body));
+    [[nodiscard]] Shape3DClient getBodyShape(HaylenHandle body) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getBodyShape(self, body, &result, failure.getError());
+        failure.check(code, kName, "getBodyShape");
+        failure.require(result, kName, "getBodyShape");
+        return Shape3DClient(result);
     }
 
     void setBodyShape(HaylenHandle body, Shape3DClient shape, const Simulation3DClient::ShapeChange& change) const {
@@ -1826,6 +1831,7 @@ class Simulation3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createCharacter(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createCharacter");
+        failure.require(result, kName, "createCharacter");
         return CharacterMotion3DClient(result);
     }
 
@@ -1835,6 +1841,7 @@ class Simulation3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createRigidCharacter(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createRigidCharacter");
+        failure.require(result, kName, "createRigidCharacter");
         return RigidCharacterMotion3DClient(result);
     }
 
@@ -1844,6 +1851,7 @@ class Simulation3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createWheeledVehicle(self, chassis, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createWheeledVehicle");
+        failure.require(result, kName, "createWheeledVehicle");
         return WheeledVehicleMotion3DClient(result);
     }
 
@@ -1853,6 +1861,7 @@ class Simulation3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createTrackedVehicle(self, chassis, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createTrackedVehicle");
+        failure.require(result, kName, "createTrackedVehicle");
         return TrackedVehicleMotion3DClient(result);
     }
 

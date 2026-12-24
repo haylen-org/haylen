@@ -15,7 +15,7 @@ class CoversService final : public CoversProvider {
   public:
     explicit CoversService(NativeOverlays& overlays) noexcept : nativeOverlays(overlays) {}
 
-    [[nodiscard]] CoverClient cover() noexcept override;
+    [[nodiscard]] CoverClient cover() override;
 
   private:
     class Cover final : public CoverProvider {

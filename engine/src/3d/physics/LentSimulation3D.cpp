@@ -256,7 +256,7 @@ void LentSimulation3D::setBodyFilter(HaylenHandle body, const Simulation3DClient
 }
 
 // Each call lends the shape again, which the caller releases.
-Shape3DClient LentSimulation3D::getBodyShape(HaylenHandle body) noexcept {
+Shape3DClient LentSimulation3D::getBodyShape(HaylenHandle body) {
     return LentShape3D::lend(simulation->getBodyShape(body));
 }
 

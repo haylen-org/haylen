@@ -1753,7 +1753,7 @@
           "name": "getBodyShape",
           "documentation": "Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases.",
           "thread": "any",
-          "errors": [],
+          "errors": ["failed"],
           "parameters": [
             {"name": "body", "type": "handle<Body>", "documentation": "The body."}
           ],

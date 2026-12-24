@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `81181c3f60ff035bd94cb48c611854f10d3711b62ee22e85d5cd92ecbe52ee1a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e9fbd8c5fdb60434a50fb2f29ba82750f9a5e93aa0c90d3310f39fef83adb03f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1929,7 +1929,7 @@ static const char HAYLEN_PLATFORM_COVERS_SERVICE[] = "haylen.platform.Covers";
 // The covers of the app by native UI of plugins, such as a share sheet or a dialog of the system. While any cover lasts, the app is inactive, halted and muted. Covers belong to the process, so they outlive the apps that restart under them. The plugin of the runtime provides it.
 typedef struct HaylenPlatformCoversTable {
     // Covers the app until the cover is released.
-    HaylenObject (*cover)(void* self);
+    HaylenResult (*cover)(void* self, HaylenObject* result, HaylenError* error);
 } HaylenPlatformCoversTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDataViewsTable`.

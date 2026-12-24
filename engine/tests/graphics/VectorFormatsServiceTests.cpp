@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <exception>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "haylen/assets/Manager.hpp"
@@ -45,6 +47,17 @@ TEST_F(VectorFormatsServiceTest, DrawsTheFilesOfAFormatOfAPluginInCWhichAlsoRead
     EXPECT_EQ(open(kDocument).getSize(), math::Vec2(20.0F, 10.0F));
     static_cast<test::StudioFixture&>(getFixture()).retire();
     EXPECT_EQ(open(kDocument).getSize(), math::Vec2(6.0F, 4.0F));
+}
+
+TEST_F(VectorFormatsServiceTest, RefusesAFileThatAFormatOfAPluginInCOpensWithoutItsPicture) {
+    std::string refusal;
+    try {
+        static_cast<void>(getEngine().getAssets().load<VectorImage>("vectorImage", "studio/empty.badge"));
+    } catch (const std::exception& failure) {
+        refusal = failure.what();
+    }
+
+    EXPECT_NE(refusal.find("The call \"open\" of \"haylen.graphics.VectorFormat\" succeeded without the object that it has to return."), std::string::npos) << refusal;
 }
 
 } // namespace haylen::graphics

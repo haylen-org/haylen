@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `6c16b69428f90c5f59eedba125212414e23ec4b037edd89be7a30a07f3126f79`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3f3d85edc6ca8575b0d9555da27ebac0c2d46be7f5ba4a28e9ddb2fa48cc8b04`.
 #pragma once
 
 #include <cstdint>
@@ -111,6 +111,7 @@ class TypeClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->decode(self, file.getObject(), &requestValue, &result, failure.getError());
         failure.check(code, kName, "decode");
+        failure.require(result, kName, "decode");
         return AssetClient(result);
     }
 

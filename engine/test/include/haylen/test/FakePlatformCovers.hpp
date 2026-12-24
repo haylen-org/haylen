@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `03cf04cdf02cc6d9da8371e283e37af3b95c75bb2b94a46e272491265d44de61`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8a01298710100d86d3c2fe32b555fea3b2c4ca06e9b9ee5ddef574d8cd4932d1`.
 #pragma once
 
 #include <functional>
@@ -19,7 +19,7 @@ class FakePlatformCovers final : public haylen::platform::CoversProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] haylen::platform::CoverClient cover() noexcept override {
+    [[nodiscard]] haylen::platform::CoverClient cover() override {
         calls.emplace_back("cover");
         if (answers.cover) {
             return answers.cover();

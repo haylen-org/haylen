@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `782e1a097c34c442cdcb9cca4576179e24c0a264ec9b6c54f9237c6a2fc98638`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `7ebd852c3a6ca81c6153825332290c220d199c3a8cf817e1799394c3570ccd44`.
 #pragma once
 
 #include <array>
@@ -26,6 +26,29 @@ namespace haylen::test {
 // The client of the service `haylen.test.Painters`, which calls the table of its provider. The registry of painters, which asks every painter to paint and publishes how much they painted.
 class PaintersClient final {
   public:
+    // The most strokes that a painter painted.
+    struct Record {
+        PainterClient painter{};
+        std::uint32_t strokes{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenTestPaintersRecord toC(const Record& value) noexcept {
+            HaylenTestPaintersRecord result{};
+            result.header.type = HAYLEN_TEST_PAINTERS_RECORD_TYPE;
+            result.header.next = value.next;
+            result.painter = value.painter.getObject();
+            result.strokes = value.strokes;
+            return result;
+        }
+        [[nodiscard]] static Record fromC(const HaylenTestPaintersRecord& value) noexcept {
+            Record result;
+            result.painter = PainterClient(value.painter);
+            result.strokes = value.strokes;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // The painters painted, which every listener of the type hears.
     struct Painted {
         std::int64_t strokes{};
@@ -144,6 +167,15 @@ class PaintersClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] PaintersClient::Record getRecord() const {
+        HaylenTestPaintersRecord result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getRecord(self, &result, failure.getError());
+        failure.check(code, kName, "getRecord");
+        failure.require(result.painter, kName, "getRecord", "painter");
+        return PaintersClient::Record::fromC(result);
     }
 
     [[nodiscard]] HaylenHandle add(PainterClient painter, HaylenOwner owner) const {

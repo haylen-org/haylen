@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `28b4400bad2f25ebf4cd5983fd08e0f67edcd9c5f053aa62726578fe2c9c9b46`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f4fc972d3944740a5d41d32193e8c30865d6f334b1016a9e6ea580f4bb6dd7fb`.
 #pragma once
 
 #include <functional>
@@ -38,7 +38,7 @@ class FakeAudioSound final : public haylen::audio::SoundProvider {
         return {};
     }
 
-    [[nodiscard]] haylen::audio::SoundClient share() noexcept override {
+    [[nodiscard]] haylen::audio::SoundClient share() override {
         calls.emplace_back("share");
         if (answers.share) {
             return answers.share();

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `6d254cf6ac8513f6d322cbe72b82e0e1b7d0908d0fb36983ea5066ec6bf9b2ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `8f5cef7d1a15bd830c77fda41d5b3bebcc33aa53e8b822087c46c26d6fed8ac1`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,7 @@ class TracksClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
+        failure.require(result, kName, "find");
         return TrackClient(result);
     }
 

@@ -31,6 +31,7 @@ class StudioFixture final : public EngineFixture {
         return {
             {"content/studio/badge.png", {badge.begin(), badge.end()}},
             {"content/studio/logo.badge", "BADGE"},
+            {"content/studio/empty.badge", "BADGELESS"},
             {"content/studio/logo.svg", R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6 4"><rect width="6" height="4" fill="#0000FF"/></svg>)"},
         };
     }

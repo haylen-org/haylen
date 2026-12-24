@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c33504c608a8135dbfddf4e231307696a5abbb929a71ebc105804237e9320c0a`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `cf6c06406f9ad6692877b31764da90395a8759b2e69296ded043401680496fb8`.
 #pragma once
 
 #include <cstdint>
@@ -29,11 +29,16 @@ class SystemRuntimeClient final {
         return {table, self};
     }
 
-    [[nodiscard]] RuntimeClient getRuntime() const noexcept {
+    [[nodiscard]] RuntimeClient getRuntime() const {
         if (table == nullptr) {
-            return {};
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        return RuntimeClient(table->getRuntime(self));
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getRuntime(self, &result, failure.getError());
+        failure.check(code, kName, "getRuntime");
+        failure.require(result, kName, "getRuntime");
+        return RuntimeClient(result);
     }
 
   private:

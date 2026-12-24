@@ -80,6 +80,10 @@ class ContractRegistryTest : public ::testing::Test {
             registry.reset();
         }
 
+        [[nodiscard]] test::PaintersClient::Record getRecord() override {
+            return record;
+        }
+
         [[nodiscard]] HaylenHandle add(test::PainterClient painter, HaylenOwner owner) override {
             return registry->add(painter, owner);
         }
@@ -92,8 +96,13 @@ class ContractRegistryTest : public ::testing::Test {
             std::int64_t total = 0;
             std::uint32_t count = 0;
             // clang-format off
-            registry->forEach([&total, &count, strokes](HaylenHandle, const test::PainterClient& painter) {
-                total += painter.paint(strokes);
+            registry->forEach([&, this](HaylenHandle, const test::PainterClient& painter) {
+                const std::uint32_t painted = painter.paint(strokes);
+                if (painted > record.strokes) {
+                    record = {.painter = painter, .strokes = painted, .next = nullptr};
+                }
+
+                total += painted;
                 ++count;
             });
             // clang-format on
@@ -107,6 +116,7 @@ class ContractRegistryTest : public ::testing::Test {
 
       private:
         std::optional<ContractRegistry<test::PainterClient>> registry;
+        test::PaintersClient::Record record;
         std::uint32_t paintedType = 0;
         HaylenObject lifetimesObject{};
         HaylenObject typesObject{};
@@ -164,6 +174,26 @@ TEST_F(ContractRegistryTest, KeepsThePaintersOfPluginsUntilTheirOwnersEndOrTheyA
     EXPECT_NE(third, first);
     EXPECT_NE(third, second);
     EXPECT_EQ(painters.paintAll(1, "again"), 1U);
+}
+
+// The provider answers its record without a painter until one painted, which the client refuses, since the description does not mark the painter of a record as one that may be missing.
+TEST_F(ContractRegistryTest, RefusesAnAnswerWithoutAnObjectThatItHasToHold) {
+    Fixture fixture;
+    const test::PaintersClient painters = find<test::PaintersClient>(fixture.engine());
+    std::string refusal;
+    try {
+        static_cast<void>(painters.getRecord());
+    } catch (const ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_FAILED);
+        refusal = error.what();
+    }
+
+    EXPECT_EQ(refusal, "The call \"getRecord\" of \"haylen.test.Painters\" succeeded without the object \"painter\" that its answer has to hold. Report it to the author of the plugin that provides it.");
+
+    Brush brush;
+    static_cast<void>(painters.add(brush.getClient(), 0));
+    static_cast<void>(painters.paintAll(3, "round"));
+    EXPECT_EQ(painters.getRecord().painter.getObject().self, brush.getObject().self);
 }
 
 TEST_F(ContractRegistryTest, LeavesNothingInAnOwnerThatOutlivesThePaintersItRemoved) {

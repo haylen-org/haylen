@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `3d407219470fcdffe9782ad950fbd60c1153934ed48770f79e70b7bd2cc29470`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d717f9433bae8035cb4c8e2fd566ea7798e665c071cb096cc1d1c5066f3dee4d`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class SoundProvider {
 
     [[nodiscard]] virtual SoundClient::Info getInfo() noexcept = 0;
     [[nodiscard]] virtual SoundStreamClient open() = 0;
-    [[nodiscard]] virtual SoundClient share() noexcept = 0;
+    [[nodiscard]] virtual SoundClient share() = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -55,8 +55,8 @@ class SoundProvider {
         return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<SoundProvider*>(self)->open().getObject(); });
     }
 
-    static HaylenObject shareEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<SoundProvider*>(self)->share().getObject(); });
+    static HaylenResult shareEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<SoundProvider*>(self)->share().getObject(); });
     }
 
     static void releaseEntry(void* self) noexcept {

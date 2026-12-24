@@ -27,7 +27,6 @@ class ContractBackend2D final : public Backend2D {
 
   private:
     // Throws `std::runtime_error` for an answer of the plugin without a mesh.
-    [[nodiscard]] std::unique_ptr<NavMeshBackend2D> take(NavMesh2DClient mesh) const;
 
     Backend2DClient client;
     std::string name;

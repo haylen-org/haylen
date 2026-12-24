@@ -95,7 +95,7 @@ class MixerServiceTest : public ::testing::Test {
             return (new Tone())->getClient();
         }
 
-        [[nodiscard]] SoundClient share() noexcept override {
+        [[nodiscard]] SoundClient share() override {
             ++references;
             return getClient();
         }

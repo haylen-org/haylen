@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `37e0bb8407aafea999ac39ca699b7f696138f28aa4253252094a45f5449a183f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `925d4038245852c58bfb2af64c473e36a3fa0eccb035f9b8d52af4bc283773ed`.
 #pragma once
 
 #include <functional>
@@ -528,7 +528,7 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         }
     }
 
-    [[nodiscard]] haylen::physics3d::Shape3DClient getBodyShape(HaylenHandle body) noexcept override {
+    [[nodiscard]] haylen::physics3d::Shape3DClient getBodyShape(HaylenHandle body) override {
         calls.emplace_back("getBodyShape");
         if (answers.getBodyShape) {
             return answers.getBodyShape(body);

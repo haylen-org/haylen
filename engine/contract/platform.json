@@ -3109,7 +3109,7 @@
           "name": "cover",
           "documentation": "Covers the app until the cover is released.",
           "thread": "any",
-          "errors": [],
+          "errors": ["failed"],
           "parameters": [],
           "returns": {"type": "object<Cover>", "documentation": "The cover, which its holder releases."}
         }

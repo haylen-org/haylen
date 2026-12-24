@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `161657357843a3031c78da1148f4aa0a89b67d6720a49bfda694ca3f05f427bf`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `3f543821941918aeb1db6cde576740be2b19d1ee42c4e93cecb68d3e9b1e63ad`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,7 @@ class MotionFactoryClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->make(self, haylen::core::ContractValues::toC(parameters), &result, failure.getError());
         failure.check(code, kName, "make");
+        failure.require(result, kName, "make");
         return MotionClient(result);
     }
 

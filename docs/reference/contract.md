@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 324 of the contract.
+The engine follows version 325 of the contract.
 
 ## The context ai
 
@@ -665,7 +665,7 @@ In Lua: the module `haylen.audio` reaches it.
 | --- | --- | --- | --- | --- |
 | `getInfo()` | `struct<Info>` | `any` | None | Returns what the sound holds. |
 | `open()` | `object<SoundStream>` | `any` | `failed` | Opens a stream that reads the frames of the sound from its start, which one thread at a time reads. |
-| `share()` | `object<Sound>` | `any` | None | Returns another reference to the sound, such as the one that the mixer keeps while a voice plays it. |
+| `share()` | `object<Sound>` | `any` | `failed` | Returns another reference to the sound, such as the one that the mixer keeps while a voice plays it. |
 | `release()` | Nothing | `any` | None | Lets go of one reference to the sound. |
 
 #### The struct `Sound.Info` of audio
@@ -8448,7 +8448,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `setBodyEvents(body: handle<Body>, value: struct<Events>)` | Nothing | `any` | `unsupported` | Changes the events that a body reports. |
 | `getBodyFilter(body: handle<Body>)` | `struct<Filter>` | `any` | None | Returns which bodies a body collides with. |
 | `setBodyFilter(body: handle<Body>, value: struct<Filter>)` | Nothing | `any` | `unsupported` | Changes which bodies a body collides with. |
-| `getBodyShape(body: handle<Body>)` | `object<Shape3D>` | `any` | None | Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases. |
+| `getBodyShape(body: handle<Body>)` | `object<Shape3D>` | `any` | `failed` | Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases. |
 | `setBodyShape(body: handle<Body>, shape: object<Shape3D>, change: struct<ShapeChange>)` | Nothing | `any` | `invalid`, `unsupported` | Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed. |
 | `getChildCount(body: handle<Body>)` | `u64` | `any` | None | Returns the children of the own copy of a mutable compound of a body. |
 | `addChild(body: handle<Body>, child: struct<ShapeChild3D>)` | `u64` | `any` | `invalid`, `unsupported` | Adds a child to the own copy of a mutable compound of a body and returns its index. |
@@ -11282,7 +11282,7 @@ In Lua: Native UI of plugins covers the app, and scripts hear the cover as the a
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `cover()` | `object<Cover>` | `any` | None | Covers the app until the cover is released. |
+| `cover()` | `object<Cover>` | `any` | `failed` | Covers the app until the cover is released. |
 
 ### `haylen.platform.DataViews`
 
@@ -15119,7 +15119,7 @@ In Lua: the module `haylen.xr` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getRuntime()` | `object<Runtime>` | `frame` | None | Returns the runtime, which stays valid while the process runs. |
+| `getRuntime()` | `object<Runtime>` | `frame` | `failed`, `unsupported` | Returns the runtime, which stays valid while the process runs. |
 
 ## The protocol of tool extensions
 

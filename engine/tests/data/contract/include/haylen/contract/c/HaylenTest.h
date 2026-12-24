@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `bd006face0ff6ef4aebce7e19a5bdb04e61cd5ca981d030543ab05ffd9708338`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `7a8e9c9cc471726d417c911aa0e391f038809732b6ac0929c65482c16d7e15e6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,6 +9,16 @@ extern "C" {
 #endif
 
 // A context of the tests of the engine, which proves the events that a description generates and the registries that take the objects of an interface that plugins implement.
+
+// The most strokes that a painter painted.
+typedef struct HaylenTestPaintersRecord {
+    HaylenStruct header;
+    HaylenObject painter;
+    uint32_t strokes;
+} HaylenTestPaintersRecord;
+
+// The id of the type of `HaylenTestPaintersRecord`, the hash of `haylen.test.Painters.Record`.
+static const uint64_t HAYLEN_TEST_PAINTERS_RECORD_TYPE = 0x3AE72033B640381BULL;
 
 // The painters painted, which every listener of the type hears.
 typedef struct HaylenTestPaintersPainted {
@@ -39,6 +49,8 @@ static const char HAYLEN_TEST_PAINTERS_SERVICE[] = "haylen.test.Painters";
 
 // The registry of painters, which asks every painter to paint and publishes how much they painted.
 typedef struct HaylenTestPaintersTable {
+    // Returns the most strokes that a painter painted in one round.
+    HaylenResult (*getRecord)(void* self, HaylenTestPaintersRecord* result, HaylenError* error);
     // Adds a painter under an owner, whose end removes it.
     HaylenResult (*add)(void* self, HaylenObject painter, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a painter.

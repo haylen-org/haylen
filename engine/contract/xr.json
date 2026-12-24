@@ -1201,7 +1201,7 @@
           "name": "getRuntime",
           "documentation": "Returns the runtime, which stays valid while the process runs.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["failed", "unsupported"],
           "parameters": [],
           "returns": {"type": "object<Runtime>", "documentation": "The runtime of the platform."}
         }

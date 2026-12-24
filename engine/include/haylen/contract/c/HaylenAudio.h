@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e79b3a1a79536632f13bf3a29cf1780012bdf97d01bc8ebb1a0903a4b234f92a`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `14c5167cf06d7027a293cd5a2ab3f9b430b59ea57b4d16d31928954e2ecc1cf9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -388,7 +388,7 @@ typedef struct HaylenAudioSoundTable {
     // Opens a stream that reads the frames of the sound from its start, which one thread at a time reads.
     HaylenResult (*open)(void* self, HaylenObject* result, HaylenError* error);
     // Returns another reference to the sound, such as the one that the mixer keeps while a voice plays it.
-    HaylenObject (*share)(void* self);
+    HaylenResult (*share)(void* self, HaylenObject* result, HaylenError* error);
     // Lets go of one reference to the sound.
     void (*release)(void* self);
 } HaylenAudioSoundTable;

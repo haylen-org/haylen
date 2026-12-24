@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `69ebf09d385b93236b08746caffeaf6eba3a090722c9764f8b0bc004c3d673ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `783461c70ba73b9e8c6c8d20a6e2142c39abd906bb5885979a47f3c2262d5807`.
 #pragma once
 
 #include <cstdint>
@@ -74,6 +74,7 @@ class PackageClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(path), &result, failure.getError());
         failure.check(code, kName, "open");
+        failure.require(result, kName, "open");
         return PackageReaderClient(result);
     }
 
