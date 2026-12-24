@@ -1,6 +1,5 @@
 #pragma once
 
-#include <memory>
 #include <optional>
 
 #include "haylen/contract/HaylenContract.h"
@@ -25,10 +24,7 @@ class ContractTransition final : public core::TransitionEffect {
     ContractTransition(const ContractTransition&) = delete;
     ContractTransition& operator=(const ContractTransition&) = delete;
 
-    // Returns the effect of the transition, the one that the engine lent or an effect that plays the transition of a plugin, and releases a lent object. Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a transition of a plugin whose needs no change can meet.
-    [[nodiscard]] static std::shared_ptr<core::TransitionEffect> take(core::Engine& engine, TransitionClient transition);
-
-    // Asks the transition what it needs, which a change must know before it plays the effect.
+    // Asks the transition what it needs, which a change must know before it plays the effect. Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for needs that no change can meet.
     void readNeeds();
 
     // Eases the progress with the curve of the transition.

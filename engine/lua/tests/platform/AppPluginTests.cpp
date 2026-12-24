@@ -2,11 +2,14 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -28,6 +31,11 @@
 #include "haylen/lua/ModulesClient.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "haylen/scenes/SceneClient.hpp"
+#include "haylen/scenes/ScenesClient.hpp"
+#include "haylen/scenes/TransitionClient.hpp"
+#include "haylen/test/FakeScenesScenes.hpp"
+#include "haylen/test/FakeScenesTransition.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {
@@ -283,6 +291,60 @@ class AppPluginTest : public ::testing::Test {
         lua::Application application;
     };
 
+    // Stands in front of the scenes of the engine and draws every effect that a change names itself, with a curtain that keeps the progresses it drew.
+    class TheaterPlugin final : public haylen::core::Plugin {
+      public:
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("theater");
+            definition.setName("Theater");
+            definition.wrap(haylen::scenes::ScenesClient::kName, scenes.getClient().getObject(), wrapped);
+        }
+        void start(haylen::core::Engine&) override {
+            scenes.answers.pushScene = [this](haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) { haylen::scenes::ScenesClient(wrapped).pushScene(scene, options); };
+            // clang-format off
+            scenes.answers.makeEffect = [this](std::string_view, const haylen::scenes::ScenesClient::EffectOptions&) {
+                ++held;
+                return curtain.getClient();
+            };
+            // clang-format on
+            curtain.answers.getNeeds = [] { return haylen::scenes::TransitionClient::Needs{.switchProgress = 0.5F, .exitProgress = 0.5F}; };
+            curtain.answers.render = [this](const haylen::scenes::TransitionClient::Frames& frames) { progresses.push_back(frames.progress); };
+            curtain.answers.release = [this] { --held; };
+        }
+
+        std::vector<float> progresses;
+        int held = 0;
+
+      private:
+        test::FakeScenesScenes scenes;
+        test::FakeScenesTransition curtain;
+        HaylenObject wrapped{};
+    };
+
+    // Runs a Lua app with the plugin `theater`.
+    class TheaterApplication final : public haylen::core::Application {
+      public:
+        explicit TheaterApplication(std::unique_ptr<TheaterPlugin> plugin) : theater(std::move(plugin)) {}
+
+        void configurePlugins(haylen::core::PluginSet& set) override {
+            application.configurePlugins(set);
+            set.add(std::move(theater));
+        }
+        void configure(haylen::core::AppConfig& config) override {
+            application.configure(config);
+        }
+        void start(haylen::core::Engine& engine) override {
+            application.start(engine);
+        }
+        void stop(haylen::core::Engine& engine) override {
+            application.stop(engine);
+        }
+
+      private:
+        std::unique_ptr<TheaterPlugin> theater;
+        lua::Application application;
+    };
+
     // Adds the plugin to the set of the engine and its module before the Lua of the app runs, the way a C++ app keeps a Lua application. The script plugin runs already, so the module installs at once.
     class PluginApplication final : public haylen::core::Application {
       public:
@@ -361,6 +423,19 @@ TEST_F(AppPluginTest, DrawsWithTheRendererOfAPluginInThePlaceOfTheOneOfTheEngine
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.lua("return renderer"), "acme");
     EXPECT_GT(fixture.engine().getService<RendererPlugin>().drawn, 0);
+}
+
+// A script names an effect that the plugin in front of the scenes draws itself, and the change eases it with the curve of the script and lets go of it at its end.
+TEST_F(AppPluginTest, PlaysTheEffectThatThePluginOfTheScenesDrawsWithTheCurveOfTheScript) {
+    auto plugin = std::make_unique<TheaterPlugin>();
+    const TheaterPlugin& theater = *plugin;
+    test::LuaFixture fixture({{"source/main.lua", "scene = require('haylen.scene') scene.push({name = 'menu'})"}}, std::make_unique<TheaterApplication>(std::move(plugin)));
+    fixture.frames(1);
+    fixture.runLua("scene.push({name = 'level'}, {effect = 'theater.curtain', duration = 0.4, ease = 'quadIn'})");
+    fixture.frames(10, 0.1);
+    EXPECT_EQ(fixture.lua("return scene.top().name .. ' ' .. tostring(scene.transitioning())"), "level false");
+    EXPECT_TRUE(std::ranges::any_of(theater.progresses, [](float progress) { return std::abs(progress - 0.0625F) < 0.001F; }));
+    EXPECT_EQ(theater.held, 0);
 }
 
 // A module that declares that it replaces another takes its place, while a script keeps the module it required before, and a module that takes a name already added or that another replaces already is refused.

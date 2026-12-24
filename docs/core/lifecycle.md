@@ -1197,6 +1197,7 @@ Plugins of every language add types of scenes by name through the service `hayle
 - `Scenes.getTree` gives the key of the tree of its 2D or 3D nodes, which [nodes from plugins](../2d/nodes.md#nodes-from-plugins) puts to use.
 - `Scenes.makeScene` makes a scene of a type without showing it, which `preload` loads ahead of time and `pushScene` shows later. `Scenes.lendScene` hands out a scene again by its handle.
 - `Scenes.describe` tells the name and the state of a scene, how far its load is and whether it takes the input.
+- `Scenes.makeEffect` makes a transition effect by its name. A plugin that wraps or replaces the service may answer with a transition of its own, which scripts name and ease like any other.
 
 The hook `load` never blocks the frame. It returns `false` when the scene is ready, or starts its work, such as a job or a download, and returns `true`, which keeps the load open. The plugin then tells how far the load is with `Scenes.setLoadProgress` and ends it with `Scenes.completeLoad`, or with `Scenes.failLoad` and the sentence that says why. Work that belongs to the owner of the scene ends with a scene that is dropped while it loads, so nothing ends a load that is gone.
 

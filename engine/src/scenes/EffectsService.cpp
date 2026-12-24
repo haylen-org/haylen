@@ -8,7 +8,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
-#include "scenes/ContractTransition.hpp"
+#include "haylen/scenes/TransitionObject.hpp"
 
 namespace haylen::scenes {
 
@@ -56,7 +56,7 @@ void EffectsService::remove(HaylenHandle factory) {
 
 std::shared_ptr<core::TransitionEffect> EffectsService::make(core::Engine& engine, EffectFactoryClient factory, const core::TransitionEffect::Options& options) {
     const TransitionClient made = factory.make({.direction = options.direction, .color = options.color, .next = nullptr});
-    return made.isPresent() ? ContractTransition::take(engine, made) : nullptr;
+    return made.isPresent() ? TransitionObject::takeEffect(engine, made) : nullptr;
 }
 
 core::ContractRegistry<EffectFactoryClient>& EffectsService::require() const {

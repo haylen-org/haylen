@@ -4,7 +4,6 @@
 
 #include <array>
 #include <cstdint>
-#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -110,13 +109,7 @@ void SceneBinding::readTransition(lua_State* L, int index, const std::optional<l
         lua::Table::raiseFieldError(L, "effect");
     }
 
-    const haylen::scenes::TransitionObject* lent = haylen::scenes::TransitionObject::find(made);
-    std::shared_ptr<haylen::core::TransitionEffect> effect = lent == nullptr ? nullptr : lent->getEffect();
-    made.release();
-    if (!effect) {
-        throw std::runtime_error(std::format("The plugin that provides the scenes made the transition effect \"{}\" itself, so the change cannot ease it with its own curve.", name));
-    }
-
+    std::shared_ptr<haylen::core::TransitionEffect> effect = haylen::scenes::TransitionObject::takeEffect(lua::Runtime::getEngine(L), made);
     if (request.change.seconds > 0.0F) {
         request.effect = std::move(effect);
     }

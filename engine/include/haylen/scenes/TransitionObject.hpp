@@ -19,6 +19,9 @@ class TransitionObject final : public TransitionProvider {
     // Lends the effect with its curve, which draws in the frames of the engine, and returns the client of the lent object, which the receiver releases once.
     [[nodiscard]] static TransitionClient lend(core::Engine& engine, std::shared_ptr<core::TransitionEffect> effect, math::EasingCurve curve);
 
+    // Returns the effect behind a transition, the one that the engine lent or one that draws the transition of a plugin through its functions, and takes the transition over, which is released with the effect or at once. Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a transition of a plugin whose needs no change can meet.
+    [[nodiscard]] static std::shared_ptr<core::TransitionEffect> takeEffect(core::Engine& engine, TransitionClient transition);
+
     // Returns the lent transition of the engine behind an object of the contract, or null for a transition of another implementation.
     [[nodiscard]] static TransitionObject* find(const TransitionClient& transition) noexcept;
 

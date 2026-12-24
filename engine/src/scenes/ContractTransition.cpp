@@ -10,7 +10,6 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/RenderTargetsClient.hpp"
-#include "haylen/scenes/TransitionObject.hpp"
 
 namespace haylen::scenes {
 
@@ -20,18 +19,6 @@ ContractTransition::~ContractTransition() {
     if (owner != 0) {
         engine.getKernel().getLifetimes().end(owner);
     }
-}
-
-std::shared_ptr<core::TransitionEffect> ContractTransition::take(core::Engine& engine, TransitionClient transition) {
-    if (const TransitionObject* lent = TransitionObject::find(transition)) {
-        std::shared_ptr<core::TransitionEffect> effect = lent->getEffect();
-        transition.release();
-        return effect;
-    }
-
-    auto effect = std::make_shared<ContractTransition>(engine, transition);
-    effect->readNeeds();
-    return effect;
 }
 
 void ContractTransition::readNeeds() {

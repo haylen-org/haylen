@@ -8,6 +8,7 @@
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
+#include "scenes/ContractTransition.hpp"
 
 namespace haylen::scenes {
 
@@ -21,6 +22,18 @@ TransitionClient TransitionObject::lend(core::Engine& engine, std::shared_ptr<co
 
     auto* lent = new TransitionObject(engine, std::move(effect), std::move(curve));
     return lent->getClient();
+}
+
+std::shared_ptr<core::TransitionEffect> TransitionObject::takeEffect(core::Engine& engine, TransitionClient transition) {
+    if (const TransitionObject* lent = find(transition)) {
+        std::shared_ptr<core::TransitionEffect> effect = lent->getEffect();
+        transition.release();
+        return effect;
+    }
+
+    auto effect = std::make_shared<ContractTransition>(engine, transition);
+    effect->readNeeds();
+    return effect;
 }
 
 TransitionObject* TransitionObject::find(const TransitionClient& transition) noexcept {
