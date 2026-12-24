@@ -17,7 +17,7 @@
 
 namespace haylen::graphics3d {
 
-// The textures of the decals and the cookies of the lights that the views of the renderer draw, one texture array that every lit surface reads: each texture lies in a layer of its own at the size of the array with its mip levels, whatever its size and format, since a draw reads the textures of every decal and light around it at once. A layer keeps its texture while decals or lights ask for it, takes it again once its pixels change, and goes to another texture after none asked for it for `kKeptFrames` frames. The array grows to twice its layers while the textures of a frame outgrow it, up to `kMaxLayers`.
+// The textures of the decals and the cookies of the lights that the views of the renderer draw, one texture array that every lit surface reads: each texture lies in a layer of its own at the size of the array with its mip levels, whatever its size and format, since a draw reads the textures of every decal and light around it at once. A layer keeps its texture while decals or lights ask for it, takes it again once its pixels change, and goes to another texture after none asked for it for `kKeptFrames` frames, or sooner once an array of `kMaxLayers` layers has none free. The array grows to twice its layers while the textures of a frame outgrow it, up to `kMaxLayers`.
 class DecalAtlas3D final {
   public:
     // What a texture holds: values as they are, such as normals, a base color, whose layer holds its colors times its alpha, or another color. Every color lies in its layer encoded with the curve of sRGB.
@@ -43,7 +43,7 @@ class DecalAtlas3D final {
     // Takes the side in pixels of the layers, a power of 2.
     DecalAtlas3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, int layerSide);
 
-    // The layers of the textures of a decal of the frame, which `render` fills before the views draw. Throws `std::length_error` for textures that the array has no layer left for.
+    // The layers of the textures of a decal of the frame, which `render` fills before the views draw. Throws `std::length_error` for a frame that asks for more textures than `kMaxLayers`.
     [[nodiscard]] Layers request(const RenderWorld3D::DecalOptions& decal, std::uint64_t frame);
 
     // The layer of the cookie of a light of the frame, counted from 1, as `request` gives those of a decal.
@@ -85,6 +85,9 @@ class DecalAtlas3D final {
     static constexpr float kMaxLookups = 16.0F;
 
     [[nodiscard]] int find(const graphics::Texture& texture, Content content, std::uint64_t frame);
+
+    // A layer for a texture that is new to the array: a free one, a new one, or the one that waited longest since a frame asked for it.
+    [[nodiscard]] Layer& takeLayer(std::uint64_t frame);
     void prepareImage();
 
     // Draws the texture of a layer into every mip level of it, each from the texture itself, so a change of one texture touches no other layer.

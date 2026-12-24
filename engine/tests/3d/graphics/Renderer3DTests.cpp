@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
@@ -1721,6 +1722,35 @@ TEST_F(Renderer3DTest, CopiesTheTexturesOfDecalsWhenTheyChange) {
     }
 
     EXPECT_EQ(copies, kLevels);
+}
+
+// The textures of the decals of a place give their layers to those of the next place at once, so two places with more textures than the array has layers never fail together, while one frame that needs more of them does.
+TEST_F(Renderer3DTest, GivesTheLayersOfTheDecalsOfAnEarlierPlaceToTheNext) {
+    constexpr int kPictures = DecalAtlas3D::kMaxLayers / 2 + 1;
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    std::vector<DecalInstance3D> decals;
+    // clang-format off
+    const auto addPlace = [&] {
+        for (int picture = 0; picture < kPictures; ++picture) {
+            decals.push_back(world->addDecal({.baseColorTexture = graphics.createDynamicTexture(1, 1, math::Color::white())}));
+        }
+    };
+    // clang-format on
+    renderWorldEachFrame();
+    addPlace();
+    fixture.frames(1);
+    for (const DecalInstance3D decal : decals) {
+        world->removeDecal(decal);
+    }
+
+    addPlace();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    addPlace();
+    fixture.frames(1);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
 }
 
 // The picture that a light shines through starts the still frames of a view over when its pixels change.

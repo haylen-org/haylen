@@ -34,28 +34,39 @@ int DecalAtlas3D::find(const graphics::Texture& texture, Content content, std::u
     }
 
     const graphics::TextureResource& resource = *texture.getResource();
-    auto found = std::ranges::find_if(layers, [&](const Layer& layer) { return layer.texture == texture && layer.content == content; });
-    if (found == layers.end()) {
-        found = std::ranges::find_if(layers, [](const Layer& layer) { return !layer.texture.isValid(); });
-        if (found == layers.end()) {
-            if (layers.size() == static_cast<std::size_t>(kMaxLayers)) {
-                throw std::length_error(std::format("The decals and the cookies of the lights around the cameras of a frame draw more than {} different textures. Share the textures of the decals and the lights, or put several pictures in one image and name the part of each decal with its region.", kMaxLayers));
-            }
-
-            found = layers.insert(layers.end(), Layer{});
-        }
-
-        *found = {.texture = texture, .content = content, .waits = true};
+    const auto found = std::ranges::find_if(layers, [&](const Layer& layer) { return layer.texture == texture && layer.content == content; });
+    const bool held = found != layers.end();
+    Layer& layer = held ? *found : takeLayer(frame);
+    if (!held) {
+        layer = {.texture = texture, .content = content, .waits = true};
     }
 
-    if (found->revision != resource.getRevision()) {
-        found->revision = resource.getRevision();
-        found->waits = true;
+    if (layer.revision != resource.getRevision()) {
+        layer.revision = resource.getRevision();
+        layer.waits = true;
     }
 
-    found->usedFrame = frame;
+    layer.usedFrame = frame;
     device.requestLevels(texture, static_cast<float>(side));
-    return static_cast<int>(found - layers.begin()) + 1;
+    return static_cast<int>(&layer - layers.data()) + 1;
+}
+
+DecalAtlas3D::Layer& DecalAtlas3D::takeLayer(std::uint64_t frame) {
+    const auto free = std::ranges::find_if(layers, [](const Layer& layer) { return !layer.texture.isValid(); });
+    if (free != layers.end()) {
+        return *free;
+    }
+
+    if (layers.size() < static_cast<std::size_t>(kMaxLayers)) {
+        return layers.emplace_back();
+    }
+
+    Layer& oldest = *std::ranges::min_element(layers, {}, &Layer::usedFrame);
+    if (oldest.usedFrame == frame) {
+        throw std::length_error(std::format("The decals and the cookies of the lights around the cameras of a frame draw more than {} different textures. Share the textures of the decals and the lights, or put several pictures in one image and name the part of each decal with its region.", kMaxLayers));
+    }
+
+    return oldest;
 }
 
 void DecalAtlas3D::render(std::uint64_t frame) {
