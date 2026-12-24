@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 297 of the contract.
+The engine follows version 298 of the contract.
 
 ## The context ai
 
@@ -12774,7 +12774,7 @@ How a tween plays.
 | --- | --- | --- |
 | `from` | `variant` | The value the tween starts at, or nil to start at the value the property has when the tween starts. |
 | `to` | `variant` | The value the tween ends at, or nil to end at the value the property has when the tween is made. One of `from` and `to` must hold a value of the kind of the property. |
-| `duration` | `f32` | The seconds of one loop, which must be finite and not negative. |
+| `duration` | `f32` | The seconds of one loop, which must be finite and positive. |
 | `delay` | `f32` | The seconds before the tween starts, which must be finite and not negative. |
 | `ease` | `string` | The name of a standard easing curve, such as `quadOut`, or of a curve of the registry `Easings`, or an empty text for `linear`. |
 | `interpolator` | `string` | The name of an interpolator of the registry `Interpolators`, or an empty text for the blend of the kind of the value. |
@@ -12798,7 +12798,7 @@ In Lua: the module `haylen.tween` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, easing: object<Easing>, owner: owner)` | `handle<Easing>` | `frame` | `invalid`, `stale` | Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve. |
-| `remove(easing: handle<Easing>)` | Nothing | `frame` | `stale` | Removes an easing curve. The tweens that ease with it keep easing with it until they end. |
+| `remove(easing: handle<Easing>)` | Nothing | `frame` | `stale` | Removes an easing curve. A tween that still eases with it fails as it advances, so the curve leaves once those tweens ended. |
 
 ### `haylen.tweens.Interpolators`
 
@@ -12809,7 +12809,7 @@ In Lua: the module `haylen.tween` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, interpolator: object<Interpolator>, owner: owner)` | `handle<Interpolator>` | `frame` | `invalid`, `stale` | Adds an interpolator under an owner, whose end removes it. The name must differ from every other interpolator. |
-| `remove(interpolator: handle<Interpolator>)` | Nothing | `frame` | `stale` | Removes an interpolator. The tweens that blend with it keep blending with it until they end. |
+| `remove(interpolator: handle<Interpolator>)` | Nothing | `frame` | `stale` | Removes an interpolator. A tween that still blends with it fails as it advances, so the interpolator leaves once those tweens ended. |
 
 ### `haylen.tweens.Motions`
 
@@ -13776,8 +13776,8 @@ In Lua: the module `haylen.viewport` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getMapping()` | `struct<Mapping>` | `frame` | None | Returns how the design space maps onto the framebuffer. |
-| `setScaling(scaling: enum<ScalingPolicy>)` | Nothing | `frame` | None | Maps the design space with another scaling policy, at once. |
-| `setDesignSize(size: vec2)` | Nothing | `frame` | `invalid` | Maps another design size, at once. |
+| `setScaling(scaling: enum<ScalingPolicy>)` | Nothing | `frame` | `failed` | Maps the design space with another scaling policy, at once. A listener that fails as it hears the safe area change fails the call. |
+| `setDesignSize(size: vec2)` | Nothing | `frame` | `invalid`, `failed` | Maps another design size, at once. A listener that fails as it hears the safe area change fails the call. |
 | `toDesign(point: vec2)` | `vec2` | `frame` | None | Converts a point of the framebuffer into design space. |
 | `toFramebuffer(point: vec2)` | `vec2` | `frame` | None | Converts a point of the design space into the framebuffer. |
 

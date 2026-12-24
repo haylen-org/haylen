@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `1e45907bc66c577357252e4d09639e1215e0976a851df0e4e3fdd729f7cd35d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `cea3ddb7fdda2d4068849a9ecf13ac3d38d3a88078388cb4ba225b7befe8f536`.
 #pragma once
 
 #include <functional>
@@ -31,7 +31,7 @@ class FakeViewportViewport final : public haylen::viewport::ViewportProvider {
         return {};
     }
 
-    void setScaling(haylen::viewport::ScalingPolicy scaling) noexcept override {
+    void setScaling(haylen::viewport::ScalingPolicy scaling) override {
         calls.emplace_back("setScaling");
         if (answers.setScaling) {
             answers.setScaling(scaling);

@@ -913,7 +913,7 @@ TEST_F(UiTest, ChangesTheScalingAndTheDesignSizeWhileRunning) {
     EXPECT_EQ(fixture.lua("local x, y = input.mousePosition() return x .. ' ' .. y"), "0.0 0.0");
 
     EXPECT_NE(fixture.lua("viewport.setScaling('zoom')").find("unknown value 'zoom'"), std::string::npos);
-    EXPECT_NE(fixture.lua("viewport.setDesignSize(0, 720)").find("The design size needs a positive width and height."), std::string::npos);
+    EXPECT_NE(fixture.lua("viewport.setDesignSize(0, 720)").find("The design size needs a finite and positive width and height."), std::string::npos);
 }
 
 TEST_F(UiTest, PhysicalScaleKeepsControlsTheSameSize) {

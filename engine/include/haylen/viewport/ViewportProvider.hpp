@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `9fb1ac99dcf9bffa576aeee0da0e120f9f87ed6004a8334fd09b7bbcecc84803`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `669261f1f81d0d618838292a4b6556c9b357710def2f31bf1f0925a4d491b50b`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class ViewportProvider {
     }
 
     [[nodiscard]] virtual ViewportClient::Mapping getMapping() noexcept = 0;
-    virtual void setScaling(ScalingPolicy scaling) noexcept = 0;
+    virtual void setScaling(ScalingPolicy scaling) = 0;
     virtual void setDesignSize(haylen::math::Vec2 size) = 0;
     [[nodiscard]] virtual haylen::math::Vec2 toDesign(haylen::math::Vec2 point) noexcept = 0;
     [[nodiscard]] virtual haylen::math::Vec2 toFramebuffer(haylen::math::Vec2 point) noexcept = 0;
@@ -55,8 +55,8 @@ class ViewportProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "getMapping", {}}, [&]() noexcept { *result = ViewportClient::Mapping::toC(static_cast<ViewportProvider*>(self)->getMapping()); });
     }
 
-    static void setScalingEntry(void* self, uint32_t scaling) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "setScaling", {}}, [&]() noexcept { static_cast<ViewportProvider*>(self)->setScaling(static_cast<ScalingPolicy>(scaling)); });
+    static HaylenResult setScalingEntry(void* self, uint32_t scaling, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "setScaling", {}}, [&] { static_cast<ViewportProvider*>(self)->setScaling(static_cast<ScalingPolicy>(scaling)); });
     }
 
     static HaylenResult setDesignSizeEntry(void* self, HaylenVec2 size, HaylenError* error) noexcept {

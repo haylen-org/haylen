@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <functional>
+#include <limits>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -51,6 +52,7 @@ TEST_F(ViewportServiceTest, MapsTheDesignOfTheAppAndChangesItAtOnce) {
     EXPECT_EQ(viewport.toFramebuffer({480.0F, 270.0F}), (math::Vec2{960.0F, 600.0F}));
     EXPECT_EQ(viewport.toDesign({960.0F, 600.0F}), (math::Vec2{480.0F, 270.0F}));
     EXPECT_EQ(resultOf([&] { viewport.setDesignSize({0.0F, 540.0F}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { viewport.setDesignSize({std::numeric_limits<float>::infinity(), 540.0F}); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(viewport.getMapping().designSize, (math::Vec2{960.0F, 540.0F}));
 }
 

@@ -48,7 +48,7 @@ print('Design center', center.x, center.y)
 
 #### viewport.setDesignSize(width, height)
 
-Changes the design size while the app runs, in design units. The viewport, the UI, cameras and pointer input follow it the way they follow [`viewport.setScaling`](#viewportsetscalingpolicy). A width or height that is not positive raises `The design size needs a positive width and height.`.
+Changes the design size while the app runs, in design units. The viewport, the UI, cameras and pointer input follow it the way they follow [`viewport.setScaling`](#viewportsetscalingpolicy). A width or height that is not a finite positive number raises `The design size needs a finite and positive width and height.`.
 
 ```lua
 local viewport = require('haylen.viewport')
@@ -287,7 +287,7 @@ viewport.setSafeAreaSimulation(nil)
 
 | Message | Cause |
 | --- | --- |
-| `The design size needs a positive width and height.` | The size of `viewport.setDesignSize` is not positive. |
+| `The design size needs a finite and positive width and height.` | A side of the size of `viewport.setDesignSize` is zero, negative, infinite or not a number. |
 | `bad argument #1 to 'setScaling' (unknown value '<name>')` | The policy of `viewport.setScaling` has another name. |
 | `There is no simulated device named "<name>".` | The device of `viewport.setSafeAreaSimulation` is unknown. |
 | `A simulated safe area needs non-negative insets.` | An inset of `viewport.setSafeAreaSimulation` is negative or not a number. |

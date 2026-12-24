@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `096d262e496e53d477ad7a3665fab66c542ef8341bbfcac4de1cddd413b80f40`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `8c72e23661b3109bf635ce0b1b2d834beea6ee65cf8083c9089b4caed7a373af`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -178,7 +178,7 @@ static const char HAYLEN_TWEENS_EASINGS_SERVICE[] = "haylen.tweens.Easings";
 typedef struct HaylenTweensEasingsTable {
     // Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject easing, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Removes an easing curve. The tweens that ease with it keep easing with it until they end.
+    // Removes an easing curve. A tween that still eases with it fails as it advances, so the curve leaves once those tweens ended.
     HaylenResult (*remove)(void* self, HaylenHandle easing, HaylenError* error);
 } HaylenTweensEasingsTable;
 
@@ -189,7 +189,7 @@ static const char HAYLEN_TWEENS_INTERPOLATORS_SERVICE[] = "haylen.tweens.Interpo
 typedef struct HaylenTweensInterpolatorsTable {
     // Adds an interpolator under an owner, whose end removes it. The name must differ from every other interpolator.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject interpolator, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Removes an interpolator. The tweens that blend with it keep blending with it until they end.
+    // Removes an interpolator. A tween that still blends with it fails as it advances, so the interpolator leaves once those tweens ended.
     HaylenResult (*remove)(void* self, HaylenHandle interpolator, HaylenError* error);
 } HaylenTweensInterpolatorsTable;
 

@@ -440,7 +440,7 @@
             {
               "name": "duration",
               "type": "f32",
-              "documentation": "The seconds of one loop, which must be finite and not negative."
+              "documentation": "The seconds of one loop, which must be finite and positive."
             },
             {
               "name": "delay",
@@ -840,7 +840,7 @@
         },
         {
           "name": "remove",
-          "documentation": "Removes an easing curve. The tweens that ease with it keep easing with it until they end.",
+          "documentation": "Removes an easing curve. A tween that still eases with it fails as it advances, so the curve leaves once those tweens ended.",
           "thread": "frame",
           "errors": [
             "stale"
@@ -893,7 +893,7 @@
         },
         {
           "name": "remove",
-          "documentation": "Removes an interpolator. The tweens that blend with it keep blending with it until they end.",
+          "documentation": "Removes an interpolator. A tween that still blends with it fails as it advances, so the interpolator leaves once those tweens ended.",
           "thread": "frame",
           "errors": [
             "stale"

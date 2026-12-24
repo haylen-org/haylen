@@ -15,7 +15,7 @@ class ViewportService final : public ViewportProvider {
     explicit ViewportService(ViewportPlugin& owner) noexcept : plugin(owner) {}
 
     [[nodiscard]] ViewportClient::Mapping getMapping() noexcept override;
-    void setScaling(ScalingPolicy scaling) noexcept override;
+    void setScaling(ScalingPolicy scaling) override;
     void setDesignSize(math::Vec2 size) override;
     [[nodiscard]] math::Vec2 toDesign(math::Vec2 point) noexcept override;
     [[nodiscard]] math::Vec2 toFramebuffer(math::Vec2 point) noexcept override;

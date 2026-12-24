@@ -1,5 +1,7 @@
 #include "viewport/ViewportService.hpp"
 
+#include <cmath>
+
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "viewport/ViewportPlugin.hpp"
@@ -11,13 +13,14 @@ ViewportClient::Mapping ViewportService::getMapping() noexcept {
     return {.framebufferSize = mapping.getFramebufferSize(), .designSize = mapping.getDesignSize(), .scaling = mapping.getScaling(), .pixelRect = mapping.getPixelRect(), .visibleRect = mapping.getVisibleRect(), .safeRect = mapping.getSafeRect(), .next = nullptr};
 }
 
-void ViewportService::setScaling(ScalingPolicy scaling) noexcept {
+void ViewportService::setScaling(ScalingPolicy scaling) {
     plugin.setScaling(scaling);
 }
 
 void ViewportService::setDesignSize(math::Vec2 size) {
-    if (!(size.x > 0.0F) || !(size.y > 0.0F)) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The design size needs a positive width and height.");
+    const bool valid = std::isfinite(size.x) && std::isfinite(size.y) && size.x > 0.0F && size.y > 0.0F;
+    if (!valid) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The design size needs a finite and positive width and height.");
     }
 
     plugin.setDesignSize(size);

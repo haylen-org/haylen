@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `b0abf95c090934719c90fd4a80b330db02ed1205a444d650fb71a36d0288787f`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `b5a793a31a6941ce10e868473ade85c6211752eae3d2676e5641c8c72f1dd83d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -34,9 +34,9 @@ static const char HAYLEN_VIEWPORT_VIEWPORT_SERVICE[] = "haylen.viewport.Viewport
 typedef struct HaylenViewportViewportTable {
     // Returns how the design space maps onto the framebuffer.
     void (*getMapping)(void* self, HaylenViewportViewportMapping* result);
-    // Maps the design space with another scaling policy, at once.
-    void (*setScaling)(void* self, uint32_t scaling);
-    // Maps another design size, at once.
+    // Maps the design space with another scaling policy, at once. A listener that fails as it hears the safe area change fails the call.
+    HaylenResult (*setScaling)(void* self, uint32_t scaling, HaylenError* error);
+    // Maps another design size, at once. A listener that fails as it hears the safe area change fails the call.
     HaylenResult (*setDesignSize)(void* self, HaylenVec2 size, HaylenError* error);
     // Converts a point of the framebuffer into design space.
     HaylenVec2 (*toDesign)(void* self, HaylenVec2 point);

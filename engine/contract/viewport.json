@@ -39,8 +39,8 @@
       ],
       "functions": [
         {"name": "getMapping", "documentation": "Returns how the design space maps onto the framebuffer.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Mapping>", "documentation": "The mapping."}},
-        {"name": "setScaling", "documentation": "Maps the design space with another scaling policy, at once.", "thread": "frame", "errors": [], "parameters": [{"name": "scaling", "type": "enum<ScalingPolicy>", "documentation": "The policy."}]},
-        {"name": "setDesignSize", "documentation": "Maps another design size, at once.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "size", "type": "vec2", "documentation": "The size of the design area in design units, with a positive width and height."}]},
+        {"name": "setScaling", "documentation": "Maps the design space with another scaling policy, at once. A listener that fails as it hears the safe area change fails the call.", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "scaling", "type": "enum<ScalingPolicy>", "documentation": "The policy."}]},
+        {"name": "setDesignSize", "documentation": "Maps another design size, at once. A listener that fails as it hears the safe area change fails the call.", "thread": "frame", "errors": ["invalid", "failed"], "parameters": [{"name": "size", "type": "vec2", "documentation": "The size of the design area in design units, with a finite and positive width and height."}]},
         {"name": "toDesign", "documentation": "Converts a point of the framebuffer into design space.", "thread": "frame", "errors": [], "parameters": [{"name": "point", "type": "vec2", "documentation": "The point in framebuffer pixels."}], "returns": {"type": "vec2", "documentation": "The point in design units."}},
         {"name": "toFramebuffer", "documentation": "Converts a point of the design space into the framebuffer.", "thread": "frame", "errors": [], "parameters": [{"name": "point", "type": "vec2", "documentation": "The point in design units."}], "returns": {"type": "vec2", "documentation": "The point in framebuffer pixels."}}
       ]

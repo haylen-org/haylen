@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `3da8ccdd32932472bc3e922149bdb3ea03872e8290b4a4944ca4c2c9a82403d2`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `5d8b2fc0785d8a29391692694d534ea81cb0638f70867e30347c286ca7f81203`.
 #pragma once
 
 #include <cstdint>
@@ -70,8 +70,10 @@ class ViewportClient final {
         return ViewportClient::Mapping::fromC(result);
     }
 
-    void setScaling(ScalingPolicy scaling) const noexcept {
-        table->setScaling(self, static_cast<std::uint32_t>(scaling));
+    void setScaling(ScalingPolicy scaling) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setScaling(self, static_cast<std::uint32_t>(scaling), failure.getError());
+        failure.check(code, kName, "setScaling");
     }
 
     void setDesignSize(haylen::math::Vec2 size) const {

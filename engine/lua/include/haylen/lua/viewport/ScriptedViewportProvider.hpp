@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `91cc0a4cf43879aebdbfd372412e3852b37a83c2f6bcfa3adb2ce12ffceeecc0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ca958a424fd5191fab1038cec9c2e3f064dc3bdec61be6ef1c018e2263dd33f9`.
 #pragma once
 
 #include <exception>
@@ -41,17 +41,13 @@ class ScriptedViewportProvider final : public haylen::viewport::ViewportProvider
         return result;
     }
 
-    void setScaling(haylen::viewport::ScalingPolicy scaling) noexcept override {
-        try {
-            // clang-format off
-            runMethod("setScaling", [&](lua_State* L) {
-                haylen::lua::Stack::push(L, scaling);
-                callMethod(L, 1, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
-        }
+    void setScaling(haylen::viewport::ScalingPolicy scaling) override {
+        // clang-format off
+        runMethod("setScaling", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scaling);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
     }
 
     void setDesignSize(haylen::math::Vec2 size) override {
