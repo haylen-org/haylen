@@ -28,7 +28,7 @@ class GizmoPointHandle final : public GizmoHandle {
         Plane,
     };
 
-    // The radius of the dot and of the line in units of the destination.
+    // The radius of the line in units of the destination.
     static constexpr float kLineRadius = 1.25F;
 
     // The name, which no other handle of the gizmo takes, the point, the anchor of its line, how it moves and its direction, the color, the modes of the gizmo it shows in and the radius of its dot in units of the destination.

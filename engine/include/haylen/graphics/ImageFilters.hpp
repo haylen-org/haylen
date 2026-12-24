@@ -11,7 +11,7 @@
 
 namespace haylen::graphics {
 
-// Effects that change the pixels of an image on the CPU, for art that code prepares before it becomes a texture, such as a blurred backdrop behind a dialog, the gray card of a locked level or the outline of a sprite. Every effect works in place on the whole image and keeps the alpha of the pixels, except the outline, which draws around the pixels that show. The effects that mix pixels, the blur, the sharpening and the pixelation, mix their colors premultiplied by their alpha, so transparent pixels never darken the edges.
+// Effects that change the pixels of an image on the CPU, for art that code prepares before it becomes a texture, such as a blurred backdrop behind a dialog, the gray card of a locked level or the outline of a sprite. Every effect works in place on the whole image. The sharpening and the effects that change the colors alone keep the alpha of the pixels, the blur and the pixelation mix it with the colors, and the outline draws around the pixels that show. The effects that mix pixels, the blur, the sharpening and the pixelation, mix their colors premultiplied by their alpha, so transparent pixels never darken the edges.
 class ImageFilters final {
   public:
     // A change of the colors, applied in this order: the hue turns by its turns, the saturation scales the distance from gray, the contrast scales the distance from the middle gray, and the brightness adds to every channel.
