@@ -6549,7 +6549,7 @@ class HaylenWorkerBridge {
             return Promise.resolve();
         }
 
-        return this.release("terminated", "The worker of the runtime was terminated before it answered.").then(() => this.page.notify("onStopped"));
+        return this.release("terminated", "The worker of the runtime was terminated before it answered.").then(() => this.page.notify("onStopped", { status: null }));
     }
 
     // The page ends the worker once it disposed of the runtime, after the page closed its audio contexts.
