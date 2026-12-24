@@ -28,6 +28,7 @@
 #include "3d/graphics/AirOptics3D.hpp"
 #include "3d/graphics/AirTables3D.hpp"
 #include "3d/graphics/AnchorProbes3D.hpp"
+#include "3d/graphics/AppliedState3D.hpp"
 #include "3d/graphics/CameraPrograms3D.hpp"
 #include "3d/graphics/ClipCap3D.hpp"
 #include "3d/graphics/ClipOwners3D.hpp"
@@ -57,6 +58,7 @@
 #include "3d/graphics/LiveProbes3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
+#include "3d/graphics/MaskInk3D.hpp"
 #include "3d/graphics/MaterialBlocks3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshEdges3D.hpp"
@@ -91,7 +93,9 @@
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "3d/graphics/SurfaceNeeds3D.hpp"
 #include "3d/graphics/SurfaceSlots3D.hpp"
+#include "3d/graphics/SurfaceTraits3D.hpp"
 #include "3d/graphics/ViewBlock3D.hpp"
+#include "3d/graphics/ViewSight3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "core/NameSuccession.hpp"
@@ -176,9 +180,6 @@ namespace haylen::graphics3d {
 
 // What the renderer keeps between frames and what one frame recorded.
 struct Renderer3D::State {
-    // The layers of an instance that takes every decal, and of a decal that every instance takes.
-    static constexpr std::uint32_t kEveryLayer = std::numeric_limits<std::uint32_t>::max();
-
     // The pass that a draw of a view draws in: the pass of the view, a pass of the blended surfaces into the light alone, or into the light and the light that the blended surfaces add, which an overlay cut by a mask never draws in, since the variants that draw into both take no mask.
     enum class DrawPass : std::uint8_t {
         View,
@@ -264,13 +265,6 @@ struct Renderer3D::State {
         SurfaceMask3D mask{};
     };
 
-    // What the layers of the surfaces of a mask leave in it: the nearest surface, the sum of every surface, or the edges of the triangles of every surface, those in sight over the hidden ones.
-    enum class MaskLayers : std::uint8_t {
-        Nearest,
-        Sum,
-        Edges,
-    };
-
     // A pipeline of a render state that differs from the default: the key it would take with the default and the state, by which the renderer finds the key that it hands it in its place.
     struct StateKey {
         std::uint64_t key = 0;
@@ -295,43 +289,6 @@ struct Renderer3D::State {
         std::size_t offset = 0;
     };
 
-    // What a surface writes into a mask: the style of its outline, or for a pick its number, the least alpha that a blended surface counts with and the texel that the draw fills.
-    struct MaskInk {
-        enum class Texel : std::uint8_t {
-            None,
-            Number,
-            Distance,
-        };
-
-        float value = 0.0F;
-        float minAlpha = 0.0F;
-        Texel texel = Texel::None;
-        MaskLayers layers = MaskLayers::Nearest;
-
-        [[nodiscard]] bool operator==(const MaskInk&) const noexcept = default;
-    };
-
-    // What an instance takes from the lights and the decals of a view: those of its layers, and the shadows of the lights unless it receives none.
-    struct Receiver {
-        std::uint32_t layers;
-        bool shadows;
-
-        [[nodiscard]] bool operator==(const Receiver&) const noexcept = default;
-    };
-
-    // What the draws of a pass applied last, so each draw applies only what changed.
-    struct Applied {
-        gpu::Device::Pipeline pipeline{};
-        gpu::Device::Bindings bindings{};
-        const Material3D* material = nullptr;
-        std::uint32_t version = 0;
-        MaskInk ink{};
-        Receiver receiver{kEveryLayer, true};
-        std::int8_t fade = 0;
-        std::uint32_t clips = 0;
-        std::optional<std::uint8_t> stencilReference{};
-    };
-
     // The vertex buffer of the copies of a batched instance, one record for each copy, with the identity of the instance it holds, the revision of its batch, the room it has for copies, the world matrix that each record holds, which becomes the matrix of the frame before when the copy moves, a copy of the records it holds, which leave out the hidden copies, the tints of the copies, the first texel of the attributes that those records count from, whether a compute program writes the buffer, which the app then keeps, and the generation of the blocks that the records follow, 0 for the order of the app.
     struct BatchBuffer {
         graphics::Buffer buffer;
@@ -350,18 +307,6 @@ struct Renderer3D::State {
         MeshInstance3D instance{};
         std::uint64_t signature = 0;
         std::uint64_t number = 0;
-    };
-
-    // What the surfaces of a view ask of its passes, beyond their own programs, such as a depth to read, which a preparation of a few of them takes along.
-    struct SurfaceTraits {
-        bool weighted = false;
-        bool blended = false;
-        bool untoned = false;
-        bool stencil = false;
-        bool transmissive = false;
-        bool soft = false;
-        bool splats = false;
-        bool surfaces = false;
     };
 
     // The vertex buffer that holds the record of every instance of a world, one at each place of the world, the buffers of the batches at the places of batched instances, whether a view of the frame draws the world and whether the instances changed in the frame. It keeps the world matrix that each record holds, which becomes the matrix of the frame before when the instance moves, and the places whose records hold a matrix of the frame before that differs from their own, which take their own as that of the frame before in the next frame. It keeps the time of the world in this frame and in the frame before, which the surface shaders read. It keeps a copy of every record, which the streams of the views gather the runs of their draws from, the revision of the records, which every write of a record moves to a number that no buffer held before, and the stream of the runs of the casters of the tiles of the shadow cache that draw the world in the frame.
@@ -399,75 +344,6 @@ struct Renderer3D::State {
         // The scene that the rays of the world meet, which lives while a view traces its paths or sees a grid of light probes that follows the world, with a number that no other scene had.
         std::unique_ptr<TraceScene3D> scene{};
         std::uint64_t sceneNumber = 0;
-    };
-
-    // The lines of the area that the image of a view covers: all of them, or the columns or the rows of one parity, counted from the left or the top of the display, as an eye of a stereo view takes them.
-    enum class Lines : std::uint8_t {
-        All,
-        Columns,
-        Rows,
-    };
-
-    // What a view draws through and where its image lands: the camera with the position it stands at, the eye of a stereo camera, the size of its image in pixels, its matrices, the area that its image covers, the channels of its color it writes there and the lines it covers.
-    struct Sight {
-        const Camera3D* camera = nullptr;
-        math::Vec3 position;
-        int width = 1;
-        int height = 1;
-        math::Mat4 viewMatrix;
-        math::Mat4 projection;
-        math::Rect2D area;
-        gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
-        Lines lines = Lines::All;
-        int parity = 0;
-
-        // The order of a view that shows one picture of its world on the screen, which the parts of the world hear.
-        std::optional<int> order{};
-
-        // The number of a view that the app draws with one eye among those of the frame, from 1, by which the surface shaders know it, or 0 for any other view.
-        std::uint32_t number = 0;
-
-        // The point that the viewer of a view of a group sees from, the middle of the views of the group, or nothing for the position of the camera.
-        std::optional<math::Vec3> viewer{};
-
-        // The eye that a view of a stereo camera shows, which takes the place of the eye of the camera.
-        std::optional<Camera3D::Eye> eye{};
-
-        // For a view of a capture: the place of the view in the whole image in pixels of its area with the number of the capture, the projection of the whole image, which plans the shadows, the number of the tile, which no view of the screen takes, its frames so far, the image of the exposure that the view of the whole image measured, and whether the view is that view of the whole image, which measures what every tile shares.
-        ViewTile3D tile{};
-        std::optional<math::Mat4> wholeProjection{};
-        std::uint64_t capture = 0;
-        std::uint64_t tileFrame = 0;
-        graphics::RenderTarget lockedExposure{};
-        bool measuresWhole = false;
-
-        // Whether the view draws to compile what the world needs instead of to show it, or to find the surface under a point.
-        bool prepares = false;
-        SurfaceTraits like{};
-        bool picks = false;
-
-        // Whether the view draws an image that the world reads, such as a sky, which no debug view takes the place of.
-        bool feedsWorld = false;
-
-        // Whether the view draws a face of a sky that the app captures.
-        bool skyFace = false;
-
-        // The identity of the material whose surfaces the view leaves out, or 0 for none.
-        std::uint32_t without = 0;
-
-        // The face of the capture of a reflection probe or of a grid of light probes that the view draws.
-        std::optional<ProbeFace3D::Slot> probeFace{};
-
-        // The view of a baked impostor that the view draws.
-        std::optional<ImpostorBakes3D::Slot> impostor{};
-
-        // For a view of a group camera: the camera of the group, whose sight culls, chooses the lights and plans the shadows for every view of the group, its projection, and the index of the view that leads the group, which the view that leads it leaves empty.
-        const Camera3D* group = nullptr;
-        math::Mat4 groupProjection{};
-        std::optional<std::size_t> leader{};
-
-        // The cells of the image that the view draws parts of its world into, or null for a view that draws its world whole.
-        std::shared_ptr<ViewCells3D> cells{};
     };
 
     // The core of a tile of a capture in the pixels of its image, and the part of the image with its guard band that draws it.
@@ -533,7 +409,7 @@ struct Renderer3D::State {
         std::weak_ptr<RenderWorld3D> source{};
         std::uint64_t expected = 0;
         std::uint64_t traits = 0;
-        SurfaceTraits like{};
+        SurfaceTraits3D like{};
         bool whole = false;
     };
 
@@ -832,7 +708,7 @@ struct Renderer3D::State {
         math::Rect2D area;
         math::Rect2D scissor;
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
-        Lines lines = Lines::All;
+        ViewSight3D::Lines lines = ViewSight3D::Lines::All;
         int parity = 0;
         int width = 1;
         int height = 1;
@@ -1228,7 +1104,7 @@ struct Renderer3D::State {
         LightTraits keptTraits;
 
         // What the surfaces of a view that prepares ask of its passes besides those it draws.
-        SurfaceTraits like;
+        SurfaceTraits3D like;
 
         // What the view draws besides its matrices: the camera as the app gave it and whether it stayed from the frame before, a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before.
         Camera3D givenCamera;
@@ -1819,7 +1695,7 @@ struct Renderer3D::State {
 
         // The position of the light with 1, or the direction that it shines along with 0, in a pass that flattens the world onto a plane, whose matrix has no inverse. The matrix of every other pass gives its eye.
         std::optional<std::array<float, 4>> ray{};
-        Applied applied{};
+        AppliedState3D applied{};
     };
     static constexpr std::size_t kNoDraw = std::numeric_limits<std::size_t>::max();
 
@@ -1996,7 +1872,7 @@ struct Renderer3D::State {
     [[nodiscard]] std::array<float, 4> getRay(const std::array<float, 16>& viewProjection) const;
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds. A pass whose matrix has no inverse names its eye in `ray`.
-    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline = {}, const Receiver& receiver = {kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
+    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline = {}, const AppliedState3D::Receiver& receiver = {AppliedState3D::kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
     [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view, bool still);
     void forgetParameters() noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
@@ -2055,11 +1931,11 @@ struct Renderer3D::State {
     void loadShaders();
     void loadLtcTable();
     [[nodiscard]] math::Rect2D getDestination(std::size_t destination) const;
-    [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
+    [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
 
     // Moves the slot of the next view of the frame to its place: the one that the same view drew through before, the first of them for views that show the same, or one that no view took lately.
-    View& takeSlot(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight);
-    [[nodiscard]] ViewIdentity identify(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight) const;
+    View& takeSlot(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight);
+    [[nodiscard]] ViewIdentity identify(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) const;
     [[nodiscard]] std::size_t findFreeSlot() const noexcept;
 
     // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
@@ -2075,7 +1951,7 @@ struct Renderer3D::State {
 
     [[nodiscard]] std::optional<Placement> placeView(const Camera3D& camera, const math::Rect2D& destination);
     [[nodiscard]] static std::uint32_t getWithout(const ViewOptions& options) noexcept;
-    [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth);
+    [[nodiscard]] static ViewSight3D seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth);
     [[nodiscard]] static float findScale(const Camera3D& camera, int height) noexcept;
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
     [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
@@ -2136,7 +2012,7 @@ struct Renderer3D::State {
 
     // Everything of an instance besides its mesh and its materials that picks a program.
     [[nodiscard]] static std::uint64_t getInstanceTraits(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    [[nodiscard]] static SurfaceTraits getSurfaceTraits(const View& view) noexcept;
+    [[nodiscard]] static SurfaceTraits3D getSurfaceTraits(const View& view) noexcept;
     void finishQualityChange();
     void startAdaptation();
     void takeAdaptation();
@@ -2172,12 +2048,12 @@ struct Renderer3D::State {
     void measureSurfaces(View& view);
     void prepareSurfaces(View& view);
     static void releaseSteps(View& view);
-    void choosePaths(View& view, const Sight& sight);
+    void choosePaths(View& view, const ViewSight3D& sight);
     void updateScenes();
     void planVoxels(std::string_view untracedReason);
     [[nodiscard]] static bool readsVoxels(const View& view) noexcept;
     void planPaths(View& view, const WorldBuffer& buffer);
-    void drawPaths(const View& view, Applied& applied);
+    void drawPaths(const View& view, AppliedState3D& applied);
     [[nodiscard]] static bool showsPaths(const View& view, const DrawItem3D& draw, const Material3D& material) noexcept;
     void prepareShadingRates(View& view);
     void measureShadingRates(View& view);
@@ -2333,7 +2209,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getMaterialId(const DrawItem3D& draw, const RenderWorld3D::Instances& instances);
     void writeArguments(RecordStream3D& stream);
     [[nodiscard]] static bool sharesDraw(const DrawItem3D& draw, const DrawItem3D& run, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) noexcept;
-    [[nodiscard]] static Receiver getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept;
+    [[nodiscard]] static AppliedState3D::Receiver getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept;
     void writeStream(RecordStream3D& stream, const WorldBuffer& buffer);
     void writeStreamIndices(RecordStream3D& stream);
     static void addShells(DrawItem3D& draw, std::span<const DrawItem3D> members, RecordStream3D& stream, const RenderWorld3D::Instances& instances);
@@ -2444,14 +2320,14 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
     void drawSurfaces(View& view);
     void drawDepthSurfaces(const View& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly = false);
-    void drawDepthSurface(const View& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied);
+    void drawDepthSurface(const View& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied);
 
     // Notes that a view follows the motion of the mesh of the draw, and returns the bit of the variant that shows the motion of its vertices, or 0 for a mesh whose vertices stand still, for copies that a compute program writes, whose records name no weights, for a surface shader without the feature `morph` and while the pipeline of the variant compiles.
     [[nodiscard]] std::uint64_t followMotion(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits);
     void endMotion() noexcept;
-    void drawSurface(const View& view, const DrawItem3D& draw, const MeshState3D& meshState, Applied& applied);
-    void drawSurface(const View& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, Applied& applied);
-    void drawCaps(const View& view, Applied& applied);
+    void drawSurface(const View& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied);
+    void drawSurface(const View& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied);
+    void drawCaps(const View& view, AppliedState3D& applied);
     [[nodiscard]] static MeshState3D getMeshState(const View& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept;
     [[nodiscard]] std::uint64_t getColorBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds = false) const;
     void collectOutlines(View& view);
@@ -2469,7 +2345,7 @@ struct Renderer3D::State {
     void removeDebugDrawers();
     void postDebugLabels(const View& view);
     void prepareOutlines(View& view);
-    [[nodiscard]] DebugView3D findDebugView(const Sight& sight) const noexcept;
+    [[nodiscard]] DebugView3D findDebugView(const ViewSight3D& sight) const noexcept;
     void checkDebugView(DebugView3D value) const;
     static void takeDebugCamera(Camera3D& target, const Camera3D& given);
     void prepareDebugView(View& view);
@@ -2486,15 +2362,15 @@ struct Renderer3D::State {
     [[nodiscard]] bool masksStencil(const View& view) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getMaskDepthFormat(const View& view) const noexcept;
     [[nodiscard]] RenderState3D getMaskState(const View& view, const DrawItem3D& draw) const noexcept;
-    [[nodiscard]] gpu::Device::Pipeline getMaskPipeline(const View& view, const DrawItem3D& draw, const MaskInk& ink, int samples);
-    [[nodiscard]] static std::uint64_t getMaskBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk& ink) noexcept;
-    void drawMaskSurface(const View& view, const MaskView& mask, const DrawItem3D& draw, const MaskInk& ink, int samples, Applied& applied);
+    [[nodiscard]] gpu::Device::Pipeline getMaskPipeline(const View& view, const DrawItem3D& draw, const MaskInk3D& ink, int samples);
+    [[nodiscard]] static std::uint64_t getMaskBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept;
+    void drawMaskSurface(const View& view, const MaskView& mask, const DrawItem3D& draw, const MaskInk3D& ink, int samples, AppliedState3D& applied);
     void collectPostMasks(View& view);
     void preparePostMasks(View& view);
     void drawPostMasks(View& view);
     void drawMaskClouds(const View& view, const PostMaskPass& pass);
     [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
-    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers, const RenderState3D& render);
+    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskInk3D::Layers layers, const RenderState3D& render);
     [[nodiscard]] static bool isWeighted(const View& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept;
     [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
     void prepareTransparency(View& view);
@@ -2508,7 +2384,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::DepthStencilAttachment getViewDepth(const View& view, bool first, bool last) const;
     void drawWeighted(const View& view);
     void drawReactive(const View& view);
-    void drawRevealage(const View& view, const DrawItem3D& draw, Applied& applied, Revealed revealed);
+    void drawRevealage(const View& view, const DrawItem3D& draw, AppliedState3D& applied, Revealed revealed);
     [[nodiscard]] gpu::Device::Pipeline getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, Revealed revealed);
     void layWeighted(const View& view);
     void copyLight(const View& view);
@@ -2635,8 +2511,8 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
     [[nodiscard]] static RenderState3D getViewState(const View& view, const RenderState3D& render) noexcept;
     [[nodiscard]] static bool testsStencil(const View& view, const Material3D& material) noexcept;
-    void applyStencilReference(const View& view, const DrawItem3D& draw, const Material3D& material, Applied& applied);
-    void applyStencilReference(std::uint8_t reference, Applied& applied);
+    void applyStencilReference(const View& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied);
+    void applyStencilReference(std::uint8_t reference, AppliedState3D& applied);
     [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState3D& render) const noexcept;
     [[nodiscard]] static gpu::Device::Blend getBlend(const RenderState3D& render) noexcept;
     [[nodiscard]] static gpu::Device::ColorMask getWriteMask(Material3D::ColorWrite write) noexcept;
@@ -3849,7 +3725,7 @@ std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
 }
 
 // The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views, and the eyes that the cameras of the views of the pass see for. The cutoff of a material that is not masked is 0, so the programs that cut every material by its alpha cut it nowhere.
-void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline, const Receiver& receiver, const std::optional<std::array<float, 4>>& ray, std::int8_t fade) {
+void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline, const AppliedState3D::Receiver& receiver, const std::optional<std::array<float, 4>>& ray, std::int8_t fade) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
     const auto declared = programBlocks.find(pipeline.id);
@@ -4733,7 +4609,7 @@ void Renderer3D::State::prepareShadingRates(View& view) {
 }
 
 // The views that the app sees trace the paths of their cameras, while those that answer the engine, such as picks and the faces of reflection probes, draw their surfaces.
-void Renderer3D::State::choosePaths(View& view, const Sight& sight) {
+void Renderer3D::State::choosePaths(View& view, const ViewSight3D& sight) {
     const Camera3D& camera = *sight.camera;
     const bool asked = camera.pathTracing && view.debugView == DebugView3D::None && !sight.picks && !sight.prepares && !sight.probeFace && !sight.measuresWhole && !sight.cells;
     const ViewEffect3D::Support support = asked ? deviceSupport.getSupport(Degradation3D::Kind::PathTracing) : ViewEffect3D::Support{};
@@ -4891,7 +4767,7 @@ bool Renderer3D::State::showsPaths(const View& view, const DrawItem3D& draw, con
 }
 
 // The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
-void Renderer3D::State::drawPaths(const View& view, Applied& applied) {
+void Renderer3D::State::drawPaths(const View& view, AppliedState3D& applied) {
     drawDepthSurfaces(view, DrawItem3D::Queue::Mask, getViewBits(view), true, true);
     view.tracer->draw(*pathPrograms, pipelineWaits, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)});
     ++stats.drawCalls;
@@ -7438,7 +7314,7 @@ bool Renderer3D::State::sharesDraw(const DrawItem3D& draw, const DrawItem3D& run
 }
 
 // The layers by which an instance takes the decals and the lights of a view are its own among those that some decals or lights ask for, and every other one, so the instances that take the same ones share one value.
-Renderer3D::State::Receiver Renderer3D::State::getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept {
+AppliedState3D::Receiver Renderer3D::State::getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept {
     return {.layers = instances.layers[place] | ~receiverLayers, .shadows = instances.receivesShadows[place] != 0};
 }
 
@@ -7487,7 +7363,7 @@ void Renderer3D::State::chooseDecals(View& view) const {
 
     for (const DecalCandidate& candidate : view.decals) {
         const std::uint32_t layers = decals[candidate.place].options.layers;
-        view.receiverLayers |= layers != kEveryLayer ? layers : 0U;
+        view.receiverLayers |= layers != AppliedState3D::kEveryLayer ? layers : 0U;
     }
 }
 
@@ -7556,7 +7432,7 @@ template <typename Held, typename Options> std::size_t Renderer3D::State::choose
 
     for (const BoxCandidate& candidate : chosen) {
         const std::uint32_t layers = (held[candidate.place].*options).layers;
-        view.receiverLayers |= layers != kEveryLayer ? layers : 0U;
+        view.receiverLayers |= layers != AppliedState3D::kEveryLayer ? layers : 0U;
     }
 
     return cut;
@@ -7755,7 +7631,7 @@ std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPictu
 // The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles, whose record keeps the last row for the numbers of a picture that is no cookie.
 std::optional<LightRecord3D> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept {
     const bool shaped = light.cookie.isValid() || picture;
-    if (light.specular == 1.0F && light.fogIntensity == 1.0F && light.layers == kEveryLayer && light.shadowMask == lighting3d::Light3D::ShadowMask::None && !shaped) {
+    if (light.specular == 1.0F && light.fogIntensity == 1.0F && light.layers == AppliedState3D::kEveryLayer && light.shadowMask == lighting3d::Light3D::ShadowMask::None && !shaped) {
         return std::nullopt;
     }
 
@@ -7845,7 +7721,7 @@ void Renderer3D::State::chooseLights(View& view) const {
 
     for (std::size_t index = 0; index < taken; ++index) {
         const std::uint32_t layers = lights[view.lightCandidates[index].place].layers;
-        view.receiverLayers |= layers != kEveryLayer ? layers : 0U;
+        view.receiverLayers |= layers != AppliedState3D::kEveryLayer ? layers : 0U;
     }
 
     holdLights(view, taken);
@@ -9895,7 +9771,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
         const MeshState3D::AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
         const ClipOwners3D owners = pass.shadows ? ClipOwners3D::ofShadow(pass.instances, caster.place, material) : ClipOwners3D::ofSurface(&getSightCamera(*pass.view), pass.instances, caster.place, material);
         const ClipPlanes3D clip = caster.clips != 0 ? owners.gather() : ClipPlanes3D{};
-        applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, clip, {}, {kEveryLayer, true}, pass.ray);
+        applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, clip, {}, {AppliedState3D::kEveryLayer, true}, pass.ray);
         pass.applied.material = &material;
         pass.applied.version = material.getVersion();
         pass.applied.clips = caster.clips;
@@ -10160,7 +10036,7 @@ void Renderer3D::State::drawSurfaces(View& view) {
 // Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth and those that test a stencil, which the pass of the view fills in the order of its draws. Both leave out the surfaces without tone mapping, which take no effect of the screen. The draws sort the queues in order, so the list stops at the first draw past the last queue.
 void Renderer3D::State::drawDepthSurfaces(const View& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    Applied applied;
+    AppliedState3D applied;
     if (!prepass) {
         for (const DrawItem3D& draw : view.capDraws) {
             drawDepthSurface(view, draw, passBits, prepass, false, applied);
@@ -10185,7 +10061,7 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, DrawItem3D::Queue la
     }
 }
 
-void Renderer3D::State::drawDepthSurface(const View& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied) {
+void Renderer3D::State::drawDepthSurface(const View& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied) {
     const bool joins = getViews(view) == 1;
     if (joins && draw.follows) {
         return;
@@ -10245,7 +10121,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const DrawItem3D& dra
 
     // A surface of the G-buffer cuts its alpha as one sample does, against its cutoff or the noise of hashed alpha.
     if (applied.material != &material || applied.version != material.getVersion() || applied.fade != draw.fade || applied.clips != draw.clips) {
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, getDrawClip(view, instances, draw, material), {}, {kEveryLayer, true}, std::nullopt, draw.fade);
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, getDrawClip(view, instances, draw, material), {}, {AppliedState3D::kEveryLayer, true}, std::nullopt, draw.fade);
         applied.material = &material;
         applied.version = material.getVersion();
         applied.fade = draw.fade;
@@ -10404,7 +10280,7 @@ void Renderer3D::State::drawOutlines(View& view) {
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     const MaskView mask = makeMaskView(view, false);
-    Applied applied;
+    AppliedState3D applied;
     for (std::size_t index = 0; index < view.outlineDraws.size(); ++index) {
         drawMaskSurface(view, mask, view.outlineDraws[index], {.value = view.outlineStyles[index]}, view.outline.getMask().getSamples(), applied);
     }
@@ -10440,13 +10316,13 @@ DrawItem3D Renderer3D::State::takeCopy(const DrawItem3D& draw, const RenderWorld
 }
 
 // A pick cuts a blended surface of the standard material by its alpha, which only the variants that cut a masked surface read from its textures and the colors of its mesh.
-std::uint64_t Renderer3D::State::getMaskBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk& ink) noexcept {
-    const bool cuts = ink.texel != MaskInk::Texel::None && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
+std::uint64_t Renderer3D::State::getMaskBits(const View& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept {
+    const bool cuts = ink.texel != MaskInk3D::Texel::None && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
     return getSurfaceBits(mesh, material, cuts && (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) != 0 ? pipelineBits | SurfaceBits3D::kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U) | getViewBits(view);
 }
 
-gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const DrawItem3D& draw, const MaskInk& ink, int samples) {
+gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const DrawItem3D& draw, const MaskInk3D& ink, int samples) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = getDrawMesh(instances, draw);
     const Material3D& material = getPartedMaterial(view, instances, draw);
@@ -10469,7 +10345,7 @@ RenderState3D Renderer3D::State::getMaskState(const View& view, const DrawItem3D
 }
 
 // A surface of the overlay queue draws over everything in its view, so it stays in sight in a mask wherever it lies.
-void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, const DrawItem3D& draw, const MaskInk& ink, int samples, Applied& applied) {
+void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, const DrawItem3D& draw, const MaskInk3D& ink, int samples, AppliedState3D& applied) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = getDrawMesh(instances, draw);
@@ -10487,7 +10363,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     }
 
     // The edges of the triangles take two indices each, six for a triangle, and a frame whose edges are still read back shows nothing.
-    const bool lines = ink.layers == MaskLayers::Edges;
+    const bool lines = ink.layers == MaskInk3D::Layers::Edges;
     const MeshEdges3D::Edges edges = lines ? meshEdges.find(mesh, frame) : MeshEdges3D::Edges{};
     if (lines && edges.indices == nullptr) {
         if (edges.waits) {
@@ -10543,7 +10419,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
 
     if (applied.material != &material || applied.version != material.getVersion() || applied.ink != ink || applied.clips != draw.clips) {
         const Material3D::Options& options = material.getOptions();
-        const bool numbered = ink.texel != MaskInk::Texel::None;
+        const bool numbered = ink.texel != MaskInk3D::Texel::None;
         const float tolerance = options.overlay ? 1.0F : Outline3D::kDepthTolerance;
         const float cut = options.alphaMode == Material3D::AlphaMode::Blend ? ink.minAlpha : 0.0F;
         applyMaterial(pipeline, material, getAlphaDraw(options, 1), view.alphaNoise, view, mask.block.viewProjection, getDrawClip(view, instances, draw, material), {ink.value, numbered ? cut : tolerance, static_cast<float>(ink.texel), 0.0F});
@@ -10558,7 +10434,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
 }
 
 // The pipelines of the masks live with the surface shader, one for each set of surface bits, count of samples and use of the layers, and write the share that the surface covers, the share in sight and its style. The nearest surface wins by the depth of the mask, while a sum and the edges take every surface, the edges with the highest of what the lines over a pixel write, so a line in sight covers a hidden one.
-gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskLayers layers, const RenderState3D& render) {
+gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskInk3D::Layers layers, const RenderState3D& render) {
     const std::uint64_t key = getStateKey(kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U) | (static_cast<std::uint64_t>(layers) << kMaskLayersShift), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); pipelineWaits.serves(found)) {
         return found;
@@ -10571,8 +10447,8 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
     color.writeMask = render.marks ? gpu::Device::ColorMask::None : gpu::Device::ColorMask::All;
     gpu::Device::DepthStencil depthStencil = getDepthState(render);
     depthStencil.depthWrite = !render.marks;
-    const bool lines = layers == MaskLayers::Edges;
-    if (layers != MaskLayers::Nearest) {
+    const bool lines = layers == MaskInk3D::Layers::Edges;
+    if (layers != MaskInk3D::Layers::Nearest) {
         using Factor = gpu::Device::BlendFactor;
         const gpu::Device::BlendOperation operation = lines ? gpu::Device::BlendOperation::Maximum : gpu::Device::BlendOperation::Add;
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .colorOperation = operation, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One, .alphaOperation = operation};
@@ -10669,7 +10545,7 @@ void Renderer3D::State::preparePostMasks(View& view) {
 }
 
 // The debug view that a view shows: the one of its camera, or else the one of every camera, in the views that people see, never in captures, picks and what the world reads.
-DebugView3D Renderer3D::State::findDebugView(const Sight& sight) const noexcept {
+DebugView3D Renderer3D::State::findDebugView(const ViewSight3D& sight) const noexcept {
     // A view of an impostor draws the values of its surfaces as the debug views do, the base color first.
     if (sight.impostor) {
         return DebugView3D::BaseColor;
@@ -10812,7 +10688,7 @@ void Renderer3D::State::drawDebugValues(const View& view, gpu::Device::Image val
     gpu.applyScissor(pixels);
     const bool colors = view.debugView == DebugView3D::BaseColor;
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    Applied applied;
+    AppliedState3D applied;
     for (const DrawItem3D& draw : view.capDraws) {
         const Material3D* const substitute = draw.part == DrawItem3D::Part::CapFace ? findSubstitute(view, draw, getDrawMesh(instances, draw), getDrawMaterial(view, instances, draw)) : nullptr;
         if (substitute != nullptr) {
@@ -10864,10 +10740,10 @@ void Renderer3D::State::drawDebugMask(View& view) {
     gpu.applyScissor(pixels);
     const bool sums = view.debugView == DebugView3D::Overdraw;
     const bool levels = view.debugView == DebugView3D::Lods;
-    const MaskLayers layers = sums ? MaskLayers::Sum : levels ? MaskLayers::Nearest : MaskLayers::Edges;
+    const MaskInk3D::Layers layers = sums ? MaskInk3D::Layers::Sum : levels ? MaskInk3D::Layers::Nearest : MaskInk3D::Layers::Edges;
     const MaskView mask = makeMaskView(view, true);
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    Applied applied;
+    AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
         const bool counted = coversMask(view, instances, draw) || (sums && draw.pass != 0 && draw.part == DrawItem3D::Part::Surface);
         if (!counted || isCloud(instances, draw)) {
@@ -10958,7 +10834,7 @@ void Renderer3D::State::drawPostMasks(View& view) {
 
         const MaskView mask = makeMaskView(view, pass.jittered);
         const RenderWorld3D::Instances instances = view.world->getInstances();
-        Applied applied;
+        AppliedState3D applied;
         for (const DrawItem3D& draw : pass.draws) {
             if (!isCloud(instances, draw)) {
                 drawMaskSurface(view, mask, draw, {}, pass.mask.getSamples(), applied);
@@ -11126,7 +11002,7 @@ void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<Ren
     through.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     through.scissor.reset();
     const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
-    const Sight sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, depth.depthRange, depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = getWithout(options)};
+    const ViewSight3D sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, depth.depthRange, depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = getWithout(options)};
     captureInto(image, math::Color::black(), [&] { composer.addEntry(renderer, addView(world, sight, whole, placed.samples, placed.format), std::nullopt); });
 
     draw.image = image;
@@ -11559,7 +11435,7 @@ void Renderer3D::State::drawView(View& view) {
     const std::size_t overlays = weighing ? findOverlays(view) : view.draws.size();
     view.cloudsCopied = findCloudsCopied(view, instances, overlays);
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
-    Applied applied;
+    AppliedState3D applied;
     bool skyDrawn = !showsBackground(view) && !fogsBackground(view);
     if (view.traced != nullptr) {
         if (!skyDrawn) {
@@ -11719,7 +11595,7 @@ void Renderer3D::State::drawUntoned(View& view) {
     device.getGpu().applyViewport(pixels);
     device.getGpu().applyScissor(pixels);
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    Applied applied;
+    AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
         if (!isUntoned(material)) {
@@ -11913,7 +11789,7 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
 
     const RenderWorld3D::Instances instances = view.world->getInstances();
     DrawPass current = laid;
-    Applied overlaid;
+    AppliedState3D overlaid;
     for (std::size_t index = overlays; index < view.draws.size(); ++index) {
         const DrawItem3D& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
@@ -12144,7 +12020,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     ++stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    Applied added;
+    AppliedState3D added;
     for (const DrawItem3D& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
         if (isWeighted(view, instances, draw, material)) {
@@ -12160,7 +12036,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     ++stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    Applied multiplied;
+    AppliedState3D multiplied;
     for (const DrawItem3D& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
         if (isWeighted(view, instances, draw, material)) {
@@ -12187,7 +12063,7 @@ void Renderer3D::State::drawReactive(const View& view) {
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    Applied applied;
+    AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
         if (isCloud(instances, draw)) {
             drawCloud(view, draw, getSplatLook(view), SplatDrawer3D::Part::Coverage, {.format = kRevealageFormat, .depthFormat = view.depthFormat});
@@ -12220,7 +12096,7 @@ void Renderer3D::State::applyTransmissionBlock(const View& view) {
 }
 
 // Draws the alpha of a blended surface into the revealage or the reactive mask with the variant of the revealage of its surface program.
-void Renderer3D::State::drawRevealage(const View& view, const DrawItem3D& draw, Applied& applied, Revealed revealed) {
+void Renderer3D::State::drawRevealage(const View& view, const DrawItem3D& draw, AppliedState3D& applied, Revealed revealed) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -12425,7 +12301,7 @@ std::uint64_t Renderer3D::State::getColorBits(const View& view, const DrawItem3D
 }
 
 // The caps draw before every surface of the view and leave its stencil as they found it, 0, so a material with a stencil never meets their count.
-void Renderer3D::State::drawCaps(const View& view, Applied& applied) {
+void Renderer3D::State::drawCaps(const View& view, AppliedState3D& applied) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const DrawItem3D& draw : view.capDraws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
@@ -12434,11 +12310,11 @@ void Renderer3D::State::drawCaps(const View& view, Applied& applied) {
 }
 
 // Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
-void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, const MeshState3D& meshState, Applied& applied) {
+void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied) {
     drawSurface(view, draw, getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
 }
 
-void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, Applied& applied) {
+void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied) {
     const bool joins = getViews(view) == 1;
     if (joins && draw.follows) {
         return;
@@ -12577,7 +12453,7 @@ void Renderer3D::State::drawSurface(const View& view, const DrawItem3D& draw, co
         applied.bindings = bindings;
     }
 
-    const Receiver receiver = getReceiver(instances, draw.place, view.receiverLayers);
+    const AppliedState3D::Receiver receiver = getReceiver(instances, draw.place, view.receiverLayers);
     if (applied.material != &material || applied.version != material.getVersion() || applied.receiver != receiver || applied.fade != draw.fade || applied.clips != draw.clips) {
         applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, getDrawClip(view, instances, draw, material), {}, receiver, std::nullopt, draw.fade);
         applied.material = &material;
@@ -12790,7 +12666,7 @@ bool Renderer3D::State::testsStencil(const View& view, const Material3D& materia
 }
 
 // The reference of a stencil goes with every pipeline, as the blocks of a draw do, and with every draw whose material names another.
-void Renderer3D::State::applyStencilReference(const View& view, const DrawItem3D& draw, const Material3D& material, Applied& applied) {
+void Renderer3D::State::applyStencilReference(const View& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied) {
     if (isCap(draw)) {
         applyStencilReference(0, applied);
     } else if (testsStencil(view, material)) {
@@ -12798,7 +12674,7 @@ void Renderer3D::State::applyStencilReference(const View& view, const DrawItem3D
     }
 }
 
-void Renderer3D::State::applyStencilReference(std::uint8_t reference, Applied& applied) {
+void Renderer3D::State::applyStencilReference(std::uint8_t reference, AppliedState3D& applied) {
     if (applied.stencilReference != reference) {
         device.getGpu().applyStencilReference(reference);
         applied.stencilReference = reference;
@@ -14179,7 +14055,7 @@ bool Renderer3D::State::ViewIdentity::sharesTarget(const ViewIdentity& other) co
     return !target.owner_before(other.target) && !other.target.owner_before(target);
 }
 
-Renderer3D::State::ViewIdentity Renderer3D::State::identify(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight) const {
+Renderer3D::State::ViewIdentity Renderer3D::State::identify(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) const {
     if (sight.picks) {
         return {.kind = ViewKind::Pick};
     }
@@ -14215,7 +14091,7 @@ Renderer3D::State::ViewIdentity Renderer3D::State::identify(const std::shared_pt
 }
 
 // The slots of the views that the frame already holds come first in the list in the order of those views, and the others keep the order that they had, so views that show the same stay apart by their order among each other.
-Renderer3D::State::View& Renderer3D::State::takeSlot(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight) {
+Renderer3D::State::View& Renderer3D::State::takeSlot(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight) {
     const ViewIdentity identity = identify(world, sight);
     const auto next = views.begin() + static_cast<std::ptrdiff_t>(viewCount);
     auto taken = std::find_if(next, views.end(), [&identity](const View& view) { return view.identity.matches(identity) && view.identity.sharesTarget(identity); });
@@ -14255,7 +14131,7 @@ std::size_t Renderer3D::State::findFreeSlot() const noexcept {
 }
 
 // A view takes its slot with what it draws through and where it lands, inside the scissor of its camera, and returns its place among the views of the frame.
-std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
+std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
     View& view = takeSlot(world, sight);
     const Camera3D& given = *sight.camera;
     const DebugView3D shown = findDebugView(sight);
@@ -14499,7 +14375,7 @@ std::uint32_t Renderer3D::State::getWithout(const ViewOptions& options) noexcept
 }
 
 // An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
-Renderer3D::State::Sight Renderer3D::State::seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth) {
+ViewSight3D Renderer3D::State::seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth) {
     return {.camera = &camera, .position = camera.getEyePosition(eye), .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, size, depth.depthRange, depth.reversedDepth), .area = area, .eye = eye};
 }
 
@@ -15025,7 +14901,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
     const auto [format, samples] = checkCamera(job.camera);
     const math::Vec2 size{static_cast<float>(width), static_cast<float>(height)};
     const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, depth.depthRange, depth.reversedDepth);
-    const Sight sight{
+    const ViewSight3D sight{
         .camera = &job.camera,
         .position = job.camera.position,
         .width = width,
@@ -15524,7 +15400,7 @@ std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material
     return signature.getValue();
 }
 
-Renderer3D::State::SurfaceTraits Renderer3D::State::getSurfaceTraits(const View& view) noexcept {
+SurfaceTraits3D Renderer3D::State::getSurfaceTraits(const View& view) noexcept {
     return {
         .weighted = view.weightedDraws > 0,
         .blended = view.blendedDraws > 0,
@@ -15673,7 +15549,7 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
             target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
         }
 
-        const Sight sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .skyFace = true};
+        const ViewSight3D sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .skyFace = true};
         captureInto(target, math::Color::transparent(), [&] { composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0); });
     }
 }
@@ -15721,7 +15597,7 @@ void Renderer3D::State::drawProbeFace(const ProbeFace3D& face, graphics::FrameSo
     const Camera3D camera = makeSkyCamera(placed, face.slot.index % ProbeFace3D::kFaces);
     const math::Vec2 size = face.target.getSize();
     const auto [format, samples] = checkCamera(camera);
-    const Sight sight{.camera = &camera, .position = camera.position, .width = face.target.getWidth(), .height = face.target.getHeight(), .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .probeFace = face.slot};
+    const ViewSight3D sight{.camera = &camera, .position = camera.position, .width = face.target.getWidth(), .height = face.target.getHeight(), .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .probeFace = face.slot};
     captureInto(face.target, math::Color::transparent(), [&] { composer.addEntry(source, addView(face.world, sight, sight.area, samples, format), 0); });
     ++(face.slot.owner == ProbeFace3D::Slot::Owner::ReflectionProbe ? stats.reflectionProbeFaces : stats.lightProbeFaces);
 }
@@ -15784,7 +15660,7 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
         captureInto(impostorTarget, math::Color::transparent(), [&] {
             for (const ImpostorBakes3D::Cell& cell : cells) {
                 const auto side = static_cast<float>(cell.side);
-                const Sight sight{.camera = &cell.camera, .position = cell.camera.position, .width = cell.side, .height = cell.side, .viewMatrix = cell.camera.getViewMatrix(), .projection = cell.camera.getProjectionMatrix({side, side}, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, side, side}, .feedsWorld = true, .impostor = cell.slot};
+                const ViewSight3D sight{.camera = &cell.camera, .position = cell.camera.position, .width = cell.side, .height = cell.side, .viewMatrix = cell.camera.getViewMatrix(), .projection = cell.camera.getProjectionMatrix({side, side}, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, side, side}, .feedsWorld = true, .impostor = cell.slot};
                 composer.addEntry(source, addView(cell.world, sight, sight.area, samples, format), 0);
             }
         });
@@ -15807,7 +15683,7 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
 
     constexpr auto kSide = static_cast<float>(kPreparedSide);
     const auto [format, samples] = checkCamera(job.camera);
-    Sight sight{
+    ViewSight3D sight{
         .camera = &job.camera,
         .position = job.camera.position,
         .width = kPreparedSide,
@@ -16144,7 +16020,7 @@ void Renderer3D::State::drawPick(PickJob& job, graphics::FrameSource& source) {
     try {
         const auto [format, samples] = checkCamera(job.camera);
         const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, depth.depthRange, depth.reversedDepth);
-        const Sight sight{
+        const ViewSight3D sight{
             .camera = &job.camera,
             .position = job.camera.position,
             .viewMatrix = job.camera.getViewMatrix(),
@@ -16272,7 +16148,7 @@ void Renderer3D::State::renderPick(View& view) {
     const std::size_t waited = pipelineWaits.getCount();
     try {
         for (const DrawItem3D& draw : view.pickDraws) {
-            static_cast<void>(waitsForPipeline(getMaskPipeline(view, draw, {.texel = MaskInk::Texel::Number}, 1)));
+            static_cast<void>(waitsForPipeline(getMaskPipeline(view, draw, {.texel = MaskInk3D::Texel::Number}, 1)));
         }
     } catch (const std::invalid_argument& error) {
         job.failure = core::Failure::from(error);
@@ -16322,11 +16198,11 @@ void Renderer3D::State::drawPickPass(const View& view, const PickJob& job, const
     const gpu::Device::DepthStencilAttachment depthAttachment{.image = pickDepth.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Discard, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
     composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-pick3d-pass"});
     ++stats.passes;
-    for (const MaskInk::Texel texel : {MaskInk::Texel::Number, MaskInk::Texel::Distance}) {
-        const math::Rect2D place{texel == MaskInk::Texel::Number ? 0.0F : 1.0F, 0.0F, 1.0F, 1.0F};
+    for (const MaskInk3D::Texel texel : {MaskInk3D::Texel::Number, MaskInk3D::Texel::Distance}) {
+        const math::Rect2D place{texel == MaskInk3D::Texel::Number ? 0.0F : 1.0F, 0.0F, 1.0F, 1.0F};
         gpu.applyViewport(place);
         gpu.applyScissor(place);
-        Applied applied;
+        AppliedState3D applied;
         for (std::size_t index = 0; index < draws.size(); ++index) {
             drawMaskSurface(view, mask, draws[index], {.value = static_cast<float>(first + index + 1), .minAlpha = job.minAlpha, .texel = texel}, 1, applied);
         }
@@ -16529,7 +16405,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         }
 
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
-        const State::Sight sight{
+        const ViewSight3D sight{
             .camera = &camera,
             .position = camera.position,
             .width = static_cast<int>(size.x),
@@ -16553,8 +16429,8 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     const Camera3D::Stereo& stereo = *camera.stereo;
     const Camera3D::Eye firstEye = stereo.swapEyes ? Camera3D::Eye::Right : Camera3D::Eye::Left;
     const Camera3D::Eye secondEye = stereo.swapEyes ? Camera3D::Eye::Left : Camera3D::Eye::Right;
-    State::Sight first = State::seeEye(camera, firstEye, area, size, current.depth);
-    State::Sight second = State::seeEye(camera, secondEye, area, size, current.depth);
+    ViewSight3D first = State::seeEye(camera, firstEye, area, size, current.depth);
+    ViewSight3D second = State::seeEye(camera, secondEye, area, size, current.depth);
     first.feedsWorld = options.feedsWorld;
     first.without = State::getWithout(options);
     second.feedsWorld = first.feedsWorld;
@@ -16578,7 +16454,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         break;
     case Camera3D::StereoLayout::ParallaxBarrier:
     case Camera3D::StereoLayout::InterlacedLines:
-        first.lines = stereo.layout == Camera3D::StereoLayout::ParallaxBarrier ? State::Lines::Columns : State::Lines::Rows;
+        first.lines = stereo.layout == Camera3D::StereoLayout::ParallaxBarrier ? ViewSight3D::Lines::Columns : ViewSight3D::Lines::Rows;
         second.lines = first.lines;
         second.parity = 1;
         break;
@@ -16752,7 +16628,7 @@ bool Renderer3D::renderCells(std::shared_ptr<RenderWorld3D> world, const Camera3
         return false;
     }
 
-    const State::Sight sight{
+    const ViewSight3D sight{
         .camera = &camera,
         .position = camera.position,
         .width = static_cast<int>(placed->size.x),
@@ -16845,7 +16721,7 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
         const Camera3D& subcamera = *subcameras[index];
         const State::Placement& placed = *placements[index];
         const math::Mat4 projection = subcamera.getProjectionMatrix(placed.size, current.depth.depthRange, current.depth.reversedDepth);
-        const State::Sight sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .order = options.order, .viewer = viewer, .feedsWorld = options.feedsWorld, .without = State::getWithout(options), .group = &group, .groupProjection = groupProjection, .leader = leader};
+        const ViewSight3D sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .order = options.order, .viewer = viewer, .feedsWorld = options.feedsWorld, .without = State::getWithout(options), .group = &group, .groupProjection = groupProjection, .leader = leader};
         const std::size_t view = current.addView(world, sight, destination, placed.samples, placed.format);
         current.composer.addEntry(*this, view, options.order);
         leader = leader.value_or(view);
