@@ -15,6 +15,7 @@
 #include "haylen/animation/Playhead.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/core/VariantMath.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -125,14 +126,35 @@ class TimelinePlayer3D final {
         float heldStart = 0.0F;
     };
 
-    // The values of the keys of a track for the kind of the property it moves, how they travel, and the key and share it wrote last, so a track writes only where its value changed.
+    // Where a track stands at a time: the last key it reached and the share of the way to the next one.
+    struct KeyPlace {
+        std::size_t key = 0;
+        float share = 0.0F;
+
+        friend bool operator==(const KeyPlace&, const KeyPlace&) = default;
+    };
+
+    // The values of the keys of a track for the kind of the property it moves, how they travel, and the place it wrote last, so a track writes only where its value changed.
     struct PropertyBinding {
         nodes3d::Node3D node{};
         nodes::Component component{};
+        const core::TypeDescriptor::Property* property = nullptr;
         std::vector<core::Variant> values{};
         core::VariantMath::Interpolation travel = core::VariantMath::Interpolation::Linear;
-        std::optional<std::size_t> writtenKey{};
-        float writtenShare = -1.0F;
+        std::optional<KeyPlace> written{};
+    };
+
+    // The tracks that move one component, by their places in the list of the sequence.
+    struct ComponentBinding {
+        nodes::Component component{};
+        std::vector<std::size_t> tracks{};
+    };
+
+    // A property that a track moves to its place at a time, with the value that it held before.
+    struct PropertyWrite {
+        PropertyBinding* binding = nullptr;
+        KeyPlace place{};
+        core::Variant previous{};
     };
 
     // What the player found for one sequence, in the order of its lists.
@@ -141,6 +163,7 @@ class TimelinePlayer3D final {
         std::vector<SoundBinding> sounds{};
         std::vector<nodes3d::Node3D> cameras{};
         std::vector<PropertyBinding> properties{};
+        std::vector<ComponentBinding> components{};
     };
 
     [[nodiscard]] Bindings bind(const Timeline3D& sequence) const;
@@ -157,6 +180,12 @@ class TimelinePlayer3D final {
     void show();
     void showClips(float time);
     void showProperties(float time);
+
+    // Writes the properties of one component together, which checks them once, and gives it back the values it held when it refuses them.
+    void showComponent(const ComponentBinding& target, float time);
+
+    [[nodiscard]] static KeyPlace findPlace(const Timeline3D::PropertyTrack& track, float time);
+    [[nodiscard]] static core::Variant readValue(const PropertyBinding& binding, const KeyPlace& place);
 
     // The time of the clip of a segment that shows at a time of the sequence.
     [[nodiscard]] static float findClipTime(const Timeline3D::ClipSegment& segment, float length, float time) noexcept;
@@ -190,6 +219,9 @@ class TimelinePlayer3D final {
     nodes3d::Node3D shownCamera;
     Bindings bindings;
     std::optional<Bindings> checked;
+
+    // The properties that the component being shown takes, whose memory the next one reuses.
+    std::vector<PropertyWrite> writes;
     core::LifetimeSource following;
 };
 

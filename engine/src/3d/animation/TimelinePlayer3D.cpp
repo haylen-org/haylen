@@ -9,9 +9,13 @@
 #include <utility>
 
 #include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/core/FrameThread.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
 
 namespace haylen::animation3d {
@@ -66,7 +70,15 @@ TimelinePlayer3D::Bindings TimelinePlayer3D::bind(const Timeline3D& sequence) co
     }
 
     for (const Timeline3D::PropertyTrack& track : sequence.getProperties()) {
-        found.properties.push_back(bindProperty(track));
+        const std::size_t index = found.properties.size();
+        const PropertyBinding& binding = found.properties.emplace_back(bindProperty(track));
+        if (track.target != Timeline3D::Target::Component) {
+            continue;
+        }
+
+        const auto sharing = std::ranges::find(found.components, binding.component, &ComponentBinding::component);
+        ComponentBinding& target = sharing != found.components.end() ? *sharing : found.components.emplace_back(ComponentBinding{.component = binding.component});
+        target.tracks.push_back(index);
     }
     return found;
 }
@@ -127,6 +139,7 @@ TimelinePlayer3D::PropertyBinding TimelinePlayer3D::bindProperty(const Timeline3
         throw std::invalid_argument("The \"" + track.component + "\" component has no property \"" + track.property + "\" that the timeline can write.");
     }
 
+    binding.property = property;
     const core::Variant::Kind kind = property->getKind();
     const bool travels = core::VariantMath::isAnimatable(kind) && kind != core::Variant::Kind::String && !property->isEnum();
     for (const Timeline3D::Key& key : track.keys) {
@@ -381,16 +394,12 @@ void TimelinePlayer3D::showProperties(float time) {
     for (std::size_t index = 0; index < tracks.size(); ++index) {
         const Timeline3D::PropertyTrack& track = tracks[index];
         PropertyBinding& binding = bindings.properties[index];
-        const auto after = std::ranges::upper_bound(track.keys, time, {}, &Timeline3D::Key::time);
-        const std::size_t key = after == track.keys.begin() ? 0 : static_cast<std::size_t>(after - track.keys.begin()) - 1;
-        const Timeline3D::Key& from = track.keys[key];
-        const bool travels = key + 1 < track.keys.size() && time > from.time && from.interpolation == animation::Interpolation::Linear;
-        const float share = travels ? math::Easing::apply(from.ease, (time - from.time) / (track.keys[key + 1].time - from.time)) : 0.0F;
-        if (binding.writtenKey == key && binding.writtenShare == share) {
+        const KeyPlace place = findPlace(track, time);
+        if (track.target == Timeline3D::Target::Component || binding.written == place) {
             continue;
         }
 
-        const core::Variant value = travels ? core::VariantMath::mix(binding.values[key], binding.values[key + 1], share, binding.travel) : binding.values[key];
+        const core::Variant value = readValue(binding, place);
         switch (track.target) {
         case Timeline3D::Target::Position:
             binding.node.setPosition(value.getVec3());
@@ -405,12 +414,71 @@ void TimelinePlayer3D::showProperties(float time) {
             binding.node.setVisible(value.getBool());
             break;
         case Timeline3D::Target::Component:
-            binding.component.set(track.property, value);
             break;
         }
-        binding.writtenKey = key;
-        binding.writtenShare = share;
+        binding.written = place;
     }
+
+    for (const ComponentBinding& target : bindings.components) {
+        showComponent(target, time);
+    }
+}
+
+// Two properties that bound each other, such as the angles of a cone, may pass through a pair that does not go together while only one of them is written, so the component checks its values once all of them are there. That check may run code of the app, which may move this player, so the writes stay out of its reach.
+void TimelinePlayer3D::showComponent(const ComponentBinding& target, float time) {
+    const std::span<const Timeline3D::PropertyTrack> tracks = timeline->getProperties();
+    std::vector<PropertyWrite> taken = std::exchange(writes, {});
+    taken.clear();
+    for (const std::size_t index : target.tracks) {
+        PropertyBinding& binding = bindings.properties[index];
+        const KeyPlace place = findPlace(tracks[index], time);
+        if (binding.written != place) {
+            taken.push_back({.binding = &binding, .place = place});
+        }
+    }
+    if (taken.empty()) {
+        writes = std::move(taken);
+        return;
+    }
+
+    core::FrameThread::check("The nodes of a scene change");
+    const nodes::Node& owner = target.component.getNode();
+    const core::TypeDescriptor& fields = target.component.getType()->getValues();
+    const nodes::ComponentStore::Place found = owner.getTree().getComponents().locate(owner, *target.component.getType());
+    void* object = found.pool.getValues(found.index);
+    for (PropertyWrite& write : taken) {
+        write.previous = fields.read(object, *write.binding->property);
+    }
+
+    try {
+        for (const PropertyWrite& write : taken) {
+            fields.write(object, *write.binding->property, readValue(*write.binding, write.place));
+        }
+        found.pool.apply(found.index);
+    } catch (...) {
+        for (const PropertyWrite& write : taken) {
+            fields.write(object, *write.binding->property, write.previous);
+        }
+        found.pool.apply(found.index);
+        throw;
+    }
+
+    for (const PropertyWrite& write : taken) {
+        write.binding->written = write.place;
+    }
+    writes = std::move(taken);
+}
+
+TimelinePlayer3D::KeyPlace TimelinePlayer3D::findPlace(const Timeline3D::PropertyTrack& track, float time) {
+    const auto after = std::ranges::upper_bound(track.keys, time, {}, &Timeline3D::Key::time);
+    const std::size_t key = after == track.keys.begin() ? 0 : static_cast<std::size_t>(after - track.keys.begin()) - 1;
+    const Timeline3D::Key& from = track.keys[key];
+    const bool travels = key + 1 < track.keys.size() && time > from.time && from.interpolation == animation::Interpolation::Linear;
+    return {.key = key, .share = travels ? math::Easing::apply(from.ease, (time - from.time) / (track.keys[key + 1].time - from.time)) : 0.0F};
+}
+
+core::Variant TimelinePlayer3D::readValue(const PropertyBinding& binding, const KeyPlace& place) {
+    return place.share != 0.0F ? core::VariantMath::mix(binding.values[place.key], binding.values[place.key + 1], place.share, binding.travel) : binding.values[place.key];
 }
 
 void TimelinePlayer3D::report(bool completes) {

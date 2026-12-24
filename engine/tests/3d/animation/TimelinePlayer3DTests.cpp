@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -302,6 +303,23 @@ TEST_F(TimelinePlayer3DTest, WritesThePropertiesOfComponentsByTheirKinds) {
     expectRefused(R"({"duration": 2, "properties": [{"node": "Speaker", "property": "sound3d.echo", "keys": [{"time": 0, "value": 1}]}]})", "no property \"echo\"");
     expectRefused(R"({"duration": 2, "properties": [{"node": "Lamp", "property": "sound3d.volume", "keys": [{"time": 0, "value": 1}]}]})", "holds no \"sound3d\" component");
     expectRefused(R"({"duration": 2, "properties": [{"node": "Lamp", "property": "glow3d.power", "keys": [{"time": 0, "value": 1}]}]})", "no plugin of the app adds");
+}
+
+// The angles of a cone hold together before and after a jump, though the inner angle of the later key passes the outer one of the earlier key.
+TEST_F(TimelinePlayer3DTest, WritesThePropertiesOfAComponentTogether) {
+    const nodes::Component light = lamp.addComponent(types().find("light3d"), core::Json{{"type", "spot"}});
+    // clang-format off
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 2, "properties": [
+        {"node": "Lamp", "property": "light3d.innerConeAngle", "keys": [{"time": 0, "value": 0.2}, {"time": 2, "value": 0.6}]},
+        {"node": "Lamp", "property": "light3d.outerConeAngle", "keys": [{"time": 0, "value": 0.5}, {"time": 2, "value": 0.9}]}
+    ]})"));
+    // clang-format on
+
+    for (const auto& [time, inner, outer] : {std::tuple(2.0F, 0.6, 0.9), std::tuple(0.0F, 0.2, 0.5)}) {
+        player->setTime(time);
+        EXPECT_NEAR(light.get("innerConeAngle").getNumber(), inner, 1e-5);
+        EXPECT_NEAR(light.get("outerConeAngle").getNumber(), outer, 1e-5);
+    }
 }
 
 TEST_F(TimelinePlayer3DTest, RefusesASequenceThatNamesWhatTheStageLacks) {
