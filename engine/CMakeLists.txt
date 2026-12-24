@@ -2173,6 +2173,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VideoTrack3D.cpp
     src/3d/graphics/ViewCells3D.cpp
     src/3d/graphics/ViewFog3D.cpp
+    src/3d/graphics/ViewOutput3D.cpp
     src/3d/graphics/ViewRays3D.cpp
     src/3d/graphics/ViewFace3D.cpp
     src/3d/graphics/ViewGizmo3D.cpp

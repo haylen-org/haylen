@@ -94,6 +94,7 @@
 #include "3d/graphics/ToneVariants3D.hpp"
 #include "3d/graphics/ViewBlock3D.hpp"
 #include "3d/graphics/ViewFog3D.hpp"
+#include "3d/graphics/ViewOutput3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "3d/graphics/ViewState3D.hpp"
 #include "3d/graphics/WorldBuffer3D.hpp"
@@ -407,50 +408,9 @@ struct Renderer3D::State {
         Reactive,
     };
 
-    // The block of the output program, whose rows `output3d.glsl` describes.
-    struct OutputBlock {
-        std::array<float, 4> settings{};
-        std::array<float, 4> area{};
-        std::array<float, 4> gradeRed{};
-        std::array<float, 4> gradeGreen{};
-        std::array<float, 4> gradeBlue{};
-        std::array<float, 4> lift{};
-        std::array<float, 4> inverseGamma{};
-        std::array<float, 4> gain{};
-        std::array<float, 4> lookSlope{};
-        std::array<float, 4> lookPower{};
-        std::array<float, 4> lut{};
-        std::array<std::array<float, 4>, 3> toOutput{};
-        std::array<std::array<float, 4>, 3> fromOutput{};
-        std::array<float, 4> outputSpace{};
-        std::array<float, 4> toneSettings{};
-        std::array<float, 4> display{};
-    };
-
-    // The slope, the power and the saturation of each look of AgX, as the looks of Blender give them.
-    struct AgxLookValues {
-        math::Vec3 slope;
-        math::Vec3 power;
-        float saturation = 1.0F;
-    };
-
-    static constexpr std::array<AgxLookValues, 3> kAgxLooks{{{{1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}, 1.0F}, {{1.0F, 1.0F, 1.0F}, {1.35F, 1.35F, 1.35F}, 1.4F}, {{1.0F, 0.9F, 0.5F}, {0.8F, 0.8F, 0.8F}, 0.8F}}};
-
-    // The turn of the pass in clip space, which the vertex stages of the output, the resolve and the other passes over a whole image take.
-    struct TurnBlock {
-        std::array<float, 4> turn{};
-    };
-
     // The settings of the fragment stage of the resolve program, with the count of samples in their first number.
     struct ResolveBlock {
         std::array<float, 4> settings{};
-    };
-
-    // The block of the copies of the colors of a view whose camera runs effects of the display or the output, whose rows `present3d.glsl` describes.
-    struct PresentBlock {
-        std::array<float, 4> settings{};
-        std::array<float, 4> area{};
-        std::array<float, 4> display{};
     };
 
     // The block of the mix of a masked effect, whose row `mask3d.glsl` describes.
@@ -774,9 +734,6 @@ struct Renderer3D::State {
     static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * (RenderSettings3D::kMaxLights + kMaxBoxes) + 1) / 2;
     static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
     static_assert(kLtcRows + kProfileRows + kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
-
-    static constexpr int kOutputBlock = 0;
-    static constexpr int kTurnBlock = 1;
     static constexpr int kSkyEyesBlock = 2;
 
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
@@ -1089,11 +1046,6 @@ struct Renderer3D::State {
     void runPostEffects(ViewState3D& view, PostEffect3D::Stage stage);
     void drawDisplay(ViewState3D& view);
     void keepColors(const ViewState3D& view);
-    void drawOutput(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
-    void presentColors(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
-    [[nodiscard]] gpu::Device::Bindings makeOutputBindings(const ViewState3D& view);
-    void preparePresentShader();
-    [[nodiscard]] gpu::Device::Pipeline getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, bool layer, gpu::Device::ColorMask channels);
     void checkToneMapping(const Camera3D& camera) const;
 
     // Offers the instances of a view on the screen to the picking: the nearest one under the point of a pick and the selected one.
@@ -1415,15 +1367,7 @@ struct Renderer3D::State {
     void drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const Placement& placed, LensDraw draw, const ViewOptions& options);
     void compositeLens(const LensDraw& draw, const graphics::FramePass& pass);
     [[nodiscard]] static std::array<float, 4> makeTangents(const Camera3D::Edges& edges) noexcept;
-
-    // The pipeline of a program that covers an area of a destination in place of what lies there, such as a scene transition.
-    [[nodiscard]] gpu::Device::Pipeline getCoverPipeline(graphics::Shader& shader, std::string_view program, const graphics::FramePass& pass);
     [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
-    [[nodiscard]] static OutputBlock makeOutputBlock(const ViewState3D& view);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue);
-    void prepareOutput(const ViewState3D& view);
-    [[nodiscard]] static gpu::Device::ColorTarget makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept;
 
     RendererState3D shared;
     ShadowImages3D shadowImages;
@@ -1456,6 +1400,7 @@ struct Renderer3D::State {
     SurfacePipelines3D pipelines;
     ViewFog3D viewFog;
     DetailLevels3D detailLevels;
+    ViewOutput3D viewOutput;
 
     // The programs that list the lights of the clusters of the views on a device whose `DeviceSupport3D::listsLights` says so.
     std::optional<graphics::Shader> clustersShader;
@@ -1505,7 +1450,6 @@ struct Renderer3D::State {
     std::optional<PathTracer3D::Programs> pathPrograms;
     std::optional<graphics::Shader> skyShader;
     std::optional<graphics::Shader> scaleShader;
-    std::optional<graphics::Shader> presentShader;
     std::optional<graphics::Shader> maskShader;
     std::optional<graphics::Shader> transitionShader;
     std::vector<TransitionDraw> transitions;
@@ -1614,7 +1558,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -2790,7 +2734,7 @@ void Renderer3D::State::keepColors(const ViewState3D& view) {
         return;
     }
 
-    preparePresentShader();
+    viewOutput.preparePresentShader();
     const bool encodes = !view.runsOutput && view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
     const bool adds = encodes && view.additive.isValid();
     gpu::Device::Bindings bindings;
@@ -2804,8 +2748,8 @@ void Renderer3D::State::keepColors(const ViewState3D& view) {
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const int passViews = ViewState3D::getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(shared.composer, *presentShader, "present3d", features, shared.deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
-    const PresentBlock block{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(shared.composer, *viewOutput.getPresentShader(), "present3d", features, shared.deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+    const ViewOutput3D::PresentBlock block{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment colors{.image = view.colors.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(shared.device, shared.composer, colors, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-colors3d-pass", passViews);
     ++shared.stats.passes;
@@ -2818,12 +2762,12 @@ void Renderer3D::State::drawDisplay(ViewState3D& view) {
     }
 
     const int passViews = ViewState3D::getViews(view);
-    const gpu::Device::Bindings bindings = makeOutputBindings(view);
-    OutputBlock block = makeOutputBlock(view);
+    const gpu::Device::Bindings bindings = viewOutput.makeOutputBindings(view);
+    ViewOutput3D::OutputBlock block = ViewOutput3D::makeOutputBlock(view);
     block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
     block.area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)};
     const gpu::Device::ColorTarget target{.format = shared.deviceSupport.getColorFormat(), .writeMask = gpu::Device::ColorMask::All};
-    const gpu::Device::Pipeline tone = getOutputPipeline(target, 1, false, view.tone->value, ToneVariants3D::getOutputVariant(view), shared.pipelineWaits.getQueue());
+    const gpu::Device::Pipeline tone = viewOutput.getOutputPipeline(target, 1, false, view.tone->value, ToneVariants3D::getOutputVariant(view), shared.pipelineWaits.getQueue());
     const bool adds = view.additive.isValid();
     for (int layer = 0; layer < passViews; ++layer) {
         block.settings[3] = 1.0F;
@@ -2847,9 +2791,9 @@ void Renderer3D::State::drawDisplay(ViewState3D& view) {
         return;
     }
 
-    preparePresentShader();
+    viewOutput.preparePresentShader();
     const bool encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
-    PresentBlock present{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = block.area, .display = block.display};
+    ViewOutput3D::PresentBlock present{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = block.area, .display = block.display};
     gpu::Device::Bindings colors;
     colors.textures[0] = view.light;
     colors.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -2861,7 +2805,7 @@ void Renderer3D::State::drawDisplay(ViewState3D& view) {
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const gpu::Device::Image other = view.light == view.display.light[0].get() ? view.display.light[1].get() : view.display.light[0].get();
-    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(shared.composer, *presentShader, "present3d", features, shared.deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(shared.composer, *viewOutput.getPresentShader(), "present3d", features, shared.deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment encoded{.image = other, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(shared.device, shared.composer, encoded, view.areaWidth, view.areaHeight, encoding, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-pass", passViews);
     view.light = other;
@@ -2869,23 +2813,13 @@ void Renderer3D::State::drawDisplay(ViewState3D& view) {
         present.settings[3] = 1.0F;
         colors.textures[0] = view.additive;
         const gpu::Device::Image otherAdded = view.additive == view.display.added[0].get() ? view.display.added[1].get() : view.display.added[0].get();
-        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(shared.composer, *presentShader, "present3d", {}, shared.deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(shared.composer, *viewOutput.getPresentShader(), "present3d", {}, shared.deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
         const gpu::Device::ColorAttachment encodedAdded{.image = otherAdded, .load = gpu::Device::Load::DontCare};
         ScreenPass3D::draw(shared.device, shared.composer, encodedAdded, view.areaWidth, view.areaHeight, plain, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-added-pass", passViews);
         view.additive = otherAdded;
     }
 
     runPostEffects(view, PostEffect3D::Stage::Output);
-}
-
-// The present shader takes its package the first time a view runs effects of the display.
-void Renderer3D::State::preparePresentShader() {
-    if (presentShader) {
-        return;
-    }
-
-    presentShader = shared.shaders.get("present3d");
-    presentShader->prepare(shared.device);
 }
 
 // The grids of light probes light the surfaces on the GPU alone, so an effect that needs their light at the camera reads it from a pixel. The point lies on the near plane, in the clusters of the lights as the surfaces do.
@@ -6491,9 +6425,9 @@ void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Imag
     bindings.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     gpu.applyBindings(bindings);
 
-    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    const ViewOutput3D::TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
     const BlurBlock block{.settings = settings, .origin = {origin[0], origin[1], 0.0F, 0.0F}};
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(kTilesBlock, std::as_bytes(std::span(&block, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
@@ -6612,8 +6546,8 @@ void Renderer3D::State::drawShadowPyramid(ShadowPyramidPass pass, const math::Re
 
     // Only the first level turns depths into distances, so the blocks of the other passes hold no numbers for it.
     const std::size_t size = pass == ShadowPyramidPass::Depths ? sizeof(ShadowPyramidBlock) : offsetof(ShadowPyramidBlock, reach);
-    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    const ViewOutput3D::TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(kTilesBlock, std::as_bytes(std::span(&block, 1)).first(size));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
@@ -7491,7 +7425,7 @@ void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const gr
     gpu::Device& gpu = shared.device.getGpu();
     gpu.applyViewport(draw.area);
     gpu.applyScissor(draw.area.intersection(pass.bounds));
-    gpu.applyPipeline(getCoverPipeline(*transitionShader, "transition3d", pass));
+    gpu.applyPipeline(viewOutput.getCoverPipeline(*transitionShader, "transition3d", pass));
 
     const gpu::Device::Sampler linear = shared.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Sampler nearest = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -7507,7 +7441,7 @@ void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const gr
     gpu.applyBindings(bindings);
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(kIdentity, gpu.getPassTurns());
-    const TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
+    const ViewOutput3D::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
     const math::Color color = transition.color;
     const TransitionBlock block{
         .settings = {static_cast<float>(transition.kind), std::clamp(transition.progress, 0.0F, 1.0F), kTransitionEdge, 0.0F},
@@ -7515,8 +7449,8 @@ void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const gr
         .outgoing = getTransitionRows(outgoing),
         .incoming = getTransitionRows(incoming),
     };
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
 }
@@ -7588,7 +7522,7 @@ void Renderer3D::State::compositeLens(const LensDraw& draw, const graphics::Fram
     gpu::Device& gpu = shared.device.getGpu();
     gpu.applyViewport(draw.area);
     gpu.applyScissor(clip);
-    gpu.applyPipeline(getCoverPipeline(*lensShader, "lens3d", pass));
+    gpu.applyPipeline(viewOutput.getCoverPipeline(*lensShader, "lens3d", pass));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = draw.image.getTexture().getResource()->getImage();
@@ -7596,25 +7530,11 @@ void Renderer3D::State::compositeLens(const LensDraw& draw, const graphics::Fram
     gpu.applyBindings(bindings);
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(kIdentity, gpu.getPassTurns());
-    const TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&draw.block, 1)));
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    const ViewOutput3D::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
+    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&draw.block, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
-}
-
-// The pipelines live with their program, one for each kind of destination, format and count of samples, and write every channel of an image and the colors of a swapchain that shows no transparency.
-gpu::Device::Pipeline Renderer3D::State::getCoverPipeline(graphics::Shader& shader, std::string_view name, const graphics::FramePass& pass) {
-    const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U);
-    if (const gpu::Device::Pipeline kept = shader.findPipeline(key); kept.isValid()) {
-        return kept;
-    }
-
-    const gpu::Device::ColorTarget color{.format = pass.color, .writeMask = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All};
-    const graphics::Shader::Program& program = shader.getProgram(shared.device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-cover3d"});
-    return shader.keepPipeline(key, std::move(made));
 }
 
 // A view keeps the stencil image of the volumes and planar shadows of its lights while it has such lights, and a device without the image draws those lights without shadows.
@@ -8650,8 +8570,8 @@ void Renderer3D::State::layWeighted(const ViewState3D& view) {
     bindings.samplers[0] = nearest;
     bindings.samplers[1] = nearest;
     gpu.applyBindings(bindings);
-    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    const ViewOutput3D::TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
 }
@@ -8860,14 +8780,14 @@ void Renderer3D::State::drawBackgroundFog(const ViewState3D& view) {
     const math::Vec3 forward = view.camera.getForward();
     const float parallel = view.camera.projection == Camera3D::Projection::Orthographic ? 1.0F : 0.0F;
     const SkyFogBlock block{.toWorld = shared.getSkyToWorld(view).values, .place = ViewState3D::getSkyPlace(view), .facing = {forward.x, forward.y, forward.z, parallel}};
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
     if (view.eyeLayer == 0) {
         const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
         gpu.applyUniforms(kSkyEyesBlock, std::as_bytes(std::span(view.stereoBlock.eye)));
     } else {
         const SkyDepthBlock far{.farDepth = {shared.depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&far, 1)));
     }
 
     gpu.draw(0, 3, 1);
@@ -8908,8 +8828,8 @@ void Renderer3D::State::drawBackground(ViewState3D& view) {
     binder.bindTexture(bindings, 0, background.image);
     if (!stereo) {
         gpu.applyBindings(bindings);
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
-        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&far, 1)));
+        gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
         gpu.draw(0, 3, 1);
         ++shared.stats.drawCalls;
         ++shared.stats.pipelineChanges;
@@ -8923,8 +8843,8 @@ void Renderer3D::State::drawBackground(ViewState3D& view) {
     binder.bindTexture(bindings, 1, secondBackground.image);
     gpu.applyBindings(bindings);
     const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&eyeBlock, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&eyeBlock, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
     ++shared.stats.pipelineChanges;
@@ -8951,8 +8871,8 @@ void Renderer3D::State::drawBackgroundDepth(const ViewState3D& view) {
     if (!stereo) {
         const SkyDepthBlock far{.farDepth = {shared.depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
         gpu.applyBindings(bindings);
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
-        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&far, 1)));
+        gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
         gpu.draw(0, 3, 1);
         ++shared.stats.drawCalls;
         ++shared.stats.pipelineChanges;
@@ -8972,8 +8892,8 @@ void Renderer3D::State::drawBackgroundDepth(const ViewState3D& view) {
     binder.bindTexture(bindings, 3, second.camera.background.depth);
     gpu.applyBindings(bindings);
     const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&eyeBlock, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&eyeBlock, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
     ++shared.stats.pipelineChanges;
@@ -9041,8 +8961,8 @@ void Renderer3D::State::drawPanoramaBackground(const ViewState3D& view) {
         std::ranges::copy(shared.getSkyToWorld(view).values, block.toWorld.begin());
         const SkyDepthBlock far{.farDepth = {shared.depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
         gpu.applyBindings(bindings);
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
-        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&far, 1)));
+        gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
         gpu.draw(0, 3, 1);
         ++shared.stats.drawCalls;
         ++shared.stats.pipelineChanges;
@@ -9059,8 +8979,8 @@ void Renderer3D::State::drawPanoramaBackground(const ViewState3D& view) {
     binder.bindTexture(bindings, 1, secondBackground.image);
     gpu.applyBindings(bindings);
     const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&eyeBlock, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&eyeBlock, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
     ++shared.stats.pipelineChanges;
@@ -9127,14 +9047,14 @@ void Renderer3D::State::drawEnvironmentBackground(ViewState3D& view) {
 
     if (stereo) {
         const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
     } else {
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&far, 1)));
     }
 
     if (holdsBodies) {
         const SkyBodiesBlock bodies = makeBodiesBlock(view, block);
-        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&bodies, 1)));
+        gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&bodies, 1)));
     } else if (background.ground) {
         const math::Vec3 first = ViewState3D::getGroundEye(view, *background.ground);
         const math::Vec3 second = stereo ? ViewState3D::getGroundEye(shared.views[*view.partner], *background.ground) : first;
@@ -9143,9 +9063,9 @@ void Renderer3D::State::drawEnvironmentBackground(ViewState3D& view) {
             .ground = {background.ground->radius, background.ground->height, 0.0F, 0.0F},
             .eye = {{{first.x, first.y, first.z, 0.0F}, {second.x, second.y, second.z, 0.0F}}},
         };
-        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&ground, 1)));
+        gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&ground, 1)));
     } else {
-        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
     }
 
     gpu.draw(0, 3, 1);
@@ -9693,10 +9613,10 @@ void Renderer3D::State::drawSkyMotion(ViewState3D& view) {
         applyCloudsMotion(view, pixels, first, second);
     } else if (stereo) {
         const SkyMotionStereoBlock block{.pixels = pixels, .toPrevious = {(first.toPrevious * shared.getSkyToWorld(view)).values, (second.toPrevious * shared.getSkyToWorld(shared.views[*view.partner])).values}};
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&block, 1)));
     } else {
         const SkyMotionBlock block{.pixels = pixels, .toPrevious = (first.toPrevious * shared.getSkyToWorld(view)).values};
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&block, 1)));
     }
 
     gpu.draw(0, 3, 1);
@@ -9724,7 +9644,7 @@ void Renderer3D::State::applyCloudsMotion(const ViewState3D& view, const std::ar
     const math::Mat4 toWorld = shared.getSkyToWorld(view);
     if (view.eyeLayer != 0) {
         const SkyCloudsMotionBlock block{.pixels = pixels, .toPrevious = (first.toPrevious * toWorld).values, .cloudsToPrevious = (first.cloudsToPrevious * toWorld).values, .cloudsSide = getCloudsSide(toWorld, first.side)};
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&block, 1)));
         return;
     }
 
@@ -9735,7 +9655,7 @@ void Renderer3D::State::applyCloudsMotion(const ViewState3D& view, const std::ar
         .cloudsToPrevious = {(first.cloudsToPrevious * toWorld).values, (second.cloudsToPrevious * otherToWorld).values},
         .cloudsSide = {getCloudsSide(toWorld, first.side), getCloudsSide(otherToWorld, second.side)},
     };
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&block, 1)));
 }
 
 // The row of the matrix that gives the height of a direction of the world, which grows toward the side of the clouds.
@@ -9749,7 +9669,7 @@ void Renderer3D::State::applyGroundMotion(const ViewState3D& view, const std::ar
     const std::array<float, 4> eye{view.groundEye.x, view.groundEye.y, view.groundEye.z, 0.0F};
     if (view.eyeLayer != 0) {
         const SkyGroundMotionBlock block{.pixels = pixels, .ground = dome, .toWorld = shared.getSkyToWorld(view).values, .toPrevious = first.toPrevious.values, .eye = eye};
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&block, 1)));
         return;
     }
 
@@ -9761,7 +9681,7 @@ void Renderer3D::State::applyGroundMotion(const ViewState3D& view, const std::ar
         .toPrevious = {first.toPrevious.values, second.toPrevious.values},
         .eye = {{eye, {other.groundEye.x, other.groundEye.y, other.groundEye.z, 0.0F}}},
     };
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&block, 1)));
 }
 
 // The way back turns a direction of the world to where the sky stood in the frame before and looks at it through the camera of that frame, with the jitter of this one, as the surfaces do. A sky on a ground hands over the point of its picture that the ray meets, which the eye of the frame before saw from its own place.
@@ -10240,10 +10160,10 @@ void Renderer3D::State::drawExposurePass(const graphics::RenderTarget& target, s
     gpu.applyPipeline(getExposurePipeline(program, layers));
     gpu.applyBindings(bindings);
 
-    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    const ViewOutput3D::TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     if (!block.empty()) {
-        gpu.applyUniforms(kOutputBlock, block);
+        gpu.applyUniforms(ViewOutput3D::kOutputBlock, block);
     }
 
     gpu.draw(0, 3, 1);
@@ -10289,10 +10209,10 @@ void Renderer3D::State::resolveView(const ViewState3D& view, std::size_t index) 
     bindings.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     gpu.applyBindings(bindings);
 
-    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    const ViewOutput3D::TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
     const ResolveBlock settings{.settings = {static_cast<float>(view.samples), 0.0F, 0.0F, 0.0F}};
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&settings, 1)));
+    gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&settings, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
     shared.composer.endPass();
@@ -10325,122 +10245,6 @@ gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFo
     const graphics::Shader::Program& program = resolveShader->getProgram(shared.device, "resolve3d");
     graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-resolve3d"});
     return resolveShader->keepPipeline(key, std::move(made));
-}
-
-// A camera whose grading changes nothing keeps its colors out of the grading of the output, and the base look of AgX out of its look.
-Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const ViewState3D& view) {
-    const Camera3D& camera = view.camera;
-    const Camera3D::Grading& grading = camera.post.grading;
-    const bool graded = !grading.isNeutral();
-    const AgxLookValues& look = kAgxLooks[static_cast<std::size_t>(camera.post.agxLook)];
-
-    OutputBlock block{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), graded ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
-    block.gradeBlue[3] = camera.post.whitePoint;
-    block.lookSlope = {look.slope.x, look.slope.y, look.slope.z, look.saturation};
-    block.lookPower = {look.power.x, look.power.y, look.power.z, camera.post.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
-    block.lut[3] = view.compresses ? 1.0F : 0.0F;
-    const ViewState3D::OutputSpace space = ViewState3D::getOutputSpace(view.wideGamut ? graphics::Texture::ColorSpace::DisplayP3 : camera.outputColorSpace);
-    for (std::size_t row = 0; row < 3; ++row) {
-        const math::Vec3 to = space.toOutput.getRow(row);
-        const math::Vec3 from = space.fromOutput.getRow(row);
-        block.toOutput[row] = {to.x, to.y, to.z, 0.0F};
-        block.fromOutput[row] = {from.x, from.y, from.z, 0.0F};
-    }
-
-    const bool encodes = camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
-    const float encoding = view.wideGamut ? 2.0F : 1.0F;
-    block.outputSpace = {space.luminance.x, space.luminance.y, space.luminance.z, encodes ? encoding : 0.0F};
-    block.toneSettings = {camera.post.toneSettings.x, camera.post.toneSettings.y, camera.post.toneSettings.z, camera.post.toneSettings.w};
-    block.display = {view.peak, view.wideGamut ? 1.0F : 0.0F, static_cast<float>(std::max(view.eyeLayer, 0)), 0.0F};
-    if (!graded) {
-        return block;
-    }
-
-    const math::Mat3 light = grading.getLightMatrix();
-    const math::Vec3 red = light.getRow(0);
-    const math::Vec3 green = light.getRow(1);
-    const math::Vec3 blue = light.getRow(2);
-    block.gradeRed = {red.x, red.y, red.z, grading.contrast};
-    block.gradeGreen = {green.x, green.y, green.z, grading.brightness};
-    block.gradeBlue = {blue.x, blue.y, blue.z, camera.post.whitePoint};
-    block.lift = {grading.lift.x, grading.lift.y, grading.lift.z, 0.0F};
-    block.inverseGamma = {1.0F / grading.gamma.x, 1.0F / grading.gamma.y, 1.0F / grading.gamma.z, 0.0F};
-    block.gain = {grading.gain.x, grading.gain.y, grading.gain.z, 0.0F};
-    if (grading.lut.isValid()) {
-        const auto steps = static_cast<float>(grading.lut.getWidth());
-        block.lut = {(steps - 1.0F) / steps, 0.5F / steps, grading.lutStrength, block.lut[3]};
-    }
-
-    return block;
-}
-
-// The colors of a view reach a swapchain without its alpha unless the pass keeps it, and blend over what lies there unless the view clears to its own colors.
-gpu::Device::ColorTarget Renderer3D::State::makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept {
-    using Factor = gpu::Device::BlendFactor;
-    const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const gpu::Device::ColorMask written = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All;
-    const auto mask = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(written) & static_cast<std::uint8_t>(channels));
-    gpu::Device::ColorTarget color{.format = pass.color, .writeMask = mask};
-    if (over) {
-        color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
-    }
-
-    return color;
-}
-
-// The pipelines of the output live with the shader of each tone mapping, one for each variant, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels) {
-    return getOutputPipeline(makeDestinationTarget(pass, over, channels), pass.samples, pass.kind == graphics::FramePass::Kind::Swapchain, tone, variant, nullptr);
-}
-
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue) {
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (color.blend.enabled ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U) | (static_cast<std::uint64_t>(variant) << 40U);
-    if (const gpu::Device::Pipeline found = tone.findPipeline(key); found.isValid() && (queue != nullptr || shared.device.getGpu().getPipelineState(found) == gpu::Device::PipelineState::Ready)) {
-        return found;
-    }
-
-    std::array<std::string_view, ToneVariants3D::kOutputFeatures.size()> storage{};
-    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), ToneVariants3D::getOutputFeatures(variant, storage));
-    const graphics::Shader::Program& program = tone.getProgram(shared.device, name.value());
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = samples, .swapchain = swapchain, .compileQueue = queue, .label = "haylen-output3d"});
-    return tone.keepPipeline(key, std::move(made));
-}
-
-// The pass that lands a view in the swapchain takes no pipeline of a queue, so its program starts while the view still waits for its other pipelines, and the frame that shows the view has less left to compile.
-void Renderer3D::State::prepareOutput(const ViewState3D& view) {
-    if (view.displays) {
-        return;
-    }
-
-    std::array<std::string_view, ToneVariants3D::kOutputFeatures.size()> storage{};
-    const graphics::Shader& tone = view.tone->value;
-    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), ToneVariants3D::getOutputFeatures(ToneVariants3D::getOutputVariant(view), storage));
-    static_cast<void>(tone.getProgram(shared.device, name.value()));
-}
-
-// The copy into a destination keeps its pipelines in the present shader under a bit that the encoding never sets, whose pipelines `ScreenPass3D` keys, and the copy of an eye of a pair that draws both eyes in one pass reads the layer of the eye through the variant `layer`.
-gpu::Device::Pipeline Renderer3D::State::getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, bool layer, gpu::Device::ColorMask channels) {
-    const gpu::Device::ColorTarget color = makeDestinationTarget(pass, over, channels);
-    const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (1ULL << 48U) | (adds ? 1ULL << 40U : 0U) | (layer ? 1ULL << 41U : 0U) | (swapchain ? 1U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U);
-    if (const gpu::Device::Pipeline found = presentShader->findPipeline(key); found.isValid()) {
-        return found;
-    }
-
-    std::array<std::string_view, 2> features{};
-    std::size_t count = 0;
-    if (adds) {
-        features[count++] = "additive";
-    }
-
-    if (layer) {
-        features[count++] = "layer";
-    }
-
-    const std::string name = presentShader->findVariant("present3d", std::span<const std::string_view>(features.data(), count)).value();
-    const graphics::Shader::Program& program = presentShader->getProgram(shared.device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-present3d"});
-    return presentShader->keepPipeline(key, std::move(made));
 }
 
 // The tone mappings of the engine take their names now and their packages the first time a view draws.
@@ -13218,7 +13022,7 @@ void Renderer3D::State::renderView(ViewState3D& view) {
 
     // A view that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so it shows no surface and no effect missing.
     if (isWaiting(view, before)) {
-        prepareOutput(view);
+        viewOutput.prepareOutput(view);
         view.waiting = true;
         view.drawnFrame = 0;
         shared.composer.popDebugGroup();
@@ -13384,17 +13188,6 @@ bool Renderer3D::isSettling() const noexcept {
     return state->settling;
 }
 
-// The output draws the light of the view through the grading and the tone mapping of its camera into its area of the destination.
-void Renderer3D::State::drawOutput(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
-    gpu::Device& gpu = shared.device.getGpu();
-    gpu.applyPipeline(getOutputPipeline(pass, over, view.tone->value, ToneVariants3D::getOutputVariant(view), view.channels));
-    gpu.applyBindings(makeOutputBindings(view));
-    const OutputBlock output = makeOutputBlock(view);
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&output, 1)));
-    gpu.draw(0, 3, 1);
-}
-
 void Renderer3D::State::clearCells(ViewCells3D& cells) {
     if (!cells.isEmpty()) {
         return;
@@ -13424,72 +13217,15 @@ void Renderer3D::State::landCells(ViewState3D& view) {
     gpu.applyViewport(view.area);
     const graphics::FramePass pass{.kind = graphics::FramePass::Kind::Image, .transparent = true, .color = image.getTexture().getFormat(), .bounds = {0.0F, 0.0F, size.x, size.y}};
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(kIdentity, gpu.getPassTurns());
-    const TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
+    const ViewOutput3D::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
     for (const std::uint32_t cell : cells.getChanged()) {
         gpu.applyScissor(cells.getArea(cell));
-        drawOutput(view, pass, false, turn);
+        viewOutput.drawOutput(view, pass, false, turn);
         ++shared.stats.drawCalls;
     }
 
     shared.composer.endPass();
     cells.finishDrawing();
-}
-
-// The output reads the light of the view, the color table of its grading, its automatic exposure, the light that its blended surfaces add to what lies behind it and the light of its surfaces without tone mapping, as its variant has them.
-gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const ViewState3D& view) {
-    const graphics::Texture& table = view.camera.post.grading.lut;
-    shared.device.requestLevels(table);
-    gpu::Device::Bindings bindings;
-    bindings.textures[0] = view.light;
-    bindings.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    if (table.isValid()) {
-        bindings.textures[1] = table.getResource()->getImage();
-        bindings.samplers[1] = table.getResource()->getSampler();
-    }
-
-    // The second eye of a pair that draws in one pass of two views takes the exposure that the first measured over both.
-    if (view.adapts) {
-        const ViewState3D& measured = view.eyeLayer == 1 ? shared.views[*view.partner] : view;
-        const graphics::RenderTarget& exposure = measured.lockedExposure.isValid() ? measured.lockedExposure : measured.adapted[measured.adaptedIndex];
-        bindings.textures[2] = exposure.getTexture().getResource()->getImage();
-        bindings.samplers[2] = bindings.samplers[0];
-    }
-
-    if (view.additive.isValid()) {
-        bindings.textures[3] = view.additive;
-        bindings.samplers[3] = bindings.samplers[0];
-    }
-
-    // The light of the surfaces without tone mapping keeps the size of the image of the view, which the effects of the view may scale, so the output filters it.
-    if (view.untoned.isValid()) {
-        bindings.textures[4] = view.untoned;
-        bindings.samplers[4] = shared.linearSampler;
-    }
-
-    return bindings;
-}
-
-// The colors that the last effect of the display or the output returned reach the area of the view in the destination, encoded there when no effect of the output encoded them, with the added light of a view that keeps it encoded apart from the colors that the surfaces cover.
-void Renderer3D::State::presentColors(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
-    gpu::Device& gpu = shared.device.getGpu();
-    preparePresentShader();
-    const bool encodes = !view.runsOutput && view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
-    const bool adds = encodes && view.additive.isValid();
-    gpu.applyPipeline(getPresentPipeline(pass, over, adds, view.eyeLayer >= 0, view.channels));
-
-    gpu::Device::Bindings bindings;
-    bindings.textures[0] = view.light;
-    bindings.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    if (adds) {
-        bindings.textures[1] = view.additive;
-        bindings.samplers[1] = bindings.samplers[0];
-    }
-
-    gpu.applyBindings(bindings);
-    const PresentBlock present{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), encodes ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, static_cast<float>(std::max(view.eyeLayer, 0)), 0.0F}};
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&present, 1)));
-    gpu.draw(0, 3, 1);
 }
 
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color or its background image and over it otherwise.
@@ -13516,11 +13252,11 @@ void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
     gpu.applyScissor(clip);
     const bool clearsColor = view.camera.clear == Camera3D::Clear::Color || view.camera.clear == Camera3D::Clear::Image || view.camera.clear == Camera3D::Clear::Environment;
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
-    const State::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
+    const ViewOutput3D::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
     if (view.displays) {
-        current.presentColors(view, pass, !clearsColor, turn);
+        current.viewOutput.presentColors(view, pass, !clearsColor, turn);
     } else {
-        current.drawOutput(view, pass, !clearsColor, turn);
+        current.viewOutput.drawOutput(view, pass, !clearsColor, turn);
     }
 
     ++current.shared.stats.drawCalls;
