@@ -12,9 +12,9 @@ if(NOT HAYLEN_SANITIZERS STREQUAL "OFF" AND NOT HAYLEN_SANITIZABLE)
   message(FATAL_ERROR "The sanitizers of \"HAYLEN_SANITIZERS\" instrument a build for this machine without MSVC: a desktop, or a port that builds with the compiler of this machine. Configure this build with \"HAYLEN_SANITIZERS\" set to \"OFF\".")
 endif()
 
-# ThreadSanitizer sees only the synchronization of the code it instruments, such as the atomics with which libuv wakes its loop, so it instruments the dependencies too.
+# ThreadSanitizer sees only the synchronization of the code it instruments, such as the atomics with which libuv wakes its loop, so it instruments the dependencies too. Its checks run on every access to memory, so the code compiles with the first level of optimization, as Clang advises, which leaves far fewer accesses and keeps the stacks readable.
 if(HAYLEN_SANITIZERS STREQUAL "THREAD")
-  add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
+  add_compile_options(-O1 -fsanitize=thread -fno-omit-frame-pointer)
   add_link_options(-fsanitize=thread)
   # The static runtime of ThreadSanitizer that Clang links on Linux defines the global allocation functions, which the test programs and the benchmarks replace to count allocations, so Clang links the shared runtime there, which the definitions of a program take the place of, as the runtime of GCC and of Apple platforms is. The runtimes of Clang lie in the folder of its builtins library, in the layout of every distribution, while "-frtlib-add-rpath" names only the folder of each target that the newer layout has, so each program names that folder in its path itself.
   if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
