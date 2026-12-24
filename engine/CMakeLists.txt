@@ -2155,6 +2155,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TextMesher3D.cpp
     src/3d/graphics/TextPath3D.cpp
     src/3d/graphics/TimeOfDayComponent3D.cpp
+    src/3d/graphics/ToneVariants3D.cpp
     src/3d/graphics/TraceMaterials3D.cpp
     src/3d/graphics/TraceMesh3D.cpp
     src/3d/graphics/TraceMeshes3D.cpp

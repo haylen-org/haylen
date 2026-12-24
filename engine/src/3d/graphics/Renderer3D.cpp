@@ -92,6 +92,7 @@
 #include "3d/graphics/SurfaceNeeds3D.hpp"
 #include "3d/graphics/SurfaceSlots3D.hpp"
 #include "3d/graphics/SurfaceTraits3D.hpp"
+#include "3d/graphics/ToneVariants3D.hpp"
 #include "3d/graphics/ViewBlock3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "3d/graphics/ViewState3D.hpp"
@@ -996,12 +997,6 @@ struct Renderer3D::State {
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
-    // The features of the variants of every tone mapping in the order of `haylen/3d/output3d.glsl`: a color table, an automatic exposure, the light that the blended surfaces of a view that clears only its depth add to what lies behind it, the light of an eye of a view of two eyes, which a layer of an image of two layers holds, and the light of the surfaces without tone mapping, which the output lays over the toned light, which the bits of a variant pick in that order.
-    static constexpr std::array<std::string_view, 5> kOutputFeatures{"lut", "auto", "additive", "layer", "untoned"};
-    static constexpr unsigned kLayerOutput = 8;
-    static constexpr unsigned kUntonedOutput = 16;
-    static constexpr unsigned kOutputVariants = 1U << kOutputFeatures.size();
-
     // The tone mappings of the engine by their names, whose packages are the shader packages of 3D `tone3d-<name>`.
     static constexpr std::array<std::string_view, 6> kBuiltInToneMappings{"agx", "aces", "reinhard", "cineon", "neutral", "none"};
 
@@ -1667,8 +1662,6 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue);
     void prepareOutput(const ViewState3D& view);
-    [[nodiscard]] static unsigned getOutputVariant(const ViewState3D& view) noexcept;
-    [[nodiscard]] static std::span<const std::string_view> getOutputFeatures(unsigned variant, std::array<std::string_view, kOutputFeatures.size()>& features) noexcept;
     [[nodiscard]] static gpu::Device::ColorTarget makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept;
 
     RendererState3D shared;
@@ -3818,7 +3811,7 @@ void Renderer3D::State::drawDisplay(ViewState3D& view) {
     block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
     block.area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)};
     const gpu::Device::ColorTarget target{.format = shared.deviceSupport.getColorFormat(), .writeMask = gpu::Device::ColorMask::All};
-    const gpu::Device::Pipeline tone = getOutputPipeline(target, 1, false, view.tone->value, getOutputVariant(view), shared.pipelineWaits.getQueue());
+    const gpu::Device::Pipeline tone = getOutputPipeline(target, 1, false, view.tone->value, ToneVariants3D::getOutputVariant(view), shared.pipelineWaits.getQueue());
     const bool adds = view.additive.isValid();
     for (int layer = 0; layer < passViews; ++layer) {
         block.settings[3] = 1.0F;
@@ -12749,8 +12742,8 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const gpu::Device::Co
         return found;
     }
 
-    std::array<std::string_view, kOutputFeatures.size()> storage{};
-    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), getOutputFeatures(variant, storage));
+    std::array<std::string_view, ToneVariants3D::kOutputFeatures.size()> storage{};
+    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), ToneVariants3D::getOutputFeatures(variant, storage));
     const graphics::Shader::Program& program = tone.getProgram(shared.device, name.value());
     graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = samples, .swapchain = swapchain, .compileQueue = queue, .label = "haylen-output3d"});
     return tone.keepPipeline(key, std::move(made));
@@ -12762,27 +12755,10 @@ void Renderer3D::State::prepareOutput(const ViewState3D& view) {
         return;
     }
 
-    std::array<std::string_view, kOutputFeatures.size()> storage{};
+    std::array<std::string_view, ToneVariants3D::kOutputFeatures.size()> storage{};
     const graphics::Shader& tone = view.tone->value;
-    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), getOutputFeatures(getOutputVariant(view), storage));
+    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), ToneVariants3D::getOutputFeatures(ToneVariants3D::getOutputVariant(view), storage));
     static_cast<void>(tone.getProgram(shared.device, name.value()));
-}
-
-// The features of a variant of a tone mapping, which its bits pick from `kOutputFeatures` in their order.
-std::span<const std::string_view> Renderer3D::State::getOutputFeatures(unsigned variant, std::array<std::string_view, kOutputFeatures.size()>& features) noexcept {
-    std::size_t count = 0;
-    for (std::size_t index = 0; index < kOutputFeatures.size(); ++index) {
-        if ((variant & (1U << index)) != 0) {
-            features[count++] = kOutputFeatures[index];
-        }
-    }
-
-    return std::span<const std::string_view>(features.data(), count);
-}
-
-// The variant of the tone mapping of a view: the bits of its color table, its automatic exposure, the added light that it keeps, the layer of the light of a pair of eyes that it shows and the light of its surfaces without tone mapping, in the order of `kOutputFeatures`.
-unsigned Renderer3D::State::getOutputVariant(const ViewState3D& view) noexcept {
-    return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U) | (view.eyeLayer >= 0 ? kLayerOutput : 0U) | (view.untoned.isValid() ? kUntonedOutput : 0U);
 }
 
 // The copy into a destination keeps its pipelines in the present shader under a bit that the encoding never sets, whose pipelines `ScreenPass3D` keys, and the copy of an eye of a pair that draws both eyes in one pass reads the layer of the eye through the variant `layer`.
@@ -14844,13 +14820,13 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
 
     const std::vector<std::string> programs = shader.isValid() ? shader.getSourcePrograms() : std::vector<std::string>();
     const bool stereo = state->shared.shaders.getFeatures().has("stereoViews");
-    std::array<std::string_view, State::kOutputFeatures.size()> features{};
-    for (unsigned variant = 0; variant < State::kOutputVariants; ++variant) {
-        if (!stereo && (variant & State::kLayerOutput) != 0) {
+    std::array<std::string_view, ToneVariants3D::kOutputFeatures.size()> features{};
+    for (unsigned variant = 0; variant < ToneVariants3D::kOutputVariants; ++variant) {
+        if (!stereo && (variant & ToneVariants3D::kLayerOutput) != 0) {
             continue;
         }
 
-        if (programs.size() != 1 || !shader.findVariant(programs.front(), State::getOutputFeatures(variant, features))) {
+        if (programs.size() != 1 || !shader.findVariant(programs.front(), ToneVariants3D::getOutputFeatures(variant, features))) {
             throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure, added light, a layer of a pair of eyes and the light of surfaces without tone mapping. Compile a source that includes \"haylen/3d/output3d.glsl\", which makes the thirty-two variants of a tone mapping.", name));
         }
     }
@@ -15826,7 +15802,7 @@ bool Renderer3D::isSettling() const noexcept {
 // The output draws the light of the view through the grading and the tone mapping of its camera into its area of the destination.
 void Renderer3D::State::drawOutput(const ViewState3D& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
     gpu::Device& gpu = shared.device.getGpu();
-    gpu.applyPipeline(getOutputPipeline(pass, over, view.tone->value, getOutputVariant(view), view.channels));
+    gpu.applyPipeline(getOutputPipeline(pass, over, view.tone->value, ToneVariants3D::getOutputVariant(view), view.channels));
     gpu.applyBindings(makeOutputBindings(view));
     const OutputBlock output = makeOutputBlock(view);
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
