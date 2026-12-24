@@ -1147,6 +1147,21 @@ TEST_F(NavigationTest, ClearsADetailFromTheHookThatShowsIt) {
     EXPECT_EQ(getFixture().lua("return table.concat(outcome, ', ')"), "false 1, false, false 1, false");
 }
 
+// A screen that has nothing to ask dismisses its presentation as it appears, and whoever presented it hears it all the same.
+TEST_F(NavigationTest, TellsADismissalOfTheHookThatShowsTheScreen) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        Only = {
+            build = function() return ui.column{ui.label{text = 'Only'}} end,
+            appear = function(self) self.presentation:dismiss({result = 'only', transition = {duration = 0}}) end,
+        }
+        ui.present(Only, {onDismiss = function(event) heard = event.result .. ' ' .. event.reason end})
+    )");
+    // clang-format on
+    EXPECT_EQ(getFixture().lua("return heard"), "only dismissed");
+}
+
 // A stack whose root fails to join closes, so it lets go of its handler.
 TEST_F(NavigationTest, ClosesAStackFromLuaWhoseRootFails) {
     // clang-format off

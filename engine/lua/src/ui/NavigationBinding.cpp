@@ -515,7 +515,7 @@ void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<h
     if (dismissHandler != 0) {
         auto function = std::make_shared<lua::Reference>(L, dismissHandler);
         // clang-format off
-        haylen::core::Connection connection = presentation->dismissed.connect([function](haylen::ui::Presentation& left) {
+        const auto tell = [function](haylen::ui::Presentation& left) {
             lua_State* main = function->getState();
             lua::Runtime::runReporting(main, [&] {
                 function->push(main);
@@ -528,9 +528,15 @@ void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<h
                 lua_setfield(main, -2, "reason");
                 lua::Runtime::protectedCall(main, 1, 0);
             });
-        });
+        };
         // clang-format on
-        lua::Owners::add(L, owner, connection);
+
+        // A hook of the screen may dismiss the presentation at once, before anyone hears it.
+        if (hasLeft(getNavigation(L), *presentation)) {
+            tell(*presentation);
+        } else {
+            lua::Owners::add(L, owner, presentation->dismissed.connect(tell));
+        }
     }
 
     if (detentHandler != 0) {
