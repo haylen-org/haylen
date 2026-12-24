@@ -206,9 +206,15 @@ TEST_F(RemoteFileTest, RefusesAReadOnTheFrameThread) {
 
 // Where reads cannot wait, a read of bytes that have not arrived throws at once, and the work runs again once they arrived.
 TEST_F(RemoteFileTest, ReadsWithoutWaitingWhereThePlatformCannotWait) {
+    server.setDelay(100);
     const std::shared_ptr<RemoteFile> remote = pageFiles->start(url(), kLargeCache);
     std::vector<std::uint8_t> piece(10);
     EXPECT_THROW(static_cast<void>(remote->read(700000, piece)), io::PackageReader::Waiting);
+
+    // The first answer tells the size and the version that every other answer is checked against, so the read asks for its own bytes only after it.
+    ASSERT_TRUE(pumpUntil([&remote] { return !remote->isWaiting(0); }));
+    EXPECT_EQ(server.getExchanges().size(), 1U);
+    server.setDelay(0);
 
     std::optional<core::JobSystem::Result<std::string>> result;
     // clang-format off

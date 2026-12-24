@@ -429,9 +429,9 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         return oldest;
     }
 
-    // Stops the ranged requests that sent nothing for the timeout, whose blocks then return, and asks for the blocks from the offset through the read-ahead that are neither in the cache nor on their way, one request for each run of them.
+    // Stops the ranged requests that sent nothing for the timeout, whose blocks then return, and asks for the blocks from the offset through the read-ahead that are neither in the cache nor on their way, one request for each run of them. A file whose first answer has not come asks for nothing more, since only that answer tells its size, its version and whether its server sends ranges.
     void request(std::uint64_t offset) {
-        if (kind != Kind::Ranges) {
+        if (!answered || kind != Kind::Ranges) {
             return;
         }
 
