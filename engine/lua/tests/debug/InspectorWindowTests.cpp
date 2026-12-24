@@ -239,13 +239,19 @@ TEST_F(InspectorWindowTest, ShowsTheValuesWhoseKeysReadTheSame) {
     open("watched.values", 1);
     EXPECT_EQ(getWindow().getCollection("values").getCount(), count + 6);
 
-    // The path of the whole number `1` names the text key, so only the value of the text key has an editor.
+    // The path of the whole number `1` names the text key, so the editor shows both values and changes only the one of the text key.
     select("watched.values.a");
     const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");
     ASSERT_TRUE(fields.has_value());
-    ASSERT_EQ(fields->at("properties").size(), 2U);
-    EXPECT_EQ(fields->at("properties")[0].at("label"), "1");
-    EXPECT_EQ(fields->at("values").at("0"), "text");
+    const haylen::core::Json& properties = fields->at("properties");
+    ASSERT_EQ(properties.size(), 3U) << "The tables have no editor.";
+    for (std::size_t index = 0; index < 2; ++index) {
+        EXPECT_EQ(properties[index].at("label"), "1");
+        EXPECT_EQ(properties[index].at("readOnly"), fields->at("values").at(std::to_string(index)) == "one");
+    }
+
+    EXPECT_NE(properties[0].at("readOnly"), properties[1].at("readOnly"));
+    EXPECT_EQ(properties[2].at("label"), "a.b");
 
     open("watched.values.a", 2);
     EXPECT_EQ(getWindow().getCollection("values").getCount(), count + 7);
