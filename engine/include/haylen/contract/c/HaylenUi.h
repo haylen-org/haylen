@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3d63e108a96432ab7128e83d24cee0dd7faa3cde22f59251f1106fb2ba2fb3f5`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f5a549ba2d676de0c79aefc00b7de83501fad8854030641b40e372b85c3d1b18`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -413,6 +413,12 @@ enum HaylenUiNavigationDetentKind { HAYLEN_UI_NAVIGATION_DETENT_KIND_MEDIUM = 0,
 // Whether a sheet shows its grabber.
 enum HaylenUiNavigationGrabber { HAYLEN_UI_NAVIGATION_GRABBER_AUTOMATIC = 0, HAYLEN_UI_NAVIGATION_GRABBER_SHOWN = 1, HAYLEN_UI_NAVIGATION_GRABBER_HIDDEN = 2 };
 
+// What happens to a message.
+enum HaylenUiNavigationMessageEvent { HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_APPEARED = 0, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_ACTION_PRESSED = 1, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_TAPPED = 2, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_DISMISSED = 3 };
+
+// Why a message left.
+enum HaylenUiNavigationMessageReason { HAYLEN_UI_NAVIGATION_MESSAGE_REASON_TIMEOUT = 0, HAYLEN_UI_NAVIGATION_MESSAGE_REASON_TAPPED = 1, HAYLEN_UI_NAVIGATION_MESSAGE_REASON_CLOSED = 2, HAYLEN_UI_NAVIGATION_MESSAGE_REASON_SWIPED = 3, HAYLEN_UI_NAVIGATION_MESSAGE_REASON_ACTION = 4, HAYLEN_UI_NAVIGATION_MESSAGE_REASON_DISMISSED = 5, HAYLEN_UI_NAVIGATION_MESSAGE_REASON_REPLACED = 6, HAYLEN_UI_NAVIGATION_MESSAGE_REASON_OWNER = 7 };
+
 // How the screens of a change move.
 typedef struct HaylenUiNavigationTransition {
     HaylenStruct header;
@@ -511,6 +517,17 @@ typedef struct HaylenUiNavigationPresentation {
 
 // The id of the type of `HaylenUiNavigationPresentation`, the hash of `haylen.ui.Navigation.Presentation`.
 static const uint64_t HAYLEN_UI_NAVIGATION_PRESENTATION_TYPE = 0x73AB1C2FE60CCAAAULL;
+
+// What happened to a message.
+typedef struct HaylenUiNavigationMessageReport {
+    HaylenStruct header;
+    HaylenHandle message;
+    uint32_t event;
+    uint32_t reason;
+} HaylenUiNavigationMessageReport;
+
+// The id of the type of `HaylenUiNavigationMessageReport`, the hash of `haylen.ui.Navigation.MessageReport`.
+static const uint64_t HAYLEN_UI_NAVIGATION_MESSAGE_REPORT_TYPE = 0xAE33C35B677384A3ULL;
 
 // What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.
 typedef struct HaylenUiComponentKindsDescription {
@@ -784,8 +801,14 @@ typedef struct HaylenUiNavigationTable {
     HaylenResult (*canGoBack)(void* self, bool* result, HaylenError* error);
     // Goes back through the layers from the top, as the back of the system does. A failure of the `back` hook of a screen fails the call.
     HaylenResult (*goBack)(void* self, bool* result, HaylenError* error);
-    // Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds.
-    HaylenResult (*showMessage)(void* self, HaylenVariant properties, HaylenError* error);
+    // Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds. The end of the owner lets the message go.
+    HaylenResult (*showMessage)(void* self, HaylenVariant properties, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Changes what a message says and how it looks, such as the progress of a download, from a map of the properties that change, and a `duration` starts its time again.
+    HaylenResult (*updateMessage)(void* self, HaylenHandle message, HaylenVariant properties, HaylenError* error);
+    // Lets a message go: one that shows leaves the screen, and one that waits leaves the queue.
+    HaylenResult (*dismissMessage)(void* self, HaylenHandle message, HaylenError* error);
+    // Calls a listener on every event of a kind of a message, until the message left or the owner ends.
+    HaylenResult (*listenMessage)(void* self, HaylenHandle message, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
     // Creates a stack that shows the screen on its top in the area of a node of a GUI and moves the screens of each change there while the GUI around it stays.
     HaylenResult (*createStack)(void* self, const HaylenUiNavigationStack* options, HaylenHandle* result, HaylenError* error);
     // Puts a screen on top of a stack.

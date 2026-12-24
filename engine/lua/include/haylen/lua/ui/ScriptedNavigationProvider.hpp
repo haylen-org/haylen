@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e81cd802aa65e549153ca3ab8da1849b569b2c9dd920a56ec70e8b7aee4e5656`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f1fba28a5803bd034f8768bc5720e5e9762b7407e84fd8dd44c7c9b6eb40077f`.
 #pragma once
 
 #include <cstddef>
@@ -51,11 +51,46 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         return result;
     }
 
-    void showMessage(const haylen::core::Variant& properties) override {
+    [[nodiscard]] HaylenHandle showMessage(const haylen::core::Variant& properties, HaylenOwner owner) override {
+        HaylenHandle result{};
         // clang-format off
         runMethod("showMessage", [&](lua_State* L) {
             haylen::lua::VariantConverter::push(L, properties);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void updateMessage(HaylenHandle message, const haylen::core::Variant& properties) override {
+        // clang-format off
+        runMethod("updateMessage", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, message);
+            haylen::lua::VariantConverter::push(L, properties);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void dismissMessage(HaylenHandle message) override {
+        // clang-format off
+        runMethod("dismissMessage", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, message);
             callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void listenMessage(HaylenHandle message, haylen::ui::NavigationClient::MessageEvent event, HaylenCallback heard, HaylenOwner owner) override {
+        // clang-format off
+        runMethod("listenMessage", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, message);
+            haylen::lua::Stack::push(L, event);
+            haylen::lua::ContractValues::pushCallback(L, heard, &callUiNavigationMessageReport);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 4, 0);
         });
         // clang-format on
     }
@@ -256,6 +291,12 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
     }
 
   private:
+    static void callUiNavigationMessageReport(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+        const haylen::ui::NavigationClient::MessageReport value = readUiNavigationMessageReport(L, index);
+        const HaylenUiNavigationMessageReport converted = haylen::ui::NavigationClient::MessageReport::toC(value);
+        callback.invoke(converted.header);
+    }
+
     static void pushUiNavigationDetent(lua_State* L, const haylen::ui::NavigationClient::Detent& value) {
         lua_createtable(L, 0, 2);
         haylen::lua::Stack::push(L, value.kind);
@@ -380,6 +421,16 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         lua_setfield(L, -2, "effect");
         haylen::lua::Stack::push(L, value.duration);
         lua_setfield(L, -2, "duration");
+    }
+
+    [[nodiscard]] static haylen::ui::NavigationClient::MessageReport readUiNavigationMessageReport(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::ui::NavigationClient::MessageReport result;
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "event", [&] { result.event = haylen::lua::Stack::read<haylen::ui::NavigationClient::MessageEvent>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "reason", [&] { result.reason = haylen::lua::Stack::read<haylen::ui::NavigationClient::MessageReason>(L, -1); });
+        return result;
     }
 };
 

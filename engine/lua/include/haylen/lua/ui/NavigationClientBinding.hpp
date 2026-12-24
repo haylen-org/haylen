@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0391a3f29da1d846b22bec4077daee1c3b0734cd746395d4af11221573aa6f57`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `449ec4dfb71c5dacc5112a2a9cb3eb0c4ac14814cc89f4086c7f394aa59a84f2`.
 #pragma once
 
 #include <array>
@@ -27,8 +27,8 @@ class NavigationClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 22> methods{{
-            {"canGoBack", &canGoBack}, {"goBack", &goBack}, {"showMessage", &showMessage}, {"createStack", &createStack}, {"push", &push}, {"pop", &pop}, {"popToRoot", &popToRoot}, {"replace", &replace}, {"closeStack", &closeStack}, {"createTabs", &createTabs}, {"selectTab", &selectTab}, {"getTabStack", &getTabStack}, {"closeTabs", &closeTabs}, {"createSplit", &createSplit}, {"showDetail", &showDetail}, {"clearDetail", &clearDetail}, {"setSplitLayout", &setSplitLayout}, {"getSplitStack", &getSplitStack}, {"closeSplit", &closeSplit}, {"present", &present}, {"dismiss", &dismiss}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 25> methods{{
+            {"canGoBack", &canGoBack}, {"goBack", &goBack}, {"showMessage", &showMessage}, {"updateMessage", &updateMessage}, {"dismissMessage", &dismissMessage}, {"listenMessage", &listenMessage}, {"createStack", &createStack}, {"push", &push}, {"pop", &pop}, {"popToRoot", &popToRoot}, {"replace", &replace}, {"closeStack", &closeStack}, {"createTabs", &createTabs}, {"selectTab", &selectTab}, {"getTabStack", &getTabStack}, {"closeTabs", &closeTabs}, {"createSplit", &createSplit}, {"showDetail", &showDetail}, {"clearDetail", &clearDetail}, {"setSplitLayout", &setSplitLayout}, {"getSplitStack", &getSplitStack}, {"closeSplit", &closeSplit}, {"present", &present}, {"dismiss", &dismiss}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -61,7 +61,46 @@ class NavigationClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto properties = haylen::lua::VariantConverter::read(L, 2);
-            client.showMessage(properties);
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
+            const auto result = client.showMessage(properties, owner);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int updateMessage(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto message = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto properties = haylen::lua::VariantConverter::read(L, 3);
+            client.updateMessage(message, properties);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int dismissMessage(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto message = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.dismissMessage(message);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int listenMessage(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto message = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto event = haylen::lua::Stack::read<haylen::ui::NavigationClient::MessageEvent>(L, 3);
+            const auto heard = haylen::lua::ContractValues::readCallback(L, 4, &pushCUiNavigationMessageReport);
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 5);
+            client.listenMessage(message, event, heard, owner);
             return 0;
         });
         // clang-format on
@@ -293,6 +332,20 @@ class NavigationClientBinding final {
             return 0;
         });
         // clang-format on
+    }
+
+    static void pushCUiNavigationMessageReport(lua_State* L, const void* value) {
+        pushUiNavigationMessageReport(L, haylen::ui::NavigationClient::MessageReport::fromC(*static_cast<const HaylenUiNavigationMessageReport*>(value)));
+    }
+
+    static void pushUiNavigationMessageReport(lua_State* L, const haylen::ui::NavigationClient::MessageReport& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
+        haylen::lua::Stack::push(L, value.event);
+        lua_setfield(L, -2, "event");
+        haylen::lua::Stack::push(L, value.reason);
+        lua_setfield(L, -2, "reason");
     }
 
     [[nodiscard]] static haylen::ui::NavigationClient::Detent readUiNavigationDetent(lua_State* L, int index) {

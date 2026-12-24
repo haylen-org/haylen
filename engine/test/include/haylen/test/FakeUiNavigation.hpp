@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `95ec7943d03c3292a8b7a49d3325c85cd9fe639ecb073a257d5726ae97498cc2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `fa11d6c2bddad84482886fcd47279b61642344f4d94c917528a4f1519166ff1d`.
 #pragma once
 
 #include <functional>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/ui/NavigationProvider.hpp"
 
 namespace haylen::test {
@@ -15,7 +16,10 @@ class FakeUiNavigation final : public haylen::ui::NavigationProvider {
     struct Answers {
         std::function<bool()> canGoBack;
         std::function<bool()> goBack;
-        std::function<void(const haylen::core::Variant& properties)> showMessage;
+        std::function<HaylenHandle(const haylen::core::Variant& properties, HaylenOwner owner)> showMessage;
+        std::function<void(HaylenHandle message, const haylen::core::Variant& properties)> updateMessage;
+        std::function<void(HaylenHandle message)> dismissMessage;
+        std::function<void(HaylenHandle message, haylen::ui::NavigationClient::MessageEvent event, HaylenCallback heard, HaylenOwner owner)> listenMessage;
         std::function<HaylenHandle(const haylen::ui::NavigationClient::Stack& options)> createStack;
         std::function<void(HaylenHandle stack, haylen::ui::ScreenClient screen, const haylen::ui::NavigationClient::Transition& transition)> push;
         std::function<void(HaylenHandle stack, const haylen::ui::NavigationClient::Transition& transition)> pop;
@@ -55,11 +59,35 @@ class FakeUiNavigation final : public haylen::ui::NavigationProvider {
         return {};
     }
 
-    void showMessage(const haylen::core::Variant& properties) override {
+    [[nodiscard]] HaylenHandle showMessage(const haylen::core::Variant& properties, HaylenOwner owner) override {
         calls.emplace_back("showMessage");
         if (answers.showMessage) {
-            answers.showMessage(properties);
+            return answers.showMessage(properties, owner);
         }
+        return {};
+    }
+
+    void updateMessage(HaylenHandle message, const haylen::core::Variant& properties) override {
+        calls.emplace_back("updateMessage");
+        if (answers.updateMessage) {
+            answers.updateMessage(message, properties);
+        }
+    }
+
+    void dismissMessage(HaylenHandle message) override {
+        calls.emplace_back("dismissMessage");
+        if (answers.dismissMessage) {
+            answers.dismissMessage(message);
+        }
+    }
+
+    void listenMessage(HaylenHandle message, haylen::ui::NavigationClient::MessageEvent event, HaylenCallback heard, HaylenOwner owner) override {
+        calls.emplace_back("listenMessage");
+        if (answers.listenMessage) {
+            answers.listenMessage(message, event, heard, owner);
+            return;
+        }
+        haylen::core::ContractCallback(heard).release();
     }
 
     [[nodiscard]] HaylenHandle createStack(const haylen::ui::NavigationClient::Stack& options) override {

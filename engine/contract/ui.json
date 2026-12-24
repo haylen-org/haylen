@@ -2940,16 +2940,93 @@
         },
         {
           "name": "showMessage",
-          "documentation": "Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds.",
+          "documentation": "Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds. The end of the owner lets the message go.",
           "thread": "frame",
           "errors": [
-            "invalid"
+            "invalid",
+            "stale"
           ],
           "parameters": [
             {
               "name": "properties",
               "type": "variant",
               "documentation": "The properties of the message."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the message, or 0 for a message that goes on its own."
+            }
+          ],
+          "returns": {
+            "type": "handle<Message>",
+            "documentation": "The handle of the message, which goes stale once the message starts to leave."
+          }
+        },
+        {
+          "name": "updateMessage",
+          "documentation": "Changes what a message says and how it looks, such as the progress of a download, from a map of the properties that change, and a `duration` starts its time again.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "message",
+              "type": "handle<Message>",
+              "documentation": "The message."
+            },
+            {
+              "name": "properties",
+              "type": "variant",
+              "documentation": "The properties that change. The style, the priority and the place of a message stay as it was shown."
+            }
+          ]
+        },
+        {
+          "name": "dismissMessage",
+          "documentation": "Lets a message go: one that shows leaves the screen, and one that waits leaves the queue.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "message",
+              "type": "handle<Message>",
+              "documentation": "The message."
+            }
+          ]
+        },
+        {
+          "name": "listenMessage",
+          "documentation": "Calls a listener on every event of a kind of a message, until the message left or the owner ends.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "message",
+              "type": "handle<Message>",
+              "documentation": "The message."
+            },
+            {
+              "name": "event",
+              "type": "enum<MessageEvent>",
+              "documentation": "The kind of the event."
+            },
+            {
+              "name": "heard",
+              "type": "callback<MessageReport>",
+              "documentation": "The listener."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the listener, or 0 for the life of the message."
             }
           ]
         },
@@ -3583,6 +3660,27 @@
               "documentation": "The owner whose end dismisses the presentation at once, or 0 for a presentation that stays until it is dismissed."
             }
           ]
+        },
+        {
+          "name": "MessageReport",
+          "documentation": "What happened to a message.",
+          "fields": [
+            {
+              "name": "message",
+              "type": "handle<Message>",
+              "documentation": "The message, whose handle is stale in every event but `appeared`."
+            },
+            {
+              "name": "event",
+              "type": "enum<MessageEvent>",
+              "documentation": "The kind of the event."
+            },
+            {
+              "name": "reason",
+              "type": "enum<MessageReason>",
+              "documentation": "Why the message left, for every event but `appeared`, which gives `timeout`."
+            }
+          ]
         }
       ],
       "enums": [
@@ -3651,6 +3749,66 @@
             {
               "name": "hidden",
               "documentation": "Never shown."
+            }
+          ]
+        },
+        {
+          "name": "MessageEvent",
+          "documentation": "What happens to a message.",
+          "values": [
+            {
+              "name": "appeared",
+              "documentation": "The message came on screen."
+            },
+            {
+              "name": "actionPressed",
+              "documentation": "The person pressed its action, such as `Undo`, and the message starts to leave."
+            },
+            {
+              "name": "tapped",
+              "documentation": "The person tapped the message, and it starts to leave."
+            },
+            {
+              "name": "dismissed",
+              "documentation": "The message left the screen or the queue."
+            }
+          ]
+        },
+        {
+          "name": "MessageReason",
+          "documentation": "Why a message left.",
+          "values": [
+            {
+              "name": "timeout",
+              "documentation": "Its time ended."
+            },
+            {
+              "name": "tapped",
+              "documentation": "The person tapped it."
+            },
+            {
+              "name": "closed",
+              "documentation": "The person pressed its close button."
+            },
+            {
+              "name": "swiped",
+              "documentation": "The person swiped it away."
+            },
+            {
+              "name": "action",
+              "documentation": "The person pressed its action."
+            },
+            {
+              "name": "dismissed",
+              "documentation": "The app or a plugin dismissed it."
+            },
+            {
+              "name": "replaced",
+              "documentation": "A message of its style with a higher priority took its place."
+            },
+            {
+              "name": "owner",
+              "documentation": "Its owner ended."
             }
           ]
         }

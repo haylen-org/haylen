@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8553b81fdb91e9f8e034779117ac1af66011d6ee6d63f3e4fa9881a062ca3ce2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2a688cf72eb50dfb69ac6710960bf6e6e0ae328d7f5dd378804d5c73ee16f3cc`.
 #pragma once
 
 #include <array>
@@ -45,6 +45,26 @@ class NavigationClient final {
         Automatic,
         Shown,
         Hidden,
+    };
+
+    // What happens to a message.
+    enum class MessageEvent : std::uint32_t {
+        Appeared,
+        ActionPressed,
+        Tapped,
+        Dismissed,
+    };
+
+    // Why a message left.
+    enum class MessageReason : std::uint32_t {
+        Timeout,
+        Tapped,
+        Closed,
+        Swiped,
+        Action,
+        Dismissed,
+        Replaced,
+        Owner,
     };
 
     // How the screens of a change move.
@@ -291,6 +311,32 @@ class NavigationClient final {
         }
     };
 
+    // What happened to a message.
+    struct MessageReport {
+        HaylenHandle message{};
+        NavigationClient::MessageEvent event{};
+        NavigationClient::MessageReason reason{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenUiNavigationMessageReport toC(const MessageReport& value) noexcept {
+            HaylenUiNavigationMessageReport result{};
+            result.header.type = HAYLEN_UI_NAVIGATION_MESSAGE_REPORT_TYPE;
+            result.header.next = value.next;
+            result.message = value.message;
+            result.event = static_cast<std::uint32_t>(value.event);
+            result.reason = static_cast<std::uint32_t>(value.reason);
+            return result;
+        }
+        [[nodiscard]] static MessageReport fromC(const HaylenUiNavigationMessageReport& value) noexcept {
+            MessageReport result;
+            result.message = value.message;
+            result.event = static_cast<NavigationClient::MessageEvent>(value.event);
+            result.reason = static_cast<NavigationClient::MessageReason>(value.reason);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.ui.Navigation";
 
     NavigationClient() = default;
@@ -319,10 +365,30 @@ class NavigationClient final {
         return result;
     }
 
-    void showMessage(const haylen::core::Variant& properties) const {
+    [[nodiscard]] HaylenHandle showMessage(const haylen::core::Variant& properties, HaylenOwner owner) const {
+        HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->showMessage(self, haylen::core::ContractValues::toC(properties), failure.getError());
+        const HaylenResult code = table->showMessage(self, haylen::core::ContractValues::toC(properties), owner, &result, failure.getError());
         failure.check(code, kName, "showMessage");
+        return result;
+    }
+
+    void updateMessage(HaylenHandle message, const haylen::core::Variant& properties) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->updateMessage(self, message, haylen::core::ContractValues::toC(properties), failure.getError());
+        failure.check(code, kName, "updateMessage");
+    }
+
+    void dismissMessage(HaylenHandle message) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->dismissMessage(self, message, failure.getError());
+        failure.check(code, kName, "dismissMessage");
+    }
+
+    void listenMessage(HaylenHandle message, NavigationClient::MessageEvent event, HaylenCallback heard, HaylenOwner owner) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listenMessage(self, message, static_cast<std::uint32_t>(event), heard, owner, failure.getError());
+        failure.check(code, kName, "listenMessage");
     }
 
     [[nodiscard]] HaylenHandle createStack(const NavigationClient::Stack& options) const {
@@ -478,6 +544,14 @@ template <> struct EnumNames<haylen::ui::NavigationClient::DetentKind> : EnumTab
 
 template <> struct EnumNames<haylen::ui::NavigationClient::Grabber> : EnumTable<haylen::ui::NavigationClient::Grabber> {
     static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"shown", Value::Shown}, {"hidden", Value::Hidden}}};
+};
+
+template <> struct EnumNames<haylen::ui::NavigationClient::MessageEvent> : EnumTable<haylen::ui::NavigationClient::MessageEvent> {
+    static constexpr std::array<Entry, 4> kNames{{{"appeared", Value::Appeared}, {"actionPressed", Value::ActionPressed}, {"tapped", Value::Tapped}, {"dismissed", Value::Dismissed}}};
+};
+
+template <> struct EnumNames<haylen::ui::NavigationClient::MessageReason> : EnumTable<haylen::ui::NavigationClient::MessageReason> {
+    static constexpr std::array<Entry, 8> kNames{{{"timeout", Value::Timeout}, {"tapped", Value::Tapped}, {"closed", Value::Closed}, {"swiped", Value::Swiped}, {"action", Value::Action}, {"dismissed", Value::Dismissed}, {"replaced", Value::Replaced}, {"owner", Value::Owner}}};
 };
 
 } // namespace haylen::core

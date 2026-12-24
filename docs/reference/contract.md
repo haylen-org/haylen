@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 390 of the contract.
+The engine follows version 391 of the contract.
 
 ## The context ai
 
@@ -19198,7 +19198,10 @@ In Lua: the module `haylen.ui` reaches it.
 | --- | --- | --- | --- | --- |
 | `canGoBack()` | `bool` | `frame` | `failed` | Tells whether a back of the system would act inside the app, such as popping a stack or dismissing a presentation, instead of leaving it. |
 | `goBack()` | `bool` | `frame` | `failed` | Goes back through the layers from the top, as the back of the system does. A failure of the `back` hook of a screen fails the call. |
-| `showMessage(properties: variant)` | Nothing | `frame` | `invalid` | Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds. |
+| `showMessage(properties: variant, owner: owner)` | `handle<Message>` | `frame` | `invalid`, `stale` | Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds. The end of the owner lets the message go. |
+| `updateMessage(message: handle<Message>, properties: variant)` | Nothing | `frame` | `invalid`, `stale` | Changes what a message says and how it looks, such as the progress of a download, from a map of the properties that change, and a `duration` starts its time again. |
+| `dismissMessage(message: handle<Message>)` | Nothing | `frame` | `stale` | Lets a message go: one that shows leaves the screen, and one that waits leaves the queue. |
+| `listenMessage(message: handle<Message>, event: enum<MessageEvent>, heard: callback<MessageReport>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Calls a listener on every event of a kind of a message, until the message left or the owner ends. |
 | `createStack(options: struct<Stack>)` | `handle<Stack>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Creates a stack that shows the screen on its top in the area of a node of a GUI and moves the screens of each change there while the GUI around it stays. |
 | `push(stack: handle<Stack>, screen: object<Screen>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Puts a screen on top of a stack. |
 | `pop(stack: handle<Stack>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Takes the screen on top of a stack away, unless it is the root. |
@@ -19256,6 +19259,32 @@ Whether a sheet shows its grabber.
 | `automatic` | Shown while the sheet has more than one detent. |
 | `shown` | Always shown. |
 | `hidden` | Never shown. |
+
+#### The enum `Navigation.MessageEvent` of ui
+
+What happens to a message.
+
+| Value | Description |
+| --- | --- |
+| `appeared` | The message came on screen. |
+| `actionPressed` | The person pressed its action, such as `Undo`, and the message starts to leave. |
+| `tapped` | The person tapped the message, and it starts to leave. |
+| `dismissed` | The message left the screen or the queue. |
+
+#### The enum `Navigation.MessageReason` of ui
+
+Why a message left.
+
+| Value | Description |
+| --- | --- |
+| `timeout` | Its time ended. |
+| `tapped` | The person tapped it. |
+| `closed` | The person pressed its close button. |
+| `swiped` | The person swiped it away. |
+| `action` | The person pressed its action. |
+| `dismissed` | The app or a plugin dismissed it. |
+| `replaced` | A message of its style with a higher priority took its place. |
+| `owner` | Its owner ended. |
 
 #### The struct `Navigation.Transition` of ui
 
@@ -19346,6 +19375,16 @@ How a screen shows over every GUI.
 | `anchorGui` | `handle<Gui>` | The handle of the mounted GUI of the node that a popover points at, or 0 for no anchor. |
 | `anchorNode` | `string` | The id of the node that a popover points at. |
 | `owner` | `owner` | The owner whose end dismisses the presentation at once, or 0 for a presentation that stays until it is dismissed. |
+
+#### The struct `Navigation.MessageReport` of ui
+
+What happened to a message.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `message` | `handle<Message>` | The message, whose handle is stale in every event but `appeared`. |
+| `event` | `enum<MessageEvent>` | The kind of the event. |
+| `reason` | `enum<MessageReason>` | Why the message left, for every event but `appeared`, which gives `timeout`. |
 
 ### `haylen.ui.NavigationEffects`
 

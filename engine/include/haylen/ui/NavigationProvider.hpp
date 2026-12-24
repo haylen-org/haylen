@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `de42e2426da0c105e26dfed4b23e4b27f589bfe1f8e7584a5158c716da559748`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `476226b180a50bff240226a09d3bdc1041264617f59c814f06387e480d241b9c`.
 #pragma once
 
 #include <cstdint>
@@ -45,7 +45,10 @@ class NavigationProvider {
 
     [[nodiscard]] virtual bool canGoBack() = 0;
     [[nodiscard]] virtual bool goBack() = 0;
-    virtual void showMessage(const haylen::core::Variant& properties) = 0;
+    [[nodiscard]] virtual HaylenHandle showMessage(const haylen::core::Variant& properties, HaylenOwner owner) = 0;
+    virtual void updateMessage(HaylenHandle message, const haylen::core::Variant& properties) = 0;
+    virtual void dismissMessage(HaylenHandle message) = 0;
+    virtual void listenMessage(HaylenHandle message, NavigationClient::MessageEvent event, HaylenCallback heard, HaylenOwner owner) = 0;
     [[nodiscard]] virtual HaylenHandle createStack(const NavigationClient::Stack& options) = 0;
     virtual void push(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) = 0;
     virtual void pop(HaylenHandle stack, const NavigationClient::Transition& transition) = 0;
@@ -77,8 +80,20 @@ class NavigationProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "goBack", {}}, [&] { *result = static_cast<NavigationProvider*>(self)->goBack(); });
     }
 
-    static HaylenResult showMessageEntry(void* self, HaylenVariant properties, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "showMessage", {}}, [&] { static_cast<NavigationProvider*>(self)->showMessage(haylen::core::ContractValues::fromC(properties)); });
+    static HaylenResult showMessageEntry(void* self, HaylenVariant properties, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "showMessage", {}}, [&] { *result = static_cast<NavigationProvider*>(self)->showMessage(haylen::core::ContractValues::fromC(properties), owner); });
+    }
+
+    static HaylenResult updateMessageEntry(void* self, HaylenHandle message, HaylenVariant properties, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "updateMessage", {}}, [&] { static_cast<NavigationProvider*>(self)->updateMessage(message, haylen::core::ContractValues::fromC(properties)); });
+    }
+
+    static HaylenResult dismissMessageEntry(void* self, HaylenHandle message, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "dismissMessage", {}}, [&] { static_cast<NavigationProvider*>(self)->dismissMessage(message); });
+    }
+
+    static HaylenResult listenMessageEntry(void* self, HaylenHandle message, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "listenMessage", {}}, [&] { static_cast<NavigationProvider*>(self)->listenMessage(message, static_cast<NavigationClient::MessageEvent>(event), heard, owner); });
     }
 
     static HaylenResult createStackEntry(void* self, const HaylenUiNavigationStack* options, HaylenHandle* result, HaylenError* error) noexcept {
@@ -204,7 +219,7 @@ class NavigationProvider {
     }
 
     [[nodiscard]] static const HaylenUiNavigationTable& getTable() noexcept {
-        static constexpr HaylenUiNavigationTable table{.canGoBack = &NavigationProvider::canGoBackEntry, .goBack = &NavigationProvider::goBackEntry, .showMessage = &NavigationProvider::showMessageEntry, .createStack = &NavigationProvider::createStackEntry, .push = &NavigationProvider::pushEntry, .pop = &NavigationProvider::popEntry, .popToRoot = &NavigationProvider::popToRootEntry, .replace = &NavigationProvider::replaceEntry, .closeStack = &NavigationProvider::closeStackEntry, .createTabs = &NavigationProvider::createTabsEntry, .selectTab = &NavigationProvider::selectTabEntry, .getTabStack = &NavigationProvider::getTabStackEntry, .closeTabs = &NavigationProvider::closeTabsEntry, .createSplit = &NavigationProvider::createSplitEntry, .showDetail = &NavigationProvider::showDetailEntry, .clearDetail = &NavigationProvider::clearDetailEntry, .setSplitLayout = &NavigationProvider::setSplitLayoutEntry, .getSplitStack = &NavigationProvider::getSplitStackEntry, .closeSplit = &NavigationProvider::closeSplitEntry, .present = &NavigationProvider::presentEntry, .dismiss = &NavigationProvider::dismissEntry};
+        static constexpr HaylenUiNavigationTable table{.canGoBack = &NavigationProvider::canGoBackEntry, .goBack = &NavigationProvider::goBackEntry, .showMessage = &NavigationProvider::showMessageEntry, .updateMessage = &NavigationProvider::updateMessageEntry, .dismissMessage = &NavigationProvider::dismissMessageEntry, .listenMessage = &NavigationProvider::listenMessageEntry, .createStack = &NavigationProvider::createStackEntry, .push = &NavigationProvider::pushEntry, .pop = &NavigationProvider::popEntry, .popToRoot = &NavigationProvider::popToRootEntry, .replace = &NavigationProvider::replaceEntry, .closeStack = &NavigationProvider::closeStackEntry, .createTabs = &NavigationProvider::createTabsEntry, .selectTab = &NavigationProvider::selectTabEntry, .getTabStack = &NavigationProvider::getTabStackEntry, .closeTabs = &NavigationProvider::closeTabsEntry, .createSplit = &NavigationProvider::createSplitEntry, .showDetail = &NavigationProvider::showDetailEntry, .clearDetail = &NavigationProvider::clearDetailEntry, .setSplitLayout = &NavigationProvider::setSplitLayoutEntry, .getSplitStack = &NavigationProvider::getSplitStackEntry, .closeSplit = &NavigationProvider::closeSplitEntry, .present = &NavigationProvider::presentEntry, .dismiss = &NavigationProvider::dismissEntry};
         return table;
     }
 };

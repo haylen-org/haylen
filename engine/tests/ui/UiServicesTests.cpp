@@ -19,6 +19,7 @@
 #include "core/VariantJson.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
@@ -485,9 +486,46 @@ TEST_F(UiServicesTest, ShowsAMessageAndGoesBackThroughTheNavigation) {
     EXPECT_FALSE(navigation.canGoBack());
     EXPECT_FALSE(navigation.goBack());
 
-    navigation.showMessage(toVariant(R"({"text": "Saved."})"));
+    static_cast<void>(navigation.showMessage(toVariant(R"({"text": "Saved."})"), 0));
     EXPECT_EQ(getUi().getNavigation().getMessages().size(), 1U);
-    EXPECT_EQ(resultOf([&] { navigation.showMessage(toVariant(R"({"style": "toast"})")); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(navigation.showMessage(toVariant(R"({"style": "toast"})"), 0)); }), HAYLEN_RESULT_INVALID);
+}
+
+// A plugin that offers to undo hears the press on the action of its message, changes what the message says while it shows and lets it go, and the end of the owner of a message takes it away.
+TEST_F(UiServicesTest, HearsWhatThePersonDoesWithTheMessageOfAPlugin) {
+    using Event = NavigationClient::MessageEvent;
+    using Reason = NavigationClient::MessageReason;
+    const auto lifetimes = getEngine().getClient<core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    std::vector<std::pair<Event, Reason>> heard;
+    const auto listen = [&](HaylenHandle message, Event event) { navigation.listenMessage(message, event, core::ContractCallback::make<NavigationClient::MessageReport>([&heard](const NavigationClient::MessageReport& report) { heard.emplace_back(report.event, report.reason); }), 0); };
+
+    const HaylenHandle removed = navigation.showMessage(toVariant(R"({"style": "snackbar", "text": "Removed.", "action": "Undo", "duration": 0})"), owner);
+    listen(removed, Event::ActionPressed);
+    listen(removed, Event::Dismissed);
+    navigation.updateMessage(removed, toVariant(R"({"text": "Removed 2 photos."})"));
+    frames(getTransitionFrames() * 2);
+    ASSERT_TRUE(hasText("Removed 2 photos."));
+    click(findDrawnText(getUi(), "Undo").origin + math::Vec2{4.0F, 4.0F});
+    frames(getTransitionFrames() * 2);
+    EXPECT_EQ(heard, (std::vector<std::pair<Event, Reason>>{{Event::ActionPressed, Reason::Action}, {Event::Dismissed, Reason::Action}}));
+    EXPECT_EQ(resultOf([&] { navigation.dismissMessage(removed); }), HAYLEN_RESULT_STALE);
+
+    heard.clear();
+    const HaylenHandle upload = navigation.showMessage(toVariant(R"({"text": "Uploading", "duration": 0})"), owner);
+    listen(upload, Event::Dismissed);
+    frames(getTransitionFrames() * 2);
+    navigation.dismissMessage(upload);
+    frames(getTransitionFrames() * 2);
+    EXPECT_FALSE(hasText("Uploading"));
+
+    const HaylenHandle waiting = navigation.showMessage(toVariant(R"({"text": "Waiting", "duration": 0})"), owner);
+    listen(waiting, Event::Dismissed);
+    frames(getTransitionFrames() * 2);
+    lifetimes.end(owner);
+    frames(2);
+    EXPECT_FALSE(hasText("Waiting"));
+    EXPECT_EQ(heard, (std::vector<std::pair<Event, Reason>>{{Event::Dismissed, Reason::Dismissed}, {Event::Dismissed, Reason::Owner}}));
 }
 
 // A style that a plugin adds places the messages that name it, which keep it once it leaves, while a new message can no longer name it.
@@ -495,7 +533,7 @@ TEST_F(UiServicesTest, ShowsAMessageInTheStyleOfAPlugin) {
     Bubble style;
     const auto styles = getEngine().getClient<MessageStylesClient>();
     const HaylenHandle added = styles.add("test.bubble", style.getClient(), 0);
-    navigation.showMessage(toVariant(R"({"style": "test.bubble", "text": "Ana wrote"})"));
+    static_cast<void>(navigation.showMessage(toVariant(R"({"style": "test.bubble", "text": "Ana wrote"})"), 0));
     frames(kSettleFrames);
     ASSERT_TRUE(hasText("Ana wrote"));
     const math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
@@ -504,7 +542,7 @@ TEST_F(UiServicesTest, ShowsAMessageInTheStyleOfAPlugin) {
     styles.remove(added);
     frames(kSettleFrames);
     EXPECT_TRUE(hasText("Ana wrote"));
-    EXPECT_EQ(resultOf([&] { navigation.showMessage(toVariant(R"({"style": "test.bubble", "text": "Ben wrote"})")); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(navigation.showMessage(toVariant(R"({"style": "test.bubble", "text": "Ben wrote"})"), 0)); }), HAYLEN_RESULT_INVALID);
 }
 
 // A plugin shows its screens in a stack in the area of a node of its own GUI, each screen hears the steps of its life, and the end of the owner of the stack closes it with its screens.

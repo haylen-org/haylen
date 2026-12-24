@@ -8,6 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/ui/NavigationClient.hpp"
@@ -41,7 +42,10 @@ class NavigationService final : public NavigationProvider {
 
     [[nodiscard]] bool canGoBack() override;
     [[nodiscard]] bool goBack() override;
-    void showMessage(const core::Variant& properties) override;
+    [[nodiscard]] HaylenHandle showMessage(const core::Variant& properties, HaylenOwner owner) override;
+    void updateMessage(HaylenHandle message, const core::Variant& properties) override;
+    void dismissMessage(HaylenHandle message) override;
+    void listenMessage(HaylenHandle message, NavigationClient::MessageEvent event, HaylenCallback heard, HaylenOwner owner) override;
     [[nodiscard]] HaylenHandle createStack(const NavigationClient::Stack& options) override;
     void push(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) override;
     void pop(HaylenHandle stack, const NavigationClient::Transition& transition) override;
@@ -77,6 +81,7 @@ class NavigationService final : public NavigationProvider {
     [[nodiscard]] std::shared_ptr<Screen> toScreen(ScreenClient screen) const;
     [[nodiscard]] std::shared_ptr<Screen> toOptionalScreen(ScreenClient screen) const;
     [[nodiscard]] static std::optional<NavigationTransition> toTransition(const NavigationClient::Transition& value);
+    [[nodiscard]] static core::Signal<Message&>& getSignal(Message& message, NavigationClient::MessageEvent event);
     template <typename Action> static auto refuseInvalid(Action&& action);
     template <typename To, typename From> [[nodiscard]] static To convert(From value, std::string_view what);
 

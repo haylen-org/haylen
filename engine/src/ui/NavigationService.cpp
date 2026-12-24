@@ -9,9 +9,12 @@
 
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/ui/Message.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationSplit.hpp"
 #include "haylen/ui/NavigationStack.hpp"
@@ -71,13 +74,53 @@ bool NavigationService::goBack() {
 }
 
 // A message whose properties the navigation refuses, such as one without a text, fails as invalid with the sentence of the navigation.
-void NavigationService::showMessage(const core::Variant& properties) {
+HaylenHandle NavigationService::showMessage(const core::Variant& properties, HaylenOwner owner) {
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const std::shared_ptr<Message> message = refuseInvalid([&] { return ui.getNavigation().showMessage(core::VariantJson::toJson(properties)); });
+    return add(std::weak_ptr<Message>(message), lifetime);
+}
+
+void NavigationService::updateMessage(HaylenHandle message, const core::Variant& properties) {
+    const std::shared_ptr<Message> found = find<Message>(message, "message");
+    refuseInvalid([&] { found->update(core::VariantJson::toJson(properties)); });
+}
+
+void NavigationService::dismissMessage(HaylenHandle message) {
+    find<Message>(message, "message")->dismiss();
+}
+
+void NavigationService::listenMessage(HaylenHandle message, NavigationClient::MessageEvent event, HaylenCallback heard, HaylenOwner owner) {
+    core::ContractCallback callback(heard);
+    if (!callback.isPresent()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of a message needs a callback.");
+    }
+
+    const std::shared_ptr<Message> found = find<Message>(message, "message");
+    core::Signal<Message&>& signal = getSignal(*found, event);
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = lifetimes->releaseOnEnd(owner, std::move(callback));
     // clang-format off
-    refuseInvalid([&] {
-        const core::Json message = core::VariantJson::toJson(properties);
-        static_cast<void>(ui.getNavigation().showMessage(message));
-    });
+    static_cast<void>(signal.connect([held, message, event](Message& told) {
+        const auto reason = convert<NavigationClient::MessageReason>(told.getReason().value_or(Message::Reason::Timeout), "reason of a message");
+        const HaylenUiNavigationMessageReport report = NavigationClient::MessageReport::toC({.message = message, .event = event, .reason = reason, .next = nullptr});
+        held->invoke(report.header);
+    }, {.owner = lifetime}));
     // clang-format on
+}
+
+core::Signal<Message&>& NavigationService::getSignal(Message& message, NavigationClient::MessageEvent event) {
+    switch (event) {
+    case NavigationClient::MessageEvent::Appeared:
+        return message.appeared;
+    case NavigationClient::MessageEvent::ActionPressed:
+        return message.actionPressed;
+    case NavigationClient::MessageEvent::Tapped:
+        return message.tapped;
+    case NavigationClient::MessageEvent::Dismissed:
+        return message.dismissed;
+    }
+
+    throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The event {} is not one that a message tells.", static_cast<std::uint32_t>(event)));
 }
 
 HaylenHandle NavigationService::createStack(const NavigationClient::Stack& options) {
