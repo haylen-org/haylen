@@ -55,7 +55,6 @@ class StreamedResource {
     // Takes what the draws asked for since the last call, as a place among the starts, or nothing when no draw showed the thing. The place that it wanted before lets a thing at the edge between two starts keep the one it has.
     [[nodiscard]] virtual std::optional<std::size_t> takeRequest(std::size_t wanted) noexcept = 0;
 
-    // Makes the load of a start.
     [[nodiscard]] virtual std::unique_ptr<Load> makeLoad(std::size_t start) const = 0;
 
     // Shows the start that a load of `makeLoad` brought, or the smallest one, which needs no load, in the place of the one that the thing holds.

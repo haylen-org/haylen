@@ -222,7 +222,6 @@ struct ShaderResource {
         // The bindings of the shader library that the programs declare, once each and in order, which tell the version of the library that the package was compiled with.
         std::vector<LibraryBinding> library{};
 
-        // The interface of a code of the package in its language.
         [[nodiscard]] const InterfaceInfo& getInterface(const ShaderPackage::Code& code) const {
             return interfaces[interfacePlaces[code.interfaceIndex][static_cast<std::size_t>(getLanguage(code.target))].value()];
         }
@@ -267,7 +266,7 @@ struct ShaderResource {
     std::shared_ptr<const ShaderPackage> package;
     std::shared_ptr<const Reflections> reflections;
     std::unordered_map<std::string_view, ProgramInfo, NameHash, std::equal_to<>> programs;
-    // The bits of the features of "@constant", which the key of a program sets as the values of its specialization constants.
+    // The bits of the features of `@constant`, which the key of a program sets as the values of its specialization constants.
     std::uint64_t constantFeatures = 0;
     std::uint32_t version = 1;
 

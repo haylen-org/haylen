@@ -54,7 +54,7 @@ class ShaderPackage final {
     static constexpr std::size_t kMaxDictionaryLength = std::size_t{8} << 20;
     static constexpr std::size_t kMaxChunkLength = std::size_t{64} << 20;
 
-    // A feature of the variants, with the defines it compiles with, or with the boolean constant of a feature of "@constant", which the code of the targets that specialize constants keeps at the id of the place of the feature.
+    // A feature of the variants, with the defines it compiles with, or with the boolean constant of a feature of `@constant`, which the code of the targets that specialize constants keeps at the id of the place of the feature.
     struct Feature {
         std::string_view name{};
         std::vector<std::string_view> defines{};

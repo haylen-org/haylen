@@ -63,7 +63,6 @@ HdrImage HdrImage::decode(std::span<const std::uint8_t> encoded, int maxSide, st
     return {columns, rows, std::move(light)};
 }
 
-// A line ends at its newline, which it leaves out, and a line past the longest one or past the end of the data is damaged.
 // Only the size of rows from the top with columns from the left is read, the one that every tool writes.
 HdrImage::Size HdrImage::readHeader(Reader& reader, std::span<const std::uint8_t> encoded, std::string_view file) {
     const std::string notRadiance = describe(file) + " is damaged, or it is not a Radiance \".hdr\" file.";
@@ -95,6 +94,7 @@ HdrImage::Size HdrImage::readHeader(Reader& reader, std::span<const std::uint8_t
     return {.width = columns, .height = rows};
 }
 
+// A line ends at its newline, which it leaves out, and a line past the longest one or past the end of the data is damaged.
 std::string HdrImage::readLine(Reader& reader, const std::string& damaged) {
     const std::span<const std::uint8_t> rest = reader.bytes.subspan(reader.offset, std::min(reader.bytes.size() - reader.offset, kMaxLine));
     const auto newline = std::ranges::find(rest, static_cast<std::uint8_t>('\n'));

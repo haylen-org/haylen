@@ -12,7 +12,7 @@
 
 namespace haylen::graphics {
 
-// The option "wrap" sets every axis, and the wraps of single axes replace it on their axes.
+// The option `wrap` sets every axis, and the wraps of single axes replace it on their axes.
 Texture::Options TextureAssetOptions::read(const core::Json& options) {
     if (!options.is_object()) {
         throw std::invalid_argument("Expected texture options to be a JSON object.");

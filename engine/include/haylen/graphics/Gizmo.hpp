@@ -150,7 +150,6 @@ class Gizmo final {
     // Removes a handle that `addHandle` added, ending its drag, and returns whether it was there.
     bool removeHandle(const GizmoHandle& handle);
 
-    // The context that the gizmo hands its handles in the view.
     [[nodiscard]] GizmoHandle::Context getContext(const GizmoView& view) const;
 
     // The handle within reach of a ray, the nearest when several are, with the wider reach of a finger for a touch. A point of the destination stands for the ray from the eye through it.
