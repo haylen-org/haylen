@@ -369,6 +369,7 @@ set(HAYLEN_TEST_SOURCES
   core/ContractRegistryTests.cpp
   core/CoreTests.cpp
   core/CryptoTests.cpp
+  core/DateTimeTests.cpp
   core/EngineEventsTests.cpp
   core/ErrorScreensTests.cpp
   core/EventBusTests.cpp
@@ -406,6 +407,7 @@ set(HAYLEN_TEST_SOURCES
   core/TypeRegistryTests.cpp
   core/VariantTests.cpp
   core/WindowShapeTests.cpp
+  core/XmlTests.cpp
   debug/ConsoleTests.cpp
   debug/CountersTests.cpp
   debug/DebugServicesTests.cpp
@@ -489,6 +491,7 @@ set(HAYLEN_TEST_SOURCES
   io/FileSystemsServiceTests.cpp
   io/MountsServiceTests.cpp
   io/IoTests.cpp
+  io/ZipFileTests.cpp
   localization/CalendarTests.cpp
   localization/CatalogSourcesTests.cpp
   localization/CatalogTests.cpp

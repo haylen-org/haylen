@@ -455,6 +455,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/ConnectionHandles.cpp
   src/core/ConnectionScope.cpp
   src/core/Crypto.cpp
+  src/core/DateTime.cpp
   src/core/EasingRegistry.cpp
   src/core/Engine.cpp
   src/core/EngineHolds.cpp
@@ -540,6 +541,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Uuid.cpp
   src/core/Utf8.cpp
   src/core/VariantJson.cpp
+  src/core/Xml.cpp
   src/debug/AudioDrawing.cpp
   src/debug/ByteText.cpp
   src/debug/Console.cpp
@@ -730,6 +732,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/Path.cpp
   src/io/RecordingPackage.cpp
   src/io/ZipArchive.cpp
+  src/io/ZipFile.cpp
   src/io/ZipPackage.cpp
   src/io/ZipReader.cpp
   src/localization/Calendar.cpp

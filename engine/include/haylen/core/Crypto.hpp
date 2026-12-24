@@ -34,6 +34,9 @@ class Crypto final {
     // Returns the authentication code of HMAC, which only who holds the key can make for the data.
     [[nodiscard]] static std::vector<std::uint8_t> hmac(Algorithm algorithm, std::span<const std::uint8_t> key, std::span<const std::uint8_t> data);
 
+    // Whether two values are the same, in a time that depends on their size alone, so nobody learns from the time how much of a code or a token they guessed.
+    [[nodiscard]] static bool equals(std::span<const std::uint8_t> first, std::span<const std::uint8_t> second);
+
     // Returns bytes from the random source of the system, which nobody can predict, for keys, salts and tokens.
     [[nodiscard]] static std::vector<std::uint8_t> randomBytes(std::size_t count);
 

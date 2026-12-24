@@ -73,7 +73,7 @@ The core holds every piece that a binding needs to stay small, so each module ad
 | Objects and their properties | The `core::TypeRegistry` of the engine, whose types name their properties, getters, setters and methods, so a binding reads and writes a property by name without code for each one. |
 | Work off the frame | `core::JobSystem::run`, which runs the work on a pool and hands its `core::JobSystem::Result`, the value or the error, to the frame thread, where the module settles the promise or the future of its language. |
 | Errors | `core::Engine::PhaseScope`, which tells the engine whether a failure stopped a lifecycle step half way, `Engine::runReporting`, which sends a failure to the error screen, and `Engine::cancel`, which stops an app for good. |
-| Cryptography and encodings | `core::Crypto`, `Uuid`, `Base64` and `Hex`, which any C++ code calls, as [`data.md`](data.md) shows. They are plain classes, so nothing registers them and a program links only the ones it calls. |
+| Cryptography, encodings, dates, XML and zip files | `core::Crypto`, `Uuid`, `Base64`, `Hex`, `DateTime` and `Xml` and `io::ZipFile`, which any C++ code calls, as [`data.md`](data.md) shows. They are plain classes, so nothing registers them and a program links only the ones it calls. |
 | Shared memory | The data views of Varn, which the app, the bridge and native code read without a copy. |
 | Native code | `platform::Bridge`, which carries the methods and events of native plugins as JSON with the views of their bytes. |
 

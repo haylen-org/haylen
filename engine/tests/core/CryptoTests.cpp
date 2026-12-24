@@ -44,6 +44,13 @@ TEST(CryptoTest, MakesCodesAndKeysFromTheirArguments) {
     EXPECT_EQ(Hex::encode(Crypto::hkdf(Crypto::Algorithm::Sha256, key, salt, info, 42)), "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865");
 }
 
+TEST(CryptoTest, ComparesEveryByteOfACode) {
+    const std::vector<std::uint8_t> code{1, 0, 2, 3};
+    EXPECT_TRUE(Crypto::equals(code, std::vector<std::uint8_t>{1, 0, 2, 3}));
+    EXPECT_FALSE(Crypto::equals(code, std::vector<std::uint8_t>{1, 0, 2, 4}));
+    EXPECT_FALSE(Crypto::equals(code, std::span(code).first(3)));
+}
+
 TEST(CryptoTest, OpensOnlyWhatItsKeyEncryptedAndNobodyChanged) {
     const std::vector<std::uint8_t> key = Crypto::randomBytes(Crypto::kKeySize);
     const std::span<const std::uint8_t> secret = Crypto::toBytes("Meet at the lighthouse.");

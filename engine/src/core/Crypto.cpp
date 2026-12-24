@@ -16,6 +16,10 @@ std::vector<std::uint8_t> Crypto::hmac(Algorithm algorithm, std::span<const std:
     return copy(varn::crypto::CryptoPrimitives::hmac(EnumNames<Algorithm>::name(algorithm), toText(key), toText(data), false));
 }
 
+bool Crypto::equals(std::span<const std::uint8_t> first, std::span<const std::uint8_t> second) {
+    return varn::crypto::CryptoPrimitives::equals(toText(first), toText(second));
+}
+
 std::vector<std::uint8_t> Crypto::randomBytes(std::size_t count) {
     return copy(varn::crypto::CryptoPrimitives::randomBytes(count));
 }

@@ -1,13 +1,13 @@
 # 🔑 Data and cryptography
 
-This guide explains the classes of `haylen::core` that a C++ app and a plugin use to protect, check, name and write data: digests, authentication codes, random bytes, encryption, keys, passwords, unique identifiers, Base64 and hexadecimal text. A script finds the same functions in the module `crypto` of Varn, as [`lua.md`](lua.md#the-modules-of-varn) lists.
+This guide explains the classes that a C++ app and a plugin use to protect, check, name and write data: digests, authentication codes, random bytes, encryption, keys, passwords, unique identifiers, Base64 and hexadecimal text, dates, XML and zip files. They are plain classes that any code calls, and a program links only the ones it uses. A script finds the same functions in the modules `crypto`, `datetime`, `xml` and `zip` of Varn, as [`lua.md`](lua.md#the-modules-of-varn) lists.
 
 ## What to use
 
 | Need | Use |
 | --- | --- |
 | Tell whether a file changed or name it by its content. | `Crypto::digest` |
-| Show that a message comes from who shares a key and that nobody changed it. | `Crypto::hmac` |
+| Show that a message comes from who shares a key and that nobody changed it. | `Crypto::hmac` and `Crypto::equals` |
 | Make a key, a salt or a token that nobody can guess. | `Crypto::randomBytes` |
 | Keep data that only the holder of a key reads. | `Crypto::encrypt` and `Crypto::decrypt` |
 | Send data that only the owner of an RSA key reads. | `Crypto::rsaEncryptPublic` |
@@ -16,6 +16,9 @@ This guide explains the classes of `haylen::core` that a C++ app and a plugin us
 | Store the password of an account. | `Crypto::hashPassword` and `Crypto::verifyPassword` |
 | Name a record, a session or a file. | `Uuid::makeV4` and `Uuid::makeV7` |
 | Write bytes as text. | `Base64` and `Hex` |
+| Store, compare and count with dates. | `DateTime` |
+| Read or write the XML of another program or service. | `Xml` |
+| Open a downloaded zip file or pack files into one. | `io::ZipFile` |
 
 Every function runs on any thread. Bytes travel as `std::vector<std::uint8_t>` and views of them, and `Crypto::toBytes` gives the bytes of a text without a copy. A function of `Crypto` that cannot answer throws `std::runtime_error` with the reason, such as a key of the wrong size.
 
@@ -46,6 +49,14 @@ An authentication code is a digest that needs a key. A server and an app that sh
 const std::string score = "player=7;score=1200";
 const std::vector<std::uint8_t> code = Crypto::hmac(Crypto::Algorithm::Sha256, sessionKey, Crypto::toBytes(score));
 request.headers.emplace_back("X-Signature", Hex::encode(code));
+```
+
+Check a code that arrives with `Crypto::equals` and never with `==`. The operator stops at the first byte that differs, so the time it takes tells an attacker how much of the code is right. The function always reads every byte.
+
+```cpp
+// Takes a message only with the code that the key gives it.
+const std::optional<std::vector<std::uint8_t>> received = Hex::decode(signature);
+const bool genuine = received && Crypto::equals(code, *received);
 ```
 
 ## Encryption
@@ -130,11 +141,102 @@ if (const std::optional<std::vector<std::uint8_t>> bytes = Base64::decode(text))
 const std::string token = Base64::encode(Crypto::randomBytes(24), Base64::Alphabet::Url);
 ```
 
+## Dates
+
+A `DateTime` is one moment, kept in UTC with the precision of a millisecond. Moments compare with `<` and `==`, wherever they came from. The functions `fromMillis`, `fromSeconds`, `fromFields` and `parse` make one from what a server, a file or a calendar gives, and `toIso` writes it as ISO 8601, the form that most services read.
+
+```cpp
+#include "haylen/core/DateTime.hpp"
+
+using haylen::core::DateTime;
+
+// A chest that opens again one day after the last time.
+const DateTime opened = DateTime::parse("2026-06-21T09:30:00-03:00");
+const DateTime ready = opened.add({.days = 1});
+if (DateTime::now() >= ready) {
+    openChest();
+}
+
+// The days that the event still lasts and the text for the server, "2026-06-22T12:30:00Z".
+const std::int64_t daysLeft = eventEnd.since(DateTime::now(), DateTime::Unit::Day);
+const std::string text = ready.toIso();
+```
+
+Months and years follow the calendar, so one month after January 31 is the last day of February. The functions `startOf` and `endOf` give the edges of a day, a week or a month in UTC. A text or a field that names no moment, such as February 30, throws `std::runtime_error`.
+
+An offset is the distance of a wall clock from UTC in minutes, such as `-180` in São Paulo. The function `getFields` tells what that clock shows. The function `format` writes a date by a pattern such as `%Y-%m-%d`, with English names, for file names and logs. For the dates that people read, use the formatter of [`localization.md`](localization.md), which takes `getSeconds` and writes in their language and time zone.
+
+The clock of a device is in the hands of its owner. A reward that must not open early asks a server for the time.
+
+## XML
+
+The class `Xml` reads a document into a tree of nodes and writes a tree back. A node has a name, its attributes in their order, its children and the text directly inside it.
+
+```cpp
+#include "haylen/core/Xml.hpp"
+
+using haylen::core::Xml;
+
+const Xml::Node feed = Xml::parse(response.body);
+for (const Xml::Node& item : feed.children) {
+    const std::string* id = item.findAttribute("id");
+    const Xml::Node* title = item.findChild("title");
+    if (id != nullptr && title != nullptr) {
+        addNews(*id, title->text.value_or(""));
+    }
+}
+
+// Writes on lines of their own, with two spaces for each level.
+const std::string text = Xml::write({.name = "scores", .children = {{.name = "score", .attributes = {{"player", "7"}}, .text = "1200"}}}, 2);
+```
+
+A document from a stranger is safe to read. The reader opens no file and no address that a document names, and refuses elements that nest deeper than `Xml::kMaxDepth`. A text that is no valid XML throws `std::runtime_error` with the reason. For the files of your own app, JSON is simpler, as `core::Json` reads and writes it.
+
+## Zip files
+
+The class `io::ZipFile` lists, extracts and writes zip files on the disk, such as a download with new levels or a backup. The package of the app needs none of it, since `io::Package` reads its files.
+
+The functions wait for the disk, so the frame thread calls the forms with the suffix `Async`. They run on the I/O pool and answer on the frame thread, unless their owner ended first.
+
+```cpp
+#include "haylen/io/ZipFile.hpp"
+
+using haylen::core::JobSystem;
+using haylen::io::ZipFile;
+
+// clang-format off
+ZipFile::extractAsync(engine.getJobs(), download, folder, [this](const JobSystem::Result<std::monostate>& extracted) {
+    if (!extracted.isOk()) {
+        showMessage(extracted.error);
+        return;
+    }
+    openLevels();
+}, lifetime.getLifetime());
+// clang-format on
+
+// On a worker, the plain form throws the same sentence.
+ZipFile::create(backup, {{.file = saves / "slot-1.json", .name = "saves/slot-1.json"}});
+```
+
+A zip file from the network may be hostile. The function `extract` refuses one whose entry would land outside the folder, has more than 100000 entries or holds more than 2 GiB. The files reach the folder only once every entry was read, so a damaged download changes nothing there. The function `create` replaces an older zip file only once the new one is complete. The function `list` tells what is inside, and the `safe` of an entry is `false` for one that `extract` refuses.
+
+A browser keeps only what the user storage commits. To extract into the folder of `storage::UserStorage::getRoot`, hand the work to its `queue`, which runs it in the order of the other operations and commits it before it answers:
+
+```cpp
+// clang-format off
+storage.queue([download, folder = storage.getRoot() / "levels"] {
+    ZipFile::extract(download, folder);
+    return std::monostate{};
+}, [this](const JobSystem::Result<std::monostate>& extracted) { finish(extracted); }, haylen::storage::UserStorage::Durability::Durable, lifetime.getLifetime());
+// clang-format on
+```
+
 ## Where each part works
 
 | Part | Native platforms | Web |
 | --- | --- | --- |
 | Digests, authentication codes, random bytes, identifiers, `Base64` and `Hex` | Yes | Yes |
+| Dates, XML and zip files | Yes | Yes |
 | Encryption, RSA, `pbkdf2`, `hkdf` and passwords | Yes | No |
 
-The web build carries no library for the second row, so each of its functions throws there with `HAYLEN_RESULT_UNSUPPORTED` and a sentence that says what to do, such as `The function "Crypto::encrypt" does not work on this platform. Haylen has no encryption, RSA, derived keys or passwords here, as in every browser. Do this part on a server.` A page sends the data to a server over HTTPS, and the server encrypts it or checks the password. A port of Haylen whose platform brings no such library answers the same way.
+The web build carries no library for the last row, so each of its functions throws there with `HAYLEN_RESULT_UNSUPPORTED` and a sentence that says what to do, such as `The function "Crypto::encrypt" does not work on this platform. Haylen has no encryption, RSA, derived keys or passwords here, as in every browser. Do this part on a server.` A page sends the data to a server over HTTPS, and the server encrypts it or checks the password. A port of Haylen whose platform brings no such library answers the same way.
