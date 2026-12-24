@@ -62,7 +62,7 @@ end
 -- Lists the player again once a value changed, from the inspector or from a button.
 function Inspector:update(dt)
     Inspector.super.update(self, dt)
-    local text = string.format('%s %d %s', self.player.name, self.player.speed, tostring(self.player.alive))
+    local text = string.format('%s %s %s', self.player.name, self.player.speed, self.player.alive)
     if text ~= self.shown then
         self.shown = text
         self:set('player', {rows = self:rows()})
