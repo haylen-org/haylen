@@ -141,8 +141,7 @@ void Tween::render(double totalTime, bool silent) {
     }
 
     const std::shared_ptr<const Callbacks> events = callbacks;
-    const bool first = !rendered;
-    if (first) {
+    if (!rendered) {
         rendered = true;
         prepare();
 
@@ -226,8 +225,8 @@ void Tween::render(double totalTime, bool silent) {
 
     // A tween completes when it reaches its end in the direction it plays, and it stops counting as complete once it moves away.
     const bool atEnd = !std::isinf(total) && (reversed ? target <= 0.0 : target >= total);
-    const bool arrived = atEnd && !completed && (first || (reversed ? previous > 0.0 : previous < total));
-    completed = atEnd && (completed || arrived);
+    const bool arrived = atEnd && !completed;
+    completed = atEnd;
 
     if (!arrived) {
         return;

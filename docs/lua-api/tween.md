@@ -806,7 +806,7 @@ print(door.angle) -- 90.0
 
 ### handle:cancel()
 
-Stops the tween for good and runs its `onCancel`. The fields keep their current values. A tween inside a timeline leaves it, and a timeline cancels the tweens inside it. Cancelling a tween that already left the engine does nothing.
+Stops the tween for good and runs its `onCancel`. The fields keep their current values. A tween inside a timeline leaves it, and a timeline whose end now lies before its playhead completes in the next frame. A timeline cancels the tweens inside it. Cancelling a tween that already left the engine does nothing.
 
 ```lua
 local tween = require('haylen.tween')

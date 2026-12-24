@@ -1079,6 +1079,32 @@ TEST(TimelineTest, PlaysOnWithATweenThatRepeatsForever) {
     EXPECT_DOUBLE_EQ(box.x, 0.0);
 }
 
+// The end of a timeline moves before the playhead once its longest item leaves, by a cancel or with its target, and the timeline then completes in the next frame.
+TEST(TimelineTest, CompletesOnceItsLongestItemLeaves) {
+    TweenRig rig;
+    for (const bool losesTarget : {false, true}) {
+        TweenRig::Box box;
+        auto target = std::make_unique<TweenRig::Box>();
+        int completions = 0;
+        auto longest = rig.tweenX(*target, 5.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
+        auto timeline = std::make_shared<Timeline>();
+        timeline->append(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false)).join(longest);
+        timeline->getCallbacks().complete = [&] { ++completions; };
+        rig.tweens.add(timeline);
+        rig.step(3.0);
+        if (losesTarget) {
+            target.reset();
+        } else {
+            longest->cancel();
+        }
+
+        rig.step(0.1);
+        rig.step(0.1);
+        EXPECT_EQ(completions, 1);
+        EXPECT_EQ(rig.tweens.size(), 0U);
+    }
+}
+
 TEST(TimelineTest, JoinsIntoTheFirstStepAndPlaysCallsAtOnce) {
     TweenRig rig;
     TweenRig::Box first;
