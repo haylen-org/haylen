@@ -545,6 +545,26 @@ TEST_F(Animator3DTest, RollsBackItsClipLayersAndFadesThroughAPartOfTheSnapshots)
     EXPECT_THROW(part.restore(19), std::invalid_argument);
 }
 
+// A step without a clip keeps how the next clip starts, so taking it back while a clip plays another way starts that clip again as the step would.
+TEST_F(Animator3DTest, RollsBackHowTheNextClipStarts) {
+    Animator3D animator = addAnimator(getTree()->add({.name = "Character"}));
+    animator.setSkeleton(arm());
+    animator.addClip(reach());
+    core::StatePart<Animator3D> part(animator);
+    part.save(0);
+    const std::uint64_t still = animator.computeStateHash();
+
+    animator.setClip("reach");
+    animator.setSpeed(2.0F);
+    animator.setLoop(animation::Loop::PingPong);
+    part.restore(0);
+    EXPECT_FALSE(animator.isPlaying());
+    EXPECT_EQ(animator.computeStateHash(), still);
+    animator.setClip("reach");
+    EXPECT_EQ(animator.getSpeed(), 1.0F);
+    EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
+}
+
 TEST_F(Animator3DTest, RefusesLayersItCannotPlay) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});

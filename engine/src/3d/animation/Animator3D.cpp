@@ -470,6 +470,8 @@ void Animator3D::restore(const State& state) {
         animator.clip = state.clip;
         animator.start();
     }
+    // The start of a clip keeps how the clip before it played, which a restore takes from the state instead.
+    animator.options = state.options;
     if (state.player) {
         animator.player->restore(*state.player);
     }
