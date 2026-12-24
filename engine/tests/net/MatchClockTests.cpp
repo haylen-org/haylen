@@ -319,9 +319,36 @@ TEST_F(MatchClockTest, RaisesTheInputDelayByALateCommandAtOnceAndGivesItBackSlow
     clock.addArrival(2);
     EXPECT_EQ(clock.getInputRise(), 6U);
     static_cast<void>(clock.advance(0.2));
-    clock.addArrival(2);
+    clock.addArrival(0);
     clock.addArrival(2);
     EXPECT_EQ(clock.getInputRise(), 5U);
+
+    // After the first step one more comes back in each half second, while the smallest margin leaves room for it.
+    static_cast<void>(clock.advance(0.4));
+    clock.addArrival(2);
+    EXPECT_EQ(clock.getInputRise(), 5U);
+    static_cast<void>(clock.advance(0.2));
+    clock.addArrival(3);
+    EXPECT_EQ(clock.getInputRise(), 4U);
+    static_cast<void>(clock.advance(0.6));
+    clock.addArrival(3);
+    EXPECT_EQ(clock.getInputRise(), 3U);
+
+    // Without room, or after a late command, the calm time starts again.
+    static_cast<void>(clock.advance(0.3));
+    clock.addArrival(1);
+    static_cast<void>(clock.advance(0.3));
+    clock.addArrival(5);
+    static_cast<void>(clock.advance(0.6));
+    clock.addArrival(5);
+    EXPECT_EQ(clock.getInputRise(), 3U);
+    static_cast<void>(clock.advance(4.5));
+    clock.addArrival(5);
+    EXPECT_EQ(clock.getInputRise(), 2U);
+    clock.addArrival(-1);
+    static_cast<void>(clock.advance(0.6));
+    clock.addArrival(5);
+    EXPECT_EQ(clock.getInputRise(), 3U);
 }
 
 TEST_F(MatchClockTest, BringsTheCommandsOfSlowAndUnevenFramesInTime) {

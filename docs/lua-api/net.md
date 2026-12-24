@@ -429,7 +429,7 @@ Makes a [`MatchClock`](#matchclock), the clock that numbers the fixed steps of a
 | `minInputDelay` | integer | `0` | The fewest steps by which the input of the player waits before the simulation applies it. |
 | `maxInputDelay` | integer | `8` | The most steps by which the input of the player waits. Set it equal to `minInputDelay` for a fixed delay. |
 | `maxInputRise` | integer | `4` | The steps that one late command adds to the delay at most, once the player hands [`clock:addArrival`](#clockaddarrivalmargin) how early its commands arrive. The value `0` keeps the delay to what the answers tell. |
-| `calmTime` | number | `5` | The seconds without a late command after which the delay gives back one of those steps, above `0`. |
+| `calmTime` | number | `5` | The seconds without a late command after which the delay starts to give those steps back, above `0`. |
 | `samples` | integer | `16` | The latest answers of the authority that the clock reads, from `1` to `256`. |
 
 ```lua
@@ -1783,7 +1783,7 @@ clock:addSample(answer.pong, answer.step)
 
 Adds how early a command of this player reached the authority, as the authority tells it. The integer `margin` is the count of the steps that the authority still had to run before the step of the command: `0` for a command that came just in time, and below `0` for a late one, whose step ran without it. The round trip does not show how long the frames of a slow machine hold its commands back, so only these margins do.
 
-A late command raises [`clock.inputDelay`](#clockinputdelay) at once by the steps it was late, at most `maxInputRise`, and further late ones count again only once a command with the raised delay can have arrived. The delay gives one step back after each `calmTime` without a late command, so it does not swing. A clock that never hears a margin keeps the delay that its answers tell, and one without an answer of the authority ignores the margins.
+A late command raises [`clock.inputDelay`](#clockinputdelay) at once by the steps it was late, at most `maxInputRise`, and further late ones count again only once a command with the raised delay can have arrived. After `calmTime` without a late command the delay gives one step back, and then one more in each half second while every margin is `2` or more. A clock that never hears a margin keeps the delay that its answers tell, and one without an answer of the authority ignores the margins.
 
 ```lua
 -- On the authority, for each packet with new commands: the first new one tells how early the player is.

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <stdexcept>
 
 namespace haylen::net {
@@ -75,15 +76,12 @@ void MatchClock::addArrival(std::int64_t margin) noexcept {
     }
 
     if (margin >= 0) {
-        // The delay comes back slowly, one step after each calm time, so it does not swing on a machine that is late from time to time.
-        if (inputRise > 0 && time - calmSince >= settings.calmTime) {
-            --inputRise;
-            calmSince = time;
-        }
+        giveBack(margin);
         return;
     }
 
-    calmSince = time;
+    returning = false;
+    startCalm();
     if (time < nextRise) {
         return;
     }
@@ -91,7 +89,34 @@ void MatchClock::addArrival(std::int64_t margin) noexcept {
     const std::int64_t most = settings.maxInputRise;
     const auto late = static_cast<std::uint32_t>(-std::max(margin, -most));
     inputRise += std::min(late, settings.maxInputDelay - getInputDelay());
-    nextRise = time + std::max(roundTrip * 1.5, kShortestAnswer);
+    nextRise = time + getAnswerTime();
+}
+
+// The first step comes back after the calm time, so the delay does not swing on a machine that is late from time to time. The next ones follow quickly while every command keeps room for one step less, and without that room the calm time starts again.
+void MatchClock::giveBack(std::int64_t margin) noexcept {
+    leastMargin = std::min(leastMargin, margin);
+    const double wait = returning ? std::max(kReturnTime, getAnswerTime()) : settings.calmTime;
+    if (inputRise == 0 || time - calmSince < wait) {
+        return;
+    }
+
+    const bool room = !returning || leastMargin >= kReturnMargin;
+    if (room) {
+        --inputRise;
+    }
+
+    returning = room;
+    startCalm();
+}
+
+void MatchClock::startCalm() noexcept {
+    calmSince = time;
+    leastMargin = std::numeric_limits<std::int64_t>::max();
+}
+
+// The time that a change of the delay takes to show in the margins that the authority tells.
+double MatchClock::getAnswerTime() const noexcept {
+    return std::max(roundTrip * 1.5, kShortestAnswer);
 }
 
 std::uint32_t MatchClock::getInputDelay() const noexcept {

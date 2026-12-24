@@ -27,7 +27,7 @@ class MatchClock final {
         std::uint32_t maxInputDelay = 8;
         // The steps that one late command adds to the delay of the input at most, or 0 to keep the delay to what the samples tell.
         std::uint32_t maxInputRise = 4;
-        // The seconds without a late command after which the delay of the input gives back one of the steps that late commands added.
+        // The seconds without a late command after which the delay of the input starts to give back the steps that late commands added.
         double calmTime = 5.0;
         // The latest samples that the estimates of the clock read.
         std::uint32_t samples = 16;
@@ -124,10 +124,19 @@ class MatchClock final {
     // The shortest time that a raised delay takes to show in the commands that arrive, which holds on a network without latency.
     static constexpr double kShortestAnswer = 0.1;
 
+    // The time between two steps that the delay gives back once the calm time passed, a change of the speed of the player that nobody sees.
+    static constexpr double kReturnTime = 0.5;
+
+    // The smallest margin of that time that lets one more step go. It is 2, so the commands still arrive with a step to spare once the step is gone.
+    static constexpr std::int64_t kReturnMargin = 2;
+
     static void validate(const Options& options);
 
     [[nodiscard]] double getTarget() const noexcept;
     [[nodiscard]] std::uint32_t getSampledDelay() const noexcept;
+    [[nodiscard]] double getAnswerTime() const noexcept;
+    void giveBack(std::int64_t margin) noexcept;
+    void startCalm() noexcept;
     void resync() noexcept;
     void estimate() noexcept;
 
@@ -145,6 +154,8 @@ class MatchClock final {
     std::uint32_t inputRise = 0;
     double nextRise = 0.0;
     double calmSince = 0.0;
+    std::int64_t leastMargin = 0;
+    bool returning = false;
 };
 
 } // namespace haylen::net
