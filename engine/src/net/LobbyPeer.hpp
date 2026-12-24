@@ -169,9 +169,10 @@ class LobbyPeer final : public PeerProvider {
     Peer::Role role = Peer::Role::Member;
     std::uint32_t station = 0;
 
-    // The ways in the order that two players who both offer them take: UDP reaches the other player without the handshakes of WebRTC, which a page of a browser alone needs.
     // The session over WebRTC among the ways, which the peer moves on, while the network plugin moves the sessions over UDP on.
     std::shared_ptr<WebRtcSession> webRtc;
+
+    // The ways in the order that two players who both offer them take: UDP reaches the other player without the handshakes of WebRTC, which a page of a browser alone needs.
     std::array<Way, 2> ways;
     std::map<std::uint32_t, Link> links;
     PeerEvents events;
