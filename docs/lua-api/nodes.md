@@ -519,7 +519,7 @@ nodes.addComponentType({
 
 ### nodes.componentTypes()
 
-Returns a list of the registered [component types](#component), each a table with `name`, `dimensions`, a list of the dimensions whose nodes take it, `2` and `3`, `phases`, a list of `'fixedUpdate'`, `'update'`, `'lateUpdate'` and `'afterTransforms'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
+Returns a list of the registered [component types](#component), each a table with `name`, `dimensions`, a list of the dimensions whose nodes take it, `2` and `3`, `phases`, a list of `'fixedUpdate'`, `'update'`, `'lateUpdate'` and `'afterTransforms'`, which is empty for a type whose components run in no phase, such as `'camera3d'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
 
 ```lua
 local nodes = require('haylen.nodes')

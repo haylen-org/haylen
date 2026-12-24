@@ -130,7 +130,7 @@ function Components:attach()
     animation3d.animator(self.component):addClip(self.spin)
 end
 
--- Every registered component type of 3D nodes with its phases and its properties.
+-- Every registered component type of 3D nodes with its phases and its properties. A type that only holds values, such as a camera, runs in no phase.
 function Components.describeTypes()
     local lines = {}
     for _, type in ipairs(nodes.componentTypes()) do
@@ -139,7 +139,8 @@ function Components.describeTypes()
             for _, property in ipairs(type.properties) do
                 names[#names + 1] = property.name
             end
-            lines[#lines + 1] = string.format('%s runs in %s and takes %s', type.name, table.concat(type.phases, ' and '), table.concat(names, ', '))
+            local phases = #type.phases > 0 and table.concat(type.phases, ' and ') or 'no phase'
+            lines[#lines + 1] = string.format('%s runs in %s and takes %s', type.name, phases, table.concat(names, ', '))
         end
     end
     return lines
