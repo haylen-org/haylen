@@ -7901,8 +7901,9 @@ TEST_P(GpuRenderer3DTest, GathersTheLightOfASunIntoLinesUnderTheWaterAlone) {
         GTEST_SKIP() << support.reason;
     }
 
+    // The caustics keep up to eight times the mean light of a place, so a bed of 0.1 draws its brightest line at 0.8, inside what the image holds.
     const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
-    const graphics3d::Material3D gray = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Lambert, .baseColor = math::Color::fromLinear({0.3F, 0.3F, 0.3F, 1.0F})});
+    const graphics3d::Material3D gray = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Lambert, .baseColor = math::Color::fromLinear({0.1F, 0.1F, 0.1F, 1.0F})});
     static_cast<void>(world->add({.mesh = box, .materials = {gray}, .transform = math::Mat4::compose({0.0F, -4.5F, 0.0F}, math::Quat::identity(), {40.0F, 1.0F, 40.0F})}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}}));
     camera.position = {0.0F, -0.5F, 0.01F};
@@ -7924,19 +7925,21 @@ TEST_P(GpuRenderer3DTest, GathersTheLightOfASunIntoLinesUnderTheWaterAlone) {
     // clang-format on
     const graphics::Image lines = readScene();
     const auto [mean, most] = measure(lines);
-    EXPECT_NEAR(mean, 0.3F, 0.05F);
-    EXPECT_GT(most, 0.5F);
+
+    // The lines of these waves that pass eight times the mean hold about 0.065 of the light, which the bed loses, so its mean lies near 0.0935.
+    EXPECT_NEAR(mean, 0.1F, 0.01F);
+    EXPECT_GT(most, 0.3F);
 
     // The lines wander with the time of the water alone.
     water->setTime(1.5);
     const graphics::Image moved = readScene();
     EXPECT_GT(countChangedPixels(moved, lines), kSize * kSize / 4);
-    EXPECT_NEAR(measure(moved).first, 0.3F, 0.05F);
+    EXPECT_NEAR(measure(moved).first, 0.1F, 0.01F);
 
     water->setLevel(-8.0F);
     const auto [plain, highest] = measure(readScene());
-    EXPECT_NEAR(plain, 0.3F, 0.01F);
-    EXPECT_NEAR(highest, 0.3F, 0.01F);
+    EXPECT_NEAR(plain, 0.1F, 0.0033F);
+    EXPECT_NEAR(highest, 0.1F, 0.0033F);
 
     const std::shared_ptr<graphics3d::Water3D> second = addWater(addSea(4, 40.0F));
     second->setCaustics(true);
