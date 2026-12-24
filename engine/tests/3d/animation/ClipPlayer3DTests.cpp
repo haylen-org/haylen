@@ -102,6 +102,21 @@ TEST_F(ClipPlayer3DTest, StopsAtTheEndOnce) {
     EXPECT_EQ(player.getTime(), 0.75F);
 }
 
+// An attack that ended plays again once its time goes back to its start, with the event at its first frame, the others and its end.
+TEST_F(ClipPlayer3DTest, PlaysAgainAfterItsEnd) {
+    ClipPlayer3D player(clip, {.loop = animation::Loop::Once});
+    listen(player);
+    for (int attack = 0; attack < 2; ++attack) {
+        reported.clear();
+        player.setTime(0.0F);
+        player.update(0.7F);
+        EXPECT_FALSE(player.isFinished());
+        player.update(0.7F);
+        EXPECT_TRUE(player.isFinished());
+        EXPECT_EQ(reported, (std::vector<std::string>{"start", "middle", "end", "complete"}));
+    }
+}
+
 // A player that turns at the ends plays forward and back, reports the event at each end once per turn and the event between on both ways.
 TEST_F(ClipPlayer3DTest, TurnsAtTheEnds) {
     ClipPlayer3D player(clip, {.loop = animation::Loop::PingPong});

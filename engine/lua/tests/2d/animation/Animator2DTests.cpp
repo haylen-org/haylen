@@ -102,6 +102,11 @@ TEST_F(Animator2DTest, ReportsEventsToOwnedListeners) {
     fixture.frames(70);
     EXPECT_EQ(lua("return table.concat(heard, ',') .. ' ' .. tostring(animator.finished)"), "step 0.5 left,complete:wave true");
 
+    // A clip that ended plays again from its first frame, with its events and its end.
+    fixture.runLua("heard = {} animator.clip = 'wave' animator.time = 0");
+    fixture.frames(70);
+    EXPECT_EQ(lua("return table.concat(heard, ',') .. ' ' .. tostring(animator.finished)"), "step 0.5 left,complete:wave true");
+
     fixture.runLua("heard = {} owner = nil collectgarbage() collectgarbage() animator.time = 0");
     fixture.frames(40);
     EXPECT_EQ(lua("return #heard"), "0");

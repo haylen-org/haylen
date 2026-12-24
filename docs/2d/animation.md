@@ -264,6 +264,34 @@ Four parts split the work, as in 3D:
 - An animator is the `animator2d` [component](nodes.md#other-components) of a 2D node, and `animation2d.animator(component)` returns its `Animator2D` handle. It keeps a pose of its `skeleton` and plays the clip that its `clip` names on that pose in every frame. Layers mix more clips over that one, as the section [Layers of an animator](#layers-of-an-animator) explains.
 - The `skeleton2d` component of the same node draws the pose of the animator of its node. The pose lies in the space of the node, so the node moves, turns, scales and tints the character, and the tree draws it in its order with the other drawables of its nodes.
 
+Setting the clip that an animator plays already changes nothing, so a clip plays again once its `time` goes back to `0`. An attack of `'once'` therefore starts with both, and a second press strikes again from the first frame, with the events of the clip and `'complete'`:
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local input = require('haylen.input')
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local tree = nodes2d.tree(scene.world(self))
+        local hero = tree:add({name = 'Hero', x = 400, y = 600, components = {skeleton2d = {}}})
+        self.animator = animation2d.animator(hero:addComponent('animator2d', {clip = 'idle'}))
+        self.animator.skeleton = assets.load('units/hero.skeleton')
+        self.animator:on('complete', function()
+            self.animator.clip, self.animator.loop = 'idle', 'loop'
+        end, {owner = self})
+    end,
+    update = function(self, dt)
+        if input.pressed('attack') then
+            self.animator.clip, self.animator.loop = 'attack', 'once'
+            self.animator.time = 0
+        end
+    end,
+})
+```
+
 ### Layers of an animator
 
 A layer plays one more clip of the skeleton over the clip of the animator, with its own time, loop and weight: `animator:addLayer(name, {clip, weight, loop, speed})`. Later layers mix over earlier ones, so a walk as the clip and a wave as a layer mix into a walking wave. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the legs to the walk.

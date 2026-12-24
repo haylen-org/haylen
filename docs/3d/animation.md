@@ -117,7 +117,7 @@ A `ClipPlayer3D` runs one clip over time. Each `player:update(dt)` moves its tim
 - `'once'` stops at the end and reports `'complete'`, such as an attack.
 - `'pingPong'` turns and plays the other way, such as a pendulum.
 
-A negative speed plays backward, and the player wraps or turns at the start the same way. A paused player keeps its time and reports nothing. Setting `player.time` moves the player without passing the events between, and the next update reports the events at that time.
+A negative speed plays backward, and the player wraps or turns at the start the same way. A paused player keeps its time and reports nothing. Setting `player.time` moves the player without passing the events between, and the next update reports the events at that time. Setting the clip that a player plays already changes nothing, so `player.time = 0` is what plays an attack of `'once'` again after its end.
 
 Events reach the listeners of `player:on('event', listener, {owner = owner})` as `{name, time, data}`, in the order the player passes them, on the frame thread inside the update. A listener ends with its owner, so nothing runs for a scene that is gone. An update far longer than the clip, such as after the app was in the background, reports the events of the last three passes it makes, as the 2D skeletons do. A glTF file holds no events, so the app gives a clip its own, as this example does for the steps of a walk:
 
@@ -348,6 +348,34 @@ scene.push({
             animator:addClip(clip)
         end
         animator:on('complete', function() print('The door is open.') end, {owner = self})
+    end,
+})
+```
+
+Setting the clip that an animator plays already changes nothing, so a clip plays again once its `time` goes back to `0`. An attack of `'once'` therefore starts with both, and a second press strikes again from the first frame, with the events of the clip and `'complete'`:
+
+```lua
+local animation3d = require('haylen.animation3d')
+local assets = require('haylen.assets')
+local input = require('haylen.input')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local knight = assets.load('models/knight.glb'):instantiate(nodes3d.tree(scene.world(self)))
+        self.animator = animation3d.animator(knight:component('animator3d'))
+        self.animator.clip = 'idle'
+        self.animator:on('complete', function()
+            self.animator:crossfade('idle', {seconds = 0.2})
+            self.animator.loop = 'loop'
+        end, {owner = self})
+    end,
+    update = function(self, dt)
+        if input.pressed('attack') then
+            self.animator.clip, self.animator.loop = 'attack', 'once'
+            self.animator.time = 0
+        end
     end,
 })
 ```

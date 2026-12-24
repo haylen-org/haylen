@@ -141,6 +141,11 @@ TEST_F(Animator3DTest, ReportsEventsToOwnedListeners) {
     fixture.frames(70);
     EXPECT_EQ(lua("return table.concat(heard, ' ') .. ' ' .. tostring(animator.finished)"), "step:true complete:walk true");
 
+    // A clip that ended plays again from its first frame, with its events and its end.
+    fixture.runLua("heard = {} animator.clip = 'walk' animator.time = 0");
+    fixture.frames(70);
+    EXPECT_EQ(lua("return table.concat(heard, ' ') .. ' ' .. tostring(animator.finished)"), "step:true complete:walk true");
+
     fixture.runLua("heard = {} owner = nil collectgarbage() collectgarbage() animator.time = 0");
     fixture.frames(30);
     EXPECT_EQ(lua("return #heard"), "0");
