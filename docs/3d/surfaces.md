@@ -760,6 +760,7 @@ local kCopies = 64 * 1024
 self.program = graphics.newComputeProgram(assets.shader('shaders/ring.shader'), 'ring')
 self.params = graphics.newBuffer(16, {usage = {'uniform'}, update = 'dynamic'})
 self.records = graphics.newBuffer(144 * kCopies, {usage = {'storage', 'vertex'}, update = 'dynamic'})
+self.time = 0
 
 function Ring.update(self, dt)
     local before = self.time

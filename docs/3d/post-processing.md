@@ -542,8 +542,9 @@ The same material in C++ names its passes in its options:
 #include <memory>
 #include <utility>
 
-#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/core/Engine.hpp"
 
 using haylen::graphics3d::PostMaterial3D;
 
@@ -563,6 +564,7 @@ The view draws each different mask of its effects once in a frame, after its G-b
 ```lua
 local lamp = world:add({mesh = lampMesh, materials = {glass}, layers = 2, stencil = 1})
 graphics3d.addPostEffect('glow', graphics3d.newBloom({intensity = 0.4}), {owner = self})
+-- The app added its post material under the name `palette` before.
 camera.post = {effects = {'glow', 'palette'}, glow = {mask = {layers = 2, stencil = 1}}, palette = {mask = {layers = 4, invert = true}}}
 ```
 
@@ -725,9 +727,14 @@ The renderer offers the effects by name. It offers the built-in ones as `ambient
 A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its `getTileChanges` lists, as sentences, what it draws differently in the tiles of a [large capture](rendering.md#captures). Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples, whose `upsample` brings an image smaller than the view to its size.
 
 ```cpp
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "haylen/3d/graphics/Denoiser3D.hpp"
-#include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/core/Engine.hpp"
 
 class Haze final : public haylen::graphics3d::ViewEffect3D {
   public:
