@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -31,6 +32,7 @@ class Buffer final {
     struct Change {
         const Transaction& transaction;
         const Document& before;
+        const Document& after;
         Source source = Source::Edit;
     };
 
@@ -59,15 +61,26 @@ class Buffer final {
     // Replaces the whole text and forgets the history, as loading a file does, with the caret at the start.
     void reset(Document text);
 
-    // Emits after every change of the text, once the buffer holds the new document and selection.
+    // Emits after every change of the text, once the buffer holds the new document and selection. A listener may edit the buffer, and every listener hears that change after the one that it hears now, so all of them hear the changes in the order they were made.
     core::Signal<const Change&> changed;
 
   private:
+    // A change that a listener made, which waits until every listener heard the change before it.
+    struct Waiting {
+        Transaction transaction;
+        Document before;
+        Document after;
+        Source source = Source::Edit;
+    };
+
     void commit(const Transaction& transaction, Document after, Source source);
+    void announce(const Change& change);
 
     Document document;
     Selection selection;
     History history;
+    std::deque<Waiting> waiting;
+    bool announcing = false;
 };
 
 } // namespace haylen::text

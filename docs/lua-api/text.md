@@ -323,7 +323,7 @@ Makes the next edit start a step of its own, even when it is typing that comes w
 
 ### buffer:on(event, listener, options)
 
-Listens to `'change'`, which calls the listener after every change of the text with the table `{changes, kind, source, before}`: the list of `{from, to, text}` changes in the offsets of the text before the change, the kind of the edit, what made it, `'edit'`, `'undo'`, `'redo'` or `'reset'`, and the `TextDocument` before it. It returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The text buffer has no event "<event>". Its only event is "change".`.
+Listens to `'change'`, which calls the listener after every change of the text with the table `{changes, kind, source, before, after}`: the list of `{from, to, text}` changes in the offsets of the text before the change, the kind of the edit, what made it, `'edit'`, `'undo'`, `'redo'` or `'reset'`, and the `TextDocument` before it and after it. A listener may edit the buffer, such as one that closes a bracket. Every listener then hears that edit after the change it hears now, so the document of the buffer may hold more edits than `after`, and all listeners hear the changes in the order they were made. It returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The text buffer has no event "<event>". Its only event is "change".`.
 
 ```lua
 local text = require('haylen.text')

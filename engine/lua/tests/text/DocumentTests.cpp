@@ -38,13 +38,14 @@ TEST_F(DocumentTest, ReadsDocumentsAndSearchesThem) {
 
 // Every edit, undo and redo reaches the listeners with its changes, its kind, what made it and the document before it.
 TEST_F(DocumentTest, EditsBuffersAndTellsListeners) {
-    fixture.runLua("buffer = text.newBuffer('hello', {pause = 1}) heard = {} owner = {} connection = buffer:on('change', function(event) heard[#heard + 1] = event.source .. ':' .. event.kind .. ':' .. event.before:text() .. ':' .. #event.changes end, {owner = owner})");
+    fixture.runLua("buffer = text.newBuffer('hello', {pause = 1}) heard = {} owner = {} connection = buffer:on('change', function(event) heard[#heard + 1] = event.source .. ':' .. event.kind .. ':' .. event.before:text() .. ':' .. #event.changes after = event.after:text() end, {owner = owner})");
     fixture.runLua("buffer.selection = 5 buffer:apply({changes = {{from = 5, text = ' you'}}, kind = 'typing', time = 1}) buffer:apply({changes = {{from = 9, text = '!'}}, kind = 'typing', time = 1.5})");
     EXPECT_EQ(lua("local s = buffer.selection return buffer.text .. ' ' .. s.ranges[1].head .. ' ' .. tostring(buffer.canUndo)"), "hello you! 10 true");
     EXPECT_EQ(lua("return tostring(buffer:undo()) .. ' ' .. buffer.text .. ' ' .. buffer.selection.ranges[1].head .. ' ' .. tostring(buffer:undo())"), "true hello 5 false");
     EXPECT_EQ(lua("buffer:redo() buffer:markSaved() local saved = buffer.saved buffer:replace(0, 1, 'J') return tostring(saved) .. ' ' .. tostring(buffer.saved) .. ' ' .. buffer.text"), "true false Jello you!");
     EXPECT_EQ(lua("buffer:beginGroup() buffer:replace(0, 0, 'a') buffer:replace(0, 0, 'b') buffer:endGroup() buffer:undo() return buffer.text"), "Jello you!");
     EXPECT_EQ(lua("return table.concat(heard, ',')"), "edit:typing:hello:1,edit:typing:hello you:1,undo:command:hello you!:1,redo:command:hello:1,edit:command:hello you!:1,edit:command:Jello you!:1,edit:command:aJello you!:1,undo:command:baJello you!:1");
+    EXPECT_EQ(lua("return after"), "Jello you!");
     EXPECT_EQ(lua("connection:disconnect() buffer:reset('new') return #heard .. ' ' .. buffer.text .. ' ' .. tostring(buffer.canUndo)"), "8 new false");
     EXPECT_EQ(lua("local before = buffer.revision buffer:apply({changes = {}, kind = 'format'}) local formatted = buffer.revision buffer:undo() return tostring(buffer.revision == before) .. ' ' .. tostring(buffer:hasRevision(formatted)) .. ' ' .. buffer.text"), "true true new");
     EXPECT_EQ(lua("buffer:apply({changes = {{from = 3, text = '?'}}, kind = 'typing', time = 5}) buffer:breakGroup() buffer:apply({changes = {{from = 4, text = '?'}}, kind = 'typing', time = 5.1}) buffer:undo() local once = buffer.text buffer:undo() return once .. ' ' .. buffer.text"), "new? new");

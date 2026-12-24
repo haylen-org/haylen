@@ -17,8 +17,8 @@ RuleHighlighter::RuleHighlighter(std::shared_ptr<const HighlightRules> highlight
 
 RuleHighlighter::RuleHighlighter(std::shared_ptr<const HighlightRules> highlightRules, Buffer& text) : RuleHighlighter(std::move(highlightRules), text.getDocument()) {
     // clang-format off
-    connection = core::ScopedConnection(text.changed.connect([this, &text](const Buffer::Change& change) {
-        edit(change.transaction.changes, text.getDocument());
+    connection = core::ScopedConnection(text.changed.connect([this](const Buffer::Change& change) {
+        edit(change.transaction.changes, change.after);
     }));
     // clang-format on
 }

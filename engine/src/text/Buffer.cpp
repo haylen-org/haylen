@@ -1,5 +1,6 @@
 #include "haylen/text/Buffer.hpp"
 
+#include <exception>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -89,16 +90,47 @@ void Buffer::reset(Document text) {
     whole.push_back({.from = 0, .to = document.size(), .text = text.getText()});
     const Transaction transaction{.changes = ChangeSet(document.size(), std::move(whole)), .selectionBefore = selection, .selectionAfter = Selection::cursor(0)};
     history.clear();
-    const Document before = std::exchange(document, std::move(text));
-    selection = transaction.selectionAfter;
-    changed.emit({.transaction = transaction, .before = before, .source = Source::Reset});
+    commit(transaction, std::move(text), Source::Reset);
 }
 
 // The document before stays alive for the listeners, which read it to find the lines that the changes touched.
 void Buffer::commit(const Transaction& transaction, Document after, Source source) {
     const Document before = std::exchange(document, std::move(after));
+    const Document edited = document;
     selection = transaction.selectionAfter;
-    changed.emit({.transaction = transaction, .before = before, .source = source});
+    announce({.transaction = transaction, .before = before, .after = edited, .source = source});
+}
+
+// A listener that fails keeps no other from hearing the changes, since a highlighter that missed one would highlight another text, and the first failure reaches the caller of the first edit.
+void Buffer::announce(const Change& change) {
+    if (announcing) {
+        waiting.push_back({.transaction = change.transaction, .before = change.before, .after = change.after, .source = change.source});
+        return;
+    }
+
+    std::exception_ptr failure;
+    // clang-format off
+    const auto tell = [this, &failure](const Change& told) {
+        try {
+            changed.emitToAll(told);
+        } catch (...) {
+            failure = failure ? failure : std::current_exception();
+        }
+    };
+    // clang-format on
+
+    announcing = true;
+    tell(change);
+    while (!waiting.empty()) {
+        const Waiting next = std::move(waiting.front());
+        waiting.pop_front();
+        tell({.transaction = next.transaction, .before = next.before, .after = next.after, .source = next.source});
+    }
+
+    announcing = false;
+    if (failure) {
+        std::rethrow_exception(failure);
+    }
 }
 
 } // namespace haylen::text

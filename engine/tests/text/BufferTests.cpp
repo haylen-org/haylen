@@ -110,6 +110,25 @@ TEST_F(BufferTest, TellsListenersWhatEachChangeDid) {
     EXPECT_EQ(buffer.getSelection().getMain().head, 0U);
 }
 
+// An editor that closes brackets edits the text from its listener, and the listeners after it hear both edits in the order they were made, each with the text that it left, also when one of them fails.
+TEST_F(BufferTest, TellsEveryListenerTheEditsOfAListenerInOrder) {
+    // clang-format off
+    const core::ScopedConnection closing(buffer.changed.connect([this](const Buffer::Change& change) {
+        if (change.transaction.changes.getChanges().front().text == "(") {
+            buffer.replace(6, 6, ")");
+            throw std::runtime_error("The editor failed.");
+        }
+    }));
+    // clang-format on
+    std::vector<std::string> heard;
+    const core::ScopedConnection connection(buffer.changed.connect([&heard](const Buffer::Change& change) { heard.push_back(change.before.getText() + ">" + change.after.getText()); }));
+    EXPECT_THROW(buffer.replace(5, 5, "("), std::runtime_error);
+    EXPECT_EQ(heard, (std::vector<std::string>{"hello>hello(", "hello(>hello()"}));
+
+    buffer.replace(0, 0, "_");
+    EXPECT_EQ(heard.back(), "hello()>_hello()");
+}
+
 TEST_F(BufferTest, RefusesEditsThatDoNotFit) {
     EXPECT_THROW(buffer.apply({.changes = ChangeSet(3, {}), .selectionBefore = {}, .selectionAfter = {}}), std::invalid_argument);
     EXPECT_THROW(buffer.apply({.changes = ChangeSet(5, {{.from = 0, .to = 0, .text = "x"}}), .selectionBefore = {}, .selectionAfter = Selection::cursor(9)}), std::invalid_argument);

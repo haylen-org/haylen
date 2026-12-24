@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/text/Buffer.hpp"
 #include "haylen/text/RuleHighlighter.hpp"
 
@@ -89,6 +90,25 @@ TEST_F(RuleHighlighterTest, GoesOnWithTheLinesThatWaitedBeforeAnEdit) {
 
     EXPECT_LT(updates, 10);
     EXPECT_EQ(describe(highlighter, 99), "int:type =:operator 1:number ;:punctuation");
+}
+
+// A listener that edits the text as the person types, such as one that adds a line after an `end`, leaves the highlighter that listens after it in step with the text.
+TEST_F(RuleHighlighterTest, FollowsTheEditsOfAnotherListener) {
+    // clang-format off
+    const core::ScopedConnection adding(buffer.changed.connect([this](const Buffer::Change& change) {
+        if (change.transaction.changes.getChanges().front().text == "\n\n\n") {
+            const std::size_t end = buffer.getDocument().size();
+            buffer.replace(end, end, "return");
+        }
+    }));
+    // clang-format on
+    buffer.reset(Document("local a\nend"));
+    RuleHighlighter highlighter(builtIn("lua"), buffer);
+    static_cast<void>(highlighter.update(std::chrono::seconds(1)));
+    buffer.replace(11, 11, "\n\n\n");
+    EXPECT_TRUE(highlighter.update(std::chrono::seconds(1)));
+    EXPECT_EQ(describe(highlighter, 1), "end:keyword");
+    EXPECT_EQ(describe(highlighter, 4), "return:keyword");
 }
 
 } // namespace haylen::text

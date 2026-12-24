@@ -184,7 +184,7 @@ int BufferBinding::breakGroup(lua_State* L) {
     return 0;
 }
 
-// Listens with `on('change', function[, {owner}])`, called with `{changes, kind, source, before}` after every change of the text. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on('change', function[, {owner}])`, called with `{changes, kind, source, before, after}` after every change of the text. A listener ends with its owner, and without one it takes the default owner.
 int BufferBinding::on(lua_State* L) {
     haylen::text::Buffer& buffer = lua::Userdata::check<haylen::text::Buffer>(L, 1);
     const auto name = lua::Stack::read<std::string_view>(L, 2);
@@ -253,7 +253,7 @@ void BufferBinding::notify(const lua::Owners::Function& function, lua_State* mai
             return;
         }
 
-        lua_createtable(state, 0, 4);
+        lua_createtable(state, 0, 5);
         pushChanges(state, change.transaction.changes);
         lua_setfield(state, -2, "changes");
         lua::Stack::push(state, change.transaction.kind);
@@ -262,6 +262,8 @@ void BufferBinding::notify(const lua::Owners::Function& function, lua_State* mai
         lua_setfield(state, -2, "source");
         lua::Userdata::emplace<haylen::text::Document>(state, change.before);
         lua_setfield(state, -2, "before");
+        lua::Userdata::emplace<haylen::text::Document>(state, change.after);
+        lua_setfield(state, -2, "after");
         lua::Runtime::protectedCall(state, 1, 0);
     });
     // clang-format on
