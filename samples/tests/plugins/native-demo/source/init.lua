@@ -34,7 +34,7 @@ function demo.parameters()
     return handle.parameters
 end
 
--- Sends any JSON value to the native part, which answers on the main thread with `{echo, thread, language}`.
+-- Sends any JSON value to the native part, which answers with `{echo, thread, language}`, where `thread` names the thread that answered.
 function demo.echoAsync(value)
     return handle:callAsync('echo', {value = value})
 end
@@ -206,7 +206,7 @@ function demo.openScreenAsync(options)
     return handle:openScreenAsync('confirm', {title = 'Native Demo', question = 'Does the app get an answer?'}, options)
 end
 
--- Opens the same question in SwiftUI, which only Apple platforms have: over the app on iOS, iPadOS and tvOS and in a window of its own on Mac Catalyst and macOS. It answers like `openScreen`, and its Close button fails the call with the code `cancelled`.
+-- Opens the same question in SwiftUI, which only Apple platforms have: over the app on iOS, iPadOS and tvOS and in a window of its own on Mac Catalyst and macOS. It answers like `demo.openScreenAsync`, and its Close button fails the call with the code `cancelled`.
 function demo.openSwiftUIScreenAsync(options)
     return handle:openScreenAsync('swiftUI', {title = 'SwiftUI', question = 'Does the SwiftUI screen answer the app?'}, options)
 end

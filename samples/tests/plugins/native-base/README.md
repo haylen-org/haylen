@@ -27,7 +27,7 @@ Each native part keeps the helper in a type of its own, which the native part of
 | --- | --- | --- |
 | iOS, Mac Catalyst, tvOS, visionOS, macOS | `NativeBase.describe(_:)` of `apple/NativeBase.swift` | The Apple sources of every plugin compile into the one app target, so Swift calls `NativeBase.describe("Hello")`. |
 | Android | `NativeBase.describe(text)` of the Kotlin package `com.haylen.plugins.nativebase` | The Android backend adds `api(project(":native-base"))` to the build script of the module of each plugin that depends on it, so Kotlin imports `com.haylen.plugins.nativebase.NativeBase`. |
-| Web | The named export `describe` of `web/native-base.js` | The page maps `haylen-plugin:native-base` to the module of the plugin, so a module imports `import { describe } from "haylen-plugin:native-base";` and shares its one instance. |
+| Web | The static method `describe` of the class that `web/native-base.js` exports | The page maps `haylen-plugin:native-base` to the module of the plugin, so a module writes `import NativeBase from "haylen-plugin:native-base";`, calls `NativeBase.describe("Hello")` and shares its one instance. |
 | Desktop player, Windows, Linux | None | The plugin works with its Lua API alone there, so its calls fail with the code `noHandler`. |
 
 The plugin needs no setup on any platform.

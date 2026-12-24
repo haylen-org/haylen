@@ -1,4 +1,4 @@
-// Web part of the Native Demo plugin, built on the DOM alone, with the simulations of SDKs in `simulations.js` and what both share in `demo-shared.js`. The page imports this module before the runtime starts and calls its `load` function with the context of the plugin, which hands it to the class of the plugin.
+// Web part of the Native Demo plugin, built on the DOM alone, with the simulations of SDKs in `simulations.js` and what both share in `demo-shared.js`. The page imports this module before the runtime starts and calls `start` of the class that it exports with the context of the plugin.
 import NativeBase from "haylen-plugin:native-base";
 import { NativeDemoShared } from "./demo-shared.js";
 import { NativeDemoSimulations } from "./simulations.js";

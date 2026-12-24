@@ -9,7 +9,7 @@ import AppKit
 import UIKit
 #endif
 
-// Native part of the Native Demo plugin on iOS, iPadOS, Mac Catalyst, tvOS and macOS, built on the frameworks of the system alone, with the simulations of SDKs in `NativeDemoDevice` and `NativeDemoStore`. The runtime creates it by the class name that `plugin.json` gives and starts it while the app launches, and the plugin becomes the delegate of the notification center there, before launching ends, so the tap on a notification that launched the app reaches it.
+// Native part of the Native Demo plugin on iOS, iPadOS, Mac Catalyst, tvOS, visionOS and macOS, built on the frameworks of the system alone, with the simulations of SDKs in `NativeDemoDevice` and `NativeDemoStore`. The runtime creates it by the class name that `plugin.json` gives and starts it while the app launches, and the plugin becomes the delegate of the notification center there, before launching ends, so the tap on a notification that launched the app reaches it.
 @objc(NativeDemoPlugin)
 final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDelegate {
     struct Empty: Codable {}
