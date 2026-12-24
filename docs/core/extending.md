@@ -819,7 +819,7 @@ class StairsCurve final : public haylen::ai::CurveShapeProvider {
 ```
 
 ```cpp
-curves.add("tactics.stairs", stairs.getClient(), owner);
+const HaylenHandle added = curves.add("tactics.stairs", stairs.getClient(), owner);
 ```
 
 ```lua
@@ -891,7 +891,7 @@ class CloudSaves final : public haylen::storage::SaveBackendProvider {
 ```
 
 ```cpp
-backends.add("cloud.saves", saves.getClient(), owner);
+const HaylenHandle added = backends.add("cloud.saves", saves.getClient(), owner);
 ```
 
 ### A font format
@@ -944,7 +944,7 @@ class SealedFonts final : public haylen::text::FontFormatProvider {
 ```
 
 ```cpp
-formats.add(sealed.getClient(), owner);
+const HaylenHandle added = formats.add(sealed.getClient(), owner);
 ```
 
 ### Elements for screen readers
@@ -1355,7 +1355,7 @@ class MapViews final : public haylen::platform::NativeViewMakerProvider {
 ```
 
 ```cpp
-makers.add("maps", "map", views.getClient(), owner);
+const HaylenHandle added = makers.add("maps", "map", views.getClient(), owner);
 ```
 
 ### A hook of the messages of Windows
@@ -1387,5 +1387,5 @@ class TrayMessages final : public haylen::platform::WindowsMessageHookProvider {
 ```
 
 ```cpp
-messages.add(tray.getClient(), owner);
+const HaylenHandle added = messages.add(tray.getClient(), owner);
 ```

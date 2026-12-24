@@ -1147,7 +1147,7 @@ class MapsModule final : public haylen::lua::ModuleProvider {
     }
 };
 
-modules.add("maps", mapsModule.getClient(), owner);
+const HaylenHandle added = modules.add("maps", mapsModule.getClient(), owner);
 ```
 
 ### Searchers of modules
@@ -1162,7 +1162,7 @@ class LevelSearcher final : public haylen::lua::SearcherProvider {
     }
 };
 
-searchers.add(levelSearcher.getClient(), owner);
+const HaylenHandle added = searchers.add(levelSearcher.getClient(), owner);
 ```
 
 ```lua
@@ -1182,7 +1182,7 @@ class AnalyticsAutoload final : public haylen::lua::AutoloadProvider {
     }
 };
 
-autoloads.add(analyticsAutoload.getClient(), owner);
+const HaylenHandle added = autoloads.add(analyticsAutoload.getClient(), owner);
 ```
 
 ### Objects of registered types
@@ -1213,7 +1213,7 @@ class GeocoderService final : public haylen::lua::ServiceProvider {
     HaylenInstance instance;
 };
 
-services.add("maps.Geocoder", geocoderService.getClient(), owner);
+const HaylenHandle added = services.add("maps.Geocoder", geocoderService.getClient(), owner);
 ```
 
 ```lua

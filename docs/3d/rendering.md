@@ -977,7 +977,7 @@ class GoalDrawer final : public haylen::debug::DrawerProvider {
 };
 
 // The plugin keeps the drawer, and the end of the owner removes it.
-drawings.add("goals", drawer.getClient(), owner);
+const HaylenHandle added = drawings.add("goals", drawer.getClient(), owner);
 ```
 
 Code that knows what to show only at one moment, such as a ray that hit or a jump that failed, draws into [`graphics3d.debugDraw`](../lua-api/graphics3d.md#graphics3ddebugdraw), or `Renderer3D::getDebugDraw` in C++, from any update or callback and without a drawing to turn on. Its lines show in every view of the next frame, or for the seconds of the option `duration`.
