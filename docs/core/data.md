@@ -135,4 +135,6 @@ const std::string token = Base64::encode(Crypto::randomBytes(24), Base64::Alphab
 | Part | Native platforms | Web |
 | --- | --- | --- |
 | Digests, authentication codes, random bytes, identifiers, `Base64` and `Hex` | Yes | Yes |
-| Encryption, RSA, `pbkdf2`, `hkdf` and passwords | Yes | No. The functions throw, since the web build carries no library for them. |
+| Encryption, RSA, `pbkdf2`, `hkdf` and passwords | Yes | No |
+
+The web build carries no library for the second row, so each of its functions throws there with `HAYLEN_RESULT_UNSUPPORTED` and a sentence that says what to do, such as `The function "Crypto::encrypt" does not work on this platform. Haylen has no encryption, RSA, derived keys or passwords here, as in every browser. Do this part on a server.` A page sends the data to a server over HTTPS, and the server encrypts it or checks the password. A port of Haylen whose platform brings no such library answers the same way.

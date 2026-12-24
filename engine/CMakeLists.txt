@@ -1420,6 +1420,13 @@ else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/net/unavailable/Quic.cpp src/net/unavailable/WebTransportListener.cpp)
 endif()
 
+# The encryption, RSA, the derived keys and the passwords of `core::Crypto` need the library of cryptography that Varn builds with its driver `OPENSSL` or that a port brings, while its driver `PORTABLE`, which the page of a browser takes, has the digests alone.
+if(VARN_CRYPTO_DRIVER MATCHES "^(OPENSSL|EXTERNAL)$")
+  list(APPEND HAYLEN_ENGINE_SOURCES src/core/varn/Crypto.cpp)
+else()
+  list(APPEND HAYLEN_ENGINE_SOURCES src/core/unavailable/Crypto.cpp)
+endif()
+
 # A direct session needs the UDP sockets of Varn and tells the other player the addresses that the system of the build lists.
 if(NOT VARN_SOCKET_DRIVER STREQUAL "DUMMY" AND HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
   list(APPEND HAYLEN_ENGINE_SOURCES src/net/${HAYLEN_SYSTEM_API}/LocalAddresses.cpp)

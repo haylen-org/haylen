@@ -12,7 +12,7 @@
 
 namespace haylen::core {
 
-// The cryptography of an app: digests, authentication codes, random bytes, encryption, key derivation and passwords. Every function runs on any thread, throws `std::runtime_error` with the reason when it cannot answer and never logs what it was given. The passwords, the encryption and the derivation of keys fail in a browser, whose build has none of them. The protected content of an app never uses it.
+// The cryptography of an app: digests, authentication codes, random bytes, encryption, key derivation and passwords. Every function runs on any thread, throws `std::runtime_error` with the reason when it cannot answer and never logs what it was given. The encryption, RSA, the derived keys and the passwords throw a `ContractError` with `HAYLEN_RESULT_UNSUPPORTED` in a browser, whose build has none of them. The protected content of an app never uses it.
 class Crypto final {
   public:
     enum class Algorithm : std::uint8_t {
@@ -57,6 +57,8 @@ class Crypto final {
     [[nodiscard]] static bool verifyPassword(std::string_view password, std::string_view stored);
 
   private:
+    // Throws the reason why a function does not work on a platform without a library of cryptography.
+    [[noreturn]] static void refuse(std::string_view function);
     [[nodiscard]] static std::string_view toText(std::span<const std::uint8_t> bytes) noexcept;
     [[nodiscard]] static std::vector<std::uint8_t> copy(std::string_view bytes);
 };
