@@ -125,9 +125,19 @@ runs:
         sudo apt-get update -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$sources"
         sudo apt-get install -y -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$sources" $ENGINE_PACKAGES ${{ inputs.packages }}
 
+    # A developer prompt of Visual Studio sets the variables that MSVC compiles with, and the steps after this one take each variable that its script changes.
     - name: Set up MSVC
       if: runner.os == 'Windows'
-      uses: ilammy/msvc-dev-cmd@v1.13.0
+      shell: pwsh
+      run: |
+        $studio = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $studio) { throw "The runner has no Visual Studio with the C++ tools for x64." }
+        $variables = cmd /c "call `"$studio\VC\Auxiliary\Build\vcvars64.bat`" > nul && set"
+        if ($LASTEXITCODE -ne 0) { throw "The environment of the C++ tools of `"$studio`" did not load." }
+        foreach ($variable in $variables) {
+          $name, $value = $variable -split '=', 2
+          if ([Environment]::GetEnvironmentVariable($name) -cne $value) { "$name=$value" >> $env:GITHUB_ENV }
+        }
 
     # Every build compiles with every processor of the runner.
     - name: Read the processors of the runner and the version of Emscripten
