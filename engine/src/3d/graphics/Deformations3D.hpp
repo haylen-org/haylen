@@ -56,7 +56,7 @@ class Deformations3D final {
     }
 
   private:
-    // What the image holds for the instance of a slot of the world: the generation of the slot, 0 for none, its first directory texel, the texels of one block, the block it shows, the version of its palette and weights there, whether each block holds dual quaternions, its first vertex in the storage buffer of bent positions with the count of its vertices and the version of the mesh that holds them, and the version of the palette and the weights that its bent positions hold, or nothing while they hold none.
+    // What the image holds for the instance of a slot of the world: the generation of the slot, 0 for none, its first directory texel, the texels of one block, the block it shows, the version of its palette and weights there, whether each block holds dual quaternions, its first vertex in the storage buffer of bent positions with the count of its vertices and the version of the mesh that holds them, the version of the palette and the weights that its bent positions hold, or nothing while they hold none, and the layout that placed its blocks, which is an older one for an instance that no longer deforms.
     struct Entry {
         std::uint32_t generation = 0;
         int first = 0;
@@ -68,6 +68,7 @@ class Deformations3D final {
         std::uint32_t vertexCount = 0;
         std::uint32_t meshVersion = 0;
         std::optional<std::uint32_t> bent{};
+        std::uint32_t layout = 0;
     };
 
     // An instance that the next compute pass bends: the slot of its entry with the version of the palette and the weights that it bends by, its first directory texel, the workgroups of its vertices and the deformation image of its mesh.
@@ -110,6 +111,7 @@ class Deformations3D final {
     std::vector<float> texels;
     std::vector<float> laid;
     std::size_t laidCount = 0;
+    std::uint32_t layout = 0;
     graphics::GpuObject<gpu::Device::Image> image;
     int imageRows = 0;
     int dirtyFirst = 0;

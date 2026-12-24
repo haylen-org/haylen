@@ -5444,6 +5444,27 @@ TEST_F(Renderer3DTest, NamesTheMovedDirectoriesInTheRecordsOfTheDeformedInstance
     EXPECT_EQ(getDirectories(2), (std::vector<float>{0.0F, 0.0F}));
 }
 
+// An instance that deforms again takes new blocks, also in a frame where another one stops deforming, so its pose never comes from the blocks that an earlier layout gave it, which others hold now.
+TEST_F(Renderer3DTest, GivesNewBlocksToAnInstanceThatDeformsAgain) {
+    const Mesh3D deformed = makeDeformed();
+    const Material3D material = Material3D::create();
+    const MeshInstance3D first = world->add({.mesh = deformed, .materials = {material}, .transform = placedAt({-1.0F, 0.0F, 0.0F})});
+    const MeshInstance3D second = world->add({.mesh = deformed, .materials = {material}, .transform = placedAt({1.0F, 0.0F, 0.0F})});
+    renderWorldEachFrame();
+    getGpu().setRecordingWrites(true);
+    fixture.frames(1);
+    world->setMesh(second, mesh);
+    fixture.frames(1);
+
+    world->setMesh(first, mesh);
+    world->setMesh(second, deformed);
+    fixture.frames(1);
+    const std::vector<std::array<float, 4>> texels = getDeformTexels();
+    ASSERT_GE(texels.size(), 17U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{2.0F, 2.0F, 8.0F, 8.0F}));
+    EXPECT_EQ(texels[16], (std::array<float, 4>{}));
+}
+
 // The copies of a batch of a skinned mesh take the palette and the weights of their instance, so their records name its directory, and a new palette leaves their records as they are.
 TEST_F(Renderer3DTest, SharesThePaletteOfABatchedInstanceWithItsCopies) {
     const Material3D material = Material3D::create();

@@ -102,7 +102,7 @@ std::uint32_t Deformations3D::getShape(const Mesh3D& mesh) noexcept {
     return mesh.getDeformation().keepsMotion ? 0U : mesh.getVersion();
 }
 
-// The blocks move when a deformed instance arrives, leaves or takes a mesh of another size of block or of other vertices, such as a mesh whose level of detail arrived.
+// The blocks move when a deformed instance arrives, leaves or takes a mesh of another size of block or of other vertices, such as a mesh whose level of detail arrived, and when one deforms again after a layout left it out.
 bool Deformations3D::needsLayout(const RenderWorld3D::Instances& instances, std::span<const std::uint32_t> places) const noexcept {
     if (places.size() != laidCount) {
         return true;
@@ -116,7 +116,7 @@ bool Deformations3D::needsLayout(const RenderWorld3D::Instances& instances, std:
 
         const Entry& entry = entries[slot];
         const Mesh3D& mesh = instances.meshes[place];
-        if (entry.generation != instances.generations[slot] || entry.texels != getBlockTexels(mesh) || entry.vertexCount != countBentVertices(mesh) || entry.meshVersion != getShape(mesh)) {
+        if (entry.layout != layout || entry.generation != instances.generations[slot] || entry.texels != getBlockTexels(mesh) || entry.vertexCount != countBentVertices(mesh) || entry.meshVersion != getShape(mesh)) {
             return true;
         }
     }
@@ -137,6 +137,7 @@ void Deformations3D::lay(graphics::Device& device, const RenderWorld3D::Instance
         throw std::runtime_error(std::format("The palettes and the morph weights of the skinned and morphed instances of a 3D world take {} rows of {} texels, past the {} rows of the images of this device. Draw fewer of them in one world, or give their meshes fewer joints and morph targets.", rows, width, maxRows));
     }
 
+    const std::uint32_t held = layout++;
     entries.resize(std::max(entries.size(), instances.generations.size()));
     laid.assign(rows * width * 4, 0.0F);
     int cursor = 0;
@@ -149,7 +150,7 @@ void Deformations3D::lay(graphics::Device& device, const RenderWorld3D::Instance
         if (mesh.getDeformation().keepsMotion) {
             entry = {.generation = instances.generations[slot], .texels = blockTexels};
             laid[static_cast<std::size_t>(cursor + kDirectoryTexels + blockTexels) * 4] = 1.0F;
-        } else if (entry.generation == instances.generations[slot] && entry.texels == blockTexels) {
+        } else if (entry.layout == held && entry.generation == instances.generations[slot] && entry.texels == blockTexels) {
             const auto from = texels.begin() + static_cast<std::ptrdiff_t>(entry.first + kDirectoryTexels) * 4;
             std::copy(from, from + static_cast<std::ptrdiff_t>(blockTexels) * 8, laid.begin() + static_cast<std::ptrdiff_t>(cursor + kDirectoryTexels) * 4);
         } else {
@@ -159,6 +160,7 @@ void Deformations3D::lay(graphics::Device& device, const RenderWorld3D::Instance
             writeBlock(laid, instances, place, cursor + kDirectoryTexels + blockTexels);
         }
 
+        entry.layout = layout;
         entry.first = cursor;
         entry.firstVertex = vertices;
         entry.vertexCount = countBentVertices(mesh);
