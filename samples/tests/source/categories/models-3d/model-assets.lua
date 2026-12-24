@@ -24,7 +24,7 @@ ModelAssets.files = {
 ModelAssets.plain = 'models-3d/cottage.glb'
 
 -- The nodes of the lights of the campsite with the name of each toggle, and the light of the sky at dusk in its pane.
-ModelAssets.lights = {{node = 'Fire Light', text = 'Fire'}, {node = 'Lantern Light', text = 'Lantern'}, {node = 'Moon', text = 'Moon'}}
+ModelAssets.lights = {{node = 'Campsite/Fire Light', text = 'Fire'}, {node = 'Campsite/Lantern Light', text = 'Lantern'}, {node = 'Campsite/Moon', text = 'Moon'}}
 ModelAssets.dusk = 0.12
 
 -- The weights of the seven targets of the character in the order of its file, `jawOpen`, `mouthSmileLeft`, `mouthSmileRight`, `mouthPucker`, `cheekPuff`, `eyeBlinkLeft` and `eyeBlinkRight`, which the smile and the jaw change.
@@ -35,7 +35,7 @@ local cottage = assets.loadAsync('models-3d/cottage-draco.glb', 'model3d', {owne
 cottage:instantiate(nodes3d.tree(world))
 local face = blob:find('Blob'):component('mesh3d')
 graphics3d.setMorphWeights(face, {0.25, 0.50, 0.50, 0, 0, 0, 0})
-print(campsite:find('Fire Light'):component('light3d'):get('type')) -- point]]
+print(campsite:find('Campsite/Fire Light'):component('light3d'):get('type')) -- point]]
 
 function ModelAssets:enter()
     self.models = {}
@@ -188,7 +188,7 @@ function ModelAssets:showCode()
     if #off > 0 then
         lines[#lines + 1] = table.concat(off, '\n')
     else
-        lines[#lines + 1] = "print(campsite:find('Fire Light'):component('light3d'):get('type')) -- point"
+        lines[#lines + 1] = "print(campsite:find('Campsite/Fire Light'):component('light3d'):get('type')) -- point"
     end
     local source = table.concat(lines, '\n')
     if source ~= self.shownCode then
