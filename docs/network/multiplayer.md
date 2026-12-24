@@ -146,6 +146,10 @@ end
 -- Plays one frame with the buttons that the player holds now.
 function RollbackMatch:update(dt, buttons)
     self:receive()
+    if self.ended then
+        return
+    end
+
     self:correct()
     self.time:advance(dt)
     if self.time:isReady() then
@@ -257,7 +261,7 @@ return RollbackMatch
 
 - **`inputDelay`** makes the own buttons wait two steps, 33 milliseconds, before they count. Most commands then arrive in time and need no correction. People do not notice two steps, and they start to at about four.
 - **`maxPrediction`** bounds how far a player runs ahead of the commands of the others. When the network stops, the match waits after eight steps instead of drifting apart. A rollback therefore plays at most about eight steps in one frame, so measure that eight steps of your simulation fit in a frame of your slowest device.
-- **`close`** ends the match, and the scene of the match calls it in its `exit` hook, whether the match ended or the player left. The snapshots belong to the app, so a match that stays in them keeps the next one from starting.
+- **`close`** ends the match, and the [scene of the match](#meet-the-players) calls it in its `exit` hook, whether the match ended or the player left. The snapshots belong to the app, so a match that stays in them keeps the next one from starting.
 - **Sounds and bursts of particles** hold while the steps play again, since `snapshots.setResimulating` tells the engine, so a hit sounds once.
 
 ### The rules of rollback code
@@ -401,7 +405,7 @@ end
 
 function ReplicatedMatch:update(dt, buttons)
     self:receive()
-    if not self.time then
+    if not self.time or self.ended then
         return
     end
 
@@ -517,6 +521,10 @@ function ReplicatedMatch:show()
             self.players[object] = nil
         end
     end
+end
+
+function ReplicatedMatch:close()
+    self.peer:close()
 end
 
 return ReplicatedMatch
@@ -662,7 +670,7 @@ end
 
 function PredictionClient:update(dt, buttons)
     self:receive()
-    if not self.time then
+    if not self.time or self.ended then
         return
     end
 
@@ -770,7 +778,7 @@ The other players show 100 milliseconds in the past, so a player aims at a place
 
 The players find each other in a lobby. A store brings lobbies of its own through a plugin, and a game without a store runs the [lobby server](dedicated-server.md#a-lobby-server) of the engine. The code of the match is the same for both. The host gets an invite code of six characters that a person reads aloud, such as `K7QX4M`.
 
-This scene hosts a lobby or joins one, opens the peer of the match and plays the duel with rollback or the arena with replicated state. The action `move` is a [vector action](../input/input.md) of the app.
+This scene, `source/scenes/match-scene.lua`, hosts a lobby or joins one, opens the peer of the match and plays the duel with rollback or the arena with replicated state. The action `move` is a [vector action](../input/input.md) of the app.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -830,6 +838,17 @@ function MatchScene:open()
             self.match = RollbackMatch.new(self.peer, players)
         end
     end
+end
+
+-- Leaves the match and the lobby with the scene, so the next match starts from nothing.
+function MatchScene:exit()
+    if self.match then
+        self.match:close()
+    elseif self.peer then
+        self.peer:close()
+    end
+
+    self.lobby:close()
 end
 
 -- Packs the direction that the player holds into one bit for each side.

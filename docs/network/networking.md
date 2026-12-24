@@ -231,7 +231,7 @@ class Leaderboard final {
 
 ### Interceptors
 
-Every request of the HTTP client of the engine, the requests of `haylen::net::Http`, of the service `haylen.net.Http` and of the files that assets load by the address of a server, passes through interceptors, which plugins add for what every request needs, such as signing requests in, answering them from a cache or writing them to a log. An interceptor runs on the frame thread in two steps. Its `prepare` changes the address and the headers of the request before it leaves, or answers the request with a response of its own, which skips the server and the interceptors after it. Its `complete` hears how the request ended, with the request as it left. The interceptors run in the order they were added, and each one leaves when its owner ends. A request that a script sends through the `http` module of Lua runs on its own client and passes no interceptor.
+Every request of the HTTP client of the engine passes through interceptors, which plugins add for what every request needs, such as signing requests in, answering them from a cache or writing them to a log. An interceptor runs on the frame thread in two steps. Its `prepare` changes the address and the headers of the request before it leaves, or answers the request with a response of its own, which skips the server and the interceptors after it. Its `complete` hears how the request ended, with the request as it left. The interceptors run in the order they were added, and each one leaves when its owner ends. The client of the engine is the one that `NetPlugin::getHttp` returns, which also sends the requests of the service `haylen.net.Http` and loads the files that assets name by the address of a server. A `haylen::net::Http` that a C++ app makes itself passes only through the interceptors that the app adds to it with `addInterceptor`, and a request that a script sends through the `http` module of Lua runs on its own client and passes none.
 
 A plugin of any language adds its interceptor by name to the registry `haylen.net.HttpInterceptors` of the [plugin contract](../reference/contract.md), and changes the request through the service `haylen.net.Http` while its `prepare` runs, with `setHeader`, `removeHeader`, `setUrl` and `answer`. A change outside `prepare` fails with `stale`. The same service sends requests of the plugin with `send`, which answers on the frame thread with the response or the failure, and `cancel` ends one.
 
@@ -463,6 +463,8 @@ A stream carries bytes and no messages, so a piece that arrives may hold half a 
 C++ opens the same session through `NetPlugin::connectWebTransport`, whose signals fire at the start of each frame. The app that lets go of its last reference keeps its listeners, since the plugin holds the session until it closes.
 
 ```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/WebTransport.hpp"
 #include "haylen/net/WebTransportStream.hpp"
@@ -650,7 +652,7 @@ A handler or a route runs as a task, so it may `:await()`. A handler that fails 
 
 ## What each platform offers
 
-| Capability | Desktops | iOS, iPadOS, tvOS and Mac Catalyst | Android | Web |
+| Capability | Desktops | iOS, iPadOS, tvOS, visionOS and Mac Catalyst | Android | Web |
 | --- | --- | --- | --- | --- |
 | WebSocket client, `haylen.net` | Yes | Yes | Yes | Yes, as a WebSocket of the page |
 | WebTransport client, `haylen.net` | Yes, through the QUIC of the engine | Yes, through the QUIC of the engine | Yes, through the QUIC of the engine | Yes, through the `WebTransport` of the page, in a browser that has it |
@@ -659,7 +661,7 @@ A handler or a route runs as a task, so it may `:await()`. A handler that fails 
 | HTTP and WebSocket server, `http.createServer` and `http.createApp` | Yes | Yes | Yes | No |
 | TCP and UDP, `socket` | Yes | Yes | Yes | No |
 
-The test project checks each row. The tests `NET-001` to `NET-006` run against public services. The tests `NET-008` to `NET-010` and `VRN-004` to `VRN-007` run against servers inside the app, so they need no internet, and `NET-015` connects two players inside the app over WebRTC.
+The test project checks each row. The tests `NET-001` to `NET-006` run against public services. The tests `NET-008` to `NET-010` and `VRN-004` to `VRN-007` run against servers inside the app, so they need no internet, `NET-012` runs raw WebTransport against a server inside the app, and `NET-015` connects two players inside the app over WebRTC.
 
 ### The browser
 
@@ -684,7 +686,7 @@ The addresses of the local network need a permission besides, as [Permission to 
 
 ### Apple platforms
 
-On Apple platforms the HTTP client of Varn runs on `NSURLSession`. So App Transport Security, set in the `Info.plist`, decides which plain `http://` addresses an app may load.
+On iOS, iPadOS, tvOS, visionOS and Mac Catalyst the HTTP client of Varn runs on `NSURLSession`. So App Transport Security, set in the `Info.plist`, decides which plain `http://` addresses an app may load. On macOS the client opens its connections itself, so App Transport Security does not apply to it.
 
 ### Permission to reach the local network
 

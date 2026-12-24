@@ -167,7 +167,7 @@ The session reads its socket at the start of every frame of an app in the foregr
 
 Every connection of a UDP session is encrypted and authenticated with the cryptography of the engine alone, from Monocypher:
 
-- The client starts every handshake with a new ephemeral X25519 key in a `Hello` that fills the largest packet. The server answers a `Hello` without a valid cookie with a `Challenge` that holds one, a keyed BLAKE2b hash of the address, the port and the ephemeral key of the client under a secret of the server that changes every 10 seconds. The server keeps nothing of a client until its cookie proves that it receives at its address, and every answer is smaller than the hello that caused it, so nobody makes the server send large packets to an address that someone else owns.
+- The client starts every handshake with a new ephemeral X25519 key in a `Hello` that fills the largest packet. The server answers a `Hello` without a valid cookie with a `Challenge` that holds one, a keyed BLAKE2b hash of the address, the port and the ephemeral key of the client under a secret of the server and the current span of 10 seconds, and the server takes the cookies of this span and of the one before it. The server keeps nothing of a client until its cookie proves that it receives at its address, and every answer is smaller than the hello that caused it, so nobody makes the server send large packets to an address that someone else owns.
 - The server agrees a secret with a new ephemeral key of its own and, when the client asked for it, with its static key. Both sides hash the secrets with both ephemeral keys into a key of each direction and a key to resume, and the server seals its welcome under its key, so only the client that sent the hello opens it.
 - Every packet after the handshake is sealed with XChaCha20-Poly1305, which encrypts its messages and authenticates its header, under a counter that grows with every packet. A side opens each counter once, within the 256 counters behind the newest, so a packet that someone recorded and sends again, from the same address or from another, delivers nothing. A server follows its client only to the address of the newest packet that opened, so a copy of an older packet moves nothing.
 - A client that joins again within `resumeWindow` proves with the key to resume of its old connection that it held it, so nobody else takes its player.
@@ -456,11 +456,11 @@ The tests `WebTransportSessionTest` connect a session without a WebTransport cli
 
 Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
 
-A WebSocket of the engine, the WebSocket server, the UDP and direct sessions and the QUIC connections of WebTransport run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
+A WebSocket of the engine, the WebSocket server, the UDP and direct sessions and the QUIC connections of WebTransport run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, visionOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
 
 ## What each platform carries
 
-| Transport | Desktops | iOS, iPadOS, tvOS and Mac Catalyst | Android | Web |
+| Transport | Desktops | iOS, iPadOS, tvOS, visionOS and Mac Catalyst | Android | Web |
 | --- | --- | --- | --- | --- |
 | Local network | Yes | Yes | Yes | Yes |
 | Direct session | Yes | Yes | Yes | No, since browsers open no UDP socket |
@@ -534,15 +534,15 @@ The input of a player waits some steps before the simulation applies it, so the 
 ```cpp
 #include "haylen/net/MatchClock.hpp"
 
-haylen::net::MatchClock clock({.stepRate = 60.0, .minInputDelay = 1, .maxInputDelay = 6});
+haylen::net::MatchClock matchClock({.stepRate = 60.0, .minInputDelay = 1, .maxInputDelay = 6});
 
 void Match::update(double seconds) {
-    const std::uint32_t steps = clock.advance(seconds);
+    const std::uint32_t steps = matchClock.advance(seconds);
     for (std::uint32_t index = 0; index < steps; ++index) {
-        simulate(clock.getStep() - steps + index + 1);
+        simulate(matchClock.getStep() - steps + index + 1);
     }
 
-    commands.add(clock.getInputStep(), readInput());
+    commands.add(matchClock.getInputStep(), readInput());
 }
 ```
 
@@ -648,6 +648,7 @@ An object that copies its whole state into a value, such as a timer scheduler, a
 
 ```cpp
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Snapshots.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 
@@ -820,6 +821,7 @@ client:send(server.localPlayer, 'ready')
 
 ```cpp
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/TransportProvider.hpp"
 #include "haylen/net/TransportsClient.hpp"
@@ -829,7 +831,8 @@ class RelayTransport final : public haylen::net::TransportProvider {
     haylen::net::PeerClient open(haylen::net::PeerClient::Role role, const haylen::core::Variant& options) override;
 };
 
-const HaylenHandle added = engine.getClient<haylen::net::TransportsClient>().add("store-network.Relay", relay.getClient(), lifetime.getOwner());
+const HaylenHandle owner = engine.getClient<haylen::core::LifetimesClient>().create({});
+engine.getClient<haylen::net::TransportsClient>().add("store-network.Relay", relay.getClient(), owner);
 haylen::net::NetPlugin& net = engine.getService<haylen::net::NetPlugin>();
 const haylen::net::Peer peer = net.openPeer("store-network.Relay", haylen::net::Peer::Role::Client, {});
 ```
@@ -845,7 +848,7 @@ A matchmaker is the interface `haylen.net.Matchmaker`, a service where players m
 | `failed` | The matchmaker could not make or join the lobby, and `message` says why. |
 | `closed` | The player left with `close`, the matchmaker closed the lobby, or the matchmaker left the app. |
 
-The first events of a lobby that entered name its owner with `ownerChanged` and each of its members with `joined`, the player of the lobby too. Afterwards it reports `joined` and `left` as members come and go, `ownerChanged` when the owner left and another member owns the lobby, and `dataChanged` when the owner replaced the data, a map of texts, numbers and booleans that searches filter by. A lobby that failed or closed reports nothing more, and closing it leaves the lobby without reporting anything to its own player.
+A lobby that entered reports `entered` first, then its owner with `ownerChanged` and each of its members with `joined`, the player of the lobby too. Afterwards it reports `joined` and `left` as members come and go, `ownerChanged` when the owner left and another member owns the lobby, and `dataChanged` when the owner replaced the data, a map of texts, numbers and booleans that searches filter by. A lobby that failed or closed reports nothing more, and closing it leaves the lobby without reporting anything to its own player.
 
 ```lua
 local net = require('haylen.net')
