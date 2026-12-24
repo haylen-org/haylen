@@ -540,6 +540,7 @@ set(HAYLEN_TEST_SOURCES
   input/RecognizersTests.cpp
   input/SettingsServiceTests.cpp
   input/UsersTests.cpp
+  io/AddressTests.cpp
   io/ContractPackageTests.cpp
   io/FileSystemsServiceTests.cpp
   io/FilesServiceTests.cpp
