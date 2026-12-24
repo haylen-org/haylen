@@ -241,3 +241,5 @@ A plugin whose functions hand native code to scripts, such as the calls of a sys
 ## Limits
 
 Embedded apps draw through the GPU device of the host. A lost device gives way to a new one, on which the host and its embedded apps go on with their state, as the [RHI guide](../graphics/rhi.md#lost-devices) describes. Each app hears its own `graphicsRestored` with the textures, the render targets and the buffers of that app that came back empty.
+
+The app around an embedded app hands it the text of its field after every edit, without the part that an input method still composes. So the field of an embedded app does not underline what is being composed, and an undo in it may stop at letters in the middle of a word that the person composed, such as one of Japanese. In the app itself, and in every app that runs alone, a composed word is one step.
