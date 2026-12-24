@@ -6962,8 +6962,8 @@ A motion blur with options of its own, which spreads each pixel along the motion
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `intensity` | number | `0.5` | The share of the motion of a frame that the shutter keeps open, from 0 to 1. |
-| `maxLength` | number | `0.05` | The most that a pixel blurs over, as a share of the height of the image, from 0 to 0.25. |
-| `samples` | integer | `12` | The lookups along the motion, from 4 to 32. |
+| `maxLength` | number | `0.05` | The most that a pixel blurs over, as a share of the height of the image, from 0, which blurs nothing, to 0.25. |
+| `samples` | integer | `12` | The lookups along the motion, from 4 to 32. An odd count takes one more where something moves past what lies beside it. |
 
 A value that a check refuses raises its sentence:
 
@@ -6971,7 +6971,7 @@ A value that a check refuses raises its sentence:
 - `The most length of a motion blur must be a share from 0 to 0.25 of the height of the image.`
 - `The samples of a motion blur must be from 4 to 32.`
 
-On a device that draws into no images of half floats, `support()` answers `'unsupported'` and views show what moves sharp.
+On a device that draws into no images of half floats or samples no depth image of 3D views, `support()` answers `'unsupported'` and views show what moves sharp.
 
 ### graphics3d.newMotionBlur(options)
 
