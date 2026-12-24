@@ -6777,7 +6777,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Todo o código está na `main`, lido linha a linha: as ondas, a esteira do que se move na água, a correnteza, os reflexos do céu, da tela e do plano, a luz do sol no fundo, a vista debaixo da água e a luz das grades na água. Os testes na GPU de um Mac acharam dois defeitos da luz que atravessa a água, corrigidos no código e ainda sem rodar de novo. Em trabalho em um ramo local: a margem que deixa ver o fundo e a espuma com a borda irregular. A página `G3D-067` está escrita em outro ramo e espera as capturas.
+- **Progress:** Todo o código está na `main`, lido linha a linha: as ondas, a esteira do que se move na água, a correnteza, os reflexos do céu, da tela e do plano, a luz do sol no fundo, a vista debaixo da água e a luz das grades na água. Os testes na GPU de um Mac acharam dois defeitos da luz que atravessa a água, corrigidos no código e ainda sem rodar de novo. Escritas e lidas num ramo local que espera o ramo grande do 3D: a margem que deixa ver o fundo e a espuma das cristas, que se desfaz em fios com relevo. A página `G3D-067` está escrita em outro ramo e espera as capturas.
 
 #### Description
 
@@ -14033,7 +14033,7 @@ Revisar o sample Car Dashboard contra as imagens fornecidas. Corrigir posicionam
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
-- **Progress:** Em trabalho: a causa pela leitura do modelo da ferramenta, da câmera e das sombras, com quadros seguidos da cena parada no M4 para provar.
+- **Progress:** A causa está achada: na ferramenta que o dono viu, a face de cima da lâmina e a do cabo ficavam no mesmo plano, e a face da frente mudava em 78 de 119 quadros calculados. A chave de fenda de hoje não tem duas faces visíveis no mesmo plano. Faltam os quadros seguidos no M4: a ferramenta antiga piscando, a mesma com o cabo 2 mm mais baixo parada, e o G3D-005 de hoje parado no WebGPU, no WebGL2 e no Metal.
 
 #### Description
 
@@ -14042,7 +14042,7 @@ Em 2026-12-05 o dono viu no teste G3D-005 (First-person view), com a ferramenta 
 #### Acceptance criteria
 
 - [ ] A causa está provada com capturas de quadros seguidos na plataforma em que pisca.
-- [ ] A correção ataca a causa, e um teste de GPU falha antes dela, comparando quadros seguidos da mesma cena parada.
+- [ ] A correção ataca a causa, que está no modelo da cena e não na engine: a ferramenta não tem duas faces visíveis no mesmo plano, e quadros seguidos mostram a ferramenta antiga piscando e a de hoje parada.
 - [ ] As capturas antes e depois do G3D-005 estão conferidas em todas as APIs.
 
 #### Attachments
@@ -20620,7 +20620,7 @@ O modelo de rede de rollback vive num plugin do repositório `haylen-plugins`, m
 - **Priority:** high
 - **Complexity:** 5
 - **Parent:** KB-599
-- **Progress:** Em trabalho num ramo local atrás do ramo grande do 3D: a amostragem que dá uma penumbra lisa sem depender do antialiasing temporal, com um teste na GPU que mede a variação.
+- **Progress:** A causa está medida: 16 amostras giradas por ruído deixam 4,5% de variação entre pixels vizinhos, e a penumbra larga para em 24 texels quando pede até 58. O desenho está aprovado: uma pirâmide das profundidades de cada mapa, que dá uma penumbra lisa e na largura certa sem ruído. Em trabalho num ramo local atrás do ramo grande do 3D.
 
 #### Description
 
@@ -24608,7 +24608,7 @@ Cada dependência ligada nomeia o seu arquivo de licença e o seu nome SPDX onde
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Na `main`: um plugin de qualquer linguagem cria, muda e lê texturas e alvos de desenho, desenha texturas, malhas e telas inteiras em 2D dentro deles, converte os arquivos de um formato em arquivos que um tipo de asset da engine lê, e entrega as suas próprias texturas como se fossem da engine, até no lugar do tipo `texture`. Um teste troca o renderizador 3D da engine pelo de um plugin. Os testes ainda não rodaram. Em trabalho: a saída segura de um plugin enquanto um arquivo dele ainda é lido e, num ramo local que espera o ramo grande do 3D, malhas, modelos e mundos de 3D com luzes e vistas.
+- **Progress:** Na `main`: um plugin de qualquer linguagem cria, muda e lê texturas e alvos de desenho, desenha texturas, malhas e telas inteiras em 2D dentro deles, converte os arquivos de um formato em arquivos que um tipo de asset da engine lê, e entrega as suas próprias texturas como se fossem da engine, até no lugar do tipo `texture`. Um plugin que sai espera acabar o trabalho que ainda roda dentro dele. As luzes 2D usam as palavras e as medidas do 3D. Os testes ainda não rodaram. Escrito e lido num ramo local que espera o ramo grande do 3D: malhas, modelos, mundos com luzes, câmeras e vistas de 3D. Em trabalho: a luz e a animação do 2D, a luz assada e o terreno do 3D.
 
 #### Description
 
@@ -24671,7 +24671,7 @@ Um plugin nativo acrescenta tipos de componente, mas não cria um nó, não põe
 - **Complexity:** 7
 - **Dependencies:** [KB-788](#kb-788)
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Já na `main`: as extensões de glTF e os tipos de modificador de esqueleto, cada um com um plugin em C que prova o caminho, e os 24 enums da placa de vídeo, que agora vêm do contrato. Os testes ainda não rodaram. Em trabalho: a união de três enums repetidos e o registro das placas de vídeo, que leva a interface inteira da placa. Os efeitos de vista e as fontes de seleção esperam o ramo grande do 3D na `main`. Os desenhos de depuração do 3D já entram pelo registro `haylen.debug.Drawings` e recebem só o teste e o exemplo. Um modelo que exige uma extensão de glTF acrescentada por um plugin não carrega, e a correção também espera esse ramo.
+- **Progress:** Já na `main`: as extensões de glTF, os tipos de modificador de esqueleto e as placas de vídeo, cada um com um plugin em C que prova o caminho. Um plugin acrescenta uma placa de vídeo ou envolve a que existe, com todas as chamadas dela, e o app desenha igual. Os testes ainda não rodaram. Em trabalho: o teste e o exemplo dos desenhos de depuração. Os efeitos de vista, as fontes de seleção e o modelo que exige uma extensão de um plugin esperam o ramo grande do 3D na `main`.
 
 #### Description
 
@@ -24683,6 +24683,13 @@ O `AGENTS.md` diz que um plugin acrescenta uma placa de vídeo ao registro `gpu:
 - [ ] Um plugin envolve a placa de vídeo da engine e conta as chamadas dela, e o app desenha igual.
 - [ ] As fontes de seleção chegam a Lua, com um teste.
 - [ ] O `docs/core/extending.md` e as páginas do contexto mostram o exemplo de cada um, e a referência do contrato sai do gerador.
+
+#### Testes pendentes
+
+- [ ] **Qualquer desktop, com AddressSanitizer e sem ele:** `haylen engine test`: `ContractDeviceTest.*`, `NativeInteropTest.*`, `ContractExtensionsTest.*`, `ContractSkeletonModifier3DTest.*` e todas as suítes de `gpu` e `graphics`. Esperado: Tudo passa. Um quadro desenhado através do dispositivo de um plugin em C dá os mesmos passes, desenhos e barreiras que o quadro sem o plugin.
+- [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL:** Um plugin de processo que envolve o dispositivo de cada API com `prepareUnder` e `createUnder`, com o projeto de testes aberto nele, em 2D e em 3D. Esperado: As mesmas imagens que sem o plugin, sem mensagem da validação e sem alocar em um quadro parado.
+- [ ] **Android e web:** O mesmo plugin, com a janela que some e volta e com o contexto perdido. Esperado: O app continua no dispositivo novo do plugin, com o mesmo estado.
+- [ ] **Windows, Linux, Android e web:** Compilar o motor com avisos como erros. Esperado: Nenhum aviso nos arquivos `Contract*` e `Lent*` de `engine/src/gpu`.
 
 #### Attachments
 
