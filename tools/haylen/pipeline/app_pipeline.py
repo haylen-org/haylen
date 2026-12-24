@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.content.content_tool import ContentTool
+from haylen.content.empty_rules import EmptyRules
 from haylen.content.model_tool import ModelTool
 from haylen.content.package_assets import PackageAssets
 from haylen.content.release_package import ReleasePackage
@@ -136,7 +137,11 @@ class AppPipeline:
         PackageAssets(self.context, self.content_tool(), self.model_tool(), product.primary.sdk).update(product.package)
         self.shader_packages().write(product)
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
-        return backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))
+        prepared = backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))
+        if prepared.changed:
+            for note in EmptyRules.notes(product.app, product.package):
+                self.context.terminal.note(note)
+        return prepared
 
     def shader_packages(self) -> ShaderPackages:
         """The shader packages of 3D of products, which the content tool of an installed SDK of this machine writes and measures, or fails with the command that builds that SDK."""
