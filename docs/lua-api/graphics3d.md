@@ -3609,7 +3609,7 @@ The sounds of one copy of a model, which [`graphics3d.modelSounds`](#graphics3dm
 | --- | --- | --- | --- |
 | `sources` | list of strings | read | The names of the sources in the order of the file. |
 | `volume` | number | read and write | The volume of everything that the copy sounds, 0 or more and 1 at first. |
-| `bus` | string | read and write | The bus of the mixer that the copy plays through, `'sfx'` at first. |
+| `bus` | string | read and write | The bus of the mixer that the copy plays through, `'sfx'` at first. Each sound finds the bus by its name as it starts, so a name that the mixer lacks raises `The audio bus "<name>" of the sounds of a model does not exist. Add the bus first or name another one.`, and so does a sound that starts after [`audio.removeBus`](audio.md#audioremovebusname) took the bus away. |
 
 ### sounds:play(source)
 
@@ -7722,6 +7722,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Only an orbit control looks from a side of its target. Use "graphics3d.newOrbitControl" to turn a camera to an axis.` | Raised by `control:lookFrom`, as its section explains. |
 | `The pitch limits of a fly control must lie within a right angle up and down, with the least at most the most.` | Raised by `graphics3d.newFlyControl`, as its section explains. |
 | `The <name> of a camera control must be a finite number of 0 or more.` | Raised by `graphics3d.newFlyControl`, as its section explains. |
+| `The audio bus "<name>" of the sounds of a model does not exist. Add the bus first or name another one.` | The [`bus` of the sounds of a model](#modelsounds3d-properties) names no bus of the mixer, or the bus left before a sound started. |
 | `The zoom speed of an orbit or a follow control must be a share of the distance from 0 to below 1.` | The `zoomSpeed` of an [orbit control](#graphics3dneworbitcontrolcamera-options) or a [follow control](#graphics3dnewfollowcontrolcamera-options) lies outside that range. |
 | `The rail of a rail control needs a length above 0.` | Raised by `graphics3d.newRailControl`, as its section explains. |
 | `The target of a rail control must be finite.` | Raised by `graphics3d.newRailControl`, as its section explains. |
