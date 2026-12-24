@@ -270,6 +270,17 @@ TEST_F(Camera2DTest, DrawsItsDebugShapes) {
     EXPECT_EQ(vertices(), 20U);
 }
 
+TEST(Parallax2DTest, KeepsScrollingSlowlyAfterDays) {
+    Parallax2D layer;
+    layer.autoscroll = {5.0F, 0.0F};
+    layer.update(1'000'000.0F);
+    for (int frame = 0; frame < 64; ++frame) {
+        layer.update(1.0F / 64.0F);
+    }
+
+    EXPECT_EQ(layer.getScrolled(), math::Vec2(5'000'005.0F, 0.0F));
+}
+
 TEST(Parallax2DTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     test::EngineFixture fixture;
     Parallax2D layer;

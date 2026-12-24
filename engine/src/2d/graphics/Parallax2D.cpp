@@ -9,18 +9,27 @@
 
 namespace haylen::graphics2d {
 
-float Parallax2D::firstCopy(float start, float origin, float step) noexcept {
-    return origin + std::floor((start - origin) / step) * step;
+float Parallax2D::firstCopy(float start, double origin, float step) noexcept {
+    return static_cast<float>(origin + std::floor((start - origin) / step) * step);
 }
 
 void Parallax2D::update(float deltaSeconds) noexcept {
-    scrolled += autoscroll * deltaSeconds;
+    scrolledX += static_cast<double>(autoscroll.x) * deltaSeconds;
+    scrolledY += static_cast<double>(autoscroll.y) * deltaSeconds;
+}
+
+math::Vec2 Parallax2D::getScrolled() const noexcept {
+    return {static_cast<float>(scrolledX), static_cast<float>(scrolledY)};
 }
 
 math::Vec2 Parallax2D::getOffset(const Camera2D& camera) const noexcept {
+    return getScrolled() + getFollowed(camera);
+}
+
+math::Vec2 Parallax2D::getFollowed(const Camera2D& camera) const noexcept {
     const math::Vec2 view = limits ? limits->clamp(camera.getRenderPosition()) : camera.getRenderPosition();
     const math::Vec2 follow{1.0F - scrollScale.x, 1.0F - scrollScale.y};
-    return scrolled + view * follow;
+    return view * follow;
 }
 
 void Parallax2D::draw(Renderer2D& renderer, const Camera2D& camera, const DrawOrder2D& order) const {
@@ -36,14 +45,16 @@ void Parallax2D::draw(Renderer2D& renderer, const Camera2D& camera, const DrawOr
     }
 
     // Repeated axes cover the part of the world the canvas shows with copies on a grid anchored at the layer origin, counted rather than stepped so far positions never stall on float precision.
-    const math::Vec2 origin = position + getOffset(camera);
-    if (!std::isfinite(origin.x) || !std::isfinite(origin.y)) {
+    const math::Vec2 placed = position + getFollowed(camera);
+    const double originX = placed.x + scrolledX;
+    const double originY = placed.y + scrolledY;
+    if (!std::isfinite(static_cast<float>(originX)) || !std::isfinite(static_cast<float>(originY))) {
         throw std::invalid_argument("A parallax layer needs a finite position and scroll.");
     }
 
     const math::Rect2D visible = renderer.getCanvasBounds();
-    const float left = repeatX ? firstCopy(visible.getLeft(), origin.x, step.x) : origin.x;
-    const float top = repeatY ? firstCopy(visible.getTop(), origin.y, step.y) : origin.y;
+    const float left = repeatX ? firstCopy(visible.getLeft(), originX, step.x) : static_cast<float>(originX);
+    const float top = repeatY ? firstCopy(visible.getTop(), originY, step.y) : static_cast<float>(originY);
     const double columns = repeatX ? std::ceil(static_cast<double>(visible.getRight() - left) / step.x) : 1.0;
     const double rows = repeatY ? std::ceil(static_cast<double>(visible.getBottom() - top) / step.y) : 1.0;
     if (columns * rows > kMaxCopies) {

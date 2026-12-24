@@ -48,18 +48,23 @@ class Parallax2D final {
 
     // Returns how far the layer is moved from where the world would put it, in world units.
     [[nodiscard]] math::Vec2 getOffset(const Camera2D& camera) const noexcept;
-    [[nodiscard]] math::Vec2 getScrolled() const noexcept {
-        return scrolled;
-    }
+
+    // Returns the distance the layer scrolled by itself.
+    [[nodiscard]] math::Vec2 getScrolled() const noexcept;
 
     // Draws the texture at the offset position in the active canvas, repeated over the part of the world the canvas shows on the axes that repeat. A position or offset that is not finite, or copies so small that more than `kMaxCopies` of them would fill the view, throw `std::invalid_argument`.
     void draw(Renderer2D& renderer, const Camera2D& camera, const DrawOrder2D& order = {}) const;
 
   private:
     // Returns the first copy at or before the start of the visible range, on a grid of the step anchored at the origin.
-    [[nodiscard]] static float firstCopy(float start, float origin, float step) noexcept;
+    [[nodiscard]] static float firstCopy(float start, double origin, float step) noexcept;
 
-    math::Vec2 scrolled{};
+    // Returns how far the layer moves with the camera.
+    [[nodiscard]] math::Vec2 getFollowed(const Camera2D& camera) const noexcept;
+
+    // The distance grows for as long as the app runs, so it keeps the steps of a slow scroll after days.
+    double scrolledX = 0.0;
+    double scrolledY = 0.0;
 };
 
 } // namespace haylen::graphics2d
