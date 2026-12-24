@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 298 of the contract.
+The engine follows version 299 of the contract.
 
 ## The context ai
 
@@ -13917,7 +13917,7 @@ In Lua: the module `haylen.xr` reaches it.
 | `removeAnchor(anchor: u64)` | Nothing | `frame` | `invalid` | Lets go of an anchor that `addAnchor` made, which the runtime no longer follows nor publishes. |
 | `addHitTest(test: struct<HitTest>)` | `u64` | `frame` | `invalid`, `unsupported` | Casts a ray into the world around the person in every frame from the next `beginFrame` on, whose hits the runtime publishes with `Tracking.setHits` under the number that it returns, while a runtime that finds no surfaces of the world answers `unsupported`. |
 | `removeHitTest(test: u64)` | Nothing | `frame` | `invalid` | Stops a hit test that `addHitTest` started, whose hits the runtime publishes no more. |
-| `getNative(name: string)` | `u64` | `frame` | `notFound` | Returns a handle of the system behind the session by its name, such as `openxr.instance`, `openxr.session` or `openxr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime. |
+| `getNative(name: string)` | `u64` | `frame` | `notFound` | Returns a handle of the system behind the session by its name, such as `openXr.instance`, `openXr.session` or `openXr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime. |
 | `endFrame()` | Nothing | `frame` | `failed` | Hands the frame of `beginFrame` back to the runtime once the engine drew it. |
 | `getFrameRateCount()` | `u32` | `frame` | None | Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself. |
 | `getOfferedFrameRate(index: u32)` | `f32` | `frame` | `invalid` | Returns a frame rate that the runtime offers the session. |

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `1f445d1449a0db33a2f4f7296caa3a985cee0aa27a911b03f6524019a2299187`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `acf724de67fdd7fee1bcf4f0f7fce1e465c14f50c9e3461fe58e8a8a1486ddd1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -504,7 +504,7 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*addHitTest)(void* self, const HaylenXrSessionHitTest* test, uint64_t* result, HaylenError* error);
     // Stops a hit test that `addHitTest` started, whose hits the runtime publishes no more.
     HaylenResult (*removeHitTest)(void* self, uint64_t test, HaylenError* error);
-    // Returns a handle of the system behind the session by its name, such as `openxr.instance`, `openxr.session` or `openxr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime.
+    // Returns a handle of the system behind the session by its name, such as `openXr.instance`, `openXr.session` or `openXr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime.
     HaylenResult (*getNative)(void* self, HaylenString name, uint64_t* result, HaylenError* error);
     // Hands the frame of `beginFrame` back to the runtime once the engine drew it.
     HaylenResult (*endFrame)(void* self, HaylenError* error);
