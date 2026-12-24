@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <lua.hpp>
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -18,6 +19,7 @@
 #include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
+#include "haylen/content/DownloadsClient.hpp"
 #include "haylen/content/TransferClient.hpp"
 #include "haylen/content/TransportClient.hpp"
 #include "haylen/content/TransportProvider.hpp"
@@ -27,6 +29,9 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -428,6 +433,21 @@ TEST_F(ContentManagerTest, DownloadsPrefetchedContentInTheBackground) {
     ASSERT_TRUE(frameUntil([this] { return engine->getContent().isLocal("music/theme.ogg"); }));
     EXPECT_FALSE(engine->getContent().isLocal("levels/forest.json"));
     EXPECT_EQ(engine->getAssets().bytes("music/theme.ogg"), game.at("content/music/theme.ogg"));
+}
+
+TEST_F(ContentManagerTest, APluginBringsContentThroughTheContract) {
+    run(ship());
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+    const auto downloads = engine->getClient<haylen::content::DownloadsClient>();
+    EXPECT_FALSE(downloads.isLocal("levels/forest.json"));
+
+    std::optional<std::string> finished;
+    const std::array<HaylenString, 1> paths{haylen::core::ContractValues::toC("levels/forest.json")};
+    downloads.prefetch(paths, 0, haylen::core::ContractCallback::make<haylen::content::DownloadsClient::Finished>([&finished](const haylen::content::DownloadsClient::Finished& answer) { finished = std::string(answer.message); }));
+    ASSERT_TRUE(frameUntil([&finished] { return finished.has_value(); }));
+    EXPECT_EQ(*finished, "");
+    EXPECT_TRUE(downloads.isLocal("levels/forest.json"));
+    EXPECT_THROW(downloads.apply(), haylen::core::ContractError);
 }
 
 TEST_F(ContentManagerTest, TriesTheRequiredContentAgainWhenTheNetworkComesBack) {

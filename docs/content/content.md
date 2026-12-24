@@ -742,6 +742,20 @@ if (!content.isLocal("world/asia/maps/tokyo.tmj")) {
 
 The calls that answer later take the `core::Lifetime` of their owner last. The end of the owner drops their callbacks, while the download, the check or the update goes on for whoever still needs it.
 
+### The downloads from a plugin
+
+A plugin of any language reaches the downloads of the app through the service `haylen.content.Downloads` of the plugin contract, on the frame thread. The function `getState` tells what the content manager does with the bytes that it received, `isLocal` tells whether an asset is on the device, `prefetch` brings assets before a level needs them, and `check`, `download`, `apply` and `cancel` drive the [updates](#updates). An answer comes once through its callback with an empty message, or with the sentence that says why the work failed. The end of its owner drops the answer while the download goes on. An app without a content server fails `check` and `download` with `unsupported`.
+
+```cpp
+const auto downloads = engine.getClient<haylen::content::DownloadsClient>();
+const std::array<HaylenString, 1> levels{haylen::core::ContractValues::toC("levels/castle.json")};
+// clang-format off
+downloads.prefetch(levels, owner, haylen::core::ContractCallback::make<haylen::content::DownloadsClient::Finished>([](const haylen::content::DownloadsClient::Finished& answer) {
+    haylen::core::Log::info("The castle {}.", answer.message.empty() ? "is on the device" : "did not come down");
+}));
+// clang-format on
+```
+
 ### What the manager does on its own
 
 When the app starts, the manager looks on a worker thread for required content that the device lacks, while the engine holds the start of the app through `Engine::getStartHolds`. Content that ships with the app is there, so the app starts in the next frames. Content that is not there, as on a web page or on a device that cleared its downloads, downloads from the server first, and the app starts once all of it is verified. The download starts only on a device with room for it and the margin of an install, and otherwise fails with `InsufficientStorage` and the room it needs. When downloaded content cannot come back, the manager plays the content that ships with the app instead.

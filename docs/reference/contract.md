@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 351 of the contract.
+The engine follows version 352 of the contract.
 
 ## The context ai
 
@@ -1567,6 +1567,65 @@ What the person asks after the content failed to come.
 | --- | --- |
 | `retry` | Tries the download again. |
 | `quit` | Quits the app, where the platform lets an app close itself. |
+
+### `haylen.content.Downloads`
+
+A singleton service. The content that the app downloads: whether an asset is on the device, the assets to bring before a level needs them, and the updates of the content, such as for a screen of a plugin that shows the downloads. The C++ layer calls it through `content::DownloadsClient` and implements it through `content::DownloadsProvider`.
+
+In Lua: the module `haylen.content` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getState()` | `struct<State>` | `frame` | `failed` | Returns what the content manager does now. |
+| `isLocal(path: string)` | `bool` | `frame` | `invalid` | Returns whether an asset is on the device and readable now, so loading it never waits. |
+| `prefetch(paths: list<string>, owner: owner, finished: callback<Finished>)` | Nothing | `frame` | `invalid`, `stale` | Brings assets that the device lacks, so later loads never wait for the network. |
+| `check(owner: owner, checked: callback<Checked>)` | Nothing | `frame` | `unsupported`, `stale`, `failed` | Asks the channel for newer content. |
+| `download(owner: owner, finished: callback<Finished>)` | Nothing | `frame` | `unsupported`, `stale`, `failed` | Installs the newer content of the channel as the content of the next start, checking first when no check found it. |
+| `apply()` | Nothing | `frame` | `unsupported` | Starts the app again on the update that is ready. |
+| `cancel()` | Nothing | `frame` | None | Stops the check or the download that runs, which then fails. |
+
+#### The enum `Downloads.Status` of content
+
+What the content manager does.
+
+| Value | Description |
+| --- | --- |
+| `idle` | Nothing runs. |
+| `checking` | It asks the channel for newer content. |
+| `downloading` | It brings files or an update. |
+| `ready` | An update is installed and plays from the next start. |
+| `failed` | The last work failed. |
+
+#### The struct `Downloads.State` of content
+
+What the content manager does now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `status` | `enum<Status>` | What it does. |
+| `generation` | `u64` | The generation of the content that plays: 1 for the content that ships with a release and 0 in development. |
+| `receivedBytes` | `u64` | The bytes that the download received. |
+| `totalBytes` | `u64` | The bytes that the download needs. |
+| `message` | `string` | Why the last work failed, valid until the next call, or an empty text. |
+
+#### The struct `Downloads.Finished` of content
+
+The end of a download.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `message` | `string` | Empty when it worked, or the sentence that says why it failed. |
+
+#### The struct `Downloads.Checked` of content
+
+The answer of a check of the channel.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `available` | `bool` | Whether the channel offers newer content. |
+| `generation` | `u64` | The generation of the newer content. |
+| `downloadBytes` | `u64` | The bytes that installing it downloads. |
+| `message` | `string` | Empty when it worked, or the sentence that says why it failed. |
 
 ### `haylen.content.Transport`
 

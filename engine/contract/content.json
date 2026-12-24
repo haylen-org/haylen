@@ -810,6 +810,120 @@
       ]
     },
     {
+      "name": "Downloads",
+      "kind": "singleton",
+      "documentation": "The content that the app downloads: whether an asset is on the device, the assets to bring before a level needs them, and the updates of the content, such as for a screen of a plugin that shows the downloads.",
+      "lua": {"module": "haylen.content"},
+      "enums": [
+        {
+          "name": "Status",
+          "documentation": "What the content manager does.",
+          "values": [
+            {"name": "idle", "documentation": "Nothing runs."},
+            {"name": "checking", "documentation": "It asks the channel for newer content."},
+            {"name": "downloading", "documentation": "It brings files or an update."},
+            {"name": "ready", "documentation": "An update is installed and plays from the next start."},
+            {"name": "failed", "documentation": "The last work failed."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "State",
+          "documentation": "What the content manager does now.",
+          "fields": [
+            {"name": "status", "type": "enum<Status>", "documentation": "What it does."},
+            {"name": "generation", "type": "u64", "documentation": "The generation of the content that plays: 1 for the content that ships with a release and 0 in development."},
+            {"name": "receivedBytes", "type": "u64", "documentation": "The bytes that the download received."},
+            {"name": "totalBytes", "type": "u64", "documentation": "The bytes that the download needs."},
+            {"name": "message", "type": "string", "documentation": "Why the last work failed, valid until the next call, or an empty text."}
+          ]
+        },
+        {
+          "name": "Finished",
+          "documentation": "The end of a download.",
+          "fields": [
+            {"name": "message", "type": "string", "documentation": "Empty when it worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "Checked",
+          "documentation": "The answer of a check of the channel.",
+          "fields": [
+            {"name": "available", "type": "bool", "documentation": "Whether the channel offers newer content."},
+            {"name": "generation", "type": "u64", "documentation": "The generation of the newer content."},
+            {"name": "downloadBytes", "type": "u64", "documentation": "The bytes that installing it downloads."},
+            {"name": "message", "type": "string", "documentation": "Empty when it worked, or the sentence that says why it failed."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getState",
+          "documentation": "Returns what the content manager does now.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<State>", "documentation": "The state."}
+        },
+        {
+          "name": "isLocal",
+          "documentation": "Returns whether an asset is on the device and readable now, so loading it never waits.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the asset, such as `levels/castle.json`."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the asset is on the device."}
+        },
+        {
+          "name": "prefetch",
+          "documentation": "Brings assets that the device lacks, so later loads never wait for the network.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "paths", "type": "list<string>", "documentation": "The paths of the assets."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer while the download goes on, or 0 for one that lasts as long as the app."},
+            {"name": "finished", "type": "callback<Finished>", "documentation": "Runs once every asset is on the device, or once one failed."}
+          ]
+        },
+        {
+          "name": "check",
+          "documentation": "Asks the channel for newer content.",
+          "thread": "frame",
+          "errors": ["unsupported", "stale", "failed"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer while the download goes on, or 0 for one that lasts as long as the app."},
+            {"name": "checked", "type": "callback<Checked>", "documentation": "Runs with what the channel offers."}
+          ]
+        },
+        {
+          "name": "download",
+          "documentation": "Installs the newer content of the channel as the content of the next start, checking first when no check found it.",
+          "thread": "frame",
+          "errors": ["unsupported", "stale", "failed"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer while the download goes on, or 0 for one that lasts as long as the app."},
+            {"name": "finished", "type": "callback<Finished>", "documentation": "Runs once the update is ready."}
+          ]
+        },
+        {
+          "name": "apply",
+          "documentation": "Starts the app again on the update that is ready.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": []
+        },
+        {
+          "name": "cancel",
+          "documentation": "Stops the check or the download that runs, which then fails.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "Transport",
       "kind": "singleton",
       "documentation": "Downloads the immutable files that serve protected content, whole or by byte range, for the content manager: the built-in plugin `haylen.content.http` over HTTP, or a plugin that the app chooses in its place, such as one that downloads through the network of a store. A transport checks every response before a byte reaches the caller: its status, the range that the server sent and the length. A server may answer a range with the whole file, as a content delivery network does with a file it has not cached yet, and the transport then reports `whole` and streams the whole file.",

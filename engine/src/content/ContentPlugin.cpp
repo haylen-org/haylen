@@ -8,14 +8,17 @@
 #include <vector>
 
 #include "content/UpdateScreen.hpp"
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
+#include "haylen/content/DownloadsClient.hpp"
 #include "haylen/content/TransportClient.hpp"
 #include "haylen/content/UpdateScreensClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -35,6 +38,7 @@ void ContentPlugin::define(core::PluginDefinition& definition) {
     definition.require(input::Input::kService, inputObject);
     definition.require(graphics::Viewport::kService, viewportObject);
     definition.require(text::FontLibrary::kService, fontsObject);
+    definition.provide(DownloadsClient::kName, downloads.getObject());
     definition.provide(UpdateScreensClient::kName, screens.getObject());
     definition.hook<&ContentPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&ContentPlugin::update>(core::Stages::kUpdate);
@@ -49,6 +53,7 @@ ContentPlugin::~ContentPlugin() = default;
 void ContentPlugin::start(core::Engine& engine) {
     transport.emplace(TransportClient(transportObject), engine.getJobs());
     engine.getContent().start(*transport);
+    downloads.start(engine.getContent(), engine.getKernel().getLifetimes());
     screens.start(engine, core::LifetimesClient(lifetimesObject));
     engine.getAssets().addSource(std::make_shared<AssetSource>(engine.getContent()), getLifetime());
 
@@ -83,6 +88,7 @@ void ContentPlugin::start(core::Engine& engine) {
 
 void ContentPlugin::stop(core::Engine& engine) {
     screens.stop();
+    downloads.stop();
     engine.getContent().stop();
     transport.reset();
     screen.reset();

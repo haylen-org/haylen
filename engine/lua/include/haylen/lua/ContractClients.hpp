@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cadba88d2835ca4a562f5413507121696a9be78d53714eed7d32b184e5e35389`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d6404baed30a72dd45cfe9cffee4ed5d030492752bd0da740e2941849c41b240`.
 #pragma once
 
 #include <array>
@@ -45,6 +45,7 @@
 #include "haylen/lua/audio/SoundClientBinding.hpp"
 #include "haylen/lua/audio/SoundStreamClientBinding.hpp"
 #include "haylen/lua/audio/TapClientBinding.hpp"
+#include "haylen/lua/content/DownloadsClientBinding.hpp"
 #include "haylen/lua/conversation/ConversationsClientBinding.hpp"
 #include "haylen/lua/conversation/FunctionClientBinding.hpp"
 #include "haylen/lua/conversation/FunctionsClientBinding.hpp"
@@ -257,6 +258,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::audio::MixClientBinding::kMetatable, haylen::lua::audio::MixClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::RecordingClientBinding::kMetatable, haylen::lua::audio::RecordingClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SinkClientBinding::kMetatable, haylen::lua::audio::SinkClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::content::DownloadsClientBinding::kMetatable, haylen::lua::content::DownloadsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::ConversationsClientBinding::kMetatable, haylen::lua::conversation::ConversationsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::FunctionsClientBinding::kMetatable, haylen::lua::conversation::FunctionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::StepTypesClientBinding::kMetatable, haylen::lua::conversation::StepTypesClientBinding::getMethods());

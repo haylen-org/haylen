@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "content/ContractTransport.hpp"
+#include "content/DownloadsService.hpp"
 #include "content/UpdateScreensService.hpp"
 #include "haylen/assets/Source.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -65,6 +66,7 @@ class ContentPlugin final : public core::Plugin {
     std::optional<ContractTransport> transport;
     std::unique_ptr<UpdateScreen> screen;
     UpdateScreensService screens;
+    DownloadsService downloads;
 };
 
 } // namespace haylen::content

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `61eba93a2dee37567cb4073d5e84336dc9cb3de99542cd873a0aa8fc268a9803`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `531fbb97e3709a0a0dda10a8cbd966e9960ec30b5d2ab7fb1758dfe428e4c23c`.
 #pragma once
 
 #include <array>
@@ -29,6 +29,7 @@
 #include "haylen/lua/animation/ScriptedTracksProvider.hpp"
 #include "haylen/lua/audio/ScriptedInputProvider.hpp"
 #include "haylen/lua/audio/ScriptedSessionProvider.hpp"
+#include "haylen/lua/content/ScriptedDownloadsProvider.hpp"
 #include "haylen/lua/conversation/ScriptedConversationsProvider.hpp"
 #include "haylen/lua/conversation/ScriptedFunctionsProvider.hpp"
 #include "haylen/lua/conversation/ScriptedStepTypesProvider.hpp"
@@ -166,6 +167,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.audio.Input") {
             return std::make_unique<haylen::lua::audio::ScriptedInputProvider>();
+        }
+        if (service == "haylen.content.Downloads") {
+            return std::make_unique<haylen::lua::content::ScriptedDownloadsProvider>();
         }
         if (service == "haylen.conversation.Conversations") {
             return std::make_unique<haylen::lua::conversation::ScriptedConversationsProvider>();

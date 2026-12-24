@@ -416,6 +416,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/HpakFileReader.cpp
   src/content/BundledPackage.cpp
   src/content/Downloader.cpp
+  src/content/DownloadsService.cpp
   src/content/HpakPackage.cpp
   src/content/HttpTransport.cpp
   src/content/HttpTransportPlugin.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `134d2bddf2cb2c1b51bcc430ff66a66e408baf28634d556c54053697cc90a50a`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `85bc0b27a6bbcca9af5e881aac19fda544b03a47dc21778957bb6672cd3b4bd4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -68,6 +68,43 @@ static const uint64_t HAYLEN_CONTENT_UPDATE_SCREEN_PROGRESS_TYPE = 0x9E02AF0C606
 
 // What the person asks after the content failed to come.
 enum HaylenContentUpdateScreensAction { HAYLEN_CONTENT_UPDATE_SCREENS_ACTION_RETRY = 0, HAYLEN_CONTENT_UPDATE_SCREENS_ACTION_QUIT = 1 };
+
+// What the content manager does.
+enum HaylenContentDownloadsStatus { HAYLEN_CONTENT_DOWNLOADS_STATUS_IDLE = 0, HAYLEN_CONTENT_DOWNLOADS_STATUS_CHECKING = 1, HAYLEN_CONTENT_DOWNLOADS_STATUS_DOWNLOADING = 2, HAYLEN_CONTENT_DOWNLOADS_STATUS_READY = 3, HAYLEN_CONTENT_DOWNLOADS_STATUS_FAILED = 4 };
+
+// What the content manager does now.
+typedef struct HaylenContentDownloadsState {
+    HaylenStruct header;
+    uint32_t status;
+    uint64_t generation;
+    uint64_t receivedBytes;
+    uint64_t totalBytes;
+    HaylenString message;
+} HaylenContentDownloadsState;
+
+// The id of the type of `HaylenContentDownloadsState`, the hash of `haylen.content.Downloads.State`.
+static const uint64_t HAYLEN_CONTENT_DOWNLOADS_STATE_TYPE = 0xB6C73C68E2CD4097ULL;
+
+// The end of a download.
+typedef struct HaylenContentDownloadsFinished {
+    HaylenStruct header;
+    HaylenString message;
+} HaylenContentDownloadsFinished;
+
+// The id of the type of `HaylenContentDownloadsFinished`, the hash of `haylen.content.Downloads.Finished`.
+static const uint64_t HAYLEN_CONTENT_DOWNLOADS_FINISHED_TYPE = 0x2FDFF2BD3D4677E4ULL;
+
+// The answer of a check of the channel.
+typedef struct HaylenContentDownloadsChecked {
+    HaylenStruct header;
+    bool available;
+    uint64_t generation;
+    uint64_t downloadBytes;
+    HaylenString message;
+} HaylenContentDownloadsChecked;
+
+// The id of the type of `HaylenContentDownloadsChecked`, the hash of `haylen.content.Downloads.Checked`.
+static const uint64_t HAYLEN_CONTENT_DOWNLOADS_CHECKED_TYPE = 0x654E64F4B50656C3ULL;
 
 // What happened to a download.
 enum HaylenContentTransportEventKind { HAYLEN_CONTENT_TRANSPORT_EVENT_KIND_STARTED = 0, HAYLEN_CONTENT_TRANSPORT_EVENT_KIND_RECEIVED = 1, HAYLEN_CONTENT_TRANSPORT_EVENT_KIND_COMPLETED = 2, HAYLEN_CONTENT_TRANSPORT_EVENT_KIND_FAILED = 3 };
@@ -229,6 +266,27 @@ typedef struct HaylenContentUpdateScreensTable {
     // Does what the person asked on the screen that shows. Fails with `unsupported` while no download failed and for `quit` on a platform that keeps apps from closing themselves, such as iOS.
     HaylenResult (*perform)(void* self, uint32_t action, HaylenError* error);
 } HaylenContentUpdateScreensTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenContentDownloadsTable`.
+static const char HAYLEN_CONTENT_DOWNLOADS_SERVICE[] = "haylen.content.Downloads";
+
+// The content that the app downloads: whether an asset is on the device, the assets to bring before a level needs them, and the updates of the content, such as for a screen of a plugin that shows the downloads.
+typedef struct HaylenContentDownloadsTable {
+    // Returns what the content manager does now.
+    HaylenResult (*getState)(void* self, HaylenContentDownloadsState* result, HaylenError* error);
+    // Returns whether an asset is on the device and readable now, so loading it never waits.
+    HaylenResult (*isLocal)(void* self, HaylenString path, bool* result, HaylenError* error);
+    // Brings assets that the device lacks, so later loads never wait for the network.
+    HaylenResult (*prefetch)(void* self, const HaylenString* paths, size_t pathsCount, HaylenOwner owner, HaylenCallback finished, HaylenError* error);
+    // Asks the channel for newer content.
+    HaylenResult (*check)(void* self, HaylenOwner owner, HaylenCallback checked, HaylenError* error);
+    // Installs the newer content of the channel as the content of the next start, checking first when no check found it.
+    HaylenResult (*download)(void* self, HaylenOwner owner, HaylenCallback finished, HaylenError* error);
+    // Starts the app again on the update that is ready.
+    HaylenResult (*apply)(void* self, HaylenError* error);
+    // Stops the check or the download that runs, which then fails.
+    void (*cancel)(void* self);
+} HaylenContentDownloadsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenContentTransportTable`.
 static const char HAYLEN_CONTENT_TRANSPORT_SERVICE[] = "haylen.content.Transport";
