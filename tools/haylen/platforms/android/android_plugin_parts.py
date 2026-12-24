@@ -17,7 +17,7 @@ from haylen.resolution.parameter_substitution import ParameterSubstitution
 
 @dataclass(frozen=True)
 class AndroidPluginParts:
-    """What the plugins of an app bring to its Android project, from their merged contributions: the library module of each plugin, which the project holds at `plugins/<id>/` as the Gradle project `:<id>` and which reaches the modules of the plugins it depends on through the dependencies that the backend adds to its build script, the Maven repositories of their SDKs, the Gradle plugins that the app module applies, whether the app module desugars the core library of Java, the manifest placeholders, the files they place in the project, the packs that one of them delivers from Google Play and `haylen-plugins.json`, which names the plugins whose classes the runtime loads when the process starts, with the class that the Android part of each one names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps inside its encrypted app domain."""
+    """What the plugins of an app bring to its Android project, from their merged contributions: the library module of each plugin, which the project holds at `plugins/<id>/` as the Gradle project `:plugins:<id>` and which reaches the modules of the plugins it depends on through the dependencies that the backend adds to its build script, the Maven repositories of their SDKs, the Gradle plugins that the app module applies, whether the app module desugars the core library of Java, the manifest placeholders, the files they place in the project, the packs that one of them delivers from Google Play and `haylen-plugins.json`, which names the plugins whose classes the runtime loads when the process starts, with the class that the Android part of each one names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps inside its encrypted app domain."""
 
     PLUGINS_FILE = f"app/src/main/assets/{PluginList.FILE}"
     MODULES = "plugins"
@@ -101,10 +101,15 @@ class AndroidPluginParts:
         return False
 
     @staticmethod
+    def module_path(identifier: str) -> str:
+        """The path of the module of a plugin in the Gradle project of the app."""
+        return AndroidTemplate.module(f"{AndroidPluginParts.MODULES}/{identifier}")
+
+    @staticmethod
     def build_script(module: Path, dependencies: tuple[str, ...]) -> bytes:
         """The build script of a module whose plugin depends on other plugins with modules: the script of the plugin with the modules of those plugins as `api` dependencies, so its code reaches theirs and the modules that depend on it reach them too."""
         script = (module / AndroidPluginParts.BUILD_SCRIPT).read_text(encoding="utf-8")
-        lines = "\n".join(f"    api(project({AndroidTemplate.kotlin(':' + dependency)}))" for dependency in dependencies)
+        lines = "\n".join(f"    api(project({AndroidTemplate.kotlin(AndroidPluginParts.module_path(dependency))}))" for dependency in dependencies)
         added = f"\n// The modules of the plugins that this plugin depends on, which the Android backend of Haylen adds.\ndependencies {{\n{lines}\n}}\n"
         return (script.rstrip("\n") + "\n" + added).encode()
 

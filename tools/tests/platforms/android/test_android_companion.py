@@ -37,7 +37,7 @@ class AndroidCompanionTest:
         project = fixture.prepare(fixture.resolve(AndroidCompanionTest.app(fixture))).project
 
         settings = (project / "settings.gradle.kts").read_text(encoding="utf-8")
-        assert 'include(":Watch")\nproject(":Watch").projectDir = file("companions/Watch")' in settings
+        assert 'include(":companions:Watch")' in settings
         script = (project / "companions" / "Watch" / "build.gradle.kts").read_text(encoding="utf-8")
         assert script.startswith('plugins {\n    id("com.android.application")\n}\n')
         assert 'applicationId = "com.haylen.app.notes"\n        versionCode = 9\n        versionName = "2.1.0"' in script
@@ -91,7 +91,7 @@ class AndroidCompanionTest:
 
         AndroidGradleBuild(fixture.context).run(prepared)
 
-        assert commands[0][3:5] == [":app:assembleDebug", ":Watch:assembleDebug"]
+        assert commands[0][3:5] == [":app:assembleDebug", ":companions:Watch:assembleDebug"]
         assert AndroidCompanion.apk(prepared.folders.products, "com.haylen.app.notes").read_bytes() == b"watch"
 
     def test_a_build_for_watches_refuses_a_companion_and_a_build_for_cars_leaves_it_out(self, tmp_path):
@@ -101,7 +101,7 @@ class AndroidCompanionTest:
             fixture.prepare(fixture.resolve(app, profile="watch"))
         project = fixture.prepare(fixture.resolve(app, profile="car"), "car").project
         assert not (project / "companions").exists()
-        assert '":Watch"' not in (project / "settings.gradle.kts").read_text(encoding="utf-8")
+        assert '":companions:' not in (project / "settings.gradle.kts").read_text(encoding="utf-8")
 
     def test_the_verification_checks_the_identity_the_watch_and_the_key_of_the_wear_os_app(self, tmp_path, monkeypatch):
         fixture = AndroidFixture(tmp_path)

@@ -16,6 +16,7 @@ from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_plugin_parts import AndroidPluginParts
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
+from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.platforms.android.android_verification import AndroidVerification
 from haylen.toolchains.gradle import Gradle
 
@@ -64,7 +65,7 @@ class AndroidGradleBuild:
             tasks.append(f":app:bundle{variant}")
         companion = AndroidCompanion.of(product)
         if companion is not None:
-            tasks.append(f":{companion.name}:assemble{variant}")
+            tasks.append(f"{AndroidTemplate.module(companion.folder)}:assemble{variant}")
         self.context.terminal.step(f'Building the Android app with Gradle in the "{variant}" configuration')
         self.gradle(prepared, tasks)
 
@@ -78,7 +79,7 @@ class AndroidGradleBuild:
         if delivered:
             shutil.copy2(AndroidGradleBuild.newest(outputs / "bundle" / variant.lower(), "*.aab"), AndroidGradleBuild.bundle(prepared))
         if companion is not None:
-            built_companion = AndroidGradleBuild.newest(AndroidGradleBuild.outputs(prepared, companion.name) / "apk" / variant.lower(), "*.apk")
+            built_companion = AndroidGradleBuild.newest(AndroidGradleBuild.outputs(prepared, companion.folder) / "apk" / variant.lower(), "*.apk")
             shutil.copy2(built_companion, AndroidCompanion.apk(products, product.app.identifier))
 
         components = tuple(ProductComponent(target=project.target, path=apk, kind="abi") for project in product.projects)
@@ -98,14 +99,14 @@ class AndroidGradleBuild:
         """Builds the bundle of the Wear OS app of a companion, which Google Play takes next to the bundle of the app, and returns it."""
         variant = prepared.product.configuration.value
         self.context.terminal.step(f'Building the bundle of the Wear OS app "{companion.name}" with Gradle in the "{variant}" configuration')
-        self.gradle(prepared, [f":{companion.name}:bundle{variant}"])
+        self.gradle(prepared, [f"{AndroidTemplate.module(companion.folder)}:bundle{variant}"])
         bundle = AndroidCompanion.bundle(prepared.folders.products, prepared.product.app.identifier)
-        shutil.copy2(AndroidGradleBuild.newest(AndroidGradleBuild.outputs(prepared, companion.name) / "bundle" / variant.lower(), "*.aab"), bundle)
+        shutil.copy2(AndroidGradleBuild.newest(AndroidGradleBuild.outputs(prepared, companion.folder) / "bundle" / variant.lower(), "*.aab"), bundle)
         return bundle
 
     @staticmethod
     def outputs(prepared: PreparedProject, module: str = "app") -> Path:
-        """The outputs of a module of the project, which builds into the folder of its name in the build folder of Gradle."""
+        """The outputs of a module of the project, which builds into the folder of its place in the build folder of Gradle."""
         return prepared.folders.build / "gradle" / module / "outputs"
 
     @staticmethod

@@ -21,8 +21,8 @@ class AndroidVerification:
     TEMPLATE_OWNER = "the Android template of Haylen"
     # The line of Gradle for each artifact that it refuses, such as "- core-1.0.aar (androidx.core:core:1.0) from repository Google" in a list or after "One artifact failed verification:".
     REFUSED = re.compile(r"(?:^\s*- |failed verification: )(\S+) \(([^:()\s]+):([^:()\s]+):([^()\s]+)\) from repository ", re.MULTILINE)
-    # The configuration of the project whose resolution Gradle refused, such as "Dependency verification failed for configuration ':camera:releaseCompileClasspath'".
-    CONFIGURATION = re.compile(r"Dependency verification failed for configuration ':([^:']+):")
+    # The configuration of the project whose resolution Gradle refused, such as "Dependency verification failed for configuration ':plugins:camera:releaseCompileClasspath'".
+    CONFIGURATION = re.compile(r"Dependency verification failed for configuration ':plugins:([^:']+):")
     # The settings of the template, which the file of the project keeps as they are.
     SETTINGS = re.compile(r"   <configuration>.*?</configuration>", re.DOTALL)
 

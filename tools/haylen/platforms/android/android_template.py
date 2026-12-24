@@ -41,6 +41,11 @@ class AndroidTemplate:
         return f'"{escaped}"'
 
     @staticmethod
+    def module(folder: str) -> str:
+        """The path that Gradle gives the module of a folder of the project, such as `:plugins:camera` for `plugins/camera`. The modules of plugins, asset packs and companions lie under the folder of their kind, so none of them takes the name of the app module or of a module of another kind."""
+        return ":" + folder.replace("/", ":")
+
+    @staticmethod
     def xml(value: str) -> str:
         """The value of an XML attribute as it is, which may name a resource, such as `@mipmap/icon`."""
         return value.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")

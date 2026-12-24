@@ -290,7 +290,7 @@ Swift sources reach the engine through the bridging header `HaylenBridging.h` of
 
 The Android backend writes the parts of the plugins into the Gradle project that it generates for the app:
 
-1. It copies the library module that the Android part of every plugin names into `plugins/<id>/` of the project. The file `settings.gradle.kts` includes it as the project `:<id>`, and `app/build.gradle.kts` depends on it. A plugin brings one module. The module of a plugin whose `dependencies` name plugins with modules gets them as `api(project(":<dependency>"))` at the end of its build script, as [dependencies between native parts](#dependencies-between-native-parts) describes.
+1. It copies the library module that the Android part of every plugin names into `plugins/<id>/` of the project. The file `settings.gradle.kts` includes it as the project `:plugins:<id>`, so a plugin may have any id, that of the module `app` included, and `app/build.gradle.kts` depends on it. A plugin brings one module. The module of a plugin whose `dependencies` name plugins with modules gets them as `api(project(":plugins:<dependency>"))` at the end of its build script, as [dependencies between native parts](#dependencies-between-native-parts) describes.
 2. It adds the address of every `android.mavenRepository` contribution to the repositories of `settings.gradle.kts` and of the build classpath, once and in the order of the plugins.
 3. It puts the plugin marker of every `android.gradlePlugin` contribution, `<id>:<id>.gradle.plugin:<version>`, on the build classpath of the root `build.gradle.kts`, and `app/build.gradle.kts` applies each one by its id. A `plugins {}` block takes only literal ids, so a list that changes per app goes through the build classpath.
 4. It adds every `android.manifestPlaceholder` contribution to the `manifestPlaceholders` of `app/build.gradle.kts`, where the manifests of the plugin modules find them when the manifests merge.
@@ -1217,7 +1217,7 @@ A plugin lists the plugins it builds on in `dependencies` of its `plugin.json`, 
 | Platform | How the native part of a plugin reaches the native part of a plugin it depends on |
 | --- | --- |
 | Apple platforms | The sources of every plugin compile into the one app target, so its Swift and Objective-C code uses the types of the other plugin as its own, and the plugin classes load in the order of the dependencies. |
-| Android | The backend adds `api(project(":<dependency>"))` to the build script of the module of the plugin, so its Kotlin and Java code uses the classes of the module of the other plugin, and so do the modules that depend on it in turn. |
+| Android | The backend adds `api(project(":plugins:<dependency>"))` to the build script of the module of the plugin, so its Kotlin and Java code uses the classes of the module of the other plugin, and so do the modules that depend on it in turn. |
 | Web | The module of the plugin imports the module of the other plugin as `haylen-plugin:<dependency>`, which the import map of the page resolves, so both share one instance of it. |
 | Windows, Linux and the desktop player | The [desktop part](#the-desktop-part) is an engine part, which reaches another plugin through the services of the contract that the other plugin adds, or through the Lua modules of the plugins. |
 
@@ -1664,7 +1664,7 @@ Gradle checks every artifact and every POM that the project of an app downloads 
 Gradle writes the file from what it downloads. Build an app that uses the plugin once with the option `--write-verification-metadata sha256` and an empty Gradle home, and keep in the file of the plugin the components that the file of the template does not list:
 
 ```bash
-GRADLE_USER_HOME="$(mktemp -d)" gradle -p build/apps/<app>-<hash>/project --write-verification-metadata sha256 :app:assembleDebug :app:assembleRelease
+GRADLE_USER_HOME="$(mktemp -d)" gradle -p build/apps/<app>-<hash>/android-debug/project --write-verification-metadata sha256 :app:assembleDebug :app:assembleRelease
 ```
 
 ```xml

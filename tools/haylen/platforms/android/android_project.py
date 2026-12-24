@@ -206,11 +206,11 @@ class AndroidProject:
         app = self.product.app
         kotlin = AndroidTemplate.kotlin
         repositories = "\n".join(f"        maven {{ url = uri({kotlin(url)}) }}" for url in self.plugins.repositories)
-        modules = [(identifier, f"{AndroidPluginParts.MODULES}/{identifier}") for identifier, _ in self.plugins.modules]
-        modules += [(name, f"{AndroidAssetPacks.FOLDER}/{name}") for name in packs.deliveries]
+        modules = [f"{AndroidPluginParts.MODULES}/{identifier}" for identifier, _ in self.plugins.modules]
+        modules += [f"{AndroidAssetPacks.FOLDER}/{name}" for name in packs.deliveries]
         if self.companion is not None:
-            modules.append((self.companion.name, self.companion.folder))
-        included = "\n".join(f"include({kotlin(':' + name)})\nproject({kotlin(':' + name)}).projectDir = file({kotlin(folder)})" for name, folder in modules)
+            modules.append(self.companion.folder)
+        included = "\n".join(f"include({kotlin(AndroidTemplate.module(folder))})" for folder in modules)
         return {
             "ENGINE_REPOSITORY": kotlin(self.maven.as_posix()),
             "ENGINE_VERSION": kotlin(self.product.primary.sdk.manifest.engine_version),
@@ -254,7 +254,7 @@ class AndroidProject:
     def asset_packs(packs: AndroidAssetPacks) -> str:
         if not packs.deliveries:
             return ""
-        names = ", ".join(AndroidTemplate.kotlin(":" + name) for name in packs.deliveries)
+        names = ", ".join(AndroidTemplate.kotlin(AndroidTemplate.module(f"{AndroidAssetPacks.FOLDER}/{name}")) for name in packs.deliveries)
         lines = ["", "    // The asset packs of the protected release, which install with the app or arrive from Google Play after the install.", f"    assetPacks += listOf({names})"]
         return "\n".join(lines)
 
@@ -293,7 +293,7 @@ class AndroidProject:
         # The link activity of the URL schemes and the types of files comes from the `haylen-links` library.
         if AndroidManifestFile.opens_app(self.product):
             lines.append(f'    implementation("dev.haylen:{AndroidProject.LINKS_LIBRARY}:{version}")')
-        lines += [f"    implementation(project({AndroidTemplate.kotlin(':' + identifier)}))" for identifier, _ in self.plugins.modules]
+        lines += [f"    implementation(project({AndroidTemplate.kotlin(AndroidPluginParts.module_path(identifier))}))" for identifier, _ in self.plugins.modules]
         if self.plugins.desugaring:
             library = f"com.android.tools:desugar_jdk_libs:{AndroidContributions.version('desugarJdkLibs')}"
             lines.append(f"    coreLibraryDesugaring({AndroidTemplate.kotlin(library)})")

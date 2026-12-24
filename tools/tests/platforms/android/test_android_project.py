@@ -290,8 +290,19 @@ class AndroidProjectTest:
         script = files["plugins/camera/build.gradle.kts"].decode()
 
         assert script.startswith('android {\n    namespace = "com.haylen.plugins.camera"\n}\n')
-        assert script.endswith('dependencies {\n    api(project(":permissions"))\n    api(project(":theme"))\n}\n')
+        assert script.endswith('dependencies {\n    api(project(":plugins:permissions"))\n    api(project(":plugins:theme"))\n}\n')
         assert files["plugins/permissions/build.gradle.kts"] == (app / "plugins" / "permissions" / "android" / "build.gradle.kts").read_bytes()
+
+    def test_a_plugin_with_the_name_of_the_app_module_has_a_module_of_its_own(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        app = fixture.app({"plugins": {"app": {}}})
+        fixture.plugin(app, "app", {})
+
+        project = fixture.prepare(fixture.resolve(app)).project
+
+        included = [line for line in (project / "settings.gradle.kts").read_text(encoding="utf-8").splitlines() if line.startswith(("include(", "project("))]
+        assert included == ['include(":app")', 'include(":plugins:app")']
+        assert 'implementation(project(":plugins:app"))' in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
 
     @staticmethod
     def plugin_parts(project) -> tuple:
