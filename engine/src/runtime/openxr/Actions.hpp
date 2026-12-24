@@ -61,6 +61,9 @@ class Actions final {
         Handle<XrSpace, &xrDestroySpace> aim;
         std::string profile;
 
+        // The id of the source of input that the controller in the hand is, 0 before the first one.
+        std::uint64_t source = 0;
+
         // Where the runtime saw the grip and the aim last.
         haylen::xr::SessionClient::Pose gripPose;
         haylen::xr::SessionClient::Pose aimPose;
@@ -102,6 +105,7 @@ class Actions final {
     std::vector<AppAction> appActions;
     std::vector<AppBinding> appBindings;
     std::array<Hand, 2> hands;
+    std::uint64_t lastSource = 0;
     std::vector<haylen::xr::SessionClient::InputSource> sources;
     std::array<haylen::xr::SessionClient::Location, 2> aims{};
 };

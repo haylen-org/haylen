@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 #include "gpu/openxr/Results.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -142,7 +143,16 @@ void Actions::readProfiles(const Instance& instance, XrSession session) {
     for (Hand& hand : hands) {
         XrInteractionProfileState state{.type = XR_TYPE_INTERACTION_PROFILE_STATE, .next = nullptr, .interactionProfile = XR_NULL_PATH};
         gpu::openxr::Results::check(xrGetCurrentInteractionProfile(session, hand.path, &state), "tell which controllers the person holds");
-        hand.profile = state.interactionProfile == XR_NULL_PATH ? std::string() : std::string(Profiles::findName(instance.toText(state.interactionProfile)));
+        std::string profile = state.interactionProfile == XR_NULL_PATH ? std::string() : std::string(Profiles::findName(instance.toText(state.interactionProfile)));
+        if (profile == hand.profile) {
+            continue;
+        }
+
+        // Another controller is another source of input, since a source keeps its profile while it is there.
+        hand.profile = std::move(profile);
+        hand.source = ++lastSource;
+        hand.gripPose = {};
+        hand.aimPose = {};
     }
 }
 
@@ -170,7 +180,7 @@ void Actions::read(XrSession session, XrSpace space, XrTime time, bool focused) 
         }
 
         haylen::xr::SessionClient::InputSource source;
-        source.id = index + 1;
+        source.id = hand.source;
         source.handedness = Profiles::kHandedness[index];
         source.targetRayMode = haylen::xr::SessionClient::TargetRayMode::TrackedPointer;
         source.aim = locate(hand.aim.get(), space, time, hand.aimPose);
@@ -235,7 +245,7 @@ std::string_view Actions::getProfile(std::uint32_t index) const {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The frame of the session of OpenXR has no source of input " + std::to_string(index) + ".");
     }
 
-    return hands[sources[index].id - 1].profile;
+    return std::ranges::find(hands, sources[index].id, &Hand::source)->profile;
 }
 
 void Actions::pulse(XrSession session, std::uint64_t input, float strength, float seconds) const {
@@ -248,7 +258,8 @@ void Actions::pulse(XrSession session, std::uint64_t input, float strength, floa
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of OpenXR has no source of input " + std::to_string(input) + ".");
     }
 
-    const XrHapticActionInfo info{.type = XR_TYPE_HAPTIC_ACTION_INFO, .next = nullptr, .action = find(Profiles::kHaptic), .subactionPath = hands[input - 1].path};
+    const XrPath hand = std::ranges::find(hands, input, &Hand::source)->path;
+    const XrHapticActionInfo info{.type = XR_TYPE_HAPTIC_ACTION_INFO, .next = nullptr, .action = find(Profiles::kHaptic), .subactionPath = hand};
     if (strength == 0.0F) {
         gpu::openxr::Results::check(xrStopHapticFeedback(session, &info), "stop the motor of a controller");
         return;
