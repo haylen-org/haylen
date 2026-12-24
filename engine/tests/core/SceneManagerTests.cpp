@@ -616,9 +616,9 @@ TEST_F(SceneManagerTest, PreloadsAssetGroupsIntoTheProgressOfTheLoad) {
     EXPECT_EQ(result->outcome, scenes::Outcome::Failed);
     ASSERT_TRUE(result->error.has_value());
     const std::string failure = result->error->what();
-    EXPECT_TRUE(failure.starts_with("The asset group \"broken\" could not load world/")) << failure;
+    EXPECT_TRUE(failure.starts_with("The asset group \"broken\" could not load: world/")) << failure;
     EXPECT_NE(failure.find("world/missing.png"), std::string::npos) << failure;
-    EXPECT_NE(failure.find(", world/"), std::string::npos) << failure;
+    EXPECT_NE(failure.find(". world/"), std::string::npos) << failure;
     EXPECT_NE(failure.find("world/lost.png"), std::string::npos) << failure;
     EXPECT_EQ(scenes.getTop(), level.get());
     EXPECT_EQ(broken->getState(), Scene::State::Unloaded);

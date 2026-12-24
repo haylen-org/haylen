@@ -816,7 +816,7 @@ scene.push({
 
 Loads one [preload group of `haylen.assets`](assets.md#preload-groups), named by a string, or a list of them, and holds the load until all of them loaded. It returns a promise that resolves with `true` once every group loaded, and at once for an empty list. The progress of each group counts in the progress of the load.
 
-An asset of a group that fails fails the load, and the promise rejects with `The asset group "<name>" could not load <path>: <reason>.`, with every failed asset after the first one joined by commas. The load reports that failure itself, so the promise never stops the app when nothing waits for it. A group whose assets are not on the device yet downloads them first, as the [loading guide](../content/loading.md#scenes) describes. A group that is not defined raises `The asset group "<name>" is not defined.`, and a call once the load is over raises `The scene load is over.`.
+An asset of a group that fails fails the load, and the promise rejects with `The asset group "<name>" could not load: <path>: <reason>`, with the path and the reason of every other failed asset after the first one. The load reports that failure itself, so the promise never stops the app when nothing waits for it. A group whose assets are not on the device yet downloads them first, as the [loading guide](../content/loading.md#scenes) describes. A group that is not defined raises `The asset group "<name>" is not defined.`, and a call once the load is over raises `The scene load is over.`.
 
 The table `options` is optional.
 
@@ -969,5 +969,5 @@ These messages fail a load.
 
 | Message | Cause |
 | --- | --- |
-| `The asset group "<name>" could not load <path>: <reason>.` | An asset of a group of `context:preloadAsync` failed to load. |
+| `The asset group "<name>" could not load: <path>: <reason>` | An asset of a group of `context:preloadAsync` failed to load. |
 | The message of the error | The hook `load` raised an error, or the promise it returned rejected. |

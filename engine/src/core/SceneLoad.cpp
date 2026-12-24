@@ -110,17 +110,18 @@ void SceneLoad::preload(std::string_view group, PreloadCompletion completion, co
     // clang-format on
 }
 
+// Every failure is a sentence of its own, so they follow each other as they are.
 std::optional<core::AppError> SceneLoad::describeFailures(std::string_view group, const std::vector<std::string>& failures) {
     if (failures.empty()) {
         return std::nullopt;
     }
 
-    std::string text = "The asset group \"" + std::string(group) + "\" could not load " + failures.front();
-    for (std::size_t index = 1; index < failures.size(); ++index) {
-        text += ", " + failures[index];
+    std::string text = "The asset group \"" + std::string(group) + "\" could not load:";
+    for (const std::string& failure : failures) {
+        text += " " + failure;
     }
 
-    return core::AppError(text + ".");
+    return core::AppError(text);
 }
 
 void SceneLoad::release() {

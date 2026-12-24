@@ -281,7 +281,7 @@ TEST(SceneTest, LoadsThatPreloadNothingOrABrokenGroup) {
     fixture.runLua("require('haylen.events').on('sceneLoadFailed', function(failure) log[#log + 1] = failure.error return true end) scene.push(level)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #log") == "2"; }));
     EXPECT_EQ(fixture.lua("return log[1]"), "nothing true");
-    EXPECT_TRUE(fixture.lua("return log[2]").starts_with("The asset group \"broken\" could not load missing.png")) << fixture.lua("return log[2]");
+    EXPECT_TRUE(fixture.lua("return log[2]").starts_with("The asset group \"broken\" could not load: missing.png")) << fixture.lua("return log[2]");
     EXPECT_EQ(fixture.lua("return scene.top().name .. ' ' .. scene.state(level)"), "menu unloaded");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
