@@ -4637,7 +4637,7 @@ Hands a pointer that an aim casts along the [`Ray3D`](math.md#ray3d) `ray` to th
 | --- | --- | --- | --- |
 | `id` | integer | `0` | The number of the pointer among those of its device, so several aims press at once. |
 | `device` | string | `'mouse'` | What the panel or the node takes it for: `'mouse'`, `'touch'` or `'pen'`. A `'touch'` and a `'pen'` scroll by dragging. |
-| `button` | string | `'left'` | The mouse button of a press. |
+| `button` | string | `'left'` | The mouse button that goes down or up. A press ends with the `'up'` of its own button. |
 | `scrollX`, `scrollY` | number | `0` | The steps of a wheel, positive for scrolling up and to the left. |
 | `layers` | integer | every layer | The layers whose instances the ray reaches, as in [`world:raycast`](#worldraycastray-options). |
 | `hidden` | boolean | `false` | Whether the ray reaches what does not show, as in [`world:raycast`](#worldraycastray-options). |

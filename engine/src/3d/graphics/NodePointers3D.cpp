@@ -242,15 +242,16 @@ bool NodePointers3D::press(const ui::PointerEvent& event, const math::Ray3D& ray
     return true;
 }
 
+// Another button of the pointer that goes up changes nothing, so a press lasts until its own button does.
 void NodePointers3D::release(const ui::PointerEvent& event, const math::Ray3D& ray, const RenderWorld3D::Hit* hit, Events& events) {
     Contact* contact = find(event);
-    if (contact == nullptr) {
+    if (contact == nullptr || (contact->press && !event.endsPress(contact->press->start.button))) {
         return;
     }
 
     if (contact->press) {
         const Press& press = *contact->press;
-        const bool cancelled = event.kind == ui::PointerEvent::Kind::Cancel || event.button != press.start.button;
+        const bool cancelled = event.kind == ui::PointerEvent::Kind::Cancel;
         const Spot spot = hit != nullptr ? findSpot(*hit, ModelNodes3D::Action::Select) : Spot{};
         const RenderWorld3D::Hit* own = spot.target == press.target ? hit : nullptr;
         contact->event = event;

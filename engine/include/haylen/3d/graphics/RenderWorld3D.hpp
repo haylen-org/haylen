@@ -1031,12 +1031,13 @@ class RenderWorld3D final {
         std::vector<std::uint32_t> entryOfPlace;
     };
 
-    // A pointer that a part of the world holds, whose press the part took or that hovers over it.
+    // A pointer that a part of the world holds, whose press the part took or that hovers over it, with the button of the press, which ends it as it goes up.
     struct PointerRecord {
         ui::PointerEvent::Device device{};
         std::uint64_t id = 0;
         std::weak_ptr<Part> part;
         bool pressed = false;
+        input::MouseButton button = input::MouseButton::Left;
     };
 
     [[nodiscard]] std::shared_ptr<Part> findPointed(const Hit& hit) const;

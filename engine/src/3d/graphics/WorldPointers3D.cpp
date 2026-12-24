@@ -186,12 +186,13 @@ std::shared_ptr<RenderWorld3D> WorldPointers3D::continuePress(std::size_t index,
     std::shared_ptr<RenderWorld3D> world = press.world.lock();
     const ScreenView* found = findView(press);
     const std::optional<ScreenView> view = found != nullptr ? std::optional(*found) : std::nullopt;
+    const bool ends = event.endsPress(press.button);
     press.event = event;
     if (view) {
         press.ray = view->camera.getRay(point, view->destination);
     }
 
-    if (!view || event.kind == ui::PointerEvent::Kind::Up || event.kind == ui::PointerEvent::Kind::Cancel) {
+    if (!view || ends) {
         presses.erase(presses.begin() + static_cast<std::ptrdiff_t>(index));
     }
 
@@ -199,7 +200,7 @@ std::shared_ptr<RenderWorld3D> WorldPointers3D::continuePress(std::size_t index,
         static_cast<void>(castInto(*view, event, point));
 
         // A pen that lifted hovers as another pointer.
-        if (world && event.device == ui::PointerEvent::Device::Pen && event.isOnScreen() && (event.kind == ui::PointerEvent::Kind::Up || event.kind == ui::PointerEvent::Kind::Cancel)) {
+        if (world && event.device == ui::PointerEvent::Device::Pen && event.isOnScreen() && ends) {
             ui::PointerEvent leave = event;
             leave.kind = ui::PointerEvent::Kind::Leave;
             static_cast<void>(world->point(leave, {}, {}));
@@ -239,7 +240,7 @@ std::shared_ptr<RenderWorld3D> WorldPointers3D::cast(const ui::PointerEvent& eve
 
         std::shared_ptr<RenderWorld3D> world = view.world.lock();
         if (event.kind == Kind::Down) {
-            presses.push_back({.event = event, .world = world, .order = view.order, .ray = view.camera.getRay(point, view.destination)});
+            presses.push_back({.event = event, .world = world, .order = view.order, .ray = view.camera.getRay(point, view.destination), .button = event.button});
         }
 
         leaveOthers(world.get(), std::nullopt, event);

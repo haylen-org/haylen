@@ -34,7 +34,7 @@ The mouse, fingers and pens reach the node through the camera that draws it, wit
 1. The GUIs of the screen take the pointer first.
 2. Then the view on top at that place casts a ray, and the first pickable thing that the ray meets takes it. A wall in front of the chest hides it from the pointer, so make the meshes that should block it `pickable`. The meshes of a model are pickable, and a mesh of your own needs the option `pickable`.
 3. The component nearest above the node that the ray met hears the event. A drawer with a `pointer3d` of its own hears its clicks itself, and the chest around it does not.
-4. A press stays with its component until the person lets go, also when the pointer slides off it.
+4. A press stays with its component until the person lets go, also when the pointer slides off it or another button of the mouse goes down and up in the meantime.
 
 The mouse and a pen that hovers bring `enter`, `move` and `leave`, also when the camera or the node moves under a pointer that rests. A finger does not hover, so it brings only presses.
 

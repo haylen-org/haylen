@@ -151,7 +151,7 @@ TEST_F(Pointer3DTest, HearsTheMouseOverWhatItsNodesShow) {
     EXPECT_EQ(takeKinds(), std::vector{Kind::Leave});
 }
 
-// A drag moves the node along its axis in its steps and keeps the mouse from the cameras, does not click, and goes back where it started once the app cancels it, after which the same press moves nothing.
+// A drag moves the node along its axis in its steps and keeps the mouse from the cameras, goes on while another button goes down and up, does not click, and goes back where it started once the app cancels it, after which the same press moves nothing.
 TEST_F(Pointer3DTest, DragsItsNodeAlongAnAxis) {
     const Pointer3D pointer = listen({{"drag", "axis"}, {"direction", {1.0, 0.0, 0.0}}, {"snap", 0.5}});
     mouse(Type::MouseMove, kFront);
@@ -168,6 +168,9 @@ TEST_F(Pointer3DTest, DragsItsNodeAlongAnAxis) {
     EXPECT_EQ(std::ranges::count(kinds, Kind::Click), 0);
 
     mouse(Type::MouseDown, {1.1F, 0.0F, 0.5F});
+    mouse(Type::MouseMove, {0.6F, 0.0F, 0.5F});
+    UiFixture::pointer(Type::MouseDown, show({0.6F, 0.0F, 0.5F}), input::MouseButton::Right);
+    UiFixture::pointer(Type::MouseUp, show({0.6F, 0.0F, 0.5F}), input::MouseButton::Right);
     mouse(Type::MouseMove, {-0.9F, 0.0F, 0.5F});
     EXPECT_EQ(crate.getWorldPosition(), (math::Vec3{-1.0F, 0.0F, 0.0F}));
     pointer.cancel();

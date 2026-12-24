@@ -94,6 +94,7 @@ class WorldPointers3D final {
         std::weak_ptr<RenderWorld3D> world;
         int order = 0;
         math::Ray3D ray{};
+        input::MouseButton button = input::MouseButton::Left;
     };
 
     // What a pointer that rests on the screen meets first in a view.

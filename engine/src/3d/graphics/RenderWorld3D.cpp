@@ -416,7 +416,7 @@ bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray,
     const std::optional<Hit> hit = castPointer(ray, pressed || event.kind == Kind::Down, options);
     const std::shared_ptr<Part> over = hit ? findPointed(*hit) : nullptr;
     if (pressed) {
-        const bool ends = event.kind == Kind::Up || event.kind == Kind::Cancel;
+        const bool ends = event.endsPress(known->button);
         if (ends) {
             known->pressed = false;
         }
@@ -450,8 +450,9 @@ bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray,
 
     if (const auto record = find(); record != pointers.end()) {
         record->pressed = press;
+        record->button = event.button;
     } else {
-        pointers.push_back({.device = event.device, .id = event.id, .part = over, .pressed = press});
+        pointers.push_back({.device = event.device, .id = event.id, .part = over, .pressed = press, .button = event.button});
     }
 
     return taken;

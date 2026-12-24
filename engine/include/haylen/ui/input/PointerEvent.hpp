@@ -71,6 +71,11 @@ struct PointerEvent {
         return device == Device::Touch || (device == Device::Pen && !hovering);
     }
 
+    // Whether the event ends a press of the button: the button goes up, while another one of the pointer changes nothing, or the pointer is taken away.
+    [[nodiscard]] bool endsPress(input::MouseButton pressed) const noexcept {
+        return kind == Kind::Cancel || (kind == Kind::Up && button == pressed);
+    }
+
     // Whether the pointer scrolls the areas under it and presses as a finger does: a finger, or a pen that touches the screen and is not precise.
     [[nodiscard]] bool isFingerLike() const noexcept {
         return isFingerLike(device, hovering, precise);
