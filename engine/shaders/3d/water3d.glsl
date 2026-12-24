@@ -43,7 +43,7 @@ void haylen_vertex(inout HaylenVertex v) {
 
 @block surface_fragment
 @include_block water3d_maps
-// The look of the water: its color in linear light with its alpha, the color of its foam with the sharpness of the crests where the foam starts, which reaches the mean steepness of the waves where all their crests meet, its roughness, the strength of the ripples, their size in meters and their speed in meters per second, and the light that passes through it: its share, its thickness in meters and the distance in meters at which it keeps the share of its color. Then the boxes where the water never shows, such as the dry hold of a boat, which `Water3D` writes: their count, and three rows for each box that take a point of the world into the box, which spans -1 to 1 on each axis. Then what `Water3D` writes of the ripples and the foam of a world whose origin moved, and the current that carries them: its velocity along `x` and `z`, 1 while the water flows and 1 while a map adds the velocity of each place, with the scale and the offset that turn a place of the world into the coordinates of the map.
+// The look of the water: its color in linear light with its alpha, the color of its foam with the sharpness of the crests where the foam starts, which reaches the mean steepness of the waves where all their crests meet, its roughness, the strength of the ripples, their size in meters and their speed in meters per second, and the light that passes through it: its share, its thickness in meters, over which the water comes to its own color from the shore on, and the distance in meters at which it keeps the share of its color. Then the boxes where the water never shows, such as the dry hold of a boat, which `Water3D` writes: their count, and three rows for each box that take a point of the world into the box, which spans -1 to 1 on each axis. Then what `Water3D` writes of the ripples and the foam of a world whose origin moved, and the current that carries them: its velocity along `x` and `z`, 1 while the water flows and 1 while a map adds the velocity of each place, with the scale and the offset that turn a place of the world into the coordinates of the map.
 layout(binding=6) uniform water3d_material {
     vec4 water_color;
     vec4 water_foam;
@@ -260,6 +260,17 @@ vec3 water3d_pattern(vec2 point, float travel, float coverage) {
     return vec3(ripples.xy + ripples.zw * 0.5, patches * mix(0.7, 1.0, streaks));
 }
 
+// How far the water between the surface and what lies behind it shows its own color, from 0 at the shore, where the light passes as through clear water, to 1 where the view crosses the thickness of the material. Water that lets no light through shows it everywhere.
+float water3d_deepness(HaylenFragment f) {
+#ifdef HAYLEN_TRANSMISSION
+    float scene = haylen_scene_distance();
+    if (water_transmission.x > 0.0 && scene > 0.0) {
+        return smoothstep(0.0, max(water_transmission.y, 1e-3), scene - f.view_depth);
+    }
+#endif
+    return 1.0;
+}
+
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     // The short waves of a wind take the place of the ripples, and those that a pixel is too large to show widen its highlight instead, so the glitter of the sun spreads over far water as it does over the sea.
     vec4 waves = vec4(0.0);
@@ -302,10 +313,11 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     if (side > 0.0) {
         s.normal = water3d_facing(s.normal, f.face_normal, f.view_direction);
     }
-    s.base_color = mix(water_color.rgb, water_foam.rgb, foam);
+    float deepness = water3d_deepness(f);
+    s.base_color = mix(mix(vec3(1.0), water_color.rgb, deepness), water_foam.rgb, foam);
     s.alpha = mix(water_color.a, 1.0, foam);
     s.roughness = mix(roughness, 0.8, foam);
-    s.transmission = water_transmission.x * (1.0 - foam);
+    s.transmission = mix(1.0, water_transmission.x, deepness) * (1.0 - foam);
     s.ior = 1.333;
     s.refraction = kHaylenRefractionPlanar;
     s.thickness = water_transmission.y;

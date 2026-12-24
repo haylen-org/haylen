@@ -848,6 +848,18 @@ function scene:update(dt)
 end
 ```
 
+#### Clear water and its shore
+
+Water whose material has a `transmission` above 0 lets the light of its bed through. The uniform `water_transmission` says how: the share of the light that deep water lets through, the thickness of the water in meters and the distance in meters at which the light keeps the share of its color.
+
+```lua
+local clear = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), transmission = 1})
+clear:set('water_color', {0.05, 0.3, 0.4, 1})
+clear:set('water_transmission', {0.9, 1, 2, 0})
+```
+
+At the shore the water is almost invisible, so wet sand keeps its color. The deeper the bed lies, the more the water takes on its own color. Once the view crosses the thickness, 1 meter here, the water shows its full color, and deeper water looks the same. Give a pool a small thickness and a lagoon with a wide clear edge a larger one. Water whose first number is 0 lets no light through, at the shore neither.
+
 #### The sea of a wind
 
 A few waves by hand make a calm lake. An open sea holds thousands, from the long swell down to the chop that glitters in the sun, and their heights follow the wind. The function [`m.waveSpectrum3d`](../lua-api/math.md#wavespectrum3d) makes such a sea from the speed of the wind in meters per second and its direction, by the JONSWAP spectrum that sailors and harbor builders use. A light breeze of 4 meters per second gives small waves, and a gale of 20 gives a rough sea. The `fetch` is the open water that the wind blew over, so a lake of 2000 meters stays flatter than the ocean under the same wind.
