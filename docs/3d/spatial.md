@@ -164,7 +164,7 @@ Every structure keeps the cost of a query close to the part of space it asks abo
 | `Bvh` | A build in n log n, a refit in n. | About the logarithm of the size, plus the entries found, with the fewest nodes of all. |
 | `KdTree3D` | A rebuild in n log n. | About the logarithm of the size for nearest queries. |
 
-An `AabbTree3D` puts each box it takes next to the node that adds the least box area to the tree, and on the way back to the root every node swaps one of its children with a grandchild on its other side wherever the swap shrinks the box of that side the most. So a tree that takes its boxes one at a time, in any order, keeps small boxes that queries skip, close to a tree built from every box at once.
+An `AabbTree3D` puts each box it takes next to the node that adds the least box area to the tree, and on the way back to the root every node swaps one of its children with a grandchild on its other side wherever the swap shrinks the box of that side the most. A swap that shrinks nothing is made when it lowers the tree, so many boxes at one spot keep a shallow tree too. So a tree that takes its boxes one at a time, in any order, keeps small boxes that queries skip, close to a tree built from every box at once.
 
 An `Octree` keeps the bounds of each entry next to its id in its node, and every node keeps the box of everything that it and the nodes below it hold. That box shrinks as entries leave or move and is empty for a node that holds nothing, so a query tests it instead of the reach of the cell, skips the empty and the far children at once and reads the bounds of the entries without looking any of them up.
 

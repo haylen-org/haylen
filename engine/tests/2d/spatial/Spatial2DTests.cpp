@@ -151,6 +151,14 @@ TEST(AabbTree2DTest, StaysBalancedAndSkipsSmallMoves) {
 
     EXPECT_LE(tree.getHeight(), 20);
     EXPECT_THROW(AabbTree2D(-1.0F), std::invalid_argument);
+
+    // Every box of a crowd that starts at one spot is the same, so no place in the tree is smaller than another.
+    tree.clear();
+    for (std::uint64_t id = 0; id < 1024; ++id) {
+        tree.set(id, {100.0F, 100.0F, 5.0F, 5.0F});
+    }
+
+    EXPECT_LE(tree.getHeight(), 20);
 }
 
 TEST(KdTree2DTest, FindsNearestPointsLikeTestingEveryEntry) {

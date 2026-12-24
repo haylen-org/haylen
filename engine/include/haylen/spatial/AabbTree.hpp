@@ -16,7 +16,7 @@
 
 namespace haylen::spatial {
 
-// Keeps bounds in a binary tree of enlarged boxes, like the broad phase of a physics engine. Each entry goes next to the node that adds the least box area, and the nodes above it swap a child with a grandchild wherever that shrinks their boxes, so a tree filled one entry at a time stays close in quality to one built all at once. Moves that stay inside the enlarged box of an entry cost nothing, and queries skip whole branches. It suits many moving entries of any size over unbounded space. The dimensions take it as `spatial2d::AabbTree2D` and `spatial3d::AabbTree3D`, whose ray hits are `Hit`.
+// Keeps bounds in a binary tree of enlarged boxes, like the broad phase of a physics engine. Each entry goes next to the node that adds the least box area, and the nodes above it swap a child with a grandchild wherever that shrinks their boxes, or lowers the tree at no cost, so a tree filled one entry at a time stays close in quality to one built all at once. Moves that stay inside the enlarged box of an entry cost nothing, and queries skip whole branches. It suits many moving entries of any size over unbounded space. The dimensions take it as `spatial2d::AabbTree2D` and `spatial3d::AabbTree3D`, whose ray hits are `Hit`.
 template <typename Bounds, typename Hit> class AabbTree {
   public:
     using Point = typename Space<Bounds>::Point;
@@ -96,12 +96,13 @@ template <typename Bounds, typename Hit> class AabbTree {
         }
     };
 
-    // A swap of a child of a node with a grandchild on its other side, and how much box area it saves.
+    // A swap of a child of a node with a grandchild on its other side, how much box area it saves and the height of the node after it.
     struct Rotation {
         std::int32_t child = -1;
         std::int32_t grandChild = -1;
         std::int32_t parent = -1;
         float gain = 0.0F;
+        int height = 0;
     };
 
     [[nodiscard]] Node& at(std::int32_t node) noexcept {
@@ -259,7 +260,7 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::refit(std::
     }
 }
 
-// A node A with children B and C tries the four swaps of a child with a grandchild on the other side: B with F or G, the children of C, and C with D or E, the children of B. Each swap changes only the box of the child that takes the grandchild, so its cost is the area of that new box against the area of the box it replaces, and the swap that shrinks a box the most is made.
+// A node A with children B and C tries the four swaps of a child with a grandchild on the other side: B with F or G, the children of C, and C with D or E, the children of B. Each swap changes only the box of the child that takes the grandchild, so its cost is the area of that new box against the area of the box it replaces, and the swap that shrinks a box the most is made. Between swaps that shrink as much, the one that leaves the node lowest is made, and a swap that shrinks nothing is made only when it lowers the node, so entries at one spot, whose boxes are all the same, build no chain.
 template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::rotate(std::int32_t a) {
     const std::int32_t b = at(a).left;
     const std::int32_t c = at(a).right;
@@ -267,7 +268,7 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::rotate(std:
         return;
     }
 
-    Rotation best;
+    Rotation best{.height = at(a).height};
     if (!at(c).isLeaf()) {
         const float area = Geometry::getCost(at(c).box);
         consider(best, b, at(c).left, at(c).right, c, area);
@@ -280,7 +281,7 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::rotate(std:
         consider(best, c, at(b).right, at(b).left, b, area);
     }
 
-    if (best.gain <= 0.0F) {
+    if (best.child < 0) {
         return;
     }
 
@@ -300,8 +301,9 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::rotate(std:
 
 template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::consider(Rotation& best, std::int32_t child, std::int32_t grandChild, std::int32_t kept, std::int32_t parent, float area) const noexcept {
     const float gain = area - Geometry::getCost(at(child).box.merged(at(kept).box));
-    if (gain > best.gain) {
-        best = {.child = child, .grandChild = grandChild, .parent = parent, .gain = gain};
+    const int height = 1 + std::max(at(grandChild).height, 1 + std::max(at(child).height, at(kept).height));
+    if (gain > best.gain || (gain == best.gain && height < best.height)) {
+        best = {.child = child, .grandChild = grandChild, .parent = parent, .gain = gain, .height = height};
     }
 }
 
