@@ -45,8 +45,6 @@ class PathCurve3D final {
     // A direction this close to the up of the path leaves no up to keep, so the frame carried along the curve gives it.
     static constexpr float kFlatLength = 1e-3F;
 
-    // The halvings that find the distance of a parameter within the precision of a float.
-
     [[nodiscard]] float getTilt(float distance) const noexcept;
 
     math::Spline3D spline;
