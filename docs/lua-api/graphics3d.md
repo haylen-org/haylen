@@ -1900,6 +1900,7 @@ An unknown option raises `Unknown option "<key>".`, and a camera whose fields ca
 - `The option "shading" of an SVG image of a 3D view must be a number from 0 to 1.`
 - `The option "edgeWidth" of an SVG image of a 3D view must be a finite number that is not negative.`
 - `The option "edgeAngle" of an SVG image of a 3D view must be an angle from 0 to pi radians.`
+- `The colors of an SVG image of a 3D view must hold finite numbers.`, for `background` and `edgeColor`.
 - `The mesh of the node "<path>" keeps no triangles in memory, which an SVG image of the view draws. Make the mesh with the option "keepData", load its model with it, or hide the mesh from the layers of the camera.`
 
 A view with too many faces rejects the promise with `The view shows more than 250000 faces, the most that an SVG image of a 3D view holds, counting the parts of faces that pass through each other. Hide meshes from the layers of the camera, or give them fewer triangles.`.

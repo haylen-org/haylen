@@ -24,6 +24,12 @@ void SvgExport3D::check() const {
     if (!(edgeAngle >= 0.0F && edgeAngle <= math::Math::kPi)) {
         throw std::invalid_argument("The option \"edgeAngle\" of an SVG image of a 3D view must be an angle from 0 to pi radians.");
     }
+
+    for (const math::Color& color : {background.value_or(math::Color::black()), edgeColor}) {
+        if (!std::isfinite(color.r) || !std::isfinite(color.g) || !std::isfinite(color.b) || !std::isfinite(color.a)) {
+            throw std::invalid_argument("The colors of an SVG image of a 3D view must hold finite numbers.");
+        }
+    }
 }
 
 void SvgExport3D::checkFaces(std::size_t count) {

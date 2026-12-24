@@ -267,6 +267,7 @@ TEST_F(Renderer3DViewsTest, WritesAViewIntoAnSvgImage) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(lua("return done"), "true 2");
     EXPECT_NE(lua("graphics3d.encodeSvgAsync(view, camera, {width = 0, height = 200})").find("takes a \"width\" and a \"height\" from 1 to"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.encodeSvgAsync(view, camera, {width = 320, height = 200, edgeColor = m.color(0, 0, 0, 0 / 0)})").find("The colors of an SVG image of a 3D view must hold finite numbers."), std::string::npos);
     EXPECT_NE(lua("graphics3d.setMesh(part, shape(false), {graphics3d.newMaterial()}) graphics3d.encodeSvgAsync(view, camera, {width = 320, height = 200})").find("Crate\" keeps no triangles in memory, which an SVG image of the view draws."), std::string::npos);
 
     test::GiveUpCheck check(fixture);
