@@ -532,7 +532,7 @@ class WebChecks:
                 report = self.drive("context-loss-check.mjs", HeadlessBrowser.software_gpu(), "the context loss check of the web", served.page(query), mode)
                 WebChecks.check_steps(report, steps, f"The page of the context loss check in a browser that {browser}")
         self.context.terminal.success(
-            "The app waited while the browser held the WebGL2 context of its canvas lost and went on with its state on the context that the browser restored, which drew its texture and its render target, on the page, in the Worker mode and after a loss and a restore while the page was hidden."
+            "The app waited while the browser held the WebGL2 context of its canvas lost and went on with its state on the context that the browser restored, which drew its texture, its render target and its lit box of 3D, on the page, in the Worker mode and after a loss and a restore while the page was hidden."
         )
 
     def screens(self, api: str | None) -> None:

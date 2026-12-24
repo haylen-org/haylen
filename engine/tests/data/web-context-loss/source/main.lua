@@ -1,8 +1,10 @@
--- The app of the context loss check of the web: it clears the canvas to magenta, shows a green circle that it draws into a render target once, and fills a corner with a blue texture that it makes from pixels, so `haylen engine test --target web` sees that the app goes on with its state on the context that the browser restored, with its texture back and its render target drawn again.
+-- The app of the context loss check of the web: it clears the canvas to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, so `haylen engine test --target web` sees that the app goes on with its state on the context that the browser restored, with its texture and its box back and its render target drawn again.
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
 local log = require('haylen.log')
+local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 local size = 256
@@ -24,6 +26,9 @@ function Check.holds(list, value)
     return false
 end
 
+-- The box shows its red only in the light of the sun, since nothing else lights its world, and only once its mesh, its shaders and the shadow maps of the sun work.
+local view = graphics3d.newCamera({position = m.vec3(0, 0, 2), viewport = {x = 0, y = 0.75, width = 0.25, height = 0.25}, samples = 1, post = {toneMapping = 'none'}})
+
 log.info('The context loss check is ready.')
 
 events.on('graphicsRestored', function(restored)
@@ -32,7 +37,13 @@ events.on('graphicsRestored', function(restored)
 end)
 
 scene.push({
-    render = function()
+    enter = function(self)
+        self.world = graphics3d.renderWorld(scene.world(self))
+        self.world:add({mesh = graphics3d.newMesh(graphics3d.primitives.box()), materials = {graphics3d.newMaterial({baseColor = '#FFFF0000', roughness = 1})}})
+        self.world:addLight({type = 'directional', intensity = 4, direction = m.vec3(0, 0, -1), castsShadows = true})
+    end,
+    render = function(self)
+        graphics3d.render(self.world, view)
         if not drawn then
             graphics2d.beginTarget(target, camera, {clear = '#FFFF00FF'})
             graphics2d.drawCircle(size / 2, size / 2, size / 2, '#FF00FF00')

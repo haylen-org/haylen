@@ -3,5 +3,8 @@
     "identifier": "com.haylen.app.webcontextloss",
     "version": "1.0.0",
     "category": "developer",
-    "clearColor": "#FFFF00FF"
+    "clearColor": "#FFFF00FF",
+    "graphics3d": {
+        "features": ["shadows"]
+    }
 }

@@ -1,4 +1,4 @@
-// Opens the page of the context loss check in a headless browser over its debugging protocol, makes the browser lose the WebGL2 context of the canvas of the app through the extension "WEBGL_lose_context" and restore it, then prints what happened as JSON. The app clears to magenta, shows a green circle that it draws into a render target once and fills a corner with a blue texture that it makes from pixels, and the check expects the app to wait while the context is lost, to go on with its state once the browser restored the context, without a new start, and to draw the three colors on the new device. With "page" the module runs on the page, with "worker" in the dedicated worker of the Worker mode, whose `OffscreenCanvas` holds the context, and with "background" the page hides while the browser loses and restores the context, so no frame of the app runs in between, and the app must go on once the page shows.
+// Opens the page of the context loss check in a headless browser over its debugging protocol, makes the browser lose the WebGL2 context of the canvas of the app through the extension "WEBGL_lose_context" and restore it, then prints what happened as JSON. The app clears to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, and the check expects the app to wait while the context is lost, to go on with its state once the browser restored the context, without a new start, and to draw the four on the new device. With "page" the module runs on the page, with "worker" in the dedicated worker of the Worker mode, whose `OffscreenCanvas` holds the context, and with "background" the page hides while the browser loses and restores the context, so no frame of the app runs in between, and the app must go on once the page shows.
 // Run it with Node: `node context-loss-check.mjs <debugging port> <page address> <page|worker|background>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 import { Screenshot } from "./support/screenshot.mjs";
@@ -9,6 +9,8 @@ class ContextLossCheck {
     static kMagenta = [255, 0, 255];
     static kGreen = [0, 255, 0];
     static kBlue = [0, 0, 255];
+    // The software renderer compiles the shaders of 3D within this time, once as the page starts and again on the restored context.
+    static kDrawSeconds = 60;
     static kReady = "The context loss check is ready.";
     static kWaiting = "so the app goes on once the context comes back.";
     static kRestored = "The app goes on: render target empty true, texture empty false.";
@@ -41,14 +43,21 @@ class ContextLossCheck {
         this.target = session.sessionId;
     }
 
-    // The app draws its magenta around the green circle and its blue corner once the frames drew them, which the check waits for over a few seconds.
+    // The face of the box is red only while the sun lights it, with a trace of the white of its reflection, and black without the light.
+    static isLitRed([red, green, blue]) {
+        return red > 200 && green < 80 && blue < 80;
+    }
+
+    // The app draws its magenta around the green circle, its blue corner and its box once the frames drew them, which the check waits for.
     async draws() {
-        for (let attempt = 0; attempt < 20; attempt += 1) {
+        const end = Date.now() + ContextLossCheck.kDrawSeconds * 1000;
+        while (Date.now() < end) {
             const pixel = await Screenshot.capture(this.session);
             const corner = pixel(ContextLossCheck.kWidth - 4, 4);
             const texture = pixel(4, 4);
             const middle = pixel(ContextLossCheck.kWidth / 2, ContextLossCheck.kHeight / 2);
-            if (Screenshot.near(corner, ContextLossCheck.kMagenta) && Screenshot.near(texture, ContextLossCheck.kBlue) && Screenshot.near(middle, ContextLossCheck.kGreen)) {
+            const box = pixel(ContextLossCheck.kWidth / 8, Math.floor((ContextLossCheck.kHeight * 7) / 8));
+            if (Screenshot.near(corner, ContextLossCheck.kMagenta) && Screenshot.near(texture, ContextLossCheck.kBlue) && Screenshot.near(middle, ContextLossCheck.kGreen) && ContextLossCheck.isLitRed(box)) {
                 return true;
             }
 
