@@ -166,7 +166,7 @@ int TileMap3DBinding::writeCells(lua_State* L) {
         throw std::invalid_argument("A region of cells needs its \"tiles\", a list with the number or the name of the tile of each cell, or -1 for an empty one.");
     }
 
-    std::vector<TileMap3D::Tile> cells(lua_rawlen(L, -1));
+    std::vector<TileMap3D::Tile> cells(static_cast<std::size_t>(lua_rawlen(L, -1)));
     for (std::size_t index = 0; index < cells.size(); ++index) {
         lua_rawgeti(L, -1, static_cast<lua_Integer>(index + 1));
         cells[index].tile = Tileset3DBinding::readTile(L, lua_gettop(L), *map.getTileset());

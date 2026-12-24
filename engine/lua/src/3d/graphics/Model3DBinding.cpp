@@ -76,7 +76,7 @@ int Model3DBinding::create(lua_State* L) {
     }
 
     std::vector<Model3D::Part> parts;
-    const std::size_t count = lua_rawlen(L, -1);
+    const std::size_t count = static_cast<std::size_t>(lua_rawlen(L, -1));
     parts.reserve(count);
     for (std::size_t place = 1; place <= count; ++place) {
         lua_rawgeti(L, -1, static_cast<lua_Integer>(place));
