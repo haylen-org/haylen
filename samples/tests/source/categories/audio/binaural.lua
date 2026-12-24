@@ -96,7 +96,7 @@ function Binaural.head(x, y, radius, side)
 end
 
 -- Draws one view: a ring of 2 meters around the head, the fire where it sounds from and the line from the head to it.
-function Binaural:view(title, x, y, radius, across, up, side)
+function Binaural:drawView(title, x, y, radius, across, up, side)
     Test.caption(title, x, y - radius - 56, {size = 24, color = Test.ink, anchor = {0.5, 0}})
     graphics2d.drawCircle(x, y, radius, Test.surface, {layer = 0})
     graphics2d.drawRing(x, y, radius, 2, Test.line, {layer = 1})
@@ -116,8 +116,8 @@ function Binaural:draw(area)
     local top = area.height / 2 + 24
 
     -- From above the listener faces up the screen with the right ear on the right, and from the side the listener faces right.
-    self:view('From above', area.width * 0.27, top, radius, level * math.sin(azimuth), level * math.cos(azimuth), false)
-    self:view('From the side', area.width * 0.73, top, radius, level * math.cos(azimuth), distance * math.sin(elevation), true)
+    self:drawView('From above', area.width * 0.27, top, radius, level * math.sin(azimuth), level * math.cos(azimuth), false)
+    self:drawView('From the side', area.width * 0.73, top, radius, level * math.cos(azimuth), distance * math.sin(elevation), true)
     AudioTest.lockNote(area.width - 48, 12)
 end
 

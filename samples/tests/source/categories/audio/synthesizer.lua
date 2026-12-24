@@ -103,7 +103,7 @@ function Synthesizer.sample(wave, phase)
 end
 
 -- Writes `frames` samples of every note into the block, which rise through the attack and fall by the decay, and drops the notes that fell silent.
-function Synthesizer:render(frames)
+function Synthesizer:synthesize(frames)
     local block = self.block
     local sample = Synthesizer.sample
     local wave = self.wave
@@ -146,7 +146,7 @@ function Synthesizer:update(dt)
     -- The script fills what the voice used since the last frame, so the ring stays a twentieth of a second ahead of it.
     local frames = math.max(0, Synthesizer.ahead - self.stream.buffered)
     if frames > 0 then
-        self:render(frames)
+        self:synthesize(frames)
         local taken = self.stream:push(self.block, frames)
         self.pushed = self.pushed + taken
         self.dropped = self.dropped + frames - taken
