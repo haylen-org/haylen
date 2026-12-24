@@ -9,7 +9,8 @@ namespace haylen::gltf {
 
 std::optional<core::Json> ContractExtensionReader::read(const Use& use, ExtensionDocument& document) const {
     ContractExtensionDocument lent(document);
-    client.read({.extension = use.extension, .pointer = use.pointer, .data = core::VariantJson::fromJson(use.data)}, lent.getClient());
+    const ExtensionReaderClient::Use asked{.extension = use.extension, .pointer = use.pointer, .data = core::VariantJson::fromJson(use.data)};
+    calls->run([&] { client.read(asked, lent.getClient()); });
     return std::move(lent.getData());
 }
 

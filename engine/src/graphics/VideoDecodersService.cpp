@@ -1,12 +1,12 @@
 #include "graphics/VideoDecodersService.hpp"
 
-#include <algorithm>
 #include <format>
 #include <string>
-#include <utility>
+#include <vector>
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::graphics {
@@ -17,7 +17,6 @@ void VideoDecodersService::start(core::LifetimesService& owners, platform::Syste
 }
 
 void VideoDecodersService::stop() noexcept {
-    const std::scoped_lock lock(mutex);
     entries.clear();
     lifetimes = nullptr;
 }
@@ -30,35 +29,32 @@ HaylenHandle VideoDecodersService::add(VideoDecoderClient decoder, HaylenOwner o
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     checkExtensions(decoder);
 
-    const std::scoped_lock lock(mutex);
-    std::erase_if(entries, [](const Entry& entry) { return entry.owner.isEnded(); });
-    const HaylenHandle handle = next++;
-    entries.push_back({.handle = handle, .decoder = decoder, .owner = lifetime});
-    return handle;
+    const auto added = std::make_shared<const Added>(Added{.client = decoder, .calls = std::make_shared<core::PluginCalls>("The video decoder of a plugin")});
+    return entries.add(decoders.add(added, lifetime), added->calls, lifetime);
 }
 
 void VideoDecodersService::remove(HaylenHandle decoder) {
-    const std::scoped_lock lock(mutex);
-    const auto found = std::ranges::find_if(entries, [decoder](const Entry& entry) { return entry.handle == decoder && !entry.owner.isEnded(); });
-    if (found == entries.end()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The decoder {} was removed or never added.", decoder));
-    }
-
-    entries.erase(found);
+    entries.remove(decoder, std::format("The decoder {}", decoder));
 }
 
-// Each decoder reads the first bytes of the lent file during its call alone, and the decoder that opens it takes it, so only a call that fails before a decoder took the file releases it here.
+// Each decoder reads the first bytes of the lent file during its call alone, and the decoder that opens it takes it, so only a call that fails before a decoder took the file, such as for a decoder that left meanwhile, releases it here.
 platform::VideoReaderClient VideoDecodersService::open(io::PackageReaderClient file, std::string_view path) {
-    VideoDecoderClient decoder;
+    bool taken = false;
     try {
-        decoder = find(file);
+        if (const std::shared_ptr<const Added> decoder = find(file)) {
+            // clang-format off
+            return decoder->calls->run([&] {
+                taken = true;
+                return decoder->client.open(file, path);
+            });
+            // clang-format on
+        }
     } catch (...) {
-        file.release();
-        throw;
-    }
+        if (!taken) {
+            file.release();
+        }
 
-    if (decoder.isPresent()) {
-        return decoder.open(file, path);
+        throw;
     }
 
     if (!system.isPresent()) {
@@ -69,24 +65,12 @@ platform::VideoReaderClient VideoDecodersService::open(io::PackageReaderClient f
     return system.open(file, path);
 }
 
-VideoDecoderClient VideoDecodersService::find(io::PackageReaderClient file) const {
-    std::vector<VideoDecoderClient> answering;
-    {
-        const std::scoped_lock lock(mutex);
-        for (auto entry = entries.rbegin(); entry != entries.rend(); ++entry) {
-            if (!entry->owner.isEnded()) {
-                answering.push_back(entry->decoder);
-            }
-        }
-    }
-
-    for (const VideoDecoderClient& decoder : answering) {
-        if (decoder.recognizes(file)) {
-            return decoder;
-        }
-    }
-
-    return {};
+std::shared_ptr<const VideoDecodersService::Added> VideoDecodersService::find(io::PackageReaderClient file) const {
+    // clang-format off
+    return decoders.findLast([file](const Added& decoder) {
+        return decoder.calls->ask([&] { return decoder.client.recognizes(file); });
+    });
+    // clang-format on
 }
 
 void VideoDecodersService::checkExtensions(VideoDecoderClient decoder) {

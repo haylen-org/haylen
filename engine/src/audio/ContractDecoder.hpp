@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/PluginCalls.hpp"
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/audio/DecoderClient.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -23,6 +24,11 @@ class ContractDecoder final : public Decoder {
     [[nodiscard]] std::span<const std::string_view> getExtensions() const noexcept override;
     [[nodiscard]] bool recognizes(io::PackageReader& reader) const override;
     [[nodiscard]] std::unique_ptr<Stream> open(std::shared_ptr<io::PackageReader> reader) const override;
+
+    // The calls of the workers inside the plugin, which its registry closes as the entry leaves.
+    [[nodiscard]] const std::shared_ptr<core::PluginCalls>& getCalls() const noexcept {
+        return calls;
+    }
 
   private:
     // A file lent to the decoder for one call, which the decoder never releases, since it ends with the call.
@@ -42,6 +48,7 @@ class ContractDecoder final : public Decoder {
     static void collect(void* user, const void* item);
 
     DecoderClient client;
+    std::shared_ptr<core::PluginCalls> calls = std::make_shared<core::PluginCalls>("The sound decoder of a plugin");
     std::vector<std::string> extensions;
     std::vector<std::string_view> views;
 };

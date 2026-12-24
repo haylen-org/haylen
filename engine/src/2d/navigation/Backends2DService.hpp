@@ -14,6 +14,7 @@
 namespace haylen::core {
 class JobSystem;
 class LifetimesService;
+class PluginCalls;
 } // namespace haylen::core
 
 namespace haylen::navigation2d {
@@ -46,6 +47,7 @@ class Backends2DService final : public Backends2DProvider {
   private:
     struct Added {
         std::string name;
+        std::shared_ptr<core::PluginCalls> calls;
         core::Connection ending;
     };
 

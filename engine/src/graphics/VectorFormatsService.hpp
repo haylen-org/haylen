@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/ConnectionHandles.hpp"
+#include "core/PluginEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/graphics/VectorFormatClient.hpp"
 #include "haylen/graphics/VectorFormatsProvider.hpp"
@@ -29,7 +29,7 @@ class VectorFormatsService final : public VectorFormatsProvider {
   private:
     VectorFormats& formats;
     core::LifetimesService* lifetimes = nullptr;
-    core::ConnectionHandles handles;
+    core::PluginEntries entries;
 };
 
 } // namespace haylen::graphics

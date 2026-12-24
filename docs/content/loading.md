@@ -232,7 +232,7 @@ The type `texture` of the engine shares its value this way. These rules hold for
 
 - A load that names the type of the engine finds the type of the plugin by the extension. So `ui.image('art/floor.tile')` and a material that names `art/floor.tile` work. When two types claim one extension, the one added last answers.
 - The loads take the options of the type of the engine, such as `filter`, besides the options of the plugin. The engine checks them, and the plugin reads them from the request and makes its object with them.
-- The engine reloads the asset. A changed file decodes again, and the new object gives the live one its contents, so the type leaves `reloads` false. A lost GPU device brings the object back the same way.
+- The engine reloads the asset. A changed file decodes again, and the new object gives the live one its contents, so the type leaves `reloads` false. A lost GPU device brings the object back the same way. An object whose type left before that stays empty, and the log names it.
 - The object keeps the asset of the plugin until nothing holds it. The engine then calls `release` on the frame thread, where the plugin releases its handle.
 - A type with the name of the type of the engine takes its place through `replace`, until the owner ends. It loads every file of that type, so a replacement of `texture` also decodes the PNG images of the app.
 

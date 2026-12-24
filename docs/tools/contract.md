@@ -86,6 +86,8 @@ A struct that answers a call says in the key `failure` how it answers one that f
 
 The threads are `frame`, the thread of the frames, `any`, `worker`, a thread of the task pool, and `realtime`, a thread that neither allocates nor locks, such as the one of the audio device. The errors are the results of `HaylenContract.h` by their names: `invalid`, `notFound`, `unsupported`, `denied`, `cancelled`, `timeout`, `stale`, `wrongThread`, `outOfMemory`, `failed` and `waiting`, which a call answers where the platform cannot wait for what it needs, such as the bytes of a file of the network on a page, so the caller tries again once they arrived.
 
+A plugin may free an object as soon as its entry left a registry, also when workers call that object, such as a decoder of images. The function `remove`, and the end of an owner, return once the calls that already ran inside the object ended, and no call starts after that. Work that waited for the object fails with a sentence that says that it left. This holds for asset types, converters, the decoders of sounds, images and videos, the formats of fonts and vector images, the readers of glTF extensions, the backends of navigation and of 3D physics and the booleans of meshes. A function that a worker calls therefore never waits for the frame thread, which may be waiting for that function. An object whose interface has `release`, such as a mounted package, leaves through that function instead.
+
 ## Value kinds
 
 Every field, parameter and return names one kind. A type of the same holder or context is named alone, such as `struct<Usage>`, and a type of another holder by its holder, such as `struct<Plugins.Info>`.

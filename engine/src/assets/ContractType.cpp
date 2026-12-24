@@ -16,6 +16,7 @@ ContractType::ContractType(TypeClient type, bool replacing) : client(type) {
     name = std::string(description.name);
     reloads = description.reloads;
     value = std::string(description.value);
+    calls = std::make_shared<core::PluginCalls>("The asset type \"" + name + "\" of a plugin");
     if (!replacing && !isTypeName(name)) {
         throw std::invalid_argument("The asset type \"" + name + "\" of a plugin needs a name that starts with the id of its plugin and a dot, followed by a name in \"camelCase\", such as \"audio-sofa.hrtfSet\".");
     }
@@ -31,7 +32,7 @@ ContractType::Description ContractType::describe() const {
     description.extensions = extensions;
     description.options = options;
     description.normalize = [](const core::Json& given) { return given; };
-    description.decode = [type = client](Manager::Request& request) { return decode(type, request); };
+    description.decode = [type = client, held = calls](Manager::Request& request) { return decode(type, *held, request); };
     // clang-format off
     description.finalize = [](std::shared_ptr<ContractAsset> asset, const Manager::Request&) {
         asset->getClient().finalize();
@@ -88,12 +89,16 @@ bool ContractType::isTypeName(std::string_view text) noexcept {
 }
 
 // Options whose values the type refuses fail the load as options do, and every other failure keeps its sentence, which the manager reports as a file that does not read.
-std::shared_ptr<ContractAsset> ContractType::decode(TypeClient type, Manager::Request& request) {
+std::shared_ptr<ContractAsset> ContractType::decode(TypeClient type, core::PluginCalls& calls, Manager::Request& request) {
     const AssetClient::Request asked = ContractRequest::ask(request);
     try {
-        const AssetClient asset = type.decode(ContractRequest::lend(std::move(request.bytes)), asked);
+        const AssetClient asset = calls.run([&] { return type.decode(ContractRequest::lend(std::move(request.bytes)), asked); });
         return std::make_shared<ContractAsset>(asset, request.type, request.path);
     } catch (const core::ContractError& failure) {
+        if (calls.isClosed()) {
+            throw LoadError(LoadError::Problem::Unreadable, "The asset \"" + request.path + "\" did not load. " + failure.what());
+        }
+
         if (failure.getResult() == HAYLEN_RESULT_INVALID) {
             throw LoadError(LoadError::Problem::Options, failure.what());
         }

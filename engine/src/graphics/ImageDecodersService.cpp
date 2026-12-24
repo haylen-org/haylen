@@ -16,38 +16,25 @@
 namespace haylen::graphics {
 
 void ImageDecodersService::stop() noexcept {
-    for (auto& [id, connection] : added) {
-        connection.disconnect();
-    }
-
-    added.clear();
+    entries.clear();
     lifetimes = nullptr;
 }
 
 HaylenHandle ImageDecodersService::add(ImageDecoderClient decoder, HaylenOwner owner) {
-    std::erase_if(added, [](const auto& entry) { return !entry.second.isConnected(); });
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
 
-    std::shared_ptr<const ImageDecoder> contracted;
+    std::shared_ptr<const ContractImageDecoder> contracted;
     try {
         contracted = std::make_shared<ContractImageDecoder>(decoder);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    const HaylenHandle id = next++;
-    added.emplace(id, decoders.add(std::move(contracted), lifetime));
-    return id;
+    return entries.add(decoders.add(contracted, lifetime), contracted->getCalls(), lifetime);
 }
 
 void ImageDecodersService::remove(HaylenHandle decoder) {
-    const auto found = added.find(decoder);
-    if (found == added.end() || !found->second.isConnected()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The decoder {} was removed or never added.", decoder));
-    }
-
-    found->second.disconnect();
-    added.erase(found);
+    entries.remove(decoder, std::format("The decoder {}", decoder));
 }
 
 // A decoder of a plugin that fails keeps its own result, so only a file that no decoder recognizes fails with `unsupported`.

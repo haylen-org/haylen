@@ -392,6 +392,7 @@ set(HAYLEN_TEST_SOURCES
   core/LogTests.cpp
   core/MessagePackReaderTests.cpp
   core/MessagePackTests.cpp
+  core/PluginCallsTests.cpp
   core/SceneManagerTests.cpp
   core/SerialQueueTests.cpp
   core/SignalTests.cpp

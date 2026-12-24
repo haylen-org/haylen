@@ -14,8 +14,8 @@ class JobSystem;
 
 namespace haylen::physics3d {
 
-// A physics engine that simulates the 3D worlds of the app, which `BackendRegistry` holds by name. The built-in backend `jolt` registers the same way a plugin registers one of its own.
-class Backend {
+// A physics engine that simulates the 3D worlds of the app, which `BackendRegistry` holds by name. The built-in backend `jolt` registers the same way a plugin registers one of its own. The jobs that build shapes hold the backend, so one that leaves the registry goes with the last of them.
+class Backend : public std::enable_shared_from_this<Backend> {
   public:
     Backend() = default;
     virtual ~Backend() = default;

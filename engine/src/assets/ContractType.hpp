@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/PluginCalls.hpp"
 #include "haylen/assets/ContractAsset.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/assets/TypeClient.hpp"
@@ -31,6 +32,11 @@ class ContractType final {
     // The type as the asset manager adds it.
     [[nodiscard]] Description describe() const;
 
+    // The calls of the workers inside the plugin, which its registry closes as the entry leaves.
+    [[nodiscard]] const std::shared_ptr<core::PluginCalls>& getCalls() const noexcept {
+        return calls;
+    }
+
   private:
     static void collectExtension(void* user, const void* item);
     static void collectOption(void* user, const void* item);
@@ -38,11 +44,12 @@ class ContractType final {
 
     [[nodiscard]] static bool isTypeName(std::string_view text) noexcept;
 
-    [[nodiscard]] static std::shared_ptr<ContractAsset> decode(TypeClient type, Manager::Request& request);
+    [[nodiscard]] static std::shared_ptr<ContractAsset> decode(TypeClient type, core::PluginCalls& calls, Manager::Request& request);
     [[nodiscard]] static std::vector<Manager::Dependency> listDependencies(const ContractAsset& asset);
     static void reload(const ContractAsset& asset, Manager::Request& request);
 
     TypeClient client;
+    std::shared_ptr<core::PluginCalls> calls;
     std::string name;
     std::string value;
     bool reloads = false;

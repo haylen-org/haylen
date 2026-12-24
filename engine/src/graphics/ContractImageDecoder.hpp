@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "core/PluginCalls.hpp"
 #include "haylen/graphics/ImageDecoder.hpp"
 #include "haylen/graphics/ImageDecoderClient.hpp"
 
@@ -24,10 +26,16 @@ class ContractImageDecoder final : public ImageDecoder {
     // Decodes into memory of exactly the pixels of the size, which the image or the light keeps without a copy.
     [[nodiscard]] Decoded decode(std::span<const std::uint8_t> encoded, const Size& size, std::string_view file) const override;
 
+    // The calls of the workers inside the plugin, which its registry closes as the entry leaves.
+    [[nodiscard]] const std::shared_ptr<core::PluginCalls>& getCalls() const noexcept {
+        return calls;
+    }
+
   private:
     static void collect(void* user, const void* item);
 
     ImageDecoderClient client;
+    std::shared_ptr<core::PluginCalls> calls = std::make_shared<core::PluginCalls>("The image decoder of a plugin");
     std::vector<std::string> extensions;
     std::vector<std::string_view> views;
 };

@@ -14,8 +14,7 @@
 
 namespace haylen::assets {
 
-// A type that leaves disconnects from the manager, so no load finds its name or its extensions anymore.
-TypesService::TypesService(Manager& manager, const core::LifetimesService& owners) : assets(manager), lifetimes(owners), entries([](const core::Connection& added) { core::Connection(added).disconnect(); }) {}
+TypesService::TypesService(Manager& manager, const core::LifetimesService& owners) : assets(manager), lifetimes(owners) {}
 
 HaylenHandle TypesService::add(TypeClient type, HaylenOwner owner) {
     return enter(type, owner, false);
@@ -35,7 +34,7 @@ HaylenHandle TypesService::addExtensions(std::string_view type, std::span<const 
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    return entries.add(added, lifetime);
+    return entries.add(std::move(added), nullptr, lifetime);
 }
 
 HaylenHandle TypesService::addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) {
@@ -44,14 +43,15 @@ HaylenHandle TypesService::addConverter(std::string_view type, std::span<const H
     }
 
     const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const ContractConverter contracted(converter);
     core::Connection added;
     try {
-        added = assets.addConverter(type, readExtensions(extensions), [contracted = ContractConverter(converter)](Manager::Request& request) { return contracted.convert(request); }, {});
+        added = assets.addConverter(type, readExtensions(extensions), [contracted](Manager::Request& request) { return contracted.convert(request); }, {});
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    return entries.add(added, lifetime);
+    return entries.add(std::move(added), contracted.getCalls(), lifetime);
 }
 
 std::vector<std::string> TypesService::readExtensions(std::span<const HaylenString> extensions) {
@@ -71,14 +71,16 @@ HaylenHandle TypesService::enter(TypeClient type, HaylenOwner owner, bool replac
 
     const core::Lifetime lifetime = lifetimes.toLifetime(owner);
     core::Connection added;
+    std::shared_ptr<core::PluginCalls> calls;
     try {
         const ContractType contracted(type, replacing);
+        calls = contracted.getCalls();
         added = assets.addContractType(contracted.describe(), contracted.getValue(), {}, replacing);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    return entries.add(added, lifetime);
+    return entries.add(std::move(added), std::move(calls), lifetime);
 }
 
 void TypesService::remove(HaylenHandle type) {

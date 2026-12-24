@@ -24,7 +24,7 @@ std::unique_ptr<NavMeshBackend3D> ContractBackend3D::bake(const SourceGeometry3D
     ContractTypes3D::GeometryLists lists;
     const Geometry3D geometry = ContractTypes3D::toContract(source, lists);
     const BakeSettings3D crossing = ContractTypes3D::toContract(settings);
-    const NavMesh3DClient mesh = core::ContractError::asInvalidArgument([this, &geometry, &crossing] { return client.bake(geometry, crossing); });
+    const NavMesh3DClient mesh = core::ContractError::asInvalidArgument([this, &geometry, &crossing] { return calls->run([&] { return client.bake(geometry, crossing); }); });
     return std::make_unique<ContractNavMesh3D>(mesh);
 }
 
@@ -32,7 +32,7 @@ std::unique_ptr<NavMeshBackend3D> ContractBackend3D::bake(const SourceGeometry3D
 std::unique_ptr<NavMeshBackend3D> ContractBackend3D::decode(std::span<const std::uint8_t> bytes, std::string_view file) const {
     NavMesh3DClient mesh;
     try {
-        mesh = client.decode(std::as_bytes(bytes), file);
+        mesh = calls->run([&] { return client.decode(std::as_bytes(bytes), file); });
     } catch (const core::ContractError& failure) {
         if (failure.getResult() != HAYLEN_RESULT_INVALID) {
             throw;

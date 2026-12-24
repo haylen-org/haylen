@@ -14,38 +14,25 @@
 namespace haylen::audio {
 
 void DecodersService::stop() noexcept {
-    for (auto& [id, connection] : added) {
-        connection.disconnect();
-    }
-
-    added.clear();
+    entries.clear();
     lifetimes = nullptr;
 }
 
 HaylenHandle DecodersService::add(DecoderClient decoder, HaylenOwner owner) {
-    std::erase_if(added, [](const auto& entry) { return !entry.second.isConnected(); });
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
 
-    std::shared_ptr<const Decoder> contracted;
+    std::shared_ptr<const ContractDecoder> contracted;
     try {
         contracted = std::make_shared<ContractDecoder>(decoder);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    const HaylenHandle id = next++;
-    added.emplace(id, decoders.add(std::move(contracted), lifetime));
-    return id;
+    return entries.add(decoders.add(contracted, lifetime), contracted->getCalls(), lifetime);
 }
 
 void DecodersService::remove(HaylenHandle decoder) {
-    const auto found = added.find(decoder);
-    if (found == added.end() || !found->second.isConnected()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The decoder {} was removed or never added.", decoder));
-    }
-
-    found->second.disconnect();
-    added.erase(found);
+    entries.remove(decoder, std::format("The decoder {}", decoder));
 }
 
 // The reader takes the file at once, so a call that fails releases it as the reader ends. A file that no decoder recognizes fails with `unsupported`, while a decoder of a plugin that fails keeps its own result.

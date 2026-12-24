@@ -1,13 +1,11 @@
 #pragma once
 
-#include <unordered_map>
-
+#include "core/PluginEntries.hpp"
 #include "haylen/audio/DecoderClient.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/DecodersProvider.hpp"
 #include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Connection.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
 
 namespace haylen::core {
@@ -36,8 +34,7 @@ class DecodersService final : public DecodersProvider {
   private:
     Decoders& decoders;
     core::LifetimesService* lifetimes = nullptr;
-    std::unordered_map<HaylenHandle, core::Connection> added;
-    HaylenHandle next = 1;
+    core::PluginEntries entries;
 };
 
 } // namespace haylen::audio

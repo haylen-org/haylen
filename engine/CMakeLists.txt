@@ -498,7 +498,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Names.cpp
   src/core/ParentMode.cpp
   src/core/Plugin.cpp
+  src/core/PluginCalls.cpp
   src/core/PluginDefinition.cpp
+  src/core/PluginEntries.cpp
   src/core/PluginSet.cpp
   src/core/PropertyTrack.cpp
   src/core/PropertyTween.cpp
@@ -2069,6 +2071,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
 haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPlugin HEADER haylen/3d/procedural/Procedural3DPlugin.hpp NEEDS haylen.graphics3d SOURCES
     src/3d/graphics/MetaballMesh3D.cpp
     src/3d/procedural/Booleans3DService.cpp
+    src/3d/procedural/GuardedBoolean3D.cpp
     src/3d/procedural/BuildingMesher3D.cpp
     src/3d/procedural/CityLayout3D.cpp
     src/3d/procedural/ConvexPlan3D.cpp

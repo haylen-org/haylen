@@ -29,11 +29,11 @@ std::span<const std::string_view> ContractImageDecoder::getExtensions() const no
 }
 
 bool ContractImageDecoder::recognizes(std::span<const std::uint8_t> encoded) const {
-    return client.recognizes(std::as_bytes(encoded));
+    return calls->ask([&] { return client.recognizes(std::as_bytes(encoded)); });
 }
 
 ImageDecoder::Size ContractImageDecoder::measure(std::span<const std::uint8_t> encoded, std::string_view) const {
-    const ImageDecoderClient::Size size = client.measure(std::as_bytes(encoded));
+    const ImageDecoderClient::Size size = calls->run([&] { return client.measure(std::as_bytes(encoded)); });
     const Pixels pixels = size.pixels == ImageDecoderClient::Pixels::RgbaFloat ? Pixels::RgbaFloat : Pixels::Rgba8;
     return {.width = size.width, .height = size.height, .pixels = pixels};
 }
@@ -43,13 +43,13 @@ ImageDecoder::Decoded ContractImageDecoder::decode(std::span<const std::uint8_t>
     if (size.pixels == Pixels::RgbaFloat) {
         std::vector<float> light(values);
         const varn::dataview::DataView view = varn::dataview::DataView::wrap(light.data(), light.size() * sizeof(float), {});
-        client.decode(std::as_bytes(encoded), view.handle());
+        calls->run([&] { client.decode(std::as_bytes(encoded), view.handle()); });
         return {.light = std::move(light), .width = size.width, .height = size.height};
     }
 
     std::vector<std::uint8_t> colors(values);
     const varn::dataview::DataView view = varn::dataview::DataView::wrap(colors.data(), colors.size(), {});
-    client.decode(std::as_bytes(encoded), view.handle());
+    calls->run([&] { client.decode(std::as_bytes(encoded), view.handle()); });
     return {.image = Image(size.width, size.height, std::move(colors)), .width = size.width, .height = size.height};
 }
 

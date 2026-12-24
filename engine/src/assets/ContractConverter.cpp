@@ -17,7 +17,7 @@ std::vector<std::uint8_t> ContractConverter::convert(Manager::Request& request) 
     const AssetClient::Request asked = ContractRequest::ask(request);
     Written written;
     try {
-        client.convert(ContractRequest::lend(std::move(request.bytes)), asked, HaylenSink{.write = &ContractConverter::appendChunk, .user = &written});
+        calls->run([&] { client.convert(ContractRequest::lend(std::move(request.bytes)), asked, HaylenSink{.write = &ContractConverter::appendChunk, .user = &written}); });
     } catch (const core::ContractError& failure) {
         const LoadError::Problem problem = failure.getResult() == HAYLEN_RESULT_INVALID ? LoadError::Problem::Options : LoadError::Problem::Unreadable;
         throw LoadError(problem, "The converter of \"" + io::Path::lowercaseExtension(request.path) + "\" files did not convert the asset \"" + request.path + "\". " + failure.what());

@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/PluginCalls.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
@@ -94,14 +95,19 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     }
 
     void awaitAnswer() {
+        const core::PluginCalls::Wait wait(mutex, changed);
         std::unique_lock lock(mutex);
         if (!waits && !answered && !failure) {
             throw Waiting(std::format("The server of \"{}\" has not answered yet, and this platform reads files of the network only once their bytes arrived.", address), 0);
         }
 
         const auto deadline = std::chrono::steady_clock::now() + options.timeout;
-        if (!changed.wait_until(lock, deadline, [this] { return answered || failure.has_value(); })) {
+        if (!changed.wait_until(lock, deadline, [this, &wait] { return answered || failure.has_value() || wait.isOver(); })) {
             throw std::runtime_error(std::format("The server of \"{}\" did not answer within {} seconds.", address, getTimeoutSeconds()));
+        }
+
+        if (!answered && !failure) {
+            throw makeEnded();
         }
 
         if (failure) {
@@ -529,6 +535,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     }
 
     [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::uint8_t> target) {
+        const core::PluginCalls::Wait wait(mutex, changed);
         std::unique_lock lock(mutex);
         if (kind == Kind::Live) {
             frontier = std::max(frontier, offset);
@@ -562,6 +569,10 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
                 throw Waiting(std::format("The bytes of \"{}\" at the offset {} have not arrived yet, and this platform reads files of the network only once their bytes arrived.", address, at), at);
             }
 
+            if (wait.isOver()) {
+                throw makeEnded();
+            }
+
             const auto now = std::chrono::steady_clock::now();
             if (now >= deadline) {
                 throw std::runtime_error(std::format("The file \"{}\" sent no bytes for {} seconds. {}", address, getTimeoutSeconds(), lastFailure));
@@ -571,6 +582,11 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
 
         return done;
+    }
+
+    // The failure of a read that a decoder of a plugin waited for as the plugin left.
+    [[nodiscard]] std::runtime_error makeEnded() const {
+        return std::runtime_error(std::format("The plugin that read the file \"{}\" left before its bytes arrived.", address));
     }
 
     // The blocks that a source that reads forward finished, which the gathering request counts.

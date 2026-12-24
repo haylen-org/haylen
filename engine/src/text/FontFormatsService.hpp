@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/ConnectionHandles.hpp"
+#include "core/PluginEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/text/FontFormatClient.hpp"
 #include "haylen/text/FontFormatsProvider.hpp"
@@ -29,7 +29,7 @@ class FontFormatsService final : public FontFormatsProvider {
   private:
     FontLibrary& library;
     core::LifetimesService* lifetimes = nullptr;
-    core::ConnectionHandles handles;
+    core::PluginEntries entries;
 };
 
 } // namespace haylen::text

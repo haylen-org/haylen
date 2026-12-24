@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/PluginCalls.hpp"
 #include "haylen/3d/navigation/Backend3D.hpp"
 #include "haylen/3d/navigation/Backend3DClient.hpp"
 
@@ -25,8 +26,14 @@ class ContractBackend3D final : public Backend3D {
         return client;
     }
 
+    // The calls of the workers inside the plugin, which its registry closes as the entry leaves.
+    [[nodiscard]] const std::shared_ptr<core::PluginCalls>& getCalls() const noexcept {
+        return calls;
+    }
+
   private:
     Backend3DClient client;
+    std::shared_ptr<core::PluginCalls> calls = std::make_shared<core::PluginCalls>("The 3D navigation backend of a plugin");
     std::string name;
 };
 

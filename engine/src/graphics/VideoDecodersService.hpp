@@ -1,12 +1,12 @@
 #pragma once
 
 #include <memory>
-#include <mutex>
 #include <string_view>
-#include <vector>
 
+#include "core/PluginCalls.hpp"
+#include "core/PluginEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedList.hpp"
 #include "haylen/graphics/VideoDecoderClient.hpp"
 #include "haylen/graphics/VideoDecodersProvider.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
@@ -33,14 +33,14 @@ class VideoDecodersService final : public VideoDecodersProvider {
     [[nodiscard]] platform::VideoReaderClient open(io::PackageReaderClient file, std::string_view path) override;
 
   private:
-    struct Entry {
-        HaylenHandle handle = 0;
-        VideoDecoderClient decoder;
-        core::Lifetime owner;
+    // A decoder of a plugin with the calls of the workers inside it.
+    struct Added {
+        VideoDecoderClient client;
+        std::shared_ptr<core::PluginCalls> calls;
     };
 
-    // Returns the decoder of a plugin whose owner lives and that recognizes the file, or an absent client when none does.
-    [[nodiscard]] VideoDecoderClient find(io::PackageReaderClient file) const;
+    // Returns the decoder of a plugin that recognizes the file, or nothing when none does.
+    [[nodiscard]] std::shared_ptr<const Added> find(io::PackageReaderClient file) const;
 
     // Fails with `invalid` for a decoder that lists no extension or an extension without its dot.
     static void checkExtensions(VideoDecoderClient decoder);
@@ -48,9 +48,8 @@ class VideoDecodersService final : public VideoDecodersProvider {
 
     core::LifetimesService* lifetimes = nullptr;
     platform::SystemVideoDecodersClient system;
-    mutable std::mutex mutex;
-    std::vector<Entry> entries;
-    HaylenHandle next = 1;
+    core::OwnedList<const Added> decoders;
+    core::PluginEntries entries;
 };
 
 } // namespace haylen::graphics

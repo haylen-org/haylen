@@ -5,12 +5,11 @@
 #include <string_view>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
+#include "core/PluginEntries.hpp"
 #include "haylen/assets/ConverterClient.hpp"
 #include "haylen/assets/TypeClient.hpp"
 #include "haylen/assets/TypesProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Connection.hpp"
 
 namespace haylen::core {
 class LifetimesService;
@@ -37,7 +36,7 @@ class TypesService final : public TypesProvider {
 
     Manager& assets;
     const core::LifetimesService& lifetimes;
-    core::OwnedEntries<core::Connection> entries;
+    core::PluginEntries entries;
 };
 
 } // namespace haylen::assets

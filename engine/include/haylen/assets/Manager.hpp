@@ -353,7 +353,7 @@ class Manager final {
     // Lists what an asset used as it loaded, each type and path once: the assets that its load took and the files that its decoder read beside its own. Answers nothing for an asset that nothing holds loaded, and loads none.
     [[nodiscard]] std::optional<std::vector<Use>> getDependencies(std::string_view type, std::string_view path, const core::Json& options = core::Json::object()) const;
 
-    // Loads the files of the live assets whose types name `restore` again in the background, and gives each asset what the GPU held of it, once another GPU device replaced a lost one. A load that was making its asset in steps starts again. The engine draws nothing of the app while `isRestoring` answers `true`, which waits only for the assets that are on the device, and the others come back as they arrive. An asset whose file no longer loads stays empty and tells the log.
+    // Loads the files of the live assets whose types name `restore` again in the background, and gives each asset what the GPU held of it, once another GPU device replaced a lost one. A load that was making its asset in steps starts again. The engine draws nothing of the app while `isRestoring` answers `true`, which waits only for the assets that are on the device, and the others come back as they arrive. An asset whose file no longer loads, or whose type left with its plugin, stays empty and tells the log.
     void restore();
     [[nodiscard]] bool isRestoring() const noexcept {
         return restoring > 0;
@@ -639,6 +639,9 @@ class Manager final {
         core::Json options;
         Uses uses{};
 
+        // Whether the type that made the asset brings it back after a lost GPU device, which tells of an asset whose type left before one.
+        bool restores = false;
+
         // How many reloads gave the asset new contents, which a restore that read the file before one of them leaves in place.
         std::uint32_t reloads = 0;
     };
@@ -866,6 +869,9 @@ class Manager final {
     // Brings files that a load needs, its own or those beside it, and then decodes its asset.
     void bringFiles(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source, const std::vector<std::string>& files);
     void restartUpload();
+
+    // Tells the log of an asset that a lost GPU device left empty because its type left with its plugin.
+    static void reportLeft(std::string_view type, std::string_view path);
     void finishRestore(const Restore& restore, const std::shared_ptr<void>& made, const std::optional<LoadError>& error) const;
     void readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
 

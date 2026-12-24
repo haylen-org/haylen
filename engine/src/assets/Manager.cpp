@@ -676,6 +676,10 @@ void Manager::restore() {
     for (const auto& [key, entry] : cache) {
         const std::shared_ptr<const TypeEntry> source = findType(entry.type);
         std::shared_ptr<void> asset = entry.asset.lock();
+        if (asset && !source && entry.restores) {
+            reportLeft(entry.type, entry.path);
+        }
+
         if (asset && source && source->type.restore) {
             live.push_back({.key = key, .type = entry.type, .path = entry.path, .asset = std::move(asset), .reloads = entry.reloads, .holds = isLocal(entry.path)});
         }
@@ -705,6 +709,10 @@ void Manager::restartUpload() {
     bringAndDecode(upload.request, upload.key, upload.source);
 }
 
+void Manager::reportLeft(std::string_view type, std::string_view path) {
+    core::Log::error("The asset \"{}\" did not come back after the graphics device was lost, since its asset type \"{}\" left with its plugin. Keep the plugin that adds the type while the app uses its assets.", path, type);
+}
+
 // A type that left while its asset loaded has nothing to restore it with, so the asset stays as the lost GPU device left it, and one that a reload changed meanwhile holds its new contents already.
 void Manager::finishRestore(const Restore& restore, const std::shared_ptr<void>& made, const std::optional<LoadError>& error) const {
     const auto cached = cache.find(restore.key);
@@ -719,6 +727,7 @@ void Manager::finishRestore(const Restore& restore, const std::shared_ptr<void>&
 
     const std::shared_ptr<const TypeEntry> source = findType(restore.type);
     if (!source || !source->type.restore) {
+        reportLeft(restore.type, restore.path);
         return;
     }
 
@@ -854,7 +863,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
 
     running.pop_back();
     std::shared_ptr<void> asset = track(std::move(made), loading);
-    cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options, .uses = std::move(uses)});
+    cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options, .uses = std::move(uses), .restores = assetType.restore != nullptr});
     return asset;
 }
 
@@ -1883,7 +1892,7 @@ bool Manager::finalizePending() {
                 if (cached) {
                     upload.uses.files = listCompanions(request);
                     asset = track(std::move(asset), request);
-                    cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options, .uses = std::move(upload.uses)});
+                    cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options, .uses = std::move(upload.uses), .restores = upload.source->type.restore != nullptr});
                 }
             } catch (const LoadError& failure) {
                 upload.error = failure;

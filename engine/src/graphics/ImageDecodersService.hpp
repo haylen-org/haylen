@@ -4,10 +4,9 @@
 #include <cstdint>
 #include <memory>
 #include <span>
-#include <unordered_map>
 
+#include "core/PluginEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Connection.hpp"
 #include "haylen/graphics/ImageDecoderClient.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/ImageDecodersProvider.hpp"
@@ -42,8 +41,7 @@ class ImageDecodersService final : public ImageDecodersProvider {
 
     ImageDecoders& decoders;
     core::LifetimesService* lifetimes = nullptr;
-    std::unordered_map<HaylenHandle, core::Connection> added;
-    HaylenHandle next = 1;
+    core::PluginEntries entries;
 };
 
 } // namespace haylen::graphics

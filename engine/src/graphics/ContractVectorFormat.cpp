@@ -25,13 +25,15 @@ std::span<const std::string_view> ContractVectorFormat::getExtensions() const no
 }
 
 bool ContractVectorFormat::recognizes(std::span<const std::uint8_t> encoded) const {
-    return client.recognizes(std::as_bytes(encoded));
+    return calls->ask([&] { return client.recognizes(std::as_bytes(encoded)); });
 }
 
 // The plugin never hears the name of the file, so the reason that it gives follows the name here.
 std::unique_ptr<const VectorPicture> ContractVectorFormat::open(std::span<const std::uint8_t> encoded, std::string_view file) const {
     try {
-        return std::make_unique<ContractVectorPicture>(client.open(std::as_bytes(encoded)));
+        // clang-format off
+        return calls->run([&] { return std::make_unique<ContractVectorPicture>(client.open(std::as_bytes(encoded))); });
+        // clang-format on
     } catch (const core::ContractError& failure) {
         throw std::runtime_error(std::format("{} could not be read. {}", Image::describe(file), failure.what()));
     }

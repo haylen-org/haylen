@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/PluginCalls.hpp"
 #include "haylen/2d/navigation/Backend2D.hpp"
 #include "haylen/2d/navigation/Backend2DClient.hpp"
 
@@ -25,8 +26,14 @@ class ContractBackend2D final : public Backend2D {
         return client;
     }
 
+    // The calls of the workers inside the plugin, which its registry closes as the entry leaves.
+    [[nodiscard]] const std::shared_ptr<core::PluginCalls>& getCalls() const noexcept {
+        return calls;
+    }
+
   private:
     Backend2DClient client;
+    std::shared_ptr<core::PluginCalls> calls = std::make_shared<core::PluginCalls>("The 2D navigation backend of a plugin");
     std::string name;
 };
 

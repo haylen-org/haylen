@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/PluginCalls.hpp"
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/Backend3DClient.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
@@ -30,12 +31,18 @@ class ContractBackend3D final : public Backend {
     // The plugin runs the simulation on the jobs of the engine through `haylen.core.Jobs`, so the job system of the world does not cross. A plugin that answers `invalid` throws `std::invalid_argument`.
     [[nodiscard]] std::unique_ptr<Simulation> createSimulation(const WorldSettings& settings, core::JobSystem* jobs) override;
 
+    // The calls of the workers inside the plugin, which its registry closes as the entry leaves.
+    [[nodiscard]] const std::shared_ptr<core::PluginCalls>& getCalls() const noexcept {
+        return calls;
+    }
+
   protected:
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> buildShape(const CollisionShape3D::Settings& settings) const override;
     [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> buildSoftBodyShape(const SoftBodyShape3D::Settings& settings) const override;
 
   private:
     Backend3DClient client;
+    std::shared_ptr<core::PluginCalls> calls = std::make_shared<core::PluginCalls>("The 3D physics backend of a plugin");
     std::string name;
 };
 

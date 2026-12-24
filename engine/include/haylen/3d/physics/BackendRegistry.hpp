@@ -14,7 +14,7 @@ namespace haylen::physics3d {
 class BackendRegistry final {
   public:
     // Throws `std::invalid_argument` when a backend of the same name is registered already.
-    void add(std::unique_ptr<Backend> backend);
+    void add(std::shared_ptr<Backend> backend);
 
     // Names the backend that new worlds take once it is added, such as the one that `physics3d.backend` of `haylen.json` names before the plugin that adds it starts.
     void choose(std::string name);
@@ -37,7 +37,7 @@ class BackendRegistry final {
     // The names of the registered backends in quotes, joined by commas.
     [[nodiscard]] std::string listNames() const;
 
-    std::map<std::string, std::unique_ptr<Backend>, std::less<>> backends;
+    std::map<std::string, std::shared_ptr<Backend>, std::less<>> backends;
     std::string chosen;
     Backend* selected = nullptr;
 };

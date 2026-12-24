@@ -1,11 +1,10 @@
 #pragma once
 
 #include <string_view>
-#include <unordered_map>
 
+#include "core/PluginEntries.hpp"
 #include "haylen/3d/gltf/Extensions.hpp"
 #include "haylen/3d/gltf/ExtensionsProvider.hpp"
-#include "haylen/core/Connection.hpp"
 
 namespace haylen::core {
 class LifetimesService;
@@ -32,8 +31,7 @@ class ExtensionsService final : public ExtensionsProvider {
   private:
     Extensions& extensions;
     core::LifetimesService* lifetimes = nullptr;
-    std::unordered_map<HaylenHandle, core::Connection> added;
-    HaylenHandle next = 1;
+    core::PluginEntries entries;
 };
 
 } // namespace haylen::gltf

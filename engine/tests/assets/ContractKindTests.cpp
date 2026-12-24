@@ -14,6 +14,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -21,6 +22,7 @@
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/TexturesClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
 
 namespace haylen::assets {
 
@@ -100,6 +102,20 @@ TEST_F(ContractKindTest, ATextureOfAPluginComesBackAfterALostDevice) {
     EXPECT_TRUE(fixture.frameUntil([&] { return getReleases() == 1; }));
     EXPECT_NE(floor.getResource()->getImage().id, 0U);
     EXPECT_FALSE(floor.getResource()->isEmptied());
+}
+
+// The log tells of a texture that a lost device left empty because the type that would decode its file again left.
+TEST_F(ContractKindTest, ALostDeviceTellsOfATextureWhoseTypeLeft) {
+    const auto floor = getAssets().load<graphics::Texture>("c-tiles.tile", "art/floor.tile");
+    getTiles().retire(tilesObject.self);
+    bool told = false;
+    // clang-format off
+    const test::LogListener log([&told](core::Log::Level, std::string_view message) {
+        told = told || message.find("its asset type \"c-tiles.tile\" left with its plugin") != std::string_view::npos;
+    });
+    // clang-format on
+    dynamic_cast<gpu::NullDevice&>(fixture.engine().getGraphics().getGpu()).lose();
+    EXPECT_TRUE(fixture.frameUntil([&told] { return told; }));
 }
 
 // A plugin puts its own type in the place of a type of the engine whose value it hands out, until its owner ends.

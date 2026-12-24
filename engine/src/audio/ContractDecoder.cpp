@@ -32,11 +32,13 @@ std::span<const std::string_view> ContractDecoder::getExtensions() const noexcep
 
 bool ContractDecoder::recognizes(io::PackageReader& reader) const {
     Borrowed file(reader);
-    return client.recognizes(file.getClient());
+    return calls->ask([&] { return client.recognizes(file.getClient()); });
 }
 
 std::unique_ptr<Decoder::Stream> ContractDecoder::open(std::shared_ptr<io::PackageReader> reader) const {
-    return std::make_unique<ContractSoundStream>(client.open(io::LentPackageReader::lend(std::move(reader))));
+    // clang-format off
+    return calls->run([&] { return std::make_unique<ContractSoundStream>(client.open(io::LentPackageReader::lend(std::move(reader)))); });
+    // clang-format on
 }
 
 void ContractDecoder::collect(void* user, const void* item) {

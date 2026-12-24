@@ -15,6 +15,7 @@
 namespace haylen::core {
 class JobSystem;
 class LifetimesService;
+class PluginCalls;
 } // namespace haylen::core
 
 namespace haylen::physics3d {
@@ -47,6 +48,7 @@ class Backends3DService final : public Backends3DProvider {
   private:
     struct Added {
         std::string name;
+        std::shared_ptr<core::PluginCalls> calls;
         core::Connection ending;
     };
 

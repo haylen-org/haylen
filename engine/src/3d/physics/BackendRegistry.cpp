@@ -6,7 +6,7 @@
 
 namespace haylen::physics3d {
 
-void BackendRegistry::add(std::unique_ptr<Backend> backend) {
+void BackendRegistry::add(std::shared_ptr<Backend> backend) {
     const std::string name(backend->getName());
     if (backends.contains(name)) {
         throw std::invalid_argument(std::format("A 3D physics backend named \"{}\" is registered already.", name));

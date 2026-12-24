@@ -40,9 +40,10 @@ HaylenHandle Backends3DService::add(Backend3DClient backend, HaylenOwner owner) 
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A 3D physics backend named \"{}\" is registered already.", name));
     }
 
+    const std::shared_ptr<core::PluginCalls> calls = contracted->getCalls();
     backends.add(std::move(contracted));
     const HaylenHandle handle = next++;
-    added.emplace(handle, Added{.name = name, .ending = lifetime.onEnd([this, handle] { leave(handle); })});
+    added.emplace(handle, Added{.name = name, .calls = calls, .ending = lifetime.onEnd([this, handle] { leave(handle); })});
     return handle;
 }
 
@@ -85,6 +86,7 @@ void Backends3DService::leave(HaylenHandle backend) noexcept {
     leaving.ending.disconnect();
     worlds.destroyWorlds(leaving.name);
     backends.remove(leaving.name);
+    leaving.calls->close();
 }
 
 } // namespace haylen::physics3d
