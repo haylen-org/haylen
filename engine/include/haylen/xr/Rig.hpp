@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Math.hpp"
@@ -65,27 +66,22 @@ class Rig final {
         return position;
     }
 
-    void setPosition(math::Vec3 value) noexcept {
-        position = value;
-    }
+    // Every place, angle and stick that the rig takes is a finite number, and the setters and the methods that steer throw `std::invalid_argument` for any other before the rig changes.
+    void setPosition(math::Vec3 value);
 
     // The turn of the space of the session about the vertical axis of the world, in radians.
     [[nodiscard]] float getYaw() const noexcept {
         return yaw;
     }
 
-    void setYaw(float value) noexcept {
-        yaw = math::Math::wrapAngle(value);
-    }
+    void setYaw(float value);
 
     // The lift of the space of the session above the floor of the rig in meters, which a calibration and a seated posture set.
     [[nodiscard]] float getHeightOffset() const noexcept {
         return heightOffset;
     }
 
-    void setHeightOffset(float value) noexcept {
-        heightOffset = value;
-    }
+    void setHeightOffset(float value);
 
     // Whether the person asked the system for reduced motion, which the app hands the rig from the accessibility settings.
     [[nodiscard]] bool isReducedMotion() const noexcept {
@@ -137,6 +133,7 @@ class Rig final {
     [[nodiscard]] static float getHeadYaw(const math::Quat& orientation) noexcept;
     [[nodiscard]] static bool hasFloor(Session::Space space) noexcept;
     static void checkSeconds(float seconds);
+    static void checkFinite(std::string_view name, math::Vec3 value);
 
     // How much of the look of a head points up or down once its heading comes from the top of the head, about 78 degrees off the horizon.
     static constexpr float kSteepLook = 0.98F;

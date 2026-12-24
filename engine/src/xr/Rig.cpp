@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <stdexcept>
 
 namespace haylen::xr {
@@ -37,6 +38,21 @@ void Rig::setOptions(const Options& value) {
     options = value;
 }
 
+void Rig::setPosition(math::Vec3 value) {
+    checkFinite("position", value);
+    position = value;
+}
+
+void Rig::setYaw(float value) {
+    checkFinite("yaw", {value, 0.0F, 0.0F});
+    yaw = math::Math::wrapAngle(value);
+}
+
+void Rig::setHeightOffset(float value) {
+    checkFinite("heightOffset", {0.0F, value, 0.0F});
+    heightOffset = value;
+}
+
 math::Vec3 Rig::getOrigin() const noexcept {
     return position + math::Vec3::up() * heightOffset;
 }
@@ -61,6 +77,7 @@ std::optional<Session::Pose> Rig::getViewerPose(const Session& session) const no
 
 // The rig turns about its origin and then moves back by what the head moved, so the head stays where it was.
 void Rig::turn(const Session& session, float angle) {
+    checkFinite("angle", {angle, 0.0F, 0.0F});
     const Session::Pose head = requireViewer(session);
     const math::Vec3 before = toWorld(head).position;
     yaw = math::Math::wrapAngle(yaw + angle);
@@ -71,6 +88,7 @@ void Rig::turn(const Session& session, float angle) {
 // A stick to the right turns the rig to the right, which is a negative angle about the vertical axis.
 void Rig::updateTurn(const Session& session, float axis, float seconds) {
     checkSeconds(seconds);
+    checkFinite("axis", {axis, 0.0F, 0.0F});
     const float strength = std::min(std::abs(axis), 1.0F);
     const bool snap = options.turning == Turning::Snap || reducedMotion;
     if (!snap) {
@@ -98,6 +116,7 @@ void Rig::updateTurn(const Session& session, float axis, float seconds) {
 // The rig moves along the floor where the head looks, so a person who looks down still walks forward, and a stick pushed past its edge moves no faster.
 void Rig::move(const Session& session, math::Vec2 axis, float seconds) {
     checkSeconds(seconds);
+    checkFinite("axis", {axis.x, axis.y, 0.0F});
     const float length = axis.getLength();
     if (length == 0.0F) {
         return;
@@ -112,6 +131,8 @@ void Rig::move(const Session& session, math::Vec2 axis, float seconds) {
 }
 
 void Rig::teleport(const Session& session, math::Vec3 point, std::optional<float> facing) {
+    checkFinite("point", point);
+    checkFinite("facing", {facing.value_or(0.0F), 0.0F, 0.0F});
     if (facing) {
         const float heading = getHeadYaw(toWorld(requireViewer(session)).orientation);
         turn(session, math::Math::wrapAngle(*facing - heading));
@@ -177,6 +198,12 @@ bool Rig::hasFloor(Session::Space space) noexcept {
 void Rig::checkSeconds(float seconds) {
     if (!(seconds >= 0.0F) || !std::isfinite(seconds)) {
         throw std::invalid_argument("The seconds of a frame that steers a rig of XR are 0 or more.");
+    }
+}
+
+void Rig::checkFinite(std::string_view name, math::Vec3 value) {
+    if (!std::isfinite(value.x) || !std::isfinite(value.y) || !std::isfinite(value.z)) {
+        throw std::invalid_argument(std::format("The \"{}\" of a rig of XR takes finite numbers.", name));
     }
 }
 

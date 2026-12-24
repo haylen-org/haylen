@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -131,6 +132,23 @@ TEST_F(RigTest, WalksAheadWhileTheHeadLooksStraightDownOrUp) {
         rig.move(*session, {0.0F, 1.0F}, 0.5F);
         expectNear(getHead(rig).position, before + math::Vec3{-1.0F, 0.0F, 0.0F});
     }
+}
+
+// A number that is not finite, such as the direction of a stick that an app divided by a length of 0, would leave the person nowhere for the rest of the session.
+TEST_F(RigTest, StaysWhereItIsAfterANumberThatIsNotFinite) {
+    ASSERT_NO_FATAL_FAILURE(open());
+    constexpr float kNone = std::numeric_limits<float>::quiet_NaN();
+    Rig rig;
+    EXPECT_THROW(rig.move(*session, {kNone, 0.0F}, 0.5F), std::invalid_argument);
+    EXPECT_THROW(rig.updateTurn(*session, kNone, 0.5F), std::invalid_argument);
+    EXPECT_THROW(rig.turn(*session, kNone), std::invalid_argument);
+    EXPECT_THROW(rig.teleport(*session, {kNone, 0.0F, 0.0F}, 1.0F), std::invalid_argument);
+    EXPECT_THROW(rig.recenter(*session, {4.0F, 0.0F, 0.0F}, kNone, Rig::Posture::Seated), std::invalid_argument);
+    EXPECT_THROW(rig.setPosition({0.0F, kNone, 0.0F}), std::invalid_argument);
+    EXPECT_THROW(rig.setYaw(kNone), std::invalid_argument);
+    EXPECT_THROW(rig.setHeightOffset(kNone), std::invalid_argument);
+    expectNear(getHead(rig).position, {1.0F, 1.6F, 0.0F});
+    expectNear(getHead(rig).orientation.rotate(math::Vec3::forward()), math::Vec3::forward());
 }
 
 // A rig needs a frame of the session before it knows where the head is.

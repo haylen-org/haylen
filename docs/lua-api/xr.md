@@ -445,6 +445,7 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 | `The "eyeHeight" of a rig of XR is a height in meters of 0 or more.` | The option or property `eyeHeight` took a negative height. |
 | `The "vignetteStrength" of a rig of XR is a strength from 0 to 1.` | The option or property `vignetteStrength` took a strength outside `0` to `1`. |
 | `The seconds of a frame that steers a rig of XR are 0 or more.` | A method of `XrRig` took negative seconds. |
+| `The "<name>" of a rig of XR takes finite numbers.` | A property or a method of `XrRig` took a place, an angle or a stick that is not finite, such as one divided by a length of 0. The rig stays as it was. |
 | `No runtime of XR of this platform or of a plugin of the app runs "<mode>" sessions. <reasons>` | No runtime opens a session of the mode of `xr.requestSessionAsync`. The reasons of the runtimes follow, and the promise rejects with the code `unsupported` or `denied`. |
 | `The runtime of XR ended the session before it began.` | The runtime closed a session while it opened, such as when the person refused it. |
 | `The runtime "<runtime>" has no feature "<name>", which the session needs.` | The runtime `inline` or `simulator` runs a session whose required feature it lacks. |
