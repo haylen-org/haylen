@@ -186,6 +186,7 @@ Device::Image NullDevice::makeImage(const ImageDesc& desc) {
     const ImageRules::Description description = ImageRules::check(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     std::vector<AccessState> levels(desc.kind == ImageKind::Storage ? static_cast<std::size_t>(desc.mipLevels) : 0);
+    spare -= std::min(spare, getImageBytes(description));
     return {images.add(ImageState{.description = description, .views = {}, .levels = std::move(levels)}, desc.kept.id)};
 }
 
@@ -356,6 +357,10 @@ void NullDevice::destroy(Buffer buffer) noexcept {
     }
 }
 
+std::size_t NullDevice::getImageBytes(const ImageRules::Description& image) noexcept {
+    return ImageInfo::getRegionBytes(image.format, image.width, image.height) * static_cast<std::size_t>(image.layers);
+}
+
 // Destroying an image destroys its views with it, while a view and an image of another owner hold no memory of the device.
 void NullDevice::destroy(Image image) noexcept {
     const std::optional<ImageState> removed = images.remove(image.id);
@@ -382,7 +387,7 @@ void NullDevice::destroy(Image image) noexcept {
         return;
     }
 
-    spare += ImageInfo::getRegionBytes(desc.format, desc.width, desc.height) * static_cast<std::size_t>(desc.layers);
+    spare += getImageBytes(desc);
     for (const std::uint64_t view : removed->views) {
         images.remove(view).reset();
     }

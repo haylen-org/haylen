@@ -539,6 +539,7 @@ class NullDevice final : public Device {
     void recordPass(const PassDesc& desc);
     void countDraw(PassRecord& record);
     void prepareDispatch();
+    [[nodiscard]] static std::size_t getImageBytes(const ImageRules::Description& image) noexcept;
 
     // Asks the state of a buffer or of the mip levels of a storage image that an image or a view reaches, -1 for every level of it, for the barrier of a use, and records it.
     void useBuffer(Buffer buffer, Accesses access);

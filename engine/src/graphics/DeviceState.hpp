@@ -129,9 +129,12 @@ struct DeviceState {
     std::vector<std::shared_ptr<TextureResource>> retained;
     std::uint64_t frame = 1;
 
-    // The memory that the GPU device held for later at the last frame, and the seconds of frames since it last grew, while a trim waits for it to stop growing.
-    std::size_t spare = 0;
-    std::optional<double> sinceSpareGrew;
+    // The memory for later that the GPU device keeps, the seconds of the frames in a row that held more and how many of them a trim waits for, and the seconds since the last trim that they led to with those that it waited for.
+    std::size_t keptSpare = 0;
+    std::optional<double> sinceSpare;
+    double trimDelay = Device::kTrimDelay;
+    double sinceTrim = Device::kTrimDelay;
+    double lastTrimDelay = Device::kTrimDelay;
 
     // How many pipelines the GPU device had compiled at the last frame and at the last write of them, and the seconds of frames since the last one compiled and since the first one that no write holds.
     std::uint64_t pipelinesCompiled = 0;

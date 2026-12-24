@@ -281,13 +281,14 @@ class Device final {
     // Fills `pools` with how many images, buffers, samplers, programs and pipelines exist, out of the room the GPU device holds for them, in the storage it holds.
     void readPools(std::vector<Pool>& pools) const;
 
-    // The seconds of frames that the memory the GPU device holds for later must stop growing before the device gives it back.
+    // The seconds of frames that the GPU device holds memory for later that no frame takes before the device gives it back.
     static constexpr double kTrimDelay = 2.0;
+    static constexpr double kLongestTrimDelay = 64.0;
 
     // Ends the frame of the device: it lets go of the textures that the frame kept and destroys the GPU resources whose last handle was released, at a point where no pending draw can use them.
     void collectGarbage();
 
-    // Follows the memory that the GPU device holds for later through the seconds of a frame, and trims the device once that memory stopped growing for `kTrimDelay`, so what a burst of loads and releases left behind goes back to the system while a frame that draws what the frame before drew trims nothing.
+    // Follows the memory that the GPU device holds for later through the seconds of a frame, and trims the device once no frame took some of that memory for `kTrimDelay`, so what a burst of loads and releases left behind goes back to the system, also while other frames go on uploading, such as those of a video. Memory that comes back right after a trim is what the frames take in turns, so the next trim waits twice as long as that one did, up to `kLongestTrimDelay`, and steady frames trim nothing.
     void followSpareMemory(double seconds);
 
     // The seconds of frames without a new program before the shaders let go of the code that they decoded.

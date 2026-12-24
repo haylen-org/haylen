@@ -59,6 +59,35 @@ TEST_F(MemoryTrimTest, TrimsOnceTheSpareMemoryStoppedGrowing) {
     EXPECT_EQ(gpu().getTrimCount(), trims + 1);
 }
 
+// The frames of a video or of a world that streams take memory for later and give it back all the time, which holds back neither the memory of a burst nor makes the device trim again and again.
+TEST_F(MemoryTrimTest, GivesBackABurstWhileOtherFramesGoOnUploading) {
+    const int trims = gpu().getTrimCount();
+    Device& graphics = app.engine().getGraphics();
+    std::optional<Texture> streamed = graphics.createTexture(16, 16, math::Color::white());
+    // clang-format off
+    const auto stream = [&](int frames) {
+        for (int frame = 0; frame < frames; ++frame) {
+            if (streamed) {
+                streamed.reset();
+            } else {
+                streamed = graphics.createTexture(16, 16, math::Color::white());
+            }
+
+            app.frames(1);
+        }
+    };
+    // clang-format on
+    const int delay = static_cast<int>(Device::kTrimDelay / kFrameSeconds);
+
+    loadAndRelease();
+    stream(delay + 10);
+    EXPECT_EQ(gpu().getTrimCount(), trims + 1);
+    EXPECT_LT(gpu().getSpareBytes(), 4096U);
+
+    stream(delay * 5);
+    EXPECT_EQ(gpu().getTrimCount(), trims + 1);
+}
+
 TEST_F(MemoryTrimTest, TrimsAtOnceWhenTheSystemRunsLowOnMemory) {
     const int trims = gpu().getTrimCount();
     loadAndRelease();

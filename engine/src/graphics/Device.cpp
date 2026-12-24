@@ -299,8 +299,9 @@ void Device::restoreObjects() {
     state->streaming.restore(*this);
     state->imageClears.restore();
     gpu.setPassTiming(state->passTiming);
-    state->spare = 0;
-    state->sinceSpareGrew.reset();
+    state->keptSpare = 0;
+    state->sinceSpare.reset();
+    state->sinceTrim = kTrimDelay;
     state->pipelinesCompiled = 0;
     state->pipelinesWritten = 0;
 }
@@ -1726,16 +1727,26 @@ void Device::collectGarbage() {
 }
 
 void Device::followSpareMemory(double seconds) {
+    state->sinceTrim += seconds;
     const std::size_t spare = state->gpu->getSpareBytes();
-    if (spare > state->spare) {
-        state->sinceSpareGrew = 0.0;
-    } else if (state->sinceSpareGrew) {
-        *state->sinceSpareGrew += seconds;
+    if (spare <= state->keptSpare) {
+        state->keptSpare = spare;
+        state->sinceSpare.reset();
+        return;
     }
 
-    state->spare = spare;
-    if (state->sinceSpareGrew && *state->sinceSpareGrew >= kTrimDelay) {
+    if (!state->sinceSpare) {
+        const bool cameBack = state->sinceTrim < kTrimDelay;
+        state->trimDelay = cameBack ? std::min(2.0 * state->lastTrimDelay, kLongestTrimDelay) : kTrimDelay;
+        state->sinceSpare = 0.0;
+        return;
+    }
+
+    *state->sinceSpare += seconds;
+    if (*state->sinceSpare >= state->trimDelay) {
         trim();
+        state->lastTrimDelay = state->trimDelay;
+        state->sinceTrim = 0.0;
     }
 }
 
@@ -1805,8 +1816,8 @@ void Device::finishPipelines() {
 void Device::trim() {
     state->graveyard->collect(*state->gpu, state->objects);
     state->gpu->trim();
-    state->spare = state->gpu->getSpareBytes();
-    state->sinceSpareGrew.reset();
+    state->keptSpare = state->gpu->getSpareBytes();
+    state->sinceSpare.reset();
 }
 
 std::size_t Device::getSpareBytes() const noexcept {
