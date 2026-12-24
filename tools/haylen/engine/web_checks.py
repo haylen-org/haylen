@@ -341,7 +341,7 @@ class WebChecks:
         "unreadableRuntime": "cannot read the runtime script",
     }
     SHELL_PAGE = "haylen.html"
-    MISSING_PACKAGE_STEPS: ClassVar[list[str]] = ["told why the app did not load", "ran another package", "told the failure once"]
+    MISSING_PACKAGE_STEPS: ClassVar[list[str]] = ["told why the app did not load", "told why again after a restart", "ran another package", "told the failure once"]
     # The update check: two builds of one app at one address, whose files name the build that they come from, on a server that lets the browser keep every file but the page itself for a year.
     UPDATE_BUILDS = ("first", "second")
     UPDATE_FILES = ("source/main.lua", "plugins/badge/web/badge.js", "plugins/badge/web/build.js")

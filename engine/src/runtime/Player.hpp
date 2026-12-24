@@ -118,7 +118,7 @@ class Player final {
     // The status that the last app quit with, or 1 when the engine could not start, which desktop processes exit with.
     [[nodiscard]] static int getExitStatus() noexcept;
 
-    // Replaces the running app, and every app that launched it, with another package, as if the process had started with it. The window stays open, and a package that fails to open or load shows its error on screen.
+    // Replaces the running app, and every app that launched it, with another package, as if the process had started with it. The window stays open, and a package that fails to open or load shows its error on screen. A restart of an app whose package did not open calls the function again, so it holds what it opens and never refers to its caller.
     static void restart(std::shared_ptr<io::Package> source);
     static void restart(const std::function<std::shared_ptr<io::Package>()>& open);
 
@@ -192,8 +192,10 @@ class Player final {
         void start(core::Engine&) override {}
     };
 
+    // An app that waits for its engine. How its package opens is empty for a package that opened.
     struct App {
         std::shared_ptr<io::Package> package;
+        std::function<std::shared_ptr<io::Package>()> reopen{};
         core::AppConfig config;
         std::unique_ptr<core::Application> application;
         std::optional<core::PluginSet> plugins;
@@ -246,7 +248,10 @@ class Player final {
     // The device that the window started for the next app, until its engine takes it.
     std::unique_ptr<gpu::Device> openedDevice;
     App pending;
+
+    // The package that a restart plays, and how it opens again when it did not open.
     std::shared_ptr<io::Package> package;
+    std::function<std::shared_ptr<io::Package>()> reopen;
     std::unique_ptr<core::Engine> engine;
 
     // What the platform reported last, which every new app hears when it starts, so an app that restarts in the background, such as under the activity of a screen on Android, starts there and draws nothing.

@@ -19,6 +19,7 @@
 
 #include "CounterPlugin.h"
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/AppError.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -67,6 +68,7 @@
 #include "support/ScaledWindow.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
+#include "support/ZipArchives.hpp"
 
 namespace haylen::platform {
 
@@ -118,6 +120,7 @@ class PlayerTest : public ::testing::Test {
         PipelinesMisplaced = 17,
         NextAppMissed = 18,
         LaunchedAppKept = 19,
+        PackageNotReopened = 20,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -776,6 +779,44 @@ class PlayerTest : public ::testing::Test {
         return failed && returned ? Outcome::Clean : Outcome::LaunchedAppKept;
     }
 
+    // Plays a file that is no zip file, and tells whether each restart shows why the package does not open until the file holds an app, which the next restart then plays.
+    [[nodiscard]] static Outcome reopenPackage(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("app.zip", "No zip file starts like this.");
+        const std::filesystem::path file = folder.getPath() / "app.zip";
+        std::string program = "haylen";
+        std::string package = file.string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        create(arguments, [](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); });
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        const bool refused = showsRefusedPackage("app.zip");
+
+        Player::restart();
+        Player::frame(1.0 / 60.0);
+        const bool refusedAgain = showsRefusedPackage("app.zip");
+
+        const std::string manifest = R"({"name": "Repaired"})";
+        test::ZipArchives::write(file, {{.name = "haylen.json", .bytes = std::vector<std::uint8_t>(manifest.begin(), manifest.end())}});
+        Player::restart();
+        Player::frame(1.0 / 60.0);
+        const core::Engine* running = Player::getEngine();
+        const bool repaired = running->getError() == nullptr && running->getConfig().name == "Repaired";
+        Player::cleanup();
+        return refused && refusedAgain && repaired ? Outcome::Clean : Outcome::PackageNotReopened;
+    }
+
+    // Whether the app that plays shows that the package file of the name is damaged.
+    [[nodiscard]] static bool showsRefusedPackage(std::string_view name) {
+        const core::AppError* error = Player::getEngine()->getError();
+        return error != nullptr && std::string_view(error->what()).find("\"" + std::string(name) + "\" is damaged") != std::string_view::npos;
+    }
+
     // Plays an app that launches another, and tells whether back stayed with the first app until it played its first frame, went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -870,6 +911,12 @@ TEST_F(PlayerTest, PlaysAnAppThatTheEmbedderDrivesThroughTheContract) {
 TEST_F(PlayerTest, PlaysTheFirstAppAgainWhateverAppItLaunched) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(restartLauncher))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// A person who repairs a package that did not open restarts the app from its error screen, which tells the same reason until the package opens.
+TEST_F(PlayerTest, OpensThePackageThatDidNotOpenAgainWithEveryRestart) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(reopenPackage))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // A GPU device that stops working gives way to a replacement at the start of the next frame, on which the app goes on with its state and hears what it missed in its order, and a replacement that stops working within moments ends the app with the status 1.
