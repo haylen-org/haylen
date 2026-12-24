@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import MappingProxyType
+from typing import ClassVar
 
 import pytest
 
@@ -32,6 +33,8 @@ class DevelopmentFixture:
     """An app in a temporary folder with Lua modules and content, the context of the tooling with a terminal that prints into a text, the layout of its package and the hashes of its files as they ship. The build folder of the apps moves into the temporary folder, so the record of a run never reaches the build folder of the checkout."""
 
     HELLO_KEY = "dGhlIHNhbXBsZSBub25jZQ=="
+    # The files of code that an app of Lua names as it says hello.
+    RULES: ClassVar[list[dict[str, str]]] = [{"folder": "", "extension": ".lua"}]
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch, environment: Mapping[str, str] | None = None) -> None:
         monkeypatch.setattr(Repository, "APPS", folder / "apps")
@@ -69,6 +72,13 @@ class DevelopmentFixture:
         self.tooling.plugin(self.folder, "kit", {"contributions": [{"type": "developmentEnvironment", "platforms": ["fake"], **variables}]})
 
     def server(self) -> DevelopmentServer:
+        """A server that knows the rules of an app of Lua already, as after its hello."""
+        server = self.new_server()
+        server.take_rules({"rules": DevelopmentFixture.RULES})
+        return server
+
+    def new_server(self) -> DevelopmentServer:
+        """A server that no app said hello to yet."""
         return DevelopmentServer(self.context, self.layout, self.manifest, RecordingContentTool(self.context), ModelTool(self.context, Path("haylen-model")))
 
     def product(self, configuration: str = "Debug") -> BuildProduct:
@@ -121,4 +131,4 @@ class DevelopmentFixture:
 
     @staticmethod
     def hello(session: str, revision: int) -> bytes:
-        return json.dumps({"type": "hello", "session": session, "revision": revision}).encode()
+        return json.dumps({"type": "hello", "session": session, "revision": revision, "rules": DevelopmentFixture.RULES}).encode()

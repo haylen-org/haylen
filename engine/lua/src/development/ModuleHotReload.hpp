@@ -66,6 +66,7 @@ class ModuleHotReload final : public haylen::platform::HotReloadPlugin::Scripts 
     // Whether the module is the plugin file `source/plugin.lua` of a plugin of the app, such as `maps.plugin`, whose Lua part started with it.
     [[nodiscard]] static bool isPluginFile(const haylen::core::Engine& engine, std::string_view module);
 
+    static constexpr std::string_view kEntry = "source/main.lua";
     static constexpr std::string_view kPluginFile = ".plugin";
 
     lua_State* state;

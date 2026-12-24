@@ -244,14 +244,16 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         assert len(refused) == 6
         assert all("An app saves only material graphs" in answer["refused"] for answer in refused)
 
-    def test_only_files_of_the_package_count(self):
-        for path in ("haylen.json", "haylen-asset-ids.json", "source/scenes/level.lua", "content/hero.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "plugins/ads/content/banner.png"):
+    def test_only_the_configuration_and_the_content_of_the_package_count_in_every_app(self):
+        for path in ("haylen.json", "haylen-asset-ids.json", "content/hero.png", "plugins/ads/plugin.json", "plugins/ads/content/banner.png"):
             assert DevelopmentServer.watched(path), path
         for path in (
             "source/.level.lua.swp",
             "source/level.lua~",
             "source/#level.lua#",
             "source/notes.txt",
+            "source/level.lua",
+            "plugins/ads/source/init.lua",
             "content/hero.png.tmp",
             "content/.cache",
             "plugins/ads/android/build.gradle",
@@ -296,23 +298,34 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         assert (message["files"], contents) == ([], [])
         assert server.scan() == ([], ["content/sprite.png"])
 
-    def test_the_rules_of_the_app_watch_the_files_of_its_reload_handlers_from_their_next_change(self, tmp_path, monkeypatch):
+    def test_the_rules_of_the_app_watch_their_files_with_the_changes_since_the_package_that_it_received(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
-        server = fixture.server()
-        fixture.write("source/scripts/player.cs", "class Player {}")
+        fixture.write("source/scripts/player.cs", "class Player {}", later=False)
+        fixture.manifest = DevelopmentServer.hash_files(fixture.layout.files())
+        fixture.write("source/level.lua", "return {built = true}")
+        server = fixture.new_server()
+        fixture.write("source/scripts/player.cs", "class Player { int lives; }")
         fixture.write("source/scripts/.player.cs.swp", "swap")
         assert server.scan() == ([], [])
 
-        server.receive(mock.Mock(), {"type": "reloadRules", "rules": [{"folder": "source/scripts", "extension": ".cs"}, {"folder": "", "extension": ""}, "item"]})
-        assert server.rules == [("source/scripts", ".cs")]
+        rules = [{"folder": "source/scripts", "extension": ".cs"}, {"folder": "", "extension": ".lua"}, {"folder": "", "extension": ""}, "item"]
+        server.receive(mock.Mock(), {"type": "reloadRules", "rules": rules})
+        assert server.rules == [("source/scripts", ".cs"), ("", ".lua")]
+        assert server.scan() == (["source/level.lua", "source/scripts/player.cs"], []), "The files that changed while the app was built and before its rules came count."
         assert server.scan() == ([], [])
-
-        fixture.write("source/scripts/player.cs", "class Player { int lives; }")
-        fixture.write("source/scripts/.player.cs.swp", "edited swap")
-        assert server.scan() == (["source/scripts/player.cs"], [])
 
         server.receive(mock.Mock(), {"type": "reloadRules", "rules": []})
         fixture.write("source/scripts/player.cs", "class Player {}")
+        assert server.scan() == ([], [])
+
+    def test_an_app_that_says_hello_receives_a_saved_module_once(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        server = fixture.new_server()
+        fixture.write("source/level.lua", "return {edited = true}")
+        client = mock.MagicMock()
+        server.receive(client, json.loads(DevelopmentFixture.hello("", 0)))
+        message, contents = client.send_batch.call_args.args
+        assert ([file["path"] for file in message["files"]], contents) == (["source/level.lua"], [b"return {edited = true}"])
         assert server.scan() == ([], [])
 
     def test_late_apps_catch_up(self, tmp_path, monkeypatch):

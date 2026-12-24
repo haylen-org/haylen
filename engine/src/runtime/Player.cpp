@@ -477,6 +477,10 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
 
         app.package = std::move(source);
         app.application = createApplication(core::AppConfig::readKind(*app.package));
+        if (DevelopmentSession* session = launches.getDevelopmentSession()) {
+            session->prepare(*app.application);
+        }
+
         Process::getCurrent().adoptPluginLibraries();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
         app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, getKernel().getProgram().builtIns, enginePlugins, getKernel().getProgram().appPlugins, app.package));
@@ -509,7 +513,7 @@ std::unique_ptr<core::Application> Player::createApplication(std::string_view ki
 // A package without files has nothing to play, such as the empty package of a page of the web editor before its first project, so the player shows the empty screen of a stopped app, which runs with the plugins of the engine alone. In development the application of the program prepares the session for the apps to come, since the debugger takes requests before the first one.
 Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
     if (DevelopmentSession* session = launches.getDevelopmentSession(); session != nullptr && session->getExtension() == nullptr) {
-        getKernel().getProgram().createApplication()->prepareDevelopment(*session);
+        session->prepare(*getKernel().getProgram().createApplication());
     }
 
     App stopped{.package = std::move(source), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};

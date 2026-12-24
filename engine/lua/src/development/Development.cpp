@@ -41,4 +41,8 @@ void Development::disconnect() {
     debugger->reset();
 }
 
+std::optional<haylen::io::PackageWatcher::Rule> Development::getSources() const {
+    return haylen::io::PackageWatcher::Rule{.folder = "", .extension = ".lua"};
+}
+
 } // namespace haylen::lua::development

@@ -46,8 +46,8 @@ class DevelopmentConnection final {
     // Asks the server to write a source of the app and to build it, and hands the handler how that ended, or the failure of a server that is out of reach or goes away before it answers.
     void saveSource(std::string path, std::string text, DevelopmentSession::SaveHandler done);
 
-    // Tells the server the rules of the files it pushes besides those of the package, now and after every connection.
-    void setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules);
+    // Tells the server the rules of the files it pushes besides those of every package, now and with the hello of every connection.
+    void setReloadRules(std::vector<io::PackageWatcher::Rule> rules);
 
   private:
     static constexpr float kMaxReconnectDelay = 5.0F;
@@ -76,7 +76,7 @@ class DevelopmentConnection final {
     [[nodiscard]] static SaveAnswer readSaveAnswer(const core::JsonReader& reader);
 
     void sendHello();
-    void sendReloadRules();
+    [[nodiscard]] core::Json listReloadRules() const;
     void receive(std::string_view data, bool binary);
     void submitLine(std::string line, core::Json id);
     void listCommands();

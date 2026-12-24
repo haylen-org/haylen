@@ -219,7 +219,7 @@ void HotReloadPlugin::applyBuildResult(core::Engine& engine, std::optional<core:
     }
 }
 
-// A Lua file that no module loaded yet changes nothing, because the next `require` reads it, except while an error shows, since the file may hold the module whose first load failed: the batch then resumes the app, so the code that failed requires it again. Every file of the batch gets its entry in the report, and a batch restarts the app for `haylen.json`, `source/main.lua` and plugin manifests, for a removed module that code of the app still requires, for any loaded module that the runtime of the scripts restarts the app for, for more loaded modules than reload in place, and for any change while an error that cannot resume shows.
+// A file of code that the app did not load yet changes nothing, because its next load reads it, except while an error shows, since the file may hold the code whose first load failed: the batch then resumes the app, so the code that failed loads it again. Every file of the batch gets its entry in the report, and a batch restarts the app for `haylen.json` and plugin manifests, for any file that the runtime of the scripts restarts the app for, such as the one that starts the app and a removed module that code of the app still requires, for more loaded modules than reload in place, and for any change while an error that cannot resume shows.
 HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std::vector<std::string>& changed, Report& report) const {
     Batch batch;
     for (const std::string& path : changed) {
@@ -228,8 +228,8 @@ HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std
             continue;
         }
 
-        if (!io::PackageWatcher::isWatched(path)) {
-            report.files.push_back({.path = path, .change = Change::Ignored, .reason = "Hot reload never reads hidden files, backup files and files under \"source/\" that are not Lua."});
+        if (!session->isWatched(path)) {
+            report.files.push_back({.path = path, .change = Change::Ignored, .reason = "Hot reload never reads hidden files, backup files and files under \"source/\" that hold no code of the app."});
             continue;
         }
 
@@ -263,10 +263,10 @@ HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std
             batch.modules.push_back(path);
         } else if (engine.getError() != nullptr) {
             batch.retry = true;
-            report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "No module of the app loaded the file, and the app resumes, so the code that failed requires it again."});
+            report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "No code of the app loaded the file, and the app resumes, so the code that failed loads it again."});
         } else {
-            core::Log::info("The file \"{}\" changed, and no module of the app loaded it yet, so the next \"require\" reads it.", path);
-            report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "No module of the app loaded the file yet, so the next \"require\" reads it."});
+            core::Log::info("The file \"{}\" changed, and no code of the app loaded it yet, so the code that loads it next reads the change.", path);
+            report.files.push_back({.path = path, .change = Change::NextLoad, .reason = "No code of the app loaded the file yet, so the code that loads it next reads the change."});
         }
     }
 
@@ -284,18 +284,14 @@ HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std
     return batch;
 }
 
-// The configuration and the entry point of the app restart it, and the scripts tell why a change of their code does.
+// The configuration of the app restarts it, and the scripts tell why a change of their code does, such as one of the file that starts the app.
 std::string HotReloadPlugin::findRestartReason(core::Engine& engine, const std::string& path) const {
     if (path == io::Path::kAppConfigFile) {
-        return "The file \"haylen.json\" configures the app before any Lua runs, so the app restarts.";
+        return "The file \"haylen.json\" configures the app before any of its code runs, so the app restarts.";
     }
 
     if (path.ends_with(std::string("/") + std::string(io::Path::kPluginManifestFile))) {
-        return "The plugin manifest \"" + path + "\" configures the app before any Lua runs, so the app restarts.";
-    }
-
-    if (path == std::string(io::Path::kSourceDirectory) + "/main.lua") {
-        return "The file \"source/main.lua\" starts the app, so the app restarts.";
+        return "The plugin manifest \"" + path + "\" configures the app before any of its code runs, so the app restarts.";
     }
 
     return scripts != nullptr ? scripts->findRestartReason(engine, path) : std::string();

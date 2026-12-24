@@ -1,8 +1,10 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/io/PackageWatcher.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 
 namespace haylen::lua::development {
@@ -25,6 +27,7 @@ class Development final : public haylen::platform::DevelopmentSession::Extension
     [[nodiscard]] bool isHalted() const noexcept override;
     void receive(haylen::core::Json message) override;
     void disconnect() override;
+    [[nodiscard]] std::optional<haylen::io::PackageWatcher::Rule> getSources() const override;
 
     [[nodiscard]] lua::development::Debugger& getDebugger() const noexcept {
         return *debugger;

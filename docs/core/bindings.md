@@ -99,7 +99,7 @@ The Lua layer fills the hooks from its plugins and its modules, and empties each
 | Show its counts in the statistics | The service `haylen.debug.Monitors`. |
 | Show its values in the inspector | The service `haylen.debug.InspectorRoots`. |
 
-The core still knows the files of Lua. The package watcher and the hot reload treat the files of `source/` that end in `.lua` as code and restart the app for `source/main.lua`. A protected release knows no language: the compiler that the content tool hands the release builder names the files that are modules and the format of their bytecode, which the bootstrap of the app records as `moduleAbi`.
+The core knows the files of no language. The `getSources` of the extension of the session names them, such as every file that ends in `.lua`, and the package watcher and the development server follow that rule. The `HotReloadPlugin::Scripts` of the language says which file starts the app, so a change of it restarts the app. A file that changed before the rule arrived, such as while the app was built, counts as soon as the rule is there. A protected release knows no language either: the compiler that the content tool hands the release builder names the files that are modules and the format of their bytecode, which the bootstrap of the app records as `moduleAbi`.
 
 ## Rules for a module
 

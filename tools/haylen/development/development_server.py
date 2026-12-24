@@ -95,9 +95,9 @@ class DevelopmentServer:
         self.lock = threading.Lock()
         # The watcher and a reload that the developer asks for scan the package in turn, since a scan replaces the snapshot it compares with.
         self.scanning = threading.Lock()
-        # The folders and extensions of the files that the handlers of hot reload of the app take besides those that hot reload reads, which the app sends after its hello.
+        # The folders and extensions of the files that count besides those of every package, the code of the language of the app and the files of its reload handlers, which the app sends with its hello and whenever they change.
         self.rules: list[tuple[str, str]] = []
-        self.files = self.snapshot()
+        self.files = self.received_files()
         # The steps of each pass of the watcher, in the order in which they run, since a later one reads what an earlier one wrote.
         self.extension_import = SourceImport(context.clock, self.extension_stamp, self.convert_sources)
         self.shader_import = SourceImport(context.clock, AppShaders.source_stamp, self.compile_shaders)
@@ -139,19 +139,17 @@ class DevelopmentServer:
 
     @staticmethod
     def watched(path: str) -> bool:
-        """Tells whether a package path is one that hot reload applies, by the same rule as the engine: `haylen.json`, the index of the ids of the assets, a file under `content`, a Lua module under `source`, and the manifest, the content and the Lua modules of a plugin, none of them hidden or a backup."""
+        """Tells whether a package path is one that hot reload applies, in every app, by the same rule as the engine: `haylen.json`, the index of the ids of the assets, a file under `content`, and the manifest and the content of a plugin, none of them hidden or a backup."""
         parts = path.split("/")
         if DevelopmentServer.ignored(path):
             return False
         if path in (PackageLayout.MANIFEST, PackageLayout.ASSET_IDS) or (parts[0] == "content" and len(parts) > 1):
             return True
-        if parts[0] == "source":
-            return path.endswith(".lua")
         if len(parts) < 3 or parts[0] != "plugins":
             return False
         if parts[2:] == [PackageLayout.PLUGIN_MANIFEST]:
             return True
-        return (parts[2] == PackageLayout.CONTENT and len(parts) > 3) or (parts[2] == PackageLayout.SOURCE and path.endswith(".lua"))
+        return parts[2] == PackageLayout.CONTENT and len(parts) > 3
 
     @staticmethod
     def ignored(path: str) -> bool:
@@ -181,15 +179,19 @@ class DevelopmentServer:
         return [(folder, extension) for folder, extension in found if isinstance(folder, str) and isinstance(extension, str) and (folder or extension)]
 
     def take_rules(self, message: Mapping[str, object]) -> None:
-        """Watches the files that the rules of the app name from now on. The files that the new rules add or drop join or leave what the next scan compares with, so they count only once they change."""
+        """Watches the files that the rules of the app name from now on, where the next scan also reports those that changed before the rules came."""
         with self.scanning:
-            earlier = self.rules
             self.rules = DevelopmentServer.read_rules(message)
-            current = self.snapshot()
-            for path, stamp in current.items():
-                if path not in self.files and not DevelopmentServer.watches(earlier, path):
-                    self.files[path] = stamp
-            self.files = {path: stamp for path, stamp in self.files.items() if path in current or DevelopmentServer.watches(self.rules, path)}
+
+    def received_files(self) -> dict[str, tuple[int, int]]:
+        """Records the files as the app of the run received them. A file that no rule names yet and that changed since the package was made has no stamp, so it counts once a rule names it, while an app that says hello catches up with the others."""
+        files = self.snapshot()
+        unwatched = DevelopmentServer.hash_files({path: self.layout.to_disk(path) for path in files if path in self.manifest and not self.is_watched(path)})
+        return {path: stamp for path, stamp in files.items() if path not in unwatched or self.manifest[path] == unwatched[path]}
+
+    def is_watched(self, path: str) -> bool:
+        """Tells whether the changes of a package path count for the app now."""
+        return DevelopmentServer.watches(self.rules, path)
 
     @staticmethod
     def quoted(names: Iterable[str]) -> str:
@@ -244,10 +246,10 @@ class DevelopmentServer:
         return status.st_mtime_ns, status.st_size
 
     def snapshot(self) -> dict[str, tuple[int, int]]:
-        """Records the time and size of every watched file of the package. A file that goes away while the package is listed, such as the scratch file of an editor, is no file of the snapshot."""
+        """Records the time and size of every file of the package that is not hidden or a backup. A file that goes away while the package is listed, such as the scratch file of an editor, is no file of the snapshot."""
         found: dict[str, tuple[int, int]] = {}
         for relative, path in self.layout.files().items():
-            if not DevelopmentServer.watches(self.rules, relative):
+            if DevelopmentServer.ignored(relative):
                 continue
             with contextlib.suppress(FileNotFoundError):
                 status = path.stat()
@@ -255,24 +257,30 @@ class DevelopmentServer:
         return found
 
     def scan(self) -> tuple[list[str], list[str]]:
-        """Returns the files that changed and the files that went away since the last scan, leaving the files that are still being written for the next scan."""
+        """Returns the watched files that changed and that went away since the last scan. The files that are still being written keep their stamps for the next scan, and the files that no rule names keep theirs for the first scan with a rule that does."""
         self.refresh_layout()
         current = self.snapshot()
-        changed = sorted(path for path, stamp in current.items() if self.files.get(path) != stamp)
-        removed = sorted(path for path in self.files if path not in current)
+        changed = sorted(path for path, stamp in current.items() if self.files.get(path) != stamp and self.is_watched(path))
+        removed = sorted(path for path in self.files if path not in current and self.is_watched(path))
 
         if changed:
             self.context.clock.sleep(DevelopmentServer.SETTLE_SECONDS)
             settled = self.snapshot()
-            for path in [path for path in changed if settled.get(path) != current[path]]:
-                changed.remove(path)
-                if path in self.files:
-                    current[path] = self.files[path]
-                else:
-                    del current[path]
+            changed = [path for path in changed if settled.get(path) == current[path]]
 
-        self.files = current
+        for path in changed:
+            self.files[path] = current[path]
+        for path in removed:
+            del self.files[path]
         return changed, removed
+
+    def push(self) -> bool:
+        """Scans the package and sends the connected apps what changed, and returns whether anything did."""
+        with self.scanning:
+            changed, removed = self.scan()
+            if changed or removed:
+                self.broadcast(changed, removed)
+            return bool(changed or removed)
 
     def batch(self, changed: list[str], removed: list[str]) -> tuple[dict, list[bytes]]:
         """Reads the files of a batch, leaving out the files that are larger than the engine accepts, which the developer then ships with the build, and the files that went away since the scan, which the next scan names as removed."""
@@ -297,12 +305,12 @@ class DevelopmentServer:
         """Returns the batch that brings an app that just connected up to date, or nothing when it is up to date."""
         if hello.get("session") == self.session and hello.get("revision") == self.revision:
             return None
-        current = DevelopmentServer.hash_files({path: self.layout.to_disk(path) for path in self.files})
+        current = DevelopmentServer.hash_files({path: self.layout.to_disk(path) for path in self.files if self.is_watched(path)})
         if hello.get("session") not in ("", self.session):
             return self.batch(sorted(current), [])
 
         changed = sorted(path for path, digest in current.items() if self.manifest.get(path) != digest)
-        removed = sorted(path for path in self.manifest if path not in current and DevelopmentServer.watches(self.rules, path))
+        removed = sorted(path for path in self.manifest if path not in current and self.is_watched(path))
         return self.batch(changed, removed)
 
     def broadcast(self, changed: list[str], removed: list[str]) -> None:
@@ -339,11 +347,7 @@ class DevelopmentServer:
         self.model_import.update(self.layout)
         self.asset_import.update(self.layout)
         self.id_import.update(self.layout)
-        with self.scanning:
-            changed, removed = self.scan()
-            if changed or removed:
-                self.broadcast(changed, removed)
-
+        self.push()
         self.answer_saves()
 
         # The apps resume once they hold the packages that compiled again.
@@ -431,12 +435,8 @@ class DevelopmentServer:
 
     def reload(self) -> None:
         """Scans the package at once and sends what changed, for a save that the watcher has not seen yet."""
-        with self.scanning:
-            changed, removed = self.scan()
-            if changed or removed:
-                self.broadcast(changed, removed)
-                return
-        self.terminal.info("Nothing changed since the last files the apps received.")
+        if not self.push():
+            self.terminal.info("Nothing changed since the last files the apps received.")
 
     def restart(self) -> None:
         """Asks every connected app to start again from its package with a fresh Lua state."""
@@ -691,7 +691,9 @@ class DevelopmentServer:
                 self.answers.notify_all()
 
     def welcome(self, client: DevelopmentClient, hello: Mapping[str, object]) -> None:
-        """Takes an app that said hello into the connected apps, brings it up to date and lets the editor debug it."""
+        """Takes an app that said hello into the connected apps with its rules, brings it up to date and lets the editor debug it. The other apps hear of the changes that no scan saw yet first, so no later scan sends the new app what it caught up with here."""
+        self.take_rules(hello)
+        self.push()
         with client.turn():
             with self.lock:
                 update = self.catch_up(hello)

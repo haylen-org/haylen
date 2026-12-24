@@ -72,29 +72,28 @@ void DevelopmentConnection::open() {
     // clang-format on
 }
 
-// The session and revision of the last batch tell the server which files the app already has, so after a restart of the server or the app it sends only what changed since.
+// The session and revision of the last batch tell the server which files the app already has, so after a restart of the server or the app it sends only what changed since, and the rules tell it which files of the source folders count.
 void DevelopmentConnection::sendHello() {
     batch = nullptr;
     contents.clear();
     core::Log::info("Connected to the development server at \"{}\".", socket->getUrl());
-    socket->send(core::Json{{"type", "hello"}, {"session", serverSession}, {"revision", revision}, {"engine", core::Version::kString}}.dump());
-    sendReloadRules();
+    socket->send(core::Json{{"type", "hello"}, {"session", serverSession}, {"revision", revision}, {"engine", core::Version::kString}, {"rules", listReloadRules()}}.dump());
 }
 
-void DevelopmentConnection::setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules) {
-    reloadRules = rules;
+void DevelopmentConnection::setReloadRules(std::vector<io::PackageWatcher::Rule> rules) {
+    reloadRules = std::move(rules);
     if (isOpen()) {
-        sendReloadRules();
+        socket->send(core::Json{{"type", "reloadRules"}, {"rules", listReloadRules()}}.dump());
     }
 }
 
-void DevelopmentConnection::sendReloadRules() {
+core::Json DevelopmentConnection::listReloadRules() const {
     core::Json rules = core::Json::array();
     for (const io::PackageWatcher::Rule& rule : reloadRules) {
         rules.push_back({{"folder", rule.folder}, {"extension", rule.extension}});
     }
 
-    socket->send(core::Json{{"type", "reloadRules"}, {"rules", std::move(rules)}}.dump());
+    return rules;
 }
 
 void DevelopmentConnection::report(const core::Json& value) {
@@ -301,7 +300,7 @@ bool DevelopmentConnection::isBatch(const core::Json& message) {
     return (server == message.end() || server->is_string()) && (number == message.end() || number->is_number_integer());
 }
 
-// Only files of the package reach the overlay, so a path that is absolute, leaves the package or names neither a file that hot reload watches nor one that a rule of a reload handler names is refused.
+// Only files of the package reach the overlay, so a path that is absolute, leaves the package or names neither a file of every package nor one that a rule names is refused.
 void DevelopmentConnection::apply() {
     io::OverlayPackage* overlay = session.getOverlay();
     std::vector<std::string> paths;

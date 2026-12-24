@@ -119,6 +119,7 @@ TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePacka
     const std::vector<haylen::core::Json> messages = server.getMessages();
     EXPECT_EQ(messages.front().at("type"), "hello");
     EXPECT_EQ(messages.front().at("session"), "");
+    EXPECT_EQ(messages.front().at("rules"), (haylen::core::Json{{{"folder", ""}, {"extension", ".lua"}}}));
     const auto report = std::ranges::find_if(messages, [](const haylen::core::Json& message) { return message.at("type") == "report"; });
     ASSERT_NE(report, messages.end());
     EXPECT_EQ(report->at("session"), "run");

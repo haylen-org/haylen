@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <exception>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
+#include "haylen/core/Application.hpp"
 #include "haylen/core/Log.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/DevelopmentConnection.hpp"
@@ -42,12 +45,19 @@ void DevelopmentSession::setOverlay(std::shared_ptr<io::OverlayPackage> value) {
     overlay = std::move(value);
 }
 
+void DevelopmentSession::prepare(core::Application& application) {
+    if (extension == nullptr) {
+        application.prepareDevelopment(*this);
+    }
+}
+
 void DevelopmentSession::setExtension(std::unique_ptr<Extension> value) {
     if (extension != nullptr) {
         throw std::logic_error("The development session already holds the development tools of a language. The debugger of another language takes the messages of the editor only while its app plays.");
     }
 
     extension = std::move(value);
+    updateRules();
 }
 
 void DevelopmentSession::sendDebug(const core::Json& message) const {
@@ -58,13 +68,36 @@ void DevelopmentSession::sendDebug(const core::Json& message) const {
     }
 }
 
-void DevelopmentSession::setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules) {
+void DevelopmentSession::setReloadRules(std::vector<io::PackageWatcher::Rule> rules) {
+    handlerRules = std::move(rules);
+    updateRules();
+}
+
+bool DevelopmentSession::isWatched(std::string_view path) const {
+    if (io::PackageWatcher::isWatched(path)) {
+        return true;
+    }
+
+    const std::optional<io::PackageWatcher::Rule> sources = getSources();
+    return sources && io::PackageWatcher::watches(std::span(&*sources, 1), path);
+}
+
+std::optional<io::PackageWatcher::Rule> DevelopmentSession::getSources() const {
+    return extension != nullptr ? extension->getSources() : std::nullopt;
+}
+
+void DevelopmentSession::updateRules() {
+    std::vector<io::PackageWatcher::Rule> rules = handlerRules;
+    if (const std::optional<io::PackageWatcher::Rule> sources = getSources()) {
+        rules.push_back(*sources);
+    }
+
     if (watcher) {
         watcher->setRules(rules);
     }
 
     if (connection) {
-        connection->setReloadRules(rules);
+        connection->setReloadRules(std::move(rules));
     }
 }
 

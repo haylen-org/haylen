@@ -20,8 +20,9 @@
 #include "haylen/platform/WindowClient.hpp"
 
 namespace haylen::core {
+class Application;
 class Kernel;
-}
+} // namespace haylen::core
 
 namespace haylen::io {
 class OverlayPackage;
@@ -57,6 +58,11 @@ class DevelopmentSession final {
 
         // The connection to the development server ended, so the client of the debugger is gone.
         virtual void disconnect() = 0;
+
+        // The files of the package that hold the code of the language, such as those of the extension `.lua`, which reload through `HotReloadPlugin::Scripts`, or none for a language whose code reloads through a handler.
+        [[nodiscard]] virtual std::optional<io::PackageWatcher::Rule> getSources() const {
+            return std::nullopt;
+        }
     };
 
     // One scan of the package folder, which a job on the I/O pool runs because it blocks on the file system. Only one exists at a time, and it frees the folder for the next scan once the job ran or was dropped, so scans never overlap, even when the app restarts during one.
@@ -122,6 +128,9 @@ class DevelopmentSession final {
     // Delivers what the development server sent since the last call, on the frame thread.
     void pump();
 
+    // Lets the application bring the extension of its language, unless the session has one, before the app plays, so the files of its language count from the first scan and the first message to the development server, whether or not the app starts.
+    void prepare(core::Application& application);
+
     // Gives the session the extension of the runtime of the scripts of the app, which it keeps from then on. Throws `std::logic_error` for a second one, since the debugger of another runtime takes the messages of the client through `setAdapter` while its app plays.
     void setExtension(std::unique_ptr<Extension> value);
     [[nodiscard]] Extension* getExtension() const noexcept {
@@ -155,8 +164,11 @@ class DevelopmentSession final {
     // Saves the text of a source of the app, such as a material graph that an editor inside the app made, into the folder of the app on the machine of the developer through the development server, which builds it like a source that the developer saves. The path is a package path, and the server writes only the kinds of sources that it knows. The handler hears a failure while the server is out of reach and nothing once its owner ended, and a session without a server throws `std::logic_error`.
     void saveSource(std::string path, std::string text, SaveHandler done, core::Lifetime owner = {});
 
-    // Watches the files that the rules name besides those of the package, in the scans of the package folder and on the development server, such as the folders and extensions of the reload handlers of plugins.
-    void setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules);
+    // Watches the files that the rules of the reload handlers of plugins name besides those of the package and the code of the extension, in the scans of the package folder and on the development server.
+    void setReloadRules(std::vector<io::PackageWatcher::Rule> rules);
+
+    // Whether a package path is one that hot reload reads without a handler: a file that every package holds, such as `haylen.json` and the content, or one that holds the code of the extension.
+    [[nodiscard]] bool isWatched(std::string_view path) const;
 
     // Whether the frames of the app may halt, which a page, whose one thread delivers every message, never does.
     [[nodiscard]] bool canHaltFrames() const noexcept {
@@ -183,10 +195,17 @@ class DevelopmentSession final {
     }
 
   private:
+    // The files that hold the code of the extension, or none without an extension or without files of its own.
+    [[nodiscard]] std::optional<io::PackageWatcher::Rule> getSources() const;
+
+    // Hands the watcher and the connection the rules of the extension and of the reload handlers.
+    void updateRules();
+
     WindowClient window;
     bool haltable;
     std::unique_ptr<io::PackageWatcher> watcher;
     std::unique_ptr<DevelopmentConnection> connection;
+    std::vector<io::PackageWatcher::Rule> handlerRules;
     std::shared_ptr<io::OverlayPackage> overlay;
     std::atomic<bool> scanning = false;
     mutable std::mutex mutex;

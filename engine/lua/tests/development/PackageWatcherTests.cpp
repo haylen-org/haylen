@@ -31,9 +31,10 @@ TEST_F(PackageWatcherTest, ReportsAddedChangedAndRemovedFiles) {
     directory.write("plugins/ads/source/init.lua", "return {}");
     directory.write("plugins/ads/android/build.gradle.kts", "");
     haylen::io::PackageWatcher watcher(directory.getPath());
+    watcher.setRules({{.folder = "", .extension = ".lua"}});
     EXPECT_TRUE(watcher.scan().empty());
 
-    // Only `haylen.json`, the index of the ids of the assets, `source`, `content` and the manifests and Lua modules of plugins belong to the package, so files next to them and the native parts of plugins never count.
+    // Only `haylen.json`, the index of the ids of the assets, `source`, `content` and the manifests, sources and content of plugins belong to the package, so files next to them and the native parts of plugins never count.
     directory.write("content/b.json", "[]");
     directory.write("README.md", "# Notes");
     directory.write("haylen-asset-ids.json", "{}");
@@ -49,12 +50,13 @@ TEST_F(PackageWatcherTest, ReportsAddedChangedAndRemovedFiles) {
     EXPECT_TRUE(watcher.scan().empty());
 }
 
-TEST_F(PackageWatcherTest, IgnoresHiddenBackupAndNonLuaSourceFiles) {
+TEST_F(PackageWatcherTest, IgnoresHiddenAndBackupFilesAndSourcesWithoutARule) {
     const test::TemporaryDirectory directory;
     directory.write("haylen.json", "{}");
     directory.write("source/main.lua", "");
     directory.write("plugins/ads/plugin.json", "{}");
     haylen::io::PackageWatcher watcher(directory.getPath());
+    watcher.setRules({{.folder = "", .extension = ".lua"}});
 
     // Editors write swap, backup and lock files next to the file they save, which must never restart the app.
     directory.write("source/.level.lua.swp", "swap");
@@ -103,14 +105,18 @@ TEST_F(PackageWatcherTest, WaitsForFilesToSettle) {
     EXPECT_EQ(waits, 2);
 }
 
-// The files that new rules name count from their next change, and the files of rules that went away stop counting at once.
-TEST_F(PackageWatcherTest, WatchesTheFilesOfItsRulesFromTheirNextChange) {
+// The rules of a language arrive once its app loads, so a file saved before them counts then, and the files of rules that went away stop counting at once.
+TEST_F(PackageWatcherTest, WatchesTheFilesOfItsRulesWithTheChangesFromBeforeTheRules) {
     const test::TemporaryDirectory directory;
     directory.write("haylen.json", "{}");
     directory.write("source/scripts/player.cs", "class Player {}");
     directory.write("plugins/maps/source/route.cs", "class Route {}");
     haylen::io::PackageWatcher watcher(directory.getPath());
+    EXPECT_TRUE(watcher.scan().empty());
+    append(directory.getPath() / "source/scripts/player.cs");
+    EXPECT_TRUE(watcher.scan().empty());
     watcher.setRules({{.folder = "", .extension = ".cs"}});
+    EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"source/scripts/player.cs"}));
     EXPECT_TRUE(watcher.scan().empty());
 
     append(directory.getPath() / "source/scripts/player.cs");

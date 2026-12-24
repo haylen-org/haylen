@@ -10,28 +10,20 @@
 
 namespace haylen::io {
 
-PackageWatcher::PackageWatcher(std::filesystem::path folder, Wait wait) : root(std::move(folder)), waitToSettle(std::move(wait)), files(snapshot({})) {}
+PackageWatcher::PackageWatcher(std::filesystem::path folder, Wait wait) : root(std::move(folder)), waitToSettle(std::move(wait)), files(snapshot()) {}
 
 void PackageWatcher::waitSettleTime() {
     std::this_thread::sleep_for(kSettleTime);
 }
 
 void PackageWatcher::setRules(std::vector<Rule> value) {
-    const std::scoped_lock lock(pendingMutex);
-    pendingRules = std::move(value);
-    rulesChanged = true;
+    const std::scoped_lock lock(rulesMutex);
+    rules = std::move(value);
 }
 
-bool PackageWatcher::takeRules() {
-    const std::scoped_lock lock(pendingMutex);
-    if (!rulesChanged) {
-        return false;
-    }
-
-    rules = std::move(pendingRules);
-    pendingRules.clear();
-    rulesChanged = false;
-    return true;
+std::vector<PackageWatcher::Rule> PackageWatcher::getRules() const {
+    const std::scoped_lock lock(rulesMutex);
+    return rules;
 }
 
 bool PackageWatcher::isIgnored(std::string_view path) {
@@ -85,21 +77,15 @@ bool PackageWatcher::isWatched(std::string_view path) {
         return false;
     }
 
-    const std::string_view extension = Path::extension(path);
-
     if (path == Path::kAppConfigFile || path == Path::kAssetIdsFile || Path::isInside(path, Path::kContentDirectory)) {
         return true;
-    }
-
-    if (Path::isInside(path, Path::kSourceDirectory)) {
-        return extension == ".lua";
     }
 
     if (!Path::isInside(path, Path::kPluginsDirectory)) {
         return false;
     }
 
-    // A plugin counts with its manifest, the Lua modules of its source folder and its content, never with its native parts.
+    // A plugin counts with its manifest and its content, never with its native parts.
     const std::string_view inPlugin = path.substr(Path::kPluginsDirectory.size() + 1);
     const std::size_t slash = inPlugin.find('/');
     if (slash == std::string_view::npos) {
@@ -107,7 +93,7 @@ bool PackageWatcher::isWatched(std::string_view path) {
     }
 
     const std::string_view relative = inPlugin.substr(slash + 1);
-    return relative == Path::kPluginManifestFile || Path::isInside(relative, Path::kContentDirectory) || (Path::isInside(relative, Path::kSourceDirectory) && extension == ".lua");
+    return relative == Path::kPluginManifestFile || Path::isInside(relative, Path::kContentDirectory);
 }
 
 PackageWatcher::Stamp PackageWatcher::stamp(const std::string& path) const {
@@ -121,7 +107,7 @@ PackageWatcher::Stamp PackageWatcher::stamp(const std::string& path) const {
     return error ? Stamp{} : result;
 }
 
-std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot(std::span<const Rule> watchRules) const {
+std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot() const {
     std::map<std::string, Stamp> found;
     std::error_code error;
     // The stamps come from the files themselves, as the scan reads them after it waits, never from the listing of their folder, whose sizes and times Windows updates only some time after a write.
@@ -132,7 +118,7 @@ std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot(std::span<
         }
 
         std::string path = entry.path().lexically_relative(root).generic_string();
-        if (!watches(watchRules, path)) {
+        if (isIgnored(path)) {
             return;
         }
 
@@ -175,32 +161,21 @@ std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot(std::span<
     return found;
 }
 
-// A file whose size or time moved while the scan waited is still being written, so it keeps its previous stamp and the next scan reports it once it settled.
-// The files that new rules add or drop join or leave what the scan compares with, so they count only once they change.
+// A file that no rule names yet keeps its stamp, so a change of it counts once a rule names it, and a file whose size or time moved while the scan waited is still being written, so it keeps its stamp too and the next scan reports it once it settled.
 std::vector<std::string> PackageWatcher::scan() {
-    const std::vector<Rule> earlierRules = rules;
-    const bool newRules = takeRules();
-    std::map<std::string, Stamp> current = snapshot(rules);
-    if (newRules) {
-        for (const auto& [path, found] : current) {
-            if (!files.contains(path) && !watches(earlierRules, path)) {
-                files.emplace(path, found);
-            }
-        }
-
-        std::erase_if(files, [this, &current](const auto& entry) { return !current.contains(entry.first) && !watches(rules, entry.first); });
-    }
-
+    const std::vector<Rule> watchRules = getRules();
+    const std::map<std::string, Stamp> current = snapshot();
     std::vector<std::string> changed;
     for (const auto& [path, found] : current) {
         const auto previous = files.find(path);
-        if (previous == files.end() || previous->second != found) {
+        const bool moved = previous == files.end() || previous->second != found;
+        if (moved && watches(watchRules, path)) {
             changed.push_back(path);
         }
     }
 
     for (const auto& [path, found] : files) {
-        if (!current.contains(path)) {
+        if (!current.contains(path) && watches(watchRules, path)) {
             changed.push_back(path);
         }
     }
@@ -213,23 +188,20 @@ std::vector<std::string> PackageWatcher::scan() {
     // clang-format off
     std::erase_if(changed, [&](const std::string& path) {
         const auto seen = current.find(path);
-        const Stamp now = stamp(path);
-        const bool settled = seen == current.end() ? now == Stamp{} : now == seen->second;
-        if (settled) {
-            return false;
-        }
-
-        if (const auto previous = files.find(path); previous != files.end()) {
-            current.insert_or_assign(path, previous->second);
-        } else {
-            current.erase(path);
-        }
-
-        return true;
+        const Stamp before = seen == current.end() ? Stamp{} : seen->second;
+        return stamp(path) != before;
     });
     // clang-format on
+
+    for (const std::string& path : changed) {
+        if (const auto seen = current.find(path); seen != current.end()) {
+            files.insert_or_assign(path, seen->second);
+        } else {
+            files.erase(path);
+        }
+    }
+
     std::ranges::sort(changed);
-    files = std::move(current);
     return changed;
 }
 

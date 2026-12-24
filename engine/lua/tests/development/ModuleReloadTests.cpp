@@ -1003,9 +1003,9 @@ TEST_F(ModuleReloadTest, RestartsOnceAModuleWhoseFirstLoadFailedInALifecycleStep
 
 TEST_F(ModuleReloadTest, RestartsForHaylenJsonMainAndPluginManifests) {
     const std::vector<std::pair<std::string, std::string>> cases{
-        {"haylen.json", "The file \"haylen.json\" configures the app before any Lua runs, so the app restarts."},
+        {"haylen.json", "The file \"haylen.json\" configures the app before any of its code runs, so the app restarts."},
         {"source/main.lua", "The file \"source/main.lua\" starts the app, so the app restarts."},
-        {"plugins/ads/plugin.json", "The plugin manifest \"plugins/ads/plugin.json\" configures the app before any Lua runs, so the app restarts."},
+        {"plugins/ads/plugin.json", "The plugin manifest \"plugins/ads/plugin.json\" configures the app before any of its code runs, so the app restarts."},
     };
     for (const auto& [path, reason] : cases) {
         start({{"source/main.lua", ""}, {"source/settings.lua", "return {}"}});

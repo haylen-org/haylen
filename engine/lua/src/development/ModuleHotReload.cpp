@@ -47,8 +47,12 @@ bool ModuleHotReload::isPluginFile(const haylen::core::Engine& engine, std::stri
     return engine.getConfig().plugins.contains(id);
 }
 
-// A module that started a plugin of the app restarts the app, and a removed module leaves the app in place only while no code of the app requires it: no other module, no file that is no module, such as `source/main.lua`, and no autoload.
+// The entry of the app restarts it, a module that started a plugin of the app does too, and a removed module leaves the app in place only while no code of the app requires it: no other module, no file that is no module, such as `source/main.lua`, and no autoload.
 std::string ModuleHotReload::findRestartReason(haylen::core::Engine& engine, const std::string& path) const {
+    if (path == kEntry) {
+        return "The file \"source/main.lua\" starts the app, so the app restarts.";
+    }
+
     const ModuleGraph::Module* module = graph.find(path);
     if (module == nullptr) {
         return {};
