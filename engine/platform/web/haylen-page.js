@@ -2229,7 +2229,7 @@ class HaylenPageStreams {
     }
 }
 
-// The size of the canvas as the engine sees it: the width in pixels of the drawable that the engine draws into, which turns framebuffer pixels into page pixels over the canvas box, the safe area and the fold. The canvas takes every pixel of the screen, while the pixel density cap of the app may keep the drawable narrower. The safe area and the fold change only with the layout of the page, so the engine, which asks for them in every frame, reads them once after each change of the size, the scroll or the posture of the page.
+// The size of the canvas as the engine sees it: the width in pixels of the drawable that the engine draws into, which turns framebuffer pixels into page pixels over the canvas box, the safe area and the fold. The canvas takes every pixel of the screen, while the pixel density cap of the app may keep the drawable narrower. The safe area and the fold change only with the layout of the page, so the engine, which asks for them in every frame, reads them once after each change of the size, the scroll, the orientation or the posture of the page. A phone turned from one landscape to the other keeps its size while its cutout moves to the other side.
 class HaylenPageLayout {
     constructor(page) {
         this.page = page;
@@ -2243,6 +2243,9 @@ class HaylenPageLayout {
         this.page.listen(window, "resize", forget);
         this.page.listen(window, "scroll", forget, { passive: true });
 
+        if (screen.orientation) {
+            this.page.listen(screen.orientation, "change", forget);
+        }
         if (navigator.devicePosture) {
             this.page.listen(navigator.devicePosture, "change", forget);
         }
