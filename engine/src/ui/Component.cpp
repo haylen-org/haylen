@@ -2014,18 +2014,20 @@ float Component::getMarginTop() const noexcept {
 
 std::optional<float> Component::getFixedWidth() const noexcept {
     const std::optional<float>& own = getStyle().getNode().width;
-    return own ? own : common.width;
+    const std::optional<float>& width = own ? own : common.width;
+    return width ? std::optional<float>(getBoundedWidth(*width)) : std::nullopt;
 }
 
 // A width in units leaves room for the text at the size that the theme gives it, so a larger text scale widens a control whose longest value no longer fits it.
 std::optional<float> Component::getFixedWidth(float room) const noexcept {
     const std::optional<float> width = getFixedWidth();
-    return width ? std::optional<float>(std::max(*width, std::min(grownWidth, room))) : std::nullopt;
+    return width ? std::optional<float>(getBoundedWidth(std::max(*width, std::min(grownWidth, room)))) : std::nullopt;
 }
 
 std::optional<float> Component::getFixedHeight() const noexcept {
     const std::optional<float>& own = getStyle().getNode().height;
-    return own ? own : common.height;
+    const std::optional<float>& height = own ? own : common.height;
+    return height ? std::optional<float>(getBoundedHeight(*height)) : std::nullopt;
 }
 
 } // namespace haylen::ui

@@ -111,7 +111,9 @@ TEST_F(LayoutTest, GrowsChildrenWithinTheirMinimumAndMaximumSizes) {
         {"kind": "row", "width": 500, "height": 50, "gap": 0, "children": [
             {"kind": "spacer", "id": "most", "grow": 1, "maxWidth": 100},
             {"kind": "spacer", "id": "least", "grow": 1, "minWidth": 300}
-        ]}
+        ]},
+        {"kind": "scroll", "id": "low", "height": 0, "minHeight": 120, "children": [{"kind": "spacer", "height": 300}]},
+        {"kind": "spacer", "id": "broad", "align": "start", "width": 900, "maxWidth": 400, "height": 20}
     ]})");
     // clang-format on
     EXPECT_EQ(getBounds(*gui, "capped").width, 200.0F);
@@ -123,6 +125,10 @@ TEST_F(LayoutTest, GrowsChildrenWithinTheirMinimumAndMaximumSizes) {
     EXPECT_EQ(getBounds(*gui, "three").width, 750.0F);
     EXPECT_EQ(getBounds(*gui, "most").width, 100.0F);
     EXPECT_EQ(getBounds(*gui, "least").width, 400.0F);
+
+    // The bounds hold a size of its own too.
+    EXPECT_EQ(getBounds(*gui, "low").height, 120.0F);
+    EXPECT_EQ(getBounds(*gui, "broad").width, 400.0F);
 }
 
 // The help under a small control in a row keeps its line, so it never wraps over what lies under the field.

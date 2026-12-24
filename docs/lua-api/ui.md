@@ -2853,10 +2853,10 @@ Every kind takes these properties. A hidden node takes no room.
 | `grow` | number from 0 to 1000 | `0` | The share of the free space the node takes along a column or a row. A growing node starts from nothing rather than from its content. So two nodes with `grow = 1` split the free space in half, and a growing `scroll` scrolls inside its share. A column or row that takes the size of its content gives every growing node at least the room its content needs. Only `minWidth`, `maxWidth`, `minHeight` and `maxHeight` hold a growing node back. So a scroll with `grow = 1` and `height = 0` measures as nothing and fills the room the others leave. |
 | `width` | length | `'auto'` | A fixed width. At a text scale above 1, a `stepper`, a `numberField`, a `combo`, a `datePicker` or a `timePicker` grows past it as far as its longest value needs and its room goes. |
 | `height` | length | `'auto'` | A fixed height. |
-| `minWidth` | number | `0` | The smallest width. |
-| `maxWidth` | number | unbounded | The largest width. |
-| `minHeight` | number | `0` | The smallest height. |
-| `maxHeight` | number | unbounded | The largest height. |
+| `minWidth` | number | `0` | The smallest width, which holds a `width` below it up as well. |
+| `maxWidth` | number | unbounded | The largest width, which holds a `width` above it back as well. |
+| `minHeight` | number | `0` | The smallest height, which holds a `height` below it up as well. |
+| `maxHeight` | number | unbounded | The largest height, which holds a `height` above it back as well. |
 | `align` | string | depends on the kind | The value `'start'`, `'center'`, `'end'`, `'stretch'` or `'baseline'`. The value `'baseline'` lines up the first line of text of the node with that of its neighbors in a row, as [row](#uirowproperties) describes, and works as `'start'` elsewhere. A column places the node across its width with it, a row across its height, and a grid inside its cell. A stack or the GUI root places it in both directions. Without `align`, rows center their children. Everywhere else, these kinds use `'start'`: labels, buttons, image buttons, menu buttons, chips, check boxes, toggles, radio groups, badges, status indicators, circular progress indicators, icons, images, avatars, rich text and touch controls. The busy indicator and the dialog use `'center'`, and every other kind stretches. |
 | `anchor` | string | none | Takes the node out of the layout of its parent and places it against the safe area, the screen or its parent, as [anchors](#anchors) describes. The value `'none'` puts it back in the layout. |
 | `anchorTo` | string | `'safe'` | The area an anchored node is placed in: `'safe'`, `'screen'` or `'parent'`. The value `'parent'` is the bounds of the parent, which for the root of a GUI is the area of the GUI. |
