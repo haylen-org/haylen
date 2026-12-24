@@ -576,7 +576,7 @@ local cloud = bridge.plugin('cloud-saves')
 events.on('saveSlotWritten', function(info)
     async.spawn(function()
         local bytes = storage.exportSlot(info.slot)
-        local _, failure = cloud:callAsync('upload', {slot = info.slot, data = bridge.bytes(bytes)}):await()
+        local _, _, failure = cloud:callAsync('upload', {slot = info.slot, data = bridge.bytes(bytes)}):await()
         if failure then
             print('The upload failed with ' .. failure.code .. '.')
         end
