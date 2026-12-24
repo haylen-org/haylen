@@ -58,8 +58,6 @@ class MorphTargets3DBinding final {
     // Reads the float buffer of the option `key` of the table at `options`, which must hold three numbers for each vertex, or nothing when the option is absent.
     [[nodiscard]] static std::span<float> readTarget(lua_State* L, int options, const char* key, std::size_t vertices);
 
-    static void writeVectors(const std::vector<haylen::math::Vec3>& source, std::span<float> target);
-
     static int targetCount(lua_State* L);
     static int vertexCount(lua_State* L);
     static int memorySize(lua_State* L);

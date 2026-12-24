@@ -132,7 +132,6 @@ class Chart final : public Component {
     void readLabels(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeLabels(std::string_view name) const;
 
-    void countBins();
     void measureRanges();
     [[nodiscard]] static double getSpread(double value) noexcept;
     [[nodiscard]] bool hasType(SeriesType type) const noexcept;
