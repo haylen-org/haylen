@@ -109,7 +109,9 @@ int Joint::getPriority() const {
 }
 
 void Joint::setPriority(int value) {
-    checkedWorld().changeSimulation().setJointPriority(id, value);
+    World& owner = checkedWorld();
+    JointValidator::requirePriority(value);
+    owner.changeSimulation().setJointPriority(id, value);
 }
 
 Joint::Load Joint::getLoad() const {
@@ -222,11 +224,13 @@ Joint::Motor Joint::getMotor(MotorSlot slot) const {
 
 void Joint::setMotor(const Motor& value, MotorSlot slot) {
     World& owner = checkedWorld();
-    JointValidator::requireMotorSlot(owner.changeSimulation().getJointType(id), slot);
-    JointValidator::requireMotor(value);
+    const Type type = owner.changeSimulation().getJointType(id);
+    JointValidator::requireMotorSlot(type, slot);
+    JointValidator::requireMotor(type, value);
     if (slot == MotorSlot::RotationX || slot == MotorSlot::RotationY || slot == MotorSlot::RotationZ) {
         JointValidator::requireTurnMotor(value);
     }
+
     owner.changeSimulation().setJointMotor(id, slot, value);
 }
 

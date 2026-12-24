@@ -2936,7 +2936,7 @@ A spring is a table `{mode, frequency, stiffness, damping}`. In the mode `'frequ
 
 ### Motors
 
-A motor is a table `{state, targetVelocity, targetPosition, maxForce, maxTorque, spring}`. Its `state` is `'off'`, `'velocity'`, which drives at `targetVelocity` in meters or radians per second, or `'position'`, which drives toward `targetPosition` in meters, radians or the share of a path through its `spring`, 2 hertz with a damping of 1 unless it says otherwise. The motor drives with at most `maxForce` newtons and `maxTorque` newton meters.
+A motor is a table `{state, targetVelocity, targetPosition, maxForce, maxTorque, spring}`. Its `state` is `'off'`, `'velocity'`, which drives at `targetVelocity` in meters or radians per second, or `'position'`, which drives toward `targetPosition` in meters, radians or the share of a path, from 0 to 1, through its `spring`, 2 hertz with a damping of 1 unless it says otherwise. The motor drives with at most `maxForce` newtons and `maxTorque` newton meters.
 
 A swing twist joint drives its twist and its swing toward the joint's `targetRotation` and at its `targetAngularVelocity`. A six degrees of freedom joint drives each axis that moves along at the targets of its own motor, and each turning axis at the `targetVelocity` of its motor and toward the joint's `targetRotation`, because three angles of their own cannot name one rotation. The motor of a turning axis therefore takes no `targetPosition`, and one that names it raises an error.
 
@@ -3260,7 +3260,9 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `A 3D joint of the type "<type>" has no such motor. Hinges, sliders, paths and swing twist joints have a main motor, swing twist joints a swing motor, and six degrees of freedom joints a motor for each axis.` | A motor is set on a joint without it. |
 | `A 3D joint takes both of its limits or neither.` | A joint got a lower limit without an upper one, or the other way around. |
 | `The path fraction of a 3D joint must be from 0 to 1.` | The place along a path is out of range. |
-| `The priority of a 3D joint must be zero or more, and its velocity and position steps from 0 to 255.` | A setting of the solver of a joint is out of range. |
+| `The priority of a 3D joint must be zero or more.` | The priority of a joint is negative. |
+| `The velocity steps and the position steps of a 3D joint must be from 0 to 255.` | A setting of the solver of a joint is out of range. |
+| `The motor of a path joint drives toward a share of its path, so its target position must be from 0 to 1.` | The motor of a path joint got a target outside the path. |
 | `A 3D joint holds live bodies of its own world.` | `world:addJoint` got a body of another world or a destroyed one. |
 | `The 3D physics world of the joint was destroyed.` | A joint is used after its world ended. |
 | `The step height, floor distance, mass, strength, padding, recovery speed and predictive distance of a 3D character must be finite numbers of zero or more.` | An option of `world:addCharacter` is negative or not finite. |

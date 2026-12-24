@@ -21,7 +21,8 @@ class JointValidator final {
     static void requireNonNegative(std::string_view what, float value);
     static void requireConeAngle(float value);
     static void requireRatio(float value);
-    static void requireMotor(const Joint::Motor& value);
+    static void requireMotor(Joint::Type type, const Joint::Motor& value);
+    static void requirePriority(int value);
     static void requireRotation(std::string_view what, const math::Quat& value);
     static void requireFinite(std::string_view what, math::Vec3 value);
     static void requireAxis(Joint::Axis axis, const Joint::AxisSettings& value);

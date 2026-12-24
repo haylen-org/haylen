@@ -82,13 +82,23 @@ void JointValidator::requireRatio(float value) {
     }
 }
 
-void JointValidator::requireMotor(const Joint::Motor& value) {
+void JointValidator::requirePriority(int value) {
+    if (value < 0) {
+        throw std::invalid_argument("The priority of a 3D joint must be zero or more.");
+    }
+}
+
+void JointValidator::requireMotor(Joint::Type type, const Joint::Motor& value) {
     if (!std::isfinite(value.targetVelocity) || !std::isfinite(value.targetPosition)) {
         throw std::invalid_argument("The targets of the motor of a 3D joint must be finite numbers.");
     }
 
     if (std::isnan(value.maxForce) || value.maxForce < 0.0F || std::isnan(value.maxTorque) || value.maxTorque < 0.0F) {
         throw std::invalid_argument("The max force and the max torque of the motor of a 3D joint must be zero or more.");
+    }
+
+    if (type == Joint::Type::Path && (value.targetPosition < 0.0F || value.targetPosition > 1.0F)) {
+        throw std::invalid_argument("The motor of a path joint drives toward a share of its path, so its target position must be from 0 to 1.");
     }
 
     requireSpring(value.spring);
@@ -102,7 +112,7 @@ void JointValidator::requireAxis(Joint::Axis axis, const Joint::AxisSettings& va
 
     requireSpring(value.limitSpring);
     requireNonNegative("friction of an axis", value.friction);
-    requireMotor(value.motor);
+    requireMotor(Joint::Type::SixDof, value.motor);
     if (turns) {
         requireTurnMotor(value.motor);
     }
@@ -149,8 +159,8 @@ void JointValidator::checkOptions(Joint::Type type, const Joint::Options& option
     requireNonNegative("friction", options.friction);
     requireConeAngle(options.halfConeAngle);
     requireConeAngle(options.planeHalfConeAngle);
-    requireMotor(options.motor);
-    requireMotor(options.swingMotor);
+    requireMotor(type, options.motor);
+    requireMotor(type, options.swingMotor);
     requireRotation("target rotation", options.targetRotation);
     requireFinite("target angular velocity", options.targetAngularVelocity);
     for (std::size_t axis = 0; axis < options.axes.size(); ++axis) {
@@ -175,8 +185,9 @@ void JointValidator::checkOptions(Joint::Type type, const Joint::Options& option
     requireRatio(options.ratio);
     requireFinite("fixed point", options.fixedPoint);
     requireFinite("second fixed point", options.secondFixedPoint);
-    if (options.priority < 0 || options.velocitySteps < 0 || options.velocitySteps > kMaxSteps || options.positionSteps < 0 || options.positionSteps > kMaxSteps) {
-        throw std::invalid_argument("The priority of a 3D joint must be zero or more, and its velocity and position steps from 0 to 255.");
+    requirePriority(options.priority);
+    if (options.velocitySteps < 0 || options.velocitySteps > kMaxSteps || options.positionSteps < 0 || options.positionSteps > kMaxSteps) {
+        throw std::invalid_argument("The velocity steps and the position steps of a 3D joint must be from 0 to 255.");
     }
 
     requireBreakLimit(options.breakForce);

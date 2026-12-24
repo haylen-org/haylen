@@ -493,6 +493,7 @@ void PortableState3D::checkBody(const World& world, Simulation::BodyId id, const
 
 void PortableState3D::checkJoint(const JointEntry& joint) {
     try {
+        JointValidator::requirePriority(joint.priority);
         JointValidator::requireBreakLimit(joint.breakForce);
         JointValidator::requireBreakLimit(joint.breakTorque);
         if (hasLimits(joint.type)) {
@@ -503,8 +504,8 @@ void PortableState3D::checkJoint(const JointEntry& joint) {
         JointValidator::requireNonNegative("friction", joint.friction);
         JointValidator::requireConeAngle(joint.halfConeAngle);
         JointValidator::requireConeAngle(joint.planeHalfConeAngle);
-        JointValidator::requireMotor(joint.motor);
-        JointValidator::requireMotor(joint.swingMotor);
+        JointValidator::requireMotor(joint.type, joint.motor);
+        JointValidator::requireMotor(joint.type, joint.swingMotor);
         JointValidator::requireRotation("target rotation", joint.targetRotation);
         JointValidator::requireFinite("target angular velocity", joint.targetAngularVelocity);
         for (std::size_t axis = 0; axis < joint.axes.size(); ++axis) {
