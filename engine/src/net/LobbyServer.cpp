@@ -9,11 +9,12 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Crypto.hpp"
+#include "haylen/core/Hex.hpp"
 #include "net/HostLimits.hpp"
 #include "net/LobbyProtocol.hpp"
 #include "net/LobbyRefusal.hpp"
 #include "net/RateLimit.hpp"
-#include "varn/crypto/CryptoPrimitives.h"
 
 namespace haylen::net {
 
@@ -583,10 +584,7 @@ LobbyServer::Lobby* LobbyServer::findLobby(std::string_view name) noexcept {
 std::string LobbyServer::makeId() const {
     std::string id;
     do {
-        id.clear();
-        for (const char byte : varn::crypto::CryptoPrimitives::randomBytes(kIdBytes)) {
-            id += std::format("{:02x}", static_cast<unsigned char>(byte));
-        }
+        id = core::Hex::encode(core::Crypto::randomBytes(kIdBytes));
     } while (lobbies.contains(id));
 
     return id;
@@ -596,8 +594,8 @@ std::string LobbyServer::makeCode() const {
     std::string code;
     do {
         code.clear();
-        for (const char byte : varn::crypto::CryptoPrimitives::randomBytes(kCodeSize)) {
-            code.push_back(kCodeLetters[static_cast<unsigned char>(byte) % kCodeLetters.size()]);
+        for (const std::uint8_t byte : core::Crypto::randomBytes(kCodeSize)) {
+            code.push_back(kCodeLetters[byte % kCodeLetters.size()]);
         }
     } while (codes.contains(code));
 

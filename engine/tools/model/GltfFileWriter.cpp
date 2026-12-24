@@ -6,8 +6,8 @@
 #include <string>
 
 #include "3d/gltf/GlbContainer.hpp"
-#include "core/Base64.hpp"
 #include "haylen/3d/gltf/Writer.hpp"
+#include "haylen/core/Base64.hpp"
 #include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {

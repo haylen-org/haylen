@@ -1,4 +1,4 @@
-#include "core/Base64.hpp"
+#include "haylen/core/Base64.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -6,18 +6,20 @@
 
 namespace haylen::core {
 
-std::array<int, 256> Base64::makeTable() noexcept {
+std::array<int, 256> Base64::makeTable(std::string_view characters) noexcept {
     std::array<int, 256> table{};
     table.fill(-1);
-    for (std::size_t index = 0; index < kAlphabet.size(); ++index) {
-        table[static_cast<unsigned char>(kAlphabet[index])] = static_cast<int>(index);
+    for (std::size_t index = 0; index < characters.size(); ++index) {
+        table[static_cast<unsigned char>(characters[index])] = static_cast<int>(index);
     }
 
     return table;
 }
 
-std::optional<std::vector<std::uint8_t>> Base64::decode(std::string_view text) {
-    static const std::array<int, 256> table = makeTable();
+std::optional<std::vector<std::uint8_t>> Base64::decode(std::string_view text, Alphabet alphabet) {
+    static const std::array<int, 256> standard = makeTable(kStandard);
+    static const std::array<int, 256> url = makeTable(kUrl);
+    const std::array<int, 256>& table = alphabet == Alphabet::Url ? url : standard;
     std::vector<std::uint8_t> bytes;
     bytes.reserve(text.size() / 4 * 3);
     std::uint32_t buffer = 0;
@@ -58,8 +60,9 @@ std::optional<std::vector<std::uint8_t>> Base64::decode(std::string_view text) {
     return bytes;
 }
 
-// Each group of three bytes is four characters of six bits, and the last group of one or two bytes pads its four characters with `=`.
-std::string Base64::encode(std::span<const std::uint8_t> bytes) {
+// Each group of three bytes is four characters of six bits, and the last group of one or two bytes pads its four characters with `=` in the standard alphabet.
+std::string Base64::encode(std::span<const std::uint8_t> bytes, Alphabet alphabet) {
+    const std::string_view characters = alphabet == Alphabet::Url ? kUrl : kStandard;
     std::string text;
     text.reserve((bytes.size() + 2) / 3 * 4);
     for (std::size_t start = 0; start < bytes.size(); start += 3) {
@@ -71,7 +74,11 @@ std::string Base64::encode(std::span<const std::uint8_t> bytes) {
 
         for (std::size_t symbol = 0; symbol < 4; ++symbol) {
             const auto value = (group >> (18U - 6U * symbol)) & 0x3FU;
-            text.push_back(symbol <= count ? kAlphabet[value] : '=');
+            if (symbol <= count) {
+                text.push_back(characters[value]);
+            } else if (alphabet == Alphabet::Standard) {
+                text.push_back('=');
+            }
         }
     }
 

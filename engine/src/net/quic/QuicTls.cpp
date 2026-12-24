@@ -7,10 +7,11 @@
 #include <openssl/x509v3.h>
 
 #include <algorithm>
-#include <charconv>
 #include <format>
+#include <optional>
 #include <stdexcept>
 
+#include "haylen/core/Hex.hpp"
 #include "net/NetworkAddress.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "varn/tls/SystemTrust.h"
@@ -40,17 +41,12 @@ std::unique_ptr<QuicTls> QuicTls::makeClient(std::span<const std::string> certif
     std::vector<Hash> trusted;
     for (const std::string& text : certificateHashes) {
         Hash hash{};
-        bool valid = text.size() == hash.size() * 2;
-        for (std::size_t index = 0; valid && index < hash.size(); ++index) {
-            const char* first = text.data() + index * 2;
-            const auto [next, error] = std::from_chars(first, first + 2, hash[index], 16);
-            valid = error == std::errc{} && next == first + 2;
-        }
-
-        if (!valid) {
+        const std::optional<std::vector<std::uint8_t>> bytes = core::Hex::decode(text);
+        if (!bytes || bytes->size() != hash.size()) {
             throw std::invalid_argument(std::format("The certificate hash \"{}\" is not the SHA-256 hash of a certificate in 64 hexadecimal digits.", text));
         }
 
+        std::ranges::copy(*bytes, hash.begin());
         trusted.push_back(hash);
     }
 
@@ -116,7 +112,7 @@ std::unique_ptr<QuicTls> QuicTls::makeServerContext() {
 }
 
 void QuicTls::readCertificateHash() {
-    certificateHash = toHex(hashCertificate(SSL_CTX_get0_certificate(context.get())));
+    certificateHash = core::Hex::encode(hashCertificate(SSL_CTX_get0_certificate(context.get())));
 }
 
 // A certificate that only a hash vouches for is short-lived and names this machine, as browsers ask of a server that they reach through its hash.
@@ -164,16 +160,6 @@ QuicTls::Hash QuicTls::hashCertificate(X509* certificate) {
     }
 
     return hash;
-}
-
-std::string QuicTls::toHex(const Hash& hash) {
-    std::string text;
-    text.reserve(hash.size() * 2);
-    for (const std::uint8_t byte : hash) {
-        text += std::format("{:02x}", byte);
-    }
-
-    return text;
 }
 
 QuicTls::Session QuicTls::newSession(ngtcp2_crypto_conn_ref& reference, std::string_view serverName) const {

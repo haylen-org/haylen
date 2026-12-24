@@ -58,7 +58,6 @@ class QuicTls final {
     static void freeSession(ngtcp2_crypto_ossl_ctx* session);
     [[nodiscard]] static std::string describeFailure(std::string_view step);
     [[nodiscard]] static Hash hashCertificate(X509* certificate);
-    [[nodiscard]] static std::string toHex(const Hash& hash);
     [[nodiscard]] static std::unique_ptr<QuicTls> makeServerContext();
     static void makeDevelopmentCertificate(SSL_CTX* context);
     void readCertificateHash();

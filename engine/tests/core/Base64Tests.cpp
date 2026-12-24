@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-#include "core/Base64.hpp"
+#include "haylen/core/Base64.hpp"
 
 namespace haylen::core {
 
@@ -34,6 +34,14 @@ TEST(Base64Test, EncodesBytesWithThePaddingOfTheirLastGroup) {
     EXPECT_EQ(Base64::encode(std::vector<std::uint8_t>{'P', 'O', 'R'}), "UE9S");
     EXPECT_EQ(Base64::encode({}), "");
     EXPECT_EQ(Base64::decode(Base64::encode(every)), every);
+}
+
+TEST(Base64Test, WritesTextForAddressesWithoutPadding) {
+    const std::vector<std::uint8_t> bytes{0xFB, 0xFF, 0xFE, 0xFF};
+    EXPECT_EQ(Base64::encode(bytes, Base64::Alphabet::Url), "-__-_w");
+    EXPECT_EQ(Base64::decode("-__-_w", Base64::Alphabet::Url), bytes);
+    EXPECT_EQ(Base64::decode("-__-_w"), std::nullopt);
+    EXPECT_EQ(Base64::decode("+//+/w==", Base64::Alphabet::Url), std::nullopt);
 }
 
 } // namespace haylen::core

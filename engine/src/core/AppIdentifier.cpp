@@ -2,10 +2,10 @@
 
 #include <array>
 #include <cstdint>
-#include <format>
 #include <span>
 
 #include "content/crypto/Hasher.hpp"
+#include "haylen/core/Hex.hpp"
 
 namespace haylen::core {
 
@@ -41,10 +41,7 @@ std::string AppIdentifier::fromLocation(std::string_view location) {
 
     std::string identifier{kPrefix};
     identifier += letters;
-    for (const std::uint8_t byte : digest) {
-        identifier += std::format("{:02x}", byte);
-    }
-
+    identifier += Hex::encode(digest);
     return identifier;
 }
 

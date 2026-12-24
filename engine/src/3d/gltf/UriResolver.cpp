@@ -4,7 +4,7 @@
 #include <cctype>
 #include <stdexcept>
 
-#include "core/Base64.hpp"
+#include "haylen/core/Base64.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::gltf {

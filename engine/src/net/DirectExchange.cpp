@@ -1,14 +1,13 @@
 #include "net/DirectExchange.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <format>
 #include <stdexcept>
-#include <system_error>
 #include <utility>
 
 #include "haylen/core/ByteReader.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Hex.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 
@@ -126,27 +125,17 @@ DirectExchange::Signal DirectExchange::readSignal(std::string_view text) {
 
 UdpHandshake::Key DirectExchange::readKey(std::string_view text) {
     UdpHandshake::Key key{};
-    bool valid = text.size() == key.size() * 2;
-    for (std::size_t index = 0; valid && index < key.size(); ++index) {
-        const std::string_view digits = text.substr(index * 2, 2);
-        const auto [next, error] = std::from_chars(digits.data(), digits.data() + digits.size(), key[index], 16);
-        valid = error == std::errc{} && next == digits.data() + digits.size();
-    }
-
-    if (!valid) {
+    const std::optional<std::vector<std::uint8_t>> bytes = core::Hex::decode(text);
+    if (!bytes || bytes->size() != key.size()) {
         throw std::invalid_argument(std::format("The key of the signal needs {} hexadecimal digits.", key.size() * 2));
     }
 
+    std::ranges::copy(*bytes, key.begin());
     return key;
 }
 
 std::string DirectExchange::writeKey(const UdpHandshake::Key& key) {
-    std::string text;
-    for (const std::uint8_t byte : key) {
-        text += std::format("{:02x}", byte);
-    }
-
-    return text;
+    return core::Hex::encode(key);
 }
 
 void DirectExchange::addUnique(std::vector<NetworkEndpoint>& endpoints, const NetworkEndpoint& endpoint) {

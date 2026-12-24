@@ -364,6 +364,7 @@ set(HAYLEN_TEST_SOURCES
   core/ContractLayerTests.cpp
   core/ContractRegistryTests.cpp
   core/CoreTests.cpp
+  core/CryptoTests.cpp
   core/EngineEventsTests.cpp
   core/ErrorScreensTests.cpp
   core/EventBusTests.cpp
@@ -372,6 +373,7 @@ set(HAYLEN_TEST_SOURCES
   core/FrameOrderTests.cpp
   core/FrameThreadTests.cpp
   core/FunctionTests.cpp
+  core/HexTests.cpp
   core/JobSystemTests.cpp
   core/JsonReaderTests.cpp
   core/JsonValidatorTests.cpp

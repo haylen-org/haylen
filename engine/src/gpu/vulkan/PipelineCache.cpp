@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "gpu/vulkan/Context.hpp"
+#include "haylen/core/Hex.hpp"
 #include "haylen/core/SerialQueue.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -25,11 +26,7 @@ PipelineCache::~PipelineCache() {
 // The driver changes the identifier of its caches whenever it reads the ones of another version no more.
 PipelineFile::Driver PipelineCache::describe(const Context& context) {
     const VkPhysicalDeviceProperties& properties = context.getProperties();
-    std::string version = std::format("{:08x}-", properties.driverVersion);
-    for (const std::uint8_t part : properties.pipelineCacheUUID) {
-        version += std::format("{:02x}", part);
-    }
-
+    std::string version = std::format("{:08x}-", properties.driverVersion) + core::Hex::encode(properties.pipelineCacheUUID);
     return {.api = Api::Vulkan, .adapter = std::format("{:08x}-{:08x}", properties.vendorID, properties.deviceID), .version = std::move(version)};
 }
 

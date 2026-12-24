@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "2d/tiled/TiledNames.hpp"
-#include "core/Base64.hpp"
+#include "haylen/core/Base64.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/math/Math.hpp"
 

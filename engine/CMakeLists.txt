@@ -441,6 +441,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/ByteWriter.cpp
   src/core/ConnectionHandles.cpp
   src/core/ConnectionScope.cpp
+  src/core/Crypto.cpp
   src/core/EasingRegistry.cpp
   src/core/Engine.cpp
   src/core/EngineHolds.cpp
@@ -453,6 +454,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/FrameQueue.cpp
   src/core/Frames.cpp
   src/core/FrameThread.cpp
+  src/core/Hex.cpp
   src/core/InterpolatorRegistry.cpp
   src/core/JobSystem.cpp
   src/core/JsonBytes.cpp
@@ -519,6 +521,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/VariantMath.cpp
   src/core/TypeDescriptor.cpp
   src/core/TypeRegistry.cpp
+  src/core/Uuid.cpp
   src/core/Utf8.cpp
   src/core/VariantJson.cpp
   src/debug/AudioDrawing.cpp

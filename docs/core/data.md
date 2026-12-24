@@ -1,0 +1,138 @@
+# 🔑 Data and cryptography
+
+This guide explains the classes of `haylen::core` that a C++ app and a plugin use to protect, check, name and write data: digests, authentication codes, random bytes, encryption, keys, passwords, unique identifiers, Base64 and hexadecimal text. A script finds the same functions in the module `crypto` of Varn, as [`lua.md`](lua.md#the-modules-of-varn) lists.
+
+## What to use
+
+| Need | Use |
+| --- | --- |
+| Tell whether a file changed or name it by its content. | `Crypto::digest` |
+| Show that a message comes from who shares a key and that nobody changed it. | `Crypto::hmac` |
+| Make a key, a salt or a token that nobody can guess. | `Crypto::randomBytes` |
+| Keep data that only the holder of a key reads. | `Crypto::encrypt` and `Crypto::decrypt` |
+| Send data that only the owner of an RSA key reads. | `Crypto::rsaEncryptPublic` |
+| Turn a password into a key. | `Crypto::pbkdf2` |
+| Make several keys from one. | `Crypto::hkdf` |
+| Store the password of an account. | `Crypto::hashPassword` and `Crypto::verifyPassword` |
+| Name a record, a session or a file. | `Uuid::makeV4` and `Uuid::makeV7` |
+| Write bytes as text. | `Base64` and `Hex` |
+
+Every function runs on any thread. Bytes travel as `std::vector<std::uint8_t>` and views of them, and `Crypto::toBytes` gives the bytes of a text without a copy. A function of `Crypto` that cannot answer throws `std::runtime_error` with the reason, such as a key of the wrong size.
+
+The hash `core::Fnv1a` and the generator `math::Random` are fast and protect nothing. Use them for the keys of a cache and for play, and `Crypto` where anyone could gain from a guess.
+
+## Digests
+
+A digest is a short fingerprint of data. The same data always gives the same digest, and any change gives another one. The algorithms are `Sha1`, `Sha224`, `Sha256`, `Sha384` and `Sha512` of `Crypto::Algorithm`. Take `Sha256` for new work. `Sha1` is there only for protocols that ask for it, since people can make two files with one digest of it.
+
+```cpp
+#include "haylen/core/Crypto.hpp"
+#include "haylen/core/Hex.hpp"
+
+using haylen::core::Crypto;
+using haylen::core::Hex;
+
+// Names a downloaded map by its content, such as "ba7816bf...".
+const std::vector<std::uint8_t> map = package.read("content/maps/harbor.json");
+const std::string name = Hex::encode(Crypto::digest(Crypto::Algorithm::Sha256, map));
+```
+
+## Authentication codes
+
+An authentication code is a digest that needs a key. A server and an app that share a key check with it that a message is genuine.
+
+```cpp
+// Signs a score, so the server refuses one that did not come from the app.
+const std::string score = "player=7;score=1200";
+const std::vector<std::uint8_t> code = Crypto::hmac(Crypto::Algorithm::Sha256, sessionKey, Crypto::toBytes(score));
+request.headers.emplace_back("X-Signature", Hex::encode(code));
+```
+
+## Encryption
+
+The function `encrypt` uses AES-256-GCM, which hides the data and also shows any change to it. The key has `Crypto::kKeySize` bytes, 32. The answer holds everything that `decrypt` needs besides the key, and the same data encrypts to other bytes each time.
+
+```cpp
+// Keeps a note that only this key opens.
+const std::vector<std::uint8_t> key = Crypto::randomBytes(Crypto::kKeySize);
+const std::vector<std::uint8_t> sealed = Crypto::encrypt(key, Crypto::toBytes("Meet at the lighthouse."));
+
+// Throws for another key and for data that anyone changed.
+const std::vector<std::uint8_t> note = Crypto::decrypt(key, sealed);
+```
+
+A key that sits in the code or in a file next to the data protects nothing. Take it from a password, from a server or from the key storage of the system through a plugin.
+
+The function `rsaEncryptPublic` encrypts for the owner of an RSA key, whose public half is a text in the PEM form. It takes only a few hundred bytes, so apps send a fresh key with it and encrypt the data with that key.
+
+```cpp
+const std::vector<std::uint8_t> sealedKey = Crypto::rsaEncryptPublic(serverPublicKey, key);
+```
+
+The content of a protected release has keys and cryptography of its own, which [`../content/content.md`](../content/content.md) describes and which no app calls.
+
+## Keys and passwords
+
+People choose short passwords, so a key comes from a password through `pbkdf2`, which repeats its work to slow down whoever tries many. The salt is random, not secret, and stays next to the data. The function `hkdf` derives one key for each purpose from a key that is random already, and is fast.
+
+The functions `hashPassword` and `verifyPassword` keep the password of an account. The hash is a text that carries its salt and its costs, so storing it is enough.
+
+These functions are slow by design. Run them on the task pool with `core::JobSystem::run`, whose completion comes back on the frame thread and never reaches an owner that ended:
+
+```cpp
+#include "haylen/core/Crypto.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+
+class LoginScreen final {
+  public:
+    void check(haylen::core::Engine& engine, std::string password, std::string stored) {
+        // clang-format off
+        engine.getJobs().run([password = std::move(password), stored = std::move(stored)] { return haylen::core::Crypto::verifyPassword(password, stored); },
+            [this](const haylen::core::JobSystem::Result<bool>& result) { open = result.isOk() && *result.value; },
+            {.owner = lifetime.getLifetime()});
+        // clang-format on
+    }
+
+  private:
+    bool open = false;
+    haylen::core::LifetimeSource lifetime;
+};
+```
+
+## Unique identifiers
+
+A UUID names something without asking a server. Version 4 is all random and tells nothing about its origin. Version 7 starts with the time, so its texts sort by the order in which they were made, as a database and a list of saves want. Neither is a secret.
+
+```cpp
+#include "haylen/core/Uuid.hpp"
+
+const std::string device = haylen::core::Uuid::makeV4();
+const std::string save = "saves/" + haylen::core::Uuid::makeV7() + ".json";
+```
+
+## Bytes as text
+
+JSON and addresses hold text alone. `Base64` writes three bytes as four characters and `Hex` one byte as two digits, which people compare more easily. Both decoders answer nothing for a text that is not theirs.
+
+```cpp
+#include "haylen/core/Base64.hpp"
+
+using haylen::core::Base64;
+
+const std::string text = Base64::encode(thumbnail);
+if (const std::optional<std::vector<std::uint8_t>> bytes = Base64::decode(text)) {
+    show(*bytes);
+}
+
+// The alphabet for addresses and file names, without padding.
+const std::string token = Base64::encode(Crypto::randomBytes(24), Base64::Alphabet::Url);
+```
+
+## Where each part works
+
+| Part | Native platforms | Web |
+| --- | --- | --- |
+| Digests, authentication codes, random bytes, identifiers, `Base64` and `Hex` | Yes | Yes |
+| Encryption, RSA, `pbkdf2`, `hkdf` and passwords | Yes | No. The functions throw, since the web build carries no library for them. |
