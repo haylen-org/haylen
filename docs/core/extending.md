@@ -20,7 +20,7 @@ Every part meets the engine at the same place, the [plugin contract](../tools/co
 - A **registry** is a service with an `add`. Each entry has an owner and leaves once its owner ends.
 - A **stage** is a moment of the frame, such as `haylen.stage.update`. A plugin hooks its functions to it.
 
-The parts of the engine use the same services and registries, so a plugin reaches what they reach.
+The parts of the engine meet each other through the same services and registries. A few objects stand outside the contract, such as the 2D and 3D renderers, textures, models and the registry of GPU devices. The engine provides these as source-only services, which are classes of C++, so only the plugins that a C++ app compiles from its own sources reach them, as [Services](plugins.md#services) explains. A plugin of Lua reaches textures, models and effects through the Lua API instead.
 
 ### The two dimensions
 
