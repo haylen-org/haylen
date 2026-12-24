@@ -40,7 +40,7 @@ BooleanBaker::Result BooleanBaker::bake(const Request& request) {
     const graphics3d::MeshData3D first = graphics3d::GltfMesh3D::read(document, firstMesh, 0, {}).mesh.data;
     const graphics3d::MeshData3D second = graphics3d::GltfMesh3D::read(document, secondMesh, 0, {}).mesh.data;
     const math::Mat4 place = getPlace(document, target);
-    if (place.getDeterminant() == 0.0F) {
+    if (!place.isInvertible()) {
         throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" has a scale of 0, so nothing combines with it. Give every axis a scale other than 0.", request.node, document.file));
     }
 
