@@ -354,7 +354,7 @@ C++ that compiles with the engine derives a class from `animation2d::SkeletonMod
 
 ### Animators from plugins
 
-Plugins of every language that calls C work on the characters of an app through two services of the [plugin contract](../tools/contract.md).
+Plugins of every language that calls C work on the characters of an app through four services of the [plugin contract](../tools/contract.md).
 
 The registry `haylen.animation2d.SkeletonModifiers2D` adds a kind of skeleton modifier, such as a cape or the poses of a motion capture. The name of the kind starts with the id of the plugin and a dot, and a script names it in `animator:addModifier` like any other kind. The plugin implements the interface `SkeletonModifier2D`:
 
@@ -363,7 +363,7 @@ The registry `haylen.animation2d.SkeletonModifiers2D` adds a kind of skeleton mo
 - `apply` moves them in every update through a `ModifierPose2D`, which is valid during the call alone.
 - `isMoving` tells whether the modifier goes on by itself, and `save` and `restore` let it roll back with its animator.
 
-The service `haylen.animation2d.Animators2D` reaches the animator of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It adds, fades and removes layers and modifiers, sets the blend and its parameter, hands over the bones, reads the whole pose in one call and tells of the events. The clip, the time and the speed are properties of the component `animator2d`, which `haylen.nodes.Trees` sets.
+The service `haylen.animation2d.Animators2D` reaches the animator of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It gives the animator its skeleton, adds, fades and removes layers and modifiers, sets the blend and its parameter, hands over the bones, reads the whole pose in one call and tells of the events. The clip, the time and the speed are properties of the component `animator2d`, which `haylen.nodes.Trees` sets.
 
 This kind turns a bone toward the target by a share of the way in every update, and the plugin adds it to a character of the app:
 
@@ -419,6 +419,27 @@ void StudioPlugin::watch(std::uint64_t tree, std::uint64_t guard, std::uint64_t 
 ```
 
 A failure of a function reaches the app with the words of the plugin, and the character keeps the pose of its clips. Once the kind is removed or its owner ends, its modifiers move nothing, and the plugin lets go of those that are left.
+
+The services `haylen.animation2d.Skeletons2D` and `haylen.animation2d.SpriteAtlases2D` make skeletons and atlases while the app runs, such as the character of an editor. An atlas takes a texture, its frames and its animations, and a skeleton takes the JSON of a [`.skeleton`](../lua-api/animation2d.md) file over an atlas:
+
+```cpp
+void StudioPlugin::dress(std::uint64_t tree, std::uint64_t node, HaylenHandle sheet) {
+    using Atlases = haylen::animation2d::SpriteAtlases2DClient;
+    const Atlases atlases(atlasesObject);
+    const HaylenAnimation2DSpriteAtlases2DFrame body = Atlases::Frame::toC({.name = "body", .source = {0.0F, 0.0F, 32.0F, 64.0F}});
+    const HaylenHandle atlas = atlases.create(owner, {.texture = sheet, .frames = {&body, 1}});
+
+    const haylen::animation2d::Skeletons2DClient skeletons(skeletonsObject);
+    const HaylenHandle skeleton = skeletons.create(owner, {.document = character, .atlas = atlas});
+    haylen::animation2d::Animators2DClient(animatorsObject).setSkeleton(tree, node, skeleton);
+
+    // The animator keeps the skeleton and the skeleton its atlas, so the plugin lets go of both.
+    skeletons.release(skeleton);
+    atlases.release(atlas);
+}
+```
+
+A plugin also takes the skeleton of a file. It loads the asset with `haylen.assets.Assets`, passes its `getValue` to `Skeletons2D.fromInstance` and gives the handle to the animator. The function `getInstance` goes the other way: it hands the skeleton to scripts as the `Skeleton2D` that they know, and an asset type of the plugin [loads its files as skeletons](../content/loading.md#objects-of-the-engine-from-a-plugin) with it.
 
 ## Tracks and blend nodes of plugins
 

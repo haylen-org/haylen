@@ -3,6 +3,12 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/animation/Skeletons2DClient.hpp"
+#include "haylen/2d/animation/SpriteAtlases2DClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/TestFiles.hpp"
@@ -14,6 +20,13 @@ class Skeleton2DTest : public ::testing::Test {
     [[nodiscard]] static test::LuaFixture makeFixture() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 96, 0xFFFFFFFFU);
         return test::LuaFixture({{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.skeleton", test::SkeletonFiles::kSkeleton}});
+    }
+
+    // A method of a plugin that takes the object of a script by a handle of its service and hands the object of the handle back.
+    template <typename Client> static int share(lua_State* L) {
+        const auto client = Runtime::getEngine(L).getClient<Client>();
+        ContractValues::pushInstance(L, client.getInstance(client.fromInstance(ContractValues::readInstance(L, 1), 0)));
+        return 1;
     }
 };
 
@@ -126,6 +139,16 @@ TEST_F(Skeleton2DTest, SamplesAClipThroughABoneMask) {
     )"), "-37.0 0.5 0.0 true");
     // clang-format on
     EXPECT_NE(fixture.lua("local animation2d = require('haylen.animation2d') return select(2, pcall(animation2d.newBoneMask, require('haylen.assets').load('hero.skeleton'), {upper = 2}))").find("The weight of the bone \"upper\" in the bone mask must be from 0 to 1, while it was given 2."), std::string::npos);
+}
+
+// A plugin of any language hands a script the same skeleton and atlas that it took from one.
+TEST_F(Skeleton2DTest, SharesSkeletonsAndAtlasesWithPlugins) {
+    test::LuaFixture fixture = makeFixture();
+    lua_register(fixture.lua(), "shareSkeleton", &Binding::native<&share<haylen::animation2d::Skeletons2DClient>>);
+    lua_register(fixture.lua(), "shareAtlas", &Binding::native<&share<haylen::animation2d::SpriteAtlases2DClient>>);
+    fixture.runLua("assets = require('haylen.assets') skeleton = assets.load('hero.skeleton') atlas = assets.load('hero.json', 'spriteAtlas2d')");
+    EXPECT_EQ(fixture.lua("return tostring(shareSkeleton(skeleton) == skeleton) .. ' ' .. tostring(shareAtlas(atlas) == atlas)"), "true true");
+    EXPECT_NE(fixture.lua("return shareSkeleton(atlas)").find("The object is no skeleton."), std::string::npos);
 }
 
 } // namespace haylen::lua::animation2d

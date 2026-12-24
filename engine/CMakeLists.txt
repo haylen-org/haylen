@@ -101,9 +101,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/Skeleton2D.cpp
   src/2d/animation/SkeletonModifier2D.cpp
   src/2d/animation/SkeletonModifiers2D.cpp
+  src/2d/animation/Skeletons2DService.cpp
   src/2d/animation/SpriteAnimation2D.cpp
   src/2d/animation/SpriteAnimator2D.cpp
   src/2d/animation/SpriteAtlas.cpp
+  src/2d/animation/SpriteAtlases2DService.cpp
   src/2d/graphics/AnimatedBatch2D.cpp
   src/2d/graphics/AtlasRegion2D.cpp
   src/2d/graphics/Box2D.cpp

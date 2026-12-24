@@ -1,6 +1,6 @@
 {
   "context": "animation2d",
-  "documentation": "The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, and the animators of the 2D nodes with their layers, their modifiers, their poses and their events.",
+  "documentation": "The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, and the skeletons and the sprite atlases that plugins make while the app runs.",
   "luaModules": [
     "haylen.animation2d"
   ],
@@ -559,6 +559,35 @@
       ],
       "functions": [
         {
+          "name": "setSkeleton",
+          "documentation": "Gives the animator a skeleton, such as one of `Skeletons2D`, with a new pose at its rest, or takes the skeleton away. Its clip and the clips of its layers start again, and its modifiers bind to the new skeleton. Fails with `notFound` for a skeleton whose clips key a track that no plugin added and with `invalid` for one that lacks a bone that the mask of a layer names.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "skeleton",
+              "type": "handle<Skeleton2D>",
+              "documentation": "The skeleton, or 0 to take the skeleton away."
+            }
+          ]
+        },
+        {
           "name": "addLayer",
           "documentation": "Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start. Fails with `invalid` for a name that a layer holds already, a clip or a bone of the mask that the skeleton lacks, and a weight outside 0 to 1.",
           "thread": "frame",
@@ -972,6 +1001,356 @@
               "name": "owner",
               "type": "owner",
               "documentation": "The owner of the listener, or 0 for the life of the animator."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Skeletons2D",
+      "kind": "singleton",
+      "documentation": "The 2D skeletons that plugins make while the app runs, such as the character of an editor or of a server, and those of the files that the app loads. A skeleton holds the bones, the slots, the skins, the constraints and the clips that many characters share, and it stays as it was made. It lives until it is released or its owner ends, and for as long as an animator or a script holds it.",
+      "lua": {
+        "reason": "Scripts make skeletons with `animation2d.newSkeleton` of `haylen.animation2d` and load those of files with `haylen.assets`."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What a skeleton is made of.",
+          "fields": [
+            {
+              "name": "document",
+              "type": "string",
+              "documentation": "The JSON text of the skeleton, as a `.skeleton` file holds it, where `atlas` below takes the place of the file that its key `atlas` names."
+            },
+            {
+              "name": "atlas",
+              "type": "handle<SpriteAtlas2D>",
+              "documentation": "The atlas, which the skeleton keeps."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a skeleton from the document that a `.skeleton` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the skeleton, or 0 to keep it until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The document and the atlas."
+            }
+          ],
+          "returns": {
+            "type": "handle<Skeleton2D>",
+            "documentation": "The skeleton."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a skeleton as an object of the registered type `Skeleton2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Skeleton2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `Skeleton2D` hands it out too. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "skeleton",
+              "type": "handle<Skeleton2D>",
+              "documentation": "The handle."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a skeleton that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Skeleton2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Skeleton2D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a skeleton go, which its animators keep for as long as they play it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "skeleton",
+              "type": "handle<Skeleton2D>",
+              "documentation": "The handle."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SpriteAtlases2D",
+      "kind": "singleton",
+      "documentation": "The sprite atlases that plugins make while the app runs, such as the sheet of an editor or the frames that a plugin paints, and those of the files that the app loads. An atlas names the frames of one texture and the animations that play them, and it stays as it was made. It lives until it is released or its owner ends, and for as long as a skeleton or a script holds it.",
+      "lua": {
+        "reason": "Scripts pack atlases with `animation2d.newAtlasBuilder` of `haylen.animation2d` and load those of files with `haylen.assets`."
+      },
+      "structs": [
+        {
+          "name": "Box",
+          "documentation": "A named area of a frame, such as a hitbox.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name."
+            },
+            {
+              "name": "area",
+              "type": "rect",
+              "documentation": "The area in pixels of the untrimmed frame."
+            }
+          ]
+        },
+        {
+          "name": "Point",
+          "documentation": "A named place in a frame, such as a hand or a muzzle.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "The place in pixels of the untrimmed frame."
+            }
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "One picture of the texture.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the frame, which is unique in the atlas."
+            },
+            {
+              "name": "source",
+              "type": "rect",
+              "documentation": "The area of the texture that the frame shows, in pixels, which lies inside the texture."
+            },
+            {
+              "name": "offset",
+              "type": "vec2",
+              "documentation": "Where the area sits in the untrimmed frame, from its top left corner in pixels."
+            },
+            {
+              "name": "originalSize",
+              "type": "vec2",
+              "documentation": "The size of the untrimmed frame in pixels, or (0, 0) for a frame that is not trimmed."
+            },
+            {
+              "name": "duration",
+              "type": "f32",
+              "documentation": "The seconds that the frame lasts in an animation without a frame rate of its own, or 0 for a tenth of a second."
+            },
+            {
+              "name": "ticks",
+              "type": "u32",
+              "documentation": "The fixed steps that the frame lasts instead of seconds, or 0 for a frame that counts seconds."
+            },
+            {
+              "name": "hasPivot",
+              "type": "bool",
+              "documentation": "Whether `pivot` is set."
+            },
+            {
+              "name": "pivot",
+              "type": "vec2",
+              "documentation": "The pivot in pixels of the untrimmed frame."
+            },
+            {
+              "name": "boxes",
+              "type": "list<struct<Box>>",
+              "documentation": "The boxes."
+            },
+            {
+              "name": "points",
+              "type": "list<struct<Point>>",
+              "documentation": "The points."
+            },
+            {
+              "name": "events",
+              "type": "list<string>",
+              "documentation": "The names of the events that an animation fires as it shows the frame."
+            }
+          ]
+        },
+        {
+          "name": "Animation",
+          "documentation": "An animation over frames of the atlas.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the animation, which is unique in the atlas."
+            },
+            {
+              "name": "frames",
+              "type": "list<string>",
+              "documentation": "The names of its frames in the order that they show, of which one may show more than once."
+            },
+            {
+              "name": "framesPerSecond",
+              "type": "f32",
+              "documentation": "The frames that show in a second, or 0 for the time that each frame gives itself."
+            },
+            {
+              "name": "loop",
+              "type": "enum<animation.Loop>",
+              "documentation": "What the animation does at its end."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "What an atlas is made of.",
+          "fields": [
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture, which the atlas keeps."
+            },
+            {
+              "name": "frames",
+              "type": "list<struct<Frame>>",
+              "documentation": "The frames in their order."
+            },
+            {
+              "name": "animations",
+              "type": "list<struct<Animation>>",
+              "documentation": "The animations."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an atlas of a texture, its frames and its animations. Fails with `invalid` for a frame outside the texture, a name given twice, an animation without frames or with one that the atlas lacks, and a frame that lasts no time.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the atlas, or 0 to keep it until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The texture, the frames and the animations."
+            }
+          ],
+          "returns": {
+            "type": "handle<SpriteAtlas2D>",
+            "documentation": "The atlas."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns an atlas as an object of the registered type `SpriteAtlas`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "atlas",
+              "type": "handle<SpriteAtlas2D>",
+              "documentation": "The handle."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<SpriteAtlas2D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets an atlas go, whose texture returns once no skeleton, animation or script holds it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "atlas",
+              "type": "handle<SpriteAtlas2D>",
+              "documentation": "The handle."
             }
           ]
         }

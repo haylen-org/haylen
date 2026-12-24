@@ -18,11 +18,17 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation2d {
 
 // The immutable hierarchy of a 2D skeleton that many characters share, each with a `Pose2D` of its own: the bones at their rest pose, the slots that hold one attachment each in draw order, the skins that give slots their attachments, the inverse kinematics and transform constraints, and the clips, with the sprite atlas whose frames the attachments show. Angles are in radians, lengths in pixels, and y grows downward.
-class Skeleton2D final {
+class Skeleton2D final : public std::enable_shared_from_this<Skeleton2D> {
   public:
+    static void describe(core::TypeBuilder<Skeleton2D>& type);
+
     struct Bone {
         std::string name{};
         std::optional<std::size_t> parent{};

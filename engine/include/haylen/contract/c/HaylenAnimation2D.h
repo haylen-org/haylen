@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `c772332d183afd08aa1eeb50cc46ae8cf2ea7992f0bb9904dd87aaca85250afb`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `26499524b52f5a65291db2c0b718a5217753864e539fcd3aad4d292fb1f7adf5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, and the animators of the 2D nodes with their layers, their modifiers, their poses and their events.
+// The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, and the skeletons and the sprite atlases that plugins make while the app runs.
 
 // A place, a turn and a scale, such as those of a bone in the space of its parent, where y grows downward.
 typedef struct HaylenAnimation2DSkeleton2DTransform {
@@ -66,6 +66,84 @@ typedef struct HaylenAnimation2DAnimators2DModifierOptions {
 
 // The id of the type of `HaylenAnimation2DAnimators2DModifierOptions`, the hash of `haylen.animation2d.Animators2D.ModifierOptions`.
 static const uint64_t HAYLEN_ANIMATION2D_ANIMATORS2D_MODIFIER_OPTIONS_TYPE = 0x710F18B5D7600917ULL;
+
+// What a skeleton is made of.
+typedef struct HaylenAnimation2DSkeletons2DOptions {
+    HaylenStruct header;
+    HaylenString document;
+    HaylenHandle atlas;
+} HaylenAnimation2DSkeletons2DOptions;
+
+// The id of the type of `HaylenAnimation2DSkeletons2DOptions`, the hash of `haylen.animation2d.Skeletons2D.Options`.
+static const uint64_t HAYLEN_ANIMATION2D_SKELETONS2D_OPTIONS_TYPE = 0xBD1FCCC3C457F44AULL;
+
+// A named area of a frame, such as a hitbox.
+typedef struct HaylenAnimation2DSpriteAtlases2DBox {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenRect area;
+} HaylenAnimation2DSpriteAtlases2DBox;
+
+// The id of the type of `HaylenAnimation2DSpriteAtlases2DBox`, the hash of `haylen.animation2d.SpriteAtlases2D.Box`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_BOX_TYPE = 0xC4BE11BF4C2AA1EDULL;
+
+// A named place in a frame, such as a hand or a muzzle.
+typedef struct HaylenAnimation2DSpriteAtlases2DPoint {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenVec2 position;
+} HaylenAnimation2DSpriteAtlases2DPoint;
+
+// The id of the type of `HaylenAnimation2DSpriteAtlases2DPoint`, the hash of `haylen.animation2d.SpriteAtlases2D.Point`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_POINT_TYPE = 0xD027AB56689C657AULL;
+
+// One picture of the texture.
+typedef struct HaylenAnimation2DSpriteAtlases2DFrame {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenRect source;
+    HaylenVec2 offset;
+    HaylenVec2 originalSize;
+    float duration;
+    uint32_t ticks;
+    bool hasPivot;
+    HaylenVec2 pivot;
+    const HaylenAnimation2DSpriteAtlases2DBox* boxes;
+    size_t boxesCount;
+    const HaylenAnimation2DSpriteAtlases2DPoint* points;
+    size_t pointsCount;
+    const HaylenString* events;
+    size_t eventsCount;
+} HaylenAnimation2DSpriteAtlases2DFrame;
+
+// The id of the type of `HaylenAnimation2DSpriteAtlases2DFrame`, the hash of `haylen.animation2d.SpriteAtlases2D.Frame`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_FRAME_TYPE = 0x1E6A3C1D349F85E1ULL;
+
+// An animation over frames of the atlas.
+typedef struct HaylenAnimation2DSpriteAtlases2DAnimation {
+    HaylenStruct header;
+    HaylenString name;
+    const HaylenString* frames;
+    size_t framesCount;
+    float framesPerSecond;
+    uint32_t loop;
+} HaylenAnimation2DSpriteAtlases2DAnimation;
+
+// The id of the type of `HaylenAnimation2DSpriteAtlases2DAnimation`, the hash of `haylen.animation2d.SpriteAtlases2D.Animation`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_ANIMATION_TYPE = 0x4C98520E72C0AC52ULL;
+
+// What an atlas is made of.
+typedef struct HaylenAnimation2DSpriteAtlases2DOptions {
+    HaylenStruct header;
+    HaylenHandle texture;
+    const HaylenAnimation2DSpriteAtlases2DFrame* frames;
+    size_t framesCount;
+    const HaylenAnimation2DSpriteAtlases2DAnimation* animations;
+    size_t animationsCount;
+} HaylenAnimation2DSpriteAtlases2DOptions;
+
+// The id of the type of `HaylenAnimation2DSpriteAtlases2DOptions`, the hash of `haylen.animation2d.SpriteAtlases2D.Options`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_OPTIONS_TYPE = 0x232396417536B89AULL;
 
 // The skeleton of a character: its bones by their indices, each after its parent. It is valid during the call that received it, on the frame thread.
 typedef struct HaylenAnimation2DSkeleton2DTable {
@@ -135,6 +213,8 @@ static const char HAYLEN_ANIMATION2D_ANIMATORS2D_SERVICE[] = "haylen.animation2d
 
 // The animators of the 2D nodes, the `animator2d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose clip, time, speed, loop, pause and hold are properties of the component. This service reaches what is no property: the layers, the blend, the skeleton modifiers, the pose and the events. An animator is named by its tree and its node. A node without an animator fails with `notFound`.
 typedef struct HaylenAnimation2DAnimators2DTable {
+    // Gives the animator a skeleton, such as one of `Skeletons2D`, with a new pose at its rest, or takes the skeleton away. Its clip and the clips of its layers start again, and its modifiers bind to the new skeleton. Fails with `notFound` for a skeleton whose clips key a track that no plugin added and with `invalid` for one that lacks a bone that the mask of a layer names.
+    HaylenResult (*setSkeleton)(void* self, uint64_t tree, uint64_t node, HaylenHandle skeleton, HaylenError* error);
     // Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start. Fails with `invalid` for a name that a layer holds already, a clip or a bone of the mask that the skeleton lacks, and a weight outside 0 to 1.
     HaylenResult (*addLayer)(void* self, uint64_t tree, uint64_t node, HaylenString name, const HaylenAnimationAnimatorLayer* layer, HaylenError* error);
     // Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names.
@@ -162,6 +242,36 @@ typedef struct HaylenAnimation2DAnimators2DTable {
     // Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.
     HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
 } HaylenAnimation2DAnimators2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAnimation2DSkeletons2DTable`.
+static const char HAYLEN_ANIMATION2D_SKELETONS2D_SERVICE[] = "haylen.animation2d.Skeletons2D";
+
+// The 2D skeletons that plugins make while the app runs, such as the character of an editor or of a server, and those of the files that the app loads. A skeleton holds the bones, the slots, the skins, the constraints and the clips that many characters share, and it stays as it was made. It lives until it is released or its owner ends, and for as long as an animator or a script holds it.
+typedef struct HaylenAnimation2DSkeletons2DTable {
+    // Makes a skeleton from the document that a `.skeleton` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation2DSkeletons2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns a skeleton as an object of the registered type `Skeleton2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Skeleton2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `Skeleton2D` hands it out too. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle skeleton, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a skeleton that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Skeleton2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a skeleton go, which its animators keep for as long as they play it.
+    HaylenResult (*release)(void* self, HaylenHandle skeleton, HaylenError* error);
+} HaylenAnimation2DSkeletons2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAnimation2DSpriteAtlases2DTable`.
+static const char HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_SERVICE[] = "haylen.animation2d.SpriteAtlases2D";
+
+// The sprite atlases that plugins make while the app runs, such as the sheet of an editor or the frames that a plugin paints, and those of the files that the app loads. An atlas names the frames of one texture and the animations that play them, and it stays as it was made. It lives until it is released or its owner ends, and for as long as a skeleton or a script holds it.
+typedef struct HaylenAnimation2DSpriteAtlases2DTable {
+    // Makes an atlas of a texture, its frames and its animations. Fails with `invalid` for a frame outside the texture, a name given twice, an animation without frames or with one that the atlas lacks, and a frame that lasts no time.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation2DSpriteAtlases2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns an atlas as an object of the registered type `SpriteAtlas`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle atlas, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets an atlas go, whose texture returns once no skeleton, animation or script holds it.
+    HaylenResult (*release)(void* self, HaylenHandle atlas, HaylenError* error);
+} HaylenAnimation2DSpriteAtlases2DTable;
 
 #ifdef __cplusplus
 }

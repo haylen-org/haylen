@@ -7,10 +7,14 @@
 #include "2d/animation/AnimatorComponent2D.hpp"
 #include "2d/animation/Animators2DService.hpp"
 #include "2d/animation/SkeletonModifiers2DService.hpp"
+#include "2d/animation/Skeletons2DService.hpp"
+#include "2d/animation/SpriteAtlases2DService.hpp"
 #include "haylen/2d/animation/Animators2DClient.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/2d/animation/SkeletonModifiers2DClient.hpp"
+#include "haylen/2d/animation/Skeletons2DClient.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlases2DClient.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -18,6 +22,7 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/io/Path.hpp"
@@ -26,7 +31,7 @@
 
 namespace haylen::animation2d {
 
-Animation2DPlugin::Animation2DPlugin() : skeletonModifiersService(std::make_unique<SkeletonModifiers2DService>(skeletonModifiers)), animators(std::make_unique<Animators2DService>(*this)) {}
+Animation2DPlugin::Animation2DPlugin() : skeletonModifiersService(std::make_unique<SkeletonModifiers2DService>(skeletonModifiers)), animators(std::make_unique<Animators2DService>(*this)), skeletons(std::make_unique<Skeletons2DService>()), atlases(std::make_unique<SpriteAtlases2DService>()) {}
 
 Animation2DPlugin::~Animation2DPlugin() = default;
 
@@ -36,6 +41,8 @@ void Animation2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(SkeletonModifiers2DClient::kName, skeletonModifiersService->getObject());
     definition.provide(Animators2DClient::kName, animators->getObject());
+    definition.provide(Skeletons2DClient::kName, skeletons->getObject());
+    definition.provide(SpriteAtlases2DClient::kName, atlases->getObject());
     definition.require(animation::AnimationPlugin::kService, animationObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Animation2DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -95,10 +102,17 @@ void Animation2DPlugin::start(core::Engine& engine) {
             return std::vector<assets::Manager::Dependency>{{.type = "spriteAtlas2d", .path = decoded.atlasPath, .options = request.options}};
         },
     }, getLifetime());
+
+    engine.getTypes().add<SpriteAtlas>();
+    engine.getTypes().add<Skeleton2D>();
+    manager.addKind<std::shared_ptr<SpriteAtlas>, SpriteAtlas>("spriteAtlas2d", engine.getTypes(), [](SpriteAtlas& atlas, const assets::Manager::Request&) { return atlas.shared_from_this(); });
+    manager.addKind<std::shared_ptr<Skeleton2D>, Skeleton2D>("skeleton2d", engine.getTypes(), [](Skeleton2D& skeleton, const assets::Manager::Request&) { return skeleton.shared_from_this(); });
     // clang-format on
 
     skeletonModifiersService->start(engine.getKernel().getLifetimes());
     animators->start(engine);
+    skeletons->start(engine);
+    atlases->start(engine);
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     animatorType = std::make_shared<AnimatorComponent2D>(engine.getTypes(), engine.getService<animation::AnimationPlugin>());
@@ -111,6 +125,8 @@ void Animation2DPlugin::stop(core::Engine&) {
     spriteAnimators.clear();
     clipPlayers.clear();
     batches.clear();
+    skeletons->stop();
+    atlases->stop();
     skeletonModifiersService->stop();
     skeletonModifiers = {};
 }

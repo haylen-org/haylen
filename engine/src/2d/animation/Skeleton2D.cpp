@@ -1,6 +1,7 @@
 #include "haylen/2d/animation/Skeleton2D.hpp"
 
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 #include <algorithm>
 #include <array>
@@ -637,6 +638,10 @@ class Skeleton2D::Reader final {
     Skeleton2D& data;
     std::string file;
 };
+
+void Skeleton2D::describe(core::TypeBuilder<Skeleton2D>& type) {
+    type.name("Skeleton2D");
+}
 
 Skeleton2D Skeleton2D::parse(const core::Json& document, std::string_view file, std::shared_ptr<const SpriteAtlas> frames) {
     if (!frames) {

@@ -4,6 +4,7 @@
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <utility>
 
 #include "2d/animation/ContractSkeleton2D.hpp"
 #include "2d/nodes/NodeKeys2D.hpp"
@@ -11,10 +12,12 @@
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/2d/animation/Skeletons2DClient.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Node.hpp"
@@ -22,6 +25,16 @@
 #include "varn/dataview/DataView.h"
 
 namespace haylen::animation2d {
+
+void Animators2DService::setSkeleton(std::uint64_t tree, std::uint64_t node, HaylenHandle skeleton) {
+    Animator2D animator = find(tree, node);
+    std::shared_ptr<const Skeleton2D> given;
+    if (skeleton != 0) {
+        given = static_cast<const Skeleton2D*>(getEngine().getClient<Skeletons2DClient>().getInstance(skeleton).pointer)->shared_from_this();
+    }
+
+    core::ContractError::asInvalidResult([&] { animator.setSkeleton(std::move(given)); });
+}
 
 void Animators2DService::getBones(std::uint64_t tree, std::uint64_t node, HaylenSink bones) {
     const std::shared_ptr<const Skeleton2D> skeleton = find(tree, node).getSkeleton();

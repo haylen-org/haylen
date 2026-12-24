@@ -10,6 +10,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -64,6 +65,7 @@ int Skeleton2DBinding::duration(lua_State* L) {
 }
 
 void Skeleton2DBinding::install(lua_State* L) {
+    lua::RegisteredObjects::add<haylen::animation2d::Skeleton2D>(L);
     lua::ClassBuilder<haylen::animation2d::Skeleton2D>(L).property("bones", &lua::Binding::native<&bones>).property("slots", &lua::Binding::native<&slots>).property("skins", &lua::Binding::native<&skins>).property("clips", &lua::Binding::native<&clips>).property("events", &lua::Binding::native<&events>).function("duration", &lua::Binding::native<&duration>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::animation2d::Skeleton2D>>).install();
 }
 

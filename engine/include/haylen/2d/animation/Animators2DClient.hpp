@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `95f8ad54d432dd4a681aee938114db421a1c6034c6bfa60b161d85f4a674f649`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `5beb2cf8641a21f07465a5ce7c373012852b9ff40b97034a4a793a46963fc49f`.
 #pragma once
 
 #include <array>
@@ -64,6 +64,12 @@ class Animators2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    void setSkeleton(std::uint64_t tree, std::uint64_t node, HaylenHandle skeleton) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setSkeleton(self, tree, node, skeleton, failure.getError());
+        failure.check(code, kName, "setSkeleton");
     }
 
     void addLayer(std::uint64_t tree, std::uint64_t node, std::string_view name, const haylen::animation::AnimatorLayer& layer) const {

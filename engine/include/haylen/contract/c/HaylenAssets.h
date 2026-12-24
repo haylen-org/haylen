@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `6835128880ec76bdb2c467d4cdd3559be6e437ccb2cca46a05efd0b85f31ebd7`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `61a229195bd3d2fc532342ba12437597d6a081a160047e3235fdbe397bf2bf35`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -139,7 +139,7 @@ typedef struct HaylenAssetsAssetsTable {
     HaylenResult (*preload)(void* self, HaylenString type, HaylenString path, HaylenVariant options, HaylenOwner owner, HaylenCallback loaded, HaylenError* error);
     // Lets an asset go, which leaves the cache once nothing else holds it.
     HaylenResult (*release)(void* self, HaylenHandle asset, HaylenError* error);
-    // Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine.
+    // Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`.
     HaylenResult (*getValue)(void* self, HaylenHandle asset, HaylenInstance* result, HaylenError* error);
 } HaylenAssetsAssetsTable;
 

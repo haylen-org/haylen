@@ -28,6 +28,7 @@ class Animators2DService final : public animation::AnimatorsService<AnimatorType
   public:
     explicit Animators2DService(Animation2DPlugin& owner) noexcept : plugin(owner) {}
 
+    void setSkeleton(std::uint64_t tree, std::uint64_t node, HaylenHandle skeleton) override;
     void getBones(std::uint64_t tree, std::uint64_t node, HaylenSink bones) override;
     void readPose(std::uint64_t tree, std::uint64_t node, Animators2DClient::PoseSpace space, varn_dataview* values) override;
 

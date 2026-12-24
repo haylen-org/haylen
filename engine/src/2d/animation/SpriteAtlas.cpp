@@ -9,9 +9,14 @@
 #include <utility>
 
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 
 namespace haylen::animation2d {
+
+void SpriteAtlas::describe(core::TypeBuilder<SpriteAtlas>& type) {
+    type.name("SpriteAtlas");
+}
 
 math::Rect2D SpriteAtlas::readRect(const Document& value) {
     return {core::JsonNumber::toFloat(value.at("x")), core::JsonNumber::toFloat(value.at("y")), core::JsonNumber::toFloat(value.at("w")), core::JsonNumber::toFloat(value.at("h"))};

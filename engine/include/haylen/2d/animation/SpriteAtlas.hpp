@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,11 +17,17 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation2d {
 
 // A sprite atlas JSON in the hash or array layout: frames packed into one texture, with frame tags and slices. Frame tags become animations, slices with a nine-slice center become slices that scale as nine-slices, and the other slices become the boxes, points and pivots of the frames their keys cover, while the user data of a frame names its events.
-class SpriteAtlas final {
+class SpriteAtlas final : public std::enable_shared_from_this<SpriteAtlas> {
   public:
+    static void describe(core::TypeBuilder<SpriteAtlas>& type);
+
     // A slice that scales as a nine-slice: its rectangle in the texture and the borders that keep their size around its center.
     struct Slice {
         math::Rect2D source{};

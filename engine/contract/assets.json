@@ -76,7 +76,7 @@
             {
               "name": "value",
               "type": "string",
-              "documentation": "The registered type of the engine whose objects the loads hand out, such as `Texture`, so scripts, the UI and every renderer take the assets as they take those of the engine, or an empty text for a type whose assets hand out an object of the plugin. The loads then take the options of the type of the engine besides their own, a load that names that type, such as `texture`, for a file with an extension of this type loads through this type, and a changed file or a lost GPU device decodes the file again, whose new object gives the live one its contents."
+              "documentation": "The registered type of the engine whose objects the loads hand out, such as `Texture` or `Skeleton2D`, so scripts, the UI and every renderer take the assets as they take those of the engine, or an empty text for a type whose assets hand out an object of the plugin. The loads then take the options of the type of the engine besides their own, a load that names that type, such as `texture`, for a file with an extension of this type loads through this type, and a changed file decodes again as it does for the type of the engine: a live texture takes the contents of the new one, also after a lost GPU device, while a skeleton or an atlas stays as it was made and the next load makes another."
             }
           ]
         },
@@ -536,7 +536,7 @@
         },
         {
           "name": "getValue",
-          "documentation": "Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine.",
+          "documentation": "Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`.",
           "thread": "frame",
           "errors": [
             "stale",

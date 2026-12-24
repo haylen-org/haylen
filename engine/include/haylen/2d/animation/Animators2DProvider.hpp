@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `b60fa46fde3348e1d69c1759675c811f45d3588ea53742261467af6496dffb71`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `0c0f74533c542a2689366e859f7bd7bb68fbd8975d343b1df4adaa038f27ac03`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,7 @@ class Animators2DProvider {
         return {};
     }
 
+    virtual void setSkeleton(std::uint64_t tree, std::uint64_t node, HaylenHandle skeleton) = 0;
     virtual void addLayer(std::uint64_t tree, std::uint64_t node, std::string_view name, const haylen::animation::AnimatorLayer& layer) = 0;
     virtual void removeLayer(std::uint64_t tree, std::uint64_t node, std::string_view name) = 0;
     virtual void fadeLayer(std::uint64_t tree, std::uint64_t node, std::string_view name, float weight, float seconds) = 0;
@@ -63,6 +64,10 @@ class Animators2DProvider {
     Animators2DProvider() = default;
 
   private:
+    static HaylenResult setSkeletonEntry(void* self, uint64_t tree, uint64_t node, HaylenHandle skeleton, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators2DClient::kName, "setSkeleton", {}}, [&] { static_cast<Animators2DProvider*>(self)->setSkeleton(tree, node, skeleton); });
+    }
+
     static HaylenResult addLayerEntry(void* self, uint64_t tree, uint64_t node, HaylenString name, const HaylenAnimationAnimatorLayer* layer, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators2DClient::kName, "addLayer", {{layer == nullptr ? nullptr : &layer->header, HAYLEN_ANIMATION_ANIMATOR_LAYER_TYPE, "haylen.animation.AnimatorLayer"}}}, [&] {
@@ -126,7 +131,7 @@ class Animators2DProvider {
     }
 
     [[nodiscard]] static const HaylenAnimation2DAnimators2DTable& getTable() noexcept {
-        static constexpr HaylenAnimation2DAnimators2DTable table{.addLayer = &Animators2DProvider::addLayerEntry, .removeLayer = &Animators2DProvider::removeLayerEntry, .fadeLayer = &Animators2DProvider::fadeLayerEntry, .getLayerWeight = &Animators2DProvider::getLayerWeightEntry, .setBlend = &Animators2DProvider::setBlendEntry, .setBlendParameter = &Animators2DProvider::setBlendParameterEntry, .addModifier = &Animators2DProvider::addModifierEntry, .removeModifier = &Animators2DProvider::removeModifierEntry, .fadeModifier = &Animators2DProvider::fadeModifierEntry, .getModifierWeight = &Animators2DProvider::getModifierWeightEntry, .getBones = &Animators2DProvider::getBonesEntry, .readPose = &Animators2DProvider::readPoseEntry, .listen = &Animators2DProvider::listenEntry};
+        static constexpr HaylenAnimation2DAnimators2DTable table{.setSkeleton = &Animators2DProvider::setSkeletonEntry, .addLayer = &Animators2DProvider::addLayerEntry, .removeLayer = &Animators2DProvider::removeLayerEntry, .fadeLayer = &Animators2DProvider::fadeLayerEntry, .getLayerWeight = &Animators2DProvider::getLayerWeightEntry, .setBlend = &Animators2DProvider::setBlendEntry, .setBlendParameter = &Animators2DProvider::setBlendParameterEntry, .addModifier = &Animators2DProvider::addModifierEntry, .removeModifier = &Animators2DProvider::removeModifierEntry, .fadeModifier = &Animators2DProvider::fadeModifierEntry, .getModifierWeight = &Animators2DProvider::getModifierWeightEntry, .getBones = &Animators2DProvider::getBonesEntry, .readPose = &Animators2DProvider::readPoseEntry, .listen = &Animators2DProvider::listenEntry};
         return table;
     }
 };

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 354 of the contract.
+The engine follows version 355 of the contract.
 
 ## The context ai
 
@@ -472,7 +472,7 @@ In Lua: the module `haylen.animation` reaches it.
 
 ## The context animation2d
 
-The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, and the animators of the 2D nodes with their layers, their modifiers, their poses and their events.
+The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, and the skeletons and the sprite atlases that plugins make while the app runs.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation2d`.
 
@@ -579,6 +579,7 @@ In Lua: A script holds the animator itself, the `Animator2D` that `animation2d.a
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `setSkeleton(tree: u64, node: u64, skeleton: handle<Skeleton2D>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed`, `unsupported` | Gives the animator a skeleton, such as one of `Skeletons2D`, with a new pose at its rest, or takes the skeleton away. Its clip and the clips of its layers start again, and its modifiers bind to the new skeleton. Fails with `notFound` for a skeleton whose clips key a track that no plugin added and with `invalid` for one that lacks a bone that the mask of a layer names. |
 | `addLayer(tree: u64, node: u64, name: string, layer: struct<animation.AnimatorLayer>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start. Fails with `invalid` for a name that a layer holds already, a clip or a bone of the mask that the skeleton lacks, and a weight outside 0 to 1. |
 | `removeLayer(tree: u64, node: u64, name: string)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names. |
 | `fadeLayer(tree: u64, node: u64, name: string, weight: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the weight of a layer evenly over the seconds of the updates, or at once for 0 seconds. |
@@ -611,6 +612,98 @@ How an animator takes a skeleton modifier.
 | `weight` | `f32` | How much of what the modifier writes shows over the pose before it, from 0 to 1. |
 | `targetNode` | `u64` | The key of the node of the same tree that the modifier reaches, looks at or copies from, or 0 for the place that `target` gives. |
 | `target` | `struct<Skeleton2D.Transform>` | The place in the world that the modifier reaches without a node, which stays at the origin of the world for a modifier that takes no target. |
+
+### `haylen.animation2d.Skeletons2D`
+
+A singleton service. The 2D skeletons that plugins make while the app runs, such as the character of an editor or of a server, and those of the files that the app loads. A skeleton holds the bones, the slots, the skins, the constraints and the clips that many characters share, and it stays as it was made. It lives until it is released or its owner ends, and for as long as an animator or a script holds it. The C++ layer calls it through `animation2d::Skeletons2DClient` and implements it through `animation2d::Skeletons2DProvider`.
+
+In Lua: Scripts make skeletons with `animation2d.newSkeleton` of `haylen.animation2d` and load those of files with `haylen.assets`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Skeleton2D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a skeleton from the document that a `.skeleton` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks. |
+| `getInstance(skeleton: handle<Skeleton2D>)` | `instance` | `frame` | `stale` | Returns a skeleton as an object of the registered type `Skeleton2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Skeleton2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `Skeleton2D` hands it out too. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Skeleton2D>` | `frame` | `invalid`, `stale` | Returns a handle of a skeleton that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Skeleton2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(skeleton: handle<Skeleton2D>)` | Nothing | `frame` | `stale` | Lets a skeleton go, which its animators keep for as long as they play it. |
+
+#### The struct `Skeletons2D.Options` of animation2d
+
+What a skeleton is made of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `document` | `string` | The JSON text of the skeleton, as a `.skeleton` file holds it, where `atlas` below takes the place of the file that its key `atlas` names. |
+| `atlas` | `handle<SpriteAtlas2D>` | The atlas, which the skeleton keeps. |
+
+### `haylen.animation2d.SpriteAtlases2D`
+
+A singleton service. The sprite atlases that plugins make while the app runs, such as the sheet of an editor or the frames that a plugin paints, and those of the files that the app loads. An atlas names the frames of one texture and the animations that play them, and it stays as it was made. It lives until it is released or its owner ends, and for as long as a skeleton or a script holds it. The C++ layer calls it through `animation2d::SpriteAtlases2DClient` and implements it through `animation2d::SpriteAtlases2DProvider`.
+
+In Lua: Scripts pack atlases with `animation2d.newAtlasBuilder` of `haylen.animation2d` and load those of files with `haylen.assets`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<SpriteAtlas2D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an atlas of a texture, its frames and its animations. Fails with `invalid` for a frame outside the texture, a name given twice, an animation without frames or with one that the atlas lacks, and a frame that lasts no time. |
+| `getInstance(atlas: handle<SpriteAtlas2D>)` | `instance` | `frame` | `stale` | Returns an atlas as an object of the registered type `SpriteAtlas`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<SpriteAtlas2D>` | `frame` | `invalid`, `stale` | Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(atlas: handle<SpriteAtlas2D>)` | Nothing | `frame` | `stale` | Lets an atlas go, whose texture returns once no skeleton, animation or script holds it. |
+
+#### The struct `SpriteAtlases2D.Box` of animation2d
+
+A named area of a frame, such as a hitbox.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name. |
+| `area` | `rect` | The area in pixels of the untrimmed frame. |
+
+#### The struct `SpriteAtlases2D.Point` of animation2d
+
+A named place in a frame, such as a hand or a muzzle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name. |
+| `position` | `vec2` | The place in pixels of the untrimmed frame. |
+
+#### The struct `SpriteAtlases2D.Frame` of animation2d
+
+One picture of the texture.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the frame, which is unique in the atlas. |
+| `source` | `rect` | The area of the texture that the frame shows, in pixels, which lies inside the texture. |
+| `offset` | `vec2` | Where the area sits in the untrimmed frame, from its top left corner in pixels. |
+| `originalSize` | `vec2` | The size of the untrimmed frame in pixels, or (0, 0) for a frame that is not trimmed. |
+| `duration` | `f32` | The seconds that the frame lasts in an animation without a frame rate of its own, or 0 for a tenth of a second. |
+| `ticks` | `u32` | The fixed steps that the frame lasts instead of seconds, or 0 for a frame that counts seconds. |
+| `hasPivot` | `bool` | Whether `pivot` is set. |
+| `pivot` | `vec2` | The pivot in pixels of the untrimmed frame. |
+| `boxes` | `list<struct<Box>>` | The boxes. |
+| `points` | `list<struct<Point>>` | The points. |
+| `events` | `list<string>` | The names of the events that an animation fires as it shows the frame. |
+
+#### The struct `SpriteAtlases2D.Animation` of animation2d
+
+An animation over frames of the atlas.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the animation, which is unique in the atlas. |
+| `frames` | `list<string>` | The names of its frames in the order that they show, of which one may show more than once. |
+| `framesPerSecond` | `f32` | The frames that show in a second, or 0 for the time that each frame gives itself. |
+| `loop` | `enum<animation.Loop>` | What the animation does at its end. |
+
+#### The struct `SpriteAtlases2D.Options` of animation2d
+
+What an atlas is made of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `texture` | `handle<graphics.Textures.Texture>` | The texture, which the atlas keeps. |
+| `frames` | `list<struct<Frame>>` | The frames in their order. |
+| `animations` | `list<struct<Animation>>` | The animations. |
 
 ## The context animation3d
 
@@ -790,7 +883,7 @@ What the type is.
 | --- | --- | --- |
 | `name` | `string` | The name of the type, the id of its plugin, a dot and a name in `camelCase` with the dimension of the context of its value, such as `audio-sofa.hrtfSet`. |
 | `reloads` | `bool` | Whether its assets update in place from a changed file through `Asset.reload`, while the assets of a type that does not leave the cache, so the next load reads the file again. It stays false for a type with a `value`, whose assets the engine reloads in place. |
-| `value` | `string` | The registered type of the engine whose objects the loads hand out, such as `Texture`, so scripts, the UI and every renderer take the assets as they take those of the engine, or an empty text for a type whose assets hand out an object of the plugin. The loads then take the options of the type of the engine besides their own, a load that names that type, such as `texture`, for a file with an extension of this type loads through this type, and a changed file or a lost GPU device decodes the file again, whose new object gives the live one its contents. |
+| `value` | `string` | The registered type of the engine whose objects the loads hand out, such as `Texture` or `Skeleton2D`, so scripts, the UI and every renderer take the assets as they take those of the engine, or an empty text for a type whose assets hand out an object of the plugin. The loads then take the options of the type of the engine besides their own, a load that names that type, such as `texture`, for a file with an extension of this type loads through this type, and a changed file decodes again as it does for the type of the engine: a live texture takes the contents of the new one, also after a lost GPU device, while a skeleton or an atlas stays as it was made and the next load makes another. |
 
 #### The struct `Type.Extension` of assets
 
@@ -865,7 +958,7 @@ In Lua: Scripts load, preload and release assets through `haylen.assets`, whose 
 | `load(type: string, path: string, options: variant, owner: owner)` | `handle<Asset>` | `frame` | `invalid`, `notFound`, `failed`, `stale` | Loads an asset now and holds it, failing with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for a file that is missing, that is not on the device, which only a load in the background brings, or that does not load. |
 | `preload(type: string, path: string, options: variant, owner: owner, loaded: callback<Loaded>)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Loads an asset in the background, after the content that is not on the device came down, and calls the callback once on the frame thread with the asset, which it holds, or with the sentence of the failure. The end of the owner gives the load up and drops its callback. |
 | `release(asset: handle<Asset>)` | Nothing | `frame` | `stale` | Lets an asset go, which leaves the cache once nothing else holds it. |
-| `getValue(asset: handle<Asset>)` | `instance` | `frame` | `stale`, `unsupported` | Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine. |
+| `getValue(asset: handle<Asset>)` | `instance` | `frame` | `stale`, `unsupported` | Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`. |
 
 #### The struct `Assets.Loaded` of assets
 
