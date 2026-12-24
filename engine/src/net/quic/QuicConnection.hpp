@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -138,14 +139,29 @@ class QuicConnection final {
         Closed,
     };
 
-    // The bytes of a stream of this side from the offset of the first one, of which the first `acknowledged` reached the other side and the first `sent` left once. The acknowledged bytes leave the buffer once they are half of it.
+    // The bytes that one block of a stream of this side holds.
+    static constexpr std::size_t kBlockSize = 4096;
+    using Block = std::array<std::byte, kBlockSize>;
+
+    // The `size` bytes of a stream of this side from the `offset` of the first one, of which the first `sent` left once. QUIC reads the bytes of a packet that the network lost from where they were written, so they stay in blocks that never move until the other side acknowledged them, and an acknowledged block then takes later bytes.
     struct Outgoing {
-        std::vector<std::byte> bytes;
+        std::vector<std::unique_ptr<Block>> blocks;
         std::uint64_t offset = 0;
-        std::size_t acknowledged = 0;
+        std::size_t size = 0;
         std::size_t sent = 0;
         bool finish = false;
         bool finishSent = false;
+
+        [[nodiscard]] bool isWaiting() const noexcept {
+            return sent < size || (finish && !finishSent);
+        }
+    };
+
+    // What an attempt to write a packet came to: nothing waits for one, a packet left, or the congestion window is full or the connection failed.
+    enum class Step : std::uint8_t {
+        Idle,
+        Sent,
+        Stopped,
     };
 
     // The length of the connection IDs that a server issues, which it reads the destination of a short header with.
@@ -168,8 +184,10 @@ class QuicConnection final {
     void start(const QuicTls& tls, std::string_view serverName, ngtcp2_conn* value);
     void addRoute(std::span<const std::uint8_t> id);
     void writePackets(Send send);
-    [[nodiscard]] bool writeStreams(Send send, ngtcp2_tstamp time, int& packets);
-    [[nodiscard]] bool writeDatagrams(Send send, ngtcp2_tstamp time, int& packets);
+    [[nodiscard]] Step writeStreamPacket(Send send, ngtcp2_tstamp time);
+    [[nodiscard]] Step writeDatagramPacket(Send send, ngtcp2_tstamp time);
+    [[nodiscard]] Step writeControlPacket(Send send, ngtcp2_tstamp time);
+    [[nodiscard]] Step finishPacket(Send send, ngtcp2_ssize written);
     void writeClose(Send send);
     void dropDatagram() noexcept;
     void deliver(Send send, std::span<const std::byte> bytes);
@@ -197,6 +215,10 @@ class QuicConnection final {
     ngtcp2_ccerr closing{};
     State state = State::Handshaking;
     std::map<std::int64_t, Outgoing> outgoing;
+    // The stream that wrote the last packet, after which the next one takes its turn.
+    std::int64_t lastStream = -1;
+    // Whether the next packet goes to a datagram, which a full congestion window keeps for the next flush.
+    bool datagramTurn = false;
     // The datagrams that wait for room, in a ring whose buffers keep their memory.
     std::vector<std::vector<std::byte>> datagrams;
     std::size_t firstDatagram = 0;

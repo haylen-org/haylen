@@ -191,6 +191,49 @@ TEST_F(Http3ConnectionTest, CarriesADatagramWhole) {
     EXPECT_EQ(client.datagrams, std::vector<std::string>{"State."});
 }
 
+// A packet that the network lost goes out again with the bytes it held, whatever the stream wrote and whatever the other side acknowledged since then.
+TEST_F(Http3ConnectionTest, CarriesALongStreamWholeOverANetworkThatLosesPackets) {
+    ASSERT_NO_FATAL_FAILURE(open());
+    std::string message(600000, '\0');
+    for (std::size_t index = 0; index < message.size(); ++index) {
+        message[index] = static_cast<char>('a' + (index / 7 + index / 5003) % 26);
+    }
+
+    const std::int64_t stream = client.http->openStream(false);
+    std::size_t written = 0;
+    std::size_t carried = 0;
+    for (int index = 0; index < kMaxSteps * 4 && server.finished.empty(); ++index) {
+        if (written < message.size()) {
+            const std::string_view piece = std::string_view(message).substr(written, 7001);
+            client.http->write(stream, toBytes(piece));
+            written += piece.size();
+            if (written == message.size()) {
+                client.http->finish(stream);
+            }
+        }
+
+        flush(client);
+        std::erase_if(client.packets, [&carried](const std::vector<std::byte>&) { return ++carried % 9 == 0; });
+        carryToServer(std::exchange(client.packets, {}));
+        flush(server);
+        carryToClient(std::exchange(server.packets, {}));
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    ASSERT_FALSE(server.finished.empty());
+    EXPECT_TRUE(server.received[stream] == message);
+}
+
+TEST_F(Http3ConnectionTest, CarriesADatagramWhileALongStreamStillWrites) {
+    ASSERT_NO_FATAL_FAILURE(open());
+    const std::int64_t stream = client.http->openStream(false);
+    client.http->write(stream, toBytes(std::string(900000, 'a')));
+    client.http->finish(stream);
+    client.http->writeDatagram(toBytes("Move left."));
+    ASSERT_NO_FATAL_FAILURE(stepUntil([this] { return !server.datagrams.empty(); }));
+    EXPECT_TRUE(server.finished.empty());
+}
+
 // Anyone may send a server a packet that looks like the first one of a client, so one that starts no handshake leaves nothing behind.
 TEST_F(Http3ConnectionTest, StartsNoConnectionForADamagedFirstPacket) {
     flush(client);

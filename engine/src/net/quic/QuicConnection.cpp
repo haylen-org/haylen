@@ -241,20 +241,23 @@ void QuicConnection::writePackets(Send send) {
         }
     }
 
+    // The streams and the datagrams take turns, so a large message holds no datagram up, and what QUIC sends by itself follows once neither has more to send.
     int packets = 0;
-    if (writeStreams(send, time, packets) && writeDatagrams(send, time, packets)) {
-        while (packets < kMaxPacketsPerFlush) {
-            const ngtcp2_ssize written = ngtcp2_conn_writev_stream(connection.get(), &path.path, nullptr, reinterpret_cast<std::uint8_t*>(packet.data()), packet.size(), nullptr, NGTCP2_WRITE_STREAM_FLAG_NONE, -1, nullptr, 0, time);
-            if (written < 0) {
-                fail(static_cast<int>(written));
-                return;
-            }
+    int idle = 0;
+    while (packets < kMaxPacketsPerFlush && idle < 2) {
+        const Step step = datagramTurn ? writeDatagramPacket(send, time) : writeStreamPacket(send, time);
+        if (step == Step::Stopped) {
+            break;
+        }
 
-            if (written == 0) {
-                break;
-            }
+        datagramTurn = !datagramTurn;
+        packets += step == Step::Sent ? 1 : 0;
+        idle = step == Step::Idle ? idle + 1 : 0;
+    }
 
-            deliver(send, std::span(packet).first(static_cast<std::size_t>(written)));
+    if (idle == 2) {
+        datagramTurn = false;
+        while (packets < kMaxPacketsPerFlush && writeControlPacket(send, time) == Step::Sent) {
             ++packets;
         }
     }
@@ -262,43 +265,60 @@ void QuicConnection::writePackets(Send send) {
     ngtcp2_conn_update_pkt_tx_time(connection.get(), time);
 }
 
-// A stream that its window blocks or that the other side stopped waits, and a full congestion window ends the writing until the next flush.
-bool QuicConnection::writeStreams(Send send, ngtcp2_tstamp time, int& packets) {
-    for (auto& [stream, pending] : outgoing) {
-        while (packets < kMaxPacketsPerFlush && (pending.sent < pending.bytes.size() || (pending.finish && !pending.finishSent))) {
-            ngtcp2_vec data{.base = reinterpret_cast<std::uint8_t*>(pending.bytes.data() + pending.sent), .len = pending.bytes.size() - pending.sent};
-            const std::uint32_t flags = pending.finish ? NGTCP2_WRITE_STREAM_FLAG_FIN : NGTCP2_WRITE_STREAM_FLAG_NONE;
-            ngtcp2_ssize accepted = -1;
-            const ngtcp2_ssize written = ngtcp2_conn_writev_stream(connection.get(), &path.path, nullptr, reinterpret_cast<std::uint8_t*>(packet.data()), packet.size(), &accepted, flags, stream, &data, 1, time);
-            if (written == NGTCP2_ERR_STREAM_DATA_BLOCKED || written == NGTCP2_ERR_STREAM_SHUT_WR || written == NGTCP2_ERR_STREAM_NOT_FOUND) {
-                break;
-            }
-
-            if (written < 0) {
-                fail(static_cast<int>(written));
-                return false;
-            }
-
-            if (accepted >= 0) {
-                pending.sent += static_cast<std::size_t>(accepted);
-                pending.finishSent = pending.finish && pending.sent == pending.bytes.size();
-            }
-
-            if (written == 0) {
-                return false;
-            }
-
-            deliver(send, std::span(packet).first(static_cast<std::size_t>(written)));
-            ++packets;
+// Writes one packet of the first stream after the last one that has bytes to send. A stream that its window blocks or that the other side stopped waits.
+QuicConnection::Step QuicConnection::writeStreamPacket(Send send, ngtcp2_tstamp time) {
+    auto next = outgoing.upper_bound(lastStream);
+    for (std::size_t tried = 0; tried < outgoing.size(); ++tried, ++next) {
+        if (next == outgoing.end()) {
+            next = outgoing.begin();
         }
+
+        auto& [stream, pending] = *next;
+        if (!pending.isWaiting()) {
+            continue;
+        }
+
+        // A packet holds less than a block, so the rest of the block and the next one always fill it.
+        const std::size_t start = pending.sent % kBlockSize;
+        const std::size_t waiting = pending.size - pending.sent;
+        const std::size_t first = std::min(waiting, kBlockSize - start);
+        const std::size_t second = std::min(waiting - first, kBlockSize);
+        std::array<ngtcp2_vec, 2> data{};
+        std::size_t count = 0;
+        if (first > 0) {
+            data[count++] = {.base = reinterpret_cast<std::uint8_t*>(pending.blocks[pending.sent / kBlockSize]->data() + start), .len = first};
+        }
+
+        if (second > 0) {
+            data[count++] = {.base = reinterpret_cast<std::uint8_t*>(pending.blocks[pending.sent / kBlockSize + 1]->data()), .len = second};
+        }
+
+        const bool finishes = pending.finish && first + second == waiting;
+        const std::uint32_t flags = finishes ? NGTCP2_WRITE_STREAM_FLAG_FIN : NGTCP2_WRITE_STREAM_FLAG_NONE;
+        ngtcp2_ssize accepted = -1;
+        const ngtcp2_ssize written = ngtcp2_conn_writev_stream(connection.get(), &path.path, nullptr, reinterpret_cast<std::uint8_t*>(packet.data()), packet.size(), &accepted, flags, stream, data.data(), count, time);
+        if (written == NGTCP2_ERR_STREAM_DATA_BLOCKED || written == NGTCP2_ERR_STREAM_SHUT_WR || written == NGTCP2_ERR_STREAM_NOT_FOUND) {
+            continue;
+        }
+
+        if (accepted >= 0) {
+            pending.sent += static_cast<std::size_t>(accepted);
+            pending.finishSent = finishes && pending.sent == pending.size;
+        }
+
+        if (written > 0) {
+            lastStream = stream;
+        }
+
+        return finishPacket(send, written);
     }
 
-    return packets < kMaxPacketsPerFlush;
+    return Step::Idle;
 }
 
-// A datagram larger than the other side takes is lost, as one of the network would be, and a packet that carried other frames first leaves the datagram for the next one.
-bool QuicConnection::writeDatagrams(Send send, ngtcp2_tstamp time, int& packets) {
-    while (datagramCount > 0 && packets < kMaxPacketsPerFlush) {
+// Writes one packet for the oldest datagram. A datagram larger than the other side takes is lost, as one of the network would be, and a packet that carried other frames first leaves the datagram for the next one.
+QuicConnection::Step QuicConnection::writeDatagramPacket(Send send, ngtcp2_tstamp time) {
+    while (datagramCount > 0) {
         std::vector<std::byte>& next = datagrams[firstDatagram];
         ngtcp2_vec data{.base = reinterpret_cast<std::uint8_t*>(next.data()), .len = next.size()};
         int accepted = 0;
@@ -308,24 +328,34 @@ bool QuicConnection::writeDatagrams(Send send, ngtcp2_tstamp time, int& packets)
             continue;
         }
 
-        if (written < 0) {
-            fail(static_cast<int>(written));
-            return false;
-        }
-
         if (accepted != 0) {
             dropDatagram();
         }
 
-        if (written == 0) {
-            return false;
-        }
-
-        deliver(send, std::span(packet).first(static_cast<std::size_t>(written)));
-        ++packets;
+        return finishPacket(send, written);
     }
 
-    return packets < kMaxPacketsPerFlush;
+    return Step::Idle;
+}
+
+// Writes what QUIC sends by itself, such as acknowledgements and what the network lost.
+QuicConnection::Step QuicConnection::writeControlPacket(Send send, ngtcp2_tstamp time) {
+    return finishPacket(send, ngtcp2_conn_writev_stream(connection.get(), &path.path, nullptr, reinterpret_cast<std::uint8_t*>(packet.data()), packet.size(), nullptr, NGTCP2_WRITE_STREAM_FLAG_NONE, -1, nullptr, 0, time));
+}
+
+// Sends the packet that QUIC wrote, whose size is 0 while the congestion window is full and an error of QUIC once the connection failed.
+QuicConnection::Step QuicConnection::finishPacket(Send send, ngtcp2_ssize written) {
+    if (written < 0) {
+        fail(static_cast<int>(written));
+        return Step::Stopped;
+    }
+
+    if (written == 0) {
+        return Step::Stopped;
+    }
+
+    deliver(send, std::span(packet).first(static_cast<std::size_t>(written)));
+    return Step::Sent;
 }
 
 void QuicConnection::dropDatagram() noexcept {
@@ -414,7 +444,19 @@ std::int64_t QuicConnection::openStream(bool bidirectional) {
 
 void QuicConnection::writeStream(std::int64_t stream, std::span<const std::byte> data, bool finish) {
     Outgoing& pending = outgoing[stream];
-    pending.bytes.insert(pending.bytes.end(), data.begin(), data.end());
+    while (!data.empty()) {
+        const std::size_t block = pending.size / kBlockSize;
+        const std::size_t start = pending.size % kBlockSize;
+        if (block == pending.blocks.size()) {
+            pending.blocks.push_back(std::make_unique<Block>());
+        }
+
+        const std::span<const std::byte> part = data.first(std::min(data.size(), kBlockSize - start));
+        std::ranges::copy(part, pending.blocks[block]->begin() + static_cast<std::ptrdiff_t>(start));
+        pending.size += part.size();
+        data = data.subspan(part.size());
+    }
+
     pending.finish = pending.finish || finish;
 }
 
@@ -428,7 +470,7 @@ void QuicConnection::resetStream(std::int64_t stream, std::uint64_t code) {
 std::uint64_t QuicConnection::getBufferedAmount() const noexcept {
     std::uint64_t waiting = 0;
     for (const auto& [stream, pending] : outgoing) {
-        waiting += pending.bytes.size() - pending.sent;
+        waiting += pending.size - pending.sent;
     }
 
     return waiting;
@@ -561,14 +603,11 @@ int QuicConnection::acknowledgeStreamData(ngtcp2_conn*, std::int64_t stream, std
         }
 
         Outgoing& pending = found->second;
-        pending.acknowledged = static_cast<std::size_t>(offset + size - pending.offset);
-        if (pending.acknowledged * 2 >= pending.bytes.size()) {
-            pending.bytes.erase(pending.bytes.begin(), pending.bytes.begin() + static_cast<std::ptrdiff_t>(pending.acknowledged));
-            pending.offset += pending.acknowledged;
-            pending.sent -= pending.acknowledged;
-            pending.acknowledged = 0;
-        }
-
+        const auto blocks = static_cast<std::size_t>(offset + size - pending.offset) / kBlockSize;
+        std::ranges::rotate(pending.blocks, pending.blocks.begin() + static_cast<std::ptrdiff_t>(blocks));
+        pending.offset += blocks * kBlockSize;
+        pending.size -= blocks * kBlockSize;
+        pending.sent -= blocks * kBlockSize;
         return 0;
     });
     // clang-format on
