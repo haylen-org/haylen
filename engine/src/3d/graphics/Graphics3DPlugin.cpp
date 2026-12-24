@@ -60,6 +60,7 @@
 #include "3d/graphics/TimeOfDayComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
+#include "3d/graphics/ViewEffects3DService.hpp"
 #include "3d/graphics/Views3DService.hpp"
 #include "3d/graphics/VisibilityComponent3D.hpp"
 #include "3d/graphics/VolumeComponent3D.hpp"
@@ -126,7 +127,7 @@
 
 namespace haylen::graphics3d {
 
-Graphics3DPlugin::Graphics3DPlugin() : guiPanelsService(std::make_unique<GuiPanels3DService>(*this)), materialsService(std::make_unique<Materials3DService>()), meshesService(std::make_unique<Meshes3DService>()), modelsService(std::make_unique<Models3DService>(*this, *meshesService, *materialsService)), lightProbesService(std::make_unique<LightProbes3DService>(*this)), lightProfilesService(std::make_unique<LightProfiles3DService>()), renderWorldsService(std::make_unique<RenderWorlds3DService>(*this, *meshesService, *modelsService, *materialsService, *lightProfilesService)), camerasService(std::make_unique<Cameras3DService>(*this)), viewsService(std::make_unique<Views3DService>(renderer, *renderWorldsService, *camerasService, *materialsService)), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
+Graphics3DPlugin::Graphics3DPlugin() : guiPanelsService(std::make_unique<GuiPanels3DService>(*this)), materialsService(std::make_unique<Materials3DService>()), meshesService(std::make_unique<Meshes3DService>()), modelsService(std::make_unique<Models3DService>(*this, *meshesService, *materialsService)), lightProbesService(std::make_unique<LightProbes3DService>(*this)), lightProfilesService(std::make_unique<LightProfiles3DService>()), renderWorldsService(std::make_unique<RenderWorlds3DService>(*this, *meshesService, *modelsService, *materialsService, *lightProfilesService)), camerasService(std::make_unique<Cameras3DService>(*this)), viewsService(std::make_unique<Views3DService>(renderer, *renderWorldsService, *camerasService, *materialsService)), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), viewEffectsService(std::make_unique<ViewEffects3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
 
 Graphics3DPlugin::~Graphics3DPlugin() = default;
 
@@ -149,6 +150,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(PostEffects3DClient::kName, postEffectsService->getObject());
     definition.provide(ToneMappings3DClient::kName, toneMappingsService->getObject());
     definition.provide(Antialiasings3DClient::kName, antialiasingsService->getObject());
+    definition.provide(ViewEffects3DClient::kName, viewEffectsService->getObject());
     definition.provide(BehaviorOperations3DClient::kName, behaviorOperationsService->getObject());
     definition.provide(CameraControls3DClient::kName, cameraControls->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
@@ -212,6 +214,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     postEffectsService->start(engine);
     toneMappingsService->start(engine);
     antialiasingsService->start(engine);
+    viewEffectsService->start(engine);
     behaviorOperationsService->start(engine);
     cameraControls->start(core::LifetimesClient(lifetimesObject));
     renderer.setDrawings(debug::DrawingsClient(drawingsObject));
@@ -734,6 +737,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     postEffectsService->stop();
     toneMappingsService->stop();
     antialiasingsService->stop();
+    viewEffectsService->stop();
     behaviorOperationsService->stop();
     behaviorOperations.removeAdded();
     cameraControls->stop();

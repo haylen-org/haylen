@@ -62,7 +62,7 @@ void Renderer3DFixture::startEngine() {
         return GpuFixture::makeDevice(GetParam(), surface);
     };
     // clang-format on
-    fixture = std::make_unique<EngineFixture>(std::map<std::string, std::string>{}, nullptr, EngineFixture::Options{.gpuDevice = makeDevice});
+    fixture = std::make_unique<EngineFixture>(std::map<std::string, std::string>{}, nullptr, EngineFixture::Options{.gpuDevice = makeDevice, .appPlugins = appPlugins});
     ASSERT_TRUE(fixture->readShaders3D());
     useSize(kSize);
 }

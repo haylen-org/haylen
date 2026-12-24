@@ -815,3 +815,55 @@ void HazePlugin::start(haylen::core::Engine& engine) {
     connection = renderer.addEffect("haze", std::make_shared<Haze>(engine.getGraphics()));
 }
 ```
+
+### Effects of plugins of any language
+
+A plugin of any language adds an effect through the service `haylen.graphics3d.ViewEffects3D` of the plugin contract, under a name and an owner. Its object follows the interface `haylen.graphics3d.ViewEffect3D`, which has the functions of the C++ class: `getSupport`, `getNeeds` and `getOutputs` say how the effect runs on the tier, what it reads and which images it writes, `render` draws it, and `listTileChanges` says what it draws differently in the tiles of a capture. A camera names the effect in its `effects` like a built-in one.
+
+The frame that `render` receives names every image by its id. The effect draws on the [device of the app](../graphics/rhi.md#the-device-of-the-app), which takes those ids as the images of its passes and its draws. A program of the effect reads the depth and the normals with the numbers of each eye, and a pass covers both eyes of a view of two eyes with `views` set to the count of the eyes. This effect lets a part of the light of the sky reach the surfaces of a view:
+
+```cpp
+#include <array>
+#include <cstdint>
+
+#include "haylen/3d/graphics/ViewEffect3DProvider.hpp"
+#include "haylen/3d/graphics/ViewEffects3DClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/gpu/DeviceClient.hpp"
+#include "haylen/gpu/GraphicsDeviceClient.hpp"
+
+using Effect = haylen::graphics3d::ViewEffect3DClient;
+using Graphics = haylen::gpu::GraphicsDeviceClient;
+
+class Dusk final : public haylen::graphics3d::ViewEffect3DProvider {
+  public:
+    explicit Dusk(Graphics value) : device(value) {}
+
+    Effect::Support getSupport(Effect::Tier) override {
+        return {.state = Effect::State::Supported};
+    }
+    Effect::Needs getNeeds(Effect::Tier) override {
+        return {};
+    }
+    Effect::Outputs getOutputs(Effect::Tier) override {
+        // The red channel, which holds the share of the light of the sky.
+        return {.occlusion = 1};
+    }
+    bool render(const Effect::Frame& frame) override {
+        const std::array<HaylenGpuGraphicsDeviceColorAttachment, 1> colors{Graphics::ColorAttachment::toC({.image = frame.occlusion, .clear = {0.25F, 1.0F, 1.0F, 1.0F}})};
+        device.beginPass({.colors = colors, .label = "dusk", .views = static_cast<std::int32_t>(frame.eyes.size())});
+        device.endPass();
+        return false;
+    }
+    void listTileChanges(std::uint32_t, HaylenSink) override {}
+
+  private:
+    Graphics device;
+};
+
+HaylenHandle addDusk(haylen::core::Engine& engine, Dusk& dusk, HaylenOwner owner) {
+    return engine.getClient<haylen::graphics3d::ViewEffects3DClient>().add("dusk", dusk.getClient(), owner);
+}
+```
+
+The plugin makes the object with `Dusk(engine.getClient<haylen::gpu::DeviceClient>().getGraphicsDevice())` and keeps it while the effect is added. An effect that writes images which other effects of the view also write keeps what `written` names, with a pass that loads the image and a pipeline that blends into it or masks the channels of the others. An effect that leaves after a view took it, before the frame ends, is called no more, and the view then lights its surfaces as a view without the effect does.

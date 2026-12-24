@@ -558,6 +558,7 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 | `haylen.graphics3d.Passes3D` | Passes that draw the scene again. | `graphics3d.addPass` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddpassname-pass-options) |
 | `haylen.graphics3d.PostEffects3D` | Effects of the finished image. | `graphics3d.addPostEffect` | [Plugins of any language](../3d/rendering.md#plugins-of-any-language) |
 | `haylen.graphics3d.ToneMappings3D` | Tone mappings. | `graphics3d.addToneMapping` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options) |
+| `haylen.graphics3d.ViewEffects3D` | Effects of the screen, such as an ambient occlusion or reflections. | - | [Effects of plugins of any language](../3d/post-processing.md#effects-of-plugins-of-any-language) |
 | `haylen.navigation3d.Backends3D` | Path finders. | - | [3D navigation](../3d/navigation.md#backends) |
 | `haylen.particles3d.Modules` | Changes to the particles of an emitter. | - | [Modules of plugins](../3d/particles.md#modules-of-plugins) |
 | `haylen.physics3d.Backends3D` | Physics engines. | - | [3D physics](../3d/physics.md#backends-of-the-plugin-contract) |

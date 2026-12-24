@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 413 of the contract.
+The engine follows version 414 of the contract.
 
 ## The context ai
 
@@ -7200,6 +7200,166 @@ The input of a frame, gathered from the mouse, the touch, the keyboard and the g
 | `targeted` | `bool` | Whether the app gives the control something to look at or follow. |
 | `target` | `vec3` | The point to look at or follow in meters, which counts only while `targeted` is on. |
 
+### `haylen.graphics3d.ViewEffect3D`
+
+An interface. An effect of the screen that a plugin runs on the surfaces of the 3D views whose cameras name it, before those surfaces light themselves, as the built-in ambient occlusion, contact shadows, reflections and global illumination do. A view draws its opaque and masked surfaces into a depth image and an image of their normals and roughness, and then runs its effects, which write the light of the screen that the lit surfaces read: how much of the light of the sky reaches each pixel, the contact shadows, the reflections and the indirect light. The effect records its work between the passes of the view on the device that `getGraphicsDevice` of `haylen.gpu.Device` hands out, or through the native scopes of `haylen.gpu.NativeInterop`, and both take the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does. The C++ layer calls it through `graphics3d::ViewEffect3DClient` and implements it through `graphics3d::ViewEffect3DProvider`.
+
+In Lua: An effect of a plugin records its work on the GPU through `haylen.gpu`, which no script reaches, and scripts make effects of a shader with `graphics3d.newEffectMaterial` and pick an effect by its name in the `effects` of a camera.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getSupport(tier: enum<Tier>)` | `struct<Support>` | `frame` | `failed` | Returns how the effect runs on the device. The renderer asks it, `getNeeds` and `getOutputs` in every frame of every view that names the effect, so an effect whose options change answers with the new ones. |
+| `getNeeds(tier: enum<Tier>)` | `struct<Needs>` | `frame` | `failed` | Returns what the effect reads of a view beyond its depth and normals. |
+| `getOutputs(tier: enum<Tier>)` | `struct<Outputs>` | `frame` | `failed` | Returns the images that the effect writes. |
+| `render(frame: struct<Frame>)` | `bool` | `frame` | `failed`, `unsupported` | Draws the effect into every pixel of the images that `getOutputs` names, between the passes of the view. |
+| `listTileChanges(reach: u32, changes: sink<TileChange>)` | Nothing | `frame` | `failed` | Writes the sentences that say how the effect draws in the tiles of a capture, or none where it draws there as it draws a whole view. |
+
+#### The enum `ViewEffect3D.Tier` of graphics3d
+
+The level of the 3D renderer on a device.
+
+| Value | Description |
+| --- | --- |
+| `portable` | A device whose vertex and fragment stages read no storage buffers, such as that of WebGL2. |
+| `modern` | A device whose vertex and fragment stages read storage buffers. |
+
+#### The enum `ViewEffect3D.State` of graphics3d
+
+How an effect runs on a device.
+
+| Value | Description |
+| --- | --- |
+| `supported` | It runs as the effect it is. |
+| `fallback` | It runs another way that the device allows. |
+| `unsupported` | It cannot run there, which leaves its images to the effects around it. |
+
+#### The struct `ViewEffect3D.Support` of graphics3d
+
+How the effect runs on a device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<State>` | How it runs. |
+| `reason` | `string` | The sentence that says why, for an effect that runs another way or not at all, which the log writes once. |
+
+#### The struct `ViewEffect3D.Needs` of graphics3d
+
+What the effect reads of a view beyond its depth and normals.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `motion` | `bool` | Whether the view draws the motion of each pixel since the frame before, which the frame names in `motion` with the depth image of that frame in `previousDepth`. |
+| `previousLight` | `bool` | Whether the view keeps the light that it drew in the frame before, which the frame names in `previousLight`. |
+| `voxelSize` | `f32` | The size in meters of the smallest voxels of the volume around the camera that holds the light of the world, or 0 for no volume. The effects of a view share one volume, that of the smallest voxels that one of them asks for. |
+| `voxelCenterDistance` | `f32` | The distance in meters in front of the camera where the middle of the volume lies. |
+
+#### The struct `ViewEffect3D.Outputs` of graphics3d
+
+The images of the light of the screen that the effect writes. An effect writes every pixel of them, and keeps what an effect before it wrote by drawing over or under it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `occlusion` | `u32` | The channels of the occlusion image, as bits: 1 red, the share of the light of the sky that reaches the pixel, and 2 green, 4 blue and 8 alpha, the shadows of the first three lights that ask for contact shadows, 1 where the light arrives and 0 where it does not. |
+| `reflections` | `bool` | Whether it writes the image of reflections, as light premultiplied by the share in the alpha that replaces the reflection of the sky. |
+| `indirect` | `bool` | Whether it writes the image of indirect light, as illuminance premultiplied by the share in the alpha that replaces the ambient light of the sky. |
+
+#### The struct `ViewEffect3D.Eye` of graphics3d
+
+The matrices of one eye of a view and the numbers that turn a pixel and a depth of its depth image into a point in the space of the camera and back, which the functions of `haylen/3d/view3d.glsl` of the shader library take as four rows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `viewMatrix` | `mat4` | The matrix from the world to the space of the camera. |
+| `projection` | `mat4` | The projection, with the depth range of the graphics API and the reversed depth of the renderer. |
+| `size` | `vec4` | The size of the view in pixels and, in the fourth number, 1 for logarithmic depth. |
+| `scales` | `vec4` | The scales of the projection along x and y and its shifts by depth. |
+| `offsets` | `vec4` | The offsets of the projection along x and y and the two numbers that give the w of clip space from a depth. |
+| `depth` | `vec4` | The numbers that turn a depth of the depth image into a distance along the camera. |
+
+#### The struct `ViewEffect3D.ContactLight` of graphics3d
+
+A light of the view that asks for contact shadows, in the space of the camera.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `direction` | `vec3` | The direction that the light of a directional light travels. |
+| `position` | `vec3` | The position of a point or spot light. |
+| `positional` | `bool` | Whether the light has a position. |
+| `range` | `f32` | The range of a light with a position, in meters. |
+| `channel` | `u32` | The channel of the occlusion image that its shadows take, 1 for green, 2 for blue and 3 for alpha. |
+
+#### The struct `ViewEffect3D.VoxelLevel` of graphics3d
+
+A level of the volume of voxels, whose voxels are twice as large as those of the level before. Its four numbers are those of the block `haylen_voxels` of `haylen/3d/voxels3d.glsl`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `light` | `u64` | The image of the light that the surfaces send out, premultiplied by the share of each voxel that they cover. |
+| `smaller` | `u64` | The image of the smaller levels of that light. |
+| `place` | `vec4` | The row of the level in `haylen_voxel_places`. |
+| `lowest` | `vec4` | The row of the level in `haylen_voxel_lowest`, the lowest corner in the world of the voxels that hold light. |
+| `highest` | `vec4` | The row of the level in `haylen_voxel_highest`, the highest corner. |
+
+#### The struct `ViewEffect3D.Voxels` of graphics3d
+
+The volume of voxels around the camera, with the light of the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `levels` | `list<struct<VoxelLevel>>` | The levels from the smallest voxels to the largest, or none while no effect of the view asked for a volume or it holds no light yet. |
+| `counts` | `vec4` | The numbers of `haylen_voxel_counts`, the voxels of a level along each axis with the count of the levels. |
+| `sampler` | `u64` | The sampler that reads the images, a handle of `haylen.gpu.GraphicsDevice`. |
+
+#### The struct `ViewEffect3D.Tile` of graphics3d
+
+The place of the view in the larger image that it draws a part of, as each tile of a capture does, in pixels.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `x` | `i32` | The left edge of the view in the image. |
+| `y` | `i32` | The top edge of the view in the image. |
+| `width` | `i32` | The width of the image. |
+| `height` | `i32` | The height of the image. |
+| `reach` | `i32` | The most pixels that the effect reads away from a pixel, or 0 for a view that draws its whole image. |
+| `capture` | `u64` | The number of the capture that the view draws for, or 0 for a view of the screen. |
+
+#### The struct `ViewEffect3D.Frame` of graphics3d
+
+The view that the effect draws for. Images are the ids of `haylen.gpu.NativeInterop`, which `haylen.gpu.GraphicsDevice` takes as its images too, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye. The lists stay valid until `render` returns.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `view` | `u64` | The slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot. |
+| `frame` | `u64` | The count of the frames that the slot drew before this one, from 0 in its first frame, which the noise of an effect follows and repeats after 64 frames. |
+| `stillFrames` | `u64` | The count of the frames in a row that drew the same camera, instances, surfaces and lights. |
+| `tier` | `enum<Tier>` | The tier of the renderer. |
+| `size` | `vec2` | The size of each eye in pixels. |
+| `eyes` | `list<struct<Eye>>` | The eyes of the view in the order of the layers of its images, one, or two for a view of two eyes. |
+| `depth` | `u64` | The depth image. |
+| `farDepth` | `f32` | The depth that the depth image holds where no surface drew. |
+| `normals` | `u64` | The image that holds the world normal folded onto an octahedron in its red and green channels, the roughness in its blue one and the identity of the instance in its alpha. |
+| `motion` | `u64` | The image that holds the distance in pixels that each pixel moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, where the effect asked for it. |
+| `history` | `bool` | Whether `previousDepth`, `previousEyes` and `previousLight` hold the frame before of the same view. |
+| `previousDepth` | `u64` | The depth image of the frame before, where the effect asked for the motion. |
+| `previousEyes` | `list<struct<Eye>>` | The eyes of the frame before. |
+| `previousLight` | `u64` | The light of the frame before without exposure, where the effect asked for it. |
+| `voxels` | `struct<Voxels>` | The volume of voxels, where the effect asked for one. |
+| `occlusion` | `u64` | The occlusion image, of 8 bits in each of its four channels. |
+| `reflections` | `u64` | The image of reflections, of half floats, light without exposure. |
+| `indirect` | `u64` | The image of indirect light, of half floats, light without exposure. |
+| `written` | `struct<Outputs>` | What the effects before this one wrote in this frame. An image that none of them wrote holds nothing of this frame. |
+| `contactLights` | `list<struct<ContactLight>>` | The lights that ask for contact shadows, in the order of their channels, three at most. |
+| `pixelsPerPoint` | `f32` | The pixels of the view in a point of the screen, so a pattern keeps one size on every density. |
+| `tile` | `struct<Tile>` | The place of the view in the image that it draws a part of. |
+
+#### The struct `ViewEffect3D.TileChange` of graphics3d
+
+How the effect draws in the tiles of a capture otherwise than in a whole view.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sentence` | `string` | The sentence that says it, such as a reach that the effect cuts there. |
+
 ### `haylen.graphics3d.Antialiasings3D`
 
 A registry service. The antialiasing methods of plugins, which the 3D views whose cameras name them run in place of the built-in ones, until they are removed or their owners end. The C++ layer calls it through `graphics3d::Antialiasings3DClient` and implements it through `graphics3d::Antialiasings3DProvider`.
@@ -8052,6 +8212,17 @@ In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` 
 | --- | --- | --- | --- | --- |
 | `add(name: string, shader: bytes, owner: owner)` | `handle<ToneMapping3D>` | `frame` | `invalid` | Adds a tone mapping under a name until its owner ends or it is removed. |
 | `remove(toneMapping: handle<ToneMapping3D>)` | Nothing | `frame` | `stale` | Removes a tone mapping. |
+
+### `haylen.graphics3d.ViewEffects3D`
+
+A registry service. The effects of the screen of plugins, which the 3D views whose cameras name them run on their surfaces before they light themselves, in the order that the camera names them with the built-in ones, until they are removed or their owners end. The C++ layer calls it through `graphics3d::ViewEffects3DClient` and implements it through `graphics3d::ViewEffects3DProvider`.
+
+In Lua: An effect of a plugin records its work on the GPU through `haylen.gpu`, which no script reaches, and scripts make effects of a shader with `graphics3d.newEffectMaterial` and pick an effect by its name in the `effects` of a camera.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, effect: object<ViewEffect3D>, owner: owner)` | `handle<ViewEffect3D>` | `frame` | `invalid`, `stale` | Adds an effect under a name that the `effects` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another effect has. |
+| `remove(effect: handle<ViewEffect3D>)` | Nothing | `frame` | `stale` | Removes an effect. |
 
 ### `haylen.graphics3d.Views3D`
 

@@ -2297,6 +2297,7 @@ An engine part reaches 3D and XR through the same registries that the parts of t
 | What the plugin adds | Service of the contract | Guide |
 | --- | --- | --- |
 | Materials, parameters of the scene, passes, tone mappings and antialiasings | `haylen.graphics3d.Materials3D`, `Parameters3D`, `Passes3D`, `ToneMappings3D` and `Antialiasings3D` | [Rendering of 3D](../3d/rendering.md#plugins-of-any-language) |
+| Effects of the screen, such as an ambient occlusion | `haylen.graphics3d.ViewEffects3D` | [Post-processing](../3d/post-processing.md#effects-of-plugins-of-any-language) |
 | Effects of the camera | `haylen.graphics3d.PostEffects3D` | [Post-processing](../3d/post-processing.md#effects-of-plugins) |
 | Camera controls | `haylen.graphics3d.CameraControls3D` | [Cameras](../3d/cameras.md#controls-of-plugins) |
 | Operations of the behavior graphs of glTF files | `haylen.graphics3d.BehaviorOperations3D` | [Behaviors](../3d/behaviors.md#plugins-of-any-language) |

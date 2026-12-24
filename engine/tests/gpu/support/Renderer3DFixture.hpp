@@ -4,12 +4,14 @@
 
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -65,6 +67,8 @@ class Renderer3DFixture : public ::testing::TestWithParam<gpu::Api> {
     // Reads the light of the target of `useLight` as the last frame left it.
     [[nodiscard]] graphics::Device::TargetLight readTargetLight();
 
+    // The plugins of the contract that the engine of the test takes, which a test names before its engine starts.
+    std::vector<core::AppPlugins::Entry> appPlugins;
     std::unique_ptr<LoggedErrors> errors;
     std::unique_ptr<OffscreenSurface> surface;
     std::unique_ptr<EngineFixture> fixture;

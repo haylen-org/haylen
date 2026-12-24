@@ -1895,6 +1895,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ContactShadows3D.cpp
     src/3d/graphics/ContractAntialiasing3D.cpp
     src/3d/graphics/ContractShader3D.cpp
+    src/3d/graphics/ContractViewEffect3D.cpp
     src/3d/graphics/Copies3D.cpp
     src/3d/graphics/CopyBlocks3D.cpp
     src/3d/graphics/Crt3D.cpp
@@ -2157,6 +2158,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VolumeTransfer3D.cpp
     src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
+    src/3d/graphics/ViewEffects3DService.cpp
     src/3d/graphics/Views3DService.cpp
     src/3d/graphics/VoxelBlocks3D.cpp
     src/3d/graphics/VoxelGlobalIllumination3D.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `de4feec64d6d4d0f553b8159c13a1d26afd794577472358beb14f83f9bc279b6`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2a8b973f6158f80ff67282a17fa1be1b0984632080291a208f0718aac812f89d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -169,6 +169,153 @@ typedef struct HaylenGraphics3DCameraControl3DInput {
 
 // The id of the type of `HaylenGraphics3DCameraControl3DInput`, the hash of `haylen.graphics3d.CameraControl3D.Input`.
 static const uint64_t HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_INPUT_TYPE = 0xFEFF6F6792BEBDAFULL;
+
+// The level of the 3D renderer on a device.
+enum HaylenGraphics3DViewEffect3DTier { HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TIER_PORTABLE = 0, HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TIER_MODERN = 1 };
+
+// How an effect runs on a device.
+enum HaylenGraphics3DViewEffect3DState { HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_STATE_SUPPORTED = 0, HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_STATE_FALLBACK = 1, HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_STATE_UNSUPPORTED = 2 };
+
+// How the effect runs on a device.
+typedef struct HaylenGraphics3DViewEffect3DSupport {
+    HaylenStruct header;
+    uint32_t state;
+    HaylenString reason;
+} HaylenGraphics3DViewEffect3DSupport;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DSupport`, the hash of `haylen.graphics3d.ViewEffect3D.Support`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_SUPPORT_TYPE = 0x65CABF593159C648ULL;
+
+// What the effect reads of a view beyond its depth and normals.
+typedef struct HaylenGraphics3DViewEffect3DNeeds {
+    HaylenStruct header;
+    bool motion;
+    bool previousLight;
+    float voxelSize;
+    float voxelCenterDistance;
+} HaylenGraphics3DViewEffect3DNeeds;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DNeeds`, the hash of `haylen.graphics3d.ViewEffect3D.Needs`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_NEEDS_TYPE = 0xA2DBFF16BA3A0E5AULL;
+
+// The images of the light of the screen that the effect writes. An effect writes every pixel of them, and keeps what an effect before it wrote by drawing over or under it.
+typedef struct HaylenGraphics3DViewEffect3DOutputs {
+    HaylenStruct header;
+    uint32_t occlusion;
+    bool reflections;
+    bool indirect;
+} HaylenGraphics3DViewEffect3DOutputs;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DOutputs`, the hash of `haylen.graphics3d.ViewEffect3D.Outputs`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_OUTPUTS_TYPE = 0x880D1CB443084755ULL;
+
+// The matrices of one eye of a view and the numbers that turn a pixel and a depth of its depth image into a point in the space of the camera and back, which the functions of `haylen/3d/view3d.glsl` of the shader library take as four rows.
+typedef struct HaylenGraphics3DViewEffect3DEye {
+    HaylenStruct header;
+    HaylenMat4 viewMatrix;
+    HaylenMat4 projection;
+    HaylenVec4 size;
+    HaylenVec4 scales;
+    HaylenVec4 offsets;
+    HaylenVec4 depth;
+} HaylenGraphics3DViewEffect3DEye;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DEye`, the hash of `haylen.graphics3d.ViewEffect3D.Eye`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_EYE_TYPE = 0xEF85414165950BFAULL;
+
+// A light of the view that asks for contact shadows, in the space of the camera.
+typedef struct HaylenGraphics3DViewEffect3DContactLight {
+    HaylenStruct header;
+    HaylenVec3 direction;
+    HaylenVec3 position;
+    bool positional;
+    float range;
+    uint32_t channel;
+} HaylenGraphics3DViewEffect3DContactLight;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DContactLight`, the hash of `haylen.graphics3d.ViewEffect3D.ContactLight`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_CONTACT_LIGHT_TYPE = 0x780E7B74D64401CDULL;
+
+// A level of the volume of voxels, whose voxels are twice as large as those of the level before. Its four numbers are those of the block `haylen_voxels` of `haylen/3d/voxels3d.glsl`.
+typedef struct HaylenGraphics3DViewEffect3DVoxelLevel {
+    HaylenStruct header;
+    uint64_t light;
+    uint64_t smaller;
+    HaylenVec4 place;
+    HaylenVec4 lowest;
+    HaylenVec4 highest;
+} HaylenGraphics3DViewEffect3DVoxelLevel;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DVoxelLevel`, the hash of `haylen.graphics3d.ViewEffect3D.VoxelLevel`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_VOXEL_LEVEL_TYPE = 0xA29AB555EC115967ULL;
+
+// The volume of voxels around the camera, with the light of the world.
+typedef struct HaylenGraphics3DViewEffect3DVoxels {
+    HaylenStruct header;
+    const HaylenGraphics3DViewEffect3DVoxelLevel* levels;
+    size_t levelsCount;
+    HaylenVec4 counts;
+    uint64_t sampler;
+} HaylenGraphics3DViewEffect3DVoxels;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DVoxels`, the hash of `haylen.graphics3d.ViewEffect3D.Voxels`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_VOXELS_TYPE = 0x8A32A1297405B3ECULL;
+
+// The place of the view in the larger image that it draws a part of, as each tile of a capture does, in pixels.
+typedef struct HaylenGraphics3DViewEffect3DTile {
+    HaylenStruct header;
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+    int32_t reach;
+    uint64_t capture;
+} HaylenGraphics3DViewEffect3DTile;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DTile`, the hash of `haylen.graphics3d.ViewEffect3D.Tile`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TILE_TYPE = 0xC33985AE381174C9ULL;
+
+// The view that the effect draws for. Images are the ids of `haylen.gpu.NativeInterop`, which `haylen.gpu.GraphicsDevice` takes as its images too, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye. The lists stay valid until `render` returns.
+typedef struct HaylenGraphics3DViewEffect3DFrame {
+    HaylenStruct header;
+    uint64_t view;
+    uint64_t frame;
+    uint64_t stillFrames;
+    uint32_t tier;
+    HaylenVec2 size;
+    const HaylenGraphics3DViewEffect3DEye* eyes;
+    size_t eyesCount;
+    uint64_t depth;
+    float farDepth;
+    uint64_t normals;
+    uint64_t motion;
+    bool history;
+    uint64_t previousDepth;
+    const HaylenGraphics3DViewEffect3DEye* previousEyes;
+    size_t previousEyesCount;
+    uint64_t previousLight;
+    HaylenGraphics3DViewEffect3DVoxels voxels;
+    uint64_t occlusion;
+    uint64_t reflections;
+    uint64_t indirect;
+    HaylenGraphics3DViewEffect3DOutputs written;
+    const HaylenGraphics3DViewEffect3DContactLight* contactLights;
+    size_t contactLightsCount;
+    float pixelsPerPoint;
+    HaylenGraphics3DViewEffect3DTile tile;
+} HaylenGraphics3DViewEffect3DFrame;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DFrame`, the hash of `haylen.graphics3d.ViewEffect3D.Frame`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_FRAME_TYPE = 0x8644A8F33B9F93C6ULL;
+
+// How the effect draws in the tiles of a capture otherwise than in a whole view.
+typedef struct HaylenGraphics3DViewEffect3DTileChange {
+    HaylenStruct header;
+    HaylenString sentence;
+} HaylenGraphics3DViewEffect3DTileChange;
+
+// The id of the type of `HaylenGraphics3DViewEffect3DTileChange`, the hash of `haylen.graphics3d.ViewEffect3D.TileChange`.
+static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TILE_CHANGE_TYPE = 0x677494155B3E7FA9ULL;
 
 // How a camera projects the world.
 enum HaylenGraphics3DCameras3DProjection { HAYLEN_GRAPHICS3D_CAMERAS3D_PROJECTION_PERSPECTIVE = 0, HAYLEN_GRAPHICS3D_CAMERAS3D_PROJECTION_ORTHOGRAPHIC = 1 };
@@ -773,6 +920,20 @@ typedef struct HaylenGraphics3DCameraControl3DTable {
     void (*destroy)(void* self, uint64_t control);
 } HaylenGraphics3DCameraControl3DTable;
 
+// An effect of the screen that a plugin runs on the surfaces of the 3D views whose cameras name it, before those surfaces light themselves, as the built-in ambient occlusion, contact shadows, reflections and global illumination do. A view draws its opaque and masked surfaces into a depth image and an image of their normals and roughness, and then runs its effects, which write the light of the screen that the lit surfaces read: how much of the light of the sky reaches each pixel, the contact shadows, the reflections and the indirect light. The effect records its work between the passes of the view on the device that `getGraphicsDevice` of `haylen.gpu.Device` hands out, or through the native scopes of `haylen.gpu.NativeInterop`, and both take the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
+typedef struct HaylenGraphics3DViewEffect3DTable {
+    // Returns how the effect runs on the device. The renderer asks it, `getNeeds` and `getOutputs` in every frame of every view that names the effect, so an effect whose options change answers with the new ones.
+    HaylenResult (*getSupport)(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DSupport* result, HaylenError* error);
+    // Returns what the effect reads of a view beyond its depth and normals.
+    HaylenResult (*getNeeds)(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DNeeds* result, HaylenError* error);
+    // Returns the images that the effect writes.
+    HaylenResult (*getOutputs)(void* self, uint32_t tier, HaylenGraphics3DViewEffect3DOutputs* result, HaylenError* error);
+    // Draws the effect into every pixel of the images that `getOutputs` names, between the passes of the view.
+    HaylenResult (*render)(void* self, const HaylenGraphics3DViewEffect3DFrame* frame, bool* result, HaylenError* error);
+    // Writes the sentences that say how the effect draws in the tiles of a capture, or none where it draws there as it draws a whole view.
+    HaylenResult (*listTileChanges)(void* self, uint32_t reach, HaylenSink changes, HaylenError* error);
+} HaylenGraphics3DViewEffect3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DAntialiasings3DTable`.
 static const char HAYLEN_GRAPHICS3D_ANTIALIASINGS3D_SERVICE[] = "haylen.graphics3d.Antialiasings3D";
 
@@ -1023,6 +1184,17 @@ typedef struct HaylenGraphics3DToneMappings3DTable {
     // Removes a tone mapping.
     HaylenResult (*remove)(void* self, HaylenHandle toneMapping, HaylenError* error);
 } HaylenGraphics3DToneMappings3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DViewEffects3DTable`.
+static const char HAYLEN_GRAPHICS3D_VIEW_EFFECTS3D_SERVICE[] = "haylen.graphics3d.ViewEffects3D";
+
+// The effects of the screen of plugins, which the 3D views whose cameras name them run on their surfaces before they light themselves, in the order that the camera names them with the built-in ones, until they are removed or their owners end.
+typedef struct HaylenGraphics3DViewEffects3DTable {
+    // Adds an effect under a name that the `effects` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another effect has.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject effect, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an effect.
+    HaylenResult (*remove)(void* self, HaylenHandle effect, HaylenError* error);
+} HaylenGraphics3DViewEffects3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DViews3DTable`.
 static const char HAYLEN_GRAPHICS3D_VIEWS3D_SERVICE[] = "haylen.graphics3d.Views3D";

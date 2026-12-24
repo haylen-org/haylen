@@ -24,19 +24,23 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ToneMappings3DClient.hpp"
+#include "haylen/3d/graphics/ViewEffect3DClient.hpp"
+#include "haylen/3d/graphics/ViewEffects3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/test/FakeGraphics3DViewEffect3D.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
 
 namespace haylen::graphics3d {
 
-// The services of the 3D renderer that plugins of every language reach through the contract: the effects of the post chain that run in the views whose cameras name them, the passes that draw with the materials of plugins, the antialiasing methods that smooth the views whose cameras name them, and the refusals of what they cannot run.
+// The services of the 3D renderer that plugins of every language reach through the contract: the effects of the post chain that run in the views whose cameras name them, the passes that draw with the materials of plugins, the antialiasing methods that smooth the views whose cameras name them, the effects of the screen, and the refusals of what they cannot run.
 class Graphics3DContractTest : public ::testing::Test {
   protected:
     // An antialiasing method of a plugin that asks for the motion and a jitter, keeps the last frame it smoothed and hands the light of the view back as it is.
@@ -251,6 +255,30 @@ TEST_F(Graphics3DContractTest, HandsTheExposureTheReactiveMaskAndTheColorsOfAVie
 
     EXPECT_EQ(reactiveDraws, 1);
     fixture.engine().getClient<Antialiasings3DClient>().remove(added);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// A plugin that ends while a view waits for the end of the frame takes its effect along: the frame calls the plugin no more, and the light of the sky reaches the surfaces of the view whole, as in a view without the effect.
+TEST_F(Graphics3DContractTest, LightsAViewWithoutTheEffectOfAPluginThatLeftBeforeTheFrameEnded) {
+    const ViewEffects3DClient effects = fixture.engine().getClient<ViewEffects3DClient>();
+    test::FakeGraphics3DViewEffect3D effect;
+    // clang-format off
+    effect.answers.getOutputs = [](ViewEffect3DClient::Tier) { return ViewEffect3DClient::Outputs{.occlusion = 1}; };
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &effects, &effect](core::Engine& engine) {
+        const HaylenHandle added = effects.add("shade", effect.getClient(), 0);
+        camera.effects = {"shade"};
+        engine.getService<Renderer3D>().render(world, camera);
+        effects.remove(added);
+        effect.calls.clear();
+    }));
+    const auto lights = [](const gpu::NullDevice::PassRecord& pass) {
+        return pass.groups.ends_with("shade") && pass.clear == math::Color::white();
+    };
+    // clang-format on
+    fixture.frames(1);
+
+    EXPECT_TRUE(effect.calls.empty());
+    EXPECT_TRUE(std::ranges::any_of(fixture.device().getGpu().getLastFrame().passes, lights));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 

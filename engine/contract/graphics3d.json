@@ -3825,6 +3825,61 @@
       ]
     },
     {
+      "name": "ViewEffects3D",
+      "kind": "registry",
+      "documentation": "The effects of the screen of plugins, which the 3D views whose cameras name them run on their surfaces before they light themselves, in the order that the camera names them with the built-in ones, until they are removed or their owners end.",
+      "lua": {
+        "reason": "An effect of a plugin records its work on the GPU through `haylen.gpu`, which no script reaches, and scripts make effects of a shader with `graphics3d.newEffectMaterial` and pick an effect by its name in the `effects` of a camera."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an effect under a name that the `effects` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another effect has.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the effect, such as `cavityOcclusion`."
+            },
+            {
+              "name": "effect",
+              "type": "object<ViewEffect3D>",
+              "documentation": "The effect, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the effect, or 0 for an effect that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<ViewEffect3D>",
+            "documentation": "The handle of the effect, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an effect.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "effect",
+              "type": "handle<ViewEffect3D>",
+              "documentation": "The effect."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Views3D",
       "kind": "singleton",
       "documentation": "The views of render worlds that plugins draw in a frame, into the screen, into a render target of `haylen.graphics.RenderTargets` or, through the texture of such a target, into anything that shows a texture, such as an image of the UI, a sprite of 2D or a material of 3D.",
@@ -4845,6 +4900,493 @@
               "name": "control",
               "type": "u64",
               "documentation": "The control."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ViewEffect3D",
+      "documentation": "An effect of the screen that a plugin runs on the surfaces of the 3D views whose cameras name it, before those surfaces light themselves, as the built-in ambient occlusion, contact shadows, reflections and global illumination do. A view draws its opaque and masked surfaces into a depth image and an image of their normals and roughness, and then runs its effects, which write the light of the screen that the lit surfaces read: how much of the light of the sky reaches each pixel, the contact shadows, the reflections and the indirect light. The effect records its work between the passes of the view on the device that `getGraphicsDevice` of `haylen.gpu.Device` hands out, or through the native scopes of `haylen.gpu.NativeInterop`, and both take the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.",
+      "lua": {
+        "reason": "An effect of a plugin records its work on the GPU through `haylen.gpu`, which no script reaches, and scripts make effects of a shader with `graphics3d.newEffectMaterial` and pick an effect by its name in the `effects` of a camera."
+      },
+      "enums": [
+        {
+          "name": "Tier",
+          "documentation": "The level of the 3D renderer on a device.",
+          "values": [
+            {
+              "name": "portable",
+              "documentation": "A device whose vertex and fragment stages read no storage buffers, such as that of WebGL2."
+            },
+            {
+              "name": "modern",
+              "documentation": "A device whose vertex and fragment stages read storage buffers."
+            }
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "How an effect runs on a device.",
+          "values": [
+            {
+              "name": "supported",
+              "documentation": "It runs as the effect it is."
+            },
+            {
+              "name": "fallback",
+              "documentation": "It runs another way that the device allows."
+            },
+            {
+              "name": "unsupported",
+              "documentation": "It cannot run there, which leaves its images to the effects around it."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Support",
+          "documentation": "How the effect runs on a device.",
+          "fields": [
+            {
+              "name": "state",
+              "type": "enum<State>",
+              "documentation": "How it runs."
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "documentation": "The sentence that says why, for an effect that runs another way or not at all, which the log writes once."
+            }
+          ]
+        },
+        {
+          "name": "Needs",
+          "documentation": "What the effect reads of a view beyond its depth and normals.",
+          "fields": [
+            {
+              "name": "motion",
+              "type": "bool",
+              "documentation": "Whether the view draws the motion of each pixel since the frame before, which the frame names in `motion` with the depth image of that frame in `previousDepth`."
+            },
+            {
+              "name": "previousLight",
+              "type": "bool",
+              "documentation": "Whether the view keeps the light that it drew in the frame before, which the frame names in `previousLight`."
+            },
+            {
+              "name": "voxelSize",
+              "type": "f32",
+              "documentation": "The size in meters of the smallest voxels of the volume around the camera that holds the light of the world, or 0 for no volume. The effects of a view share one volume, that of the smallest voxels that one of them asks for."
+            },
+            {
+              "name": "voxelCenterDistance",
+              "type": "f32",
+              "documentation": "The distance in meters in front of the camera where the middle of the volume lies."
+            }
+          ]
+        },
+        {
+          "name": "Outputs",
+          "documentation": "The images of the light of the screen that the effect writes. An effect writes every pixel of them, and keeps what an effect before it wrote by drawing over or under it.",
+          "fields": [
+            {
+              "name": "occlusion",
+              "type": "u32",
+              "documentation": "The channels of the occlusion image, as bits: 1 red, the share of the light of the sky that reaches the pixel, and 2 green, 4 blue and 8 alpha, the shadows of the first three lights that ask for contact shadows, 1 where the light arrives and 0 where it does not."
+            },
+            {
+              "name": "reflections",
+              "type": "bool",
+              "documentation": "Whether it writes the image of reflections, as light premultiplied by the share in the alpha that replaces the reflection of the sky."
+            },
+            {
+              "name": "indirect",
+              "type": "bool",
+              "documentation": "Whether it writes the image of indirect light, as illuminance premultiplied by the share in the alpha that replaces the ambient light of the sky."
+            }
+          ]
+        },
+        {
+          "name": "Eye",
+          "documentation": "The matrices of one eye of a view and the numbers that turn a pixel and a depth of its depth image into a point in the space of the camera and back, which the functions of `haylen/3d/view3d.glsl` of the shader library take as four rows.",
+          "fields": [
+            {
+              "name": "viewMatrix",
+              "type": "mat4",
+              "documentation": "The matrix from the world to the space of the camera."
+            },
+            {
+              "name": "projection",
+              "type": "mat4",
+              "documentation": "The projection, with the depth range of the graphics API and the reversed depth of the renderer."
+            },
+            {
+              "name": "size",
+              "type": "vec4",
+              "documentation": "The size of the view in pixels and, in the fourth number, 1 for logarithmic depth."
+            },
+            {
+              "name": "scales",
+              "type": "vec4",
+              "documentation": "The scales of the projection along x and y and its shifts by depth."
+            },
+            {
+              "name": "offsets",
+              "type": "vec4",
+              "documentation": "The offsets of the projection along x and y and the two numbers that give the w of clip space from a depth."
+            },
+            {
+              "name": "depth",
+              "type": "vec4",
+              "documentation": "The numbers that turn a depth of the depth image into a distance along the camera."
+            }
+          ]
+        },
+        {
+          "name": "ContactLight",
+          "documentation": "A light of the view that asks for contact shadows, in the space of the camera.",
+          "fields": [
+            {
+              "name": "direction",
+              "type": "vec3",
+              "documentation": "The direction that the light of a directional light travels."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "The position of a point or spot light."
+            },
+            {
+              "name": "positional",
+              "type": "bool",
+              "documentation": "Whether the light has a position."
+            },
+            {
+              "name": "range",
+              "type": "f32",
+              "documentation": "The range of a light with a position, in meters."
+            },
+            {
+              "name": "channel",
+              "type": "u32",
+              "documentation": "The channel of the occlusion image that its shadows take, 1 for green, 2 for blue and 3 for alpha."
+            }
+          ]
+        },
+        {
+          "name": "VoxelLevel",
+          "documentation": "A level of the volume of voxels, whose voxels are twice as large as those of the level before. Its four numbers are those of the block `haylen_voxels` of `haylen/3d/voxels3d.glsl`.",
+          "fields": [
+            {
+              "name": "light",
+              "type": "u64",
+              "documentation": "The image of the light that the surfaces send out, premultiplied by the share of each voxel that they cover."
+            },
+            {
+              "name": "smaller",
+              "type": "u64",
+              "documentation": "The image of the smaller levels of that light."
+            },
+            {
+              "name": "place",
+              "type": "vec4",
+              "documentation": "The row of the level in `haylen_voxel_places`."
+            },
+            {
+              "name": "lowest",
+              "type": "vec4",
+              "documentation": "The row of the level in `haylen_voxel_lowest`, the lowest corner in the world of the voxels that hold light."
+            },
+            {
+              "name": "highest",
+              "type": "vec4",
+              "documentation": "The row of the level in `haylen_voxel_highest`, the highest corner."
+            }
+          ]
+        },
+        {
+          "name": "Voxels",
+          "documentation": "The volume of voxels around the camera, with the light of the world.",
+          "fields": [
+            {
+              "name": "levels",
+              "type": "list<struct<VoxelLevel>>",
+              "documentation": "The levels from the smallest voxels to the largest, or none while no effect of the view asked for a volume or it holds no light yet."
+            },
+            {
+              "name": "counts",
+              "type": "vec4",
+              "documentation": "The numbers of `haylen_voxel_counts`, the voxels of a level along each axis with the count of the levels."
+            },
+            {
+              "name": "sampler",
+              "type": "u64",
+              "documentation": "The sampler that reads the images, a handle of `haylen.gpu.GraphicsDevice`."
+            }
+          ]
+        },
+        {
+          "name": "Tile",
+          "documentation": "The place of the view in the larger image that it draws a part of, as each tile of a capture does, in pixels.",
+          "fields": [
+            {
+              "name": "x",
+              "type": "i32",
+              "documentation": "The left edge of the view in the image."
+            },
+            {
+              "name": "y",
+              "type": "i32",
+              "documentation": "The top edge of the view in the image."
+            },
+            {
+              "name": "width",
+              "type": "i32",
+              "documentation": "The width of the image."
+            },
+            {
+              "name": "height",
+              "type": "i32",
+              "documentation": "The height of the image."
+            },
+            {
+              "name": "reach",
+              "type": "i32",
+              "documentation": "The most pixels that the effect reads away from a pixel, or 0 for a view that draws its whole image."
+            },
+            {
+              "name": "capture",
+              "type": "u64",
+              "documentation": "The number of the capture that the view draws for, or 0 for a view of the screen."
+            }
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "The view that the effect draws for. Images are the ids of `haylen.gpu.NativeInterop`, which `haylen.gpu.GraphicsDevice` takes as its images too, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye. The lists stay valid until `render` returns.",
+          "fields": [
+            {
+              "name": "view",
+              "type": "u64",
+              "documentation": "The slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot."
+            },
+            {
+              "name": "frame",
+              "type": "u64",
+              "documentation": "The count of the frames that the slot drew before this one, from 0 in its first frame, which the noise of an effect follows and repeats after 64 frames."
+            },
+            {
+              "name": "stillFrames",
+              "type": "u64",
+              "documentation": "The count of the frames in a row that drew the same camera, instances, surfaces and lights."
+            },
+            {
+              "name": "tier",
+              "type": "enum<Tier>",
+              "documentation": "The tier of the renderer."
+            },
+            {
+              "name": "size",
+              "type": "vec2",
+              "documentation": "The size of each eye in pixels."
+            },
+            {
+              "name": "eyes",
+              "type": "list<struct<Eye>>",
+              "documentation": "The eyes of the view in the order of the layers of its images, one, or two for a view of two eyes."
+            },
+            {
+              "name": "depth",
+              "type": "u64",
+              "documentation": "The depth image."
+            },
+            {
+              "name": "farDepth",
+              "type": "f32",
+              "documentation": "The depth that the depth image holds where no surface drew."
+            },
+            {
+              "name": "normals",
+              "type": "u64",
+              "documentation": "The image that holds the world normal folded onto an octahedron in its red and green channels, the roughness in its blue one and the identity of the instance in its alpha."
+            },
+            {
+              "name": "motion",
+              "type": "u64",
+              "documentation": "The image that holds the distance in pixels that each pixel moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, where the effect asked for it."
+            },
+            {
+              "name": "history",
+              "type": "bool",
+              "documentation": "Whether `previousDepth`, `previousEyes` and `previousLight` hold the frame before of the same view."
+            },
+            {
+              "name": "previousDepth",
+              "type": "u64",
+              "documentation": "The depth image of the frame before, where the effect asked for the motion."
+            },
+            {
+              "name": "previousEyes",
+              "type": "list<struct<Eye>>",
+              "documentation": "The eyes of the frame before."
+            },
+            {
+              "name": "previousLight",
+              "type": "u64",
+              "documentation": "The light of the frame before without exposure, where the effect asked for it."
+            },
+            {
+              "name": "voxels",
+              "type": "struct<Voxels>",
+              "documentation": "The volume of voxels, where the effect asked for one."
+            },
+            {
+              "name": "occlusion",
+              "type": "u64",
+              "documentation": "The occlusion image, of 8 bits in each of its four channels."
+            },
+            {
+              "name": "reflections",
+              "type": "u64",
+              "documentation": "The image of reflections, of half floats, light without exposure."
+            },
+            {
+              "name": "indirect",
+              "type": "u64",
+              "documentation": "The image of indirect light, of half floats, light without exposure."
+            },
+            {
+              "name": "written",
+              "type": "struct<Outputs>",
+              "documentation": "What the effects before this one wrote in this frame. An image that none of them wrote holds nothing of this frame."
+            },
+            {
+              "name": "contactLights",
+              "type": "list<struct<ContactLight>>",
+              "documentation": "The lights that ask for contact shadows, in the order of their channels, three at most."
+            },
+            {
+              "name": "pixelsPerPoint",
+              "type": "f32",
+              "documentation": "The pixels of the view in a point of the screen, so a pattern keeps one size on every density."
+            },
+            {
+              "name": "tile",
+              "type": "struct<Tile>",
+              "documentation": "The place of the view in the image that it draws a part of."
+            }
+          ]
+        },
+        {
+          "name": "TileChange",
+          "documentation": "How the effect draws in the tiles of a capture otherwise than in a whole view.",
+          "fields": [
+            {
+              "name": "sentence",
+              "type": "string",
+              "documentation": "The sentence that says it, such as a reach that the effect cuts there."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getSupport",
+          "documentation": "Returns how the effect runs on the device. The renderer asks it, `getNeeds` and `getOutputs` in every frame of every view that names the effect, so an effect whose options change answers with the new ones.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tier",
+              "type": "enum<Tier>",
+              "documentation": "The tier of the renderer on the device."
+            }
+          ],
+          "returns": {
+            "type": "struct<Support>",
+            "documentation": "How it runs, whose sentence stays valid until the next call."
+          }
+        },
+        {
+          "name": "getNeeds",
+          "documentation": "Returns what the effect reads of a view beyond its depth and normals.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tier",
+              "type": "enum<Tier>",
+              "documentation": "The tier of the renderer on the device."
+            }
+          ],
+          "returns": {
+            "type": "struct<Needs>",
+            "documentation": "What it reads."
+          }
+        },
+        {
+          "name": "getOutputs",
+          "documentation": "Returns the images that the effect writes.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tier",
+              "type": "enum<Tier>",
+              "documentation": "The tier of the renderer on the device."
+            }
+          ],
+          "returns": {
+            "type": "struct<Outputs>",
+            "documentation": "The images."
+          }
+        },
+        {
+          "name": "render",
+          "documentation": "Draws the effect into every pixel of the images that `getOutputs` names, between the passes of the view.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "struct<Frame>",
+              "documentation": "The view."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the images still change in a view that holds still, such as while samples gather over frames, so an app that redraws on change keeps drawing."
+          }
+        },
+        {
+          "name": "listTileChanges",
+          "documentation": "Writes the sentences that say how the effect draws in the tiles of a capture, or none where it draws there as it draws a whole view.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "reach",
+              "type": "u32",
+              "documentation": "The most pixels that the effect reads away from a pixel of a tile."
+            },
+            {
+              "name": "changes",
+              "type": "sink<TileChange>",
+              "documentation": "The sink that takes the sentences."
             }
           ]
         }
