@@ -117,8 +117,10 @@ class HaylenSplash {
         }
     }
 
-    // Follows the runtime through the callbacks of `Module.haylen`: its downloads, the end of the splash, the turn screen and the errors that keep the app from starting, which replace the bar, while the runtime shows the errors of an app that runs on its error screen.
-    follow(haylen) {
+    // Follows the runtime through the callbacks of `Module.haylen`: its downloads, the end of the splash, the turn screen and the errors that keep the app from starting, which replace the bar, while the runtime shows the errors of an app that runs on its error screen. The runtime script that does not load or that the browser cannot run tells no callback, so the splash hears it from the page, by the absolute address of the script on a page that holds scripts of others too.
+    follow(haylen, script = null) {
+        this.haylen = haylen;
+        window.addEventListener("error", (event) => this.hearScript(event, script), true);
         haylen.onLoadProgress = (progress) => this.progress(progress);
         haylen.onStarted = () => {
             this.started = true;
@@ -126,6 +128,24 @@ class HaylenSplash {
         haylen.onSplashEnded = ({ fadeOut }) => this.hide(fadeOut);
         haylen.onTurnDevice = (screen) => this.turn(screen);
         haylen.onError = (error) => this.failStart(error);
+    }
+
+    // An error event without an error, such as the one of a layout that settles late, belongs to no script that failed. The runtime tells its own failures through `onError` once its script ran.
+    hearScript(event, script) {
+        const unloaded = event.target instanceof HTMLScriptElement;
+        const address = unloaded ? event.target.src : event.filename;
+        if (this.started || this.haylen.editor !== undefined || (script !== null && address !== script) || (!unloaded && !event.error)) {
+            return;
+        }
+
+        const name = new URL(address, document.baseURI).pathname.split("/").pop();
+        if (unloaded) {
+            this.failStart(new Error("The script \"" + name + "\" could not be loaded. Check the connection to the internet and load the page again."));
+        } else if (event.error instanceof SyntaxError) {
+            this.failStart(new Error("The browser could not read the script \"" + name + "\": " + event.error.message + ". Update the browser, or upload every file of the site again."));
+        } else {
+            this.failStart(new Error(event.error.message ?? String(event.error)));
+        }
     }
 
     failStart(error) {
