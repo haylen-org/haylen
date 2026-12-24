@@ -6424,7 +6424,7 @@ A `Presentation`, named `haylen.Presentation` in messages, shows a screen over e
 
 ### presentation:dismiss(options)
 
-Plays the transition back and removes the screen once the presentation left. The table `options` is optional: `result` is the value that whoever presented it receives, which JSON holds, and `transition` is the [transition](#transitions) of the dismissal. A presentation that leaves already stays as it is. A result that JSON cannot hold raises the errors of the [JSON values of `haylen.storage`](storage.md#json-values), and a table with another key raises `Unknown option "<key>".`.
+Plays the transition back and removes the screen once the presentation left. The table `options` is optional: `result` is the value that whoever presented it receives, which JSON holds, and `transition` is the [transition](#transitions) of the dismissal. A presentation that is still arriving goes back from where it shows, and one that has not shown yet leaves unseen. A presentation that leaves already stays as it is. A result that JSON cannot hold raises the errors of the [JSON values of `haylen.storage`](storage.md#json-values), and a table with another key raises `Unknown option "<key>".`.
 
 ```lua
 -- A picker hands what the person picked to whoever presented it.

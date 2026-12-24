@@ -1098,6 +1098,32 @@ TEST_F(NavigationTest, KeepsTheDismissalOfTheHookThatTellsTheScreenItAppeared) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A presentation dismissed while it arrives goes back from where it shows, and one dismissed before it showed leaves unseen.
+TEST_F(NavigationTest, SendsAPresentationBackFromWhereItIs) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        nearest = 1
+        ui.addNavigationEffect('watched', function(frame)
+            nearest = math.min(nearest, frame.distance)
+            return {opacity = 1 - frame.distance}
+        end)
+        function open() return ui.present({build = function() return ui.column{ui.label{text = 'Loading'}} end}, {transition = {effect = 'watched', duration = 1}}) end
+        sheet = open()
+    )");
+    // clang-format on
+    frames(20);
+    getFixture().runLua("reached = nearest sheet:dismiss()");
+    frames(80);
+    EXPECT_EQ(getFixture().lua("return tostring(reached > 0 and reached < 1) .. ' ' .. tostring(nearest == reached)"), "true true");
+    EXPECT_TRUE(getNavigation().getPresentations().empty());
+
+    getFixture().runLua("nearest = 1 open():dismiss()");
+    frames(80);
+    EXPECT_EQ(getFixture().lua("return tostring(nearest == 1)"), "true");
+    EXPECT_TRUE(getNavigation().getPresentations().empty());
+}
+
 // A change that starts while a splash gives its place away works on the screens that the splash leaves, and a stack that closes there keeps no screen.
 TEST_F(NavigationTest, ChangesTheScreensThatTheHooksOfTheChangeBeforeLeave) {
     // clang-format off

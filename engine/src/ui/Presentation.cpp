@@ -89,6 +89,7 @@ void Presentation::leave(Reason why, core::Json value, const std::optional<Navig
     NavigationEffects::Played leavingEffect = leaving ? navigation.getEffects().get(leaving->effect) : NavigationEffects::Played{};
     const std::shared_ptr<Presentation> self = shared_from_this();
     if (phase == Phase::Arriving) {
+        departure = getDistance();
         finishArriving();
     }
 
@@ -106,6 +107,8 @@ void Presentation::leave(Reason why, core::Json value, const std::optional<Navig
         effect = std::move(leavingEffect);
     }
 
+    // A presentation that had not arrived yet leaves from where it shows, in the share of the time that its way takes, so one that never showed leaves unseen.
+    transition.duration *= 1.0F - departure;
     navigation.beginDisappear(*screen);
     if (phase == Phase::Leaving && transition.isInstant()) {
         finishLeaving();
@@ -209,7 +212,7 @@ float Presentation::getDistance() const {
     case Phase::Shown:
         return 0.0F;
     case Phase::Leaving:
-        return transition.ease.apply(linear);
+        return departure + (1.0F - departure) * transition.ease.apply(linear);
     case Phase::Gone:
         return 1.0F;
     }

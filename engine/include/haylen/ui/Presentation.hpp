@@ -131,7 +131,7 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     Presentation(const Presentation&) = delete;
     Presentation& operator=(const Presentation&) = delete;
 
-    // Plays the transition back and removes the screen once the presentation left, with the result that whoever presented it receives. A presentation that leaves already stays as it is.
+    // Plays the transition back and removes the screen once the presentation left, with the result that whoever presented it receives. A presentation that is still arriving goes back from where it shows, and one that leaves already stays as it is.
     void dismiss(core::Json value = nullptr, const std::optional<NavigationTransition>& transition = std::nullopt);
 
     // Moves a sheet to one of its detents with a glide, and throws `std::invalid_argument` for an index out of its list.
@@ -256,6 +256,9 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     NavigationEffects::Played effect;
     Phase phase = Phase::Arriving;
     float elapsed = 0.0F;
+
+    // How far from showing whole the presentation was as it started to leave, which is 0 unless it was still arriving.
+    float departure = 0.0F;
     core::Json result;
     std::optional<Reason> reason;
     std::size_t detent = 0;
