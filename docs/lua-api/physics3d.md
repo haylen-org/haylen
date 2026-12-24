@@ -1613,7 +1613,8 @@ Returns the state of the wheel at the place `index` after the last step: `positi
 ```lua
 for index = 1, car.wheelCount do
     local wheel = car:wheel(index)
-    wheelModels[index]:setTransform(wheel.position, wheel.rotation)
+    local model = wheelNodes[index]
+    model.worldPosition, model.worldRotation = wheel.position, wheel.rotation
 end
 ```
 
