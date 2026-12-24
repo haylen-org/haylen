@@ -1,5 +1,6 @@
 // The outlines of the mesh instances of a 3D view, from the mask that the instances draw into through the pass `outline` of `haylen/3d/surface3d.glsl`, which holds in each pixel the share that outlined surfaces cover, the share of it in sight and the style times the first share. The exact distance to the nearest covered pixel splits into two searches: `outline3d_search` finds along each row the nearest pixel covered in sight and the nearest covered behind other surfaces, and `outline3d_edge` finds along each column the nearest of those and draws the outline over the destination of the view. A view of two eyes searches the mask of both eyes at once in a pass of two views with the feature `stereo`, and draws the outline of each eye over its destination with the feature `layer`, which reads the layer of the eye that the second number of the settings names.
 @include haylen/3d/stereo3d.glsl
+@include haylen/3d/tone3d.glsl
 
 @feature layer HAYLEN_LAYER
 @variants outline3d_search [stereo]
@@ -75,6 +76,8 @@ layout(binding=1) uniform sampler mask_sampler;
 in vec2 uv;
 out vec4 frag_color;
 
+@include_block haylen_lines3d
+
 // The outline of a style at its distance from the covered pixels, which fades over its last pixel, or out over its glow. A style is its place among the 16 styles of the view over 15.
 vec4 outline3d_paint(float gap, float style, bool behind) {
     int index = int(style * 15.0 + 0.5) * 3;
@@ -91,12 +94,8 @@ vec4 outline3d_paint(float gap, float style, bool behind) {
 
 // The outline in sight draws over the one behind other surfaces, and both leave the share of the pixel that the instances cover, so the outline meets the smoothed edge of the instance.
 void main() {
-    if (lines.x > 0.5) {
-        vec2 pixel = floor(area.xy + uv * area.zw);
-        float line = lines.x > 1.5 ? pixel.y : pixel.x;
-        if (mod(line, 2.0) != lines.y) {
-            discard;
-        }
+    if (haylen_skips_line(lines.xy, area, uv)) {
+        discard;
     }
 
     ivec2 size = ivec2(settings.zw);

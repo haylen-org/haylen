@@ -256,6 +256,7 @@ void main() {
 @end
 
 @fs environment3d_harmonics_fs
+@include_block haylen_cube_face3d
 // The side in pixels of the faces of the level of the sky that the integral reads and that level.
 layout(binding=2) uniform environment3d_harmonics_params {
     vec4 harmonics_settings;
@@ -266,27 +267,6 @@ layout(binding=0) uniform sampler sky_sampler;
 out vec4 frag_harmonic;
 
 const float kPi = 3.14159265358979;
-
-vec3 cube_direction(int face, vec2 place) {
-    float u = place.x;
-    float v = place.y;
-    if (face == 0) {
-        return vec3(1.0, -v, -u);
-    }
-    if (face == 1) {
-        return vec3(-1.0, -v, u);
-    }
-    if (face == 2) {
-        return vec3(u, 1.0, v);
-    }
-    if (face == 3) {
-        return vec3(u, -1.0, -v);
-    }
-    if (face == 4) {
-        return vec3(u, -v, 1.0);
-    }
-    return vec3(-u, -v, -1.0);
-}
 
 // The real spherical harmonic of the band and the order of the pixel, from 0 to 8.
 float harmonic(int index, vec3 d) {
@@ -325,11 +305,11 @@ void main() {
     for (int face = 0; face < 6; ++face) {
         for (int row = 0; row < side; ++row) {
             for (int column = 0; column < side; ++column) {
-                vec2 place = (vec2(float(column), float(row)) + 0.5) / float(side) * 2.0 - 1.0;
-                vec3 direction = cube_direction(face, place);
-                float length_squared = dot(direction, direction);
+                vec2 pixel = vec2(float(column), float(row)) + 0.5;
+                vec2 place = pixel / float(side) * 2.0 - 1.0;
+                float length_squared = 1.0 + dot(place, place);
                 float solid_angle = 4.0 / (float(side * side) * length_squared * sqrt(length_squared));
-                vec3 unit = direction * inversesqrt(length_squared);
+                vec3 unit = haylen_cube_face_direction(face, pixel, float(side));
                 sum += textureLod(samplerCube(sky, sky_sampler), unit, harmonics_settings.y).rgb * harmonic(index, unit) * solid_angle;
             }
         }
