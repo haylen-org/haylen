@@ -6,9 +6,11 @@ from haylen.content.app_models import AppModels
 from haylen.content.asset_task import AssetTask
 from haylen.content.gltf_references import GltfReferences
 from haylen.content.model_tool import ModelTool
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.repository import Repository
 from haylen.model.app_manifest import AppManifest
 from haylen.model.asset_profiles import AssetProfiles
+from haylen.model.model_formats import ModelFormats
 from haylen.model.package_layout import PackageLayout
 
 
@@ -28,13 +30,13 @@ class AppTextures:
     @staticmethod
     def takes(path: str) -> bool:
         """Whether a file is an image that a rule may name, by its package path."""
-        return PackageLayout.asset_path(path) is not None and PurePosixPath(path).suffix.lower() in AppTextures.IMAGES
+        return PackageLayout.asset_path(path) is not None and FileSuffix.of(path) in AppTextures.IMAGES
 
     @staticmethod
     def output(path: str) -> str:
         """The path of the texture of an image, which is the path of the image besides the suffix of an OpenEXR image."""
         image = PurePosixPath(path)
-        return image.with_suffix(AppTextures.TEXTURE).as_posix() if image.suffix == AppTextures.OPENEXR else path
+        return image.with_suffix(AppTextures.TEXTURE).as_posix() if FileSuffix.of(path) == AppTextures.OPENEXR else path
 
     def tasks(self, app: AppManifest, layout: PackageLayout) -> list[AssetTask]:
         """The images of the package that the model tool encodes for its platform."""
@@ -52,14 +54,14 @@ class AppTextures:
                 tasks.append(AssetTask(path, source, path, {"light": True}, functools.partial(self.keep, source)))
             elif profile is not None:
                 tasks.append(self.task(path, source, AssetProfiles.formats(profile, layout.platform), profile))
-            elif source.suffix == AppTextures.OPENEXR:
+            elif FileSuffix.of(path) == AppTextures.OPENEXR:
                 tasks.append(self.task(path, source, AppTextures.OPENEXR_FORMATS, AppTextures.OPENEXR_PROFILE))
         return tasks
 
     @staticmethod
     def lights(files: Mapping[str, Path]) -> frozenset[str]:
         """The images that hold the light of the models beside them, which stay as they are, since the blocks of every compressed format show in the dark parts of the light."""
-        models = {path: file for path, file in files.items() if AppModels.takes(path) and file.suffix in AppModels.MODELS}
+        models = {path: file for path, file in files.items() if ModelFormats.is_gltf(path) and AppModels.takes(path)}
         return frozenset(image for path, file in models.items() for image in GltfReferences.lights(GltfReferences.read(file), path))
 
     def keep(self, source: Path, output: Path) -> None:

@@ -3,6 +3,7 @@ from pathlib import Path, PurePosixPath
 from haylen.content.collision_bake import CollisionBake
 from haylen.content.model_tool import ModelTool
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.file_suffix import FileSuffix
 
 
 class ImpostorBake:
@@ -24,7 +25,7 @@ class ImpostorBake:
         if output is None:
             return source.with_name(f"{source.stem}-impostor{ImpostorBake.SUFFIX}").as_posix()
         target = PurePosixPath(output)
-        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or target.suffix != ImpostorBake.SUFFIX:
+        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or FileSuffix.of(target) != ImpostorBake.SUFFIX:
             raise InvalidOptionError(f'The output "{output}" is no GLB file in the content of the app. Name one such as "models/tree-impostor{ImpostorBake.SUFFIX}", without "content/".')
         if target == source:
             raise InvalidOptionError(f'The output "{output}" is the model itself. Name another file, since the app shows the model up close and its impostor from far away.')

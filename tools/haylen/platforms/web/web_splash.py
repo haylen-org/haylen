@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from haylen.core.file_suffix import FileSuffix
 from haylen.model.app_colors import AppColors
 from haylen.model.resolved_product import ResolvedProduct
 
@@ -33,7 +34,7 @@ class WebSplash:
 
     @property
     def file(self) -> str:
-        return f"splash{self.logo.suffix.lower()}"
+        return f"splash{FileSuffix.of(self.logo)}"
 
     def describe(self) -> dict[str, str]:
         described = {"logo": self.file, "background": self.background}

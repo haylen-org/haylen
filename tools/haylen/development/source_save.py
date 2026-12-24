@@ -2,6 +2,7 @@ import dataclasses
 from pathlib import Path
 
 from haylen.core.errors.development_error import DevelopmentError
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.staged_files import StagedFiles
 from haylen.development.development_client import DevelopmentClient
 from haylen.shaders.app_shaders import AppShaders
@@ -21,7 +22,7 @@ class SourceSave:
         shaders = folder / "content" / "shaders"
         parts = self.path.split("/") if isinstance(self.path, str) else []
         named = parts[:2] == ["content", "shaders"] and len(parts) > 2 and not any(part.startswith(".") or not part or "\\" in part or ":" in part for part in parts)
-        if not named or not self.path.endswith(AppShaders.GRAPH) or not isinstance(self.text, str):
+        if not named or FileSuffix.of(self.path) != AppShaders.GRAPH or not isinstance(self.text, str):
             raise DevelopmentError(f'An app saves only material graphs, under a path such as "content/shaders/lava{AppShaders.GRAPH}".')
         target = folder / self.path
         if not target.resolve().is_relative_to(shaders.resolve()):

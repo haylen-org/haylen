@@ -5,6 +5,7 @@ from typing import ClassVar
 from haylen.content.collision_bake import CollisionBake
 from haylen.content.model_tool import ModelTool
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.model.model_formats import ModelFormats
 
 
 class LightmapBake:
@@ -36,7 +37,7 @@ class LightmapBake:
         if output is None:
             return source.with_name(f"{source.stem}-lit{source.suffix}").as_posix()
         target = PurePosixPath(output)
-        if target.suffix not in CollisionBake.SUFFIXES or target.parent != source.parent:
+        if not ModelFormats.is_gltf(output) or target.parent != source.parent:
             raise InvalidOptionError(f'The output "{output}" is no glTF file beside the model. Name one such as "{LightmapBake.output_of(model, None)}".')
         if target == source:
             raise InvalidOptionError(f'The output "{output}" is the model itself, which the next bake reads again. Name another file beside it.')

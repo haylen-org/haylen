@@ -14,6 +14,7 @@
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/io/Path.hpp"
 #include "haylen/math/Color.hpp"
 #include "model/EncoderThreads.hpp"
 #include "model/OutputFile.hpp"
@@ -112,7 +113,7 @@ math::Vec3 ImpostorBaker::encodeLight(math::Vec3 light) noexcept {
 
 std::filesystem::path ImpostorBaker::placeOutput(const Request& request) {
     const std::filesystem::path name(request.output);
-    if (name.extension() != ".glb") {
+    if (io::Path::lowercaseExtension(request.output) != ".glb") {
         throw std::invalid_argument(std::format("The output \"{}\" is no GLB file. Name a \".glb\" file.", request.output));
     }
 

@@ -10,6 +10,7 @@ from haylen.content.prepared_assets import PreparedAssets
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.file_stamps import FileStamps
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.repository import Repository
 from haylen.core.staged_files import StagedFiles
 from haylen.core.tooling_context import ToolingContext
@@ -129,7 +130,7 @@ class ImportedModels:
                 buffers = GltfReferences.paths(GltfReferences.read(source), path, "buffers")
                 found[path] = [name for name in (path, *buffers) if name not in shared and name != ModelFormats.output(path)]
             else:
-                materials = [layout.to_package(Path(name)) for name in record[path]["reads"] if Path(name).suffix.lower() == ImportedModels.MATERIALS]
+                materials = [layout.to_package(Path(name)) for name in record[path]["reads"] if FileSuffix.of(name) == ImportedModels.MATERIALS]
                 found[path] = [name for name in materials if name is not None]
         return found
 

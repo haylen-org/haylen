@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.model.core_contributions import CoreContributions
@@ -61,7 +62,7 @@ class ToolExtension:
 
     def takes(self, path: str) -> bool:
         """Whether the extension takes a file by the suffixes that its `files` name, such as `.tmx`."""
-        return any(path.endswith(suffix) for suffix in self.files)
+        return FileSuffix.ends_with(path, self.files)
 
     def command(self) -> list[object]:
         """The command that starts the extension on this machine: uv with the module and the lock of the folder `tooling` of the plugin, or the prebuilt executable of this machine."""

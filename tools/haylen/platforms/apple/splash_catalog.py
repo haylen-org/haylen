@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.repository import Repository
 from haylen.model.app_colors import AppColors
 from haylen.model.app_manifest import AppManifest
@@ -43,14 +44,14 @@ class SplashCatalog:
     def write(tree: GeneratedTree, app: AppManifest, engine_logo: Path) -> None:
         splash = app.section("splash")
         logo = app.folder / "content" / str(splash["logo"]) if splash.get("logo") else engine_logo
-        if logo.suffix.lower() not in SplashCatalog.LOGO_SUFFIXES:
+        if FileSuffix.of(logo) not in SplashCatalog.LOGO_SUFFIXES:
             raise InvalidManifestError(
                 f'The splash logos of Apple platforms are PNG, JPEG, SVG or PDF images, so `{Repository.shown(logo)}` does not fit. Give "splash.logo" of `{app.origin}` an image in one of those formats.',
                 origin=app.origin,
             )
-        name = f"splash-logo{logo.suffix.lower()}"
+        name = f"splash-logo{FileSuffix.of(logo)}"
         image: dict = {"images": [{"filename": name, "idiom": "universal"}], **SplashCatalog.INFO}
-        if logo.suffix.lower() == ".svg":
+        if FileSuffix.of(logo) == ".svg":
             image["properties"] = {"preserves-vector-representation": True}
         dark = AppColors.components(str(splash["darkBackground"])) if "darkBackground" in splash else None
 

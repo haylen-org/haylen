@@ -12,6 +12,7 @@
 #include "3d/graphics/GltfMeshReader3D.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/io/Path.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "model/GltfFileWriter.hpp"
 #include "model/MeshRepacker.hpp"
@@ -36,7 +37,7 @@ void ModelPreparer::Options::describe(core::TypeBuilder<Options>& type) {
 }
 
 ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
-    const std::filesystem::path extension = request.output.extension();
+    const std::string extension = io::Path::lowercaseExtension(request.output.generic_string());
     if (extension != ".glb" && extension != ".gltf") {
         throw std::invalid_argument(std::format("The output \"{}\" is no glTF file. A preparation writes \".glb\" and \".gltf\" files, such as \"models/ship.glb\".", request.output.generic_string()));
     }

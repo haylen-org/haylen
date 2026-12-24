@@ -1,5 +1,7 @@
 from pathlib import PurePosixPath
 
+from haylen.core.file_suffix import FileSuffix
+
 
 class ModelFormats:
     """The formats of the models of apps by the suffixes of their files: glTF, which the engine reads, and the formats that Blender imports without extensions, which the tooling converts into GLB files."""
@@ -11,11 +13,11 @@ class ModelFormats:
     @staticmethod
     def is_imported(path: str) -> bool:
         """Whether a file is a model of a format that Blender imports, by its path."""
-        return PurePosixPath(path).suffix.lower() in ModelFormats.IMPORTED
+        return FileSuffix.of(path) in ModelFormats.IMPORTED
 
     @staticmethod
     def is_gltf(path: str) -> bool:
-        return PurePosixPath(path).suffix.lower() in ModelFormats.GLTF
+        return FileSuffix.of(path) in ModelFormats.GLTF
 
     @staticmethod
     def output(path: str) -> str:

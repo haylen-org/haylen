@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/VertexAnimationBaker3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/io/Path.hpp"
 #include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
@@ -46,7 +47,7 @@ VertexAnimationBaker::Result VertexAnimationBaker::bake(const Request& request) 
 
 std::filesystem::path VertexAnimationBaker::placeOutput(const Request& request) {
     const std::filesystem::path name(request.output);
-    if (name.extension() != ".vertexanimation") {
+    if (io::Path::lowercaseExtension(request.output) != ".vertexanimation") {
         throw std::invalid_argument(std::format("The output \"{}\" is no vertex animation. Name a \".vertexanimation\" file.", request.output));
     }
 

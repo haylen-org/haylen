@@ -30,6 +30,13 @@ class AssetProfilesTest:
         assert AssetProfiles.of_asset(section, "skies/dawn.png") is None
         assert AssetProfiles.of_asset(section, "ui/shop/coin.png")["quality"] == 0.8
 
+    def test_a_rule_matches_the_suffix_of_a_file_in_any_case_and_the_rest_of_its_path_as_it_is(self):
+        for pattern in ("ui/*.png", "ui/*.PNG"):
+            section = {**AssetProfilesTest.TEXTURES, "rules": [{"match": pattern, "profile": "ui"}]}
+            assert AssetProfiles.of_asset(section, "ui/coin.png")["quality"] == 0.8
+            assert AssetProfiles.of_asset(section, "ui/Coin.PNG")["quality"] == 0.8
+            assert AssetProfiles.of_asset(section, "UI/coin.png") is None
+
     def test_names_the_profiles_whose_formats_differ_between_platforms(self):
         assert AssetProfiles.differing_formats(AssetProfilesTest.TEXTURES, ("android", "ios")) == ("ui",)
         assert AssetProfiles.differing_formats(AssetProfilesTest.TEXTURES, ("linux", "windows")) == ()

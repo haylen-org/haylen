@@ -519,7 +519,7 @@
             "required": ["match"],
             "description": "The profile that the files of a pattern take. A rule without a profile keeps its files as they are, so a rule before a wider one leaves some of its files out.",
             "properties": {
-                "match": {"type": "string", "minLength": 1, "description": "A pattern of asset paths, relative to \"content\" or under the prefix \"@<id>/\" of the content of a plugin, such as \"ui/**\" or \"@ocean-kit/**\"."},
+                "match": {"type": "string", "minLength": 1, "description": "A pattern of asset paths, relative to \"content\" or under the prefix \"@<id>/\" of the content of a plugin, such as \"ui/**\" or \"@ocean-kit/**\". The suffix of a file matches in any case, so \"scans/*.obj\" also takes \"scans/Cave.OBJ\"."},
                 "profile": {"$ref": "#/$defs/profileName"}
             }
         },

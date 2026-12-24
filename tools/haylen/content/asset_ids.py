@@ -5,6 +5,7 @@ from pathlib import Path
 from haylen.content.app_textures import AppTextures
 from haylen.core.errors.invalid_asset_id_error import InvalidAssetIdError
 from haylen.core.file_stamps import FileStamps
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.repository import Repository
 from haylen.core.staged_files import StagedFiles
 from haylen.model.package_layout import PackageLayout
@@ -51,7 +52,7 @@ class AssetIds:
                 )
             if not path.with_suffix("").is_file():
                 raise InvalidAssetIdError(f"The file `{shown}` gives an id to `{Repository.shown(path.with_suffix(''))}`, which does not exist. Move the file of the id with its asset, or delete it.")
-            if any(asset.endswith(suffix) for suffix in package.converted):
+            if FileSuffix.ends_with(asset, package.converted):
                 raise InvalidAssetIdError(
                     f"The file `{shown}` gives an id to a file that a tool extension converts, which the package does not carry. Give the id to the asset that the app loads, or delete the file of the id."
                 )

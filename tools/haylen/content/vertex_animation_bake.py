@@ -3,6 +3,7 @@ from pathlib import Path, PurePosixPath
 from haylen.content.collision_bake import CollisionBake
 from haylen.content.model_tool import ModelTool
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.file_suffix import FileSuffix
 
 
 class VertexAnimationBake:
@@ -21,7 +22,7 @@ class VertexAnimationBake:
         if output is None:
             return PurePosixPath(model).with_suffix(VertexAnimationBake.SUFFIX).as_posix()
         target = PurePosixPath(output)
-        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or target.suffix != VertexAnimationBake.SUFFIX:
+        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or FileSuffix.of(target) != VertexAnimationBake.SUFFIX:
             raise InvalidOptionError(f'The output "{output}" is no vertex animation in the content of the app. Name one such as "models/crowd{VertexAnimationBake.SUFFIX}", without "content/".')
         return target.as_posix()
 

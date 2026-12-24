@@ -9,6 +9,7 @@ from typing import ClassVar
 from haylen.cmake.shader_stages import ShaderStages
 from haylen.core.errors.shader_error import ShaderError
 from haylen.core.file_stamps import FileStamps
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.staged_files import StagedFiles
@@ -71,14 +72,14 @@ class AppShaders:
             for path in AppShaders.files(folder):
                 with contextlib.suppress(FileNotFoundError):
                     text = path.read_text(encoding="utf-8")
-                    if path.suffix == AppShaders.GRAPH or re.search(r"^\s*@program\b", text, re.MULTILINE) or AppShaders.SURFACE.search(text) or AppShaders.SKY.search(text):
+                    if FileSuffix.of(path) == AppShaders.GRAPH or re.search(r"^\s*@program\b", text, re.MULTILINE) or AppShaders.SURFACE.search(text) or AppShaders.SKY.search(text):
                         sources.append(path)
         return sources
 
     @staticmethod
     def is_3d(source: Path) -> bool:
         """Whether a source is a material graph, a surface, a sky or a raw shader of 3D, whose variants follow the features of 3D of the app."""
-        if source.suffix == AppShaders.GRAPH:
+        if FileSuffix.of(source) == AppShaders.GRAPH:
             return True
         try:
             text = source.read_text(encoding="utf-8")
@@ -100,7 +101,7 @@ class AppShaders:
     @staticmethod
     def files(folder: Path) -> list[Path]:
         """The sources of the shader language and the material graphs of a folder, in the order of their paths."""
-        return sorted([*folder.rglob("*.glsl"), *folder.rglob(f"*{AppShaders.GRAPH}")])
+        return sorted(path for path in folder.rglob("*") if FileSuffix.of(path) in (".glsl", AppShaders.GRAPH))
 
     @staticmethod
     def source_stamp(package: PackageLayout) -> str:
@@ -112,7 +113,7 @@ class AppShaders:
         """Hashes the name and the content of sources of the shader language, which any source may include, so a digest changes exactly when one of them changes. No source includes a material graph, so a graph that changes compiles alone."""
         hashed = hashlib.sha256()
         for name, path in files.items():
-            if path.suffix == AppShaders.GRAPH:
+            if FileSuffix.of(path) == AppShaders.GRAPH:
                 continue
             with contextlib.suppress(FileNotFoundError):
                 hashed.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
@@ -168,7 +169,7 @@ class AppShaders:
                 continue
             # The package of a shader of 3D also follows the features of 3D that the app or its own graph leaves out.
             left_out = ",".join(self.left_out(source, AppShaders.owner(prefix), str(package.to_package(source))))
-            graph = AppShaders.file_digest(source) if source.suffix == AppShaders.GRAPH else ""
+            graph = AppShaders.file_digest(source) if FileSuffix.of(source) == AppShaders.GRAPH else ""
             inputs = hashlib.sha256(f"{shared}:{name}:{left_out}:{graph}".encode()).hexdigest()
             entry = {"inputs": inputs, "package": AppShaders.file_digest(output)}
             if entry["package"] is None or record.get(name) != entry:
@@ -258,7 +259,7 @@ class AppShaders:
     @staticmethod
     def check_source(source: Path, text: str, owner: str, path: str) -> None:
         """Refuses a source that declares no program of a kind that the engine draws with, or another program than its library asks for, and a material graph beside a source of the same name, which would write the same package."""
-        if source.suffix == AppShaders.GRAPH:
+        if FileSuffix.of(source) == AppShaders.GRAPH:
             if source.with_suffix(".glsl").is_file():
                 rule = f'writes the same package as "{source.stem}.glsl" beside it. Give one of them another name.'
                 raise ShaderError(f"The material graph `{Repository.shown(source)}`{owner} {rule}", path=path, line=0, problem=f"The material graph {rule}")
@@ -304,7 +305,7 @@ class AppShaders:
         if compiled.code != 0:
             output_text = f"{compiled.text}{compiled.error_text}".strip()
             line, problem = AppShaders.problem(source, path, output_text)
-            kind = "material graph" if source.suffix == AppShaders.GRAPH else "shader"
+            kind = "material graph" if FileSuffix.of(source) == AppShaders.GRAPH else "shader"
             message = f"The {kind} `{Repository.shown(source)}`{owner} does not compile, and the Haylen shader compiler names the lines below."
             raise ShaderError(message, path=path, line=line, problem=problem, details=output_text)
 
@@ -338,7 +339,7 @@ class AppShaders:
     @staticmethod
     def graph_features(source: Path) -> list[str] | None:
         """The names in the `features` of a material graph, or nothing for a graph without a list of names and for any other source."""
-        if source.suffix != AppShaders.GRAPH:
+        if FileSuffix.of(source) != AppShaders.GRAPH:
             return None
         try:
             document = json.loads(source.read_text(encoding="utf-8"))

@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from pathlib import PurePosixPath
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.file_suffix import FileSuffix
 
 
 class AssetProfiles:
@@ -37,8 +38,9 @@ class AssetProfiles:
     @staticmethod
     def of_asset(section: Mapping[str, object], asset: str, unmatched: Mapping[str, object] | None = None) -> Mapping[str, object] | None:
         """The profile that an asset takes in a section, from the first rule whose pattern matches its path, or none for an asset whose rule names no profile, which reaches the package as it is, and `unmatched` for an asset that no rule matches."""
+        path = PurePosixPath(FileSuffix.lowered(asset))
         for rule in section.get("rules", ()):
-            if PurePosixPath(asset).full_match(str(rule["match"])):
+            if path.full_match(FileSuffix.lowered(str(rule["match"]))):
                 return section["profiles"][rule["profile"]] if "profile" in rule else None
         return unmatched
 

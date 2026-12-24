@@ -24,15 +24,16 @@ class PreparedAssetsTest:
         }
     }
 
-    def test_an_openexr_image_becomes_a_texture_beside_its_name_without_a_profile(self, tmp_path, monkeypatch):
+    @pytest.mark.parametrize("name", ["studio.exr", "studio.EXR"])
+    def test_an_openexr_image_becomes_a_texture_beside_its_name_without_a_profile(self, tmp_path, monkeypatch, name):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {})
-        fixture.file("skies/studio.exr", b"studio")
+        fixture.file(f"skies/{name}", b"studio")
         layout = fixture.layout()
 
-        assert fixture.assets.update(layout) == ["content/skies/studio.exr"]
-        assert fixture.taken() == [["studio.exr", "--formats", "none", "--mipmaps"]]
+        assert fixture.assets.update(layout) == [f"content/skies/{name}"]
+        assert fixture.taken() == [[name, "--formats", "none", "--mipmaps"]]
         assert layout.files()["content/skies/studio.ktx2"].read_bytes() == b"--formats none --mipmaps studio"
-        assert "content/skies/studio.exr" not in layout.files()
+        assert f"content/skies/{name}" not in layout.files()
         assert not (fixture.app / "content" / "skies" / "studio.ktx2").exists()
 
     def test_an_asset_runs_again_only_when_it_its_profile_its_result_or_the_tool_changed(self, tmp_path, monkeypatch):

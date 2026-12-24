@@ -12,6 +12,7 @@
 #include "3d/gltf/FormatNames3D.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/gltf/GltfWriter3D.hpp"
+#include "haylen/io/Path.hpp"
 #include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
@@ -645,7 +646,7 @@ void GltfRepacker::pad(std::vector<std::uint8_t>& bytes, std::uint8_t value) {
 
 // The buffer is whole on the disk before the file that names it.
 std::size_t GltfRepacker::save(GltfRepacker::File file, const std::filesystem::path& output) {
-    if (output.extension() == ".glb") {
+    if (io::Path::lowercaseExtension(output.generic_string()) == ".glb") {
         const std::vector<std::uint8_t> bytes = gltf::GltfWriter3D::pack(file.json, file.binary);
         OutputFile::write(output, bytes);
         return bytes.size();

@@ -3,13 +3,13 @@ from pathlib import Path, PurePosixPath
 from haylen.content.gltf_references import GltfReferences
 from haylen.content.model_tool import ModelTool
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.repository import Repository
+from haylen.model.model_formats import ModelFormats
 
 
 class CollisionBake:
     """Bakes the convex hulls of the colliders of a glTF file of an app with the model tool of the desktop SDK, which splits the triangle mesh of each collider of a body that moves into convex hulls with V-HACD and writes them into the file through the extension `KHR_physics_rigid_bodies`, so the physics of the file loads in a world."""
-
-    SUFFIXES = (".glb", ".gltf")
 
     def __init__(self, tool: ModelTool) -> None:
         self.tool = tool
@@ -20,7 +20,7 @@ class CollisionBake:
         path = PurePosixPath(model)
         if path.is_absolute() or ".." in path.parts or path.parts[:1] == ("content",):
             raise InvalidOptionError(f'The model "{model}" is no path in the content of the app. Name it as the engine does, such as "models/robot.glb", without "content/".')
-        if path.suffix not in CollisionBake.SUFFIXES:
+        if not ModelFormats.is_gltf(model):
             raise InvalidOptionError(f'The model "{model}" is no glTF file. Name a ".glb" or ".gltf" file.')
         file = app / "content" / Path(*path.parts)
         if not file.is_file():
@@ -32,7 +32,7 @@ class CollisionBake:
         """Returns the path of the file of the content that takes the result of a bake, which has the form of the model and lies beside it when the model names other files, or fails with what to change."""
         path = PurePosixPath(source)
         target = PurePosixPath(output)
-        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or target.suffix != path.suffix:
+        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or FileSuffix.of(target) != FileSuffix.of(path):
             raise InvalidOptionError(f'The output "{output}" is no file of the content of the app of the form of the model. Name one such as "{path.with_stem(path.stem + "-baked")}".')
         if target.parent != path.parent:
             named = GltfReferences.files(GltfReferences.read(app / "content" / Path(*path.parts)), source)

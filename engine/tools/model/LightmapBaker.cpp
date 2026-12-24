@@ -19,6 +19,7 @@
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/io/Path.hpp"
 #include "model/EncoderThreads.hpp"
 #include "model/ExrConverter.hpp"
 #include "model/GltfFileWriter.hpp"
@@ -100,7 +101,8 @@ LightmapBaker::Result LightmapBaker::bake(const Request& request) {
 void LightmapBaker::checkRequest(const Request& request) {
     const std::filesystem::path model(request.model);
     const std::filesystem::path output(request.output);
-    if (output.extension() != ".glb" && output.extension() != ".gltf") {
+    const std::string extension = io::Path::lowercaseExtension(request.output);
+    if (extension != ".glb" && extension != ".gltf") {
         throw std::invalid_argument(std::format("The output \"{}\" is no glTF file. Name a \".glb\" or a \".gltf\" file.", request.output));
     }
 

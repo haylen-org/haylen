@@ -4,9 +4,10 @@ import shutil
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from types import MappingProxyType
 
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.folders import Folders
 from haylen.model.app_manifest import AppManifest
 from haylen.model.asset_profiles import AssetProfiles
@@ -163,7 +164,7 @@ class PackageLayout:
         asset = PackageLayout.asset_path(path)
         if asset is None or not (ModelFormats.is_imported(path) or ModelFormats.is_gltf(path)):
             return False
-        if any(path.endswith(suffix) for suffix in self.converted) or PurePosixPath(path).suffix.lower() in self.loaded:
+        if FileSuffix.ends_with(path, self.converted) or FileSuffix.of(path) in self.loaded:
             return False
         profile = AssetProfiles.of_asset(self.models, asset)
         return profile is None or bool(profile.get("convert", True))
@@ -187,7 +188,7 @@ class PackageLayout:
         replaced = {path for entry in conversions.values() for path in entry["replaces"]}
         found = {}
         for relative, path in self.sources().items():
-            if any(relative.endswith(suffix) for suffix in self.converted) or relative in replaced or (ModelFormats.is_imported(relative) and self.converts(relative)):
+            if FileSuffix.ends_with(relative, self.converted) or relative in replaced or (ModelFormats.is_imported(relative) and self.converts(relative)):
                 continue
             found[relative] = path
 
@@ -209,7 +210,7 @@ class PackageLayout:
         """Every file of the package by its package path, in the order of the paths, which a variant leaves out of the assets it does not keep: the files with the prepared assets of the platform in place of their sources and without the files that these replace, such as the buffer that a prepared `.gltf` file no longer reads. A variant that keeps an asset also keeps every file that the preparation of the asset wrote."""
         record = PreparedRecord.read(PreparedRecord.file(self.prepared))
         replaced = {path for entry in record.values() for path in entry["replaces"]}
-        found = {relative: path for relative, path in self.unprepared().items() if path.suffix not in PackageLayout.CONVERTED and relative not in replaced}
+        found = {relative: path for relative, path in self.unprepared().items() if FileSuffix.of(path) not in PackageLayout.CONVERTED and relative not in replaced}
         found |= PackageLayout.files_under(self.prepared)
         kept = {output for asset, entry in record.items() if self.keeps(asset) for output in entry["outputs"]}
         return {relative: path for relative, path in sorted(found.items()) if relative in kept or self.keeps(relative)}

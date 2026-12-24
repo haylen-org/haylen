@@ -220,7 +220,7 @@ A file exported from a modeling tool is rarely ready for a GPU. Its vertices rep
 }
 ```
 
-A rule gives the models whose asset paths match its pattern a profile, and the first rule that matches a model decides. A rule without a profile keeps its models as they are. So does a model that no rule matches, unless it holds a [large cloud of points](#clouds-of-points). A model of [another format](#models-in-the-content) converts first, and its profile then prepares the GLB file.
+A rule gives the models whose asset paths match its pattern a profile, and the first rule that matches a model decides. The suffix of a file matches in any case, so `*.glb` also takes `Ship.GLB`. A rule without a profile keeps its models as they are. So does a model that no rule matches, unless it holds a [large cloud of points](#clouds-of-points). A model of [another format](#models-in-the-content) converts first, and its profile then prepares the GLB file.
 
 A prepared model keeps the path of its file, so no code changes when a profile does:
 

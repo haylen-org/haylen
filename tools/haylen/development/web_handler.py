@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
+from haylen.core.file_suffix import FileSuffix
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.file_range import FileRange
 
@@ -115,7 +116,7 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
         file = Path(path)
         if file.parent.name == WebHandler.WELL_KNOWN and not file.suffix:
             return "application/json"
-        return WebHandler.MEDIA_TYPES.get(file.suffix.lower()) or super().guess_type(path)
+        return WebHandler.MEDIA_TYPES.get(FileSuffix.of(file)) or super().guess_type(path)
 
     def send_head(self) -> BinaryIO | FileRange | None:
         path = Path(self.translate_path(self.path))

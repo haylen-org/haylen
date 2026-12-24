@@ -2,16 +2,18 @@ import functools
 import shutil
 import tempfile
 from collections.abc import Mapping
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import ClassVar
 
 from haylen.content.asset_task import AssetTask
 from haylen.content.gltf_clouds import GltfClouds
 from haylen.content.gltf_references import GltfReferences
 from haylen.content.model_tool import ModelTool
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.frozen import Frozen
 from haylen.model.app_manifest import AppManifest
 from haylen.model.asset_profiles import AssetProfiles
+from haylen.model.model_formats import ModelFormats
 from haylen.model.package_layout import PackageLayout
 from haylen.shaders.app_shaders import AppShaders
 
@@ -19,9 +21,8 @@ from haylen.shaders.app_shaders import AppShaders
 class AppModels:
     """The glTF files of the content of an app and of its plugins that the model tool prepares. A model takes the profile of the first rule of `models.rules` of `haylen.json` that matches its asset path, and keeps its package path and its form: a GLB file stays one file, and a `.gltf` file takes one buffer beside it in place of the buffers that it named, which leave the package unless another `.gltf` file of the package still reads them. The images beside a model stay where they are and take the profiles of `textures` by their own paths, while the profile of `textures` that the model names encodes the images inside it. The material graphs that the tool makes of the procedural graphs of a model compile beside it, as the graphs of the content do. A model that Blender converted from another format takes the profile of the file that the developer saved. A model without a profile, or whose profile only says how it converts, reaches the package as it is, unless it holds a large cloud of points, which gains an octree by itself."""
 
-    MODELS = frozenset({".glb", ".gltf"})
     # The files whose change prepares a model again: the models and the buffers beside them.
-    PARTS = frozenset({*MODELS, ".bin"})
+    PARTS = frozenset({*ModelFormats.GLTF, ".bin"})
     BUFFER = ".bin"
     # The keys of a profile that decide how Blender converts a model of another format, which the model tool does not read.
     CONVERSION = frozenset({"convert", "scale"})
@@ -40,13 +41,13 @@ class AppModels:
     @staticmethod
     def takes(path: str) -> bool:
         """Whether a file is a part of a model that a rule may name, by its package path."""
-        return PackageLayout.asset_path(path) is not None and PurePosixPath(path).suffix in AppModels.PARTS
+        return PackageLayout.asset_path(path) is not None and FileSuffix.of(path) in AppModels.PARTS
 
     def tasks(self, app: AppManifest, layout: PackageLayout) -> list[AssetTask]:
         """The models of the package that the model tool prepares for its platform."""
         section = app.section("models")
         files = layout.unprepared()
-        models = {path: file for path, file in files.items() if AppModels.takes(path) and file.suffix in AppModels.MODELS}
+        models = {path: file for path, file in files.items() if ModelFormats.is_gltf(path) and AppModels.takes(path)}
         saved = {output: path for path, entry in layout.conversions().items() for output in entry["outputs"]}
         documents = {path: GltfReferences.read(file) for path, file in models.items()}
         found = {path: AssetProfiles.of_asset(section, PackageLayout.asset_path(saved.get(path, path)), AppModels.UNMATCHED) for path in models}
@@ -69,7 +70,7 @@ class AppModels:
                     options,
                     functools.partial(self.prepare, path, {path: models[path], **parts}, options),
                     parts=tuple(files[buffer] for buffer in buffers[path] if buffer in files),
-                    companions=(*([path + AppModels.BUFFER] if models[path].suffix == ".gltf" else []), *(f"{path}.material-{place}.shader" for place in range(len(materials)))),
+                    companions=(*([path + AppModels.BUFFER] if FileSuffix.of(path) != ModelFormats.GLB else []), *(f"{path}.material-{place}.shader" for place in range(len(materials)))),
                     replaces=tuple(buffer for buffer in buffers[path] if buffer in files and buffer not in shared),
                 )
             )

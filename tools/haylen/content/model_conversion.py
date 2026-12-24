@@ -8,6 +8,7 @@ from haylen.content.gltf_references import GltfReferences
 from haylen.content.model_metadata import ModelMetadata
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.file_suffix import FileSuffix
 from haylen.core.repository import Repository
 from haylen.core.staged_files import StagedFiles
 from haylen.core.tooling_context import ToolingContext
@@ -54,7 +55,7 @@ class ModelConversion:
         if output is None:
             return content / "models" / f"{source.stem}{ModelFormats.GLB}"
         target = PurePosixPath(output)
-        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or target.suffix != ModelFormats.GLB:
+        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or FileSuffix.of(target) != ModelFormats.GLB:
             raise InvalidOptionError(f'The output "{output}" is no GLB file of the content of the app. Name one as the engine does, such as "models/ship.glb", without "content/".')
         return content / Path(*target.parts)
 
@@ -100,7 +101,7 @@ class ModelConversion:
         gltf = ModelFormats.is_gltf(source.name)
         if not gltf and not ModelFormats.is_imported(source.name):
             formats = ", ".join(f'"{name}"' for name in ModelFormats.IMPORTED)
-            raise InvalidOptionError(f'The model `{shown}` is of the format "{source.suffix.lower()}", which Haylen does not import. Export it as glTF, or as one of {formats}.')
+            raise InvalidOptionError(f'The model `{shown}` is of the format "{FileSuffix.of(source)}", which Haylen does not import. Export it as glTF, or as one of {formats}.')
         if source.resolve().is_relative_to((app / "content").resolve()):
             raise InvalidOptionError(f"The model `{shown}` lies in the content of the app, whose models every build converts already. Move it out of `content` to keep its GLB file there instead.")
 
@@ -109,7 +110,7 @@ class ModelConversion:
             raise InvalidOptionError(f"The model `{shown}` holds no valid glTF. Name a valid glTF file.")
         target = ModelConversion.import_output(app, source, output)
         converts = not gltf or scale != 1.0 or ModelConversion.uses_archived(document)
-        if not converts and source.suffix.lower() != ModelFormats.GLB:
+        if not converts and FileSuffix.of(source) != ModelFormats.GLB:
             raise InvalidOptionError(f"The model `{shown}` is a glTF file that the app loads as it is. Copy it with the files it names into the content of the app.")
         with StagedFiles.folder(target) as staged:
             if converts:
@@ -128,7 +129,7 @@ class ModelConversion:
         if not source.is_file() or not ModelFormats.is_gltf(source.name):
             raise InvalidOptionError(f"The model `{Repository.shown(source)}` is no glTF file. Name a GLB or glTF file.")
         ModelConversion.check_scale(scale)
-        if output.suffix.lower() != f".{export_format}":
+        if FileSuffix.of(output) != f".{export_format}":
             raise InvalidOptionError(f'The output `{Repository.shown(output)}` does not end with ".{export_format}". Name a file of the format.')
         self.run_blender(source, ["export", source.resolve(), output.resolve(), scale])
         return output

@@ -5,6 +5,7 @@ from typing import ClassVar
 from haylen.content.collision_bake import CollisionBake
 from haylen.content.model_tool import ModelTool
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.file_suffix import FileSuffix
 
 
 class NavmeshBake:
@@ -43,7 +44,7 @@ class NavmeshBake:
         if output is None:
             return PurePosixPath(model).with_suffix(NavmeshBake.SUFFIX).as_posix()
         target = PurePosixPath(output)
-        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or target.suffix != NavmeshBake.SUFFIX:
+        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or FileSuffix.of(target) != NavmeshBake.SUFFIX:
             raise InvalidOptionError(f'The output "{output}" is no navigation mesh in the content of the app. Name one such as "levels/harbor{NavmeshBake.SUFFIX}", without "content/".')
         return target.as_posix()
 

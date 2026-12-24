@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/io/Path.hpp"
 #include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
@@ -84,7 +85,7 @@ NavMeshBaker::NavMeshBaker(const graphics3d::ModelData3D& source, const Request&
 
 std::filesystem::path NavMeshBaker::placeOutput(const Request& request) {
     const std::filesystem::path name(request.output);
-    if (name.extension() != ".navmesh") {
+    if (io::Path::lowercaseExtension(request.output) != ".navmesh") {
         throw std::invalid_argument(std::format("The output \"{}\" is no navigation mesh. Name a \".navmesh\" file.", request.output));
     }
 
