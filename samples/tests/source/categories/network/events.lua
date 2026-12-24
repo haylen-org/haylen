@@ -4,11 +4,11 @@ local haylen = require('haylen')
 local net = require('haylen.net')
 local ui = require('haylen.ui')
 
-local SocketTest = require('categories.network.socket-test')
+local Test = require('harness.test')
 local readout = require('categories.network.readout')
 local services = require('categories.network.services')
 
-local Events = haylen.class('Events', SocketTest)
+local Events = haylen.class('Events', Test)
 
 Events.code = [[
 socket:on('reconnecting', function(attempt, delay) print(attempt, delay) end)
@@ -23,7 +23,7 @@ Events.failing = {initialDelay = 0.5, maxDelay = 2, maxAttempts = 3}
 
 -- Each event of the timeline as a sentence made from its values, keyed by its source and name.
 Events.sentences = {
-    ['socket open'] = function()
+    ['socket connected'] = function()
         return 'The socket connected.'
     end,
     ['socket message'] = function(data, binary)
@@ -32,13 +32,13 @@ Events.sentences = {
     ['socket error'] = function(failure)
         return string.format('The code "%s" with the message "%s".', failure.code, failure.message)
     end,
-    ['socket disconnect'] = function(code, reason)
+    ['socket disconnected'] = function(code, reason)
         return string.format('The connection ended with the code %d%s.', code, Events.reason(reason))
     end,
     ['socket reconnecting'] = function(attempt, delay)
         return string.format('Attempt %d comes in %.2f seconds.', attempt, delay)
     end,
-    ['socket close'] = function(code, reason)
+    ['socket closed'] = function(code, reason)
         return string.format('The socket is done, with the code %d%s.', code, Events.reason(reason))
     end,
     ['bus webSocketConnected'] = function(info)
@@ -71,6 +71,7 @@ end
 
 function Events:init(entry)
     Events.super.init(self, entry)
+    self.sockets = {}
     self.counts = {}
     self.lines = {}
     self.logged = 0
@@ -119,7 +120,7 @@ function Events:enter()
         }},
     }
     for _, name in ipairs(Events.busEvents) do
-        name:connect(function(...)
+        events.on(name, function(...)
             self:record('bus', name, table.pack(...))
         end, {owner = self})
     end
@@ -154,11 +155,12 @@ end
 
 -- Opens a socket, with reconnection when settings are given, and records every event it reports.
 function Events:open(url, reconnect)
-    local socket = self:keep(net.connectWebSocket(url, {reconnect = reconnect or false}))
+    local socket = net.connectWebSocket(url, {reconnect = reconnect or false, owner = self})
+    self.sockets[#self.sockets + 1] = socket
     for _, name in ipairs(Events.socketEvents) do
-        self:on(socket, name, function(...)
+        socket:on(name, function(...)
             self:record('socket', name, table.pack(...))
-        end)
+        end, {owner = self})
     end
 end
 

@@ -1,13 +1,13 @@
--- A socket opened with the `reconnect` option connects again on its own after a lost connection or a failed attempt. Each wait is the previous one times the multiplier, from `initialDelay` up to `maxDelay`, shortened at random by the jitter, and after `maxAttempts` failures in a row the socket gives up and reports `close`. The unreachable server refuses every attempt, so the waits show the whole backoff.
+-- A socket opened with the `reconnect` option connects again on its own after a lost connection or a failed attempt. Each wait is the previous one times the multiplier, from `initialDelay` up to `maxDelay`, shortened at random by the jitter, and after `maxAttempts` failures in a row the socket gives up and reports `closed`. The unreachable server refuses every attempt, so the waits show the whole backoff.
 local haylen = require('haylen')
 local net = require('haylen.net')
 local ui = require('haylen.ui')
 
-local SocketTest = require('categories.network.socket-test')
+local Test = require('harness.test')
 local readout = require('categories.network.readout')
 local services = require('categories.network.services')
 
-local Reconnect = haylen.class('Reconnect', SocketTest)
+local Reconnect = haylen.class('Reconnect', Test)
 
 Reconnect.code = [[
 local socket = net.connectWebSocket(url, {reconnect = {initialDelay = 0.5, maxDelay = 6, multiplier = 2, jitter = 0.25, maxAttempts = 6}})
@@ -124,28 +124,28 @@ function Reconnect:start()
         self.socket:close()
     end
     local url = services[self.target]
-    local socket = self:keep(net.connectWebSocket(url, {reconnect = Reconnect.settings}))
+    local socket = net.connectWebSocket(url, {reconnect = Reconnect.settings, owner = self})
     self.socket = socket
     self:resetWaits()
     self:record('Connecting', url)
-    self:on(socket, 'connected', function()
+    socket:on('connected', function()
         self:record('Event "connected"', 'Connected, so the count of attempts starts over')
-    end)
-    self:on(socket, 'error', function(failure)
+    end, {owner = self})
+    socket:on('error', function(failure)
         self:record('Event "error"', failure.code .. ': ' .. failure.message)
-    end)
-    self:on(socket, 'disconnected', function(code, reason)
+    end, {owner = self})
+    socket:on('disconnected', function(code, reason)
         self:record('Event "disconnected"', string.format('Code %d %s', code, reason))
-    end)
-    self:on(socket, 'reconnecting', function(attempt, delay)
+    end, {owner = self})
+    socket:on('reconnecting', function(attempt, delay)
         self:record('Event "reconnecting"', string.format('Attempt %d in %.2f s', attempt, delay))
         if attempt <= Reconnect.settings.maxAttempts then
             self:set('wait-' .. attempt, {value = delay / Reconnect.settings.maxDelay, tone = 'warning', text = string.format('Waited %.2f s', delay), style = {}})
         end
-    end)
-    self:on(socket, 'closed', function(code, reason)
+    end, {owner = self})
+    socket:on('closed', function(code, reason)
         self:record('Event "closed"', string.format('Code %d%s', code, reason ~= '' and ', ' .. reason or ''))
-    end)
+    end, {owner = self})
 end
 
 return Reconnect

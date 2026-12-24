@@ -3,11 +3,11 @@ local haylen = require('haylen')
 local net = require('haylen.net')
 local ui = require('haylen.ui')
 
-local SocketTest = require('categories.network.socket-test')
+local Test = require('harness.test')
 local readout = require('categories.network.readout')
 local services = require('categories.network.services')
 
-local WebSocket = haylen.class('WebSocket', SocketTest)
+local WebSocket = haylen.class('WebSocket', Test)
 
 WebSocket.code = [[
 local socket = net.connectWebSocket('wss://echo.websocket.org')
@@ -117,23 +117,23 @@ function WebSocket:connect()
         self:record('The socket is "' .. self.socket.state .. '" already')
         return
     end
-    local socket = self:keep(net.connectWebSocket(services.echo))
+    local socket = net.connectWebSocket(services.echo, {owner = self})
     self.socket = socket
     self:record('Called "net.connectWebSocket(url)"', 'Connecting to "' .. socket.url .. '"')
-    self:on(socket, 'connected', function()
+    socket:on('connected', function()
         self:record('Event "connected"', 'The connection is up')
         self:sendText(self.text)
         self:sendText(WebSocket.ping .. readout.millis())
-    end)
-    self:on(socket, 'message', function(data, binary)
+    end, {owner = self})
+    socket:on('message', function(data, binary)
         self:receive(data, binary)
-    end)
-    self:on(socket, 'error', function(failure)
+    end, {owner = self})
+    socket:on('error', function(failure)
         self:record('Event "error"', failure.code .. ': ' .. failure.message)
-    end)
-    self:on(socket, 'closed', function(code, reason)
+    end, {owner = self})
+    socket:on('closed', function(code, reason)
         self:record('Event "closed"', string.format('Code %d%s', code, reason ~= '' and ', ' .. reason or ''))
-    end)
+    end, {owner = self})
 end
 
 function WebSocket:close(code, reason)
