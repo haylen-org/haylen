@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d0daa14b1534d880122c093c85e8372111344c42be1bcffc61ac68d370fc4784`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5ef501c735a0366abde213195e97778a039981fe0bca0fe6fa0e4e81143f17f8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -624,6 +624,16 @@ typedef struct HaylenPhysics3DSimulation3DPush {
 
 // The id of the type of `HaylenPhysics3DSimulation3DPush`, the hash of `haylen.physics3d.Simulation3D.Push`.
 static const uint64_t HAYLEN_PHYSICS3D_SIMULATION3D_PUSH_TYPE = 0x074210190BAE4004ULL;
+
+// The part of the shape of a body that a new shape changes.
+typedef struct HaylenPhysics3DSimulation3DShapeChange {
+    HaylenStruct header;
+    bool hasBox;
+    HaylenBox3D box;
+} HaylenPhysics3DSimulation3DShapeChange;
+
+// The id of the type of `HaylenPhysics3DSimulation3DShapeChange`, the hash of `haylen.physics3d.Simulation3D.ShapeChange`.
+static const uint64_t HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CHANGE_TYPE = 0x0C097F8C4E143F6DULL;
 
 // A force and a torque about the center of mass of a body.
 typedef struct HaylenPhysics3DSimulation3DForces {
@@ -1260,8 +1270,8 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     HaylenResult (*setBodyFilter)(void* self, HaylenHandle body, const HaylenPhysics3DSimulation3DFilter* value, HaylenError* error);
     // Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases.
     HaylenObject (*getBodyShape)(void* self, HaylenHandle body);
-    // Gives a body another shape of this backend.
-    HaylenResult (*setBodyShape)(void* self, HaylenHandle body, HaylenObject shape, HaylenError* error);
+    // Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed.
+    HaylenResult (*setBodyShape)(void* self, HaylenHandle body, HaylenObject shape, const HaylenPhysics3DSimulation3DShapeChange* change, HaylenError* error);
     // Returns the children of the own copy of a mutable compound of a body.
     uint64_t (*getChildCount)(void* self, HaylenHandle body);
     // Adds a child to the own copy of a mutable compound of a body and returns its index.

@@ -260,8 +260,8 @@ Shape3DClient LentSimulation3D::getBodyShape(HaylenHandle body) noexcept {
     return LentShape3D::lend(simulation->getBodyShape(body));
 }
 
-void LentSimulation3D::setBodyShape(HaylenHandle body, Shape3DClient shape) {
-    simulation->setBodyShape(body, LentShape3D::find(shape));
+void LentSimulation3D::setBodyShape(HaylenHandle body, Shape3DClient shape, const Simulation3DClient::ShapeChange& change) {
+    simulation->setBodyShape(body, LentShape3D::find(shape), change.hasBox ? std::optional(change.box) : std::nullopt);
 }
 
 std::uint64_t LentSimulation3D::getChildCount(HaylenHandle body) noexcept {

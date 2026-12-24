@@ -252,7 +252,9 @@ class Simulation {
 
     // The shape the body took, or its own copy of a mutable compound.
     [[nodiscard]] virtual std::shared_ptr<const CollisionShape3D> getBodyShape(BodyId id) const = 0;
-    virtual void setBodyShape(BodyId id, const std::shared_ptr<const CollisionShape3D>& value) = 0;
+
+    // Gives the body another shape and wakes the bodies around the shape before and the new one, or only those around the box in the space of the body that holds what changed.
+    virtual void setBodyShape(BodyId id, const std::shared_ptr<const CollisionShape3D>& value, const std::optional<math::Box3D>& changed) = 0;
 
     // The children of the own copy of a mutable compound of a body, which the world checked to be one, with an index the world checked.
     [[nodiscard]] virtual std::size_t getChildCount(BodyId id) const = 0;

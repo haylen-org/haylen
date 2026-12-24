@@ -183,7 +183,7 @@ class BackendRegistry3DTest : public ::testing::Test {
             [[nodiscard]] std::shared_ptr<const CollisionShape3D> getBodyShape(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }
-            void setBodyShape(BodyId, const std::shared_ptr<const CollisionShape3D>&) override {
+            void setBodyShape(BodyId, const std::shared_ptr<const CollisionShape3D>&, const std::optional<math::Box3D>&) override {
                 throw std::logic_error(kNoBodies);
             }
             [[nodiscard]] std::size_t getChildCount(BodyId) const override {

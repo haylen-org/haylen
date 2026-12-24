@@ -992,6 +992,14 @@
           ]
         },
         {
+          "name": "ShapeChange",
+          "documentation": "The part of the shape of a body that a new shape changes.",
+          "fields": [
+            {"name": "hasBox", "type": "bool", "documentation": "Whether `box` is set, while the whole shape may differ otherwise."},
+            {"name": "box", "type": "box3d", "documentation": "The box in the space of the body that holds every part that changed."}
+          ]
+        },
+        {
           "name": "Forces",
           "documentation": "A force and a torque about the center of mass of a body.",
           "fields": [
@@ -1753,12 +1761,13 @@
         },
         {
           "name": "setBodyShape",
-          "documentation": "Gives a body another shape of this backend.",
+          "documentation": "Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed.",
           "thread": "any",
-          "errors": ["invalid"],
+          "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "body", "type": "handle<Body>", "documentation": "The body."},
-            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."}
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."},
+            {"name": "change", "type": "struct<ShapeChange>", "documentation": "What the shape changes."}
           ]
         },
         {

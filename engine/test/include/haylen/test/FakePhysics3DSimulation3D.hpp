@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `507dcc94a1467d06c437b5b3200abbbb96f8a1b48c69b9584c9569b5c5f0462f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `37e0bb8407aafea999ac39ca699b7f696138f28aa4253252094a45f5449a183f`.
 #pragma once
 
 #include <functional>
@@ -66,7 +66,7 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         std::function<haylen::physics3d::Simulation3DClient::Filter(HaylenHandle body)> getBodyFilter;
         std::function<void(HaylenHandle body, const haylen::physics3d::Simulation3DClient::Filter& value)> setBodyFilter;
         std::function<haylen::physics3d::Shape3DClient(HaylenHandle body)> getBodyShape;
-        std::function<void(HaylenHandle body, haylen::physics3d::Shape3DClient shape)> setBodyShape;
+        std::function<void(HaylenHandle body, haylen::physics3d::Shape3DClient shape, const haylen::physics3d::Simulation3DClient::ShapeChange& change)> setBodyShape;
         std::function<std::uint64_t(HaylenHandle body)> getChildCount;
         std::function<std::uint64_t(HaylenHandle body, const haylen::physics3d::ShapeChild3D& child)> addChild;
         std::function<void(HaylenHandle body, std::uint64_t index)> removeChild;
@@ -536,10 +536,10 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         return {};
     }
 
-    void setBodyShape(HaylenHandle body, haylen::physics3d::Shape3DClient shape) override {
+    void setBodyShape(HaylenHandle body, haylen::physics3d::Shape3DClient shape, const haylen::physics3d::Simulation3DClient::ShapeChange& change) override {
         calls.emplace_back("setBodyShape");
         if (answers.setBodyShape) {
-            answers.setBodyShape(body, shape);
+            answers.setBodyShape(body, shape, change);
         }
     }
 

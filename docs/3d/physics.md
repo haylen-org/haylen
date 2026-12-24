@@ -57,7 +57,7 @@ Contacts start a little before bodies touch, within `speculativeContactDistance`
 
 ## Sleeping
 
-A body that rests for `timeBeforeSleep` seconds, with every point slower than `sleepVelocity`, falls asleep. A sleeping body costs nothing in a step until something touches it, moves it or changes the world around it, such as a shelf that goes, moves away, turns into a sensor or stops meeting the crate that sleeps on it. Leave sleeping on in almost every world, since a level full of resting objects then steps as fast as an empty one. An app that redraws only on change keeps drawing while a world has awake bodies, and stops once they all sleep.
+A body that rests for `timeBeforeSleep` seconds, with every point slower than `sleepVelocity`, falls asleep. A sleeping body costs nothing in a step until something touches it, moves it or changes the world around it, such as a shelf that goes, moves away, turns into a sensor, takes another shape or stops meeting the crate that sleeps on it. Leave sleeping on in almost every world, since a level full of resting objects then steps as fast as an empty one. An app that redraws only on change keeps drawing while a world has awake bodies, and stops once they all sleep.
 
 ## Threads
 
@@ -264,6 +264,8 @@ async.spawn(function()
     local level = physics3d.newMeshAsync(positions, indices):await()
 end)
 ```
+
+A game that digs a crater gives the body of its ground another heightfield. Writing `ground.shape` wakes every body that rests on the ground, while [`ground:replaceShape(shape, {changed = box})`](../lua-api/physics3d.md#bodyreplaceshapeshape-options) wakes only the ones in and right around the box that changed, so the props at the other end of a large terrain sleep on. The box must hold everything that changed, or a prop that sleeps outside it stays in the air. The colliders of a [`terrain3d`](terrain.md) component do this by themselves.
 
 ### Compounds
 

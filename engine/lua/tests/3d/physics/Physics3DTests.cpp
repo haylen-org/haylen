@@ -353,6 +353,10 @@ TEST(Physics3DTest, MakesBodiesThatFallRestAndKeepTheirData) {
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s %s %s %.1f', ball.y, tostring(ball.awake), ball.type, ball.restitutionCombine, ball.friction)"), "0.2 false dynamic maximum 0.4");
     EXPECT_EQ(fixture.lua("return ball.data.name .. ' ' .. tostring(ball.world == world) .. ' ' .. tostring(ball == ball) .. ' ' .. tostring(ball == floor) .. ' ' .. ball.shape.kind .. ' ' .. world.bodyCount"), "marble true true false sphere 2");
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s %s', ball.mass, ball.motionQuality, tostring(ball.locks.y))"), "65.4 discrete false");
+
+    // A floor that changes far from the ball leaves it asleep, and one that may have changed anywhere wakes it.
+    fixture.runLua("m = require('haylen.math') floor:replaceShape(floor.shape, {changed = m.box3d(m.vec3(20, -1, 20), m.vec3(30, 1, 30))})");
+    EXPECT_EQ(fixture.lua("local slept = not ball.awake floor:replaceShape(floor.shape) return tostring(slept) .. ' ' .. tostring(ball.awake)"), "true true");
 }
 
 TEST(Physics3DTest, PushesMovesAndTeleportsBodies) {

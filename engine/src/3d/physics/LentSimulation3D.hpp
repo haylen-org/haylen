@@ -75,7 +75,7 @@ class LentSimulation3D final : public Simulation3DProvider {
     [[nodiscard]] Simulation3DClient::Filter getBodyFilter(HaylenHandle body) noexcept override;
     void setBodyFilter(HaylenHandle body, const Simulation3DClient::Filter& value) override;
     [[nodiscard]] Shape3DClient getBodyShape(HaylenHandle body) noexcept override;
-    void setBodyShape(HaylenHandle body, Shape3DClient shape) override;
+    void setBodyShape(HaylenHandle body, Shape3DClient shape, const Simulation3DClient::ShapeChange& change) override;
     [[nodiscard]] std::uint64_t getChildCount(HaylenHandle body) noexcept override;
     [[nodiscard]] std::uint64_t addChild(HaylenHandle body, const ShapeChild3D& child) override;
     void removeChild(HaylenHandle body, std::uint64_t index) noexcept override;

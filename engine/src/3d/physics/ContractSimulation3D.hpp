@@ -87,7 +87,7 @@ class ContractSimulation3D final : public Simulation {
     [[nodiscard]] CollisionFilter getBodyFilter(BodyId id) const override;
     void setBodyFilter(BodyId id, const CollisionFilter& value) override;
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> getBodyShape(BodyId id) const override;
-    void setBodyShape(BodyId id, const std::shared_ptr<const CollisionShape3D>& value) override;
+    void setBodyShape(BodyId id, const std::shared_ptr<const CollisionShape3D>& value, const std::optional<math::Box3D>& changed) override;
     [[nodiscard]] std::size_t getChildCount(BodyId id) const override;
     std::size_t addChild(BodyId id, const CollisionShape3D::Child& child) override;
     void removeChild(BodyId id, std::size_t index) override;

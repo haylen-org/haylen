@@ -1,6 +1,7 @@
 #include "3d/terrain/TerrainGround3D.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -114,8 +115,12 @@ void TerrainGround3D::update(const std::shared_ptr<physics3d::World>& world, con
 void TerrainGround3D::place(Slab& slab, bool enabled) {
     const std::shared_ptr<const physics3d::CollisionShape3D> shape = std::exchange(slab.built, nullptr);
     if (slab.body.isValid()) {
-        slab.body.setShape(shape);
-        wake(slab);
+        const std::optional<math::Box3D> change = findChange(slab);
+        if (change) {
+            slab.body.setShape(shape, *change);
+        } else {
+            slab.body.setShape(shape);
+        }
     } else {
         slab.position = slab.terrain->getOptions().position;
         slab.body = attached->addBody({.type = physics3d::Body::Type::Static, .shape = shape, .position = slab.position, .friction = friction, .restitution = restitution, .enabled = enabled});
@@ -124,49 +129,31 @@ void TerrainGround3D::place(Slab& slab, bool enabled) {
     slab.held = slab.revision;
 }
 
-void TerrainGround3D::wake(const Slab& slab) const {
+// The box reaches over every height, since a body may rest where the ground was before the change. A terrain that took another file may have been larger, and then every chunk of it is new.
+std::optional<math::Box3D> TerrainGround3D::findChange(const Slab& slab) {
     const Terrain3D& terrain = *slab.terrain;
-    const int level = std::max(terrain.getLevelCount() - kWakeLevels, 0);
-    const int side = terrain.getChunksPerSide(level);
-    std::vector<physics3d::Body> bodies;
+    const int side = terrain.getChunksPerSide(0);
+    int firstColumn = side;
+    int firstRow = side;
+    int lastColumn = 0;
+    int lastRow = 0;
     for (int row = 0; row < side; ++row) {
         for (int column = 0; column < side; ++column) {
-            if (terrain.getRange(level, column, row).revision <= slab.held) {
-                continue;
-            }
-
-            attached->queryBox(findChange(slab, level, column, row), bodies);
-            for (physics3d::Body& body : bodies) {
-                if (body.getType() == physics3d::Body::Type::Dynamic) {
-                    body.setAwake(true);
-                }
+            if (terrain.getRange(0, column, row).revision > slab.held) {
+                firstColumn = std::min(firstColumn, column);
+                firstRow = std::min(firstRow, row);
+                lastColumn = std::max(lastColumn, column + 1);
+                lastRow = std::max(lastRow, row + 1);
             }
         }
     }
-}
 
-math::Box3D TerrainGround3D::findChange(const Slab& slab, int level, int column, int row) {
-    const Terrain3D& terrain = *slab.terrain;
-    const int inside = 1 << level;
-    int firstColumn = (column + 1) * inside;
-    int firstRow = (row + 1) * inside;
-    int lastColumn = column * inside;
-    int lastRow = row * inside;
-    for (int r = row * inside; r < (row + 1) * inside; ++r) {
-        for (int c = column * inside; c < (column + 1) * inside; ++c) {
-            if (terrain.getRange(0, c, r).revision > slab.held) {
-                firstColumn = std::min(firstColumn, c);
-                firstRow = std::min(firstRow, r);
-                lastColumn = std::max(lastColumn, c + 1);
-                lastRow = std::max(lastRow, r + 1);
-            }
-        }
+    if (firstColumn == 0 && firstRow == 0 && lastColumn == side && lastRow == side) {
+        return std::nullopt;
     }
 
     const float across = static_cast<float>(terrain.getOptions().chunkCells) * terrain.getSpacing();
-    const math::Vec3 lowest{static_cast<float>(firstColumn) * across, -Terrain3D::kMaxHeight, static_cast<float>(firstRow) * across};
-    const math::Vec3 highest{static_cast<float>(lastColumn) * across, Terrain3D::kMaxHeight, static_cast<float>(lastRow) * across};
-    return {slab.position + lowest, slab.position + highest};
+    return math::Box3D{{static_cast<float>(firstColumn) * across, -Terrain3D::kMaxHeight, static_cast<float>(firstRow) * across}, {static_cast<float>(lastColumn) * across, Terrain3D::kMaxHeight, static_cast<float>(lastRow) * across}};
 }
 
 // One shape of a tile builds at a time, and an edit that comes while it builds starts the next one once it is there.

@@ -36,16 +36,6 @@ void TileMapColliders3D::clear() noexcept {
     heldCells = 0;
 }
 
-void TileMapColliders3D::leave(bool wakes) {
-    if (wakes) {
-        for (const auto& [place, block] : blocks) {
-            wake(place);
-        }
-    }
-
-    clear();
-}
-
 std::vector<physics3d::Body> TileMapColliders3D::getBodies() const {
     std::vector<physics3d::Body> bodies;
     for (const auto& [place, block] : blocks) {
@@ -72,7 +62,7 @@ std::optional<TileMapColliders3D::Placement> TileMapColliders3D::findPlacement()
 
 void TileMapColliders3D::update(const std::shared_ptr<physics3d::World>& world, const std::shared_ptr<const TileMap3D>& value, bool enabled) {
     if (world != attached || value != map) {
-        leave(world == attached);
+        clear();
         attached = world;
         map = value;
     }
@@ -82,7 +72,7 @@ void TileMapColliders3D::update(const std::shared_ptr<physics3d::World>& world, 
 
     const std::optional<Placement> wanted = findPlacement();
     if (!wanted) {
-        leave(true);
+        clear();
         return;
     }
     if (heldTileset != map->getTileset() || heldTiles != map->getTileset()->getRevision()) {
@@ -106,7 +96,6 @@ void TileMapColliders3D::update(const std::shared_ptr<physics3d::World>& world, 
                 continue;
             }
 
-            wake(held->first);
             destroy(held->second);
             held = blocks.erase(held);
         }
@@ -127,7 +116,6 @@ void TileMapColliders3D::update(const std::shared_ptr<physics3d::World>& world, 
         for (auto& [material, body] : block.bodies) {
             if (body.isValid() && body.isEnabled() != enabled) {
                 body.setEnabled(enabled);
-                wake(place);
             }
         }
     }
@@ -144,37 +132,15 @@ void TileMapColliders3D::follow(const Placement& value) {
     placement = value;
     for (auto& [place, block] : blocks) {
         for (auto& [material, body] : block.bodies) {
-            if (!body.isValid()) {
-                continue;
+            if (body.isValid()) {
+                body.setTransform(getTransform(place));
             }
-
-            const math::Box3D before = body.getBounds();
-            body.setTransform(getTransform(place));
-            wake(before);
         }
-
-        wake(place);
     }
 }
 
 physics3d::Body::Transform TileMapColliders3D::getTransform(const TileMap3D::ChunkPlace& place) const {
     return {.position = map->getTransform().apply(map->getCorner(place)), .rotation = placement->rotation};
-}
-
-void TileMapColliders3D::wake(const TileMap3D::ChunkPlace& place) const {
-    const math::Vec3 corner = map->getCorner(place);
-    const math::Vec3 size = map->getCellSize() * static_cast<float>(TileMap3D::kChunkCells);
-    wake(math::Box3D{corner, corner + size}.transformed(map->getTransform()));
-}
-
-void TileMapColliders3D::wake(const math::Box3D& box) const {
-    std::vector<physics3d::Body> bodies;
-    attached->queryBox(box.expanded(kWakeMargin), bodies);
-    for (physics3d::Body& body : bodies) {
-        if (body.getType() == physics3d::Body::Type::Dynamic) {
-            body.setAwake(true);
-        }
-    }
 }
 
 // The hull and the triangles lie in the space of the tile, and a box has its center there.
@@ -259,10 +225,11 @@ void TileMapColliders3D::build(const TileMap3D::ChunkPlace& place, Block& block,
             continue;
         }
 
-        block.bodies[material] = attached->addBody({.type = physics3d::Body::Type::Static, .shape = std::move(shape), .position = transform.position, .rotation = transform.rotation, .friction = material.first, .restitution = material.second, .enhancedInternalEdgeRemoval = true, .enabled = enabled});
+        // A body that joins the simulation wakes what sleeps where it stands, which a new body does not, so a crate that a new tile reaches into moves out of it.
+        physics3d::Body body = attached->addBody({.type = physics3d::Body::Type::Static, .shape = std::move(shape), .position = transform.position, .rotation = transform.rotation, .friction = material.first, .restitution = material.second, .enhancedInternalEdgeRemoval = true, .enabled = false});
+        body.setEnabled(enabled);
+        block.bodies[material] = body;
     }
-
-    wake(place);
 }
 
 } // namespace haylen::terrain3d

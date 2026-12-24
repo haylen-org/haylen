@@ -299,8 +299,9 @@ std::shared_ptr<const CollisionShape3D> ContractSimulation3D::getBodyShape(BodyI
     return body.copy;
 }
 
-void ContractSimulation3D::setBodyShape(BodyId id, const std::shared_ptr<const CollisionShape3D>& value) {
-    core::ContractError::asInvalidArgument([this, id, &value] { client.setBodyShape(id, ContractShape3D::clientOf(value)); });
+void ContractSimulation3D::setBodyShape(BodyId id, const std::shared_ptr<const CollisionShape3D>& value, const std::optional<math::Box3D>& changed) {
+    const Simulation3DClient::ShapeChange change{.hasBox = changed.has_value(), .box = changed.value_or(math::Box3D{})};
+    core::ContractError::asInvalidArgument([this, id, &value, &change] { client.setBodyShape(id, ContractShape3D::clientOf(value), change); });
     trackBody(id, value);
 }
 

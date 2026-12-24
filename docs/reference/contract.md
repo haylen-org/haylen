@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 304 of the contract.
+The engine follows version 305 of the contract.
 
 ## The context ai
 
@@ -7969,7 +7969,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `getBodyFilter(body: handle<Body>)` | `struct<Filter>` | `any` | None | Returns which bodies a body collides with. |
 | `setBodyFilter(body: handle<Body>, value: struct<Filter>)` | Nothing | `any` | `unsupported` | Changes which bodies a body collides with. |
 | `getBodyShape(body: handle<Body>)` | `object<Shape3D>` | `any` | None | Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases. |
-| `setBodyShape(body: handle<Body>, shape: object<Shape3D>)` | Nothing | `any` | `invalid` | Gives a body another shape of this backend. |
+| `setBodyShape(body: handle<Body>, shape: object<Shape3D>, change: struct<ShapeChange>)` | Nothing | `any` | `invalid`, `unsupported` | Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed. |
 | `getChildCount(body: handle<Body>)` | `u64` | `any` | None | Returns the children of the own copy of a mutable compound of a body. |
 | `addChild(body: handle<Body>, child: struct<ShapeChild3D>)` | `u64` | `any` | `invalid`, `unsupported` | Adds a child to the own copy of a mutable compound of a body and returns its index. |
 | `removeChild(body: handle<Body>, index: u64)` | Nothing | `any` | None | Removes a child of the own copy of a mutable compound of a body. |
@@ -8440,6 +8440,15 @@ A push of a body.
 | `hasPoint` | `bool` | Whether `point` is set, while a force or an impulse acts at the center of mass otherwise. |
 | `point` | `vec3` | The point it acts at, in the world. |
 | `wake` | `bool` | Whether it wakes the body, while it acts only on an awake body otherwise. |
+
+#### The struct `Simulation3D.ShapeChange` of physics3d
+
+The part of the shape of a body that a new shape changes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `hasBox` | `bool` | Whether `box` is set, while the whole shape may differ otherwise. |
+| `box` | `box3d` | The box in the space of the body that holds every part that changed. |
 
 #### The struct `Simulation3D.Forces` of physics3d
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2d291dccccbb7395665e7c8ff95a901773125bbbb2c7c94f84eeb5aa93abbe90`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `934f56ad6fe6eb6c806431e8d3834dab7e7df19664ba0f404c95177a015ee272`.
 #pragma once
 
 #include <array>
@@ -625,6 +625,29 @@ class Simulation3DClient final {
             result.hasPoint = value.hasPoint;
             result.point = haylen::core::ContractValues::fromC(value.point);
             result.wake = value.wake;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The part of the shape of a body that a new shape changes.
+    struct ShapeChange {
+        bool hasBox{};
+        haylen::math::Box3D box{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPhysics3DSimulation3DShapeChange toC(const ShapeChange& value) noexcept {
+            HaylenPhysics3DSimulation3DShapeChange result{};
+            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CHANGE_TYPE;
+            result.header.next = value.next;
+            result.hasBox = value.hasBox;
+            result.box = haylen::core::ContractValues::toC(value.box);
+            return result;
+        }
+        [[nodiscard]] static ShapeChange fromC(const HaylenPhysics3DSimulation3DShapeChange& value) noexcept {
+            ShapeChange result;
+            result.hasBox = value.hasBox;
+            result.box = haylen::core::ContractValues::fromC(value.box);
             result.next = value.header.next;
             return result;
         }
@@ -1646,9 +1669,10 @@ class Simulation3DClient final {
         return Shape3DClient(table->getBodyShape(self, body));
     }
 
-    void setBodyShape(HaylenHandle body, Shape3DClient shape) const {
+    void setBodyShape(HaylenHandle body, Shape3DClient shape, const Simulation3DClient::ShapeChange& change) const {
+        const HaylenPhysics3DSimulation3DShapeChange changeValue = Simulation3DClient::ShapeChange::toC(change);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setBodyShape(self, body, shape.getObject(), failure.getError());
+        const HaylenResult code = table->setBodyShape(self, body, shape.getObject(), &changeValue, failure.getError());
         failure.check(code, kName, "setBodyShape");
     }
 

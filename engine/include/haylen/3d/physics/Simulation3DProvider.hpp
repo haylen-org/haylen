@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `a22cd4f48fcd053e044dd580cdd5f97cec51192c543fdee28613b566cfcd0c8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d3d698e9d4b1e8e3efa573c21d4aabb4b8f45a12dcb9965213a897ab0a40462b`.
 #pragma once
 
 #include <cstddef>
@@ -107,7 +107,7 @@ class Simulation3DProvider {
     [[nodiscard]] virtual Simulation3DClient::Filter getBodyFilter(HaylenHandle body) noexcept = 0;
     virtual void setBodyFilter(HaylenHandle body, const Simulation3DClient::Filter& value) = 0;
     [[nodiscard]] virtual Shape3DClient getBodyShape(HaylenHandle body) noexcept = 0;
-    virtual void setBodyShape(HaylenHandle body, Shape3DClient shape) = 0;
+    virtual void setBodyShape(HaylenHandle body, Shape3DClient shape, const Simulation3DClient::ShapeChange& change) = 0;
     [[nodiscard]] virtual std::uint64_t getChildCount(HaylenHandle body) noexcept = 0;
     [[nodiscard]] virtual std::uint64_t addChild(HaylenHandle body, const ShapeChild3D& child) = 0;
     virtual void removeChild(HaylenHandle body, std::uint64_t index) noexcept = 0;
@@ -443,8 +443,13 @@ class Simulation3DProvider {
         return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation3DProvider*>(self)->getBodyShape(body).getObject(); });
     }
 
-    static HaylenResult setBodyShapeEntry(void* self, HaylenHandle body, HaylenObject shape, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation3DProvider*>(self)->setBodyShape(body, Shape3DClient(shape)); });
+    static HaylenResult setBodyShapeEntry(void* self, HaylenHandle body, HaylenObject shape, const HaylenPhysics3DSimulation3DShapeChange* change, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "setBodyShape", {{change == nullptr ? nullptr : &change->header, HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CHANGE_TYPE, "haylen.physics3d.Simulation3D.ShapeChange"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(change->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "setBodyShape");
+            static_cast<Simulation3DProvider*>(self)->setBodyShape(body, Shape3DClient(shape), Simulation3DClient::ShapeChange::fromC(*change));
+        });
+        // clang-format on
     }
 
     static uint64_t getChildCountEntry(void* self, HaylenHandle body) noexcept {

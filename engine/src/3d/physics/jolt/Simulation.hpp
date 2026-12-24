@@ -90,7 +90,7 @@ class Simulation final : public physics3d::Simulation {
     void readJointRows(BodyId body, std::vector<JointRow>& rows) const override;
     void markJointSolved(JointId id, const Forces& load) override;
     [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> getBodyShape(BodyId id) const override;
-    void setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
+    void setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value, const std::optional<math::Box3D>& changed) override;
     [[nodiscard]] Body::Events getBodyEvents(BodyId id) const override;
     void setBodyEvents(BodyId id, const Body::Events& value) override;
     [[nodiscard]] CollisionFilter getBodyFilter(BodyId id) const override;
@@ -219,6 +219,9 @@ class Simulation final : public physics3d::Simulation {
     // The space where bodies may rest on a body that sleeps or never moves, or none for a body that holds up nothing by itself.
     [[nodiscard]] std::optional<JPH::AABox> getReach(BodyId id) const;
     void wakeInside(const std::optional<JPH::AABox>& reach);
+
+    // The space in the world where bodies may rest on the part of a body inside a box in its space.
+    [[nodiscard]] JPH::AABox getPartReach(BodyId id, const math::Box3D& part) const;
 
     // Wakes the bodies around a body that changed, since Jolt lets a sleeping body hang where its support went, from the reach that the body had before the change.
     void wakeAround(BodyId id, const std::optional<JPH::AABox>& before);

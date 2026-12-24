@@ -365,6 +365,12 @@ std::optional<JPH::AABox> Simulation::getReach(BodyId id) const {
     return reach;
 }
 
+JPH::AABox Simulation::getPartReach(BodyId id, const math::Box3D& part) const {
+    JPH::AABox reach = JPH::AABox(Converter::toJolt(part.min), Converter::toJolt(part.max)).Transformed(JPH::Mat44(getBody(id).GetWorldTransform()));
+    reach.ExpandBy(JPH::Vec3::sReplicate(system.GetPhysicsSettings().mSpeculativeContactDistance));
+    return reach;
+}
+
 void Simulation::wakeInside(const std::optional<JPH::AABox>& reach) {
     if (reach) {
         system.GetBodyInterfaceNoLock().ActivateBodiesInAABox(*reach, {}, {});
@@ -939,11 +945,15 @@ std::shared_ptr<const physics3d::CollisionShape3D> Simulation::getBodyShape(Body
     return getRecord(id).shape;
 }
 
-void Simulation::setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) {
+void Simulation::setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value, const std::optional<math::Box3D>& changed) {
     const std::optional<JPH::AABox> before = getReach(id);
     takeShape(getRecord(id), value);
     applyShape(id);
-    wakeAround(id, before);
+    if (!changed) {
+        wakeAround(id, before);
+    } else if (before) {
+        wakeInside(getPartReach(id, *changed));
+    }
 }
 
 std::size_t Simulation::getChildCount(BodyId id) const {

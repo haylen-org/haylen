@@ -2562,6 +2562,22 @@ Returns the velocity of a world point that moves with the body, with its spin, s
 
 Takes the mass, inertia and center of mass from the shape and its density again, forgetting the ones that were set.
 
+### body:replaceShape(shape, options)
+
+Gives the body another shape, as `body.shape = shape` does, and tells what changed. Without the option `changed`, every sleeping body around the shape before and the new one wakes. With it, only the bodies in and right around that box wake, so a crater in a large terrain leaves the props at its other end asleep.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `changed` | Box3D | none | The box in the space of the body that holds every part of the shape that changed. A box that leaves out a part that changed leaves a body that sleeps there hanging in the air. |
+
+```lua
+local m = require('haylen.math')
+
+heights[31 * 129 + 22] = heights[31 * 129 + 22] - 0.05
+local dug = physics3d.newHeightField(heights, 129, {scale = {2, 40, 2}})
+ground:replaceShape(dug, {changed = m.box3d(m.vec3(40, -40, 60), m.vec3(44, 40, 64))}) -- The sample lies at 42, 62.
+```
+
 ### body:addChild(shape, position, rotation)
 
 Adds a child to the own copy of a mutable compound that the body took, at the position and rotation in the space of the body, and returns its index. A body whose shape is no mutable compound raises an error.
@@ -2623,7 +2639,7 @@ Destroys the body with its joints, and lets its `data` go at once. Its senses en
 | `category`, `mask` | integer | read and write | The options of the same names, read as integers and written in any of their forms. |
 | `group` | integer | read and write | The option `group`. |
 | `contactEvents`, `persistEvents`, `hitEvents`, `sensorEvents`, `sleepEvents` | boolean | read and write | The options of the same names. |
-| `shape` | CollisionShape3D | read and write | The shape, or the own copy of a mutable compound. A new shape gives the body its mass unless the mass was set. |
+| `shape` | CollisionShape3D | read and write | The shape, or the own copy of a mutable compound. A new shape gives the body its mass unless the mass was set and wakes what rests on the body, while [`body:replaceShape`](#bodyreplaceshapeshape-options) wakes only what rests where the shape changed. |
 | `bounds` | Box3D | read | The box that holds the body in the world. |
 | `childCount` | integer | read | The children of the own mutable compound of the body. |
 | `data` | any | read and write | A value of the app that the body keeps, such as the entity it belongs to. |
@@ -2649,6 +2665,7 @@ tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)}, {ease = '
 | `No 3D collision category is named "<name>".` and the rest of its sentence | A name that `physics3d.categories` of `haylen.json` lacks. |
 | `The option "mask" of a 3D body takes the names of categories or whole numbers of 32 bits.` | A category or mask that is neither. |
 | `The 3D physics world of the body was destroyed.` | A member of a body whose world was destroyed. |
+| `The box of what changed in the shape of a 3D body must have finite corners, the smallest at or below the largest on every axis.` | The option `changed` of `body:replaceShape` is empty or not finite. |
 | `The shape of a 3D body was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A shape of another backend. |
 
 ## CollisionShape3D

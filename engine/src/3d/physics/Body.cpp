@@ -570,7 +570,18 @@ void Body::setShape(std::shared_ptr<const CollisionShape3D> value) {
     Simulation& simulation = checkedWorld().changeSimulation();
     requireOwnBody();
     requireShape(value, simulation.getBodyType(id), world->getBackendName());
-    simulation.setBodyShape(id, value);
+    simulation.setBodyShape(id, value, std::nullopt);
+}
+
+void Body::setShape(std::shared_ptr<const CollisionShape3D> value, const math::Box3D& changed) {
+    if (!changed.min.isFinite() || !changed.max.isFinite() || changed.isEmpty()) {
+        throw std::invalid_argument("The box of what changed in the shape of a 3D body must have finite corners, the smallest at or below the largest on every axis.");
+    }
+
+    Simulation& simulation = checkedWorld().changeSimulation();
+    requireOwnBody();
+    requireShape(value, simulation.getBodyType(id), world->getBackendName());
+    simulation.setBodyShape(id, value, changed);
 }
 
 math::Box3D Body::getBounds() const {

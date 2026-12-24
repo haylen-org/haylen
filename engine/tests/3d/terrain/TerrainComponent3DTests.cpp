@@ -236,7 +236,7 @@ TEST_F(TerrainComponent3DTest, CollidesWithTheGroundThatTheAppEdits) {
     EXPECT_FALSE(dropRay(20.0F, 10.0F).has_value());
 }
 
-// A crate that sleeps on the ground falls into the pit that the app digs under it, and one on the ground that holds still sleeps on.
+// A crate that sleeps on the ground falls into the crater that the app digs under it, and one at the other end of the same ground never wakes.
 TEST_F(TerrainComponent3DTest, WakesWhatRestsOnTheGroundThatChanges) {
     const std::shared_ptr<Terrain3D> terrain = makeFlat(3.0F);
     terrains().setTerrain(add({}, {{"collider", true}}), terrain);
@@ -252,8 +252,14 @@ TEST_F(TerrainComponent3DTest, WakesWhatRestsOnTheGroundThatChanges) {
         }
     }
 
-    EXPECT_TRUE(stepUntil([&crate] { return crate.getPosition().y < 1.0F; }));
-    EXPECT_FALSE(other.isAwake());
+    bool disturbed = false;
+    // clang-format off
+    EXPECT_TRUE(stepUntil([&] {
+        disturbed = disturbed || other.isAwake();
+        return crate.getPosition().y < 1.0F;
+    }));
+    // clang-format on
+    EXPECT_FALSE(disturbed);
 }
 
 // The tiles that the app places draw and collide, and the ones that it lets go of leave both worlds.

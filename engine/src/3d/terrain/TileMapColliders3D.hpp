@@ -10,7 +10,6 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
-#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -59,24 +58,14 @@ class TileMapColliders3D final {
 
     static constexpr float kScaleTolerance = 1e-4F;
 
-    // How far around a chunk that changed the bodies wake, in meters.
-    static constexpr float kWakeMargin = 0.1F;
-
     [[nodiscard]] std::optional<Placement> findPlacement() const;
     [[nodiscard]] const TileShape& getShape(std::int32_t number);
-
-    // Takes every body out of the world, and wakes what rested on them in a world that goes on.
-    void leave(bool wakes);
 
     // Moves the bodies with the map, and forgets their shapes once it takes another scale.
     void follow(const Placement& value);
     void build(const TileMap3D::ChunkPlace& place, Block& block, bool enabled);
     void destroy(Block& block) const noexcept;
     [[nodiscard]] physics3d::Body::Transform getTransform(const TileMap3D::ChunkPlace& place) const;
-
-    // Wakes the bodies in and right around a chunk that changed.
-    void wake(const TileMap3D::ChunkPlace& place) const;
-    void wake(const math::Box3D& box) const;
 
     std::shared_ptr<physics3d::World> attached;
     std::shared_ptr<const TileMap3D> map;

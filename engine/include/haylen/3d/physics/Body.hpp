@@ -278,6 +278,9 @@ class Body final {
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> getShape() const;
     void setShape(std::shared_ptr<const CollisionShape3D> value);
 
+    // Replaces the shape by one that differs from it only inside the box in the space of the body, such as a terrain with a new crater, so only the bodies in and right around the box wake, while `setShape` without a box wakes all that rest on the body. A box that leaves out a part that changed leaves a body that sleeps there in the air. Throws `std::invalid_argument` as `setShape` does and for a box that is empty or not finite.
+    void setShape(std::shared_ptr<const CollisionShape3D> value, const math::Box3D& changed);
+
     // Returns the box that holds the body in the world.
     [[nodiscard]] math::Box3D getBounds() const;
 

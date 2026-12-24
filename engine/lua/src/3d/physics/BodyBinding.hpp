@@ -37,6 +37,7 @@ class BodyBinding final {
     static constexpr std::array<std::string_view, 6> kLockFields{"x", "y", "z", "rotationX", "rotationY", "rotationZ"};
     static constexpr std::array<std::string_view, 6> kWaterFields{"surface", "normal", "buoyancy", "linearDrag", "angularDrag", "flow"};
     static constexpr std::array<std::string_view, 1> kPushFields{"wake"};
+    static constexpr std::array<std::string_view, 1> kReplaceFields{"changed"};
 
     [[nodiscard]] static std::uint32_t readBits(lua_State* L, int index, std::string_view subject, std::string_view option);
     [[nodiscard]] static lua::RegisteredObjects::Object findObject(lua_State* L, int index);
@@ -78,6 +79,7 @@ class BodyBinding final {
     static int setGroup(lua_State* L);
     static int getShape(lua_State* L);
     static int setShape(lua_State* L);
+    static int replaceShape(lua_State* L);
     static int getData(lua_State* L);
     static int setData(lua_State* L);
     static int getChildCount(lua_State* L);
