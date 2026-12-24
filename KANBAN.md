@@ -24559,7 +24559,7 @@ O contrato ganha os serviços que criam, atualizam e soltam esses objetos por al
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Já na `main`: os serviços `haylen.nodes.Trees` e `haylen.nodes.Worlds` e a árvore de uma cena em `haylen.scenes.Scenes`, com um plugin em C que monta, move e destrói nós em 2D e em 3D. Os testes ainda não rodaram. Em trabalho: os prefabs com os seus tipos e os mapas de ações.
+- **Progress:** Já na `main`: os serviços `haylen.nodes.Trees` e `haylen.nodes.Worlds`, a árvore de uma cena em `haylen.scenes.Scenes`, os prefabs montados na hora ou ao longo dos quadros em `haylen.nodes.Prefabs` e os tipos de prefab de um plugin em `haylen.nodes.PrefabKinds`, com um plugin em C que faz cada um. Os testes ainda não rodaram. Em trabalho: ouvir as ações da entrada e os mapas de ações em `haylen.input.ActionMaps`.
 
 #### Description
 
