@@ -79,9 +79,14 @@ class Shaders3DTest : public ::testing::Test {
         return std::string(R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics3d": {"features": )") + std::string(list) + "}}";
     }
 
-    // Draws an instance of a triangle, with colors in its vertices or without, outlined or with a material of its options, in an app with the features of the list until the shader packages of 3D read, and two frames more, and returns the sentence of the error of the engine, or nothing.
-    [[nodiscard]] static std::string drawFirstFrames(std::string_view list, bool outlined, const Material3D::Options& material = {}, bool colors = false) {
+    // Draws an instance of a triangle, with colors in its vertices or without, outlined or with a material of its options, whose shader is the surface of the engine of the name, if any, in an app with the features of the list until the shader packages of 3D read, and two frames more, and returns the sentence of the error of the engine, or nothing.
+    [[nodiscard]] static std::string drawFirstFrames(std::string_view list, bool outlined, Material3D::Options material = {}, bool colors = false, std::string_view surface = {}) {
         test::EngineFixture fixture({{"haylen.json", features(list)}});
+        const Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
+        if (!surface.empty()) {
+            material.shader = shaders.getSurface(surface);
+        }
+
         const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
         RenderWorld3D::InstanceOptions instance{.mesh = makeMesh(fixture.engine(), colors), .materials = {Material3D::create(material)}};
         if (outlined) {
@@ -96,7 +101,6 @@ class Shaders3DTest : public ::testing::Test {
             engine.getService<graphics3d::Renderer3D>().render(world, camera);
         }));
         // clang-format on
-        const Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
         EXPECT_TRUE(fixture.frameUntil([&shaders, &fixture] { return shaders.isLoaded() || fixture.engine().getError() != nullptr; }));
         fixture.frames(2);
         return fixture.engine().getError() != nullptr ? std::string(fixture.engine().getError()->what()) : std::string();
@@ -162,6 +166,26 @@ TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureThatTheBuildLeftOutOfItsShade
     EXPECT_EQ(drawFirstFrames(R"(["shadows", "vertexColors"])", false, graph, true), Features3D::describeMissingInGraph("vertexColors", "surface-glow.materialgraph", false));
     EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, graph, true), Features3D::describeMissingInGraph("vertexColors", "surface-glow.materialgraph", true));
     EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, plain, true), Features3D::describeMissing("vertexColors", "surface-glow"));
+}
+
+// A surface whose code reads the colors of its mesh while its own lines leave them out never draws the mesh without them: the sentence names the feature that the app leaves out first, and then the line to change.
+TEST_F(Shaders3DTest, RefusesASurfaceThatReadsAnAttributeWhichNoneOfItsVariantsTakes) {
+    const std::vector<std::uint8_t> painted = test::MaterialShaders::read("surface-painted");
+    const Material3D::Options surface{.model = Material3D::Model::Unlit, .shader = graphics::Shader::parse(painted)};
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, surface), "");
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, surface, true), Features3D::describeMissing("vertexColors", "surface-painted"));
+    EXPECT_EQ(drawFirstFrames(R"(["vertexColors"])", false, surface, true), "The shader \"surface-painted\" reads the vertex colors of its mesh, which none of its variants takes, so the surface would draw without them. Add \"[color]\" to its \"@variants surface3d\" lines.");
+
+    const Material3D::Options lit{.shader = graphics::Shader::parse(test::MaterialShaders::without(painted, "extensions", std::nullopt))};
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, lit), Features3D::describeMissing("materialExtensions", "surface-painted"));
+}
+
+// No app edits the variants of a surface of the engine, so a draw that none of them serves fails with what its material and its mesh lack.
+TEST_F(Shaders3DTest, NamesWhatADrawLacksForASurfaceOfTheEngine) {
+    constexpr std::string_view kList = R"(["alphaMask", "materialExtensions", "materialTextures", "readyMaterials"])";
+    EXPECT_EQ(drawFirstFrames(kList, false, {.model = Material3D::Model::Unlit}, false, "fur"), "The surface shader \"fur\" of the engine needs a mesh with normals, a mesh with texture coordinates and a material of the alpha mode \"mask\" or \"hashed\", which this draw does not have.");
+    EXPECT_EQ(drawFirstFrames(kList, false, {.model = Material3D::Model::Unlit, .alphaMode = Material3D::AlphaMode::Mask}, false, "energy"), "The surface shader \"energy\" of the engine needs a material whose alpha mode is neither \"mask\" nor \"hashed\", which this draw does not have.");
+    EXPECT_EQ(drawFirstFrames(kList, false, {}, false, "energy"), "The surface shader \"energy\" of the engine needs a material of the model \"unlit\", which this draw does not have.");
 }
 
 // A skinned mesh needs the feature `skinning` and a mesh with morph targets the feature `morphTargets`, so only the apps that deform meshes carry their variants.

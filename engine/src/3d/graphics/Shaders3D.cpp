@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <format>
+#include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -115,6 +117,17 @@ const graphics::Shader& Shaders3D::getSurface(std::string_view name) const {
     }
 
     return get(found->second);
+}
+
+std::optional<std::string_view> Shaders3D::findName(const graphics::Shader& shader) const {
+    const std::scoped_lock lock(state->mutex);
+    for (const auto& [name, entry] : state->entries) {
+        if (entry.finished && entry.shader.isValid() && entry.shader == shader) {
+            return name;
+        }
+    }
+
+    return std::nullopt;
 }
 
 } // namespace haylen::graphics3d
