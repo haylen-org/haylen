@@ -14,7 +14,7 @@
 
 namespace haylen::io {
 
-// Notices the files of `haylen.json`, `source`, `content` and the `plugin.json` and `source` folder of every plugin that were added, changed or removed in a package folder since the previous scan, for reloading an app while it is being made. Hidden files and backup files never count, and files under the source folders that are not Lua count only when a rule names them, so the swap and backup files of editors change nothing.
+// Notices the files of `haylen.json`, the index of the ids of the assets, `source`, `content` and the `plugin.json` and `source` folder of every plugin that were added, changed or removed in a package folder since the previous scan, for reloading an app while it is being made. Hidden files and backup files never count, and files under the source folders that are not Lua count only when a rule names them, so the swap and backup files of editors change nothing.
 class PackageWatcher final {
   public:
     // Files of the package that count besides those that hot reload reads: the files of a folder of the source or the content of the app or a plugin, of an extension in every one of those folders, or of an extension in one folder, such as the sources of the runtime of another language. Hidden files and backup files never count.

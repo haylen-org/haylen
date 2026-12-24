@@ -33,9 +33,10 @@ TEST_F(PackageWatcherTest, ReportsAddedChangedAndRemovedFiles) {
     haylen::io::PackageWatcher watcher(directory.getPath());
     EXPECT_TRUE(watcher.scan().empty());
 
-    // Only `haylen.json`, `source`, `content` and the manifests and Lua modules of plugins belong to the package, so files next to them and the native parts of plugins never count.
+    // Only `haylen.json`, the index of the ids of the assets, `source`, `content` and the manifests and Lua modules of plugins belong to the package, so files next to them and the native parts of plugins never count.
     directory.write("content/b.json", "[]");
     directory.write("README.md", "# Notes");
+    directory.write("haylen-asset-ids.json", "{}");
     directory.write("native/web/app.js", "");
     directory.write("plugins/README.md", "# Plugins");
     directory.write("plugins/ads/android/src/main/AndroidManifest.xml", "");
@@ -44,7 +45,7 @@ TEST_F(PackageWatcherTest, ReportsAddedChangedAndRemovedFiles) {
     touch(directory.getPath() / "haylen.json", 5);
     touch(directory.getPath() / "plugins/ads/plugin.json", 5);
     ASSERT_TRUE(std::filesystem::remove(directory.getPath() / "content/a.json"));
-    EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"content/a.json", "content/b.json", "haylen.json", "plugins/ads/plugin.json", "plugins/ads/source/banner.lua", "source/main.lua"}));
+    EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"content/a.json", "content/b.json", "haylen-asset-ids.json", "haylen.json", "plugins/ads/plugin.json", "plugins/ads/source/banner.lua", "source/main.lua"}));
     EXPECT_TRUE(watcher.scan().empty());
 }
 

@@ -157,6 +157,7 @@ std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot(std::span<
 
     // Only the package entries count, so the platform projects and build outputs that share the folder, and the native parts of the plugins, are never scanned.
     record(std::filesystem::directory_entry(root / Path::kAppConfigFile, error));
+    record(std::filesystem::directory_entry(root / Path::kAssetIdsFile, error));
     recordFolder(root / Path::kSourceDirectory);
     recordFolder(root / Path::kContentDirectory);
 
