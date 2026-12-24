@@ -2,6 +2,7 @@ import re
 
 import pytest
 
+from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.missing_keys_error import MissingKeysError
 from haylen.model.signing_request import SigningRequest
@@ -53,6 +54,37 @@ class AndroidSigningKeyTest:
     def test_a_release_without_a_key_stops_with_the_ways_to_give_one(self, tmp_path):
         with pytest.raises(MissingKeysError, match=re.escape('needs the upload key of the app. Create it with "haylen app sign --target android --kind release"')):
             AndroidSigningKey.release(tmp_path / "app", {"GRADLE_USER_HOME": str(tmp_path / "empty")})
+
+    @pytest.mark.parametrize("empty", [{}, {"HAYLEN_DEBUG_KEY_ALIAS": ""}])
+    def test_a_key_with_part_of_its_values_stops_with_the_ones_it_lacks(self, tmp_path, empty):
+        environment = {"GRADLE_USER_HOME": str(tmp_path / "empty"), "HAYLEN_DEBUG_STORE_FILE": "debug.jks", "HAYLEN_DEBUG_STORE_PASSWORD": "secret", "HAYLEN_DEBUG_KEY_PASSWORD": "secret", **empty}
+        with pytest.raises(MissingKeysError, match=re.escape('Give the Gradle property or the environment variable "haylen.debug.keyAlias" or "HAYLEN_DEBUG_KEY_ALIAS".')):
+            AndroidSigningKey.find(tmp_path / "app", "debug", environment)
+
+    def test_gradle_receives_only_the_keys_that_the_build_signs_with(self, tmp_path):
+        empty_secrets = {AndroidSigningKey.variable("release", name): "" for name in AndroidSigningKey.VARIABLES}
+        debug = AndroidSigningKey("debug", tmp_path / "debug.jks", "secret", "upload", "secret")
+
+        assert AndroidSigningKey.build_environment({"PATH": "/bin", **empty_secrets}, [debug]) == {"PATH": "/bin", **debug.environment()}
+
+    def test_a_key_stays_when_keytool_makes_no_new_one(self, tmp_path, monkeypatch):
+        fixture = AndroidFixture(tmp_path)
+        app = fixture.app({})
+        files = AndroidSigningKey.files(app, "release")
+        files["keystore"].parent.mkdir(parents=True)
+        for path in files.values():
+            path.write_bytes(b"old")
+
+        def refuse(command, **options):
+            raise BuildError("The name of the certificate is no distinguished name.")
+
+        monkeypatch.setattr(fixture.context.process, "run", refuse)
+        monkeypatch.setattr("haylen.toolchains.java.Java.tool", lambda java, name: tmp_path / name)
+        with pytest.raises(BuildError):
+            fixture.backend.sign(SigningRequest(app, "release", {"force": "true", "name": "My Company"}))
+
+        assert sorted(files["keystore"].parent.iterdir()) == sorted(files.values())
+        assert {path.read_bytes() for path in files.values()} == {b"old"}
 
     def test_a_short_password_or_an_existing_key_stops_before_anything_changes(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

@@ -747,7 +747,7 @@ The command `app sign` creates the upload key that signs the release builds of a
 | `alias` | `upload` | The alias of the key. |
 | `password` | `upload` | The password of the keystore and of the key, at least 6 characters, which `keytool` asks of every keystore. |
 | `name` | `CN=Upload, OU=Upload, O=Upload, L=Upload, ST=Upload, C=BR` | The distinguished name of the certificate. |
-| `force` | none | The value `true` replaces a key that the app already has. |
+| `force` | none | The value `true` replaces a key that the app already has, which stays until the new one is complete. |
 
 The command runs `keytool -genkeypair` for an RSA key in a PKCS12 keystore, then exports the certificate as PEM, which is the file that a store asks for when it registers or resets an upload key. The command finds `keytool` in the JDK of `JAVA_HOME`, or else on `PATH`. The key goes into `platform/android/keystore/` of the app as `<kind>.jks`, `<kind>.pem` and `<kind>.properties`, and only the owner of the properties file, which holds the passwords, can read it. The command refuses to replace a key of the app without `--option force=true`, since an app signed with another key cannot update the installed one. The `.gitignore` of the app keeps the folder out of the repository.
 
@@ -769,18 +769,21 @@ Continuous integration, where the folder does not exist, gives a key through Gra
 | `haylen.release.keyAlias` | `HAYLEN_RELEASE_KEY_ALIAS` | The alias of the key. |
 | `haylen.release.keyPassword` | `HAYLEN_RELEASE_KEY_PASSWORD` | The password of the key. |
 
-The debug key takes the same names with `debug`, such as `haylen.debug.storeFile` and `HAYLEN_DEBUG_STORE_FILE`. A key needs its four values. The properties file wins over the Gradle properties, and a Gradle property wins over its environment variable. The Gradle properties come from `gradle.properties` of the Gradle home, `GRADLE_USER_HOME`, since the generated project holds none of the developer. A release build without an upload key stops before Gradle runs, with a message that names both ways to add one. A debug build without a key of the app signs with the debug key of the Android SDK.
+The debug key takes the same names with `debug`, such as `haylen.debug.storeFile` and `HAYLEN_DEBUG_STORE_FILE`. A key needs its four values, and a build whose key has only some of them stops with the ones it lacks. An empty variable counts as none, such as a secret that a workflow does not give a pull request of a fork, so its debug builds go on without the key. The properties file wins over the Gradle properties, and a Gradle property wins over its environment variable. The Gradle properties come from `gradle.properties` of the Gradle home, `GRADLE_USER_HOME`, since the generated project holds none of the developer. A release build without an upload key stops before Gradle runs, with a message that names both ways to add one. A debug build without a key of the app signs with the debug key of the Android SDK.
 
 A workflow keeps the keystore as Base64 in a secret and writes it to a file before the build:
 
 ```yaml
 env:
-  HAYLEN_RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
   HAYLEN_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PWD }}
   HAYLEN_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
   HAYLEN_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PWD }}
 steps:
-  - run: echo "${{ secrets.ANDROID_KEYSTORE }}" | base64 --decode > "$HAYLEN_RELEASE_STORE_FILE"
+  - env:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+    run: |
+      echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+      echo "HAYLEN_RELEASE_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 ```
 
 The command `base64 < platform/android/keystore/release.jks` prints the text of the `ANDROID_KEYSTORE` secret. The command `apksigner verify --print-certs` of the build tools of the Android SDK shows the certificate that signed an APK.

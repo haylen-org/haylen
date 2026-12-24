@@ -43,9 +43,7 @@ class AndroidGradleBuild:
         debug = AndroidSigningKey.find(product.app.folder, "debug", self.context.environment)
         if debug is not None:
             keys.append(debug)
-        environment = dict(self.context.environment)
-        for key in keys:
-            environment |= key.environment()
+        environment = AndroidSigningKey.build_environment(self.context.environment, keys)
         command: list[object] = [Gradle.path(self.context), "-p", prepared.project, *tasks, f"--max-workers={self.context.jobs}", "--project-cache-dir", prepared.folders.build / "gradle-cache"]
         try:
             self.context.process.run(command, env=environment)
