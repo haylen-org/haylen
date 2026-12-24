@@ -255,6 +255,21 @@ TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
     node.setEnabled(true);
     fixture.frames(2);
     EXPECT_EQ(plugin.getEmitter(particles)->getCount(), 0U);
+
+    // Two equal emitters of a tree never move alike, and the same tree made again moves as the first one did.
+    std::array<std::array<math::Vec2, 2>, 2> velocities{};
+    for (std::array<math::Vec2, 2>& pair : velocities) {
+        const std::shared_ptr<nodes::World> made = getNodes().createWorld();
+        for (math::Vec2& velocity : pair) {
+            const nodes::Component torch = add(made->getTree<nodes2d::NodeTree2D>()->add({}), "particles2d");
+            plugin.setEmitter(torch, {.texture = emitter->getConfig().texture, .rate = 0.0F, .speed = {50.0F, 50.0F}, .spread = 1.0F});
+            plugin.getEmitter(torch)->burst(1);
+            velocity = plugin.getEmitter(torch)->getParticle(0).velocity;
+        }
+    }
+
+    EXPECT_NE(velocities[0][0], velocities[0][1]);
+    EXPECT_EQ(velocities[0], velocities[1]);
 }
 
 // A fountain on a node that turned to its other side still sprays up and leans to that side, and one on a node upside down sprays down.

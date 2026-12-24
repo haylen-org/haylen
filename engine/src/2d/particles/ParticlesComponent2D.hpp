@@ -96,6 +96,9 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         core::JobSystem& jobs;
         std::shared_ptr<GpuSimulation2D> gpu;
         std::vector<Entry> entries;
+
+        // The seed of the next particles that the pool makes, so two torches side by side never flicker alike.
+        std::uint64_t made = 0;
     };
 
     // Registers the values of particles in the types of the engine, loads effects through the assets of the engine, advances particles on its job system and gives the emitters that ask for the GPU its simulation.

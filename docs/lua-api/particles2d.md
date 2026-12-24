@@ -361,7 +361,7 @@ Loading a file can raise these errors, besides the [errors of emitter options](#
 
 ### Particles of nodes
 
-The `particles2d` component of [2D nodes](nodes2d.md#particles2d) plays the particles of the `.particles` file that its `effect` names at the place of its node, and the engine advances them after the scenes update while their node is on. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. A component of another type raises `This call needs a component of the type "particles2d".`.
+The `particles2d` component of [2D nodes](nodes2d.md#particles2d) plays the particles of the `.particles` file that its `effect` names at the place of its node, and the engine advances them after the scenes update while their node is on. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. The components of a tree take their seeds in the order they were added, so two torches of one effect never burn alike. A component of another type raises `This call needs a component of the type "particles2d".`.
 
 #### particles2d.setEffect(component, effect)
 

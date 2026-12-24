@@ -83,7 +83,7 @@ void ParticlesComponent2D::Pool::apply(std::size_t index) {
     }
 
     std::shared_ptr<const Effect> effect = assets.load<std::shared_ptr<Effect>>("particles2d", path);
-    entry.system = std::make_shared<System>(*effect, 0, gpu);
+    entry.system = std::make_shared<System>(*effect, made++, gpu);
     entry.effect = std::move(effect);
     entry.emitter.reset();
     entry.loaded = path;
@@ -93,11 +93,11 @@ void ParticlesComponent2D::Pool::apply(std::size_t index) {
 void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node& node) {
     Entry copied{.node = nodes2d::Node2D::from(node), .settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect};
     if (copied.effect) {
-        copied.system = std::make_shared<System>(*copied.effect, 0, gpu);
+        copied.system = std::make_shared<System>(*copied.effect, made++, gpu);
     }
 
     if (const std::shared_ptr<Emitter>& emitter = entries[index].emitter) {
-        copied.emitter = std::make_shared<Emitter>(emitter->getConfig(), 0, gpu);
+        copied.emitter = std::make_shared<Emitter>(emitter->getConfig(), made++, gpu);
     }
 
     entries.push_back(std::move(copied));
@@ -105,7 +105,7 @@ void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node& node
 
 void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<const Effect> value) {
     Entry& entry = entries[index];
-    entry.system = std::make_shared<System>(*value, 0, gpu);
+    entry.system = std::make_shared<System>(*value, made++, gpu);
     entry.effect = std::move(value);
     entry.emitter.reset();
     entry.settings.effect.clear();
@@ -114,7 +114,7 @@ void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<co
 
 void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConfig& value) {
     Entry& entry = entries[index];
-    entry.emitter = std::make_shared<Emitter>(value, 0, gpu);
+    entry.emitter = std::make_shared<Emitter>(value, made++, gpu);
     entry.effect.reset();
     entry.system.reset();
     entry.settings.effect.clear();
