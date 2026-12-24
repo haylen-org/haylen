@@ -74,7 +74,7 @@ void main() {
     float lowest = min(middle, min(min(north, south), min(west, east)));
     float highest = max(middle, max(max(north, south), max(west, east)));
     float range = highest - lowest;
-    if (range < max(settings.y, highest * settings.x)) {
+    if (range <= max(settings.y, highest * settings.x)) {
         frag_color = read_output(uv);
         return;
     }
