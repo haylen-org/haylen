@@ -372,23 +372,23 @@ std::vector<std::uint64_t> DataValidator::readIntegers(std::size_t accessor) con
 }
 
 void DataValidator::validateSkinning() const {
-    for (std::size_t meshIndex = 0; meshIndex < document.meshes.size(); ++meshIndex) {
-        // The joints of a mesh name joints of every skin that bends it, so the skin with the fewest joints bounds them.
-        std::optional<std::uint64_t> joints;
-        for (const Node& node : document.nodes) {
-            if (node.mesh == meshIndex && node.skin) {
-                const std::uint64_t count = document.skins[*node.skin].joints.size();
-                joints = std::min(joints.value_or(count), count);
-            }
+    // The joints of a mesh name joints of every skin that bends it, so the skin with the fewest joints bounds them.
+    std::vector<std::optional<std::uint64_t>> joints(document.meshes.size());
+    for (const Node& node : document.nodes) {
+        if (node.mesh && node.skin) {
+            const std::uint64_t count = document.skins[*node.skin].joints.size();
+            joints[*node.mesh] = std::min(joints[*node.mesh].value_or(count), count);
         }
+    }
 
-        if (!joints || document.meshes[meshIndex].source) {
+    for (std::size_t meshIndex = 0; meshIndex < document.meshes.size(); ++meshIndex) {
+        if (!joints[meshIndex] || document.meshes[meshIndex].source) {
             continue;
         }
 
         const Mesh& mesh = document.meshes[meshIndex];
         for (std::size_t index = 0; index < mesh.primitives.size(); ++index) {
-            validateInfluences(mesh.primitives[index], *joints, Diagnostics::item("primitive", index, Diagnostics::item("mesh", meshIndex)));
+            validateInfluences(mesh.primitives[index], *joints[meshIndex], Diagnostics::item("primitive", index, Diagnostics::item("mesh", meshIndex)));
         }
     }
 }
