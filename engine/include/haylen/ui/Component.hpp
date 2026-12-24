@@ -1030,6 +1030,7 @@ class Component {
     // The states that only the highlight and the focus ring of a node show.
     [[nodiscard]] static InteractionState getSteadyState(InteractionState state) noexcept;
     void requestFocus(Context& context);
+    void dropFocusRequests() noexcept;
     void commitInteraction(Context& context, std::size_t firstTarget);
 
     // Marks what changed, where a change of layout repaints and a change of style or of the children lays out again, and lists the node as changed in its GUI the first time.

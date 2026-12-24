@@ -444,7 +444,12 @@ core::Json Component::getProperties() const {
 
 // The properties of a kind of C++ settle as the accessors of their type write them, and those of a kind added while the app runs settle here, since their accessors write an object of a plugin or a script.
 void Component::writeProperty(const core::TypeDescriptor::Property& property, const core::Variant& value) {
+    const bool shown = common.visible;
     property.write(getTarget(), value);
+    if (shown && !common.visible) {
+        dropFocusRequests();
+    }
+
     for (const KindDescriptor::Property& described : kindDescriptor->getProperties()) {
         if (described.getContext() == &property) {
             settleChange(described);
@@ -515,11 +520,16 @@ bool Component::pushWriting(Context& context) const {
 }
 
 Invalidation Component::apply(const core::Json& properties) {
+    const bool shown = common.visible;
     PropertyReader reader(properties, getKind(), appliedKeys);
     kindDescriptor->read(reader, *this);
     completeProperties(reader);
     reader.finish();
     layoutCache.invalidate();
+    if (shown && !common.visible) {
+        dropFocusRequests();
+    }
+
     if (reader.getInvalidation().has(Invalidation::kStyle)) {
         clearStyles(true);
     }
@@ -1641,6 +1651,14 @@ void Component::command(Context& context, std::string_view name, const core::Jso
 void Component::requestFocus(Context& context) {
     focusRequested = true;
     focusRequestPresses = context.getBackend().getPressCount();
+}
+
+// A node that hides lets go of the focus that it or a node inside it still waits for, so showing it again never takes a focus that was asked for before.
+void Component::dropFocusRequests() noexcept {
+    focusRequested = false;
+    for (const std::unique_ptr<Component>& child : children) {
+        child->dropFocusRequests();
+    }
 }
 
 void Component::noticeStoppedDrawing(Context& context) {

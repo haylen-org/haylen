@@ -514,6 +514,31 @@ TEST_F(ComponentTest, RunsTheCommandsOfACommandPaletteFromLua) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A focus that a node waits for ends as the node, or a node around it, hides, so showing it again leaves the focus where it is.
+TEST_F(ComponentTest, LetsGoOfTheFocusThatANodeWaitsForAsItHides) {
+    // clang-format off
+    getLuaFixture().runLua(R"(
+        ui = require('haylen.ui')
+        gui = ui.mount(ui.column{
+            ui.button{id = 'play', text = 'Play'},
+            ui.column{id = 'panel', visible = false, ui.button{id = 'close', text = 'Close'}},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(2);
+    getLuaFixture().runLua("gui:command('play', 'focus')");
+    frames(2);
+    getLuaFixture().runLua("gui:set('panel', {visible = true}) gui:command('close', 'focus') gui:set('panel', {visible = false}) gui:set('panel', {visible = true})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("return ui.focused().id"), "play");
+
+    getLuaFixture().runLua("gui:set('panel', {visible = false}) gui:command('close', 'focus')");
+    frames(2);
+    getLuaFixture().runLua("gui:set('panel', {visible = true})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("return ui.focused().id"), "close");
+}
+
 TEST_F(ComponentTest, TakesTheFitChannelBackgroundAndZoomOfAnImageViewFromLua) {
     getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.imageView{id = 'photo', image = 'art/photo.png', height = 200, fit = 'cover', channel = 'alpha', zoom = 3, background = '#FF102030', text = 'Photo'}}, {placement = 'screen'})");
     frames(2);
