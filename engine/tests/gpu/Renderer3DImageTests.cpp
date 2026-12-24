@@ -3927,6 +3927,37 @@ TEST_P(GpuRenderer3DTest, RebuildsTheSlantedSidesAndTheCornersOfASquareToTheShar
     EXPECT_LE(diagonalCorners, orthogonalCorners);
 }
 
+// Tiles that shade at rates of their own keep the look of a view whose texture changes from pixel to pixel along its width on one side and along its height on the other, since each tile gives up only the side along which its light stays the same, while a camera that allows the whole contrast blurs the lines.
+TEST_P(GpuRenderer3DTest, KeepsTheLinesOfATextureInTheTilesThatShadeAtRatesOfTheirOwn) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    const std::vector<graphics3d::Capabilities3D::Feature> features = renderer.getCapabilities().features;
+    const auto rates = std::ranges::find(features, graphics3d::Degradation3D::Kind::VariableRateShading, &graphics3d::Capabilities3D::Feature::kind);
+    ASSERT_NE(rates, features.end());
+    if (rates->support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        GTEST_SKIP() << rates->support.reason;
+    }
+
+    graphics::Image lines(kSize, kSize);
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float light = (x < kSize / 2 ? x : y) % 2 == 0 ? 0.7F : 0.5F;
+            lines.setPixel(x, y, {.r = light, .g = light, .b = light, .a = 1.0F});
+        }
+    }
+
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(lines, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColorTexture = texture, .roughness = 1.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}, .transform = getSquare({kSize * 0.5F, kSize * 0.5F}, kSize * 0.5F)}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+    camera.samples = 1;
+    const graphics::Image whole = readScene();
+
+    camera.variableRateShading = true;
+    expectSameImage(readScene({}, kSettleFrames), whole);
+    camera.shadingRateContrast = 1.0F;
+    EXPECT_GT(countChangedPixels(readScene({}, kSettleFrames), whole), kSize * kSize / 4);
+}
+
 // A leaning edge drawn at twice the size of its area averages two by two pixels into each pixel, so its stairs take steps of partial light while the inside and the outside of the wall keep theirs, and drawn below it the edge takes the look of each upscaling.
 TEST_P(GpuRenderer3DTest, SmoothsALeaningEdgeAtTwiceTheResolutionAndUpscalesItBelow) {
     const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
