@@ -847,7 +847,7 @@ plugins/<id>/                  The web module of every plugin of the app.
 licenses/                      The licenses of what the site links.
 ```
 
-The site holds no `app.zip`, no `source/`, no `content/` and no Lua text. The page downloads only what the app needs, by byte range from `app/`, so the page of a large game starts after a download of a few megabytes, as [the web](content.md#the-web) section of the content guide explains. The server serves `app/` by byte range with a strong `ETag` and long cache lifetimes, as [serving a release](content.md#serving-a-release) lists with the headers.
+The site holds no `app.zip`, no `source/`, no `content/` and no Lua text. The page downloads only what the app needs, by byte range from `app/`, so the page of a large game starts after a download of a few megabytes, as [the web](content.md#the-web) section of the content guide explains. The server serves `app/` by byte range with a strong `ETag` and keeps only the shards in caches for long, as [serving a release](content.md#serving-a-release) lists with the headers and the order of an upload.
 
 ## Updates
 

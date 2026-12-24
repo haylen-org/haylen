@@ -571,7 +571,7 @@ The Content Security Policy starts from what the runtime needs: scripts and WebA
 }
 ```
 
-The commands `haylen app run --target web` and `haylen serve` send them. A host of static files takes them through its own configuration, such as `add_header` of nginx or `Header set` of the Apache HTTP Server, once for every header of the file. The files of `.well-known/` go out with the type `application/json`, which the stores read.
+The commands `haylen app run --target web` and `haylen serve` send them. A host of static files takes them through its own configuration, such as `add_header` of nginx or `Header set` of the Apache HTTP Server, once for every header of the file. The files of `.well-known/` go out with the type `application/json`, which the stores read. The stores read them only at the root of a domain, so a site in a folder of a domain, such as `https://example.com/games/sky/`, runs from there as it is, and its `.well-known/` goes to the root of that domain. The [content guide](../content/content.md#serving-a-release) lists how long caches may keep each file and the order in which a new build goes up.
 
 ## Windows and Linux
 

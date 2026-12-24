@@ -836,12 +836,14 @@ The page asks the browser to keep its storage with `navigator.storage.persist()`
 
 ### Serving a release
 
-A server of the site serves the files of `app/` by byte range, with `206` and `Content-Range`, a strong `ETag` and `If-Range`, and without content encoding for `.hpak` files, which are encrypted and do not compress. The command `haylen app run --target web --config Release` serves the site that way on this machine. A content delivery network does it by default, and the answer of a whole shard to a range, which a network may send for a shard that it has not cached yet, keeps the whole shard on the device, as [whole shards](#whole-shards) describes. The files take long cache lifetimes, since a shard and a manifest never change under their name:
+A server of the site serves the files of `app/` by byte range, with `206` and `Content-Range`, a strong `ETag` and `If-Range`, and without content encoding for `.hpak` files, which are encrypted and do not compress. The command `haylen app run --target web --config Release` serves the site that way on this machine. A content delivery network does it by default, and the answer of a whole shard to a range, which a network may send for a shard that it has not cached yet, keeps the whole shard on the device, as [whole shards](#whole-shards) describes. The shards take a long cache lifetime, since a shard with other content takes another name. Every other file keeps its name from one build to the next, the two manifests of `app/` included, so the browser asks the server before it uses a copy of one. A copy that did not change costs only that question. A manifest from the cache of an earlier build would name shards that the new build no longer has, and the app would not open:
 
 ```text
-app/*.hpak, app/*.hmanifest      Cache-Control: public, max-age=31536000, immutable
-index.html, loader.js, config.json, haylen-plugins.json, */haylen.js, */haylen.wasm   Cache-Control: no-cache
+app/*.hpak          Cache-Control: public, max-age=31536000, immutable
+Every other file    Cache-Control: no-cache
 ```
+
+Upload a new build in an order that keeps every visitor on one build: first the new shards of `app/`, then every other file, and at the end `config.json` and `index.html`. A visitor who still has the page of the earlier build open goes on reading its content from the shards of that build. So keep the earlier shards on the server for as long as such a visit may last, such as a day, and remove them after that. A tool that copies the folder of the site and deletes what the folder lacks, such as `rsync --delete`, takes them away at once.
 
 A page whose release or content server lives on another origin needs, on that server, `Access-Control-Allow-Origin` for the page, `Access-Control-Allow-Headers: Range, If-Range` and `Access-Control-Expose-Headers: Content-Range, Content-Length, ETag`.
 
