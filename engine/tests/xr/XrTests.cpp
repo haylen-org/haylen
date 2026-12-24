@@ -602,7 +602,7 @@ TEST_F(XrTest, LetsTheRuntimeReadTheActionsOfTheAppThatBindTheHands) {
     EXPECT_EQ(engine.getService<input::Input>().getActionSources().find("grab"), nullptr);
 }
 
-// The bounds of the area arrive when the runtime reports them, measure how far a point lies inside them through the space `stage`, and tell the bus when the head of the person, which moves one meter along x in each frame of the test runtime, first stands inside them and when it leaves them.
+// The bounds of the area arrive when the runtime reports them, measure how far a point lies inside them through the space `stage`, and tell the bus when the head of the person, which moves one meter along x in each frame of the test runtime, first stands inside them and when it leaves them, but nothing while the runtime does not know where the room is.
 TEST_F(XrTest, MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem) {
     test::TestXrRuntime runtime;
     test::EngineFixture fixture;
@@ -644,7 +644,12 @@ TEST_F(XrTest, MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem) {
     EXPECT_FLOAT_EQ(session->getBoundsDistance({4.0F, 1.6F, 0.0F}), -1.5F);
     EXPECT_EQ(crossings, std::vector<bool>{true});
 
-    fixture.frames(2);
+    runtime.knowsRoom = false;
+    fixture.frames(1);
+    EXPECT_EQ(crossings, std::vector<bool>{true});
+
+    runtime.knowsRoom = true;
+    fixture.frames(1);
     EXPECT_EQ(crossings, (std::vector<bool>{true, false}));
 
     runtime.bounds.clear();

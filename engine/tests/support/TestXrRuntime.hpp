@@ -113,6 +113,10 @@ class TestXrRuntime final : public xr::RuntimeProvider {
                 throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The test runtime has no unbounded space.");
             }
 
+            if (!runtime.knowsRoom) {
+                return {.tracked = false, .pose = {.position = math::Vec3{100.0F, 0.0F, 0.0F}, .orientation = math::Quat::identity()}};
+            }
+
             return {.tracked = true, .pose = {.position = math::Vec3{0.0F, 1.6F, 0.0F}, .orientation = math::Quat::identity()}};
         }
 
@@ -547,6 +551,9 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
     // The bounds of the area that the person walks in, on the floor of the space `stage`, which a session reads once it reports them.
     std::vector<math::Vec2> bounds;
+
+    // Whether the sessions know where their spaces are, and otherwise they locate every space untracked, far from where it is.
+    bool knowsRoom = true;
 
     // Whether the views move with every frame, and otherwise they stay where they are.
     bool walks = true;

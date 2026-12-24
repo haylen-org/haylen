@@ -76,18 +76,21 @@ std::optional<Session::Pose> Session::getViewerPose() const noexcept {
     return Pose{.position = middle / static_cast<float>(views.size()), .orientation = views.front().pose.orientation};
 }
 
-// The point lies on the floor of the space `stage`, where the bounds are, and a point inside them takes the distance to their nearest edge as it is.
 float Session::getBoundsDistance(math::Vec3 point) const {
     if (bounds.empty()) {
         throw std::logic_error("The session of XR has no bounds. Ask for the space \"stage\" when the session opens, on a runtime that knows the area that the person walks in.");
     }
 
-    math::Vec3 local = point;
-    if (space != Space::Stage) {
-        const Location stage = locate(Space::Stage);
-        local = stage.pose.orientation.getInverse().rotate(point - stage.pose.position);
-    }
+    return measureBounds(locateStage().pose, point);
+}
 
+Session::Location Session::locateStage() const {
+    return space == Space::Stage ? Location{.tracked = true, .pose = {}} : locate(Space::Stage);
+}
+
+// The point lies on the floor of the space `stage`, where the bounds are, and a point inside them takes the distance to their nearest edge as it is.
+float Session::measureBounds(const Pose& stage, math::Vec3 point) const noexcept {
+    const math::Vec3 local = stage.orientation.getInverse().rotate(point - stage.position);
     const math::Vec2 floor{local.x, local.z};
     float nearest = std::numeric_limits<float>::infinity();
     for (std::size_t index = 0; index < bounds.size(); ++index) {
@@ -985,12 +988,15 @@ HaylenCallback Session::makeEvents(const std::shared_ptr<Session>& session) {
     return core::ContractCallback::make(std::move(report));
 }
 
-// The runtime may report the first states while it opens the session, which the session applies before it holds its client.
+// The runtime may report the first states while it opens the session, which the session applies before it holds its client, while the bounds that it reports there wait for the client that reads them.
 void Session::open(const std::shared_ptr<Session>& session, const RuntimeClient& source, const RuntimeClient::Request& request, Listener value, Reporter failures) {
     session->listener = std::move(value);
     session->reporter = std::move(failures);
     session->runtimeTracking = std::make_unique<TrackingSource>(*session, 0);
     session->client = source.open(request, makeEvents(session), session->runtimeTracking->getClient());
+    if (std::exchange(session->boundsWaiting, false)) {
+        session->apply({.kind = SessionClient::EventKind::BoundsChanged, .state = session->state});
+    }
 }
 
 // A session that ended reports nothing more, so what its runtime sends after that is dropped.
@@ -1000,6 +1006,11 @@ void Session::apply(const SessionClient::Event& event) {
     }
 
     if (event.kind == SessionClient::EventKind::BoundsChanged) {
+        if (!client.isPresent()) {
+            boundsWaiting = true;
+            return;
+        }
+
         readBounds();
     } else if (event.kind == SessionClient::EventKind::StateChanged) {
         state = event.state;
@@ -1061,7 +1072,7 @@ void Session::readBounds() {
     insideBounds.reset();
 }
 
-// The head crosses the bounds once the session first knows on which side it is, and whenever it goes to the other side.
+// The head crosses the bounds once the session first knows on which side it is, and whenever it goes to the other side. A frame in which the runtime does not know where the stage is tells nothing, so the head stays on the side where it was.
 void Session::followBounds() {
     const std::optional<Pose> viewer = getViewerPose();
     if (bounds.empty() || !viewer) {
@@ -1069,7 +1080,12 @@ void Session::followBounds() {
         return;
     }
 
-    const bool inside = getBoundsDistance(viewer->position) >= 0.0F;
+    const Location stage = locateStage();
+    if (!stage.tracked) {
+        return;
+    }
+
+    const bool inside = measureBounds(stage.pose, viewer->position) >= 0.0F;
     if (insideBounds != inside) {
         crossing = inside;
     }
