@@ -1,5 +1,6 @@
 #include "ui/NavigationService.hpp"
 
+#include <cmath>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -375,8 +376,8 @@ std::optional<NavigationTransition> NavigationService::toTransition(const Naviga
         return std::nullopt;
     }
 
-    if (value.duration < 0.0F) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A transition takes {} seconds, which is less than none.", value.duration));
+    if (!(value.duration >= 0.0F) || !std::isfinite(value.duration)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A transition takes a finite number of seconds, 0 or more, not {}.", value.duration));
     }
 
     return NavigationTransition{.effect = std::string(value.effect), .duration = value.duration > 0.0F ? value.duration : NavigationTransition::kDuration};
