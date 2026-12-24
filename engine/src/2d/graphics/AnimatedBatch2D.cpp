@@ -6,8 +6,13 @@
 
 #include "core/IndexRemoval.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::graphics2d {
+
+void AnimatedBatch2D::describe(core::TypeBuilder<AnimatedBatch2D>& type) {
+    type.name("AnimatedBatch2D");
+}
 
 AnimatedBatch2D::AnimatedBatch2D(graphics::Texture image) : batch(std::move(image)) {
     if (!batch.getTexture().isValid()) {

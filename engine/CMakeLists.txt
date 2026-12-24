@@ -107,6 +107,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/SpriteAtlas.cpp
   src/2d/animation/SpriteAtlases2DService.cpp
   src/2d/graphics/AnimatedBatch2D.cpp
+  src/2d/graphics/AnimatedBatches2DService.cpp
   src/2d/graphics/AtlasRegion2D.cpp
   src/2d/graphics/Box2D.cpp
   src/2d/graphics/BlurMap2D.cpp

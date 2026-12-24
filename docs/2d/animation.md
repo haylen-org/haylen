@@ -463,6 +463,42 @@ void StudioPlugin::update(float deltaSeconds) {
 
 A plugin that draws by itself reads the source and the pivot of the frame with `getFrame` and its texture with `getTexture`. The functions `getBoxes` and `getPoints` hand over the hitboxes and the places of the frame, placed as the sprite of the node shows it. The function `makeStateGraphPlayer` plays a [state graph](../core/animation.md#state-graphs-from-plugins) on the animator.
 
+### Animated batches from plugins
+
+The service `haylen.graphics2d.AnimatedBatches2D` makes the crowds of a plugin, as [`animation2d.newAnimatedBatch`](../lua-api/animation2d.md#animatedbatch) does for scripts. A batch starts from an atlas, whose animations it takes, or from a texture, and `addAnimation` adds animations by name. The sprites count from 0, and one call adds, moves, plays, removes or draws many of them, so a crowd of thousands costs a plugin a few calls in each frame:
+
+```cpp
+#include "haylen/2d/graphics/AnimatedBatches2DClient.hpp"
+
+using Batches = haylen::graphics2d::AnimatedBatches2DClient;
+
+void StudioPlugin::addVillagers(HaylenHandle atlas) {
+    const Batches batches(batchesObject);
+    villagers = batches.create(owner, {.atlas = atlas});
+
+    Batches::Sprite sprite = batches.getDefaults();
+    sprite.animation = "walk";
+    static_cast<void>(batches.add(villagers, sprite, kVillagers));
+}
+
+// The data view holds the `x` and the `y` of every villager.
+void StudioPlugin::update(float deltaSeconds) {
+    const Batches batches(batchesObject);
+    const std::array fields{static_cast<std::uint32_t>(Batches::Field::X), static_cast<std::uint32_t>(Batches::Field::Y)};
+    batches.writeFields(villagers, fields, 0, places);
+    batches.update(villagers, deltaSeconds);
+}
+
+void StudioPlugin::render() {
+    const Batches batches(batchesObject);
+    Batches::Draw draw = batches.getDefaultDraw();
+    draw.layer = 2;
+    batches.draw(villagers, draw);
+}
+```
+
+The function `draw` draws into the canvas that is open, such as one that `Canvases2D.beginWorld` began. The functions `setSpeeds`, `setScales`, `setPartColors` and `seek` take one value for each sprite from a first one on, and `listen` tells which sprites ended a one-shot animation. The function `makeStateGraphPlayer` plays a [state graph](../core/animation.md#state-graphs-from-plugins) on one sprite, and `getInstance` hands the batch to scripts as the `AnimatedBatch` that they know.
+
 ## Tracks and blend nodes of plugins
 
 A plugin carries values of its own in the clips of characters through tracks, and blends the layers of an animator by a rule of its own through blend nodes. Both are entries that a plugin adds by name in C++ through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes` of the [plugin contract](../tools/contract.md), and the name starts with the id of the plugin and a dot, such as `effects.glow` or `locomotion.walk`. The interfaces have no dimension, so the animators of 3D can play the same tracks and blend nodes.

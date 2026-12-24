@@ -71,6 +71,14 @@ class BatchAnimator2D final {
     void update(float deltaSeconds, core::JobSystem* jobs = nullptr);
     void step(std::uint32_t count, core::JobSystem* jobs = nullptr);
 
+    // Whether the animations count seconds, which `update` moves, or ticks, which `step` moves. An animator without animations takes both.
+    [[nodiscard]] bool canUpdate() const noexcept {
+        return !ticks;
+    }
+    [[nodiscard]] bool canStep() const noexcept {
+        return ticks || animations.empty();
+    }
+
     // Whether a member plays an animation that loops or has not reached its end, at a speed other than 0.
     [[nodiscard]] bool isPlaying() const noexcept;
 

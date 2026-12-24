@@ -150,7 +150,7 @@ void BatchAnimator2D::setSpeed(std::size_t index, float value) {
 }
 
 void BatchAnimator2D::update(float deltaSeconds, core::JobSystem* jobs) {
-    if (ticks) {
+    if (!canUpdate()) {
         throw std::logic_error("The animations of the animated batch count ticks, so it advances with \"step\".");
     }
 
@@ -158,7 +158,7 @@ void BatchAnimator2D::update(float deltaSeconds, core::JobSystem* jobs) {
 }
 
 void BatchAnimator2D::step(std::uint32_t count, core::JobSystem* jobs) {
-    if (!ticks && !animations.empty()) {
+    if (!canStep()) {
         throw std::logic_error("The animations of the animated batch count seconds, so it cannot step by ticks.");
     }
 

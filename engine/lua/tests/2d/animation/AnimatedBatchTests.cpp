@@ -1,8 +1,17 @@
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "haylen/2d/animation/SpriteAnimation2D.hpp"
+#include "haylen/2d/graphics/AnimatedBatch2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -42,6 +51,19 @@ TEST(AnimatedBatch2DTest, PlaysCrowdsFromLua) {
     // A list of sprites leaves in one call, the sprites after each one keep their places and animations, and a wrong list removes none.
     EXPECT_NE(fixture.lua("crowd:remove({3, 1, 3})").find("a sprite comes twice"), std::string::npos);
     EXPECT_EQ(fixture.lua("crowd:remove({20, 1, 5, 4}) return crowd:size() .. ' ' .. crowd:get(2).x .. ' ' .. crowd:get(3).x .. ' ' .. crowd:animation(7) .. ' ' .. crowd:get(16).x"), "16 60.0 120.0 die 380.0");
+}
+
+TEST(AnimatedBatch2DTest, AScriptPlaysTheCrowdOfAPlugin) {
+    test::LuaFixture fixture;
+    const haylen::graphics::Texture sheet = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(32, 16));
+    const auto crowd = std::make_shared<haylen::graphics2d::AnimatedBatch2D>(sheet);
+    crowd->addAnimation("walk", haylen::animation2d::SpriteAnimation2D::fromGrid(sheet, {.frameSize = {16.0F, 16.0F}}));
+    lua_State* state = fixture.lua();
+    RegisteredObjects::push(state, {.type = fixture.engine().getTypes().get<haylen::graphics2d::AnimatedBatch2D>().getId(), .pointer = crowd.get()});
+    lua_setglobal(state, "crowd");
+
+    EXPECT_EQ(fixture.lua("crowd:add({x = 5}) crowd:update(0.15) return crowd:size() .. ' ' .. crowd:frame(1)"), "1 2");
+    EXPECT_EQ(crowd->get(0).position.x, 5.0F);
 }
 
 } // namespace haylen::lua::animation2d

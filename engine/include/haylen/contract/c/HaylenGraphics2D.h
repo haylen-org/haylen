@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `1917aa7e789aadaf953a21fcc8a64bee3eb0fc187316cac1b625d4183e6dec2c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `b910ba5a12edbb6fbbaa6def6e3bdbd30843b64e79b88d1123130d0cd8cda39a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -493,6 +493,106 @@ typedef struct HaylenGraphics2DMaterials2DOptions {
 // The id of the type of `HaylenGraphics2DMaterials2DOptions`, the hash of `haylen.graphics2d.Materials2D.Options`.
 static const uint64_t HAYLEN_GRAPHICS2D_MATERIALS2D_OPTIONS_TYPE = 0xCFEA2D14E470824FULL;
 
+// A number of a sprite that `writeFields` and `readFields` move. The frame that a sprite shows writes its size, its pivot and its source again.
+enum HaylenGraphics2DAnimatedBatches2DField { HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_X = 0, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_Y = 1, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_WIDTH = 2, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_HEIGHT = 3, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_ROTATION = 4, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_TILT = 5, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_PIVOT_X = 6, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_PIVOT_Y = 7, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_RED = 8, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_GREEN = 9, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_BLUE = 10, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_ALPHA = 11, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_SOURCE_X = 12, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_SOURCE_Y = 13, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_SOURCE_WIDTH = 14, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_SOURCE_HEIGHT = 15, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_TEXTURE = 16, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_DATA1 = 17, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_DATA2 = 18, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_DATA3 = 19, HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_FIELD_DATA4 = 20 };
+
+// What a batch starts with, which is an atlas or a texture.
+typedef struct HaylenGraphics2DAnimatedBatches2DOptions {
+    HaylenStruct header;
+    HaylenHandle atlas;
+    HaylenHandle texture;
+} HaylenGraphics2DAnimatedBatches2DOptions;
+
+// The id of the type of `HaylenGraphics2DAnimatedBatches2DOptions`, the hash of `haylen.graphics2d.AnimatedBatches2D.Options`.
+static const uint64_t HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_OPTIONS_TYPE = 0xEDED442380986A3EULL;
+
+// An animation of a batch.
+typedef struct HaylenGraphics2DAnimatedBatches2DAnimation {
+    HaylenStruct header;
+    HaylenString name;
+} HaylenGraphics2DAnimatedBatches2DAnimation;
+
+// The id of the type of `HaylenGraphics2DAnimatedBatches2DAnimation`, the hash of `haylen.graphics2d.AnimatedBatches2D.Animation`.
+static const uint64_t HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_ANIMATION_TYPE = 0xA8211986A9E6EF2EULL;
+
+// How a sprite of a batch plays and draws. A plugin starts from the sprite of `getDefaults` and changes what it needs.
+typedef struct HaylenGraphics2DAnimatedBatches2DSprite {
+    HaylenStruct header;
+    HaylenString animation;
+    float speed;
+    HaylenVec2 scale;
+    HaylenVec2 position;
+    float rotation;
+    float tilt;
+    HaylenColor color;
+    HaylenColor flash;
+    bool flipHorizontal;
+    bool flipVertical;
+    bool flipDiagonal;
+} HaylenGraphics2DAnimatedBatches2DSprite;
+
+// The id of the type of `HaylenGraphics2DAnimatedBatches2DSprite`, the hash of `haylen.graphics2d.AnimatedBatches2D.Sprite`.
+static const uint64_t HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_SPRITE_TYPE = 0x14E4570676E66B89ULL;
+
+// What a sprite of a batch shows.
+typedef struct HaylenGraphics2DAnimatedBatches2DState {
+    HaylenStruct header;
+    HaylenString animation;
+    uint32_t frame;
+    float time;
+    HaylenRect source;
+    HaylenVec2 size;
+    HaylenVec2 pivot;
+} HaylenGraphics2DAnimatedBatches2DState;
+
+// The id of the type of `HaylenGraphics2DAnimatedBatches2DState`, the hash of `haylen.graphics2d.AnimatedBatches2D.State`.
+static const uint64_t HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_STATE_TYPE = 0xE1D715EF1EB6A435ULL;
+
+// The colors that the parts of a sprite take in a draw with a part mask, where white keeps a part as it is.
+typedef struct HaylenGraphics2DAnimatedBatches2DPartColors {
+    HaylenStruct header;
+    HaylenColor red;
+    HaylenColor green;
+    HaylenColor blue;
+    HaylenColor yellow;
+} HaylenGraphics2DAnimatedBatches2DPartColors;
+
+// The id of the type of `HaylenGraphics2DAnimatedBatches2DPartColors`, the hash of `haylen.graphics2d.AnimatedBatches2D.PartColors`.
+static const uint64_t HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_PART_COLORS_TYPE = 0x1417C79653756661ULL;
+
+// How a batch draws in a canvas. A plugin starts from the values of `getDefaultDraw` and changes what it needs.
+typedef struct HaylenGraphics2DAnimatedBatches2DDraw {
+    HaylenStruct header;
+    int32_t layer;
+    float depth;
+    float sortOffset;
+    uint32_t sortId;
+    uint32_t visibility;
+    uint32_t blend;
+    HaylenHandle material;
+    HaylenHandle partMask;
+    HaylenHandle normalMap;
+    float specular;
+    float shininess;
+    float emission;
+    uint32_t lightMask;
+    bool unshaded;
+    float distortion;
+} HaylenGraphics2DAnimatedBatches2DDraw;
+
+// The id of the type of `HaylenGraphics2DAnimatedBatches2DDraw`, the hash of `haylen.graphics2d.AnimatedBatches2D.Draw`.
+static const uint64_t HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_DRAW_TYPE = 0x2A7D150BFD995522ULL;
+
+// The sprites whose animation ended.
+typedef struct HaylenGraphics2DAnimatedBatches2DCompleted {
+    HaylenStruct header;
+    const uint32_t* sprites;
+    size_t spritesCount;
+} HaylenGraphics2DAnimatedBatches2DCompleted;
+
+// The id of the type of `HaylenGraphics2DAnimatedBatches2DCompleted`, the hash of `haylen.graphics2d.AnimatedBatches2D.Completed`.
+static const uint64_t HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_COMPLETED_TYPE = 0x61F85DCAB9B7E249ULL;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DCanvases2DTable`.
 static const char HAYLEN_GRAPHICS2D_CANVASES2D_SERVICE[] = "haylen.graphics2d.Canvases2D";
 
@@ -628,6 +728,73 @@ typedef struct HaylenGraphics2DMaterials2DTable {
     // Sets a texture of the shader by name.
     HaylenResult (*setTexture)(void* self, HaylenHandle material, HaylenString name, HaylenHandle texture, HaylenError* error);
 } HaylenGraphics2DMaterials2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DAnimatedBatches2DTable`.
+static const char HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_SERVICE[] = "haylen.graphics2d.AnimatedBatches2D";
+
+// The animated batches, each a crowd of sprites of one texture that play animations of a shared set, such as villagers, bullets or coins, with their own time, speed and scale. One call moves the whole crowd, one call places its sprites from floats and one call draws them, so a crowd of thousands costs a plugin a few calls in each frame. The sprites count from 0, and removing one moves the sprites after it down. A batch lives until it is released or its owner ends, and for as long as a state graph player or a script holds it.
+typedef struct HaylenGraphics2DAnimatedBatches2DTable {
+    // Returns a sprite at the origin at the speed and the scale 1, white and without an animation.
+    void (*getDefaults)(void* self, HaylenGraphics2DAnimatedBatches2DSprite* result);
+    // Returns the draw of a batch in the layer 0 with its own colors.
+    void (*getDefaultDraw)(void* self, HaylenGraphics2DAnimatedBatches2DDraw* result);
+    // Makes an empty batch. Fails with `invalid` without an atlas and a texture, with both, and for an atlas where some animations count seconds and others ticks.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics2DAnimatedBatches2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Gives a batch an animation of an atlas under a name, in place of the one of that name. Fails with `invalid` for an animation that the atlas lacks, for one of another texture and for one that counts ticks among animations that count seconds, or the other way around.
+    HaylenResult (*addAnimation)(void* self, HaylenHandle batch, HaylenString name, HaylenHandle atlas, HaylenString animation, HaylenError* error);
+    // Hands over the animations of a batch in the order that they were added.
+    HaylenResult (*getAnimations)(void* self, HaylenHandle batch, HaylenSink animations, HaylenError* error);
+    // Makes room for a number of sprites, so adding them allocates nothing.
+    HaylenResult (*reserve)(void* self, HaylenHandle batch, uint32_t count, HaylenError* error);
+    // Adds sprites that all start as one sprite, which `writeFields`, `setSpeeds`, `setScales` and `seek` then tell apart. Fails with `invalid` for an animation that the batch lacks and for more sprites than a batch holds, and then adds none.
+    HaylenResult (*add)(void* self, HaylenHandle batch, const HaylenGraphics2DAnimatedBatches2DSprite* sprite, uint32_t count, uint32_t* result, HaylenError* error);
+    // Changes a sprite. Fails with `invalid` for a sprite or an animation that the batch lacks.
+    HaylenResult (*set)(void* self, HaylenHandle batch, uint32_t sprite, const HaylenGraphics2DAnimatedBatches2DSprite* value, HaylenError* error);
+    // Returns how a sprite plays and draws, whose text is valid until the batch changes. Fails with `invalid` for a sprite that the batch lacks.
+    HaylenResult (*get)(void* self, HaylenHandle batch, uint32_t sprite, HaylenGraphics2DAnimatedBatches2DSprite* result, HaylenError* error);
+    // Returns what a sprite shows, for a plugin that draws or collides by itself. Fails with `invalid` for a sprite that the batch lacks.
+    HaylenResult (*getState)(void* self, HaylenHandle batch, uint32_t sprite, HaylenGraphics2DAnimatedBatches2DState* result, HaylenError* error);
+    // Returns how many sprites a batch holds.
+    HaylenResult (*getCount)(void* self, HaylenHandle batch, uint32_t* result, HaylenError* error);
+    // Removes sprites, and the sprites after each one move down. Fails with `invalid` for a sprite that the batch lacks, and then removes none.
+    HaylenResult (*remove)(void* self, HaylenHandle batch, const uint32_t* sprites, size_t spritesCount, HaylenError* error);
+    // Removes every sprite and keeps the animations.
+    HaylenResult (*clear)(void* self, HaylenHandle batch, HaylenError* error);
+    // Moves numbers of many sprites from floats into a batch, one float for each field of each sprite, for as many whole sprites as the floats and the batch hold. Fails with `invalid` without fields, for a field that comes twice and for a first sprite past the end.
+    HaylenResult (*writeFields)(void* self, HaylenHandle batch, const uint32_t* fields, size_t fieldsCount, uint32_t first, varn_dataview* values, HaylenError* error);
+    // Copies numbers of many sprites of a batch into floats, as `writeFields` moves them the other way.
+    HaylenResult (*readFields)(void* self, HaylenHandle batch, const uint32_t* fields, size_t fieldsCount, uint32_t first, varn_dataview* values, HaylenError* error);
+    // Sets how fast sprites play. Fails with `invalid` for a speed that is not finite and for sprites that the batch lacks, and then changes none.
+    HaylenResult (*setSpeeds)(void* self, HaylenHandle batch, uint32_t first, const float* speeds, size_t speedsCount, HaylenError* error);
+    // Sets the scales of the frames of sprites. Fails with `invalid` for a scale that is not finite and for sprites that the batch lacks, and then changes none.
+    HaylenResult (*setScales)(void* self, HaylenHandle batch, uint32_t first, const HaylenVec2* scales, size_t scalesCount, HaylenError* error);
+    // Sets the colors that the parts of sprites take in a draw with a part mask. Fails with `invalid` for sprites that the batch lacks, and then changes none.
+    HaylenResult (*setPartColors)(void* self, HaylenHandle batch, uint32_t first, const HaylenGraphics2DAnimatedBatches2DPartColors* colors, size_t colorsCount, HaylenError* error);
+    // Switches sprites to an animation from its start, besides those that play it already. Fails with `invalid` for a sprite or an animation that the batch lacks, and then changes none.
+    HaylenResult (*play)(void* self, HaylenHandle batch, const uint32_t* sprites, size_t spritesCount, HaylenString animation, HaylenError* error);
+    // Plays an animation of sprites from its start, also on those that play it already. Fails as `play` does.
+    HaylenResult (*restart)(void* self, HaylenHandle batch, const uint32_t* sprites, size_t spritesCount, HaylenString animation, HaylenError* error);
+    // Moves sprites to times of their animations, such as to start a crowd out of step, and shows their frames there. Fails with `invalid` for a time that is not finite and for sprites that the batch lacks, and then changes none.
+    HaylenResult (*seek)(void* self, HaylenHandle batch, uint32_t first, const float* times, size_t timesCount, HaylenError* error);
+    // Moves every sprite on by seconds times its speed, on the workers of the app for a large batch. Fails with `invalid` for animations that count ticks and for seconds that are not finite, and with `failed` for a listener that fails.
+    HaylenResult (*update)(void* self, HaylenHandle batch, float deltaSeconds, HaylenError* error);
+    // Moves every sprite on by ticks times its speed. Fails with `invalid` for animations that count seconds, and with `failed` for a listener that fails.
+    HaylenResult (*step)(void* self, HaylenHandle batch, uint32_t ticks, HaylenError* error);
+    // Calls a listener once for each update in which one-shot animations ended, inside the call that moves the batch, until the batch is gone or the owner ends. An error of the listener reaches the caller that moves the batch.
+    HaylenResult (*listen)(void* self, HaylenHandle batch, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+    // Draws every sprite into the canvas that is open in one call, such as one that `Canvases2D.beginWorld` began. Fails with `invalid` when no canvas is open and for a material with a part mask.
+    HaylenResult (*draw)(void* self, HaylenHandle batch, const HaylenGraphics2DAnimatedBatches2DDraw* options, HaylenError* error);
+    // Makes a player that plays a state graph on a sprite, whose animations switch at once. It enters the initial state, and it follows the number of the sprite, so remove the sprites before it only once the player is released. Fails with `invalid` for a sprite or an animation that the batch lacks and for a blend tree.
+    HaylenResult (*makeStateGraphPlayer)(void* self, HaylenHandle batch, uint32_t sprite, HaylenHandle graph, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns a handle of the texture of a batch.
+    HaylenResult (*getTexture)(void* self, HaylenHandle batch, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch` of `haylen.animation2d`. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle batch, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a batch that a script or C++ handed over as an object of the registered type `AnimatedBatch2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a batch go.
+    HaylenResult (*release)(void* self, HaylenHandle batch, HaylenError* error);
+} HaylenGraphics2DAnimatedBatches2DTable;
 
 #ifdef __cplusplus
 }

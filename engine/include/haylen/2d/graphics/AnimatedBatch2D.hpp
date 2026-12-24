@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,13 +19,19 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::graphics2d {
 
 class Renderer2D;
 
 // A sprite batch whose sprites each play an animation of a shared set with their own time, speed and scale, which its `animation2d::BatchAnimator2D` advances in C++ without a call from scripts per sprite. Every frame a sprite comes to show writes its source, size and pivot into the batch, mirrored where the sprite flips, and the batch draws in one call. The animations of a batch share its texture. A batch stays where it was made, since its animator reports to it.
-class AnimatedBatch2D final {
+class AnimatedBatch2D final : public std::enable_shared_from_this<AnimatedBatch2D> {
   public:
+    static void describe(core::TypeBuilder<AnimatedBatch2D>& type);
+
     explicit AnimatedBatch2D(graphics::Texture image);
     AnimatedBatch2D(const AnimatedBatch2D&) = delete;
     AnimatedBatch2D& operator=(const AnimatedBatch2D&) = delete;

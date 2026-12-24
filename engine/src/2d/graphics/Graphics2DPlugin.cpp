@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "2d/graphics/AnimatedBatches2DService.hpp"
 #include "2d/graphics/Canvases2DService.hpp"
 #include "2d/graphics/DrawLists2DService.hpp"
 #include "2d/graphics/Lighting2DService.hpp"
@@ -33,7 +34,7 @@
 
 namespace haylen::graphics2d {
 
-Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), paths(std::make_unique<Paths2DService>(*polygons)), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *paths, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), tileMaps(std::make_unique<TileMaps2DService>(renderer)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)), spriteAnimators(std::make_unique<SpriteAnimators2DService>(*this)) {}
+Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), paths(std::make_unique<Paths2DService>(*polygons)), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *paths, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), tileMaps(std::make_unique<TileMaps2DService>(renderer)), animatedBatches(std::make_unique<AnimatedBatches2DService>(renderer, *materials)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)), spriteAnimators(std::make_unique<SpriteAnimators2DService>(*this)) {}
 
 Graphics2DPlugin::~Graphics2DPlugin() = default;
 
@@ -42,6 +43,7 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("2D graphics");
     definition.provide(*this);
     definition.provide(renderer);
+    definition.provide(AnimatedBatches2DClient::kName, animatedBatches->getObject());
     definition.provide(Canvases2DClient::kName, canvases->getObject());
     definition.provide(DrawLists2DClient::kName, drawLists->getObject());
     definition.provide(Materials2DClient::kName, materials->getObject());
@@ -63,9 +65,11 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     drawLists->start(engine);
     canvases->start(engine);
     tileMaps->start(engine);
+    animatedBatches->start(engine);
     lighting->start(engine);
     spriteAnimators->start(engine);
     engine.getTypes().add<PolygonShape2D>();
+    engine.getTypes().add<AnimatedBatch2D>();
     screenCanvas = std::make_unique<ScreenCanvas2D>(renderer);
     composer.addSource(renderer);
     composer.setScreenCanvas(screenCanvas.get());
@@ -127,6 +131,7 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
 
     screenCanvas.reset();
     spriteAnimators->stop();
+    animatedBatches->stop();
     tileMaps->stop();
     drawLists->stop();
     materials->stop();

@@ -19,6 +19,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -317,6 +318,7 @@ std::shared_ptr<haylen::animation::StateGraphPlayer::Target> AnimatedBatchBindin
 
 void AnimatedBatchBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics2d::AnimatedBatch2D>(L).function("add", &lua::Binding::native<&add>).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("play", &lua::Binding::native<&play>).function("seek", &lua::Binding::native<&seek>).function("animation", &lua::Binding::native<&animationOf>).function("frame", &lua::Binding::native<&frameOf>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("reserve", &lua::Binding::native<&reserve>).function("size", &lua::Binding::native<&size>).function("animationNames", &lua::Binding::native<&animationNames>).function("addAnimation", &lua::Binding::native<&addAnimation>).function("writeFields", &lua::Binding::native<&writeFields>).function("readFields", &lua::Binding::native<&readFields>).function("update", &lua::Binding::native<&update>).function("step", &lua::Binding::native<&step>).function("finished", &lua::Binding::native<&finished>).function("draw", &lua::Binding::native<&draw>).function("on", &lua::Binding::native<&on>).property("texture", &lua::Binding::native<&texture>).install();
+    lua::RegisteredObjects::add<haylen::graphics2d::AnimatedBatch2D>(L);
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<haylen::graphics2d::AnimatedBatch2D>::kName, &makeTarget);
 }
 

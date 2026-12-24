@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 427 of the contract.
+The engine follows version 428 of the contract.
 
 ## The context ai
 
@@ -7155,6 +7155,162 @@ How a material shades.
 | Field | Type | Description |
 | --- | --- | --- |
 | `shader` | `bytes` | The bytes of a `.shader` package whose source includes `haylen/material.glsl`, which the material copies. The tooling compiles one from each source in the content of a plugin. |
+
+### `haylen.graphics2d.AnimatedBatches2D`
+
+A singleton service. The animated batches, each a crowd of sprites of one texture that play animations of a shared set, such as villagers, bullets or coins, with their own time, speed and scale. One call moves the whole crowd, one call places its sprites from floats and one call draws them, so a crowd of thousands costs a plugin a few calls in each frame. The sprites count from 0, and removing one moves the sprites after it down. A batch lives until it is released or its owner ends, and for as long as a state graph player or a script holds it. The C++ layer calls it through `graphics2d::AnimatedBatches2DClient` and implements it through `graphics2d::AnimatedBatches2DProvider`.
+
+In Lua: Scripts make animated batches with `animation2d.newAnimatedBatch` of `haylen.animation2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaults()` | `struct<Sprite>` | `frame` | None | Returns a sprite at the origin at the speed and the scale 1, white and without an animation. |
+| `getDefaultDraw()` | `struct<Draw>` | `frame` | None | Returns the draw of a batch in the layer 0 with its own colors. |
+| `create(owner: owner, options: struct<Options>)` | `handle<AnimatedBatch2D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an empty batch. Fails with `invalid` without an atlas and a texture, with both, and for an atlas where some animations count seconds and others ticks. |
+| `addAnimation(batch: handle<AnimatedBatch2D>, name: string, atlas: handle<animation2d.SpriteAtlases2D.SpriteAtlas2D>, animation: string)` | Nothing | `frame` | `invalid`, `stale` | Gives a batch an animation of an atlas under a name, in place of the one of that name. Fails with `invalid` for an animation that the atlas lacks, for one of another texture and for one that counts ticks among animations that count seconds, or the other way around. |
+| `getAnimations(batch: handle<AnimatedBatch2D>, animations: sink<Animation>)` | Nothing | `frame` | `stale` | Hands over the animations of a batch in the order that they were added. |
+| `reserve(batch: handle<AnimatedBatch2D>, count: u32)` | Nothing | `frame` | `invalid`, `stale` | Makes room for a number of sprites, so adding them allocates nothing. |
+| `add(batch: handle<AnimatedBatch2D>, sprite: struct<Sprite>, count: u32)` | `u32` | `frame` | `invalid`, `stale`, `unsupported` | Adds sprites that all start as one sprite, which `writeFields`, `setSpeeds`, `setScales` and `seek` then tell apart. Fails with `invalid` for an animation that the batch lacks and for more sprites than a batch holds, and then adds none. |
+| `set(batch: handle<AnimatedBatch2D>, sprite: u32, value: struct<Sprite>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a sprite. Fails with `invalid` for a sprite or an animation that the batch lacks. |
+| `get(batch: handle<AnimatedBatch2D>, sprite: u32)` | `struct<Sprite>` | `frame` | `invalid`, `stale` | Returns how a sprite plays and draws, whose text is valid until the batch changes. Fails with `invalid` for a sprite that the batch lacks. |
+| `getState(batch: handle<AnimatedBatch2D>, sprite: u32)` | `struct<State>` | `frame` | `invalid`, `stale` | Returns what a sprite shows, for a plugin that draws or collides by itself. Fails with `invalid` for a sprite that the batch lacks. |
+| `getCount(batch: handle<AnimatedBatch2D>)` | `u32` | `frame` | `stale` | Returns how many sprites a batch holds. |
+| `remove(batch: handle<AnimatedBatch2D>, sprites: list<u32>)` | Nothing | `frame` | `invalid`, `stale` | Removes sprites, and the sprites after each one move down. Fails with `invalid` for a sprite that the batch lacks, and then removes none. |
+| `clear(batch: handle<AnimatedBatch2D>)` | Nothing | `frame` | `stale` | Removes every sprite and keeps the animations. |
+| `writeFields(batch: handle<AnimatedBatch2D>, fields: list<enum<Field>>, first: u32, values: view)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Moves numbers of many sprites from floats into a batch, one float for each field of each sprite, for as many whole sprites as the floats and the batch hold. Fails with `invalid` without fields, for a field that comes twice and for a first sprite past the end. |
+| `readFields(batch: handle<AnimatedBatch2D>, fields: list<enum<Field>>, first: u32, values: view)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Copies numbers of many sprites of a batch into floats, as `writeFields` moves them the other way. |
+| `setSpeeds(batch: handle<AnimatedBatch2D>, first: u32, speeds: list<f32>)` | Nothing | `frame` | `invalid`, `stale` | Sets how fast sprites play. Fails with `invalid` for a speed that is not finite and for sprites that the batch lacks, and then changes none. |
+| `setScales(batch: handle<AnimatedBatch2D>, first: u32, scales: list<vec2>)` | Nothing | `frame` | `invalid`, `stale` | Sets the scales of the frames of sprites. Fails with `invalid` for a scale that is not finite and for sprites that the batch lacks, and then changes none. |
+| `setPartColors(batch: handle<AnimatedBatch2D>, first: u32, colors: list<struct<PartColors>>)` | Nothing | `frame` | `invalid`, `stale` | Sets the colors that the parts of sprites take in a draw with a part mask. Fails with `invalid` for sprites that the batch lacks, and then changes none. |
+| `play(batch: handle<AnimatedBatch2D>, sprites: list<u32>, animation: string)` | Nothing | `frame` | `invalid`, `stale` | Switches sprites to an animation from its start, besides those that play it already. Fails with `invalid` for a sprite or an animation that the batch lacks, and then changes none. |
+| `restart(batch: handle<AnimatedBatch2D>, sprites: list<u32>, animation: string)` | Nothing | `frame` | `invalid`, `stale` | Plays an animation of sprites from its start, also on those that play it already. Fails as `play` does. |
+| `seek(batch: handle<AnimatedBatch2D>, first: u32, times: list<f32>)` | Nothing | `frame` | `invalid`, `stale` | Moves sprites to times of their animations, such as to start a crowd out of step, and shows their frames there. Fails with `invalid` for a time that is not finite and for sprites that the batch lacks, and then changes none. |
+| `update(batch: handle<AnimatedBatch2D>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves every sprite on by seconds times its speed, on the workers of the app for a large batch. Fails with `invalid` for animations that count ticks and for seconds that are not finite, and with `failed` for a listener that fails. |
+| `step(batch: handle<AnimatedBatch2D>, ticks: u32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves every sprite on by ticks times its speed. Fails with `invalid` for animations that count seconds, and with `failed` for a listener that fails. |
+| `listen(batch: handle<AnimatedBatch2D>, heard: callback<Completed>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Calls a listener once for each update in which one-shot animations ended, inside the call that moves the batch, until the batch is gone or the owner ends. An error of the listener reaches the caller that moves the batch. |
+| `draw(batch: handle<AnimatedBatch2D>, options: struct<Draw>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Draws every sprite into the canvas that is open in one call, such as one that `Canvases2D.beginWorld` began. Fails with `invalid` when no canvas is open and for a material with a part mask. |
+| `makeStateGraphPlayer(batch: handle<AnimatedBatch2D>, sprite: u32, graph: handle<animation.StateGraph>, owner: owner)` | `handle<animation.StateGraphPlayer>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Makes a player that plays a state graph on a sprite, whose animations switch at once. It enters the initial state, and it follows the number of the sprite, so remove the sprites before it only once the player is released. Fails with `invalid` for a sprite or an animation that the batch lacks and for a blend tree. |
+| `getTexture(batch: handle<AnimatedBatch2D>, owner: owner)` | `handle<graphics.Textures.Texture>` | `frame` | `stale`, `failed`, `unsupported` | Returns a handle of the texture of a batch. |
+| `getInstance(batch: handle<AnimatedBatch2D>)` | `instance` | `frame` | `stale` | Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch` of `haylen.animation2d`. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<AnimatedBatch2D>` | `frame` | `invalid`, `stale` | Returns a handle of a batch that a script or C++ handed over as an object of the registered type `AnimatedBatch2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(batch: handle<AnimatedBatch2D>)` | Nothing | `frame` | `stale` | Lets a batch go. |
+
+#### The enum `AnimatedBatches2D.Field` of graphics2d
+
+A number of a sprite that `writeFields` and `readFields` move. The frame that a sprite shows writes its size, its pivot and its source again.
+
+| Value | Description |
+| --- | --- |
+| `x` | The place across. |
+| `y` | The place down. |
+| `width` | The width of the frame. |
+| `height` | The height of the frame. |
+| `rotation` | The rotation in radians. |
+| `tilt` | The lean away from the viewer in radians. |
+| `pivotX` | The point across that the frame stands on, as a share of its width. |
+| `pivotY` | The point down that the frame stands on, as a share of its height. |
+| `red` | The red of the tint. |
+| `green` | The green of the tint. |
+| `blue` | The blue of the tint. |
+| `alpha` | The alpha of the tint. |
+| `sourceX` | The left edge of the frame in the texture, in pixels. |
+| `sourceY` | The top edge of the frame in the texture, in pixels. |
+| `sourceWidth` | The width of the frame in the texture, in pixels. |
+| `sourceHeight` | The height of the frame in the texture, in pixels. |
+| `texture` | The texture of the sprite, which is always 1 in an animated batch. |
+| `data1` | The first number that a material reads. |
+| `data2` | The second number that a material reads. |
+| `data3` | The third number that a material reads. |
+| `data4` | The fourth number that a material reads. |
+
+#### The struct `AnimatedBatches2D.Options` of graphics2d
+
+What a batch starts with, which is an atlas or a texture.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `atlas` | `handle<animation2d.SpriteAtlases2D.SpriteAtlas2D>` | The atlas whose texture and animations the batch takes, or 0 to start from a texture without animations. |
+| `texture` | `handle<graphics.Textures.Texture>` | The texture of every animation of a batch without an atlas, or 0 with one. |
+
+#### The struct `AnimatedBatches2D.Animation` of graphics2d
+
+An animation of a batch.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that the sprites play it by. |
+
+#### The struct `AnimatedBatches2D.Sprite` of graphics2d
+
+How a sprite of a batch plays and draws. A plugin starts from the sprite of `getDefaults` and changes what it needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `animation` | `string` | The name of the animation, which plays from its start unless the sprite plays it already. |
+| `speed` | `f32` | How fast the animation plays, 1 for its own speed. |
+| `scale` | `vec2` | The scale of the frames. |
+| `position` | `vec2` | The place in the canvas. |
+| `rotation` | `f32` | The rotation in radians. |
+| `tilt` | `f32` | The lean away from the viewer in radians, which shortens the height of the sprite by its cosine. |
+| `color` | `color` | The tint, white for the colors of the texture. |
+| `flash` | `color` | The color that covers the sprite by its alpha, such as white for a hit. |
+| `flipHorizontal` | `bool` | Whether the sprite mirrors from left to right. |
+| `flipVertical` | `bool` | Whether the sprite mirrors from top to bottom. |
+| `flipDiagonal` | `bool` | Whether the sprite mirrors across its diagonal. |
+
+#### The struct `AnimatedBatches2D.State` of graphics2d
+
+What a sprite of a batch shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `animation` | `string` | The name of the animation, valid until the batch changes. |
+| `frame` | `u32` | The number of the frame in the animation, counted from 0. |
+| `time` | `f32` | The time in the animation, in seconds or in ticks as the animations count. |
+| `source` | `rect` | The rectangle of the frame in the texture, in pixels. |
+| `size` | `vec2` | The size that the frame draws at. |
+| `pivot` | `vec2` | The point of the frame that stands at the place of the sprite, as a share of its size. |
+
+#### The struct `AnimatedBatches2D.PartColors` of graphics2d
+
+The colors that the parts of a sprite take in a draw with a part mask, where white keeps a part as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `red` | `color` | The color of the parts that the mask marks in red. |
+| `green` | `color` | The color of the parts that the mask marks in green. |
+| `blue` | `color` | The color of the parts that the mask marks in blue. |
+| `yellow` | `color` | The color of the parts that the mask marks in yellow. |
+
+#### The struct `AnimatedBatches2D.Draw` of graphics2d
+
+How a batch draws in a canvas. A plugin starts from the values of `getDefaultDraw` and changes what it needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `layer` | `i32` | The layer of the canvas, where higher layers draw later. |
+| `depth` | `f32` | The depth inside the layer, where higher depths draw later in a canvas that sorts by depth. |
+| `sortOffset` | `f32` | How far below its place each sprite sorts in a canvas that sorts by y, such as from its middle down to its feet. |
+| `sortId` | `u32` | The order among draws whose layer and depth or y are equal, lowest first. |
+| `visibility` | `u32` | The bits that the draw shares with the visibility mask of the canvases that show it. |
+| `blend` | `enum<DrawLists2D.Blend>` | How the sprites blend over what lies under them. |
+| `material` | `handle<Materials2D.Material2D>` | The material that shades the sprites, which reads the four numbers of each one as `haylen_data`, or 0 for none. |
+| `partMask` | `handle<graphics.Textures.Texture>` | The mask that marks the parts of each frame that take the part colors of the sprites, laid out as the texture of the batch, or 0 for none. A draw with a mask takes no material. |
+| `normalMap` | `handle<graphics.Textures.Texture>` | The normal map that lights the sprites in a lit canvas, laid out as the texture of the batch, or 0 for none. |
+| `specular` | `f32` | The strength of the highlights of the normal map. |
+| `shininess` | `f32` | How tight the highlights are. |
+| `emission` | `f32` | How much the colors glow whatever the light. |
+| `lightMask` | `u32` | The bits, up to 255, that the draw shares with the item mask of the lights that reach it. |
+| `unshaded` | `bool` | Whether the sprites keep their own colors in a lit canvas. |
+| `distortion` | `f32` | How far the sprites bend the image of the canvas instead of drawing colors, or 0 to draw them. |
+
+#### The struct `AnimatedBatches2D.Completed` of graphics2d
+
+The sprites whose animation ended.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sprites` | `list<u32>` | The numbers of the sprites whose one-shot animation ended in the update, in their order. |
 
 ## The context graphics3d
 

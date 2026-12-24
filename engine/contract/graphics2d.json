@@ -2590,6 +2590,445 @@
           ]
         }
       ]
+    },
+    {
+      "name": "AnimatedBatches2D",
+      "kind": "singleton",
+      "documentation": "The animated batches, each a crowd of sprites of one texture that play animations of a shared set, such as villagers, bullets or coins, with their own time, speed and scale. One call moves the whole crowd, one call places its sprites from floats and one call draws them, so a crowd of thousands costs a plugin a few calls in each frame. The sprites count from 0, and removing one moves the sprites after it down. A batch lives until it is released or its owner ends, and for as long as a state graph player or a script holds it.",
+      "lua": {"reason": "Scripts make animated batches with `animation2d.newAnimatedBatch` of `haylen.animation2d`."},
+      "enums": [
+        {
+          "name": "Field",
+          "documentation": "A number of a sprite that `writeFields` and `readFields` move. The frame that a sprite shows writes its size, its pivot and its source again.",
+          "values": [
+            {"name": "x", "documentation": "The place across."},
+            {"name": "y", "documentation": "The place down."},
+            {"name": "width", "documentation": "The width of the frame."},
+            {"name": "height", "documentation": "The height of the frame."},
+            {"name": "rotation", "documentation": "The rotation in radians."},
+            {"name": "tilt", "documentation": "The lean away from the viewer in radians."},
+            {"name": "pivotX", "documentation": "The point across that the frame stands on, as a share of its width."},
+            {"name": "pivotY", "documentation": "The point down that the frame stands on, as a share of its height."},
+            {"name": "red", "documentation": "The red of the tint."},
+            {"name": "green", "documentation": "The green of the tint."},
+            {"name": "blue", "documentation": "The blue of the tint."},
+            {"name": "alpha", "documentation": "The alpha of the tint."},
+            {"name": "sourceX", "documentation": "The left edge of the frame in the texture, in pixels."},
+            {"name": "sourceY", "documentation": "The top edge of the frame in the texture, in pixels."},
+            {"name": "sourceWidth", "documentation": "The width of the frame in the texture, in pixels."},
+            {"name": "sourceHeight", "documentation": "The height of the frame in the texture, in pixels."},
+            {"name": "texture", "documentation": "The texture of the sprite, which is always 1 in an animated batch."},
+            {"name": "data1", "documentation": "The first number that a material reads."},
+            {"name": "data2", "documentation": "The second number that a material reads."},
+            {"name": "data3", "documentation": "The third number that a material reads."},
+            {"name": "data4", "documentation": "The fourth number that a material reads."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What a batch starts with, which is an atlas or a texture.",
+          "fields": [
+            {"name": "atlas", "type": "handle<animation2d.SpriteAtlases2D.SpriteAtlas2D>", "documentation": "The atlas whose texture and animations the batch takes, or 0 to start from a texture without animations."},
+            {"name": "texture", "type": "handle<graphics.Textures.Texture>", "documentation": "The texture of every animation of a batch without an atlas, or 0 with one."}
+          ]
+        },
+        {
+          "name": "Animation",
+          "documentation": "An animation of a batch.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name that the sprites play it by."}
+          ]
+        },
+        {
+          "name": "Sprite",
+          "documentation": "How a sprite of a batch plays and draws. A plugin starts from the sprite of `getDefaults` and changes what it needs.",
+          "fields": [
+            {"name": "animation", "type": "string", "documentation": "The name of the animation, which plays from its start unless the sprite plays it already."},
+            {"name": "speed", "type": "f32", "documentation": "How fast the animation plays, 1 for its own speed."},
+            {"name": "scale", "type": "vec2", "documentation": "The scale of the frames."},
+            {"name": "position", "type": "vec2", "documentation": "The place in the canvas."},
+            {"name": "rotation", "type": "f32", "documentation": "The rotation in radians."},
+            {"name": "tilt", "type": "f32", "documentation": "The lean away from the viewer in radians, which shortens the height of the sprite by its cosine."},
+            {"name": "color", "type": "color", "documentation": "The tint, white for the colors of the texture."},
+            {"name": "flash", "type": "color", "documentation": "The color that covers the sprite by its alpha, such as white for a hit."},
+            {"name": "flipHorizontal", "type": "bool", "documentation": "Whether the sprite mirrors from left to right."},
+            {"name": "flipVertical", "type": "bool", "documentation": "Whether the sprite mirrors from top to bottom."},
+            {"name": "flipDiagonal", "type": "bool", "documentation": "Whether the sprite mirrors across its diagonal."}
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "What a sprite of a batch shows.",
+          "fields": [
+            {"name": "animation", "type": "string", "documentation": "The name of the animation, valid until the batch changes."},
+            {"name": "frame", "type": "u32", "documentation": "The number of the frame in the animation, counted from 0."},
+            {"name": "time", "type": "f32", "documentation": "The time in the animation, in seconds or in ticks as the animations count."},
+            {"name": "source", "type": "rect", "documentation": "The rectangle of the frame in the texture, in pixels."},
+            {"name": "size", "type": "vec2", "documentation": "The size that the frame draws at."},
+            {"name": "pivot", "type": "vec2", "documentation": "The point of the frame that stands at the place of the sprite, as a share of its size."}
+          ]
+        },
+        {
+          "name": "PartColors",
+          "documentation": "The colors that the parts of a sprite take in a draw with a part mask, where white keeps a part as it is.",
+          "fields": [
+            {"name": "red", "type": "color", "documentation": "The color of the parts that the mask marks in red."},
+            {"name": "green", "type": "color", "documentation": "The color of the parts that the mask marks in green."},
+            {"name": "blue", "type": "color", "documentation": "The color of the parts that the mask marks in blue."},
+            {"name": "yellow", "type": "color", "documentation": "The color of the parts that the mask marks in yellow."}
+          ]
+        },
+        {
+          "name": "Draw",
+          "documentation": "How a batch draws in a canvas. A plugin starts from the values of `getDefaultDraw` and changes what it needs.",
+          "fields": [
+            {"name": "layer", "type": "i32", "documentation": "The layer of the canvas, where higher layers draw later."},
+            {"name": "depth", "type": "f32", "documentation": "The depth inside the layer, where higher depths draw later in a canvas that sorts by depth."},
+            {"name": "sortOffset", "type": "f32", "documentation": "How far below its place each sprite sorts in a canvas that sorts by y, such as from its middle down to its feet."},
+            {"name": "sortId", "type": "u32", "documentation": "The order among draws whose layer and depth or y are equal, lowest first."},
+            {"name": "visibility", "type": "u32", "documentation": "The bits that the draw shares with the visibility mask of the canvases that show it."},
+            {"name": "blend", "type": "enum<DrawLists2D.Blend>", "documentation": "How the sprites blend over what lies under them."},
+            {"name": "material", "type": "handle<Materials2D.Material2D>", "documentation": "The material that shades the sprites, which reads the four numbers of each one as `haylen_data`, or 0 for none."},
+            {"name": "partMask", "type": "handle<graphics.Textures.Texture>", "documentation": "The mask that marks the parts of each frame that take the part colors of the sprites, laid out as the texture of the batch, or 0 for none. A draw with a mask takes no material."},
+            {"name": "normalMap", "type": "handle<graphics.Textures.Texture>", "documentation": "The normal map that lights the sprites in a lit canvas, laid out as the texture of the batch, or 0 for none."},
+            {"name": "specular", "type": "f32", "documentation": "The strength of the highlights of the normal map."},
+            {"name": "shininess", "type": "f32", "documentation": "How tight the highlights are."},
+            {"name": "emission", "type": "f32", "documentation": "How much the colors glow whatever the light."},
+            {"name": "lightMask", "type": "u32", "documentation": "The bits, up to 255, that the draw shares with the item mask of the lights that reach it."},
+            {"name": "unshaded", "type": "bool", "documentation": "Whether the sprites keep their own colors in a lit canvas."},
+            {"name": "distortion", "type": "f32", "documentation": "How far the sprites bend the image of the canvas instead of drawing colors, or 0 to draw them."}
+          ]
+        },
+        {
+          "name": "Completed",
+          "documentation": "The sprites whose animation ended.",
+          "fields": [
+            {"name": "sprites", "type": "list<u32>", "documentation": "The numbers of the sprites whose one-shot animation ended in the update, in their order."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaults",
+          "documentation": "Returns a sprite at the origin at the speed and the scale 1, white and without an animation.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Sprite>", "documentation": "The sprite."}
+        },
+        {
+          "name": "getDefaultDraw",
+          "documentation": "Returns the draw of a batch in the layer 0 with its own colors.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Draw>", "documentation": "The draw."}
+        },
+        {
+          "name": "create",
+          "documentation": "Makes an empty batch. Fails with `invalid` without an atlas and a texture, with both, and for an atlas where some animations count seconds and others ticks.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the batch, or 0 for one that stays until `release`."},
+            {"name": "options", "type": "struct<Options>", "documentation": "What the batch starts with."}
+          ],
+          "returns": {"type": "handle<AnimatedBatch2D>", "documentation": "The handle of the batch."}
+        },
+        {
+          "name": "addAnimation",
+          "documentation": "Gives a batch an animation of an atlas under a name, in place of the one of that name. Fails with `invalid` for an animation that the atlas lacks, for one of another texture and for one that counts ticks among animations that count seconds, or the other way around.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "name", "type": "string", "documentation": "The name that the sprites play it by."},
+            {"name": "atlas", "type": "handle<animation2d.SpriteAtlases2D.SpriteAtlas2D>", "documentation": "The atlas."},
+            {"name": "animation", "type": "string", "documentation": "The name of the animation in the atlas."}
+          ]
+        },
+        {
+          "name": "getAnimations",
+          "documentation": "Hands over the animations of a batch in the order that they were added.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "animations", "type": "sink<Animation>", "documentation": "The sink of the animations."}
+          ]
+        },
+        {
+          "name": "reserve",
+          "documentation": "Makes room for a number of sprites, so adding them allocates nothing.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "count", "type": "u32", "documentation": "The number of sprites."}
+          ]
+        },
+        {
+          "name": "add",
+          "documentation": "Adds sprites that all start as one sprite, which `writeFields`, `setSpeeds`, `setScales` and `seek` then tell apart. Fails with `invalid` for an animation that the batch lacks and for more sprites than a batch holds, and then adds none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "sprite", "type": "struct<Sprite>", "documentation": "The sprite that each one starts as."},
+            {"name": "count", "type": "u32", "documentation": "How many sprites to add."}
+          ],
+          "returns": {"type": "u32", "documentation": "The number of the first one."}
+        },
+        {
+          "name": "set",
+          "documentation": "Changes a sprite. Fails with `invalid` for a sprite or an animation that the batch lacks.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "sprite", "type": "u32", "documentation": "The number of the sprite, counted from 0."},
+            {"name": "value", "type": "struct<Sprite>", "documentation": "How the sprite plays and draws."}
+          ]
+        },
+        {
+          "name": "get",
+          "documentation": "Returns how a sprite plays and draws, whose text is valid until the batch changes. Fails with `invalid` for a sprite that the batch lacks.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "sprite", "type": "u32", "documentation": "The number of the sprite, counted from 0."}
+          ],
+          "returns": {"type": "struct<Sprite>", "documentation": "The sprite."}
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns what a sprite shows, for a plugin that draws or collides by itself. Fails with `invalid` for a sprite that the batch lacks.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "sprite", "type": "u32", "documentation": "The number of the sprite, counted from 0."}
+          ],
+          "returns": {"type": "struct<State>", "documentation": "The frame of the sprite."}
+        },
+        {
+          "name": "getCount",
+          "documentation": "Returns how many sprites a batch holds.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."}
+          ],
+          "returns": {"type": "u32", "documentation": "The number of sprites."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes sprites, and the sprites after each one move down. Fails with `invalid` for a sprite that the batch lacks, and then removes none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "sprites", "type": "list<u32>", "documentation": "The numbers of the sprites before the call, in any order."}
+          ]
+        },
+        {
+          "name": "clear",
+          "documentation": "Removes every sprite and keeps the animations.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."}
+          ]
+        },
+        {
+          "name": "writeFields",
+          "documentation": "Moves numbers of many sprites from floats into a batch, one float for each field of each sprite, for as many whole sprites as the floats and the batch hold. Fails with `invalid` without fields, for a field that comes twice and for a first sprite past the end.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "fields", "type": "list<enum<Field>>", "documentation": "The fields of a sprite, in the order of their floats."},
+            {"name": "first", "type": "u32", "documentation": "The number of the first sprite, counted from 0. The values after it go to the sprites after it."},
+            {"name": "values", "type": "view", "documentation": "The floats of 32 bits."}
+          ]
+        },
+        {
+          "name": "readFields",
+          "documentation": "Copies numbers of many sprites of a batch into floats, as `writeFields` moves them the other way.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "fields", "type": "list<enum<Field>>", "documentation": "The fields of a sprite, in the order of their floats."},
+            {"name": "first", "type": "u32", "documentation": "The number of the first sprite, counted from 0. The values after it go to the sprites after it."},
+            {"name": "values", "type": "view", "documentation": "The floats of 32 bits, which the call writes."}
+          ]
+        },
+        {
+          "name": "setSpeeds",
+          "documentation": "Sets how fast sprites play. Fails with `invalid` for a speed that is not finite and for sprites that the batch lacks, and then changes none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "first", "type": "u32", "documentation": "The number of the first sprite, counted from 0. The values after it go to the sprites after it."},
+            {"name": "speeds", "type": "list<f32>", "documentation": "The speed of each sprite, 1 for that of the animation."}
+          ]
+        },
+        {
+          "name": "setScales",
+          "documentation": "Sets the scales of the frames of sprites. Fails with `invalid` for a scale that is not finite and for sprites that the batch lacks, and then changes none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "first", "type": "u32", "documentation": "The number of the first sprite, counted from 0. The values after it go to the sprites after it."},
+            {"name": "scales", "type": "list<vec2>", "documentation": "The scale of each sprite."}
+          ]
+        },
+        {
+          "name": "setPartColors",
+          "documentation": "Sets the colors that the parts of sprites take in a draw with a part mask. Fails with `invalid` for sprites that the batch lacks, and then changes none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "first", "type": "u32", "documentation": "The number of the first sprite, counted from 0. The values after it go to the sprites after it."},
+            {"name": "colors", "type": "list<struct<PartColors>>", "documentation": "The colors of each sprite."}
+          ]
+        },
+        {
+          "name": "play",
+          "documentation": "Switches sprites to an animation from its start, besides those that play it already. Fails with `invalid` for a sprite or an animation that the batch lacks, and then changes none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "sprites", "type": "list<u32>", "documentation": "The numbers of the sprites."},
+            {"name": "animation", "type": "string", "documentation": "The name of the animation."}
+          ]
+        },
+        {
+          "name": "restart",
+          "documentation": "Plays an animation of sprites from its start, also on those that play it already. Fails as `play` does.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "sprites", "type": "list<u32>", "documentation": "The numbers of the sprites."},
+            {"name": "animation", "type": "string", "documentation": "The name of the animation."}
+          ]
+        },
+        {
+          "name": "seek",
+          "documentation": "Moves sprites to times of their animations, such as to start a crowd out of step, and shows their frames there. Fails with `invalid` for a time that is not finite and for sprites that the batch lacks, and then changes none.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "first", "type": "u32", "documentation": "The number of the first sprite, counted from 0. The values after it go to the sprites after it."},
+            {"name": "times", "type": "list<f32>", "documentation": "The time of each sprite, in seconds or in ticks as the animations count."}
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Moves every sprite on by seconds times its speed, on the workers of the app for a large batch. Fails with `invalid` for animations that count ticks and for seconds that are not finite, and with `failed` for a listener that fails.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds."}
+          ]
+        },
+        {
+          "name": "step",
+          "documentation": "Moves every sprite on by ticks times its speed. Fails with `invalid` for animations that count seconds, and with `failed` for a listener that fails.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "ticks", "type": "u32", "documentation": "The number of ticks."}
+          ]
+        },
+        {
+          "name": "listen",
+          "documentation": "Calls a listener once for each update in which one-shot animations ended, inside the call that moves the batch, until the batch is gone or the owner ends. An error of the listener reaches the caller that moves the batch.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "heard", "type": "callback<Completed>", "documentation": "The listener."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end stops the listener, or 0 for one that hears for as long as the batch lives."}
+          ]
+        },
+        {
+          "name": "draw",
+          "documentation": "Draws every sprite into the canvas that is open in one call, such as one that `Canvases2D.beginWorld` began. Fails with `invalid` when no canvas is open and for a material with a part mask.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "options", "type": "struct<Draw>", "documentation": "How the batch draws."}
+          ]
+        },
+        {
+          "name": "makeStateGraphPlayer",
+          "documentation": "Makes a player that plays a state graph on a sprite, whose animations switch at once. It enters the initial state, and it follows the number of the sprite, so remove the sprites before it only once the player is released. Fails with `invalid` for a sprite or an animation that the batch lacks and for a blend tree.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "sprite", "type": "u32", "documentation": "The number of the sprite, counted from 0."},
+            {"name": "graph", "type": "handle<animation.StateGraph>", "documentation": "The graph."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the player, or 0 for one that stays until `release` of `haylen.animation.StateGraphPlayers`."}
+          ],
+          "returns": {"type": "handle<animation.StateGraphPlayer>", "documentation": "The player, which `haylen.animation.StateGraphPlayers` moves."}
+        },
+        {
+          "name": "getTexture",
+          "documentation": "Returns a handle of the texture of a batch.",
+          "thread": "frame",
+          "errors": ["stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until it is released."}
+          ],
+          "returns": {"type": "handle<graphics.Textures.Texture>", "documentation": "The texture."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch` of `haylen.animation2d`. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a batch that a script or C++ handed over as an object of the registered type `AnimatedBatch2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<AnimatedBatch2D>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a batch go.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."}
+          ]
+        }
+      ]
     }
   ]
 }
