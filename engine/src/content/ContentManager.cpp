@@ -593,11 +593,11 @@ void ContentManager::stop() {
 }
 
 void ContentManager::startCheck() {
-    // A check or an install that the manager starts by itself starts again when the network comes back after it failed for want of it.
+    // A check or an install that the manager starts by itself starts again when the network comes back after it failed for want of it, and stays stopped once the app cancelled it.
     // clang-format off
     check([this](const core::Result<std::optional<Update>, Error>& found) {
         if (!found.isOk()) {
-            checkAgain = true;
+            checkAgain = found.getFailure().getCode() != Error::Code::NetworkCancelled;
             return;
         }
 
@@ -613,7 +613,7 @@ void ContentManager::startCheck() {
 
         download({}, [this](const core::Result<void, Error>& installed) {
             if (!installed.isOk()) {
-                checkAgain = true;
+                checkAgain = installed.getFailure().getCode() != Error::Code::NetworkCancelled;
             }
         }, lifetime.getLifetime());
     });

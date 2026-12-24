@@ -347,7 +347,7 @@ end)
 
 #### content.cancel()
 
-Stops the check or the download that runs, and its promise rejects with `networkCancelled`. The bytes that arrived stay for the next attempt. A stopped check or download counts as a failure like any other, so `content.status()` reads `'failed'` and the event `contentUpdateFailed` arrives with the code `networkCancelled`. A check that waits for the content key of a key provider ends once the provider answered.
+Stops the check or the download that runs, and its promise rejects with `networkCancelled`. The bytes that arrived stay for the next attempt. One that the engine started by itself stays stopped too, until the app calls `content.checkAsync` or `content.downloadAsync` or starts again. A stopped check or download counts as a failure like any other, so `content.status()` reads `'failed'` and the event `contentUpdateFailed` arrives with the code `networkCancelled`. A check that waits for the content key of a key provider ends once the provider answered.
 
 ```lua
 local content = require('haylen.content')
