@@ -1113,5 +1113,8 @@ end)
 | `The upload budget must be a number of seconds from 0.` | The budget of `assets.setUploadBudget` is below `0` or not a number. |
 | `The asset group "<name>" is not defined.` | A group function names a group that was never defined. |
 | `The asset group "<name>" was unloaded before it finished loading.` | The one error that a preload resolves with when its group unloads while it loads. |
+| `The "reload" of the asset type "<name>" must be a function, which returns the value of an asset whose file changed.` | The `reload` of [`assets.addType`](#assetsaddtypetype-options) is not a function. |
+| `The "<key>" of the asset type "<name>" must be a list of names.` | The `extensions` or the `options` of `assets.addType` are not a list. |
+| `The owner of the asset type "<name>" ended before its function "<function>" made "<file>".` | An asset of a type of a script was still loading when the owner of the type ended. |
 
 Decoding errors, such as an image that is not a valid PNG, raise from `assets.load()` and come back as the second value of `:await()` for `assets.loadAsync()`.

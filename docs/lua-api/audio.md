@@ -818,7 +818,7 @@ local nodes3d = require('haylen.nodes3d')
 local nodesWorld = nodes.newWorld()
 local tree = nodes3d.tree(nodesWorld)
 tree:add({name = 'player', position = {0, 1.7, 0}, components = {listener3d = {}}})
-local radio = tree:add({name = 'radio', position = {3, 1, -4}, components = {sound3d = {sound = 'audio/radio.ogg', outerAngle = math.pi, outerHighGain = 0.3}}})
+local radio = tree:add({name = 'radio', position = {3, 1, -4}, components = {sound3d = {sound = 'audio/radio.ogg', innerAngle = math.pi / 2, outerAngle = math.pi, outerHighGain = 0.3}}})
 radio:component('sound3d'):set('volume', 0.5)
 ```
 
@@ -2178,3 +2178,6 @@ end)
 | `audio effect expected` | A function that takes an effect got another value. It comes inside a bad argument error. |
 | `expected a non-negative integer` | The seed of `audio.seedVariation` is negative. It comes inside a bad argument error. |
 | `The type "haylen.Sound" has no member "<name>".` | The code read a member that a sound does not have. |
+| `An audio stream plays from 8000 to 192000 samples a second, and <rate> is outside that range.` | The `sampleRate` of `audio.newStream` is out of range. |
+| `An audio stream has from 1 to 8 channels, and <count> is outside that range.` | The `channels` of `audio.newStream` are out of range. |
+| `An audio stream keeps room for at least 1 frame and at most <most> frames of <channels> channels, and a capacity of <capacity> is outside that range.` | The `capacity` of `audio.newStream` is out of range. |

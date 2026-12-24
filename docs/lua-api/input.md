@@ -2835,3 +2835,9 @@ scene.push({
 | `The recording belongs to another app.` | The function `input.loadRecording` got a recording of another app. |
 | `The recording was made at <rate> fixed steps a second, and the app runs at <rate>.` | The function `input.loadRecording` got a recording made at another fixed rate. |
 | `The playback has steps from 0 to <n>.` | The method `playback:seek` got another step. |
+| `The field "touches" of an input is a list of fingers, such as {{id = 1, x = 100, y = 200}}.` | The `touches` of an input of `input.emit` are not a list. |
+| `The finger <n> of an input is no table. Name each finger as {id = 1, x = 100, y = 200}.` | The `touches` of an input of `input.emit` hold another value. |
+| `The place of the finger <n> of an input is a pair of finite numbers.` | The `x` or the `y` of a finger of `input.emit` is not finite. |
+| `The field "modifiers" of an input is a table of the modifier keys it holds, such as {shift = true}.` | The `modifiers` of an input of `input.emit` are not a table. |
+| `The button "<name>" of a virtual gamepad is true while it is down and false while it is up.` | A button of `gamepad:write` is not a boolean. |
+| `The axis "<name>" of a virtual gamepad is a number.` | An axis of `gamepad:write` is not a number. |
