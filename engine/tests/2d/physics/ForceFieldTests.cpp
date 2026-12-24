@@ -127,6 +127,18 @@ TEST_F(ForceField2DTest, BuoyancyFloatsBodiesAtTheirDensity) {
     EXPECT_NEAR(stone.getPosition().y, 468.0F, 3.0F);
     EXPECT_THROW(ForceField2D(world, {.kind = ForceField2D::Kind::Buoyancy, .radius = 100.0F}), std::invalid_argument);
 
+    // Setting what the water has already wakes nothing, and a cork that sleeps on it falls once the water moves away.
+    cork.setAwake(false);
+    water.setDensity(1.0F);
+    water.setPosition({0.0F, 250.0F});
+    EXPECT_FALSE(cork.isAwake());
+    water.setPosition({5000.0F, 250.0F});
+    simulate(world, 0.5F);
+    EXPECT_GT(cork.getPosition().y, 40.0F);
+    water.setPosition({0.0F, 250.0F});
+    simulate(world, 8.0F);
+    EXPECT_NEAR(cork.getPosition().y, 0.0F, 3.0F);
+
     // A cork that sleeps on the water falls once the water goes.
     cork.setAwake(false);
     water.destroy();

@@ -22,7 +22,7 @@ namespace haylen::physics2d {
 class Body2D;
 class World2D;
 
-// An area of a world that pushes the dynamic bodies inside it every step, in C++ without a call per body: radial fields pull toward their center, like magnets, attractors and the gravity of planets, or push away with a negative strength, directional fields push one way like wind and conveyors of air, vortex fields swirl, buoyancy fields are water that floats bodies by the area they have under the surface and drags them toward its flow, and wind fields are air that pushes each shape by the size it shows the wind and by how fast the air passes it. Applying a field never wakes a body, so floating and resting bodies fall asleep, and changing the field wakes the bodies in it. The field acts every step of its world until it is destroyed, so it must go before its world.
+// An area of a world that pushes the dynamic bodies inside it every step, in C++ without a call per body: radial fields pull toward their center, like magnets, attractors and the gravity of planets, or push away with a negative strength, directional fields push one way like wind and conveyors of air, vortex fields swirl, buoyancy fields are water that floats bodies by the area they have under the surface and drags them toward its flow, and wind fields are air that pushes each shape by the size it shows the wind and by how fast the air passes it. Applying a field never wakes a body, so floating and resting bodies fall asleep, and changing the field wakes the bodies in it, while moving it also wakes those that it leaves. The field acts every step of its world until it is destroyed, so it must go before its world.
 class ForceField2D final : public WorldHelper2D {
   public:
     enum class Kind : std::uint8_t {
@@ -103,11 +103,15 @@ class ForceField2D final : public WorldHelper2D {
   private:
     static constexpr std::string_view kStateKind = "forceField2d";
     static constexpr const char* kFiniteMessage = "The values of a force field must be finite numbers.";
+    static constexpr const char* kDragMessage = "A force field needs drags of zero or more.";
 
     // Circles and capsules become polygons with this many points on each half turn when they are clipped against water.
     static constexpr int kRoundSteps = 8;
 
     void check() const;
+
+    // Sets a setting and wakes the bodies in the field when the value is another one.
+    template <typename Value> void change(Value& setting, const Value& value);
     [[nodiscard]] bool contains(math::Vec2 point) const;
     [[nodiscard]] float fade(float distance) const noexcept;
     // Lists the dynamic shapes whose bounds overlap the area.

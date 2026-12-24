@@ -65,19 +65,32 @@ void ForceField2D::check() const {
     }
 }
 
-void ForceField2D::setEnabled(bool value) {
-    options.enabled = value;
+// A value that the field has already changes nothing, so a field that the app sets again in every frame lets its bodies sleep.
+template <typename Value> void ForceField2D::change(Value& setting, const Value& value) {
+    if (setting == value) {
+        return;
+    }
+
+    setting = value;
     wake();
+}
+
+void ForceField2D::setEnabled(bool value) {
+    change(options.enabled, value);
 }
 
 void ForceField2D::setStrength(float value) {
-    options.strength = ValueValidator2D::checkFinite(value, kFiniteMessage);
-    wake();
+    change(options.strength, ValueValidator2D::checkFinite(value, kFiniteMessage));
 }
 
+// The bodies that the field leaves behind rest on what it did to them, so they wake with those it reaches.
 void ForceField2D::setPosition(math::Vec2 value) {
-    options.position = ValueValidator2D::checkFinite(value, kFiniteMessage);
-    wake();
+    ValueValidator2D::checkFinite(value, kFiniteMessage);
+    if (options.position != value) {
+        wake();
+    }
+
+    change(options.position, value);
 }
 
 void ForceField2D::setDirection(math::Vec2 value) {
@@ -85,52 +98,31 @@ void ForceField2D::setDirection(math::Vec2 value) {
         throw std::invalid_argument("A force field needs a direction that is not zero.");
     }
 
-    options.direction = ValueValidator2D::checkFinite(value, kFiniteMessage);
-    wake();
+    change(options.direction, ValueValidator2D::checkFinite(value, kFiniteMessage));
 }
 
 void ForceField2D::setFlow(math::Vec2 value) {
-    options.flow = ValueValidator2D::checkFinite(value, kFiniteMessage);
-    wake();
+    change(options.flow, ValueValidator2D::checkFinite(value, kFiniteMessage));
 }
 
 void ForceField2D::setDensity(float value) {
-    if (!(value >= 0.0F)) {
-        throw std::invalid_argument("A force field needs a density of zero or more.");
-    }
-
-    options.density = ValueValidator2D::checkFinite(value, kFiniteMessage);
-    wake();
+    change(options.density, ValueValidator2D::checkNotNegative(ValueValidator2D::checkFinite(value, kFiniteMessage), "A force field needs a density of zero or more."));
 }
 
 void ForceField2D::setLinearDrag(float value) {
-    if (!(value >= 0.0F)) {
-        throw std::invalid_argument("A force field needs drags of zero or more.");
-    }
-
-    options.linearDrag = ValueValidator2D::checkFinite(value, kFiniteMessage);
+    change(options.linearDrag, ValueValidator2D::checkNotNegative(ValueValidator2D::checkFinite(value, kFiniteMessage), kDragMessage));
 }
 
 void ForceField2D::setAngularDrag(float value) {
-    if (!(value >= 0.0F)) {
-        throw std::invalid_argument("A force field needs drags of zero or more.");
-    }
-
-    options.angularDrag = ValueValidator2D::checkFinite(value, kFiniteMessage);
+    change(options.angularDrag, ValueValidator2D::checkNotNegative(ValueValidator2D::checkFinite(value, kFiniteMessage), kDragMessage));
 }
 
 void ForceField2D::setAirDrag(float value) {
-    if (!(value >= 0.0F)) {
-        throw std::invalid_argument("A force field needs drags of zero or more.");
-    }
-
-    options.airDrag = ValueValidator2D::checkFinite(value, kFiniteMessage);
-    wake();
+    change(options.airDrag, ValueValidator2D::checkNotNegative(ValueValidator2D::checkFinite(value, kFiniteMessage), kDragMessage));
 }
 
 void ForceField2D::setLift(float value) {
-    options.lift = ValueValidator2D::checkFinite(value, kFiniteMessage);
-    wake();
+    change(options.lift, ValueValidator2D::checkFinite(value, kFiniteMessage));
 }
 
 math::Rect2D ForceField2D::getBounds() const {
