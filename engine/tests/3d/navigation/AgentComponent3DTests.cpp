@@ -224,6 +224,28 @@ TEST_F(AgentComponent3DTest, JoinsTheMeshOfItsName) {
     EXPECT_EQ(wide->getAgentCount(), 0U);
 }
 
+// The agents that arrive in one step tell one after the other, and one that a listener took away before its turn tells nothing.
+TEST_F(AgentComponent3DTest, TellsNoArrivalOfAnAgentThatAListenerTookAway) {
+    const Agent3D agent = addAgent({-5.0F, 0.0F, 0.0F});
+    const Agent3D other = addAgent({5.0F, 0.0F, 0.0F});
+    int arrivals = 0;
+    // clang-format off
+    static_cast<void>(agent.onArrive([&arrivals, &other](const Agent3D::Arrival&) {
+        ++arrivals;
+        getNode(other).destroy();
+    }));
+    static_cast<void>(other.onArrive([&arrivals, &agent](const Agent3D::Arrival&) {
+        ++arrivals;
+        getNode(agent).destroy();
+    }));
+    // clang-format on
+    ASSERT_TRUE(agent.walkTo({-5.0F, 0.0F, 0.0F}));
+    ASSERT_TRUE(other.walkTo({5.0F, 0.0F, 0.0F}));
+    run(0.5);
+    EXPECT_EQ(arrivals, 1);
+    EXPECT_EQ(crowd->getAgentCount(), 1U);
+}
+
 // Listeners change the nodes that they hear of, and a paused world holds its agents where they are.
 TEST_F(AgentComponent3DTest, RemovesItsNodeInItsListenerAndStopsWithItsWorld) {
     const Agent3D agent = addAgent({0.0F, 0.0F, 0.0F});

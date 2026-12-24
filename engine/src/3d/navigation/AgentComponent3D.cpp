@@ -104,6 +104,10 @@ std::unique_ptr<nodes::ComponentPool> AgentComponent3D::createPool(nodes::NodeTr
 void AgentComponent3D::finishPhase(nodes::Phase, float) const {
     core::FailureList failures;
     for (const Notice& notice : *notices) {
+        if (notice.agent->removed) {
+            continue;
+        }
+
         try {
             if (notice.arrival) {
                 notice.agent->arrived.emit(*notice.arrival);
@@ -271,6 +275,7 @@ void AgentComponent3D::Pool::add(const nodes::Node& node) {
 
 void AgentComponent3D::Pool::remove(std::size_t index) {
     leaveCrowd(*agents[index]);
+    agents[index]->removed = true;
     agents[index] = std::move(agents.back());
     agents.pop_back();
 }

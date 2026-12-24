@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <numbers>
 #include <stdexcept>
@@ -132,6 +134,24 @@ TEST_F(Path3DTest, MovesItsFollowersThroughTheEndsOfThePath) {
     EXPECT_NEAR(distanceOf(back), 2.0F, 1e-3F);
     expectNear(copy.getPosition(), {2.0F, 1.0F, 0.0F});
     EXPECT_EQ(told.size(), 2U);
+}
+
+TEST_F(Path3DTest, TellsNoEndOfAFollowerThatAListenerTookAway) {
+    static_cast<void>(addTrack());
+    int ends = 0;
+    std::array<Node3D, 2> cars{tree->add({}), tree->add({})};
+    for (std::size_t index = 0; index < cars.size(); ++index) {
+        const PathFollower3D follower(add(cars[index], "pathFollower3d", {{"path", "Track"}, {"speed", 600.0F}, {"loop", "once"}}));
+        // clang-format off
+        static_cast<void>(follower.onComplete([&ends, &other = cars[1 - index]](const PathFollower3D::Passage&) {
+            ++ends;
+            other.destroy();
+        }));
+        // clang-format on
+    }
+
+    app.frames(3, 0.1);
+    EXPECT_EQ(ends, 1);
 }
 
 TEST_F(Path3DTest, TurnsItsFollowersAsFarAsTheyAsk) {

@@ -57,6 +57,9 @@ class PathFollowerComponent3D final : public nodes::ComponentType {
         // Whether it goes on moving after the last step that ran.
         bool moving = false;
 
+        // Whether its component left its node, after which it tells nothing.
+        bool removed = false;
+
         core::Signal<const PathFollower3D::Passage&> completed{};
         core::Signal<const PathFollower3D::Passage&> looped{};
     };

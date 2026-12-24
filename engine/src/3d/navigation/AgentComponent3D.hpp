@@ -84,6 +84,9 @@ class AgentComponent3D final : public nodes::ComponentType {
         bool changed = false;
         float standing = 0.0F;
 
+        // Whether its component left its node, after which it tells nothing.
+        bool removed = false;
+
         core::Signal<const Agent3D::Arrival&> arrived{};
         core::Signal<const Crowd3D::LinkEntry&> linkReached{};
     };

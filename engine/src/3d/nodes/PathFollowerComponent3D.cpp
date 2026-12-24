@@ -62,6 +62,10 @@ std::unique_ptr<nodes::ComponentPool> PathFollowerComponent3D::createPool(nodes:
 void PathFollowerComponent3D::finishPhase(nodes::Phase, float) const {
     core::FailureList failures;
     for (const Notice& notice : *notices) {
+        if (notice.follower->removed) {
+            continue;
+        }
+
         try {
             auto& signal = notice.passage.passes == 0 ? notice.follower->completed : notice.follower->looped;
             signal.emit(notice.passage);
@@ -161,6 +165,7 @@ void PathFollowerComponent3D::Pool::add(const nodes::Node& node) {
 }
 
 void PathFollowerComponent3D::Pool::remove(std::size_t index) {
+    followers[index]->removed = true;
     followers[index] = std::move(followers.back());
     followers.pop_back();
 }
