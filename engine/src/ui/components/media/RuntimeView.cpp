@@ -76,6 +76,7 @@ bool RuntimeView::handleKey(InputContext&, const KeyEvent& event) {
     pressed.repeat = event.repeat;
     pressed.typedOnScreen = event.typedOnScreen;
     pressed.modifiers = event.modifiers;
+    pressed.posted = event.posted;
     shown->handleEvent(pressed);
     return true;
 }
@@ -90,6 +91,7 @@ bool RuntimeView::handleText(InputContext&, const TextEvent& event) {
     platform::Event character;
     character.type = platform::Event::Type::Character;
     character.character = event.character;
+    character.posted = event.posted;
     shown->handleEvent(character);
     return true;
 }

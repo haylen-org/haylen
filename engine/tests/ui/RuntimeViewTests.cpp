@@ -106,6 +106,14 @@ TEST_F(RuntimeViewTest, HandsThePointerInPixelsOfTheSurfaceAndTakesTheFocus) {
     ASSERT_NE(typed, nullptr);
     EXPECT_EQ(typed->key, input::Key::A);
 
+    // A character that the app around the view posts types into a field of the embedded app as it does into its own.
+    getEngine().postInput({.type = platform::Event::Type::Character, .character = U'b'});
+    frames(2);
+    const platform::Event* posted = findHeard(platform::Event::Type::Character);
+    ASSERT_NE(posted, nullptr);
+    EXPECT_EQ(posted->character, U'b');
+    EXPECT_TRUE(posted->posted);
+
     wheel(quarter, 1.0F);
     frames(2);
     EXPECT_NE(findHeard(platform::Event::Type::MouseScroll), nullptr);

@@ -114,6 +114,7 @@ core::Json EmbeddedRecording::writeEvent(const Event& event) {
     writeFlag(object, "repeat", event.repeat);
     writeFlag(object, "typedOnScreen", event.typedOnScreen);
     writeFlag(object, "fromBackButton", event.fromBackButton);
+    writeFlag(object, "posted", event.posted);
     writeFlag(object, "shift", event.modifiers.shift);
     writeFlag(object, "control", event.modifiers.control);
     writeFlag(object, "alt", event.modifiers.alt);
@@ -156,7 +157,7 @@ core::Json EmbeddedRecording::writeEvent(const Event& event) {
 }
 
 Event EmbeddedRecording::readEvent(const core::JsonReader& reader) {
-    reader.requireObject({"type", "time", "key", "character", "button", "repeat", "typedOnScreen", "fromBackButton", "shift", "control", "alt", "super", "fromTouch", "pen", "position", "delta", "rawDelta", "scroll", "preciseScroll", "scrollPhase", "rotation", "touches", "edit", "action", "command"});
+    reader.requireObject({"type", "time", "key", "character", "button", "repeat", "typedOnScreen", "fromBackButton", "posted", "shift", "control", "alt", "super", "fromTouch", "pen", "position", "delta", "rawDelta", "scroll", "preciseScroll", "scrollPhase", "rotation", "touches", "edit", "action", "command"});
     Event event{.type = reader.at("type").readName<Event::Type>()};
     if (!keeps(event)) {
         reader.at("type").fail("a type of input or a change of the focus");
@@ -178,6 +179,7 @@ Event EmbeddedRecording::readEvent(const core::JsonReader& reader) {
     reader.readInto("repeat", event.repeat);
     reader.readInto("typedOnScreen", event.typedOnScreen);
     reader.readInto("fromBackButton", event.fromBackButton);
+    reader.readInto("posted", event.posted);
     reader.readInto("shift", event.modifiers.shift);
     reader.readInto("control", event.modifiers.control);
     reader.readInto("alt", event.modifiers.alt);

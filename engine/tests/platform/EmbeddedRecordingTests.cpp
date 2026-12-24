@@ -36,7 +36,7 @@ TEST_F(EmbeddedRecordingTest, KeepsTheInputOfEveryFrame) {
     finger.touchCount = 1;
     finger.touches[0] = {.id = std::numeric_limits<std::uint64_t>::max(), .position = {7.0F, 8.0F}, .changed = true};
     Event wheel{.type = Event::Type::MouseScroll, .scroll = {0.0F, -3.5F}, .preciseScroll = true, .scrollPhase = Event::ScrollPhase::Changed};
-    recording.add({.seconds = 0.02, .events = {press, finger, wheel, {.type = Event::Type::KeyDown, .key = input::Key::A}}});
+    recording.add({.seconds = 0.02, .events = {press, finger, wheel, {.type = Event::Type::KeyDown, .key = input::Key::A, .posted = true}}});
 
     const EmbeddedRecording read = copy(recording);
     EXPECT_EQ(read.getWidth(), 640);
@@ -65,6 +65,7 @@ TEST_F(EmbeddedRecordingTest, KeepsTheInputOfEveryFrame) {
     EXPECT_TRUE(readWheel.preciseScroll);
     EXPECT_EQ(readWheel.scrollPhase, Event::ScrollPhase::Changed);
     EXPECT_EQ(read.getFrames()[1].events[3].key, input::Key::A);
+    EXPECT_TRUE(read.getFrames()[1].events[3].posted);
 }
 
 TEST_F(EmbeddedRecordingTest, KeepsTheTextOfAField) {
