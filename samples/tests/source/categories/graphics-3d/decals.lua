@@ -216,6 +216,11 @@ function Decals:act(ray)
     end
 end
 
+-- The automatic run waits for the check of the first frame that draws the view.
+function Decals:hasPendingSteps()
+    return self.results == nil
+end
+
 function Decals:update(dt)
     Decals.super.update(self, dt)
     self.time = self.time + dt
@@ -224,9 +229,8 @@ function Decals:update(dt)
     local rendering = debugging.stats().rendering
     local drawn, cut = rendering.decals3D or 0, rendering.decalsCut3D or 0
     self:status(string.format('Decals of the world %d, drawn %d, left out %d', self.world.decalCount, drawn, cut))
-    if not self.checked and self.time > 0.5 then
-        self.checked = true
-        self.results = self.results or Results(self.entry.code)
+    if not self.results and (rendering.views3D or 0) > 0 then
+        self.results = Results(self.entry.code)
         self.results:set('decals', drawn > 0 and cut == 0 and 'pass' or 'fail', 'The view draws its decals', string.format('It draws %d and leaves out %d.', drawn, cut))
     end
 end

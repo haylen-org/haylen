@@ -165,13 +165,17 @@ function Picking:update(dt)
 
     local rendering = debugging.stats().rendering
     self:status(string.format('Drawn %d, coarser %d, past their distance %d', rendering.instances3D or 0, rendering.lodDraws3D or 0, rendering.distanceCulled3D or 0))
-    if not self.checked and self.time > 1 then
-        self.checked = true
+    if not self.results and (rendering.views3D or 0) > 0 then
         self:checkLevels()
     end
 end
 
--- Checks once, with the bias of 1 and the view that the test starts with, that the rocks in sight draw at each of the three levels, so a run of every test fails on levels that leave out a color that the test shows.
+-- The automatic run waits for the check.
+function Picking:hasPendingSteps()
+    return self.results == nil
+end
+
+-- Checks once, in the first frame after a view drew, with the bias of 1 and the view that the test starts with, that the rocks in sight draw at each of the three levels, so a run of every test fails on levels that leave out a color that the test shows.
 function Picking:checkLevels()
     local eye = self:eye()
     local view = self.orbit.panes[1].view
@@ -183,7 +187,7 @@ function Picking:checkLevels()
             counts[instance.lodLevel + 1] = counts[instance.lodLevel + 1] + 1
         end
     end
-    self.results = self.results or Results(self.entry.code)
+    self.results = Results(self.entry.code)
     local passed = counts[1] > 0 and counts[2] > 0 and counts[3] > 0
     self.results:set('levels', passed and 'pass' or 'fail', 'The rocks draw at each level of detail', string.format('Of the rocks in sight, %d draw at full detail, %d at the middle level and %d at the coarsest.', counts[1], counts[2], counts[3]))
 end
