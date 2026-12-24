@@ -79,16 +79,7 @@ function Screen:open()
         self.results:set('result', 'waiting', name, 'The screen shows. Confirm or decline it.')
         self.watch = {renders = 0, updates = 0}
         local promise = demo.openScreenAsync({state = {test = 'screen', openedAt = os.date('%H:%M:%S')}})
-
-        -- The first screen shows from the moment the app asked for it, so a second one fails at once.
-        local _, _, busy = demo.openScreenAsync():await()
-        if busy and busy.code == 'busy' then
-            self.results:set('busy', 'pass', Screen.rows[3].name, busy.message)
-        elseif busy and busy.code == 'unsupported' then
-            self.results:set('busy', 'skip', Screen.rows[3].name, 'No screen shows on this platform yet.')
-        else
-            self.results:set('busy', 'fail', Screen.rows[3].name, 'The second screen did not fail with "busy": "' .. tostring(busy and busy.code) .. '".')
-        end
+        self:openSecond()
 
         local answer, _, failure = promise:await()
         if failure and failure.code == 'cancelled' then
@@ -106,17 +97,34 @@ function Screen:open()
     end)
 end
 
+-- The first screen shows from the moment the app asked for it, so a second one fails at once.
+function Screen:openSecond()
+    self:act(function()
+        local _, _, busy = demo.openScreenAsync():await()
+        if busy and busy.code == 'busy' then
+            self.results:set('busy', 'pass', Screen.rows[3].name, busy.message)
+        elseif busy and busy.code == 'unsupported' then
+            self.results:set('busy', 'skip', Screen.rows[3].name, 'No screen shows on this platform yet.')
+        else
+            self.results:set('busy', 'fail', Screen.rows[3].name, 'The second screen did not fail with "busy": "' .. tostring(busy and busy.code) .. '".')
+        end
+    end)
+end
+
 function Screen:cancelLater()
     self:act(function()
         local name = Screen.rows[4].name
         self.results:set('cancel', 'waiting', name, 'The screen shows and closes after a second.')
         local cancellation = haylen.newCancellation()
-        local promise = demo.openScreenAsync({cancel = cancellation})
-        timer.waitAsync(1):await()
-        local settled = promise:isDone()
-        cancellation:cancel()
-        local _, _, failure = promise:await()
-        if settled then
+        local cancelled = false
+        self:act(function()
+            timer.waitAsync(1):await()
+            cancelled = true
+            cancellation:cancel()
+        end)
+
+        local _, _, failure = demo.openScreenAsync({cancel = cancellation}):await()
+        if not cancelled then
             if failure then
                 self.results:failure('cancel', name, failure)
             else
@@ -132,11 +140,23 @@ end
 -- The app restarts a second after the screen showed, from a timer of the halted app, and the screen keeps showing and covers the next app, whose `screenRestored` listener receives the answer.
 function Screen:openAndRestart()
     self:act(function()
-        demo.openScreenAsync({state = {test = 'screen', restartedAt = os.date('%H:%M:%S')}})
-        self.results:set('restored', 'waiting', Screen.rows[5].name, 'The app restarts under the screen. Answer it and open this test again.')
-        DemoTest.waitFor(function() return bridge.screenShowing() and haylen.appCovered() end, 2)
-        timer.waitAsync(1):await()
-        haylen.requestRestart()
+        local name = Screen.rows[5].name
+        self.results:set('restored', 'waiting', name, 'The app restarts under the screen. Answer it and open this test again.')
+        local promise = demo.openScreenAsync({state = {test = 'screen', restartedAt = os.date('%H:%M:%S')}})
+        self:act(function()
+            DemoTest.waitFor(function() return bridge.screenShowing() and haylen.appCovered() end, 2)
+            timer.waitAsync(1):await()
+            if not promise:isDone() then
+                haylen.requestRestart()
+            end
+        end)
+
+        local _, _, failure = promise:await()
+        if failure then
+            self.results:failure('restored', name, failure)
+        else
+            self.results:set('restored', 'info', name, 'The person answered before the app restarted. Try again and answer after the restart.')
+        end
     end)
 end
 

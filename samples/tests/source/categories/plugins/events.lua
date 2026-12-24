@@ -100,6 +100,7 @@ function Events:toggleTicks()
         self:set('beatState', {text = self.ticking and string.format('Ticking every %s.', Events.seconds(answer.interval)) or 'Stopped. Start the ticks to hear from it.'})
         if self.ticking then
             self.ticks = {}
+            self.stoppedAt = nil
             self.results:set('ticks', 'waiting', Events.ticksName, string.format('The native timer ticks every %s.', Events.seconds(answer.interval)))
             self.results:set('stopped', 'info', 'Stopped ticks stay quiet', 'Stop the ticks to check it.')
         else
@@ -149,11 +150,16 @@ function Events.duration(seconds)
     return string.format('%d %s and %d %s', minutes, minutes == 1 and 'minute' or 'minutes', rest, rest == 1 and 'second' or 'seconds')
 end
 
--- Ticks already on their way may still arrive right after the stop, so the quiet time starts at the stop.
+-- Ticks already on their way may still arrive right after the stop, so the quiet time starts at the stop. A start before it is over ends the watch without a result.
 function Events:checkQuiet()
     local stoppedAt = haylen.elapsed()
+    self.stoppedAt = stoppedAt
     self.results:set('stopped', 'waiting', 'Stopped ticks stay quiet', string.format('Watching for %.1f seconds.', Events.quietSeconds))
-    DemoTest.waitFor(function() return haylen.elapsed() - stoppedAt >= Events.quietSeconds end, Events.quietSeconds + 1)
+    DemoTest.waitFor(function() return self.stoppedAt ~= stoppedAt or haylen.elapsed() - stoppedAt >= Events.quietSeconds end, Events.quietSeconds + 1)
+    if self.stoppedAt ~= stoppedAt then
+        return
+    end
+
     local late = self.lastTick and self.lastTick > stoppedAt + 0.1
     self.results:set('stopped', late and 'fail' or 'pass', 'Stopped ticks stay quiet', late and 'A tick arrived after the timer stopped.' or string.format('No tick arrived in the %.1f seconds after the timer stopped.', Events.quietSeconds))
 end
