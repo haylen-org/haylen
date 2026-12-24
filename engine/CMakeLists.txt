@@ -2202,6 +2202,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VertexAnimationBaker3D.cpp
     src/3d/graphics/VertexAnimationData3D.cpp
     src/3d/graphics/VertexAnimationFile3D.cpp
+    src/3d/graphics/ViewReadiness3D.cpp
     src/3d/graphics/ViewState3D.cpp
     src/3d/graphics/ViewStillness3D.cpp
     src/3d/graphics/Volume3D.cpp
