@@ -384,6 +384,11 @@ vec3 untilt_normal(vec4 first, vec4 second, vec3 tangent_normal, float scale) {
     return vec3(tilt, tangent_normal.z);
 }
 
+// A direction along the surface that a map holds, across and up its coordinates, turned back from the coordinates that its transform turned into the coordinates of the frame, up to its length and its sign.
+vec2 untilt_direction(vec4 first, vec4 second, vec2 along) {
+    return mat2(second.y, second.x, first.y, first.x) * along;
+}
+
 #if defined(HAYLEN_MAPS) || (defined(HAYLEN_PROJECTED) && defined(HAYLEN_LIT))
 // The normal of the normal texture in the world from its reads. The tangents of the surface run along the texture coordinates that the texture reads, so a turned or mirrored texture turns its normals back into them, keeping their tilt. On the planes of a projection each plane tilts the normal in the frame that its own coordinates span on the surface in the world, which holds for a projection in the space of the mesh too, and the planes blend by their weights. A texture of normals in the space of the mesh turns them into the world by the instance and the skin of the mesh.
 vec3 read_normal(HaylenFragment f, TextureReads reads) {
@@ -789,9 +794,16 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.iridescence_thickness = mix(layer_iridescence.z, layer_iridescence.w, read_map(kLayerIridescenceThickness, f, vec4(1.0)).g);
     vec3 stretch = read_map(kLayerAnisotropy, f, vec4(1.0, 0.5, 1.0, 1.0)).rgb;
     vec2 along = stretch.rg * 2.0 - 1.0;
+    HaylenFragment brushed = f;
+    if (has_map(kLayerAnisotropy)) {
+        vec4 first = map_rows[kLayerAnisotropy * 2];
+        vec4 second = map_rows[kLayerAnisotropy * 2 + 1];
+        along = untilt_direction(first, second, along);
+        brushed.uv = mesh_coordinates(second, f);
+    }
     along = vec2(layer_anisotropy.y * along.x - layer_anisotropy.z * along.y, layer_anisotropy.z * along.x + layer_anisotropy.y * along.y);
     s.anisotropy = layer_anisotropy.x * stretch.b;
-    s.anisotropy_direction = haylen_tangent_frame(f, f.face_normal) * vec3(along, 0.0);
+    s.anisotropy_direction = haylen_tangent_frame(brushed, f.face_normal) * vec3(along, 0.0);
     s.diffuse_transmission = layer_diffuse_transmission.w * read_map(kLayerDiffuseTransmission, f, vec4(1.0)).a;
     s.diffuse_transmission_color = layer_diffuse_transmission.rgb * haylen_decode_srgb(read_map(kLayerDiffuseTransmissionColor, f, vec4(1.0)).rgb);
     s.subsurface = layer_subsurface.w * read_map(kLayerSubsurface, f, vec4(1.0)).r;

@@ -2018,18 +2018,31 @@ TEST_P(GpuRenderer3DTest, LaysAClearCoatOverTheReflectionOfItsBase) {
     EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.0417F + 0.01F * 0.96F, 0.006F);
 }
 
-// The highlight of a sun straight above a brushed metal stretches along its tangents, to the right of the wall, and up it once its rotation turns by a right angle.
+// The highlight of a sun straight above a brushed metal stretches along its tangents, to the right of the wall, and up it once its rotation or the transform of the map of its direction turns by a right angle.
 TEST_P(GpuRenderer3DTest, StretchesTheHighlightOfABrushedMetalAlongItsTangents) {
+    struct Case {
+        std::string_view name;
+        float rotation = 0.0F;
+        graphics3d::Material3D::Map map{};
+        bool up = false;
+    };
+
+    // The map holds the direction across its image at full strength.
+    graphics::Image across(1, 1);
+    across.setPixel(0, 0, {.r = 1.0F, .g = 0.5F, .b = 1.0F, .a = 1.0F});
+    const std::array<const graphics::Image*, 1> images{&across};
+    const graphics::Texture layers = graphics3d::MapTexture3D::create(fixture->engine().getGraphics(), images);
     const graphics3d::Mesh3D wall = makeWall(true, true);
     constexpr int kAway = 16;
-    for (const float rotation : {0.0F, math::Math::kPi * 0.5F}) {
+    constexpr float kRightAngle = math::Math::kPi * 0.5F;
+    for (const Case& brushed : {Case{.name = "along the tangents"}, Case{.name = "turned", .rotation = kRightAngle, .up = true}, Case{.name = "along its map", .map = {.layer = 0}}, Case{.name = "along its turned map", .map = {.layer = 0, .transform = {.rotation = kRightAngle}}, .up = true}}) {
         world = std::make_shared<graphics3d::RenderWorld3D>();
-        static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 1.0F, .roughness = 0.35F, .anisotropy = 1.0F, .anisotropyRotation = rotation})}}));
+        static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 1.0F, .roughness = 0.35F, .anisotropy = 1.0F, .anisotropyRotation = brushed.rotation, .mapTexture = layers, .anisotropyMap = brushed.map})}}));
         static_cast<void>(world->addLight({.intensity = 0.5F, .direction = {0.0F, 0.0F, -1.0F}}));
         const graphics::Image image = readScene();
         const float right = readLight(image, kSize / 2 + kAway, kSize / 2);
         const float above = readLight(image, kSize / 2, kSize / 2 - kAway);
-        EXPECT_GT(rotation == 0.0F ? right : above, 2.0F * (rotation == 0.0F ? above : right)) << rotation;
+        EXPECT_GT(brushed.up ? above : right, 2.0F * (brushed.up ? right : above)) << brushed.name;
     }
 }
 
