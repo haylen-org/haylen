@@ -4738,6 +4738,8 @@ class HaylenNativeViews {
     static kPointerButtons = ["left", "right", "middle"];
     static kForwarded = ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerover", "pointerout", "pointerenter", "pointerleave", "wheel"];
     static kEventTypes = ["number", "number", "number", "number", "string", "string", "string"];
+    // The place of the mark in the values of a frame that tells whether the view shows.
+    static kVisible = 19;
     // The distance in page pixels that a drag travels on a `cooperative` view before an area of the GUI around it takes it, the slop of the scroll areas of the UI.
     static kSlop = 12;
     // The elements that Tab reaches in the order of the page, among which the focus enters the element of a view at its first or its last one.
@@ -4793,7 +4795,7 @@ class HaylenNativeViews {
         }
     }
 
-    // Adds the factory of the views of one name of a plugin, which receives the request of each view and returns, or settles as, its view: `{element, setParams, focus, setVisible, pointer, key, text, dispose}`, where only `element` is required, and only for a view of the `layered` mode. The function `focus` takes `"first"` or `"last"`, the control of the view that the focus enters at.
+    // Adds the factory of the views of one name of a plugin, which receives the request of each view and returns, or settles as, its view: `{element, setParams, focus, setVisible, pointer, key, text, dispose}`, where only `element` is required, and only for a view of the `layered` mode, while a view without `setParams` fails once the app changes its parameters. The function `focus` takes `"first"` or `"last"`, the control of the view that the focus enters at.
     add(plugin, name, factory) {
         if (typeof factory !== "function") {
             throw new Error("The plugin \"" + plugin + "\" adds the native view \"" + name + "\" with a function that makes it.");
@@ -4859,7 +4861,7 @@ class HaylenNativeViews {
     // Makes a view in the window of the output that shows its GUI, or of the page for the output 0.
     create(id, plugin, name, params, mode, interaction, focusable, cutouts, output) {
         this.cutouts = cutouts;
-        const entry = { id, plugin, name, params: JSON.parse(params), mode, interaction, focusable, host: this.findWindow(output), stream: null, view: null, late: false, box: null, wrapper: null, before: null, after: null, leaving: null, interceptors: [], values: null, regions: null, pending: null, drag: null };
+        const entry = { id, plugin, name, params: JSON.parse(params), mode, interaction, focusable, host: this.findWindow(output), stream: null, view: null, late: false, shown: false, box: null, wrapper: null, before: null, after: null, leaving: null, interceptors: [], values: null, regions: null, pending: null, drag: null };
         if (HaylenNativeViews.kModes[mode] === "stream") {
             entry.stream = this.takeStream(plugin);
         }
@@ -4884,28 +4886,56 @@ class HaylenNativeViews {
             );
     }
 
+    // Calls the view of a plugin, whose error fails the view with the reason and never ends the frame that called it.
+    call(entry, method, work) {
+        try {
+            work(entry.view);
+        } catch (error) {
+            this.fail(entry.id, HaylenNativeViews.describeFailure(entry, method, error));
+        }
+    }
+
+    // Lets a view go that its node released, so no node hears its failure.
+    static dispose(entry, view) {
+        try {
+            view?.dispose?.();
+        } catch (error) {
+            console.error(HaylenNativeViews.describeFailure(entry, "dispose", error));
+        }
+    }
+
+    static describeFailure(entry, method, error) {
+        return "The native view \"" + entry.name + "\" of the plugin \"" + entry.plugin + "\" failed in \"" + method + "\": " + (error.message || error);
+    }
+
     // A view that its node released while its factory ran leaves at once.
     made(entry, view) {
         if (this.views.get(entry.id) !== entry) {
-            view?.dispose?.();
+            HaylenNativeViews.dispose(entry, view);
             return;
         }
 
-        if (HaylenNativeViews.kModes[entry.mode] === "layered" && !(view?.element instanceof HTMLElement)) {
+        if (view === null || view === undefined) {
+            this.fail(entry.id, "The factory of the native view \"" + entry.name + "\" of the plugin \"" + entry.plugin + "\" made no view and gave no reason.");
+            return;
+        }
+
+        if (HaylenNativeViews.kModes[entry.mode] === "layered" && !(view.element instanceof HTMLElement)) {
             this.fail(entry.id, "The native view \"" + entry.name + "\" of the plugin \"" + entry.plugin + "\" gave no HTML element to show.");
             return;
         }
 
-        entry.view = view ?? {};
+        entry.view = view;
         if (HaylenNativeViews.kModes[entry.mode] === "layered") {
             this.mount(entry);
         }
 
         // The node may have changed its parameters while the factory still ran, which made the view with the ones before.
         if (entry.late) {
-            entry.view.setParams?.(entry.params);
+            this.giveParams(entry);
         }
 
+        this.tellVisible(entry);
         this.report(entry.id, HaylenNativeViews.kEvents.ready, { name: entry.stream === null ? "" : entry.stream.name });
     }
 
@@ -4983,7 +5013,7 @@ class HaylenNativeViews {
     enter(entry, last) {
         const view = entry.view;
         if (view?.focus !== undefined) {
-            view.focus(last ? "last" : "first");
+            this.call(entry, "focus", () => view.focus(last ? "last" : "first"));
             return;
         }
 
@@ -5044,22 +5074,51 @@ class HaylenNativeViews {
         if (entry !== undefined) {
             entry.params = JSON.parse(params);
             entry.late = entry.view === null;
-            entry.view?.setParams?.(entry.params);
+            if (!entry.late) {
+                this.giveParams(entry);
+            }
+        }
+    }
+
+    // A view that takes no parameters once it is made fails, since the app changed something that the view cannot show.
+    giveParams(entry) {
+        if (typeof entry.view.setParams !== "function") {
+            this.fail(entry.id, "The view takes no parameters once it is made.");
+            return;
+        }
+
+        this.call(entry, "setParams", (view) => view.setParams(entry.params));
+    }
+
+    // Tells the view that it hides or shows again, in every mode, since a view of the `stream` mode has no element that the page places.
+    tellVisible(entry) {
+        const shows = entry.values !== null && entry.values[HaylenNativeViews.kVisible] !== 0;
+        if (entry.view !== null && entry.shown !== shows) {
+            entry.shown = shows;
+            this.call(entry, "setVisible", (view) => view.setVisible?.(shows));
         }
     }
 
     // The pointer, the keys and the text of a view of the `stream` mode, which the GUI takes over the picture of the view, with positions in framebuffer pixels from the top left of the view.
     pointer(id, kind, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers) {
         const event = { kind: HaylenNativeViews.kPointerKinds[kind], device: HaylenNativeViews.kPointerDevices[device], id: pointerId, x, y, button: HaylenNativeViews.kPointerButtons[button], scrollX, scrollY, precise, ...HaylenNativeViews.readModifiers(modifiers) };
-        this.views.get(id)?.view?.pointer?.(event);
+        this.takeInput(id, "pointer", (view) => view.pointer?.(event));
     }
 
     key(id, key, down, repeat, modifiers) {
-        this.views.get(id)?.view?.key?.({ key, down, repeat, ...HaylenNativeViews.readModifiers(modifiers) });
+        const event = { key, down, repeat, ...HaylenNativeViews.readModifiers(modifiers) };
+        this.takeInput(id, "key", (view) => view.key?.(event));
     }
 
     text(id, text) {
-        this.views.get(id)?.view?.text?.(text);
+        this.takeInput(id, "text", (view) => view.text?.(text));
+    }
+
+    takeInput(id, method, work) {
+        const entry = this.views.get(id);
+        if (entry !== undefined && entry.view !== null) {
+            this.call(entry, method, work);
+        }
     }
 
     static readModifiers(bits) {
@@ -5098,7 +5157,7 @@ class HaylenNativeViews {
             this.giveBackStream(entry.plugin, entry.stream);
         }
 
-        entry.view?.dispose?.();
+        HaylenNativeViews.dispose(entry, entry.view);
         this.layout();
     }
 
@@ -5174,6 +5233,7 @@ class HaylenNativeViews {
                 entry.values = entry.pending.values;
                 entry.regions = entry.pending.regions;
                 entry.pending = null;
+                this.tellVisible(entry);
                 changed = true;
             }
         }
@@ -5225,11 +5285,7 @@ class HaylenNativeViews {
         const shows = visible !== 0;
         const box = entry.box;
         const wrapper = entry.wrapper;
-        if (shows !== (box.style.visibility === "visible")) {
-            box.style.visibility = shows ? "visible" : "hidden";
-            entry.view.setVisible?.(shows);
-        }
-
+        box.style.visibility = shows ? "visible" : "hidden";
         box.style.zIndex = String(2 * layer + 1);
         box.style.left = clipX / scale + "px";
         box.style.top = clipY / scale + "px";

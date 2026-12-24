@@ -23,10 +23,10 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
+import dev.haylen.plugin.HaylenFailure;
 import dev.haylen.plugin.HaylenVideoStream;
 import dev.haylen.plugin.HaylenView;
 import java.util.ArrayList;
-import java.util.function.Consumer;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -54,6 +54,11 @@ final class HaylenNativeViewHost extends FrameLayout {
         float height() {
             return values[3];
         }
+    }
+
+    // A call of the view of the plugin, which fails the view with what it throws.
+    private interface Call {
+        void run(HaylenView held) throws HaylenFailure;
     }
 
     // Who decides a touch that lands on a `cooperative` view: offered to the view until it takes the start of the touch, still open while the touch travels within the slop, the view, or the GUI once it dragged along an axis that the GUI moves.
@@ -172,9 +177,12 @@ final class HaylenNativeViewHost extends FrameLayout {
         fail(sentence + ": " + HaylenBridge.reason(error));
     }
 
-    private void call(String method, Consumer<HaylenView> work) {
+    // A failure that the view gives itself reaches the node with its own sentence.
+    private void call(String method, Call work) {
         try {
-            work.accept(view);
+            work.run(view);
+        } catch (HaylenFailure failure) {
+            fail(failure.getMessage());
         } catch (Exception | LinkageError error) {
             failWith("failed in \"" + method + "\"", error);
         }
@@ -189,14 +197,26 @@ final class HaylenNativeViewHost extends FrameLayout {
         }
     }
 
-    // Places the view where its node lies in this frame, after the transform of the node, which turns and scales the frame about its origin.
+    // A view of the `stream` mode shows only as the picture that its node draws, so it takes no place and hears only whether it shows.
     void place(Frame value) {
         placed = value;
         order = value.order() * 2;
-        if (view == null || frame.getChildCount() == 0) {
+        if (view == null) {
             return;
         }
 
+        if (frame.getChildCount() > 0) {
+            placeView(value);
+        }
+
+        if (shown != value.visible()) {
+            shown = value.visible();
+            call("setVisible", held -> held.setVisible(shown));
+        }
+    }
+
+    // Places the view where its node lies in this frame, after the transform of the node, which turns and scales the frame about its origin.
+    private void placeView(Frame value) {
         float scale = layer.getScale();
         float[] values = value.values();
         boolean texture = request.mode().equals("texture");
@@ -218,10 +238,6 @@ final class HaylenNativeViewHost extends FrameLayout {
 
         // A view of the `texture` mode stays visible without showing, since Android draws no view that hides, so its picture keeps up with it.
         setVisibility(value.visible() || texture ? VISIBLE : INVISIBLE);
-        if (shown != value.visible()) {
-            shown = value.visible();
-            call("setVisible", held -> held.setVisible(shown));
-        }
     }
 
     // The linear part of the transform is a turn after a scale along each axis, since the GUI turns and scales its nodes, and its translation moves the origin of the node.

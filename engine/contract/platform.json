@@ -537,7 +537,7 @@
         },
         {
           "name": "setParams",
-          "optional": {"fails": "The content takes no parameters once it is made."},
+          "optional": {"fails": "The view takes no parameters once it is made."},
           "documentation": "Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears the event `failed` with the sentence.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],

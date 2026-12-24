@@ -20,7 +20,7 @@
 
 namespace haylen::test {
 
-// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, a view of the `texture` or the `stream` mode with the video stream of its plugin named after the view, and every other view fails there, as a plugin that added no such view does. Each view keeps the output whose window shows it, the last frame it took, its count of frames, its parameters, the input that it took, the moves of the focus that it heard and whether it was released, in storage that the next frame reuses. The views stack with overlays unless the test picks another stacking, and each overlay keeps its output, its last frame and a transparent surface of the size of its rectangle.
+// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, a view of the `texture` or the `stream` mode with the video stream of its plugin named after the view, and every other view fails there, as a plugin that added no such view does. Each view keeps the output whose window shows it, the last frame it took, its count of frames, its parameters with how often they changed, the input that it took, the moves of the focus that it heard and whether it was released, in storage that the next frame reuses. The views stack with overlays unless the test picks another stacking, and each overlay keeps its output, its last frame and a transparent surface of the size of its rectangle.
 class RecordingNativeViews final : public platform::NativeViewsProvider {
   public:
     // One view that the engine made, which stays for the test to read after the engine released it.
@@ -51,6 +51,9 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
         }
         [[nodiscard]] const std::string& getParams() const noexcept {
             return params;
+        }
+        [[nodiscard]] std::size_t getParamChanges() const noexcept {
+            return paramChanges;
         }
 
         // The output whose window shows the view, or 0 for the window of the app.
@@ -98,6 +101,7 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
         std::string typed;
         std::vector<std::string> focusMoves;
         std::size_t frames = 0;
+        std::size_t paramChanges = 0;
         bool released = false;
     };
 

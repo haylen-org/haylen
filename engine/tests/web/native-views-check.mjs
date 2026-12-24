@@ -1,4 +1,4 @@
-// Opens the page of the native views check in a headless browser over its debugging protocol, then clicks, tabs and scrolls through the app and prints what happened as JSON. The app shows a menu button and a button over a list that scrolls, which holds a focusable native view of a plugin, a panel of two buttons of the page, and a button after it. The element of the view must lie in the mirror of the UI for screen readers in the place of its node and on the box of its node, a click on the view must reach the view, the menu that opens over the view must take its clicks, Tab and Shift and Tab must pass through the controls of the view in the order of the GUI, and the view must follow its node as the list scrolls.
+// Opens the page of the native views check in a headless browser over its debugging protocol, then clicks, tabs and scrolls through the app and prints what happened as JSON. The app shows a menu button, a button that changes the parameters of the view and a button over a list that scrolls, which holds a focusable native view of a plugin, a panel of two buttons of the page, and a button after it. The element of the view must lie in the mirror of the UI for screen readers in the place of its node and on the box of its node, a click on the view must reach the view, the menu that opens over the view must take its clicks, Tab and Shift and Tab must pass through the controls of the view in the order of the GUI, the view must follow its node as the list scrolls, and the node of the panel, which takes no parameters once it is made, must report the failure when the app changes them.
 // Run it with Node: `node native-views-check.mjs <debugging port> <page address>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
@@ -164,7 +164,11 @@ class NativeViewsCheck {
         }
 
         await session.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: after.x, y: after.y, deltaX: 0, deltaY: 120 });
-        session.step("the view follows its node through a scroll", (await this.settledPlaces(placed)) !== null);
+        if (!session.step("the view follows its node through a scroll", (await this.settledPlaces(placed)) !== null)) {
+            return;
+        }
+
+        await this.clickTo("a view that takes no parameters fails when they change", await this.findMirrored("button", "Change"), "lost its view: The view takes no parameters once it is made.");
     }
 
     static async run([port, url]) {

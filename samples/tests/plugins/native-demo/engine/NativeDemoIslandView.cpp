@@ -11,7 +11,14 @@
 
 namespace native_demo_plugin {
 
-const HaylenPlatformNativeViewContentTable NativeDemoIslandView::kTable{&NativeDemoIslandView::getWindow, &NativeDemoIslandView::getAccessible, &NativeDemoIslandView::setParams, &NativeDemoIslandView::setVisible, &NativeDemoIslandView::pointer, &NativeDemoIslandView::key, &NativeDemoIslandView::text, &NativeDemoIslandView::focus, &NativeDemoIslandView::release};
+// The island draws its pictures alone, so it leaves out the accessible tree, the parameters, the keys and the text.
+const HaylenPlatformNativeViewContentTable NativeDemoIslandView::kTable{
+    .getWindow = &NativeDemoIslandView::getWindow,
+    .setVisible = &NativeDemoIslandView::setVisible,
+    .pointer = &NativeDemoIslandView::pointer,
+    .focus = &NativeDemoIslandView::focus,
+    .release = &NativeDemoIslandView::release,
+};
 
 NativeDemoIslandView::NativeDemoIslandView(const NativeDemoServices& contract, haylen::core::ContractCallback events, std::string_view modeName) : services(contract), listener(std::move(events)), mode(modeName) {}
 
@@ -49,14 +56,6 @@ std::uint64_t NativeDemoIslandView::getWindow(void* self) {
     return view.window != nullptr ? view.window->getHandle() : 0;
 }
 
-// The island draws its pictures alone, so it has no accessible tree of its own.
-HaylenString NativeDemoIslandView::getAccessible(void*) {
-    return {};
-}
-
-// The island takes no parameters.
-void NativeDemoIslandView::setParams(void*, HaylenString) {}
-
 void NativeDemoIslandView::setVisible(void* self, bool visible) {
     auto& view = *static_cast<NativeDemoIslandView*>(self);
     if (view.window != nullptr) {
@@ -84,13 +83,6 @@ HaylenResult NativeDemoIslandView::pointer(void* self, const HaylenPlatformNativ
     });
     // clang-format on
 }
-
-// The island has no control that takes a key or a text.
-HaylenResult NativeDemoIslandView::key(void*, const HaylenPlatformNativeViewKey*, HaylenError*) {
-    return HAYLEN_RESULT_OK;
-}
-
-void NativeDemoIslandView::text(void*, HaylenString) {}
 
 void NativeDemoIslandView::focus(void* self, std::uint32_t) {
     const auto& view = *static_cast<const NativeDemoIslandView*>(self);

@@ -19,6 +19,7 @@ void RecordingNativeViews::View::update(const platform::NativeViewClient::Frame&
 
 void RecordingNativeViews::View::setParams(std::string_view value) noexcept {
     params = value;
+    ++paramChanges;
 }
 
 void RecordingNativeViews::View::pointer(const platform::NativeViewClient::Pointer& value) {

@@ -1547,7 +1547,7 @@ Every member of `HaylenView` is optional, and the runtime calls them on the main
 | Member | Meaning |
 | --- | --- |
 | `view` | The `UIView` or `NSView` of the `layered` mode, which the runtime sizes to the node and places, clips, rounds, fades and transforms with it. |
-| `setParams:` | Takes the parameters that the node holds now. |
+| `setParams:` | Takes the parameters that the node holds now, every time the app changes them. A view without it fails then. |
 | `focus:` | Takes the focus of the keyboard at the first control of the view for `first` or at its last control for `last`. Without it, the runtime moves the focus of the system into the view. |
 | `setVisible:` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer:`, `key:`, `text:` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
@@ -1968,7 +1968,7 @@ Every method of `HaylenView` has a default, and the runtime calls them on the ma
 | Method | Meaning |
 | --- | --- |
 | `view()` | The `View` of the `layered` and the `texture` modes, which the runtime sizes to the node and places, clips, rounds, fades and transforms with it, or draws into the picture of the node. |
-| `setParams(params)` | Takes the parameters that the node holds now. |
+| `setParams(params)` | Takes the parameters that the node holds now, every time the app changes them. A view without it fails then, and a `HaylenFailure` fails the view with its sentence. |
 | `focus(entry)` | Takes the focus of the keyboard at the first control of the view for `first` or at its last control for `last`, and returns whether it did. Without it, the runtime gives the focus to the first or the last view inside the view that takes it. |
 | `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
@@ -2173,7 +2173,7 @@ The view is an object with these members, where only `element` is required, and 
 | Member | Meaning |
 | --- | --- |
 | `element` | The HTML element of the view, which the page sizes to the node. |
-| `setParams(params)` | Takes the parameters that the node holds now. |
+| `setParams(params)` | Takes the parameters that the node holds now, every time the app changes them. A view without it fails then, and an error that it throws fails the view with the reason. |
 | `focus(entry)` | Takes the focus of the keyboard at the first control of the view for `'first'` or at its last control for `'last'`. Without it, the page focuses the first or the last element inside `element` that Tab reaches, or `element` itself. |
 | `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
@@ -2248,7 +2248,7 @@ The engine part adds a maker of the interface `haylen.platform.NativeViewMaker` 
 | --- | --- |
 | `getWindow` | The child window of a view of the `layered` mode, which the plugin made as a child of `parent`, an `HWND` on Windows and the X11 `Window` on Linux, whose display the engine part opens with `XOpenDisplay` or takes from its toolkit, and which the platform places, clips, fades on Windows and stacks with its node, or 0 in the `stream` mode. |
 | `getAccessible` | The root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node embeds as its child, or an empty text for a view without such a tree and on Windows, which reads the tree of the child window itself. |
-| `setParams` | Takes the parameters that the node holds now. |
+| `setParams` | Takes the parameters that the node holds now, every time the app changes them. A view without it fails then. |
 | `setVisible` | Hears that the view hides or shows again. |
 | `pointer`, `key`, `text` | In the `stream` mode, take the input that the node takes over the picture of the view. |
 | `focus` | Takes the focus of the keyboard at the first or the last control of the view. |

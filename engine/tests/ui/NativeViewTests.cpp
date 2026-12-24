@@ -371,6 +371,28 @@ TEST_F(NativeViewTest, KeepsItsViewThroughARebuildAndHidesAndReleasesIt) {
     EXPECT_TRUE(view.isReleased());
 }
 
+// A view that takes no parameters once it is made fails when they change, so a GUI that builds its node again with the same ones hands it none.
+TEST_F(NativeViewTest, HandsAViewItsParametersOnlyOnceTheyDiffer) {
+    const core::Json map = {{"kind", "nativeView"}, {"id", "map"}, {"plugin", "maps"}, {"view", "map"}, {"params", {{"zoom", 12}}}};
+    auto gui = mount(R"({"kind": "column", "id": "page"})");
+    gui->replaceChildren("page", core::Json::array({map}));
+    frames(2);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+
+    gui->replaceChildren("page", core::Json::array({map}));
+    gui->set("map", {{"params", {{"zoom", 12}}}});
+    frames(2);
+    EXPECT_EQ(view.getParamChanges(), 0U);
+
+    core::Json plain = map;
+    plain.erase("params");
+    gui->replaceChildren("page", core::Json::array({plain}));
+    frames(2);
+    EXPECT_EQ(view.getParams(), "{}");
+    EXPECT_EQ(view.getParamChanges(), 1U);
+    EXPECT_EQ(getViews().getViews().size(), 1U);
+}
+
 // The inspector lists the view of a native view with its plugin, its mode and its state, where the last frame placed it and the bands that the content of the GUI over it covers, which the console command "guiTree" prints.
 TEST_F(NativeViewTest, DescribesItsViewToTheInspector) {
     // clang-format off

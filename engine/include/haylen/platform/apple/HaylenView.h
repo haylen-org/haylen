@@ -25,7 +25,7 @@ NS_SWIFT_UI_ACTOR
 @property(nonatomic, readonly) UIView* view;
 #endif
 
-// Takes the parameters that the node holds now, every time the app changes them.
+// Takes the parameters that the node holds now, every time the app changes them. A view that leaves it out fails then, so its node hears `failed`, since the app changed something that the view cannot show.
 - (void)setParams:(NSDictionary<NSString*, id>*)params NS_SWIFT_NAME(setParams(_:));
 
 // Takes the focus of the keyboard at the first control of the view for `first`, or at its last control for `last`. Without it, the runtime moves the focus of the system into the view, which gives it to the control that the view prefers.

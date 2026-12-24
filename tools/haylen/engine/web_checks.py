@@ -127,7 +127,7 @@ class WebChecks:
         "the stick keeps its finger past its circle while a second finger turns the camera",
         "a drag that starts on a button scrolls the list and presses no button",
     ]
-    # The native views check: the element of a focusable native view of the layered mode lies in the mirror of the UI for screen readers in the place of its node and on the box of its node, a click on the view reaches the view, the menu that opens over the view takes its clicks, Tab and Shift and Tab pass through the controls of the view in the order of the GUI, and the view follows its node as the list around it scrolls, on the page and in the Worker mode.
+    # The native views check: the element of a focusable native view of the layered mode lies in the mirror of the UI for screen readers in the place of its node and on the box of its node, a click on the view reaches the view, the menu that opens over the view takes its clicks, Tab and Shift and Tab pass through the controls of the view in the order of the GUI, the view follows its node as the list around it scrolls, and the node reports the failure of a view that takes no parameters when they change, on the page and in the Worker mode.
     NATIVE_VIEWS_STEPS: ClassVar[list[str]] = [
         "ready",
         "the mirror holds the view in the place of its node",
@@ -143,6 +143,7 @@ class WebChecks:
         "Shift and Tab move among the controls of the view",
         "Shift and Tab leave the view for the control before its node",
         "the view follows its node through a scroll",
+        "a view that takes no parameters fails when they change",
     ]
     # The calendar check: the day that starts the weeks and the clock of a few languages, in a browser that tells the week of `Intl.Locale` and in one that does not, whose first day comes from the data of the CLDR.
     CALENDAR_STEPS: ClassVar[list[str]] = ["ready", "tells the week as its mode asks", "monday for German", "sunday for American English", "saturday for the Arabic of Egypt"]
@@ -662,7 +663,7 @@ class WebChecks:
                     report = self.drive("native-views-check.mjs", HeadlessBrowser.software_gpu(), "the native views check of the web", served.page(query))
                     WebChecks.check_steps(report, WebChecks.NATIVE_VIEWS_STEPS, f'The page of the native views check on "{each}"{place}')
         self.context.terminal.success(
-            "The element of a native view lay in the mirror for screen readers in the place of its node and on its node, a click reached the view, the menu over the view took its clicks, Tab and Shift and Tab passed through the controls of the view in the order of the GUI, and the view followed its node through a scroll, on the page and in the Worker mode."
+            "The element of a native view lay in the mirror for screen readers in the place of its node and on its node, a click reached the view, the menu over the view took its clicks, Tab and Shift and Tab passed through the controls of the view in the order of the GUI, the view followed its node through a scroll, and the node reported the failure of a view that takes no parameters when they changed, on the page and in the Worker mode."
         )
 
     def audio_route(self, api: str | None) -> None:

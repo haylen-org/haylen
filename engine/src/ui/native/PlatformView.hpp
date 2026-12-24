@@ -33,7 +33,7 @@ class PlatformView final {
     // Asks the platform for the view in the window of the app, or in the window of the output of that number, which throws the failure of the service, such as a mode that the platform does not show.
     [[nodiscard]] static std::shared_ptr<PlatformView> create(const platform::NativeViewsClient& views, std::uint64_t id, Request request, std::string_view params, std::uint32_t output);
 
-    PlatformView(std::uint64_t number, Request asked) noexcept : id(number), request(std::move(asked)) {}
+    PlatformView(std::uint64_t number, Request asked, std::string_view held) : id(number), request(std::move(asked)), params(held) {}
     ~PlatformView();
 
     PlatformView(const PlatformView&) = delete;
@@ -46,8 +46,8 @@ class PlatformView final {
     // Whether the frame shows the view where the last frame that showed it did not, or shows a view that is hidden.
     [[nodiscard]] bool moves(const platform::NativeViewClient::Frame& frame) const noexcept;
 
-    // Hands the view the parameters of its node. A view that takes none fails with the reason.
-    void setParams(std::string_view params);
+    // Hands the view the parameters of its node once they differ from those it holds, since a GUI that builds its node again sets the same ones. A view that takes none fails with the reason.
+    void setParams(std::string_view value);
 
     // Follows the focus of the GUI on the node of the view, at the entry that moved it onto the node or nothing while the node does not hold it: the focus that comes gives the view the keyboard, unless the view took it by itself, such as by a click, and the focus that leaves takes the keyboard back from the view.
     void followFocus(std::optional<platform::NativeViewClient::FocusEntry> entry) noexcept;
@@ -140,6 +140,7 @@ class PlatformView final {
 
     std::uint64_t id;
     Request request;
+    std::string params;
     platform::NativeViewClient client;
     platform::NativeViewClient::Frame placed;
     std::vector<HaylenRect> placedTouchRegions;

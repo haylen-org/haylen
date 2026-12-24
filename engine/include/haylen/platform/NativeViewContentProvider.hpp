@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d399558471bb36d4f97ca16747e479bd86708f298510a4b3c776083225f021fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e6a4188eec758fb1e0abb29f072bfd0ed4afa495d664fa9c5a4ba1880e07f44e`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,7 @@ class NativeViewContentProvider {
         return {};
     }
     virtual void setParams(std::string_view /*params*/) {
-        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The content takes no parameters once it is made.");
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The view takes no parameters once it is made.");
     }
     virtual void setVisible(bool /*visible*/) noexcept {}
     virtual void pointer(const NativeViewClient::Pointer& /*pointer*/) {}

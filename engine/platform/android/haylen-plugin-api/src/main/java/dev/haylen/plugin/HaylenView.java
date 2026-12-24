@@ -15,8 +15,10 @@ public interface HaylenView {
         return null;
     }
 
-    // Takes the parameters that the node holds now, every time the app changes them.
-    default void setParams(JSONObject params) {}
+    // Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears `failed` with its sentence, and a view that leaves it out fails too, since the app changed something that it cannot show.
+    default void setParams(JSONObject params) throws HaylenFailure {
+        throw new HaylenFailure("The view takes no parameters once it is made.", "unsupported", null);
+    }
 
     // Takes the focus of the keyboard at the first control of the view for `first`, or at its last control for `last`, and returns whether it did. Without it, the runtime gives the focus to the first or the last view inside the view that takes it.
     default boolean focus(String entry) {

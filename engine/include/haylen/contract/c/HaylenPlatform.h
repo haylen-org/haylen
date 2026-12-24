@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b48b453b15b8ac09a57946569942785073a0fa1459564b8a8626ecfc866b082d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `149adf84af721db3fc3d5d971104ad3051ecc1e00ef628d3e89632a273d8d03d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1578,7 +1578,7 @@ typedef struct HaylenPlatformNativeViewContentTable {
     // The pointer may be null. Screen readers find nothing inside the view.
     HaylenString (*getAccessible)(void* self);
     // Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears the event `failed` with the sentence.
-    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The content takes no parameters once it is made."
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The view takes no parameters once it is made."
     HaylenResult (*setParams)(void* self, HaylenString params, HaylenError* error);
     // Hears that the view hides or shows again, such as when its node scrolls out of sight.
     // The pointer may be null. A call then does nothing.

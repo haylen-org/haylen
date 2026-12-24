@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 470 of the contract.
+The engine follows version 471 of the contract.
 
 ## The context ai
 
@@ -16212,7 +16212,7 @@ In Lua: the module `haylen.ui` reaches it.
 | --- | --- | --- | --- | --- |
 | `getWindow()` | `u64` | `frame` | None | Returns the child window of a view of the `layered` mode, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode. **Optional.** Without it, a call answers `0`. The view has no child window, so it shows only in the `stream` mode. |
 | `getAccessible()` | `string` | `frame` | None | Returns the root of the accessible tree of a view of the `layered` mode on the accessibility bus of Linux, the unique name of its connection and the path of its object joined by a colon, as `atk_plug_get_id` of ATK gives it, which the element of the node of the view embeds as its child. The platform reads it once the view is made. **Optional.** Without it, a call answers an empty value. Screen readers find nothing inside the view. |
-| `setParams(params: string)` | Nothing | `frame` | `failed`, `unsupported` | Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears the event `failed` with the sentence. **Optional.** Without it, a call fails with `unsupported`: "The content takes no parameters once it is made." |
+| `setParams(params: string)` | Nothing | `frame` | `failed`, `unsupported` | Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears the event `failed` with the sentence. **Optional.** Without it, a call fails with `unsupported`: "The view takes no parameters once it is made." |
 | `setVisible(visible: bool)` | Nothing | `frame` | None | Hears that the view hides or shows again, such as when its node scrolls out of sight. **Optional.** Without it, a call does nothing. |
 | `pointer(pointer: struct<NativeView.Pointer>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a pointer that the node takes over the picture of the view, in framebuffer pixels from the top left of the view. **Optional.** Without it, a call does nothing. |
 | `key(key: struct<NativeView.Key>)` | Nothing | `frame` | `unsupported` | In the `stream` mode, takes a key that the node takes while it holds the focus. **Optional.** Without it, a call does nothing. |

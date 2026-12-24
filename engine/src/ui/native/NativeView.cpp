@@ -224,6 +224,7 @@ void NativeView::saveKeptState(NodeStateStore::State& state) const {
 void NativeView::restoreKeptState(const NodeStateStore::State& state) {
     if (state.nativeView != nullptr) {
         platformView = state.nativeView;
+        paramsChanged = true;
     }
 }
 

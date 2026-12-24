@@ -278,9 +278,16 @@ using haylen::platform::apple::Strings;
 
 - (void)setParams:(NSDictionary<NSString*, id>*)values {
     params = values;
-    if ([shown respondsToSelector:@selector(setParams:)]) {
-        [shown setParams:values];
+    if (shown == nil) {
+        return;
     }
+
+    if (![shown respondsToSelector:@selector(setParams:)]) {
+        [self fail:@"The view takes no parameters once it is made."];
+        return;
+    }
+
+    [shown setParams:values];
 }
 
 - (void)pointer:(NSDictionary<NSString*, id>*)event {

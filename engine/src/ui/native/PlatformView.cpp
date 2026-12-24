@@ -9,7 +9,7 @@ namespace haylen::ui {
 
 // The callback reaches the view only while it lives, so a platform that reports after its node let the view go changes nothing.
 std::shared_ptr<PlatformView> PlatformView::create(const platform::NativeViewsClient& views, std::uint64_t id, Request request, std::string_view params, std::uint32_t output) {
-    auto made = std::make_shared<PlatformView>(id, std::move(request));
+    auto made = std::make_shared<PlatformView>(id, std::move(request), params);
     // clang-format off
     std::function<void(const platform::NativeViewsClient::Event&)> report = [living = std::weak_ptr<PlatformView>(made)](const platform::NativeViewsClient::Event& event) {
         if (const std::shared_ptr<PlatformView> target = living.lock()) {
@@ -39,7 +39,12 @@ void PlatformView::hide() {
     }
 }
 
-void PlatformView::setParams(std::string_view params) {
+void PlatformView::setParams(std::string_view value) {
+    if (params == value) {
+        return;
+    }
+
+    params = value;
     guard([&] { client.setParams(params); });
 }
 
