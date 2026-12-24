@@ -1914,6 +1914,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ColorVision3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
     src/3d/graphics/ContractAntialiasing3D.cpp
+    src/3d/graphics/ContractEffectImages3D.cpp
     src/3d/graphics/ContractPickSource3D.cpp
     src/3d/graphics/ContractShader3D.cpp
     src/3d/graphics/ContractViewEffect3D.cpp

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 
+#include "3d/graphics/ContractEffectImages3D.hpp"
 #include "core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -99,8 +100,10 @@ bool ContractViewEffect3D::render(const Surfaces& surfaces) {
 
     const ViewTile3D& tile = surfaces.tile;
     const Outputs& written = surfaces.written;
+    ContractEffectImages3D images(surfaces.images, surfaces.device.getGpu().getCapabilities());
     return client.render({
         .view = surfaces.view,
+        .images = images.getClient(),
         .frame = surfaces.frame,
         .stillFrames = surfaces.stillFrames,
         .tier = core::ContractEnums::convert<ViewEffect3DClient::Tier>(surfaces.tier, "tier"),

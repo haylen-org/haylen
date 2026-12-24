@@ -1,4 +1,5 @@
 #include "3d/graphics/ContractAntialiasing3D.hpp"
+#include "3d/graphics/ContractEffectImages3D.hpp"
 
 #include <format>
 #include <span>
@@ -65,8 +66,10 @@ Antialiasing3D::Result ContractAntialiasing3D::render(const Frame& frame) {
     const bool stereo = frame.getViews() == 2;
     const math::Mat4 view = stereo ? frame.camera.getEyeViewMatrix(Camera3D::Eye::Left) : frame.camera.getViewMatrix();
     const math::Mat4 projection = stereo ? frame.camera.getEyeProjectionMatrix(Camera3D::Eye::Left, outputSize, depth.depthRange, depth.reversedDepth) : frame.camera.getProjectionMatrix(outputSize, depth.depthRange, depth.reversedDepth);
+    ContractEffectImages3D images(frame.images, frame.device.getGpu().getCapabilities());
     const Antialiasing3DClient::Frame sent{
         .view = frame.view,
+        .images = images.getClient(),
         .frame = frame.frame,
         .views = static_cast<std::uint32_t>(frame.getViews()),
         .size = size,

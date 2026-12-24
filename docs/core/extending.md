@@ -896,6 +896,73 @@ class CloudSaves final : public haylen::storage::SaveBackendProvider {
 const HaylenHandle added = backends.add("cloud.saves", saves.getClient(), owner);
 ```
 
+### An effect of 3D views with a history
+
+An effect that gathers samples over the frames needs the image that it drew in the frame before. The effect keeps no such image itself. In `render` it asks the `images` of the frame for each one by a name, with a size, a layer for each eye and a format, and the view keeps them for it. The function `getTurns` returns two images that take turns, the one to draw into and the one of the frame before, and `filled` tells whether that one holds what the effect drew there. A new size, a cut of the camera and a frame without the effect leave nothing to read, so `filled` is `false` then. The function `get` returns one image, such as one that a later pass of the same frame reads, and `getLast` returns the last image again for a frame that draws nothing new. Once the camera names the effect no more, its images leave after 60 frames of the view, and they leave with the view too, so a plugin never frees one. One name means one image in a frame, so a second request for it with another shape, or through the other function, fails with a sentence that names the image.
+
+```cpp
+#include <array>
+#include <cstdint>
+
+#include "haylen/3d/graphics/EffectImages3DClient.hpp"
+#include "haylen/3d/graphics/ViewEffect3DProvider.hpp"
+#include "haylen/gpu/GraphicsDeviceClient.hpp"
+#include "haylen/gpu/PixelFormat.hpp"
+
+using Effect = haylen::graphics3d::ViewEffect3DClient;
+using Graphics = haylen::gpu::GraphicsDeviceClient;
+using Images = haylen::graphics3d::EffectImages3DClient;
+
+// Shares the light of the sky out by an occlusion that settles over the frames.
+class Drift final : public haylen::graphics3d::ViewEffect3DProvider {
+  public:
+    // The pipelines and the sampler that the plugin made: one measures the occlusion alone, one mixes it with the history, and one writes it into the image of the view.
+    struct Programs {
+        HaylenHandle measure{};
+        HaylenHandle mix{};
+        HaylenHandle apply{};
+        HaylenHandle sampler{};
+    };
+
+    Drift(Graphics value, Programs made) : device(value), programs(made) {}
+
+    Effect::Outputs getOutputs(Effect::Tier) override {
+        return {.occlusion = 1};
+    }
+    bool render(const Effect::Frame& frame) override {
+        // The view keeps two images of half its size, which take turns, and tells whether the last one holds the frame before.
+        const auto eyes = static_cast<std::uint32_t>(frame.eyes.size());
+        const Images::Shape half{.width = halve(frame.size.x), .height = halve(frame.size.y), .eyes = eyes, .format = haylen::gpu::PixelFormat::Rgba16Float};
+        const Images::Turns history = frame.images.getTurns("history", half);
+        draw(history.current, history.filled ? programs.mix : programs.measure, {frame.depth, history.previous}, eyes);
+        draw(frame.occlusion, programs.apply, {frame.depth, history.current}, eyes);
+        return frame.stillFrames < kSettledFrames;
+    }
+
+  private:
+    static constexpr std::uint64_t kSettledFrames = 64;
+
+    static std::uint32_t halve(float side) {
+        return (static_cast<std::uint32_t>(side) + 1) / 2;
+    }
+
+    void draw(HaylenHandle target, HaylenHandle pipeline, const std::array<HaylenHandle, 2>& textures, std::uint32_t eyes) const {
+        const std::array<HaylenGpuGraphicsDeviceColorAttachment, 1> colors{Graphics::ColorAttachment::toC({.image = target})};
+        const std::array<HaylenHandle, 2> samplers{programs.sampler, programs.sampler};
+        device.beginPass({.colors = colors, .label = "drift", .views = static_cast<std::int32_t>(eyes)});
+        device.applyPipeline(pipeline);
+        device.applyBindings({.textures = textures, .samplers = samplers});
+        device.draw(0, 3, 1);
+        device.endPass();
+    }
+
+    Graphics device;
+    Programs programs;
+};
+```
+
+The plugin adds the effect as [effects of plugins of any language](../3d/post-processing.md#effects-of-plugins-of-any-language) shows. An antialiasing of a plugin finds the same `images` in its frame, and an effect in C++ in the `images` of `ViewEffect3D::Surfaces`, `PostEffect3D::Frame` and `Antialiasing3D::Frame`.
+
 ### A font format
 
 The format turns its file into an OpenType font, which the engine then draws like any other. A format whose glyphs are no OpenType font answers another kind and gives its faces in `open` in place of `unpack`.
