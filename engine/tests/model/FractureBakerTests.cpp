@@ -105,6 +105,17 @@ TEST_F(FractureBakerTest, RefusesNodesItCannotSplitAndFilesThatHoldTheirPieces) 
     ASSERT_EQ(run({"fracture", "--app", folder, "--model", "models/slab.glb", "--node", "Slab"}), 0) << errors.str();
     EXPECT_EQ(run({"fracture", "--app", folder, "--model", "models/slab.glb", "--node", "Slab"}), 1);
     EXPECT_EQ(errors.str(), "Error: The glTF file \"models/slab.glb\" already holds the pieces of the node \"Slab\". Bake the file as it was before its pieces.\n");
+
+    // Two triangles of one face of the box are a sheet without a thickness.
+    file.document["accessors"][1]["count"] = 6;
+    file.document["meshes"][0]["primitives"][0]["attributes"]["POSITION"] = file.document["accessors"].size();
+    core::Json corners = file.document["accessors"][0];
+    corners["count"] = 4;
+    corners["max"] = {1.0, 0.5, -0.5};
+    file.document["accessors"].push_back(corners);
+    writeModel("models/sheet.glb");
+    EXPECT_EQ(run({"fracture", "--app", folder, "--model", "models/sheet.glb", "--node", "Slab"}), 1);
+    EXPECT_TRUE(errors.str().starts_with("Error: The mesh of the node \"Slab\" of the glTF file \"models/sheet.glb\" does not split into pieces, which fill its volume, and a flat mesh has none: ")) << errors.str();
 }
 
 } // namespace haylen::tools::model

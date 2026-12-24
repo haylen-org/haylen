@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 #include "3d/gltf/NodeNames3D.hpp"
 #include "3d/physics/jolt/Backend3D.hpp"
@@ -35,7 +36,7 @@ FractureBaker::Result FractureBaker::bake(const std::filesystem::path& app, std:
     }
 
     const physics3d::jolt::Backend3D backend;
-    const std::shared_ptr<const physics3d::CollisionShape3D> hull = backend.createShape({.geometry = physics3d::CollisionShape3D::ConvexHull::fromGltf(document, target), .density = 1000.0F});
+    const std::shared_ptr<const physics3d::CollisionShape3D> hull = makeSolid(backend, document, target);
     const float thinnest = static_cast<float>(options.minPieceMillimeters) / 1000.0F;
     const std::vector<physics3d::Fracture3D::Piece> pieces = physics3d::Fracture3D::splitVoronoi(backend, *hull, options.pieces, options.seed, thinnest);
     if (pieces.size() < 2) {
@@ -55,6 +56,16 @@ std::size_t FractureBaker::findNode(const gltf::GltfDocument3D& document, std::s
     }
 
     return node;
+}
+
+// The pieces fill the hull of the mesh, and the physics refuses the points of a mesh without a volume.
+std::shared_ptr<const physics3d::CollisionShape3D> FractureBaker::makeSolid(const physics3d::Backend3D& backend, const gltf::GltfDocument3D& document, std::size_t node) {
+    physics3d::CollisionShape3D::ConvexHull hull = physics3d::CollisionShape3D::ConvexHull::fromGltf(document, node);
+    try {
+        return backend.createShape({.geometry = std::move(hull), .density = 1000.0F});
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument(std::format("The mesh of the node \"{}\" of the glTF file \"{}\" does not split into pieces, which fill its volume, and a flat mesh has none: {}", document.nodes[node].name, document.file, error.what()));
+    }
 }
 
 // Each triangle of a piece takes three vertices of its own with the normal of its face, so the faces of the cuts look flat.

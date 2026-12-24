@@ -104,7 +104,7 @@ std::vector<CollisionBaker::Hull> CollisionBaker::decompose(const gltf::GltfDocu
         try {
             physics3d::CollisionShape3D::Settings{.geometry = physics3d::CollisionShape3D::ConvexHull{.points = hulls[index]}}.validate("");
         } catch (const std::invalid_argument& error) {
-            throw std::invalid_argument(std::format("The hull {} of the collider of the node {} of the glTF file \"{}\" is one the physics does not take: {} Raise the resolution or lower the most hulls.", index, node, document.file, error.what()));
+            throw std::invalid_argument(std::format("The hull {} of the collider of the node {} of the glTF file \"{}\" is one the physics does not take: {} Give a flat mesh a thickness, raise the resolution or lower the most hulls.", index, node, document.file, error.what()));
         }
     }
 
