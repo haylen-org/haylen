@@ -497,7 +497,7 @@ void StudioPlugin::render() {
 }
 ```
 
-The function `draw` draws into the canvas that is open, such as one that `Canvases2D.beginWorld` began. The functions `setSpeeds`, `setScales`, `setPartColors` and `seek` take one value for each sprite from a first one on, and `listen` tells which sprites ended a one-shot animation. The function `makeStateGraphPlayer` plays a [state graph](../core/animation.md#state-graphs-from-plugins) on one sprite, and `getInstance` hands the batch to scripts as the `AnimatedBatch` that they know.
+The function `draw` draws into the canvas that is open, such as one that `Canvases2D.beginWorld` began. The functions `setSpeeds`, `setScales`, `setPartColors` and `seek` take one value for each sprite from a first one on, and `listen` tells which sprites ended a one-shot animation. The function `makeStateGraphPlayer` plays a [state graph](../core/animation.md#state-graphs-from-plugins) on one sprite and stays on it as other sprites leave, and `getInstance` hands the batch to scripts as the `AnimatedBatch` that they know.
 
 ## Tracks and blend nodes of plugins
 

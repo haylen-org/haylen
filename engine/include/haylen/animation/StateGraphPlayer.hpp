@@ -30,6 +30,9 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
       public:
         virtual ~Target() = default;
 
+        // Throws `std::logic_error` once the character that the target plays on is gone, such as a sprite that left its batch, which every update and entry of the player asks first. A target whose character stays as long as the target never throws.
+        virtual void requireCharacter() const {}
+
         [[nodiscard]] virtual bool hasClip(std::string_view name) const = 0;
 
         // Whether the target blends the leaves of blend trees, the leaves that add to the pose among them, which a target that shows one frame at a time does not.
@@ -66,10 +69,10 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     [[nodiscard]] bool getBoolean(std::string_view name) const;
     [[nodiscard]] math::Vec2 getVector(std::string_view name) const;
 
-    // Emits `updating` for the sources of parameters, then takes at most one transition, keeps the point of a blend space in step with its vector and hands the target the leaves of the trees that play. The time counts how long the state has lasted.
+    // Emits `updating` for the sources of parameters, then takes at most one transition, keeps the point of a blend space in step with its vector and hands the target the leaves of the trees that play. The time counts how long the state has lasted. Throws as `Target::requireCharacter` does.
     void update(float deltaSeconds);
 
-    // Enters a state, or the initial state of a machine, at once, from its start, and ends a way that `travel` follows. Throws `std::invalid_argument` for a state the graph lacks.
+    // Enters a state, or the initial state of a machine, at once, from its start, and ends a way that `travel` follows. Throws `std::invalid_argument` for a state the graph lacks, and as `Target::requireCharacter` does.
     void enter(std::string_view state);
 
     // Moves toward a state, or the initial state of a machine, along the fewest transitions of the graph, taking each one in an update once the exit time of its state passed, whatever its condition says, while the other transitions wait until the player arrives or `enter` ends the way. Throws `std::invalid_argument` for a state the graph lacks or that no transitions lead to.

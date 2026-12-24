@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstddef>
+#include <memory>
+#include <nlohmann/json.hpp>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -7,7 +11,10 @@
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/animation/Loop.hpp"
+#include "haylen/animation/StateGraph.hpp"
+#include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::animation2d {
@@ -112,6 +119,40 @@ TEST_F(BatchAnimator2DTest, UpdatesLargeBatchesOnTheJobSystemLikeOnOneThread) {
         EXPECT_EQ(serial.getFrame(index), parallel.getFrame(index));
         EXPECT_EQ(serial.getTime(index), parallel.getTime(index));
     }
+}
+
+TEST_F(BatchAnimator2DTest, AStateGraphStaysOnItsMemberAsOthersLeave) {
+    // clang-format off
+    const nlohmann::json document = nlohmann::json::parse(R"({
+        "parameters": {"health": 1},
+        "states": {"walk": {"clip": "walk"}, "fall": {"clip": "fall"}},
+        "transitions": [{"from": "walk", "to": "fall", "when": "health <= 0"}, {"from": "fall", "to": "walk", "when": "health > 0"}]
+    })");
+    // clang-format on
+    const auto graph = std::make_shared<const animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(document, "enemy.animgraph")));
+    const auto animator = std::make_shared<BatchAnimator2D>();
+    animator->addAnimation("walk", makeStrip(animation::Loop::Loop));
+    animator->addAnimation("fall", makeStrip(animation::Loop::Once));
+    static_cast<void>(animator->add("walk"));
+    static_cast<void>(animator->add("walk"));
+    const std::size_t enemy = animator->add("walk", 3.0F);
+    animation::StateGraphPlayer player(graph, std::make_shared<BatchAnimator2D::StateGraphTarget>(animator, enemy));
+
+    animator->remove(0);
+    static_cast<void>(animator->add("walk"));
+    player.setNumber("health", 0.0F);
+    player.update(0.1F);
+    EXPECT_EQ(animator->getAnimation(0), "walk");
+    EXPECT_EQ(animator->getAnimation(1), "fall");
+    EXPECT_EQ(animator->getSpeed(1), 3.0F);
+    EXPECT_EQ(animator->getAnimation(2), "walk");
+
+    // The player whose member left says so, and nobody else takes its clips.
+    animator->remove(std::array{0U, 1U});
+    player.setNumber("health", 1.0F);
+    EXPECT_THROW(player.update(0.1F), std::logic_error);
+    EXPECT_EQ(animator->size(), 1U);
+    EXPECT_EQ(animator->getAnimation(0), "walk");
 }
 
 TEST_F(BatchAnimator2DTest, RefusesAnimationsItCannotPlay) {

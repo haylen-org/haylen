@@ -273,6 +273,7 @@ void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& wit
 
 void StateGraphPlayer::enter(std::string_view state) {
     const std::size_t found = require(state);
+    target->requireCharacter();
     route.clear();
     enterState(found, {});
 }
@@ -289,6 +290,7 @@ void StateGraphPlayer::travel(std::string_view state) {
 }
 
 void StateGraphPlayer::update(float deltaSeconds) {
+    target->requireCharacter();
     updating.emit(deltaSeconds);
     stateTime += deltaSeconds;
     treeTime += deltaSeconds * leadSpeed;

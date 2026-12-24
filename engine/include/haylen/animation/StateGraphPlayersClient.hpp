@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `a841598ccd7e061a391434856f2c380ee5ae629944c67871233d99798babfab2`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `12105a7a876a47213d8539bac983f336a0be3b5ded05bffab20d3fcfa86569d6`.
 #pragma once
 
 #include <array>
@@ -15,7 +15,7 @@
 
 namespace haylen::animation {
 
-// The client of the service `haylen.animation.StateGraphPlayers`, which calls the table of its provider. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
+// The client of the service `haylen.animation.StateGraphPlayers`, which calls the table of its provider. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, that of `haylen.graphics2d.AnimatedBatches2D` one on a sprite of a crowd, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
 class StateGraphPlayersClient final {
   public:
     // What a player reports.

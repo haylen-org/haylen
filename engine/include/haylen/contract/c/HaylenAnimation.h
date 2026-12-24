@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `821d84b340fd20e7fe095e9b76cf6bb63ddad47d8e1d30fbc6996625f9806038`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `ef2a92ecaf3ebe1cb1c3493d07a13d22a8127bee47985d36de672f8a0ed526a1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -263,7 +263,7 @@ typedef struct HaylenAnimationStateGraphsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAnimationStateGraphPlayersTable`.
 static const char HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_SERVICE[] = "haylen.animation.StateGraphPlayers";
 
-// The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
+// The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, that of `haylen.graphics2d.AnimatedBatches2D` one on a sprite of a crowd, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
 typedef struct HaylenAnimationStateGraphPlayersTable {
     // Makes a player of a graph on a target that the plugin wrote, which the player keeps for as long as it lives. Fails with `invalid` for a graph whose clips the target lacks or whose trees it does not blend. The target serves until the owner ends, and a player that a script still holds then fails with the sentence that says so.
     HaylenResult (*makePlayer)(void* self, HaylenHandle graph, HaylenObject target, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
@@ -273,9 +273,9 @@ typedef struct HaylenAnimationStateGraphPlayersTable {
     HaylenResult (*getParameter)(void* self, HaylenHandle player, HaylenString name, HaylenVariant* result, HaylenError* error);
     // Fires a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks or that is no trigger.
     HaylenResult (*trigger)(void* self, HaylenHandle player, HaylenString name, HaylenError* error);
-    // Takes at most one transition, whose condition holds or that a way leads through, turns a blend space to its vector and blends the clips of a tree. Fails with `failed` for a listener that fails and for an animator whose node is gone.
+    // Takes at most one transition, whose condition holds or that a way leads through, turns a blend space to its vector and blends the clips of a tree. Fails with `failed` for a listener that fails and for a character that is gone, such as an animator whose node was removed or a sprite that left its batch.
     HaylenResult (*update)(void* self, HaylenHandle player, float deltaSeconds, HaylenError* error);
-    // Enters a state at once, from its start, whatever the transitions say. Fails with `invalid` for a state that the graph lacks.
+    // Enters a state at once, from its start, whatever the transitions say. Fails with `invalid` for a state that the graph lacks, and with `failed` as `update` does.
     HaylenResult (*enter)(void* self, HaylenHandle player, HaylenString state, HaylenError* error);
     // Moves toward a state along the fewest transitions, one in each update once the exit time of its state passed, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to.
     HaylenResult (*travel)(void* self, HaylenHandle player, HaylenString state, HaylenError* error);

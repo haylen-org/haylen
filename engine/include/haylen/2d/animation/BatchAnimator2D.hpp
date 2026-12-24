@@ -108,20 +108,32 @@ class BatchAnimator2D final {
 
     // Shows the frame of the time of a member, which plays on when its animation has not ended at that time.
     void showTime(std::size_t index);
+
+    // Tells the state graphs which members leave, in ascending order.
+    void moveTargets(std::span<const std::uint32_t> removed) noexcept;
     void reportFrame(std::size_t index) const;
 
     std::vector<std::string> names;
     std::vector<SpriteAnimation2D> animations;
     std::vector<State> states;
     std::vector<std::size_t> endedMembers;
+
+    // The targets that play on a member, each of which holds the animator and leaves the list as it ends.
+    std::vector<StateGraphTarget*> targets;
     bool ticks = false;
 };
 
-// The target of a state graph player that plays the animations of the states on one member of a batch animator, such as one sprite of an animated batch.
+// The target of a state graph player that plays the animations of the states on one member of a batch animator, such as one sprite of an animated batch. It follows its member as the members before it leave, and once its own member left it plays nothing and `requireCharacter` throws.
 class BatchAnimator2D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
   public:
     // Throws `std::invalid_argument` for a member the batch lacks.
     StateGraphTarget(std::shared_ptr<BatchAnimator2D> target, std::size_t index);
+    ~StateGraphTarget() override;
+
+    StateGraphTarget(const StateGraphTarget&) = delete;
+    StateGraphTarget& operator=(const StateGraphTarget&) = delete;
+
+    void requireCharacter() const override;
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
     [[nodiscard]] bool canBlend() const override;
@@ -133,8 +145,14 @@ class BatchAnimator2D::StateGraphTarget final : public animation::StateGraphPlay
     void blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) override;
 
   private:
+    friend class BatchAnimator2D;
+
+    // Counts the member down by those that leave before it.
+    void leave(std::span<const std::uint32_t> removed) noexcept;
+
     std::shared_ptr<BatchAnimator2D> animator;
     std::size_t member = 0;
+    bool gone = false;
 };
 
 } // namespace haylen::animation2d

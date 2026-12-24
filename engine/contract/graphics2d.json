@@ -2976,7 +2976,7 @@
         },
         {
           "name": "makeStateGraphPlayer",
-          "documentation": "Makes a player that plays a state graph on a sprite, whose animations switch at once. It enters the initial state, and it follows the number of the sprite, so remove the sprites before it only once the player is released. Fails with `invalid` for a sprite or an animation that the batch lacks and for a blend tree.",
+          "documentation": "Makes a player that plays a state graph on a sprite, whose animations switch at once. It enters the initial state, and it stays on its sprite as others leave the batch. Once the sprite itself left, `update` of the player fails with `failed` and moves nothing. Fails with `invalid` for a sprite or an animation that the batch lacks and for a blend tree.",
           "thread": "frame",
           "errors": ["invalid", "stale", "failed", "unsupported"],
           "parameters": [

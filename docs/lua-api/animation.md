@@ -164,7 +164,7 @@ Returns a [`StateGraphPlayer`](#stategraphplayer) that runs the graph on a targe
 | Target | Options | What the states play |
 | --- | --- | --- |
 | A [`SpriteAnimator2D`](animation2d.md#spriteanimator2d) | None. | Its sprite animations, which change at once. |
-| An [`AnimatedBatch`](animation2d.md#animatedbatch) | `sprite`, the number of one of its sprites. | The animations of that sprite, which change at once. |
+| An [`AnimatedBatch`](animation2d.md#animatedbatch) | `sprite`, the number of one of its sprites. | The animations of that sprite, which change at once. The player stays on its sprite as the sprites before it leave the batch. |
 | An [`Animator2D`](animation2d.md#animator2d) | `layer`, the name of one of its layers, or none for its clip. | Its clip or the clip of that layer, which crossfade by the `fade` of each transition, and on its clip the [blend trees](#blend-tree-nodes). |
 | An [`Animator3D`](animation3d.md#animator3d) | None. | Its clips, which crossfade by the `fade` of each transition, and every [blend tree](#blend-tree-nodes). |
 
@@ -216,7 +216,7 @@ Sets a trigger, which stays set until a transition whose condition reads it fire
 
 ### player:update(dt)
 
-Turns a blend space to the point of its vector, takes at most one transition, and hands the target the clips of the blend trees that play with their weights.
+Turns a blend space to the point of its vector, takes at most one transition, and hands the target the clips of the blend trees that play with their weights. The player of a sprite that left its animated batch raises `The sprite that the state graph plays on left its animated batch, so its player moves nothing. Let go of the player.`, and so does `player:enter`.
 
 ### player:enter(state)
 

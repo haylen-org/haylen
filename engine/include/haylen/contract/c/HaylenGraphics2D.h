@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `b910ba5a12edbb6fbbaa6def6e3bdbd30843b64e79b88d1123130d0cd8cda39a`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `4876d9c6ed0bde9411694eb322c56ece758694910fb7197ac6c209d7ff25d134`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -784,7 +784,7 @@ typedef struct HaylenGraphics2DAnimatedBatches2DTable {
     HaylenResult (*listen)(void* self, HaylenHandle batch, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
     // Draws every sprite into the canvas that is open in one call, such as one that `Canvases2D.beginWorld` began. Fails with `invalid` when no canvas is open and for a material with a part mask.
     HaylenResult (*draw)(void* self, HaylenHandle batch, const HaylenGraphics2DAnimatedBatches2DDraw* options, HaylenError* error);
-    // Makes a player that plays a state graph on a sprite, whose animations switch at once. It enters the initial state, and it follows the number of the sprite, so remove the sprites before it only once the player is released. Fails with `invalid` for a sprite or an animation that the batch lacks and for a blend tree.
+    // Makes a player that plays a state graph on a sprite, whose animations switch at once. It enters the initial state, and it stays on its sprite as others leave the batch. Once the sprite itself left, `update` of the player fails with `failed` and moves nothing. Fails with `invalid` for a sprite or an animation that the batch lacks and for a blend tree.
     HaylenResult (*makeStateGraphPlayer)(void* self, HaylenHandle batch, uint32_t sprite, HaylenHandle graph, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Returns a handle of the texture of a batch.
     HaylenResult (*getTexture)(void* self, HaylenHandle batch, HaylenOwner owner, HaylenHandle* result, HaylenError* error);

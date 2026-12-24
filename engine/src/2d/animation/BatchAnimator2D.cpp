@@ -1,6 +1,7 @@
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <utility>
 
@@ -71,16 +72,27 @@ std::size_t BatchAnimator2D::add(std::string_view animation, float speed) {
 void BatchAnimator2D::remove(std::size_t index) {
     check(index);
     states.erase(states.begin() + static_cast<std::ptrdiff_t>(index));
+    moveTargets(std::array{static_cast<std::uint32_t>(index)});
 }
 
 void BatchAnimator2D::remove(std::span<const std::uint32_t> indices) {
     core::IndexRemoval::check(indices, states.size());
     core::IndexRemoval::apply(states, indices);
+    moveTargets(indices);
+}
+
+void BatchAnimator2D::moveTargets(std::span<const std::uint32_t> removed) noexcept {
+    for (StateGraphTarget* target : targets) {
+        target->leave(removed);
+    }
 }
 
 void BatchAnimator2D::clear() noexcept {
     states.clear();
     endedMembers.clear();
+    for (StateGraphTarget* target : targets) {
+        target->gone = true;
+    }
 }
 
 void BatchAnimator2D::reserve(std::size_t count) {
@@ -216,6 +228,24 @@ BatchAnimator2D::StateGraphTarget::StateGraphTarget(std::shared_ptr<BatchAnimato
     if (!animator || member >= animator->size()) {
         throw std::invalid_argument("A state graph player needs a sprite of its animated batch.");
     }
+
+    animator->targets.push_back(this);
+}
+
+BatchAnimator2D::StateGraphTarget::~StateGraphTarget() {
+    std::erase(animator->targets, this);
+}
+
+void BatchAnimator2D::StateGraphTarget::leave(std::span<const std::uint32_t> removed) noexcept {
+    const auto place = std::ranges::lower_bound(removed, member);
+    gone = gone || (place != removed.end() && *place == member);
+    member -= static_cast<std::size_t>(place - removed.begin());
+}
+
+void BatchAnimator2D::StateGraphTarget::requireCharacter() const {
+    if (gone) {
+        throw std::logic_error("The sprite that the state graph plays on left its animated batch, so its player moves nothing. Let go of the player.");
+    }
 }
 
 bool BatchAnimator2D::StateGraphTarget::hasClip(std::string_view name) const {
@@ -231,18 +261,22 @@ float BatchAnimator2D::StateGraphTarget::getDuration(std::string_view clip) cons
 }
 
 float BatchAnimator2D::StateGraphTarget::getTime() const {
-    return animator->getTime(member);
+    return gone ? 0.0F : animator->getTime(member);
 }
 
 float BatchAnimator2D::StateGraphTarget::getElapsed() const {
-    return animator->getTime(member);
+    return gone ? 0.0F : animator->getTime(member);
 }
 
 float BatchAnimator2D::StateGraphTarget::getCycleDuration() const {
-    return animator->getCycleDuration(member);
+    return gone ? 0.0F : animator->getCycleDuration(member);
 }
 
 void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade&) {
+    if (gone) {
+        return;
+    }
+
     animator->play(member, clip, true);
     animator->seek(member, share * animator->getCycleDuration(member));
 }
