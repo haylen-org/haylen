@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 class AndroidModuleManifest:
-    """The manifest of the Android library module of a plugin, read for what it brings to the merged manifest of the app, its permissions, its components, its meta-data and the actions that bind its services, with the names that start with a dot completed by the namespace of the module."""
+    """The manifest of the Android library module of a plugin, read for what it brings to the merged manifest of the app, its permissions, its components, its meta-data and the actions that bind its services, with the names of its components completed by the namespace of the module."""
 
     ANDROID = "{http://schemas.android.com/apk/res/android}"
     TOOLS = "{http://schemas.android.com/tools}"
@@ -22,7 +22,7 @@ class AndroidModuleManifest:
                 continue
             if element.get(f"{AndroidModuleManifest.TOOLS}node") == "remove":
                 continue
-            needs.append((element.tag, AndroidModuleManifest.completed(module, name)))
+            needs.append((element.tag, AndroidModuleManifest.completed(module, name) if element.tag in AndroidModuleManifest.COMPONENTS else name))
         return needs
 
     @staticmethod
@@ -42,9 +42,9 @@ class AndroidModuleManifest:
 
     @staticmethod
     def completed(module: Path, name: str) -> str:
-        """Completes a name that starts with a dot with the namespace of the build script of the module, which names the package of its classes."""
-        if not name.startswith("."):
+        """Completes the class of a component that starts with a dot or has none with the namespace of the build script of the module, as the merge of the manifests does."""
+        if name.find(".") > 0:
             return name
         script = module / "build.gradle.kts"
         found = AndroidModuleManifest.NAMESPACE.search(script.read_text(encoding="utf-8")) if script.is_file() else None
-        return found[1] + name if found else name
+        return f"{found[1]}.{name.removeprefix('.')}" if found else name

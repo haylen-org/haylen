@@ -26,6 +26,8 @@ class AndroidAssetPacks:
     # Google Play takes asset packs that deliver after the install of at most 1.5 GB each, and at most 100 asset packs in an app.
     STORE_PACK_LIMIT = 1500 * 1000**2
     MAXIMUM_PACKS = 100
+    # The name of the module of a bundle that holds the app itself, which no asset pack takes.
+    BASE_MODULE = "base"
 
     deliveries: Mapping[str, str]
     files: Mapping[str, bytes | Path]
@@ -106,6 +108,8 @@ class AndroidAssetPacks:
                 raise InvalidContributionError(
                     f'The packs "{names[name]}" and "{pack}" both become the asset pack "{name}" of Google Play, which names packs with letters, digits and underscores. Rename one of them in "content.delivery" of "haylen.json".'
                 )
+            if name == AndroidAssetPacks.BASE_MODULE:
+                raise InvalidContributionError(f'Google Play keeps the name "{name}" for the app itself, so no asset pack takes it. Rename the pack "{pack}" in "content.delivery" of "haylen.json".')
             if name in deliveries:
                 raise InvalidContributionError(
                     f'The pack "{pack}" becomes the asset pack "{name}" of Google Play, which the release already takes for its content shards. Rename the pack in "content.delivery" of "haylen.json".'

@@ -51,7 +51,7 @@ class AndroidVerifierTest:
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"camera": {}}, "platforms": {"android": {"manifest": {"removedPermissions": ["android.permission.CAMERA"]}}}})
         plugin = fixture.plugin(app, "camera", {"contributions": [{"type": "android.permissions", "platforms": ["android"], "permissions": ["android.permission.CAMERA"]}]})
-        manifest = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application>\n        <activity android:name=".CameraActivity" />\n    </application>\n</manifest>\n'
+        manifest = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application>\n        <activity android:name=".CameraActivity" />\n        <service android:name="Recorder" />\n    </application>\n</manifest>\n'
         (plugin / "android" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
         merged = {"activity": {"dev.haylen.HaylenActivity"}}
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: merged)
@@ -65,6 +65,7 @@ class AndroidVerifierTest:
                 'The plugin "camera" needs the permission "android.permission.CAMERA", which "platforms.android.manifest.removedPermissions" of "haylen.json" removes, so the calls that need it answer "unsupported". Keep the permission to use them.',
             ),
             ("failed", 'The plugin "camera" needs the activity "com.haylen.plugins.camera.CameraActivity", which the merged manifest of the built app lacks.'),
+            ("failed", 'The plugin "camera" needs the service "com.haylen.plugins.camera.Recorder", which the merged manifest of the built app lacks.'),
         ]
 
     def test_only_plugin_classes_need_the_provider_that_loads_them(self, tmp_path, monkeypatch):

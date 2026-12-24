@@ -83,6 +83,8 @@ class AndroidAssetPacksTest:
         packs["chapter.2"] = AndroidAssetPacksTest.release(tmp_path / "packs" / "chapter.2", {"c.hpak": 10})
         with pytest.raises(InvalidContributionError, match=re.escape('The packs "chapter-2" and "chapter.2" both become the asset pack "chapter_2"')):
             AndroidAssetPacks.plan(shipped, (), packs, AndroidAssetPacksTest.delivery([]), ("chapter-2", "chapter.2"))
+        with pytest.raises(InvalidContributionError, match='Google Play keeps the name "base" for the app itself'):
+            AndroidAssetPacks.plan(shipped, (), {"base": packs["chapter-2"]}, AndroidAssetPacksTest.delivery([]), ("base",))
 
     def test_a_named_pack_never_takes_the_name_of_a_content_pack(self, tmp_path, monkeypatch):
         shipped = AndroidAssetPacksTest.release(tmp_path / "release", {"app.hmanifest": 10, f"{0:064x}.hpak": 100})
