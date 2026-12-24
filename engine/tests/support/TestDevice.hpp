@@ -10,13 +10,41 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
+#include "haylen/platform/ScreenRequest.hpp"
+#include "platform/NativeCallsService.hpp"
+#include "platform/ScreensService.hpp"
+#include "runtime/RuntimePlugin.hpp"
 #include "runtime/headless/Device.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::test {
 
 // The headless device of the engine tests, which changes what the platform reports, such as the safe area, the battery or the displays, holds and settles the answers of the system and reads back what the engine asked of the platform, such as the calls of plugins, the rumbles of gamepads and the trees of screen readers.
 class TestDevice final : public platform::headless::Device {
   public:
+    // A call that reached the native parts of plugins.
+    struct PlatformCall {
+        std::uint64_t id = 0;
+        std::string method;
+        std::string paramsJson;
+        std::vector<std::vector<std::byte>> buffers;
+        std::vector<varn::dataview::DataView> views;
+    };
+
+    // An event of the engine that the engine handed the native listeners of the device.
+    struct NativeDelivery {
+        std::string event;
+        core::Json payload;
+    };
+
+    // Which native parts of plugins the device stands for: parts whose calls and screens wait for the test to answer them, none, as the headless player and the dedicated server play, or a platform that provides no service of native parts, such as Windows and Linux.
+    enum class NativeParts {
+        Recorded,
+        None,
+        Unavailable,
+    };
+
     using platform::headless::Device::Device;
 
     // Sets the pixels per window point of the headless screen, as a dense screen would, which the framebuffer keeps unless the pixel density cap lowers it.
@@ -47,9 +75,9 @@ class TestDevice final : public platform::headless::Device {
         nativeHandles = value;
     }
 
-    // Runs the process without native parts of plugins, as a platform without them does, before the process starts.
-    void removeNativeParts() noexcept {
-        nativeParts = false;
+    // Sets the native parts of plugins before the process starts.
+    void setNativeParts(NativeParts value) noexcept {
+        nativeParts = value;
     }
 
     // What the window shows and how the platform answered the engine.
@@ -274,6 +302,11 @@ class TestDevice final : public platform::headless::Device {
         return cancelledScreens;
     }
 
+    // The events of the engine that native listeners heard, in order.
+    [[nodiscard]] const std::vector<NativeDelivery>& getNativeDeliveries() const noexcept {
+        return nativeDeliveries;
+    }
+
     void setVideoOpener(VideoOpener value) {
         videoOpener = std::move(value);
     }
@@ -336,6 +369,30 @@ class TestDevice final : public platform::headless::Device {
     [[nodiscard]] const platform::headless::CrashReports& getCrashReports() const noexcept {
         return crashReports;
     }
+
+  protected:
+    void provideNativeParts(platform::RuntimePlugin& runtime) override;
+
+  private:
+    void recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
+
+    NativeParts nativeParts = NativeParts::Recorded;
+    std::vector<std::string> nativePlugins;
+    std::vector<PlatformCall> platformCalls;
+    std::vector<std::uint64_t> cancelledCalls;
+    std::vector<NativeDelivery> nativeDeliveries;
+    std::vector<platform::ScreenRequest> screenRequests;
+    std::vector<std::uint64_t> cancelledScreens;
+
+    // clang-format off
+    platform::NativeCallsService recordedCalls{
+        [this] { return nativePlugins; },
+        [this](std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) { recordCall(id, method, paramsJson, buffers, views); },
+        [this](std::uint64_t id) { cancelledCalls.push_back(id); },
+        [this](std::string_view event, std::string_view payload) { nativeDeliveries.push_back({.event = std::string(event), .payload = core::Json::parse(payload)}); },
+        [this](std::string_view report) { errorReports.push_back(core::Json::parse(report)); }};
+    platform::ScreensService recordedScreens{[this](const platform::ScreenRequest& request) { screenRequests.push_back(request); }, [this](std::uint64_t id) { cancelledScreens.push_back(id); }};
+    // clang-format on
 };
 
 } // namespace haylen::test

@@ -15,6 +15,24 @@ gpu::NullDevice& TestDevice::getGpu() const {
     return *gpu;
 }
 
+void TestDevice::provideNativeParts(platform::RuntimePlugin& runtime) {
+    switch (nativeParts) {
+    case NativeParts::Recorded:
+        runtime.provide(borrow(recordedCalls));
+        runtime.provide(borrow(recordedScreens));
+        break;
+    case NativeParts::None:
+        Device::provideNativeParts(runtime);
+        break;
+    case NativeParts::Unavailable:
+        break;
+    }
+}
+
+void TestDevice::recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
+    platformCalls.push_back({.id = id, .method = std::string(method), .paramsJson = std::string(paramsJson), .buffers = {buffers.begin(), buffers.end()}, .views = {views.begin(), views.end()}});
+}
+
 void TestDevice::answerHeldMouseMode(platform::SystemAnswer value) {
     std::exchange(heldMouseModeAnswer, {})(std::move(value));
 }

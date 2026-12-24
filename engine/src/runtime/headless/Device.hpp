@@ -40,7 +40,6 @@
 #include "haylen/platform/NativeHandlesClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/Output.hpp"
-#include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemFont.hpp"
 #include "haylen/platform/SystemInfo.hpp"
@@ -59,7 +58,6 @@
 #include "platform/NativeVideoDecoder.hpp"
 #include "platform/OutputReport.hpp"
 #include "platform/OutputsService.hpp"
-#include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemVideoDecodersService.hpp"
 #include "platform/TextInputService.hpp"
@@ -91,20 +89,6 @@ namespace haylen::platform::headless {
 // The device of the headless runtime, a desktop without a screen, a GPU or a sound device that the runtime provides as the services of its platform, so the player and the service window of every app run on it as they run on a real device. Its window draws through the null GPU device, which the API `port` makes, and records what each frame did. It records what the engine asks of the platform, which the test device of the engine tests reads back, and that device also changes what the platform reports.
 class Device : public NativeWindow {
   public:
-    struct PlatformCall {
-        std::uint64_t id = 0;
-        std::string method;
-        std::string paramsJson;
-        std::vector<std::vector<std::byte>> buffers;
-        std::vector<varn::dataview::DataView> views;
-    };
-
-    // An event of the engine that the engine handed the native listeners of the device.
-    struct NativeDelivery {
-        std::string event;
-        core::Json payload;
-    };
-
     // A rumble of a gamepad that the engine asked for.
     struct Rumble {
         std::size_t index = 0;
@@ -183,11 +167,6 @@ class Device : public NativeWindow {
         return takingFrames;
     }
 
-    // The events of the engine that native listeners heard, in order.
-    [[nodiscard]] const std::vector<NativeDelivery>& getNativeDeliveries() const noexcept {
-        return nativeDeliveries;
-    }
-
     // The JSON reports of the errors that stopped the apps of the device, in order.
     [[nodiscard]] const std::vector<core::Json>& getErrorReports() const noexcept {
         return errorReports;
@@ -263,6 +242,14 @@ class Device : public NativeWindow {
         return dpiScale;
     }
 
+    // Provides a service of the device, which outlives the process that provides it.
+    template <typename T> [[nodiscard]] static port::Provision borrow(T& provider) {
+        return {.service = decltype(provider.getClient())::kName, .object = provider.getObject(), .provider = nullptr};
+    }
+
+    // Provides the services of the native parts of plugins. The device runs none, so it provides only the native calls, through which the players hear the errors that stop an app, and every call fails with the code `noHandler`.
+    virtual void provideNativeParts(RuntimePlugin& runtime);
+
   private:
     // The null devices of the device, which the API `port` makes for every app that the player starts, or the devices that a test makes instead.
     class GpuDevices final : public gpu::Devices::Provider {
@@ -276,11 +263,6 @@ class Device : public NativeWindow {
         Device& device;
     };
 
-    // Provides a service of the device, which outlives the process that provides it.
-    template <typename T> [[nodiscard]] static port::Provision borrow(T& provider) {
-        return {.service = decltype(provider.getClient())::kName, .object = provider.getObject(), .provider = nullptr};
-    }
-
     void provide(RuntimePlugin& runtime);
     [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options);
     [[nodiscard]] std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
@@ -290,7 +272,7 @@ class Device : public NativeWindow {
     void applyStyle(const WindowStyle& value);
     void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions);
     [[nodiscard]] std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) const;
-    void recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
+    static void refuseCall(std::uint64_t id, std::string_view method);
     [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint);
     [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font);
     void showAccessibilityTree(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
@@ -350,14 +332,7 @@ class Device : public NativeWindow {
     std::array<input::GamepadState, input::Input::kMaxGamepads> gamepads{};
     input::GamepadMotion::Sensors gamepadMotion;
     std::vector<Rumble> rumbles;
-    std::vector<PlatformCall> platformCalls;
-    std::vector<std::uint64_t> cancelledCalls;
-    std::vector<std::string> nativePlugins;
     std::vector<core::Json> errorReports;
-    std::vector<NativeDelivery> nativeDeliveries;
-    std::vector<ScreenRequest> screenRequests;
-    std::vector<std::uint64_t> cancelledScreens;
-    bool nativeParts = true;
     std::vector<AccessibilityTree> accessibilityTrees;
     std::vector<Announcement> announcements;
     bool accessibilityWanted = false;
@@ -418,12 +393,11 @@ class Device : public NativeWindow {
     cldr::Formatter formatter;
     SystemVideoDecodersService videos{[this](std::shared_ptr<io::PackageReader> file, std::string_view path) { return openVideo(std::move(file), path); }};
     NativeCallsService nativeCalls{
-        [this] { return nativePlugins; },
-        [this](std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) { recordCall(id, method, paramsJson, buffers, views); },
-        [this](std::uint64_t id) { cancelledCalls.push_back(id); },
-        [this](std::string_view event, std::string_view payload) { nativeDeliveries.push_back({.event = std::string(event), .payload = core::Json::parse(payload)}); },
+        [] { return std::vector<std::string>(); },
+        [](std::uint64_t id, std::string_view method, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { refuseCall(id, method); },
+        [](std::uint64_t) {},
+        [](std::string_view, std::string_view) {},
         [this](std::string_view report) { errorReports.push_back(core::Json::parse(report)); }};
-    ScreensService screens{[this](const ScreenRequest& request) { screenRequests.push_back(request); }, [this](std::uint64_t id) { cancelledScreens.push_back(id); }};
     SystemDisplaysService systemDisplays{
         [this] { return displays; },
         [this] { return Display::findHolding(displays, frame).id; },

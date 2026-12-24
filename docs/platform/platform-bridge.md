@@ -46,7 +46,7 @@ Every step carries the JSON text of the payload together with its byte buffers, 
 5. Native code answers once, from any thread. The answer goes through `resolve` of the `platform::BridgeRelay` that the native replies of the process keep, in `engine/src/platform/BridgeRelay.cpp`, to the bridge of the running engine, which the platform plugin attaches when the app starts. Native parts of any language, such as those of a port, answer through the service `haylen.platform.NativeReplies`, which reaches the same relay. The bridge parses the answer and queues it.
 6. At the start of every frame, `Engine::frame` calls `Bridge::pump`. The pump runs the queued callbacks, the events and the work that native callbacks posted, on the frame thread. Then it polls the event loop of Varn, before the fixed update and the update.
 
-A method that no handler answers fails with the code `noHandler`. The headless platform of the engine tests and of `haylen-headless` has no native side. It records each call that no engine handler answers and leaves it pending, so a test answers it or the call waits, as [testing bridge code](#testing-bridge-code) shows.
+A method that no handler answers fails with the code `noHandler`. The headless player `haylen-headless` and the dedicated server run no native parts, so there every call that neither the engine nor an engine part answers fails with this code. The device of the engine tests records such a call instead and leaves it pending until the test answers it, as [testing bridge code](#testing-bridge-code) shows.
 
 ### One frame per round trip
 
@@ -645,7 +645,7 @@ bridge.on('app.reducedMotionChanged', applyMotion)
 
 ## Testing bridge code
 
-The headless platform of the engine tests records every call that reaches native code, and a test answers it through the bridge:
+The device of the engine tests records every call that reaches native code, and a test answers it through the bridge:
 
 ```cpp
 ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 1; }));

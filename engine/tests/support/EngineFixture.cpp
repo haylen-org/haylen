@@ -49,10 +49,7 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
         headlessDevice.setNativeHandles(nativeHandles->getClient());
     }
 
-    if (!options.nativeParts) {
-        headlessDevice.removeNativeParts();
-    }
-
+    headlessDevice.setNativeParts(options.nativeParts);
     if (options.gpuDevice) {
         headlessDevice.setGpuDeviceMaker(std::move(options.gpuDevice));
     }

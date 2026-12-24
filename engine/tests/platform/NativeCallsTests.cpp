@@ -20,6 +20,7 @@
 #include "platform/RuntimeServices.hpp"
 #include "runtime/Process.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/TestDevice.hpp"
 #include "varn/dataview/DataView.h"
 #include "varn/dataview/DataViewJson.h"
 
@@ -34,7 +35,7 @@ class NativeCallsTest : public ::testing::Test {
 };
 
 TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) {
-    test::EngineFixture fixture({}, nullptr, {.nativeParts = false});
+    test::EngineFixture fixture({}, nullptr, {.nativeParts = test::TestDevice::NativeParts::Unavailable});
     std::optional<Bridge::Result> call;
     std::optional<Bridge::Result> screen;
 
@@ -62,7 +63,7 @@ TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
     static_cast<void>(fixture.engine().getPlatform().call("camera.show", {.json = params, .buffers = {header}}, {}));
 
     ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
-    const headless::Device::PlatformCall& received = fixture.device().getPlatformCalls().front();
+    const test::TestDevice::PlatformCall& received = fixture.device().getPlatformCalls().front();
     EXPECT_EQ(received.method, "camera.show");
     EXPECT_EQ(core::Json::parse(received.paramsJson), params);
     ASSERT_EQ(received.buffers.size(), 1U);
@@ -95,7 +96,7 @@ TEST_F(NativeCallsTest, HandsTheEventsOfTheEngineToNativeListeners) {
     static_cast<void>(fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = error, .phase = "frame"}));
 
     ASSERT_EQ(fixture.device().getNativeDeliveries().size(), 1U);
-    const headless::Device::NativeDelivery& delivered = fixture.device().getNativeDeliveries().front();
+    const test::TestDevice::NativeDelivery& delivered = fixture.device().getNativeDeliveries().front();
     EXPECT_EQ(delivered.event, "appErrorRaised");
     EXPECT_EQ(delivered.payload.at("message"), "The level broke.");
     EXPECT_EQ(delivered.payload.at("phase"), "frame");

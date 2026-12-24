@@ -12,8 +12,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/platform/Bridge.hpp"
-#include "runtime/headless/Device.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TestDevice.hpp"
 #include "support/TestFiles.hpp"
 #include "varn/dataview/DataViewJson.h"
 
@@ -46,6 +46,27 @@ TEST(BridgeTest, CallsNativeMethodsAndAwaitsTheirPromises) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return summary ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return summary"), "42 phone nil No. No. denied email");
     EXPECT_NE(fixture.lua("bridge.callAsync('')").find("A platform call needs a method name."), std::string::npos);
+}
+
+// The headless player runs no native parts of plugins, so an app that awaits a method that nobody answers goes on with the failure, and so does one that opens a screen that nobody adds.
+TEST(BridgeTest, FailsTheCallsAndScreensThatNobodyAnswersOnTheHeadlessPlayer) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"shop": {}}})"},
+        {"plugins/shop/plugin.json", R"({"contract": 1, "id": "shop", "version": "1.0.0", "platforms": ["ios"]})"},
+    }, nullptr, {.nativeParts = test::TestDevice::NativeParts::None});
+    fixture.runLua(R"(
+        local shop = require('haylen.bridge').plugin('shop')
+        require('async').spawn(function()
+            local _, _, call = shop:callAsync('purchase'):await()
+            local _, _, screen = shop:openScreenAsync('paywall'):await()
+            summary = call.code .. ' ' .. call.message .. ' ' .. screen.code
+        end)
+    )");
+    // clang-format on
+
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return summary ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return summary"), "noHandler No native handler is registered for \"shop.purchase\". noHandler");
 }
 
 // A reply that reaches the bridge between two frames resumes the coroutine that awaits it in the next frame, so an awaited round trip costs one frame.
@@ -116,7 +137,7 @@ TEST(BridgeTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
         end)
     )");
     // clang-format on
-    const std::vector<haylen::platform::headless::Device::PlatformCall>& calls = fixture.device().getPlatformCalls();
+    const std::vector<test::TestDevice::PlatformCall>& calls = fixture.device().getPlatformCalls();
     ASSERT_EQ(calls.size(), 3U);
     fixture.engine().getPlatform().resolve(calls[1].id, false, R"({"message": "The store is closed.", "code": "closed", "data": {"retry": 30}})");
     EXPECT_EQ(fixture.lua("return tostring(cancellation.cancelled)"), "false");
@@ -217,7 +238,7 @@ TEST(BridgeTest, SendsAndReceivesBytesNextToJson) {
     EXPECT_TRUE(echoed->json.at("caption").is_string());
 
     ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
-    const haylen::platform::headless::Device::PlatformCall& stored = fixture.device().getPlatformCalls()[0];
+    const test::TestDevice::PlatformCall& stored = fixture.device().getPlatformCalls()[0];
     const haylen::core::Json params = haylen::core::Json::parse(stored.paramsJson);
     ASSERT_EQ(stored.buffers.size(), 2U);
     const std::optional<std::size_t> photo = haylen::core::JsonBytes::findReference(params.at("photo"));
@@ -264,7 +285,7 @@ TEST(BridgeTest, SharesDataViewsWithNativeCodeWithoutCopies) {
 
     // Native code reads the bytes of Lua in place and writes into them, and Lua sees the change in its own view.
     ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
-    const haylen::platform::headless::Device::PlatformCall& shown = fixture.device().getPlatformCalls()[0];
+    const test::TestDevice::PlatformCall& shown = fixture.device().getPlatformCalls()[0];
     ASSERT_EQ(shown.views.size(), 1U);
     EXPECT_EQ(haylen::core::Json::parse(shown.paramsJson).at("frame").at("size"), 5);
     std::memcpy(shown.views[0].data(), "FRAME", 5);
@@ -328,7 +349,7 @@ TEST(BridgeTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
     EXPECT_EQ(fixture.lua("return tostring(bridge.plugin('sign-in').native)"), "false");
 
     // Calls, sends and events of the handle carry the id of the plugin in front of their names, and a send creates no pending call.
-    const std::vector<haylen::platform::headless::Device::PlatformCall>& calls = fixture.device().getPlatformCalls();
+    const std::vector<test::TestDevice::PlatformCall>& calls = fixture.device().getPlatformCalls();
     ASSERT_EQ(calls.size(), 2U);
     EXPECT_EQ(calls[0].method, "ads-kit.show");
     EXPECT_EQ(calls[0].paramsJson, R"({"format":"banner"})");

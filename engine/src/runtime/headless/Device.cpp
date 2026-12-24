@@ -1,11 +1,13 @@
 #include "runtime/headless/Device.hpp"
 
 #include <algorithm>
+#include <format>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
 #include "haylen/platform/SystemVideoDecodersClient.hpp"
 #include "platform/ContractOutputs.hpp"
@@ -48,10 +50,7 @@ void Device::provide(RuntimePlugin& runtime) {
     runtime.provide(borrow(gamepadsService));
     runtime.provide(borrow(textInputService));
     runtime.provide(borrow(outputsService));
-    if (nativeParts) {
-        runtime.provide(borrow(nativeCalls));
-        runtime.provide(borrow(screens));
-    }
+    provideNativeParts(runtime);
 
     if (audioOutput.isPresent()) {
         runtime.provide({.service = audio::OutputClient::kName, .object = audioOutput.getObject(), .provider = nullptr});
@@ -266,8 +265,12 @@ std::unique_ptr<NativeVideoDecoder> Device::openVideo(std::shared_ptr<io::Packag
     return videoOpener(std::move(file), path);
 }
 
-void Device::recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
-    platformCalls.push_back({.id = id, .method = std::string(method), .paramsJson = std::string(paramsJson), .buffers = {buffers.begin(), buffers.end()}, .views = {views.begin(), views.end()}});
+void Device::provideNativeParts(RuntimePlugin& runtime) {
+    runtime.provide(borrow(nativeCalls));
+}
+
+void Device::refuseCall(std::uint64_t id, std::string_view method) {
+    Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(id, false, core::Json{{"message", std::format("No native handler is registered for \"{}\".", method)}, {"code", "noHandler"}}.dump());
 }
 
 // The device has no font of the system until the program gives it one, which draws the code points it names from a font file.

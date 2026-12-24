@@ -65,8 +65,8 @@ class EngineFixture {
         std::shared_ptr<platform::NativeHandlesProvider> nativeHandles{};
         std::function<std::unique_ptr<gpu::Device>()> gpuDevice{};
 
-        // Plays the apps on a platform without native parts of plugins.
-        bool nativeParts = true;
+        // The native parts of plugins that the platform of the apps runs.
+        TestDevice::NativeParts nativeParts = TestDevice::NativeParts::Recorded;
 
         // Wraps the package that the engine plays, such as in a package that records where the engine reads its files.
         std::function<std::shared_ptr<io::Package>(std::shared_ptr<io::Package>)> wrapPackage{};
