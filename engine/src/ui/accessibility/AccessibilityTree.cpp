@@ -185,8 +185,39 @@ void AccessibilityTree::beginMerged(const Context& context, ItemStack::Id target
     levels.push_back({.node = getNode(), .element = before});
 }
 
-// Each text inside the merged element joins its label in the order it drew and leaves the tree, while the elements that it held move to the merged element, and the other elements stay in their order, keeping their storage for the next frame.
-void AccessibilityTree::endMerged() {
+// A text always merges, and so does any other element that has a name and that the reader only reads, such as a picture. What the reader acts on, watches for changes or enters stays an element of its own.
+bool AccessibilityTree::isMergedInto(const Element& inner) noexcept {
+    if (inner.actions != 0) {
+        return false;
+    }
+
+    const bool kept = (inner.states & (Element::Disabled | Element::ClipsChildren)) != 0 || inner.live != Element::Live::Off || inner.nativeView != 0;
+    return inner.role == Element::Role::Text || (!inner.label.empty() && !kept);
+}
+
+void AccessibilityTree::joinPart(std::string& label, std::string_view part) {
+    constexpr std::string_view kSeparator = ", ";
+    if (part.empty()) {
+        return;
+    }
+
+    for (std::size_t at = label.find(part); at != std::string::npos; at = label.find(part, at + 1)) {
+        const std::string_view before = std::string_view(label).substr(0, at);
+        const std::string_view after = std::string_view(label).substr(at + part.size());
+        if ((before.empty() || before.ends_with(kSeparator)) && (after.empty() || after.starts_with(kSeparator))) {
+            return;
+        }
+    }
+
+    if (!label.empty()) {
+        label.append(kSeparator);
+    }
+
+    label.append(part);
+}
+
+// Each element that merges joins the label in the order it drew and leaves the tree, while the elements that it held move to the merged element, and the other elements stay in their order, keeping their storage for the next frame.
+void AccessibilityTree::endMerged(std::string_view ownLabel) {
     const Level level = levels.back();
     levels.pop_back();
     if (!level.element) {
@@ -197,7 +228,7 @@ void AccessibilityTree::endMerged() {
     std::size_t kept = merged + 1;
     for (std::size_t index = merged + 1; index < count; ++index) {
         Element& inner = elements[index];
-        if (inner.role != Element::Role::Text || inner.actions != 0) {
+        if (!isMergedInto(inner)) {
             if (kept != index) {
                 std::swap(elements[kept], inner);
                 std::swap(targets[kept], targets[index]);
@@ -209,12 +240,8 @@ void AccessibilityTree::endMerged() {
             continue;
         }
 
-        std::string& label = elements[merged].label;
-        if (!label.empty() && !inner.label.empty()) {
-            label.append(", ");
-        }
-
-        label.append(inner.label);
+        joinPart(elements[merged].label, inner.label);
+        joinPart(elements[merged].label, inner.value);
         for (std::size_t later = index + 1; later < count; ++later) {
             if (elements[later].parent == inner.id) {
                 elements[later].parent = elements[merged].id;
@@ -223,6 +250,9 @@ void AccessibilityTree::endMerged() {
     }
 
     count = kept;
+    if (!ownLabel.empty()) {
+        elements[merged].label.assign(ownLabel);
+    }
 }
 
 void AccessibilityTree::addPart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::uint8_t states) {

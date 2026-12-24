@@ -13,6 +13,8 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/ui/Collection.hpp"
+#include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -257,6 +259,39 @@ TEST_F(AccessibilityTreeTest, ReadsANumberFieldThatEditsAsATextField) {
     EXPECT_NE(price.states & Element::Focused, 0);
     EXPECT_FALSE(price.text.graphemes.empty());
     EXPECT_NE(price.actions & Element::ReplaceText, 0);
+}
+
+// A cell that takes the focus whole is one element, whose name joins its pictures and its texts in the order they draw, each once, unless the cell names itself, and a control inside it stays an element of its own.
+TEST_F(AccessibilityTreeTest, NamesACellByItsPicturesAndItsTexts) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "collection", "id": "photos", "width": 400, "height": 600, "types": {
+        "post": {"template": {"kind": "row", "children": [
+            {"kind": "image", "image": "ui/photo.png", "width": 40, "height": 40, "bind": {"accessibilityLabel": "photo"}},
+            {"kind": "label", "bind": {"text": "title"}},
+            {"kind": "button", "text": "Like"}
+        ]}},
+        "photo": {"template": {"kind": "image", "image": "ui/photo.png", "width": 40, "height": 40, "bind": {"accessibilityLabel": "photo"}}},
+        "named": {"template": {"kind": "row", "accessibilityLabel": "Pinned", "children": [{"kind": "label", "text": "Rules"}]}}
+    }})");
+    // clang-format on
+    const auto items = std::make_shared<CollectionItems>();
+    items->assign({
+        {.id = "a", .type = "post", .fields = {{"photo", "A harbor"}, {"title", "Morning"}}},
+        {.id = "b", .type = "post", .fields = {{"photo", "Ana"}, {"title", "Ana"}}},
+        {.id = "c", .type = "photo", .fields = {{"photo", "A lighthouse"}}},
+        {.id = "d", .type = "named"},
+    });
+    gui->getCollection("photos").setSource(items);
+    frames(4);
+
+    std::vector<std::string> names;
+    for (const Element& element : getLastElements()) {
+        if (element.role != Element::Role::ScrollArea) {
+            names.push_back(element.label);
+        }
+    }
+
+    EXPECT_EQ(names, (std::vector<std::string>{"A harbor, Morning", "Like", "Ana", "Like", "A lighthouse", "Pinned"}));
 }
 
 // A node and an element that a node draws keep the role that behaves like them and carry the name of a role of their own, which a screen reader says in place of the name of the role.

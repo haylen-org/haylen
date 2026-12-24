@@ -81,9 +81,9 @@ class AccessibilityTree final {
     void beginGroup(const Context& context, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label);
     void endGroup();
 
-    // Wrap a part of the component being drawn that is one element whose descendants' labels merge into its own, such as a row of a collection, which a screen reader reads and activates whole through the focus target of the part, while the tree is enabled. The texts drawn inside it make no elements of their own, and the other elements inside it are its children.
+    // Wrap a part of the component being drawn that is one element whose descendants' labels merge into its own, such as a row of a collection, which a screen reader reads and activates whole through the focus target of the part, while the tree is enabled. The texts, the pictures and every other named element without an action that draw inside it join its label in that order, each name once, and make no elements of their own, while the controls inside it stay its children. An `ownLabel` that the app gives the part takes the place of the joined one.
     void beginMerged(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::uint8_t states);
-    void endMerged();
+    void endMerged(std::string_view ownLabel = {});
 
     // Adds a part of the component being drawn as an element of its own, with the focus target that its actions reach, while the tree is enabled.
     void addPart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
@@ -177,6 +177,10 @@ class AccessibilityTree final {
     std::optional<std::size_t> grafting;
     std::vector<Level> levels;
     ItemStack::Id pressed = 0;
+    // Whether an element inside a merged one is read as a part of it, and the join of a name to a label that does not hold it yet.
+    [[nodiscard]] static bool isMergedInto(const platform::AccessibilityElement& inner) noexcept;
+    static void joinPart(std::string& label, std::string_view part);
+
     std::string_view fieldLabel;
     std::string_view groupLabel;
     std::size_t count = 0;

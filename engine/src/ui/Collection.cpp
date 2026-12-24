@@ -1878,7 +1878,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
         drawFaded(context, cell, rect);
         accessibility.endGroupLabel(outer);
         if (interactive) {
-            accessibility.endMerged();
+            accessibility.endMerged(context.getText(cell.root->getCommon().accessibilityLabel));
         }
 
         focus.leaveCell();
