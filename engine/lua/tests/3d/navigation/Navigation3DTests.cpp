@@ -66,7 +66,7 @@ TEST_F(Navigation3DTest, BakesAGeometryAndFindsThePathThroughTheDoor) {
     EXPECT_EQ(lua("local hit = mesh:raycast({-10, 0, 8}, {10, 0, 8}) return tostring(hit.distance < 20) .. ' ' .. tostring(hit.normal.x < -0.99) .. ' ' .. tostring(hit.polygon > 0) .. ' ' .. tostring(mesh:raycast({-10, 0, 0}, {-5, 0, 0}))"), "true true true nil");
     EXPECT_EQ(lua("return mesh.areas[1] .. ' ' .. mesh.settings.tileSize .. ' ' .. mesh.settings.partition .. ' ' .. tostring(mesh.tileCount > 0) .. ' ' .. tostring(mesh.upToDate)"), "ground 12.0 watershed true true");
     EXPECT_EQ(lua("local wall = mesh:findDistanceToWall({-2, 0, 8}, 5) return tostring(wall.distance < 2)"), "true");
-    EXPECT_EQ(lua("return #mesh:triangles() % 9"), "0");
+    EXPECT_EQ(lua("local triangles = mesh:triangles() return tostring(#triangles > 0) .. ' ' .. #triangles % 9"), "true 0");
 }
 
 TEST_F(Navigation3DTest, ReadsBackWhatItsGeometryHolds) {
@@ -358,7 +358,7 @@ TEST_F(Navigation3DTest, FliesOverWallsAndSwimsInWaterThroughAVolume) {
     EXPECT_EQ(lua("return volume:findPath({-10, 2, 0}, {10, 2, 0}, {filter = fish}).status"), "partial");
     EXPECT_EQ(lua("local near = volume:findNearest({-10, 3, 0}, {filter = bird}) return near.area .. ' ' .. tostring(near.position.y >= 4)"), "open true");
     EXPECT_EQ(lua("local hit = volume:raycast({-10, 8, 0}, {10, 8, 0}) return tostring(hit.distance < 20) .. ' ' .. tostring(hit.normal.x) .. ' ' .. tostring(volume:raycast({-10, 8, 0}, {-5, 8, 0}))"), "true -1.0 nil");
-    EXPECT_EQ(lua("return volume:findPath({-10, 40, 0}, {10, 8, 0}).status .. ' ' .. #volume:cells() % 7 .. ' ' .. volume:area('water')"), "outside 0 2");
+    EXPECT_EQ(lua("local cells = volume:cells() return volume:findPath({-10, 40, 0}, {10, 8, 0}).status .. ' ' .. tostring(#cells > 0) .. ' ' .. #cells % 7 .. ' ' .. volume:area('water')"), "outside true 0 2");
     EXPECT_EQ(lua("local path = volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird, smooth = false}) return tostring(#path.points > 3)"), "true");
 
     await("volume:findPathAsync({-10, 8, 0}, {10, 8, 0}, {filter = bird})");

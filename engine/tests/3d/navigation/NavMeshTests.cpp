@@ -101,16 +101,17 @@ TEST_F(NavMesh3DTest, GoesThroughADoorWideEnoughForTheAgent) {
     ASSERT_GE(path.points.size(), 3U);
 
     // The path turns at the door and never crosses the wall anywhere else.
-    bool throughDoor = false;
+    int crossings = 0;
     for (std::size_t index = 1; index < path.points.size(); ++index) {
         const math::Vec3 from = path.points[index - 1];
         const math::Vec3 to = path.points[index];
         if ((from.x < 0.0F) != (to.x < 0.0F)) {
             const float crossing = from.z + (to.z - from.z) * (0.0F - from.x) / (to.x - from.x);
-            throughDoor = std::fabs(crossing) < 1.0F;
+            EXPECT_LT(std::fabs(crossing), 1.0F);
+            ++crossings;
         }
     }
-    EXPECT_TRUE(throughDoor);
+    EXPECT_EQ(crossings, 1);
 }
 
 TEST_F(NavMesh3DTest, AnswersABlockedPathWhenTheDoorIsNarrowerThanTheAgent) {

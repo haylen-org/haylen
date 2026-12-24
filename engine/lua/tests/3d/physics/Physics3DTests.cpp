@@ -457,7 +457,7 @@ TEST(Physics3DTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("return string.format('%.1f %.1f %.2f %.1f %s', buffer[2], buffer[9], buffer[10], buffer[8], tostring(smooth[2] <= buffer[3]))"), "1.0 2.0 0.20 1.0 true");
+    EXPECT_EQ(fixture.lua("return string.format('%.1f %.1f %.2f %.1f %s', buffer[2], buffer[9], buffer[10], buffer[8], tostring(smooth[2] < buffer[3]))"), "1.0 2.0 0.20 1.0 true");
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s', bodies[3].x, tostring(world.interpolate))"), "9.0 true");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:readTransforms(bodies, collections.newFloatBuffer(20)) end) return message:match('Body.*')"), "Body transforms take seven floats for each body.");
     EXPECT_EQ(fixture.lua("local x, rotation = bodies[1]:renderTransform() return string.format('%.1f %.1f', x.x, rotation.w)"), "1.0 1.0");

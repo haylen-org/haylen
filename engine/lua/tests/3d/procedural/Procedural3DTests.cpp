@@ -172,7 +172,7 @@ TEST_F(Procedural3DTest, FitsTilesTogetherAndPlacesTheirModels) {
     )");
     // clang-format on
     await("later");
-    EXPECT_EQ(lua("local tile, turns = town:tileAt({2, 0, 0}) local other = done[1]:tileAt({2, 0, 2}) return tile .. ' ' .. turns .. ' ' .. other .. ' ' .. tostring(rules:valid(town)) .. ' ' .. #copies % 48"), "1 1 1 true 0");
+    EXPECT_EQ(lua("local tile, turns = town:tileAt({2, 0, 0}) local other = done[1]:tileAt({2, 0, 2}) return tile .. ' ' .. turns .. ' ' .. other .. ' ' .. tostring(rules:valid(town)) .. ' ' .. tostring(#copies > 0) .. ' ' .. #copies % 48"), "1 1 1 true true 0");
     EXPECT_EQ(lua("return tostring(rules:allowed(0, 1, 'right')) .. ' ' .. tostring(rules:allowed(0, 1, 'right', 0, 1)) .. ' ' .. rules:turns(1) .. ' ' .. rules:weight(1) .. ' ' .. rules.tileCount"), "false true 2 1.0 2");
     EXPECT_EQ(lua("local learned = procedural3d.waveFunctionCollapseRules({sample = town, periodicSample = {z = true}, turned = true, turns = {1, 2}}) return tostring(learned:allowed(1, 1, 'right')) .. ' ' .. tostring(learned:allowed(1, 1, 'up'))"), "true false");
     EXPECT_EQ(lua("street.border.back = 'wall' return tostring(procedural3d.waveFunctionCollapse(street))"), "nil");
@@ -206,7 +206,7 @@ TEST_F(Procedural3DTest, ScattersOverAGroundAndOverAMesh) {
 
     // A mesh takes a function of the point, which a job cannot call.
     fixture.runLua("sphere = require('haylen.graphics3d').primitives.sphere({radius = 5}) half = {mesh = sphere, density = 4, maxSlope = math.pi, alignToNormal = true, densityMap = function(point) return point.x > 0 and 1 or 0 end}");
-    EXPECT_EQ(lua("local least = 1 for _, batch in ipairs(procedural3d.scatter(half)) do for copy = 0, #batch.copies / 16 - 1 do least = math.min(least, batch.copies[copy * 16 + 13]) end end return tostring(least > 0)"), "true");
+    EXPECT_EQ(lua("local least, count = 1, 0 for _, batch in ipairs(procedural3d.scatter(half)) do for copy = 0, #batch.copies / 16 - 1 do least = math.min(least, batch.copies[copy * 16 + 13]) count = count + 1 end end return tostring(count > 100) .. ' ' .. tostring(least > 0)"), "true true");
     EXPECT_NE(lua("procedural3d.scatterAsync(half)").find("Asynchronous scattering takes a noise table for \"densityMap\" instead of a function."), std::string::npos);
     EXPECT_NE(lua("procedural3d.scatter({})").find("A scatter stands on a \"mesh\" or on a \"ground\", one of the two."), std::string::npos);
 }

@@ -42,6 +42,8 @@ TEST_F(Erosion3DTest, RainMovesGroundFromTheSlopesIntoTheHollows) {
     const float settled = std::accumulate(marks.settled.begin(), marks.settled.end(), 0.0F);
     EXPECT_GT(settled, worn * 0.1F);
     EXPECT_LE(settled, worn);
+    const float lost = std::accumulate(before.begin(), before.end(), 0.0F) - std::accumulate(after.begin(), after.end(), 0.0F);
+    EXPECT_NEAR(lost, worn - settled, worn * 0.01F);
     EXPECT_EQ(after.front(), before.front());
 }
 

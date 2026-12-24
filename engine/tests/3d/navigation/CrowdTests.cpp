@@ -178,13 +178,13 @@ TEST_F(Crowd3DTest, GoesAroundAnObstacleWhoseTilesRebuildAsItMoves) {
         crowd.setTarget(ids.back(), {x + 60.0F, 0.0F, z});
     }
 
-    // A truck parks across the way, and later rolls on to the right side of the plaza, where nobody walks yet.
+    // A truck parks across the way until the first rows of agents reached it, and then rolls on to the right side of the plaza, where nobody walks yet.
     const NavObstacle3D parked = NavObstacle3D::box({-10.0F, 1.0F, 0.0F}, {1.5F, 1.0F, 6.0F});
     const NavObstacle3D moved = NavObstacle3D::box({15.0F, 1.0F, 0.0F}, {1.5F, 1.0F, 6.0F});
     const std::uint32_t truck = mesh->addObstacle(parked);
     bool rolled = false;
     for (int frame = 0; frame < 600 && countArrived(crowd, ids, 1.0F) < ids.size(); ++frame) {
-        if (!rolled && frame == 60) {
+        if (!rolled && frame == 80) {
             mesh->setObstacle(truck, moved);
             rolled = true;
         }
@@ -198,7 +198,7 @@ TEST_F(Crowd3DTest, GoesAroundAnObstacleWhoseTilesRebuildAsItMoves) {
         for (const Crowd3D::AgentId id : ids) {
             const math::Vec3 position = crowd.getPosition(id);
             const bool inside = std::fabs(position.x - where.position.x) < where.halfExtents.x && std::fabs(position.z - where.position.z) < where.halfExtents.z;
-            EXPECT_FALSE(mesh->isUpToDate() && frame > 70 && inside) << "Agent " << id << " stands on the truck at frame " << frame << ".";
+            EXPECT_FALSE(mesh->isUpToDate() && inside) << "Agent " << id << " stands on the truck at frame " << frame << ".";
         }
     }
 

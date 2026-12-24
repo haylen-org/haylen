@@ -108,10 +108,12 @@ TEST_F(PhysicsBody3DTest, MovesByForcesImpulsesAndTorquesAtTheirPoints) {
     world.step(kStep);
     EXPECT_NEAR(body.getLinearVelocity().y, 3.0F * kStep, 1.0e-4F);
 
+    // A cube of 2 kilograms and 1 meter turns with an inertia of a third.
     body.applyTorque({0.0F, 0.0F, 1.0F});
-    body.applyAngularImpulse({0.0F, 0.0F, 1.0F});
     world.step(kStep);
-    EXPECT_GT(body.getAngularVelocity().z, 0.0F);
+    EXPECT_NEAR(body.getAngularVelocity().z, 3.0F * kStep, 1.0e-4F);
+    body.applyAngularImpulse({0.0F, 0.0F, 1.0F});
+    EXPECT_NEAR(body.getAngularVelocity().z, 3.0F * kStep + 3.0F, 1.0e-3F);
     EXPECT_GT(body.getVelocityAt(body.getWorldCenter() + math::Vec3{1.0F, 0.0F, 0.0F}).y, body.getLinearVelocity().y);
 }
 
@@ -213,11 +215,13 @@ TEST_F(PhysicsBody3DTest, BouncesAndSlidesByTheRulesThatCombineItsMaterial) {
     slope.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .rotation = tilt, .friction = 1.0F});
     const math::Vec3 above = math::Vec3{0.0F, -0.5F, 0.0F} + tilt.rotate({0.0F, 1.0F, 0.0F});
     const Body3D gripping = slope.addBody({.shape = crate, .position = above + math::Vec3{0.0F, 0.0F, -3.0F}, .rotation = tilt, .friction = 1.0F});
-    const Body3D slipping = slope.addBody({.shape = crate, .position = above + math::Vec3{0.0F, 0.0F, 3.0F}, .rotation = tilt, .friction = 1.0F, .frictionCombine = Body3D::CombineRule::Multiply});
+    const Body3D holding = slope.addBody({.shape = crate, .position = above + math::Vec3{0.0F, 0.0F, 6.0F}, .rotation = tilt, .friction = 0.2F});
+    const Body3D slipping = slope.addBody({.shape = crate, .position = above + math::Vec3{0.0F, 0.0F, 3.0F}, .rotation = tilt, .friction = 0.2F, .frictionCombine = Body3D::CombineRule::Multiply});
     Body3D sliding = slope.addBody({.shape = crate, .position = above, .rotation = tilt, .friction = 0.0F, .frictionCombine = Body3D::CombineRule::Minimum});
     run(slope, 60);
     EXPECT_NEAR(gripping.getPosition().x, above.x, 0.05F);
-    EXPECT_NEAR(slipping.getPosition().x, above.x, 0.05F);
+    EXPECT_NEAR(holding.getPosition().x, above.x, 0.05F);
+    EXPECT_LT(slipping.getPosition().x, above.x - 0.3F);
     EXPECT_LT(sliding.getPosition().x, above.x - 0.5F);
 
     sliding.setFrictionCombine(Body3D::CombineRule::Maximum);

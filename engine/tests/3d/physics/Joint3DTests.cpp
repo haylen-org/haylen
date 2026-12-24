@@ -362,7 +362,8 @@ TEST_F(Joint3DTest, MovesABodyAlongItsPathAndGearsTwoHingesTogether) {
     const Joint3D second = world.addJoint(Joint3D::Type::Hinge, driven, std::nullopt, {.point = {22.0F, 0.0F, 0.0F}});
     const Joint3D gear = world.addJoint(Joint3D::Type::Gear, driver, driven, {.ratio = 2.0F, .joints = {first, second}});
     run(world, 180);
-    EXPECT_NEAR(std::abs(driven.getAngularVelocity().y) * 2.0F, std::abs(driver.getAngularVelocity().y), 0.1F);
+    EXPECT_NEAR(std::abs(driver.getAngularVelocity().y), 4.0F, 0.1F);
+    EXPECT_NEAR(std::abs(driven.getAngularVelocity().y), 2.0F, 0.1F);
     EXPECT_FLOAT_EQ(gear.getRatio(), 2.0F);
 }
 

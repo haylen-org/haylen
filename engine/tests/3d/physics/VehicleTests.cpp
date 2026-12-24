@@ -426,17 +426,17 @@ TEST_F(PhysicsVehicle3DTest, RidesAMotorcycleUprightAndLeansIntoItsTurns) {
 }
 
 // Two differentials whose shares of the engine add up to 1 only within a rounding drive all four wheels.
+// The car falls, since a wheel in the air turns by the engine alone, while one on the ground also rolls along when nothing drives it.
 TEST_F(PhysicsVehicle3DTest, DrivesAllFourWheelsThroughDifferentialsThatShareTheEngine) {
     PhysicsWorld3D world({}, backend);
-    addFloor(world);
     WheeledVehicle3D::Options options = car();
     options.differentials = {{.leftWheel = 0, .rightWheel = 1, .engineTorqueRatio = 1.0F / 3.0F}, {.leftWheel = 2, .rightWheel = 3, .engineTorqueRatio = 2.0F / 3.0F}};
     WheeledVehicle3D vehicle(world, options);
-    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
-    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 120);
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 60);
 
-    EXPECT_GT(-vehicle.getBody().getLinearVelocity().z, 3.0F);
-    EXPECT_GT(std::abs(vehicle.getWheel(2).angularVelocity), 1.0F);
+    for (std::size_t wheel = 0; wheel < options.wheels.size(); ++wheel) {
+        EXPECT_GT(std::abs(vehicle.getWheel(wheel).angularVelocity), 30.0F) << wheel;
+    }
 }
 
 TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsChassis) {
