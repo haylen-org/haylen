@@ -26,6 +26,9 @@ class Formatter final : public localization::FormatterProvider {
     [[nodiscard]] std::string_view getDayName(std::string_view language, Client::Weekday day, Client::Width width) override;
     [[nodiscard]] std::string_view getDayPeriodName(std::string_view language, Client::DayPeriod period) override;
 
+    // Whether the data holds the language or a locale that it stands for, whose texts would otherwise be those of English.
+    [[nodiscard]] bool hasLanguage(std::string_view language);
+
   private:
     // The fraction digits that a number shows, from the options or, where they give -1, from its pattern.
     struct Digits {
@@ -41,6 +44,7 @@ class Formatter final : public localization::FormatterProvider {
         Digits digits;
     };
 
+    [[nodiscard]] Locales& getLocales();
     [[nodiscard]] const Locale& findLocale(std::string_view language);
     [[nodiscard]] static std::string writeCompact(std::string_view language, const Locale& locale, double value, const Client::NumberOptions& options);
     [[nodiscard]] static const Locale::Compact* findScale(const Locale& locale, double magnitude);

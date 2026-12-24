@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -19,6 +20,9 @@ class Locales final {
 
     [[nodiscard]] const Locale& find(std::string_view language);
 
+    // Whether a locale answers for the language by its tag or an alias, without the root language.
+    [[nodiscard]] bool has(std::string_view language) const;
+
     // The digits after the decimal mark of an amount of a currency, which is 2 unless the CLDR gives the currency others.
     [[nodiscard]] int getCurrencyDigits(std::string_view code) const;
 
@@ -27,7 +31,7 @@ class Locales final {
     static constexpr std::string_view kRoot = "en";
     static constexpr int kCurrencyDigits = 2;
 
-    [[nodiscard]] std::string resolve(std::string_view language) const;
+    [[nodiscard]] std::optional<std::string> resolve(std::string_view language) const;
     [[nodiscard]] Locale read(const std::string& id) const;
     static void apply(const core::JsonReader& entry, Locale& locale);
 

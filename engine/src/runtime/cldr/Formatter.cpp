@@ -201,12 +201,20 @@ std::string_view Formatter::getDayPeriodName(std::string_view language, Client::
     return period == Client::DayPeriod::Am ? locale.am : locale.pm;
 }
 
-const Locale& Formatter::findLocale(std::string_view language) {
+bool Formatter::hasLanguage(std::string_view language) {
+    return getLocales().has(language);
+}
+
+Locales& Formatter::getLocales() {
     if (!locales) {
         locales.emplace();
     }
 
-    return locales->find(language);
+    return *locales;
+}
+
+const Locale& Formatter::findLocale(std::string_view language) {
+    return getLocales().find(language);
 }
 
 std::string Formatter::substitute(std::string_view pattern, std::string_view first, std::string_view second) {

@@ -51,14 +51,26 @@ Formatter::Client::Calendar Formatter::getCalendar(std::string_view language) {
 
 std::string_view Formatter::getMonthName(std::string_view language, std::int32_t month, Client::Width width) {
     localization::FormatterRules::checkMonth(month);
+    if (cldr.hasLanguage(language)) {
+        return cldr.getMonthName(language, month, width);
+    }
+
     return keepText({{"kind", "month"}, {"language", language}, {"month", month}, {"width", core::EnumNames<Client::Width>::name(width)}});
 }
 
 std::string_view Formatter::getDayName(std::string_view language, Client::Weekday day, Client::Width width) {
+    if (cldr.hasLanguage(language)) {
+        return cldr.getDayName(language, day, width);
+    }
+
     return keepText({{"kind", "day"}, {"language", language}, {"day", static_cast<std::uint32_t>(day)}, {"width", core::EnumNames<Client::Width>::name(width)}});
 }
 
 std::string_view Formatter::getDayPeriodName(std::string_view language, Client::DayPeriod period) {
+    if (cldr.hasLanguage(language)) {
+        return cldr.getDayPeriodName(language, period);
+    }
+
     return keepText({{"kind", "dayPeriod"}, {"language", language}, {"period", core::EnumNames<Client::DayPeriod>::name(period)}});
 }
 

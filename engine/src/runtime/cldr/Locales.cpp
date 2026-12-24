@@ -20,7 +20,11 @@ const Locale& Locales::find(std::string_view language) {
         return known->second;
     }
 
-    return locales.emplace(std::string(language), read(resolve(language))).first->second;
+    return locales.emplace(std::string(language), read(resolve(language).value_or(std::string(kRoot)))).first->second;
+}
+
+bool Locales::has(std::string_view language) const {
+    return resolve(language).has_value();
 }
 
 int Locales::getCurrencyDigits(std::string_view code) const {
@@ -28,8 +32,8 @@ int Locales::getCurrencyDigits(std::string_view code) const {
     return root.at("currencyDigits").readWhole<int>(code, kCurrencyDigits);
 }
 
-// A tag that no locale and no alias names loses its last subtag until one does, so `de-AT-1996` finds `de-AT` and `xx` finds the root language.
-std::string Locales::resolve(std::string_view language) const {
+// A tag that no locale and no alias names loses its last subtag until one does, so `de-AT-1996` finds `de-AT` and `xx` finds none.
+std::optional<std::string> Locales::resolve(std::string_view language) const {
     const core::JsonReader root(document, kName);
     const core::JsonReader entries = root.at("locales");
     const core::JsonReader aliases = root.at("aliases");
@@ -47,7 +51,7 @@ std::string Locales::resolve(std::string_view language) const {
         tag.resize(last == std::string::npos ? 0 : last);
     }
 
-    return std::string(kRoot);
+    return std::nullopt;
 }
 
 // A locale starts from the forms of its farthest parent and takes the forms of each nearer one over them.

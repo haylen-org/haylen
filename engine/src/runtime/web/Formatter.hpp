@@ -11,7 +11,7 @@
 
 namespace haylen::platform::web {
 
-// The formatter of the web, which writes numbers, dates and lists through the `Intl` of the browser that the `HaylenFormatter` of the runtime calls. A browser without the week of `Intl.Locale`, such as Firefox before 153, tells no first day of the week, which the formatter of the CLDR gives.
+// The formatter of the web, which writes numbers, dates and lists through the `Intl` of the browser that the `HaylenFormatter` of the runtime calls. A browser without the week of `Intl.Locale`, such as Firefox before 153, tells no first day of the week, which the formatter of the CLDR gives. The `Intl` only writes moments and names no month, day or half of a day on its own, so the names of a language that the data of the CLDR has come from it, such as the Greek months, which a browser writes in the form they take inside a date, and only another language takes them from a moment.
 class Formatter final : public localization::FormatterProvider {
   public:
     using Client = localization::FormatterClient;

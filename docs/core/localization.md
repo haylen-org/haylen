@@ -228,7 +228,7 @@ The service `haylen.localization.Formatter` of the plugin contract writes the nu
 | --- | --- |
 | Apple platforms | The formatters of Foundation. Foundation offers no compact numbers and no lists joined with "or" to Objective-C, so the data of the CLDR writes those. |
 | Android | The ICU of Android. Android joins lists with "or" from Android 13, so the data of the CLDR writes them on an older Android. |
-| Web | The `Intl` of the browser. The data of the CLDR gives the first day of the week where the browser lacks the week of `Intl.Locale`, such as Firefox before 153. |
+| Web | The `Intl` of the browser. The data of the CLDR gives the first day of the week where the browser lacks the week of `Intl.Locale`, such as Firefox before 153, and the names of the months, the days and the halves of a day, which `Intl` writes only inside a date. A language that the data lacks, such as Breton, takes its names from the browser. |
 | Windows | The ICU of Windows in `icu.dll`, which Windows 10 1903 and later hold. The data of the CLDR writes the lists joined with "or" on a Windows whose ICU lacks them. |
 | Linux | The data of the CLDR, since the system has no formatter of its own. |
 | Headless | The data of the CLDR, so the tests write the same text on every machine. |

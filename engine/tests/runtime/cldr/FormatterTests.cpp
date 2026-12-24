@@ -130,6 +130,9 @@ TEST_F(CldrFormatterTest, TellsTheCalendarAndTheNamesOfALanguage) {
     EXPECT_EQ(formatter.getCalendar("ar").firstDay, Client::Weekday::Saturday);
     EXPECT_EQ(formatter.getCalendar("pt-BR").firstDay, Client::Weekday::Sunday);
     EXPECT_EQ(formatter.getCalendar("xx").firstDay, Client::Weekday::Sunday);
+    EXPECT_TRUE(formatter.hasLanguage("de-AT-1996"));
+    EXPECT_TRUE(formatter.hasLanguage("zh-TW"));
+    EXPECT_FALSE(formatter.hasLanguage("xx"));
     EXPECT_EQ(formatter.getCalendar("en").hourCycle, Client::HourCycle::H12);
     EXPECT_EQ(formatter.getCalendar("de").hourCycle, Client::HourCycle::H23);
 
