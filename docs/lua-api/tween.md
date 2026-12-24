@@ -189,7 +189,7 @@ The tweens of values, which are [`tween.to`](#tweentotarget-seconds-values-optio
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `ease` | curve | `'linear'` | The easing curve, as [Easing](#easing) describes. |
-| `overwrite` | boolean | `false` | Makes this tween the only one that animates its fields. Other tweens, also inside timelines, give up the same fields of the same targets, and a tween left with nothing to animate is cancelled. |
+| `overwrite` | boolean | `false` | Makes this tween the only one that animates its fields. Other tweens, also inside timelines, give up the same fields of the same targets, and a tween left with nothing to animate is cancelled. A pair of fields, such as the `x` and `y` of `tween.move`, is given up as a whole. |
 | `speedBased` | boolean | `false` | Reads `seconds` as units per second. The tween finds its duration when it starts, from the longest distance that one of its values travels. |
 | `angles`, `integers`, `colorSpace` | | | As [Values](#values) describes. |
 
@@ -233,7 +233,7 @@ tween.to(card, 0.6, {scale = 2}, {ease = function(t) return math.sin(t * math.pi
 
 #### tween.addEasing(name, curve, options)
 
-Adds an easing curve under a name, so tweens, [`m.ease`](math.md#measecurve-t) and the transitions of scenes take it by its name like a standard curve. The `curve` takes any form of the table above, and the curve stays until its owner ends or [`tween.removeEasing`](#tweenremoveeasingname) removes it. A tween that already eases with the curve keeps it until the tween ends. Give the curves of an app names with a prefix of their own, such as `game.`, since a plugin adds its curves under its id.
+Adds an easing curve under a name, so tweens, [`m.ease`](math.md#measecurve-t) and the transitions of scenes take it by its name like a standard curve. The `curve` takes any form of the table above, and the curve stays until its owner ends or [`tween.removeEasing`](#tweenremoveeasingname) removes it. A tween that already eases with the curve keeps it after `tween.removeEasing`, while the end of the owner takes the function of the curve away and leaves such a tween linear. Give the curves of an app names with a prefix of their own, such as `game.`, since a plugin adds its curves under its id.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -263,7 +263,7 @@ tween.removeEasing('game.snap')
 
 ### Interpolators and motions
 
-An interpolator blends the start and the end of a value at a progress, in place of the blend of the kind of the value, such as a color in a color space of the app or a text that types itself in a way of its own. A motion is the way that a value travels from its start to its end, such as an arc or a spring, and it may say how far the value travels, so tweens by speed find their duration. The tweens of values take them by name through the options `interpolator`, `motion` and `motionParameters` of [Options](#options), and plugins of every language add them through the services `haylen.tweens.Interpolators` and `haylen.tweens.Motions`. Give the interpolators and motions of an app names with a prefix of their own, such as `game.`, since a plugin adds its own under its id. A tween that already follows one keeps it until the tween ends.
+An interpolator blends the start and the end of a value at a progress, in place of the blend of the kind of the value, such as a color in a color space of the app or a text that types itself in a way of its own. A motion is the way that a value travels from its start to its end, such as an arc or a spring, and it may say how far the value travels, so tweens by speed find their duration. The tweens of values take them by name through the options `interpolator`, `motion` and `motionParameters` of [Options](#options), and plugins of every language add them through the services `haylen.tweens.Interpolators` and `haylen.tweens.Motions`. Give the interpolators and motions of an app names with a prefix of their own, such as `game.`, since a plugin adds its own under its id. A tween that already follows one keeps it after the function that removes it, while the end of its owner takes its functions away and a tween that still follows them stops the app with the sentence that names them, so give them an owner that outlives their tweens.
 
 #### tween.addInterpolator(name, interpolate, options)
 
