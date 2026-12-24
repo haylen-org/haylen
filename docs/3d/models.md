@@ -302,7 +302,7 @@ A mesh of more than 100,000 points gains an [octree](gltf.md#points-with-an-octr
 }
 ```
 
-The octree changes the order of the points. It also places them in a fine grid, whose cells are about half a millionth of the longest side of the cloud wide, and points that share a cell become one. Normals keep one byte for each axis and colors at most 16 bits for each channel. The points stay plain in the file under every value of `compress`, since the octree reads a part of them at a time. Points that a skin or morph targets move stay as they are. A mesh that holds triangles or lines beside its clouds keeps them as they are too, and the build says why.
+The octree changes the order of the points. It also places them in a fine grid, whose cells are about half a millionth of the longest side of the cloud wide, and points that share a cell become one. Normals keep one byte for each axis and colors at most 16 bits for each channel, while colors stored as floats that go below 0 or above 1 stay floats. The points stay plain in the file under every value of `compress`, since the octree reads a part of them at a time. Points that a skin or morph targets move stay as they are. A mesh that holds triangles or lines beside its clouds keeps them as they are too, and the build says why.
 
 ### Images
 
