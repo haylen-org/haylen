@@ -2823,7 +2823,7 @@ A `Plane3D` is an infinite flat surface of the points `p` with `normal:dot(p) ==
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `normal` | `Vec3` | read and write | The direction the front side faces, with a length of `1`. A normal of another length raises `The normal of a plane must have a length of one. Make the plane with "plane" of "haylen.math", which scales its normal.` |
+| `normal` | `Vec3` | read and write | The direction the front side faces, with a length of `1`. A normal of another length raises `The normal of a plane must have a length of one. Make the plane with "plane3d" of "haylen.math", which scales its normal.` |
 | `distance` | number | read and write | How far the plane lies from the origin along its normal. |
 
 ```lua
@@ -6565,7 +6565,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `A rotation that looks along a direction needs a direction with a finite length above zero.` | The direction of `m.lookRotation` or `m.lookAt` has no length. |
 | `The up direction needs a finite length above zero and must not run along the direction to look along, or it cannot choose how the view turns around that direction.` | The `up` of `m.lookRotation` or `m.lookAt` is zero or runs along the view. |
 | `The three points lie on one line, so they span no plane.` | The points of `m.plane3dFromPoints` lie on one line. |
-| `The normal of a plane must have a length of one. Make the plane with "plane" of "haylen.math", which scales its normal.` | The `normal` of a plane was set to a vector of another length. |
+| `The normal of a plane must have a length of one. Make the plane with "plane3d" of "haylen.math", which scales its normal.` | The `normal` of a plane was set to a vector of another length. |
 | `The direction of a ray must have a length of one. Make the ray with "ray3d" of "haylen.math", which scales its direction.` | The `direction` of a `Ray3D` was set to a vector of another length. |
 | `The direction of a ray must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.` | The `direction` of a `Ray2D` was set to a vector of another length. |
 | `A ray casts against a Triangle3D, a Box3D, an Obb3D, a Sphere3D, a Plane3D or a Capsule3D, not a <type>.` | The shape of `ray:cast` has another type. |

@@ -29,7 +29,7 @@ int Geometry3DBinding::planeToString(lua_State* L) {
 // A plane keeps a normal of length one, which every distance it measures relies on.
 void Geometry3DBinding::checkNormal(haylen::math::Vec3 normal) {
     if (!(std::fabs(normal.getLength() - 1.0F) <= 1e-4F)) {
-        throw std::invalid_argument("The normal of a plane must have a length of one. Make the plane with \"plane\" of \"haylen.math\", which scales its normal.");
+        throw std::invalid_argument("The normal of a plane must have a length of one. Make the plane with \"plane3d\" of \"haylen.math\", which scales its normal.");
     }
 }
 

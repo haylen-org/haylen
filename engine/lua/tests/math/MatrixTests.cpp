@@ -60,7 +60,7 @@ TEST_F(MatrixTest, WorksWithPlanes) {
     EXPECT_EQ(lua("local p = m.plane3d({0, 2, 0}, 4) return tostring(p) .. ' ' .. p:signedDistance({0, 5, 0}) .. ' ' .. tostring(p:closestPoint({1, 5, 1}))"), "Plane((0.0, 1.0, 0.0), 2.0) 3.0 Vec3(1.0, 2.0, 1.0)");
     EXPECT_EQ(lua("local p = m.plane3dFromPoints({0, 1, 0}, {0, 1, 1}, {1, 1, 0}) return tostring(p.normal) .. ' ' .. p.distance .. ' ' .. tostring(p:coefficients())"), "Vec3(0.0, 1.0, 0.0) 1.0 Vec4(0.0, 1.0, 0.0, -1.0)");
     EXPECT_EQ(lua("local p = m.plane3d(m.up(), 0) p.distance = 3 p.normal = m.right() return tostring(p)"), "Plane((1.0, 0.0, 0.0), 3.0)");
-    EXPECT_NE(lua("local p = m.plane3d(m.up(), 0) p.normal = {0, 2, 0}").find("The normal of a plane must have a length of one. Make the plane with \"plane\" of \"haylen.math\", which scales its normal."), std::string::npos);
+    EXPECT_NE(lua("local p = m.plane3d(m.up(), 0) p.normal = {0, 2, 0}").find("The normal of a plane must have a length of one. Make the plane with \"plane3d\" of \"haylen.math\", which scales its normal."), std::string::npos);
     EXPECT_NE(lua("return m.plane3dFromPoints({0, 0, 0}, {1, 1, 1}, {2, 2, 2})").find("The three points lie on one line, so they span no plane."), std::string::npos);
     EXPECT_NE(lua("return m.plane3d({0, 0, 0}, 1)").find("The vector has no direction, because its length is zero."), std::string::npos);
 }
