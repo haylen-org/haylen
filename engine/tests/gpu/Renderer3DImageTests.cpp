@@ -2903,6 +2903,25 @@ TEST_P(GpuRenderer3DTest, CastsHardShadowsThroughStencilVolumesAndOntoAPlane) {
     }
 }
 
+// The light of a lamp behind a scattering body shines through it whatever shadow the body casts on its own front, by the volumes of the stencil as well.
+TEST_P(GpuRenderer3DTest, LetsALampShineThroughABodyThatCastsAShadowVolume) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    const graphics3d::Mesh3D slab = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({.size = {6.0F, 6.0F, 0.2F}}), {.shadowVolume = true});
+    static_cast<void>(world->add({.mesh = slab, .materials = {graphics3d::Material3D::create({.roughness = 1.0F, .specular = 0.0F, .subsurface = 1.0F, .subsurfaceRadius = 1.0F})}}));
+    lighting3d::Light3D lamp{.type = lighting3d::Light3D::Type::Point, .intensity = 4.0F, .position = {0.0F, 0.0F, -2.0F}, .range = 100.0F};
+    const graphics3d::LightInstance3D light = world->addLight(lamp);
+    const float open = readLight(readScene(), kSize / 2, kSize / 2);
+    ASSERT_GT(open, 0.05F);
+
+    lamp.castsShadows = true;
+    lamp.shadowMethod = lighting3d::Light3D::ShadowMethod::Volume;
+    world->setLight(light, lamp);
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), open, kLightTolerance + 0.03F * open);
+}
+
 // A blended pane between the camera and a wall in the shadow of a volume shows its own light, as it does with nothing behind it, since the images of the shadows of the screen tell of the wall alone.
 TEST_P(GpuRenderer3DTest, LightsABlendedSurfaceApartFromTheShadowBehindIt) {
     if (!castsShadows()) {

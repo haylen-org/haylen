@@ -1319,12 +1319,6 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
         fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, direction.xyz, extra.y);
     }
     vec4 light_color = haylen_light_color(index);
-#ifdef HAYLEN_LAYERS
-    float open = fade;
-#endif
-#ifdef HAYLEN_OCCLUSION
-    fade *= mix(1.0, haylen_contact_share(index), light_color.a);
-#endif
     vec3 kept = vec3(masked);
 #ifdef HAYLEN_SHADOWS
     int shadow = haylen_receives_shadows() ? int(extra.z + 0.5) - 1 : -1;
@@ -1335,11 +1329,14 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
         kept = haylen_sample_shadow(shadow, p, surface_normal, l, distance);
     }
 #endif
+#ifdef HAYLEN_OCCLUSION
+    kept *= haylen_contact_share(index);
+#endif
     vec3 shaded = fade * mix(vec3(1.0), kept, light_color.a);
     vec3 color = light_color.rgb * haylen_light_cookie(direction, p);
 #ifdef HAYLEN_LAYERS
     if (lobes.shading == kHaylenShadingShadowOnly) {
-        haylen_gather_shadow(dot(n, l), color, open, shaded);
+        haylen_gather_shadow(dot(n, l), color, fade, shaded);
         return vec3(0.0);
     }
 #endif
