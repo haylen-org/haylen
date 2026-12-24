@@ -10995,7 +10995,7 @@ Os componentes descrevem as propriedades pelo registro de tipos, sem o `Componen
 - **Type:** epic
 - **Priority:** critical
 - **Complexity:** 10
-- **Progress:** O desenho da estrutura alvo, em `haylen-review/designs/structure-v2.md`, está conferido fase por fase contra a `main`: os nomes, o núcleo e os estágios, o contrato único da plataforma, o tooling em camadas, a camada Lua, os contextos descritos no contrato e os plugins em partes estão prontos. Decisão: as classes C++ continuam a API pública de quem compila com a engine, e o contrato é o caminho de qualquer linguagem e dos plugins fechados. Faltam a troca de nomes do [KB-400](#kb-400), a leitura final do [KB-403](#kb-403), a prova do [KB-537](#kb-537) e a animação 2D, as luzes e o terreno no contrato, que entram pelo [KB-788](#kb-788).
+- **Progress:** O renderizador 3D está dividido na `main`: o arquivo principal foi de 18.889 para 2.056 linhas, e cada parte do quadro tem a sua classe. Num Mac, as chamadas à placa de vídeo são as mesmas de antes em 2.462 testes, com uma tabela de 131 KB que agora nasce um pouco mais cedo, e os três programas de teste não têm nenhuma falha nova. O desenho da estrutura alvo, em `haylen-review/designs/structure-v2.md`, está conferido fase por fase: os nomes, o núcleo e os estágios, o contrato único da plataforma, o tooling em camadas, a camada Lua, os contextos descritos no contrato e os plugins em partes estão prontos. Decisão: as classes C++ continuam a API pública de quem compila com a engine, e o contrato é o caminho de qualquer linguagem e dos plugins fechados. Faltam a troca de nomes do [KB-400](#kb-400), a leitura final do [KB-403](#kb-403) e a prova do [KB-537](#kb-537).
 
 #### Description
 
