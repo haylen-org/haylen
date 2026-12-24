@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -65,6 +66,58 @@ class PluginHarnessTest : public testing::Test {
         }
     };
 
+    // A plugin of the process that writes to the log as its process launches and as each engine starts, and hooks the launch phases out of their order.
+    class ProcessPlugin final {
+      public:
+        static HaylenResult entry(const HaylenKernel*, HaylenPluginDefinition* definition) {
+            requirement = {.service = text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &log};
+            hooks[0] = {.phase = text("haylen.launch.ready"), .before = {}, .after = {}, .run = &ProcessPlugin::ready};
+            hooks[1] = {.phase = text("haylen.launch.early"), .before = {}, .after = {}, .run = &ProcessPlugin::early};
+
+            *definition = {};
+            definition->contractVersion = HAYLEN_CONTRACT_VERSION;
+            definition->scope = HAYLEN_PLUGIN_SCOPE_PROCESS;
+            definition->id = text("launcher");
+            definition->requirements = &requirement;
+            definition->requirementCount = 1;
+            definition->launchHooks = hooks.data();
+            definition->launchHookCount = hooks.size();
+            definition->startProcess = &ProcessPlugin::startProcess;
+            definition->start = &ProcessPlugin::start;
+            return HAYLEN_RESULT_OK;
+        }
+
+      private:
+        static inline HaylenObject log{};
+        static inline HaylenServiceRequirement requirement{};
+        static inline std::array<HaylenLaunchHook, 2> hooks{};
+
+        static HaylenString text(std::string_view value) {
+            return {value.data(), value.size()};
+        }
+
+        static HaylenResult write(std::string_view message) {
+            core::LogClient(log).write({.message = message});
+            return HAYLEN_RESULT_OK;
+        }
+
+        static HaylenResult startProcess(void*, const HaylenKernel*, HaylenError*) {
+            return write("The process started.");
+        }
+
+        static HaylenResult early(void*, const HaylenKernel*, HaylenError*) {
+            return write("The early phase ran.");
+        }
+
+        static HaylenResult ready(void*, const HaylenKernel*, HaylenError*) {
+            return write("The ready phase ran.");
+        }
+
+        static HaylenResult start(void*, const HaylenKernel*, HaylenError*) {
+            return write("The engine started.");
+        }
+    };
+
     void SetUp() override {
         Plugin::failingFrame = std::numeric_limits<std::uint64_t>::max();
         log.answers.write = [this](const core::LogClient::Record& record) { messages.emplace_back(record.message); };
@@ -106,6 +159,17 @@ TEST_F(PluginHarnessTest, ReportsAMissingServiceAndTheSentenceOfAFailure) {
     harness.start();
     harness.run("haylen.stage.update");
     EXPECT_EQ(failureOf([&harness] { harness.run("haylen.stage.update"); }), "The plugin \"counter\" failed in \"haylen.stage.update\" with the code -10: The counter lost its count.");
+}
+
+// A plugin of the process launches as in a process, its part of the process first and once, then the phases in their order and then the part of the engine.
+TEST_F(PluginHarnessTest, LaunchesAPluginOfTheProcessBeforeItsEngineStarts) {
+    PluginHarness harness(&ProcessPlugin::entry);
+    harness.provide(HAYLEN_CORE_LOG_SERVICE, log.getObject());
+    harness.launch("haylen.launch.ready");
+    harness.start();
+
+    EXPECT_EQ(messages, (std::vector<std::string>{"The process started.", "The early phase ran.", "The ready phase ran.", "The engine started."}));
+    EXPECT_EQ(failureOf([&harness] { harness.launch("haylen.launch.platform"); }), "The plugin \"launcher\" adds no hook to the launch phase \"haylen.launch.platform\".");
 }
 
 } // namespace haylen::test

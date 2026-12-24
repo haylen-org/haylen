@@ -1,7 +1,10 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -12,7 +15,7 @@
 
 namespace haylen::test {
 
-// Runs a plugin of the contract the way an engine runs it, through the definition that its entry fills, with the objects that a test hands it for the services that it requires or wraps, such as the objects of the fakes of the test kit. It hands every requirement and every wrapped service its object before the plugin starts, runs the hooks of a stage, finds the services that the plugin provides and stops and releases the plugin when the test ends, and every failure throws with the sentence that the plugin wrote.
+// Runs a plugin of the contract the way an engine runs it, through the definition that its entry fills, with the objects that a test hands it for the services that it requires or wraps, such as the objects of the fakes of the test kit. It hands every requirement and every wrapped service its object before the plugin starts, runs the launch phases of a plugin of the process and the hooks of a stage, finds the services that the plugin provides and stops and releases the plugin when the test ends, and every failure throws with the sentence that the plugin wrote.
 class PluginHarness final {
   public:
     explicit PluginHarness(HaylenPluginEntry entry) {
@@ -47,18 +50,27 @@ class PluginHarness final {
         services.push_back({std::string(service), object});
     }
 
-    // Starts the plugin as an engine starts it: the process part of a plugin of the process scope first, then the part of the engine.
-    void start() {
-        resolveRequirements();
-        resolveWrappers();
-
-        if (definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS) {
-            if (definition.startProcess != nullptr) {
-                Failure failure;
-                check(definition.startProcess(definition.self, &kernel, &failure.error), failure, "startProcess");
-            }
-            processStarted = true;
+    // Launches a plugin of the process scope as its process does before the first engine: the part of the process starts, once, and then the hooks of every launch phase up to this one, such as `haylen.launch.ready`, run once in the order of the phases and of the definition.
+    void launch(std::string_view phase) {
+        requireLaunchHook(phase);
+        if (!processStarted) {
+            prepare();
         }
+
+        const auto last = static_cast<std::size_t>(std::ranges::find(kLaunchPhases, phase) - kLaunchPhases.begin());
+        while (launchedPhases <= last) {
+            const std::string_view current = kLaunchPhases[launchedPhases];
+            launchedPhases += 1;
+            runLaunchHooks(current);
+        }
+    }
+
+    // Starts the plugin as an engine starts it: the process part of a plugin of the process scope first, unless `launch` started it, then the part of the engine.
+    void start() {
+        if (!processStarted) {
+            prepare();
+        }
+
         if (definition.start != nullptr) {
             Failure failure;
             check(definition.start(definition.self, &kernel, &failure.error), failure, "start");
@@ -92,7 +104,7 @@ class PluginHarness final {
         frame += 1;
     }
 
-    // Stops what `start` started, the part of the engine first, which the end of the test also does.
+    // Stops what `launch` and `start` started, the part of the engine first, which the end of the test also does.
     void stop() noexcept {
         if (started && definition.stop != nullptr) {
             definition.stop(definition.self);
@@ -102,6 +114,7 @@ class PluginHarness final {
         }
         started = false;
         processStarted = false;
+        launchedPhases = 0;
     }
 
     // The object of a service that the plugin provides, which a test calls as other plugins would.
@@ -120,6 +133,9 @@ class PluginHarness final {
     }
 
   private:
+    // The launch phases of a process in the order they run.
+    static constexpr std::array<std::string_view, 3> kLaunchPhases{"haylen.launch.early", "haylen.launch.platform", "haylen.launch.ready"};
+
     struct Service {
         std::string name;
         HaylenObject object{};
@@ -180,6 +196,44 @@ class PluginHarness final {
         return nullptr;
     }
 
+    // Refuses a launch that would run nothing or that no process would run.
+    void requireLaunchHook(std::string_view phase) const {
+        const std::span hooks(definition.launchHooks, definition.launchHookCount);
+        if (std::ranges::none_of(hooks, [phase](const HaylenLaunchHook& hook) { return view(hook.phase) == phase; })) {
+            throw std::runtime_error(describe() + " adds no hook to the launch phase \"" + std::string(phase) + "\".");
+        }
+        if (std::ranges::find(kLaunchPhases, phase) == kLaunchPhases.end()) {
+            throw std::runtime_error(describe() + " hooks the launch phase \"" + std::string(phase) + "\", which the process does not have.");
+        }
+        if (definition.scope != HAYLEN_PLUGIN_SCOPE_PROCESS) {
+            throw std::runtime_error(describe() + " hooks the launch phase \"" + std::string(phase) + "\", which only plugins of the process hook.");
+        }
+    }
+
+    void runLaunchHooks(std::string_view phase) {
+        for (const HaylenLaunchHook& hook : std::span(definition.launchHooks, definition.launchHookCount)) {
+            if (view(hook.phase) == phase) {
+                Failure failure;
+                check(hook.run(definition.self, &kernel, &failure.error), failure, std::string(phase));
+            }
+        }
+    }
+
+    // Hands the plugin its services and starts the part of the process of a plugin of that scope.
+    void prepare() {
+        resolveRequirements();
+        resolveWrappers();
+        if (definition.scope != HAYLEN_PLUGIN_SCOPE_PROCESS) {
+            return;
+        }
+
+        if (definition.startProcess != nullptr) {
+            Failure failure;
+            check(definition.startProcess(definition.self, &kernel, &failure.error), failure, "startProcess");
+        }
+        processStarted = true;
+    }
+
     void resolveRequirements() {
         for (std::size_t index = 0; index < definition.requirementCount; ++index) {
             const HaylenServiceRequirement& requirement = definition.requirements[index];
@@ -224,6 +278,7 @@ class PluginHarness final {
     std::vector<Service> services;
     std::vector<std::string> names;
     std::uint64_t frame = 0;
+    std::size_t launchedPhases = 0;
     bool started = false;
     bool processStarted = false;
 };
