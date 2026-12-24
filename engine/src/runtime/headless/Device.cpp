@@ -270,7 +270,7 @@ void Device::provideNativeParts(RuntimePlugin& runtime) {
 }
 
 void Device::refuseCall(std::uint64_t id, std::string_view method) {
-    Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(id, false, core::Json{{"message", std::format("No native handler is registered for \"{}\".", method)}, {"code", "noHandler"}}.dump());
+    Process::getCurrent().getNativeReplies().getBridgeRelay().resolve(id, false, core::Json{{"message", BridgeRelay::describeUnanswered(method)}, {"code", "noHandler"}}.dump());
 }
 
 // The device has no font of the system until the program gives it one, which draws the code points it names from a font file.

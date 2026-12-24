@@ -163,7 +163,7 @@ final class HaylenScreens {
     private static void show(HaylenRuntimeScreen screen, byte[] params, byte[][] buffers, List<VarnDataView> views) {
         Registration registration = state().registrations.get(screen.key());
         if (registration == null) {
-            screen.fail("No screen \"" + screen.name() + "\" of the plugin \"" + screen.plugin() + "\" is registered on Android.", "noHandler", null);
+            screen.fail("Nothing opens the screen \"" + screen.name() + "\" of the plugin \"" + screen.plugin() + "\" on this platform. Check that \"plugins\" of \"haylen.json\" lists the plugin, that it supports this platform and that the name is right.", "noHandler", null);
             return;
         }
 

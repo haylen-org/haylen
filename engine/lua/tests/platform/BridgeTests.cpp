@@ -67,7 +67,7 @@ TEST(BridgeTest, FailsTheCallsAndScreensThatNobodyAnswersOnTheHeadlessPlayer) {
     // clang-format on
 
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return summary ~= nil") == "true"; }));
-    EXPECT_EQ(fixture.lua("return summary"), "noHandler No native handler is registered for \"shop.purchase\". noHandler");
+    EXPECT_EQ(fixture.lua("return summary"), R"(noHandler Nothing answers "shop.purchase" on this platform. Check that "plugins" of "haylen.json" lists the plugin that adds it, that the plugin supports this platform and that the name is right. noHandler)");
 }
 
 // A reply that reaches the bridge between two frames resumes the coroutine that awaits it in the next frame, so an awaited round trip costs one frame.

@@ -1,5 +1,6 @@
 #include "platform/ScreenRelay.hpp"
 
+#include <format>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
@@ -59,6 +60,11 @@ void ScreenRelay::restore(std::string plugin, std::string name, std::string_view
     Bridge::Result result = Bridge::parseResult(ok, resultJson, std::move(buffers));
     const std::scoped_lock lock(mutex);
     endings.push_back({.screen = {.plugin = std::move(plugin), .name = std::move(name), .state = std::move(state)}, .result = std::move(result)});
+}
+
+void ScreenRelay::refuse(std::uint64_t id, std::string_view plugin, std::string_view name) {
+    const std::string message = std::format(R"(Nothing opens the screen "{}" of the plugin "{}" on this platform. Check that "plugins" of "haylen.json" lists the plugin, that it supports this platform and that the name is right.)", name, plugin);
+    finish(id, false, core::Json{{"message", message}, {"code", "noHandler"}}.dump());
 }
 
 std::vector<ScreenRelay::Ending> ScreenRelay::take() {

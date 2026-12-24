@@ -44,7 +44,7 @@ void Bridge::dispatch(std::uint64_t call, std::string_view method, std::string_v
     }
 
     if (handler == nil) {
-        fail(call, @{@"message" : [NSString stringWithFormat:@"No native handler is registered for \"%@\".", name], @"code" : @"noHandler"});
+        fail(call, @{@"message" : Strings::toNSString(BridgeRelay::describeUnanswered(method)), @"code" : @"noHandler"});
         return;
     }
 

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +31,9 @@ class BridgeRelay final {
 
     // The id of a new call of any bridge, unique in the whole process, so a restarted app never reuses the id of a call that is still in flight.
     [[nodiscard]] std::uint64_t takeCallId() noexcept;
+
+    // The sentence of a call that no handler of the platform answers.
+    [[nodiscard]] static std::string describeUnanswered(std::string_view method);
 
   private:
     std::mutex mutex;

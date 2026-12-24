@@ -45,7 +45,7 @@ void Screens::open(const ScreenRequest& request) {
     }
 
     if (opener == nil) {
-        Process::getCurrent().getNativeReplies().getScreenRelay().finish(request.id, false, core::Json{{"message", "No plugin added the screen \"" + request.plugin + "." + request.screen + "\"."}, {"code", "noHandler"}}.dump());
+        Process::getCurrent().getNativeReplies().getScreenRelay().refuse(request.id, request.plugin, request.screen);
         return;
     }
 #if TARGET_OS_OSX

@@ -567,7 +567,7 @@ void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, s
     }
 
     if (!nativeCalls.isPresent()) {
-        bridge->resolve(id, false, core::Json{{"message", std::format("No native handler is registered for \"{}\".", method)}, {"code", "noHandler"}}.dump());
+        bridge->resolve(id, false, core::Json{{"message", BridgeRelay::describeUnanswered(method)}, {"code", "noHandler"}}.dump());
         return;
     }
 

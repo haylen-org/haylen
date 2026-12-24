@@ -179,7 +179,7 @@ final class HaylenBridge {
     private static void run(String method, byte[] paramsBytes, byte[][] buffers, PendingReply reply) {
         Registration registration = state().handlers.get(method);
         if (registration == null) {
-            reply.failure("No native handler is registered for \"" + method + "\".", "noHandler", null);
+            reply.failure("Nothing answers \"" + method + "\" on this platform. Check that \"plugins\" of \"haylen.json\" lists the plugin that adds it, that the plugin supports this platform and that the name is right.", "noHandler", null);
             return;
         }
 

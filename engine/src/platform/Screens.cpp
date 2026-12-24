@@ -130,7 +130,7 @@ void Screens::present() {
         return;
     }
 
-    relay.finish(request.id, false, core::Json{{"message", std::format("No native screen is registered for \"{}.{}\".", request.plugin, request.screen)}, {"code", "noHandler"}}.dump());
+    relay.refuse(request.id, request.plugin, request.screen);
 }
 
 bool Screens::cancel(std::uint64_t id) {

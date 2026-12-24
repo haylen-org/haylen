@@ -1,5 +1,6 @@
 #include "platform/BridgeRelay.hpp"
 
+#include <format>
 #include <utility>
 
 #include "haylen/core/Json.hpp"
@@ -55,6 +56,10 @@ void BridgeRelay::emitOrKeep(KeptEvents::Event event) {
 
 std::uint64_t BridgeRelay::takeCallId() noexcept {
     return nextCallId.fetch_add(1);
+}
+
+std::string BridgeRelay::describeUnanswered(std::string_view method) {
+    return std::format(R"(Nothing answers "{}" on this platform. Check that "plugins" of "haylen.json" lists the plugin that adds it, that the plugin supports this platform and that the name is right.)", method);
 }
 
 } // namespace haylen::platform

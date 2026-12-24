@@ -47,10 +47,10 @@ TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) 
 
     ASSERT_TRUE(call);
     EXPECT_EQ(call->getFailure().code, "noHandler");
-    EXPECT_EQ(call->getFailure().message, "No native handler is registered for \"store.purchase\".");
+    EXPECT_EQ(call->getFailure().message, R"(Nothing answers "store.purchase" on this platform. Check that "plugins" of "haylen.json" lists the plugin that adds it, that the plugin supports this platform and that the name is right.)");
     ASSERT_TRUE(screen);
     EXPECT_EQ(screen->getFailure().code, "noHandler");
-    EXPECT_EQ(screen->getFailure().message, "No native screen is registered for \"shop.paywall\".");
+    EXPECT_EQ(screen->getFailure().message, R"(Nothing opens the screen "paywall" of the plugin "shop" on this platform. Check that "plugins" of "haylen.json" lists the plugin, that it supports this platform and that the name is right.)");
     EXPECT_TRUE(fixture.engine().getNativeParts().empty());
 }
 

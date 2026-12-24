@@ -108,7 +108,7 @@ The engine and the platforms fail calls with these codes:
 | --- | --- |
 | `timeout` | The `timeout` of the call passed first. |
 | `cancelled` | The owner of the call ended or its cancellation was cancelled. |
-| `noHandler` | No handler answers the method. The message is `No native handler is registered for "<method>".`, or `No page handler is registered for "<method>".` on the web. |
+| `noHandler` | No handler answers the method. The message is `Nothing answers "<method>" on this platform. Check that "plugins" of "haylen.json" lists the plugin that adds it, that the plugin supports this platform and that the name is right.`. |
 | `invalidJson` | Native code answered with text that is not JSON. The message is `The platform returned invalid JSON.`. JSON that nests deeper than 128 levels fails with it too and the message `JSON value is nested too deeply to push to Lua.`. |
 | `invalidBytes` | Native code answered with JSON that refers to a byte buffer it did not send, with a message such as `The JSON refers to byte buffer 2, but only 1 came with it.`. |
 | `invalidView` | Native code answered with a data view token that names no live view, with a message such as `The JSON names the data view 7, which is no longer alive.`. |
@@ -248,7 +248,7 @@ A screen fails with the codes of [failures](#failures) and with these:
 | `busy` | Another screen shows or waits to show. An earlier app of the process may have opened it. |
 | `notActive` | The app is in the background, went there while the screen waited, or the platform cannot present the screen at that moment. |
 | `cancelled` | The owner of the screen ended, its cancellation was cancelled, or the person closed the screen. |
-| `noHandler` | No screen of that name is registered. That means no page screen on the web, no screen of a plugin class on Apple platforms and Android, and no screen of a native library on Windows and Linux. |
+| `noHandler` | No plugin added a screen of that name on this platform: no web module on the web, no plugin class on Apple platforms and Android, and no engine part on Windows and Linux. The message is `Nothing opens the screen "<screen>" of the plugin "<plugin>" on this platform. Check that "plugins" of "haylen.json" lists the plugin, that it supports this platform and that the name is right.`. |
 | `unsupported` | The device cannot show the screen the way the plugin asks, such as a window of its own on an iPhone. |
 | `popupBlocked` | The browser blocked the popup of a web screen. This happens when the tap that asked for it is too long ago. |
 

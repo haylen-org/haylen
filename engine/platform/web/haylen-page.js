@@ -341,7 +341,7 @@ class HaylenBridge {
         this.pending.set(call, controller);
 
         if (!handler) {
-            this.reply(call, false, { message: "No page handler is registered for \"" + method + "\".", code: "noHandler" });
+            this.reply(call, false, { message: "Nothing answers \"" + method + "\" on this platform. Check that \"plugins\" of \"haylen.json\" lists the plugin that adds it, that the plugin supports this platform and that the name is right.", code: "noHandler" });
             return;
         }
 
@@ -529,7 +529,7 @@ class HaylenPluginScreens {
         this.current = screen;
         const opener = this.openers.get(plugin + "." + name);
         if (!opener) {
-            this.end(screen, false, { message: "No page screen is registered for \"" + plugin + "." + name + "\".", code: "noHandler" });
+            this.end(screen, false, { message: "Nothing opens the screen \"" + name + "\" of the plugin \"" + plugin + "\" on this platform. Check that \"plugins\" of \"haylen.json\" lists the plugin, that it supports this platform and that the name is right.", code: "noHandler" });
             return;
         }
 

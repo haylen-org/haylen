@@ -47,6 +47,9 @@ class ScreenRelay final {
     void finish(std::uint64_t id, bool ok, std::string_view resultJson, std::vector<std::vector<std::byte>> buffers = {});
     void restore(std::string plugin, std::string name, std::string_view stateJson, bool ok, std::string_view resultJson, std::vector<std::vector<std::byte>> buffers = {});
 
+    // Ends a screen that no plugin adds on this platform, with the code `noHandler`.
+    void refuse(std::uint64_t id, std::string_view plugin, std::string_view name);
+
     // Hands the ends that arrived since the last call to the engine, in order.
     [[nodiscard]] std::vector<Ending> take();
 
