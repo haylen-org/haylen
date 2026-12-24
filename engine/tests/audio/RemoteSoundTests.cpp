@@ -21,6 +21,7 @@
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/net/Http.hpp"
 #include "haylen/net/RemoteFile.hpp"
@@ -53,21 +54,21 @@ class RemoteSoundTest : public MixerFixture {
     // Opens the sound as a page does, whose reads never wait, so the opening runs again whenever it reached bytes that had not arrived.
     [[nodiscard]] Sound streamOnPage(const std::string& name) {
         const std::shared_ptr<net::RemoteFile> file = pageFiles->start(server.getUrl() + name, kOptions);
-        std::optional<core::JobSystem::Result<Sound>> result;
+        std::optional<core::Result<Sound>> result;
         // clang-format off
         net::RemoteFile::run<Sound>(file, [file] {
             return Sound::stream(getDecoders(), file);
-        }, [&result](core::JobSystem::Result<Sound> value) {
+        }, [&result](core::Result<Sound> value) {
             result = std::move(value);
         }, owner.getLifetime());
         // clang-format on
 
         EXPECT_TRUE(pumpPage([&result] { return result.has_value(); }));
         if (!result || !result->isOk()) {
-            throw std::runtime_error(result ? result->error : "The sound did not open in time.");
+            throw std::runtime_error(result ? result->getFailure().message : "The sound did not open in time.");
         }
 
-        return *result->value;
+        return result->getValue();
     }
 
     // Runs the frames of a page until the condition holds or a deadline passed.

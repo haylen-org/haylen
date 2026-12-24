@@ -45,14 +45,14 @@ TEST_F(AsyncStorageTest, SavesAndLoadsFilesAndSlotsWithAnswersOnTheFrameThread) 
     std::optional<core::Json> profile;
     // clang-format off
     std::ignore = storage.writeJsonAsync("profile.json", {{"name", "Ada"}}, [this, &written, &read](const core::Result<void>& result) {
-        EXPECT_TRUE(result.isOk());
+        EXPECT_TRUE(result.isOk()) << result.getFailure().message;
         EXPECT_EQ(std::this_thread::get_id(), frameThread);
         EXPECT_FALSE(read);
         written = true;
     });
     std::ignore = storage.readJsonAsync("profile.json", [&profile, &read](core::Result<core::Json> result) {
         read = true;
-        ASSERT_TRUE(result.isOk());
+        ASSERT_TRUE(result.isOk()) << result.getFailure().message;
         profile = std::move(result).getValue();
     });
     // clang-format on
@@ -69,15 +69,15 @@ TEST_F(AsyncStorageTest, SavesAndLoadsFilesAndSlotsWithAnswersOnTheFrameThread) 
     const int persistedBefore = persisted.load();
     // clang-format off
     std::ignore = slots.writeAsync("hero", {{"level", 3}}, {{"title", "Hero"}}, [&saved](core::Result<SaveSlots::Info> result) {
-        ASSERT_TRUE(result.isOk());
+        ASSERT_TRUE(result.isOk()) << result.getFailure().message;
         saved = std::move(result).getValue();
     });
     std::ignore = slots.readAsync("hero", [&loaded](core::Result<std::optional<core::Json>> result) {
-        ASSERT_TRUE(result.isOk());
+        ASSERT_TRUE(result.isOk()) << result.getFailure().message;
         loaded = std::move(result).getValue();
     });
     std::ignore = slots.listAsync([&listed, &listedAll](core::Result<std::vector<SaveSlots::Info>> result) {
-        ASSERT_TRUE(result.isOk());
+        ASSERT_TRUE(result.isOk()) << result.getFailure().message;
         listed = std::move(result).getValue();
         listedAll = true;
     });
@@ -101,10 +101,10 @@ TEST_F(AsyncStorageTest, WritesWhatThePreferencesAndTheResumeStateHeldAtTheCall)
     resume.set({{"screen", "shop"}});
 
     bool saved = false;
-    std::ignore = preferences.saveAsync([](const core::Result<void>& result) { EXPECT_TRUE(result.isOk()); });
+    std::ignore = preferences.saveAsync([](const core::Result<void>& result) { EXPECT_TRUE(result.isOk()) << result.getFailure().message; });
     // clang-format off
     std::ignore = resume.saveAsync([&saved](const core::Result<void>& result) {
-        EXPECT_TRUE(result.isOk());
+        EXPECT_TRUE(result.isOk()) << result.getFailure().message;
         saved = true;
     });
     // clang-format on
@@ -132,7 +132,7 @@ TEST_F(AsyncStorageTest, AQueuedWriteOfThePreferencesNeverReplacesALaterSave) {
     }, [](const core::Result<void>&) {}, UserStorage::Durability::Atomic, {});
     // clang-format on
     preferences.set("audio.volume", 0.5);
-    std::ignore = preferences.saveAsync([](const core::Result<void>& result) { EXPECT_TRUE(result.isOk()); });
+    std::ignore = preferences.saveAsync([](const core::Result<void>& result) { EXPECT_TRUE(result.isOk()) << result.getFailure().message; });
     preferences.set("audio.volume", 0.25);
     preferences.save();
     release.set_value();

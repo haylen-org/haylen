@@ -6,11 +6,11 @@
 #include <string>
 #include <thread>
 #include <tuple>
-#include <variant>
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/ZipFile.hpp"
 #include "support/SchedulerPump.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -86,19 +86,19 @@ TEST_F(ZipFileTest, AnswersOnTheFrameThreadUnlessTheOwnerEnded) {
     std::vector<ZipFile::Entry> entries;
 
     // clang-format off
-    std::ignore = ZipFile::createAsync(jobs, root / "backup.zip", {{.file = root / "save.json", .name = "save.json"}}, [this, &jobs, &entries, frameThread](const core::JobSystem::Result<std::monostate>& written) {
-        ASSERT_TRUE(written.isOk()) << written.error;
+    std::ignore = ZipFile::createAsync(jobs, root / "backup.zip", {{.file = root / "save.json", .name = "save.json"}}, [this, &jobs, &entries, frameThread](const core::Result<void>& written) {
+        ASSERT_TRUE(written.isOk()) << written.getFailure().message;
         EXPECT_EQ(std::this_thread::get_id(), frameThread);
-        std::ignore = ZipFile::listAsync(jobs, root / "backup.zip", [&entries](core::JobSystem::Result<std::vector<ZipFile::Entry>> listed) {
-            ASSERT_TRUE(listed.isOk()) << listed.error;
-            entries = std::move(*listed.value);
+        std::ignore = ZipFile::listAsync(jobs, root / "backup.zip", [&entries](core::Result<std::vector<ZipFile::Entry>> listed) {
+            ASSERT_TRUE(listed.isOk()) << listed.getFailure().message;
+            entries = std::move(listed).getValue();
         });
     });
-    std::ignore = ZipFile::extractAsync(jobs, root / "missing.zip", root / "out", [&failure](const core::JobSystem::Result<std::monostate>& extracted) { failure = extracted.error; });
+    std::ignore = ZipFile::extractAsync(jobs, root / "missing.zip", root / "out", [&failure](const core::Result<void>& extracted) { failure = extracted.getFailure().message; });
     // clang-format on
 
     core::LifetimeSource gone;
-    std::ignore = ZipFile::listAsync(jobs, root / "backup.zip", [](const core::JobSystem::Result<std::vector<ZipFile::Entry>>&) { ADD_FAILURE() << "An owner that ended got an answer."; }, gone.getLifetime());
+    std::ignore = ZipFile::listAsync(jobs, root / "backup.zip", [](const core::Result<std::vector<ZipFile::Entry>>&) { ADD_FAILURE() << "An owner that ended got an answer."; }, gone.getLifetime());
     gone.end();
 
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&failure, &entries] { return failure.has_value() && !entries.empty(); }));

@@ -13,8 +13,10 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/net/Http.hpp"
 #include "haylen/net/RemoteFile.hpp"
@@ -216,7 +218,7 @@ TEST_F(RemoteFileTest, ReadsWithoutWaitingWhereThePlatformCannotWait) {
     EXPECT_EQ(server.getExchanges().size(), 1U);
     server.setDelay(0);
 
-    std::optional<core::JobSystem::Result<std::string>> result;
+    std::optional<core::Result<std::string>> result;
     // clang-format off
     RemoteFile::run<std::string>(remote, [remote] {
         std::string text;
@@ -229,7 +231,7 @@ TEST_F(RemoteFileTest, ReadsWithoutWaitingWhereThePlatformCannotWait) {
                 return text;
             }
         }
-    }, [&result](core::JobSystem::Result<std::string> value) {
+    }, [&result](core::Result<std::string> value) {
         result = std::move(value);
     }, owner.getLifetime());
     // clang-format on
@@ -240,8 +242,8 @@ TEST_F(RemoteFileTest, ReadsWithoutWaitingWhereThePlatformCannotWait) {
         return result.has_value();
     }));
     // clang-format on
-    ASSERT_TRUE(result->isOk()) << result->error;
-    EXPECT_EQ(*result->value, file);
+    ASSERT_TRUE(result->isOk()) << result->getFailure().message;
+    EXPECT_EQ(result->getValue(), file);
     EXPECT_TRUE(errors.empty());
 }
 
@@ -277,7 +279,7 @@ TEST_F(RemoteFileTest, FailsAnOpenWhoseServerNeverAnswersWhereThePlatformCannotW
     // clang-format on
     RemoteFile::Options options = kSmallCache;
     options.timeout = std::chrono::seconds(1);
-    std::string failure;
+    core::Failure failure;
     // clang-format off
     ASSERT_TRUE(pumpUntil([this, &silent, &options, &failure] {
         try {
@@ -285,14 +287,32 @@ TEST_F(RemoteFileTest, FailsAnOpenWhoseServerNeverAnswersWhereThePlatformCannotW
         } catch (const io::PackageReader::Waiting&) {
             pageFiles->update();
             return false;
-        } catch (const std::runtime_error& error) {
-            failure = error.what();
+        } catch (const RemoteFile::Error& error) {
+            failure = error.getFailure();
         }
 
         return true;
     }));
     // clang-format on
-    EXPECT_NE(failure.find("did not answer within 1 seconds"), std::string::npos) << failure;
+    EXPECT_EQ(failure.code, RemoteFile::kTimeout);
+    EXPECT_NE(failure.message.find("did not answer within 1 seconds"), std::string::npos) << failure.message;
+}
+
+// The thread that waits for the server hears the same code as the frames that ask again.
+TEST_F(RemoteFileTest, FailsAnOpenWhoseServerNeverAnswersWhereReadsWait) {
+    // clang-format off
+    test::LoopbackServer silent([](test::LoopbackPeer& peer) {
+        while (peer.read()) {}
+    });
+    // clang-format on
+    RemoteFile::Options options = kSmallCache;
+    options.timeout = std::chrono::seconds(1);
+    try {
+        test::OffFrame::run(jobs, [this, &silent, &options] { return files->open(silent.getUrl("http", "/song.bin"), options); });
+        FAIL() << "A file whose server never answered opened.";
+    } catch (const RemoteFile::Error& error) {
+        EXPECT_EQ(error.getFailure().code, RemoteFile::kTimeout);
+    }
 }
 
 // Many servers mark the validator of a file that they compress as weak, and answer the whole file to a range that names it.

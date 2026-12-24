@@ -96,11 +96,11 @@ std::optional<Http::Response> HttpService::Interceptor::prepare(std::uint64_t nu
 void HttpService::Interceptor::complete(const Http::Request& request, const Http::Result& result) {
     const HttpClient::Request info{.method = request.method, .url = request.url, .headers = writeHeaders(request.headers), .body = std::as_bytes(std::span(request.body)), .timeout = std::chrono::duration<float>(request.timeout).count(), .maxResponseBytes = request.maxResponseBytes, .next = nullptr};
     HttpClient::Answer answer{};
-    if (result.failure) {
-        answer.failure = toFailure(result.failure->code);
-        answer.message = result.failure->message;
-    } else if (result.response) {
-        const Http::Response& response = *result.response;
+    if (!result.isOk()) {
+        answer.failure = toFailure(result.getFailure().code);
+        answer.message = result.getFailure().message;
+    } else {
+        const Http::Response& response = result.getValue();
         answer.response = {.status = response.head.status, .url = response.head.url, .headers = writeHeaders(response.head.headers), .body = std::as_bytes(std::span(response.body)), .next = nullptr};
     }
 
@@ -118,11 +118,11 @@ HttpService::Preparing& HttpService::findPreparing(std::uint64_t number) {
 
 void HttpService::deliver(const core::ContractCallback& done, const Http::Result& result) {
     HttpClient::Answer answer{};
-    if (result.failure) {
-        answer.failure = toFailure(result.failure->code);
-        answer.message = result.failure->message;
+    if (!result.isOk()) {
+        answer.failure = toFailure(result.getFailure().code);
+        answer.message = result.getFailure().message;
     } else {
-        const Http::Response& response = *result.response;
+        const Http::Response& response = result.getValue();
         answer.response = {.status = response.head.status, .url = response.head.url, .headers = writeHeaders(response.head.headers), .body = std::as_bytes(std::span(response.body)), .next = nullptr};
     }
 

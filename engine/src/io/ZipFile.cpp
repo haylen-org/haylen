@@ -52,20 +52,18 @@ core::TaskHandle ZipFile::listAsync(core::JobSystem& jobs, std::filesystem::path
     return jobs.run([file = std::move(file)] { return list(file); }, std::move(done), {.owner = std::move(owner), .pool = core::JobSystem::Pool::Io});
 }
 
-core::TaskHandle ZipFile::extractAsync(core::JobSystem& jobs, std::filesystem::path file, std::filesystem::path folder, Done<std::monostate> done, core::Lifetime owner) {
+core::TaskHandle ZipFile::extractAsync(core::JobSystem& jobs, std::filesystem::path file, std::filesystem::path folder, Done<void> done, core::Lifetime owner) {
     // clang-format off
     return jobs.run([file = std::move(file), folder = std::move(folder)] {
         extract(file, folder);
-        return std::monostate();
     }, std::move(done), {.owner = std::move(owner), .pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 
-core::TaskHandle ZipFile::createAsync(core::JobSystem& jobs, std::filesystem::path file, std::vector<Source> sources, Done<std::monostate> done, core::Lifetime owner) {
+core::TaskHandle ZipFile::createAsync(core::JobSystem& jobs, std::filesystem::path file, std::vector<Source> sources, Done<void> done, core::Lifetime owner) {
     // clang-format off
     return jobs.run([file = std::move(file), sources = std::move(sources)] {
         create(file, sources);
-        return std::monostate();
     }, std::move(done), {.owner = std::move(owner), .pool = core::JobSystem::Pool::Io});
     // clang-format on
 }

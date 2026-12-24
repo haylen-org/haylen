@@ -317,7 +317,7 @@ bool Http::isOwnerEnded(Transfer::State& state) {
 void Http::complete(const std::shared_ptr<Transfer::State>& state, std::optional<Failure> failure) {
     state->completed = true;
     notifyInterceptors(state, failure);
-    std::function<void(std::optional<Failure>)> onComplete = std::move(state->callbacks.onComplete);
+    std::function<void(core::Result<void, Failure>)> onComplete = std::move(state->callbacks.onComplete);
     std::function<void(Result)> done = std::move(state->done);
     state->callbacks = {};
     if (isOwnerEnded(*state)) {
@@ -325,13 +325,14 @@ void Http::complete(const std::shared_ptr<Transfer::State>& state, std::optional
     }
 
     if (done) {
-        Result result = failure ? Result{.response = std::nullopt, .failure = std::move(failure)} : Result{.response = std::move(state->response), .failure = std::nullopt};
+        Result result = failure ? Result(std::move(*failure)) : Result(std::move(*state->response));
         jobs.postToFrame([done = std::move(done), result = std::move(result)]() mutable { done(std::move(result)); }, state->owner);
         return;
     }
 
     if (onComplete) {
-        jobs.postToFrame([onComplete = std::move(onComplete), failure = std::move(failure)]() mutable { onComplete(std::move(failure)); }, state->owner);
+        core::Result<void, Failure> result = failure ? core::Result<void, Failure>(std::move(*failure)) : core::Result<void, Failure>();
+        jobs.postToFrame([onComplete = std::move(onComplete), result = std::move(result)]() mutable { onComplete(std::move(result)); }, state->owner);
     }
 }
 
@@ -341,14 +342,8 @@ void Http::notifyInterceptors(const std::shared_ptr<Transfer::State>& state, con
         return;
     }
 
-    auto result = std::make_shared<Result>();
-    result->failure = failure;
-    if (!failure && state->response) {
-        result->response = *state->response;
-    } else if (!failure && state->head) {
-        result->response = Response{.head = *state->head, .body = {}};
-    }
-
+    const Response response = state->response.value_or(Response{.head = state->head.value_or(Head{}), .body = {}});
+    const auto result = std::make_shared<const Result>(failure ? Result(*failure) : Result(response));
     auto request = std::make_shared<const Request>(state->request);
     for (const std::shared_ptr<Interceptor>& interceptor : state->passed) {
         jobs.postToFrame([interceptor, request, result] { interceptor->complete(*request, *result); }, alive.getLifetime());

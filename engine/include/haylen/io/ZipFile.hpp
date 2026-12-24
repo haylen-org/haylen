@@ -5,16 +5,16 @@
 #include <functional>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TaskHandle.hpp"
 
 namespace haylen::io {
 
-// Lists, extracts and writes zip files on the disk, such as a download with the maps of a level or a backup of the saves, while the package of the app reads its own through `io::Package`. The functions wait for the disk, so they belong on a worker, and any number of them runs at once on different files. Their forms with the suffix `Async` run on the I/O pool and answer on the frame thread with the value or the sentence of the failure, unless the owner ended first, whose end also drops work that no worker started. A function that fails throws `std::runtime_error` with a sentence that names the zip file.
+// Lists, extracts and writes zip files on the disk, such as a download with the maps of a level or a backup of the saves, while the package of the app reads its own through `io::Package`. The functions wait for the disk, so they belong on a worker, and any number of them runs at once on different files. Their forms with the suffix `Async` run on the I/O pool and answer on the frame thread with the value or the failure, unless the owner ended first, whose end also drops work that no worker started. A function that fails throws `std::runtime_error` with a sentence that names the zip file.
 class ZipFile final {
   public:
     // A file or, with a slash at the end of its name, a folder in a zip file, whose `safe` tells whether its path stays inside the folder that it extracts into.
@@ -31,8 +31,8 @@ class ZipFile final {
         std::string name;
     };
 
-    // The answer of an asynchronous function. One without a value answers with `std::monostate`.
-    template <typename T> using Done = std::function<void(core::JobSystem::Result<T>)>;
+    // The answer of an asynchronous function.
+    template <typename T> using Done = std::function<void(core::Result<T>)>;
 
     ZipFile() = delete;
 
@@ -46,8 +46,8 @@ class ZipFile final {
     static void create(const std::filesystem::path& file, const std::vector<Source>& sources);
 
     static core::TaskHandle listAsync(core::JobSystem& jobs, std::filesystem::path file, Done<std::vector<Entry>> done, core::Lifetime owner = {});
-    static core::TaskHandle extractAsync(core::JobSystem& jobs, std::filesystem::path file, std::filesystem::path folder, Done<std::monostate> done, core::Lifetime owner = {});
-    static core::TaskHandle createAsync(core::JobSystem& jobs, std::filesystem::path file, std::vector<Source> sources, Done<std::monostate> done, core::Lifetime owner = {});
+    static core::TaskHandle extractAsync(core::JobSystem& jobs, std::filesystem::path file, std::filesystem::path folder, Done<void> done, core::Lifetime owner = {});
+    static core::TaskHandle createAsync(core::JobSystem& jobs, std::filesystem::path file, std::vector<Source> sources, Done<void> done, core::Lifetime owner = {});
 
   private:
     // Runs the work on a zip file and names the file in its failure, after what could not be done with it.

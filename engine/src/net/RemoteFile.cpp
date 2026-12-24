@@ -17,11 +17,13 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/PluginCalls.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/net/Http.hpp"
 #include "haylen/net/RemoteFiles.hpp"
@@ -52,13 +54,13 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     struct Waiter {
         std::uint64_t offset = 0;
         std::chrono::steady_clock::time_point deadline;
-        std::function<void(std::optional<std::string>)> done;
+        std::function<void(core::Result<void>)> done;
         core::Lifetime owner;
     };
 
     struct Answer {
-        std::function<void(std::optional<std::string>)> done;
-        std::optional<std::string> failure;
+        std::function<void(core::Result<void>)> done;
+        core::Result<void> result;
     };
 
     // What an entity tag starts with when its server vouches only for the same meaning, not for the same bytes.
@@ -104,7 +106,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
         const auto deadline = std::chrono::steady_clock::now() + options.timeout;
         if (!changed.wait_until(lock, deadline, [this, &wait] { return answered || failure.has_value() || wait.isOver(); })) {
-            throw std::runtime_error(std::format("The server of \"{}\" did not answer within {} seconds.", address, getTimeoutSeconds()));
+            throw Error({.code = std::string(kTimeout), .message = std::format("The server of \"{}\" did not answer within {} seconds.", address, getTimeoutSeconds())});
         }
 
         if (!answered && !failure) {
@@ -112,7 +114,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
 
         if (failure) {
-            throw std::runtime_error(*failure);
+            throw Error(*failure);
         }
     }
 
@@ -145,7 +147,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             .onHead = [self, fetch](const Http::Head& head) { self->receiveHead(*fetch, head); },
             .onChunk = [self, fetch](std::string_view chunk) { self->receiveBytes(*fetch, chunk); },
             .onProgress = {},
-            .onComplete = [self, fetch](std::optional<Http::Failure> ended) { self->complete(fetch, std::move(ended)); },
+            .onComplete = [self, fetch](const core::Result<void, Http::Failure>& ended) { self->complete(fetch, ended.isOk() ? std::nullopt : std::optional(ended.getFailure())); },
         };
         // clang-format on
 
@@ -185,7 +187,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         } else if (sameVersion) {
             lastFailure = std::format("The server of \"{}\" answered another range than the one it was asked for.", address);
         } else {
-            fail(std::format("The file \"{}\" changed on its server while it was read.", address));
+            fail({.message = std::format("The file \"{}\" changed on its server while it was read.", address)});
         }
     }
 
@@ -194,7 +196,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         if (!head.isOk()) {
             fetch.rejected = true;
             fetch.transfer.cancel();
-            fail(std::format("The server answered \"{}\" with the status {}.", address, head.status));
+            fail({.message = std::format("The server answered \"{}\" with the status {}.", address, head.status)});
             return;
         }
 
@@ -203,7 +205,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             if (!range || range->first != 0) {
                 fetch.rejected = true;
                 fetch.transfer.cancel();
-                fail(std::format("The server of \"{}\" answered the first range of the file without its size or with other bytes.", address));
+                fail({.message = std::format("The server of \"{}\" answered the first range of the file without its size or with other bytes.", address)});
                 return;
             }
 
@@ -229,7 +231,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         if (kind == Kind::Whole && size > slotCount * kBlockBytes) {
             fetch.rejected = true;
             fetch.transfer.cancel();
-            fail(std::format("The server of \"{}\" sends the whole file of {} bytes, which does not fit the cache of {} bytes. Raise the size of the cache or serve the file in ranges.", address, size, slotCount * kBlockBytes));
+            fail({.message = std::format("The server of \"{}\" sends the whole file of {} bytes, which does not fit the cache of {} bytes. Raise the size of the cache or serve the file in ranges.", address, size, slotCount * kBlockBytes)});
         }
     }
 
@@ -321,7 +323,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
 
         if (fetch->probe && !answered) {
-            fail(ended ? ended->message : std::format("The server of \"{}\" ended its answer before it began.", address));
+            fail({.code = describe(ended), .message = ended ? ended->message : std::format("The server of \"{}\" ended its answer before it began.", address)});
             return;
         }
 
@@ -362,7 +364,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
         if (kind == Kind::Whole) {
             if (fetch.nextBlock < getBlockCount()) {
-                fail(std::format("The connection of \"{}\" ended before the whole file arrived. {}", address, ended ? ended->message : std::string()));
+                fail({.code = describe(ended), .message = std::format("The connection of \"{}\" ended before the whole file arrived. {}", address, ended ? ended->message : std::string())});
             }
 
             return;
@@ -406,7 +408,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
         const std::scoped_lock lock(mutex);
         if (!written) {
-            fail(std::format("The cache of the file \"{}\" could not be written to the disk of the app.", address));
+            fail({.message = std::format("The cache of the file \"{}\" could not be written to the disk of the app.", address)});
             return;
         }
 
@@ -546,7 +548,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         std::size_t done = 0;
         while (done < target.size()) {
             if (failure) {
-                throw std::runtime_error(*failure);
+                throw Error(*failure);
             }
 
             const std::uint64_t at = offset + done;
@@ -576,7 +578,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
             const auto now = std::chrono::steady_clock::now();
             if (now >= deadline) {
-                throw std::runtime_error(std::format("The file \"{}\" sent no bytes for {} seconds. {}", address, getTimeoutSeconds(), lastFailure));
+                throw Error(makeLate());
             }
 
             changed.wait_until(lock, kind == Kind::Ranges && retryAt > now ? std::min(deadline, retryAt) : deadline);
@@ -586,8 +588,18 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     }
 
     // The failure of a read that a decoder of a plugin waited for as the plugin left.
-    [[nodiscard]] std::runtime_error makeEnded() const {
-        return std::runtime_error(std::format("The plugin that read the file \"{}\" left before its bytes arrived.", address));
+    [[nodiscard]] Error makeEnded() const {
+        return Error({.code = std::string(core::Failure::kCancelled), .message = std::format("The plugin that read the file \"{}\" left before its bytes arrived.", address)});
+    }
+
+    // The failure of a read whose bytes did not arrive within the timeout, with what the last request told.
+    [[nodiscard]] core::Failure makeLate() const {
+        return {.code = std::string(kTimeout), .message = std::format("The file \"{}\" sent no bytes for {} seconds. {}", address, getTimeoutSeconds(), lastFailure)};
+    }
+
+    // The code of a connection that ended too early, with a failure of the client or without one.
+    [[nodiscard]] static std::string describe(const std::optional<Http::Failure>& ended) {
+        return std::string(core::EnumNames<Http::Failure::Code>::name(ended ? ended->code : Http::Failure::Code::Interrupted));
     }
 
     // The blocks that a source that reads forward finished, which the gathering request counts.
@@ -619,7 +631,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         return !isThere(offset, std::min(size, offset + kReadyBytes));
     }
 
-    void addWaiter(std::uint64_t offset, std::function<void(std::optional<std::string>)> done, core::Lifetime waiterOwner) {
+    void addWaiter(std::uint64_t offset, std::function<void(core::Result<void>)> done, core::Lifetime waiterOwner) {
         const std::scoped_lock lock(mutex);
         waiters.push_back({.offset = offset, .deadline = std::chrono::steady_clock::now() + options.timeout, .done = std::move(done), .owner = std::move(waiterOwner)});
     }
@@ -635,7 +647,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
                     continue;
                 }
 
-                std::optional<std::string> answer;
+                core::Result<void> answer;
                 const bool missing = isMissing(waiter->offset);
                 if (failure) {
                     answer = *failure;
@@ -643,24 +655,24 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
                     ++waiter;
                     continue;
                 } else if (missing) {
-                    answer = std::format("The file \"{}\" sent no bytes for {} seconds. {}", address, getTimeoutSeconds(), lastFailure);
+                    answer = makeLate();
                 }
 
-                answers.push_back({.done = std::move(waiter->done), .failure = std::move(answer)});
+                answers.push_back({.done = std::move(waiter->done), .result = std::move(answer)});
                 waiter = waiters.erase(waiter);
             }
         }
 
         core::FailureList failures;
         for (Answer& answer : answers) {
-            failures.attempt([&answer] { answer.done(std::move(answer.failure)); });
+            failures.attempt([&answer] { answer.done(std::move(answer.result)); });
         }
 
         answers.clear();
         failures.raise();
     }
 
-    void fail(std::string reason) {
+    void fail(core::Failure reason) {
         if (failure) {
             return;
         }
@@ -720,7 +732,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     std::uint64_t size = kUnknownSize;
     std::string tag;
     std::string validator;
-    std::optional<std::string> failure;
+    std::optional<core::Failure> failure;
     std::string lastFailure;
     std::chrono::steady_clock::time_point retryAt{};
     std::chrono::milliseconds pause = kFirstPause;
@@ -743,12 +755,18 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     std::fstream file;
 };
 
+RemoteFile::Error::Error(core::Failure reason) : std::runtime_error(reason.message), failure(std::move(reason)) {}
+
+core::Failure RemoteFile::Error::getFailure() const {
+    return failure;
+}
+
 RemoteFile::RemoteFile(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
 RemoteFile::~RemoteFile() {
     {
         const std::scoped_lock lock(state->mutex);
-        state->fail(std::format("The file \"{}\" closed.", state->address));
+        state->fail({.code = std::string(core::Failure::kCancelled), .message = std::format("The file \"{}\" closed.", state->address)});
     }
 
     state->discard();
@@ -769,7 +787,7 @@ void RemoteFile::awaitAnswer() {
     state->awaitAnswer();
 }
 
-void RemoteFile::whenReady(std::uint64_t offset, std::function<void(std::optional<std::string>)> done, core::Lifetime owner) {
+void RemoteFile::whenReady(std::uint64_t offset, std::function<void(core::Result<void>)> done, core::Lifetime owner) {
     state->addWaiter(offset, std::move(done), std::move(owner));
 }
 
@@ -800,7 +818,7 @@ bool RemoteFile::isWaiting(std::uint64_t offset) noexcept {
         return state->isWaiting(offset);
     } catch (const std::exception& exception) {
         const std::scoped_lock lock(state->mutex);
-        state->fail(core::ExceptionText::describe(exception));
+        state->fail(core::Failure::from(exception));
         return false;
     }
 }
@@ -822,7 +840,7 @@ void RemoteFile::setReadAhead(std::uint64_t bytes) {
 
 void RemoteFile::close(const std::string& reason) {
     const std::scoped_lock lock(state->mutex);
-    state->fail(reason);
+    state->fail({.code = std::string(core::Failure::kCancelled), .message = reason});
 }
 
 } // namespace haylen::net

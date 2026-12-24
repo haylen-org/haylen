@@ -12,6 +12,7 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/net/Http.hpp"
 #include "support/ContentServer.hpp"
 #include "support/LoopbackServer.hpp"
@@ -78,8 +79,8 @@ class HttpTest : public ::testing::Test {
             .onHead = [&outcome](const Http::Head& head) { outcome.head = head; },
             .onChunk = [&outcome](std::string_view chunk) { outcome.body.append(chunk); },
             .onProgress = [&outcome](const Http::Progress& progress) { outcome.progress.push_back(progress); },
-            .onComplete = [&outcome](std::optional<Http::Failure> failure) {
-                outcome.failure = std::move(failure);
+            .onComplete = [&outcome](const core::Result<void, Http::Failure>& result) {
+                outcome.failure = result.isOk() ? std::nullopt : std::optional(result.getFailure());
                 outcome.done = true;
             },
         }, std::move(options));
@@ -127,12 +128,11 @@ TEST_F(HttpTest, SendsARequestAndAnswersTheWholeResponse) {
     client.send({.url = url()}, [&result](Http::Result value) { result = std::move(value); });
 
     ASSERT_TRUE(pumpUntil([&result] { return result.has_value(); }));
-    ASSERT_FALSE(result->failure) << result->failure->message;
-    ASSERT_TRUE(result->response);
-    EXPECT_EQ(result->response->head.status, 200);
-    EXPECT_TRUE(result->response->head.isOk());
-    EXPECT_EQ(result->response->head.contentLength, kFileSize);
-    EXPECT_EQ(result->response->body, file);
+    ASSERT_TRUE(result->isOk()) << result->getFailure().message;
+    EXPECT_EQ(result->getValue().head.status, 200);
+    EXPECT_TRUE(result->getValue().head.isOk());
+    EXPECT_EQ(result->getValue().head.contentLength, kFileSize);
+    EXPECT_EQ(result->getValue().body, file);
 }
 
 TEST_F(HttpTest, StreamsTheBodyInPiecesAfterTheHead) {
@@ -155,10 +155,9 @@ TEST_F(HttpTest, AnswersAStatusOfAnErrorAsAResponse) {
     client.send({.url = url()}, [&result](Http::Result value) { result = std::move(value); });
 
     ASSERT_TRUE(pumpUntil([&result] { return result.has_value(); }));
-    ASSERT_FALSE(result->failure) << result->failure->message;
-    ASSERT_TRUE(result->response);
-    EXPECT_EQ(result->response->head.status, 404);
-    EXPECT_FALSE(result->response->head.isOk());
+    ASSERT_TRUE(result->isOk()) << result->getFailure().message;
+    EXPECT_EQ(result->getValue().head.status, 404);
+    EXPECT_FALSE(result->getValue().head.isOk());
 }
 
 TEST_F(HttpTest, ReportsAServerThatCannotBeReachedWithTheHint) {
@@ -248,7 +247,7 @@ TEST_F(HttpTest, LetsGoOfTheCallbacksOfARequestThatNeverCompletesWhenItEnds) {
     const auto sentinel = std::make_shared<int>(0);
     {
         Http ending(jobs);
-        const Http::Transfer transfer = ending.stream({.url = url()}, {.onComplete = [sentinel](std::optional<Http::Failure>) {}});
+        const Http::Transfer transfer = ending.stream({.url = url()}, {.onComplete = [sentinel](const core::Result<void, Http::Failure>&) {}});
         ASSERT_TRUE(pumpUntil([this] { return server.getAnswering() > 0; }));
         transfer.cancel();
     }
@@ -265,15 +264,15 @@ TEST_F(HttpTest, PassesEveryRequestThroughItsInterceptorsBeforeItLeaves) {
     std::optional<Http::Result> result;
     const Http::Transfer transfer = client.send({.url = url("files/missing.bin")}, [&result](Http::Result value) { result = std::move(value); });
     ASSERT_TRUE(pumpUntil([&result, &interceptor] { return result.has_value() && !interceptor->results.empty(); }));
-    ASSERT_FALSE(result->failure) << result->failure->message;
-    EXPECT_EQ(result->response->head.status, 206);
-    EXPECT_EQ(result->response->body, file.substr(0, 10));
+    ASSERT_TRUE(result->isOk()) << result->getFailure().message;
+    EXPECT_EQ(result->getValue().head.status, 206);
+    EXPECT_EQ(result->getValue().body, file.substr(0, 10));
     EXPECT_EQ(interceptor->numbers, std::vector<std::uint64_t>{transfer.getNumber()});
 
     ASSERT_EQ(interceptor->completed.size(), 1U);
     EXPECT_EQ(interceptor->completed[0].url, url());
     EXPECT_EQ(interceptor->completed[0].headers, (Http::Headers{{"Range", "bytes=0-9"}}));
-    EXPECT_EQ(interceptor->results[0].response->head.status, 206);
+    EXPECT_EQ(interceptor->results[0].getValue().head.status, 206);
 
     owner.end();
     const Outcome outcome = run({.url = url()});

@@ -16,6 +16,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace varn::http::client {
 class HttpClient;
@@ -96,10 +97,7 @@ class Http final {
     };
 
     // The answer of `send`: the response, whatever its status, or the failure of the request itself.
-    struct Result {
-        std::optional<Response> response;
-        std::optional<Failure> failure;
-    };
+    using Result = core::Result<Response, Failure>;
 
     // The bytes of the body that arrived, and all of them when the server said how many.
     struct Progress {
@@ -107,12 +105,12 @@ class Http final {
         std::optional<std::uint64_t> total;
     };
 
-    // The callbacks of `stream`, each of which may be empty. The head comes first, then the pieces of the body as they arrive with the progress after each, and the completion runs exactly once, with no failure when the whole body arrived.
+    // The callbacks of `stream`, each of which may be empty. The head comes first, then the pieces of the body as they arrive with the progress after each, and the completion runs exactly once, without a failure when the whole body arrived.
     struct Callbacks {
         std::function<void(const Head&)> onHead{};
         std::function<void(std::string_view)> onChunk{};
         std::function<void(const Progress&)> onProgress{};
-        std::function<void(std::optional<Failure>)> onComplete{};
+        std::function<void(core::Result<void, Failure>)> onComplete{};
     };
 
     // The owner of a request, whose end cancels the request at its next news and drops every callback that would reach it.

@@ -132,7 +132,7 @@ Returns a promise of a streamed [`Sound`](#sound) that plays a file of a server,
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-The sound of a server that answers ranges seeks anywhere, and the sound of a server that sends the whole file seeks inside its cache. A live source, whose answer tells no length, gives a sound whose `seekable` is `false`, whose voices play forward only. The promise rejects with the message of the server, such as a status of `404`, with the code `unsupported` in an app without the plugin `haylen.net.remote-files`, and with a message that says what to raise when the read-ahead takes more than half of the cache.
+The sound of a server that answers ranges seeks anywhere, and the sound of a server that sends the whole file seeks inside its cache. A live source, whose answer tells no length, gives a sound whose `seekable` is `false`, whose voices play forward only. The promise rejects with the code `timeout` for a server that does not answer or sends no bytes within `timeout`, with `offline`, `interrupted`, `tls` or another code of a request that failed for a server that the app could not reach, with `failed` and the message of the server for an answer that it refuses, such as a status of `404`, with the code `unsupported` in an app without the plugin `haylen.net.remote-files`, and with a message that says what to raise when the read-ahead takes more than half of the cache.
 
 ```lua
 local async = require('async')

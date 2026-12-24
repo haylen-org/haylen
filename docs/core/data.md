@@ -201,13 +201,13 @@ The functions wait for the disk, so the frame thread calls the forms with the su
 ```cpp
 #include "haylen/io/ZipFile.hpp"
 
-using haylen::core::JobSystem;
+using haylen::core::Result;
 using haylen::io::ZipFile;
 
 // clang-format off
-ZipFile::extractAsync(engine.getJobs(), download, folder, [this](const JobSystem::Result<std::monostate>& extracted) {
+ZipFile::extractAsync(engine.getJobs(), download, folder, [this](const Result<void>& extracted) {
     if (!extracted.isOk()) {
-        showMessage(extracted.error);
+        showMessage(extracted.getFailure().message);
         return;
     }
     openLevels();
@@ -226,8 +226,7 @@ A browser keeps only what the user storage commits. To extract into the folder o
 // clang-format off
 storage.queue([download, folder = storage.getRoot() / "levels"] {
     ZipFile::extract(download, folder);
-    return std::monostate{};
-}, [this](const JobSystem::Result<std::monostate>& extracted) { finish(extracted); }, haylen::storage::UserStorage::Durability::Durable, lifetime.getLifetime());
+}, [this](const Result<void>& extracted) { finish(extracted); }, haylen::storage::UserStorage::Durability::Durable, lifetime.getLifetime());
 // clang-format on
 ```
 

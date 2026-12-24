@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/PackageReader.hpp"
 
@@ -49,7 +50,7 @@ std::shared_ptr<RemoteFile> RemoteFiles::start(const std::string& address, const
     {
         const std::scoped_lock lock(mutex);
         if (!closedReason.empty()) {
-            throw std::runtime_error(closedReason);
+            throw RemoteFile::Error({.code = std::string(core::Failure::kCancelled), .message = closedReason});
         }
 
         number = ++opened;
@@ -107,7 +108,7 @@ std::shared_ptr<RemoteFile> RemoteFiles::openArrived(const std::string& address,
         file->awaitAnswer();
     } catch (const io::PackageReader::Waiting&) {
         if (now >= entry.deadline) {
-            throw std::runtime_error(std::format("The server of \"{}\" did not answer within {} seconds.", address, std::chrono::duration_cast<std::chrono::seconds>(options.timeout).count()));
+            throw RemoteFile::Error({.code = std::string(RemoteFile::kTimeout), .message = std::format("The server of \"{}\" did not answer within {} seconds.", address, std::chrono::duration_cast<std::chrono::seconds>(options.timeout).count())});
         }
 
         const std::scoped_lock lock(mutex);
