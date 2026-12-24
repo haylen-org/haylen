@@ -84,6 +84,9 @@ class SourceGeometry2D final {
 
   private:
     static void requirePoint(math::Vec2 point);
+
+    // Throws `std::invalid_argument` for an outline that the geometry cannot add, before anything of it is kept.
+    void requireOutline(std::span<const math::Vec2> points) const;
     void add(std::vector<math::Vec2> points, std::uint8_t area);
 
     std::vector<std::string> areas;

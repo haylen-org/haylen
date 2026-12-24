@@ -330,6 +330,15 @@ TEST_F(NavMesh3DTest, RefusesPointsSoFarAwayThatTheirDistancesOverflow) {
 
     SourceGeometry3D far;
     EXPECT_EQ(errorOf([&far] { far.addSphere({.center = {2.0e12F, 0.0F, 0.0F}, .radius = 1.0F}); }), "Every center of a sphere of the geometry of a navigation mesh must be a finite number within a trillion meters of the origin.");
+
+    // A mesh whose last position is refused leaves nothing of the ones before it.
+    const std::vector<math::Vec3> broken{{0.0F, 0.0F, 0.0F}, {5000.0F, 0.0F, 0.0F}, {2.0e12F, 0.0F, 0.0F}};
+    SourceGeometry3D room = splitRoom(2.0F);
+    const math::Box3D bounds = room.getBounds();
+    const std::size_t areas = room.getAreas().size();
+    EXPECT_THROW(room.addMesh(broken, {}, math::Mat4::identity(), "road"), std::invalid_argument);
+    EXPECT_EQ(room.getBounds(), bounds);
+    EXPECT_EQ(room.getAreas().size(), areas);
 }
 
 TEST_F(NavMesh3DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {

@@ -125,6 +125,25 @@ class SourceGeometry3D final {
     [[nodiscard]] static SourceGeometry3D fromLists(const Lists& lists);
 
   private:
+    // What one call adds. A call that ends early, such as with a point that is not finite, leaves the geometry as it was, unless it kept the addition.
+    class Addition final {
+      public:
+        explicit Addition(SourceGeometry3D& target) noexcept;
+        ~Addition();
+
+        Addition(const Addition&) = delete;
+        Addition& operator=(const Addition&) = delete;
+
+        void keep() noexcept;
+
+      private:
+        SourceGeometry3D& geometry;
+        std::size_t areaCount;
+        std::size_t valueCount;
+        math::Box3D bounds;
+        bool kept = false;
+    };
+
     static constexpr float kNoPoint = std::numeric_limits<float>::max();
 
     static math::Vec3 requireFinite(math::Vec3 point, std::string_view what);
@@ -135,7 +154,7 @@ class SourceGeometry3D final {
     void addTriangle(std::int32_t a, std::int32_t b, std::int32_t c, std::uint8_t area);
 
     // Adds the triangles of a surface of revolution around the segment from `start` to `end`, from rings of points at the offsets from `start` along it and the radii around it, closed by fans around both ends.
-    void addRevolution(math::Vec3 start, math::Vec3 end, std::span<const float> offsets, std::span<const float> radii, std::uint8_t area);
+    void addRevolution(math::Vec3 start, math::Vec3 end, std::span<const float> offsets, std::span<const float> radii, std::string_view area);
 
     std::vector<std::string> areas;
     std::vector<float> vertices;

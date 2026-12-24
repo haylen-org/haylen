@@ -49,7 +49,7 @@ void SourceGeometry2D::requireLink(const NavLink2D& link) {
     }
 }
 
-void SourceGeometry2D::add(std::vector<math::Vec2> points, std::uint8_t area) {
+void SourceGeometry2D::requireOutline(std::span<const math::Vec2> points) const {
     if (points.size() < 3) {
         throw std::invalid_argument("A polygon of the geometry of a navigation mesh needs at least three points.");
     }
@@ -60,7 +60,9 @@ void SourceGeometry2D::add(std::vector<math::Vec2> points, std::uint8_t area) {
     for (const math::Vec2 point : points) {
         requirePoint(point);
     }
+}
 
+void SourceGeometry2D::add(std::vector<math::Vec2> points, std::uint8_t area) {
     const math::Rect2D outline = math::Geometry2D::bounds(points);
     bounds = polygons.empty() ? outline : bounds.merged(outline);
     pointCount += points.size();
@@ -68,8 +70,8 @@ void SourceGeometry2D::add(std::vector<math::Vec2> points, std::uint8_t area) {
 }
 
 void SourceGeometry2D::addPolygon(std::span<const math::Vec2> outline, std::string_view area) {
-    const std::uint8_t areaId = requireArea(area);
-    add(std::vector<math::Vec2>(outline.begin(), outline.end()), areaId);
+    requireOutline(outline);
+    add(std::vector<math::Vec2>(outline.begin(), outline.end()), requireArea(area));
 }
 
 void SourceGeometry2D::addBox(math::Vec2 center, math::Vec2 halfExtents, float rotation, std::string_view area) {
@@ -77,13 +79,13 @@ void SourceGeometry2D::addBox(math::Vec2 center, math::Vec2 halfExtents, float r
         throw std::invalid_argument("A box of the geometry of a navigation mesh needs half extents of finite numbers above zero and a finite rotation.");
     }
 
-    const std::uint8_t areaId = requireArea(area);
     std::vector<math::Vec2> corners;
     for (const math::Vec2 corner : {math::Vec2{-1.0F, -1.0F}, math::Vec2{1.0F, -1.0F}, math::Vec2{1.0F, 1.0F}, math::Vec2{-1.0F, 1.0F}}) {
         corners.push_back(center + (corner * halfExtents).rotated(rotation));
     }
 
-    add(std::move(corners), areaId);
+    requireOutline(corners);
+    add(std::move(corners), requireArea(area));
 }
 
 void SourceGeometry2D::addCircle(const math::Circle2D& circle, std::string_view area) {
@@ -91,14 +93,14 @@ void SourceGeometry2D::addCircle(const math::Circle2D& circle, std::string_view 
         throw std::invalid_argument("A circle of the geometry of a navigation mesh needs a radius that is a finite number above zero.");
     }
 
-    const std::uint8_t areaId = requireArea(area);
     std::vector<math::Vec2> points;
     const float step = std::numbers::pi_v<float> * 2.0F / static_cast<float>(kShapeSegments);
     for (std::size_t index = 0; index < kShapeSegments; ++index) {
         points.push_back(circle.center + math::Vec2::fromAngle(step * static_cast<float>(index), circle.radius));
     }
 
-    add(std::move(points), areaId);
+    requireOutline(points);
+    add(std::move(points), requireArea(area));
 }
 
 void SourceGeometry2D::addLink(const NavLink2D& link) {
@@ -143,6 +145,7 @@ SourceGeometry2D SourceGeometry2D::fromLists(const Lists& lists) {
         }
 
         first += count;
+        geometry.requireOutline(outline);
         geometry.add(std::move(outline), static_cast<std::uint8_t>(area));
     }
     if (first != pointTotal) {

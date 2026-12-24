@@ -44,6 +44,22 @@ std::uint8_t SourceGeometry3D::requireArea(std::string_view name) {
     return static_cast<std::uint8_t>(areas.size());
 }
 
+SourceGeometry3D::Addition::Addition(SourceGeometry3D& target) noexcept : geometry(target), areaCount(target.areas.size()), valueCount(target.vertices.size()), bounds(target.bounds) {}
+
+SourceGeometry3D::Addition::~Addition() {
+    if (kept) {
+        return;
+    }
+
+    geometry.areas.resize(areaCount);
+    geometry.vertices.resize(valueCount);
+    geometry.bounds = bounds;
+}
+
+void SourceGeometry3D::Addition::keep() noexcept {
+    kept = true;
+}
+
 template <typename Value> void SourceGeometry3D::makeRoom(std::vector<Value>& list, std::size_t count) {
     // The room at least doubles, so a geometry of many small shapes moves its lists only a few times.
     const std::size_t needed = list.size() + count;
@@ -94,6 +110,7 @@ void SourceGeometry3D::addMesh(std::span<const math::Vec3> positions, std::span<
         }
     }
 
+    Addition addition(*this);
     const std::uint8_t areaId = requireArea(area);
     const std::size_t triangleCount = indices.empty() ? positions.size() / 3 : indices.size() / 3;
     reserve(positions.size(), triangleCount);
@@ -116,9 +133,11 @@ void SourceGeometry3D::addMesh(std::span<const math::Vec3> positions, std::span<
             addTriangle(first + a, first + b, first + c, areaId);
         }
     }
+    addition.keep();
 }
 
 void SourceGeometry3D::addBox(const math::Obb3D& box, std::string_view area) {
+    Addition addition(*this);
     const std::uint8_t areaId = requireArea(area);
     reserve(8, 12);
 
@@ -140,9 +159,10 @@ void SourceGeometry3D::addBox(const math::Obb3D& box, std::string_view area) {
         addTriangle(corners[face[0]], corners[face[1]], corners[face[2]], areaId);
         addTriangle(corners[face[0]], corners[face[2]], corners[face[3]], areaId);
     }
+    addition.keep();
 }
 
-void SourceGeometry3D::addRevolution(math::Vec3 start, math::Vec3 end, std::span<const float> offsets, std::span<const float> radii, std::uint8_t area) {
+void SourceGeometry3D::addRevolution(math::Vec3 start, math::Vec3 end, std::span<const float> offsets, std::span<const float> radii, std::string_view area) {
     const math::Vec3 axis = requireFinite(end - start, "axis of a shape");
     const float length = axis.getLength();
     const math::Vec3 up = length > 0.0F ? axis / length : math::Vec3::up();
@@ -150,6 +170,8 @@ void SourceGeometry3D::addRevolution(math::Vec3 start, math::Vec3 end, std::span
     const math::Vec3 side = math::Vec3::cross(helper, up).getNormalized();
     const math::Vec3 front = math::Vec3::cross(up, side);
 
+    Addition addition(*this);
+    const std::uint8_t areaId = requireArea(area);
     reserve(offsets.size() * kShapeSegments, offsets.size() * kShapeSegments * 2);
     std::vector<std::int32_t> rings;
     rings.reserve(offsets.size() * kShapeSegments);
@@ -169,8 +191,8 @@ void SourceGeometry3D::addRevolution(math::Vec3 start, math::Vec3 end, std::span
             const std::int32_t b = rings[ring * kShapeSegments + next];
             const std::int32_t c = rings[(ring + 1) * kShapeSegments + next];
             const std::int32_t d = rings[(ring + 1) * kShapeSegments + segment];
-            addTriangle(a, b, c, area);
-            addTriangle(a, c, d, area);
+            addTriangle(a, b, c, areaId);
+            addTriangle(a, c, d, areaId);
         }
     }
 
@@ -179,9 +201,10 @@ void SourceGeometry3D::addRevolution(math::Vec3 start, math::Vec3 end, std::span
     const std::size_t last = (offsets.size() - 1) * kShapeSegments;
     for (std::size_t segment = 0; segment < kShapeSegments; ++segment) {
         const std::size_t next = (segment + 1) % kShapeSegments;
-        addTriangle(bottom, rings[next], rings[segment], area);
-        addTriangle(top, rings[last + segment], rings[last + next], area);
+        addTriangle(bottom, rings[next], rings[segment], areaId);
+        addTriangle(top, rings[last + segment], rings[last + next], areaId);
     }
+    addition.keep();
 }
 
 void SourceGeometry3D::addSphere(const math::Sphere3D& sphere, std::string_view area) {
@@ -189,7 +212,6 @@ void SourceGeometry3D::addSphere(const math::Sphere3D& sphere, std::string_view 
         throw std::invalid_argument("The radius of a sphere of the geometry of a navigation mesh must be a finite number above zero.");
     }
 
-    const std::uint8_t areaId = requireArea(area);
     std::array<float, kShapeSegments / 2 - 1> offsets{};
     std::array<float, kShapeSegments / 2 - 1> radii{};
     for (std::size_t ring = 0; ring < offsets.size(); ++ring) {
@@ -199,7 +221,7 @@ void SourceGeometry3D::addSphere(const math::Sphere3D& sphere, std::string_view 
     }
 
     const math::Vec3 center = requireFinite(sphere.center, "center of a sphere");
-    addRevolution(center - math::Vec3{0.0F, sphere.radius, 0.0F}, center + math::Vec3{0.0F, sphere.radius, 0.0F}, offsets, radii, areaId);
+    addRevolution(center - math::Vec3{0.0F, sphere.radius, 0.0F}, center + math::Vec3{0.0F, sphere.radius, 0.0F}, offsets, radii, area);
 }
 
 void SourceGeometry3D::addCapsule(const math::Capsule3D& capsule, std::string_view area) {
@@ -207,7 +229,6 @@ void SourceGeometry3D::addCapsule(const math::Capsule3D& capsule, std::string_vi
         throw std::invalid_argument("The radius of a capsule of the geometry of a navigation mesh must be a finite number above zero.");
     }
 
-    const std::uint8_t areaId = requireArea(area);
     const math::Vec3 start = requireFinite(capsule.start, "end of a capsule");
     const math::Vec3 end = requireFinite(capsule.end, "end of a capsule");
     const float length = (end - start).getLength();
@@ -226,7 +247,7 @@ void SourceGeometry3D::addCapsule(const math::Capsule3D& capsule, std::string_vi
 
     const math::Vec3 direction = length > 0.0F ? (end - start) / length : math::Vec3::up();
     const math::Vec3 bottom = start - direction * capsule.radius;
-    addRevolution(bottom, bottom + direction * (length + capsule.radius * 2.0F), offsets, radii, areaId);
+    addRevolution(bottom, bottom + direction * (length + capsule.radius * 2.0F), offsets, radii, area);
 }
 
 void SourceGeometry3D::addCylinder(math::Vec3 start, math::Vec3 end, float radius, std::string_view area) {
@@ -234,11 +255,10 @@ void SourceGeometry3D::addCylinder(math::Vec3 start, math::Vec3 end, float radiu
         throw std::invalid_argument("The radius of a cylinder of the geometry of a navigation mesh must be a finite number above zero.");
     }
 
-    const std::uint8_t areaId = requireArea(area);
     const float length = (requireFinite(end, "end of a cylinder") - requireFinite(start, "end of a cylinder")).getLength();
     const std::array<float, 2> offsets{0.0F, length};
     const std::array<float, 2> radii{radius, radius};
-    addRevolution(start, end, offsets, radii, areaId);
+    addRevolution(start, end, offsets, radii, area);
 }
 
 void SourceGeometry3D::addHeightfield(const Heightfield& terrain, std::string_view area) {
@@ -255,6 +275,7 @@ void SourceGeometry3D::addHeightfield(const Heightfield& terrain, std::string_vi
         throw std::invalid_argument("The spacing of a heightfield of the geometry of a navigation mesh must be a finite number above zero.");
     }
 
+    Addition addition(*this);
     const std::uint8_t areaId = requireArea(area);
     const math::Vec3 origin = requireFinite(terrain.origin, "origin of a heightfield");
     reserve(terrain.heights.size(), (terrain.columns - 1) * (terrain.rows - 1) * 2);
@@ -276,6 +297,7 @@ void SourceGeometry3D::addHeightfield(const Heightfield& terrain, std::string_vi
             addTriangle(corner + 1, corner + columns, corner + columns + 1, areaId);
         }
     }
+    addition.keep();
 }
 
 void SourceGeometry3D::addVolume(const Volume& volume) {
@@ -286,7 +308,7 @@ void SourceGeometry3D::addVolume(const Volume& volume) {
         throw std::invalid_argument("The top of a volume of the geometry of a navigation mesh must be a finite number at or above its finite bottom.");
     }
 
-    MarkedVolume marked{.outline = {}, .bottom = volume.bottom, .top = volume.top, .area = requireArea(volume.area)};
+    MarkedVolume marked{.outline = {}, .bottom = volume.bottom, .top = volume.top};
     marked.outline.reserve(volume.outline.size() * 3);
     for (const math::Vec3 point : volume.outline) {
         requireFinite(point, "point of the outline of a volume");
@@ -295,6 +317,7 @@ void SourceGeometry3D::addVolume(const Volume& volume) {
         marked.outline.push_back(point.z);
     }
 
+    marked.area = requireArea(volume.area);
     volumes.push_back(std::move(marked));
 }
 
