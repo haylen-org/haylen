@@ -91,6 +91,8 @@ TEST_F(SnapshotsTest, KeepsTheStatesOfTwoSimulationsApart) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return early .. ' ' .. same .. ' ' .. tostring(snapshots.hasStep(0))"), "0 7 true nil false");
+    // What a collected owner holds ends at the end of the frame.
+    fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(leftStates:hasStep(1)) .. ' ' .. tostring(rightStates:hasStep(1))"), "false true");
 }
 
