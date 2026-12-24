@@ -162,13 +162,16 @@ void DrawLists2DService::addPathStroke(HaylenHandle list, HaylenHandle path, con
         .color = toColor(stroke.color, stroke.blend, blend),
         .join = core::ContractEnums::convert<Stroke::Join>(stroke.join, "join"),
         .cap = core::ContractEnums::convert<Stroke::Cap>(stroke.cap, "cap"),
-        .miterLimit = stroke.miterLimit == 0.0F ? Stroke{}.miterLimit : stroke.miterLimit,
         .texture = texture,
         .textureMode = core::ContractEnums::convert<Stroke::TextureMode>(stroke.textureMode, "texture mode"),
         .textureLength = stroke.textureLength,
         .dashes = stroke.dashes,
         .dashOffset = stroke.dashOffset,
     };
+    if (stroke.miterLimit != 0.0F) {
+        look.miterLimit = stroke.miterLimit;
+    }
+
     core::ContractError::asInvalidResult([&look] { StrokeBuilder::validate({}, look); });
 
     // The span of the dashes ends with the call, so the command keeps the lengths themselves.
