@@ -13,15 +13,18 @@
 #include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::animation2d {
-class AnimatorComponent2D;
-} // namespace haylen::animation2d
 
-namespace haylen::animation2d {
+class AnimatorComponent2D;
+class Animators2DService;
+class SkeletonModifiers2DService;
 
 // Registers the `spriteAtlas2d` asset type for sprite atlas JSON, whose image shares the texture cache, and the `skeleton2d` asset type for `.skeleton` files, whose atlas shares the atlas cache. As it starts, it adds the `animator2d` component type of 2D nodes to the registry of the nodes plugin when the app has that plugin, which plays the clips of a skeleton on a pose with the tracks and the blend nodes that plugins add to the animation plugin `haylen.animation`, and its update, which follows the update of the nodes plugin, runs the skeleton modifiers of the animators over the poses that the clips wrote and then the listeners of the events that the animators passed in that phase. It follows the sprite animators, clip players and batch animators that the app creates and updates itself, so an app that redraws on change draws while one of them plays, as the nodes plugin does for its animators.
 class Animation2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.animation2d.Animation2D";
+
+    Animation2DPlugin();
+    ~Animation2DPlugin() override;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -52,6 +55,8 @@ class Animation2DPlugin final : public core::Plugin {
 
     std::shared_ptr<AnimatorComponent2D> animatorType;
     SkeletonModifiers2D skeletonModifiers;
+    std::unique_ptr<SkeletonModifiers2DService> skeletonModifiersService;
+    std::unique_ptr<Animators2DService> animators;
     HaylenObject animationObject{};
     HaylenObject nodesObject{};
     core::LiveObjects<SpriteAnimator2D> spriteAnimators;

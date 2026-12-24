@@ -5,13 +5,18 @@
 #include <vector>
 
 #include "2d/animation/AnimatorComponent2D.hpp"
+#include "2d/animation/Animators2DService.hpp"
+#include "2d/animation/SkeletonModifiers2DService.hpp"
+#include "haylen/2d/animation/Animators2DClient.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/2d/animation/SkeletonModifiers2DClient.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
@@ -21,10 +26,16 @@
 
 namespace haylen::animation2d {
 
+Animation2DPlugin::Animation2DPlugin() : skeletonModifiersService(std::make_unique<SkeletonModifiers2DService>(skeletonModifiers)), animators(std::make_unique<Animators2DService>(*this)) {}
+
+Animation2DPlugin::~Animation2DPlugin() = default;
+
 void Animation2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.animation2d");
     definition.setName("2D animation");
     definition.provide(*this);
+    definition.provide(SkeletonModifiers2DClient::kName, skeletonModifiersService->getObject());
+    definition.provide(Animators2DClient::kName, animators->getObject());
     definition.require(animation::AnimationPlugin::kService, animationObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Animation2DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -86,6 +97,9 @@ void Animation2DPlugin::start(core::Engine& engine) {
     }, getLifetime());
     // clang-format on
 
+    skeletonModifiersService->start(engine.getKernel().getLifetimes());
+    animators->start(engine);
+
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     animatorType = std::make_shared<AnimatorComponent2D>(engine.getTypes(), engine.getService<animation::AnimationPlugin>());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
@@ -97,6 +111,7 @@ void Animation2DPlugin::stop(core::Engine&) {
     spriteAnimators.clear();
     clipPlayers.clear();
     batches.clear();
+    skeletonModifiersService->stop();
     skeletonModifiers = {};
 }
 

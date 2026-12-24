@@ -1,3 +1,4 @@
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `0688fc64cddff5dfe4ad6fee8d1b6ca1a86d7e1e0e2879099ebc6e1d0e6f1fa2`.
 #pragma once
 
 #include <array>
@@ -6,9 +7,8 @@
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::animation {
-
-// How a layer of an animator puts its clip over the layers under it, in 2D and in 3D alike: it moves each part toward the clip, or adds the difference of the clip from its reference, as a wave over a walk. The reference of a 2D clip is the rest pose of its skeleton, which its turns, moves and scales already differ from, while a 3D clip holds whole values, which `animation3d::Clip3D::toAdditive` makes differences from the pose of another clip.
-enum class LayerMode : std::uint8_t {
+// How a layer of an animator puts its clip over the layers under it, in 2D and in 3D alike.
+enum class LayerMode : std::uint32_t {
     Override,
     Additive,
 };

@@ -2,6 +2,154 @@
   "context": "animation",
   "documentation": "The animation that both dimensions share, which the built-in plugin `haylen.animation` provides, with the tracks and the blend nodes that plugins add by name: a track carries a value of the plugin in the clips of characters, such as a parameter of a material, and a blend node sets the weights of the layers of an animator from a parameter that the app moves, such as the speed and the direction of a walk.",
   "luaModules": ["haylen.animation"],
+  "enums": [
+    {
+      "name": "Loop",
+      "documentation": "What a clip or a sprite animation does at its ends, in 2D and in 3D alike.",
+      "values": [
+        {
+          "name": "loop",
+          "documentation": "It starts again from the other end."
+        },
+        {
+          "name": "once",
+          "documentation": "It stops there and reports that it ended."
+        },
+        {
+          "name": "pingPong",
+          "documentation": "It turns and plays the other way."
+        }
+      ]
+    },
+    {
+      "name": "LayerMode",
+      "documentation": "How a layer of an animator puts its clip over the layers under it, in 2D and in 3D alike.",
+      "values": [
+        {
+          "name": "override",
+          "documentation": "It moves each part toward the clip."
+        },
+        {
+          "name": "additive",
+          "documentation": "It adds the difference of the clip from its reference, as a wave over a walk. The reference of a 2D clip is the rest pose of its skeleton, while a 3D clip holds whole values, which `toAdditive` of the clip makes differences from the pose of another clip."
+        }
+      ]
+    },
+    {
+      "name": "AnimatorEvent",
+      "documentation": "What an animator reports, in 2D and in 3D alike.",
+      "values": [
+        {
+          "name": "event",
+          "documentation": "A clip passed one of its events, such as a footstep."
+        },
+        {
+          "name": "complete",
+          "documentation": "A clip that plays once reached its end."
+        }
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "BoneWeight",
+      "documentation": "The share of a bone in a mask.",
+      "fields": [
+        {
+          "name": "bone",
+          "type": "string",
+          "documentation": "The name of the bone."
+        },
+        {
+          "name": "weight",
+          "type": "f32",
+          "documentation": "How much of the layer the bone takes, from 0 to 1."
+        }
+      ]
+    },
+    {
+      "name": "AnimatorLayer",
+      "documentation": "A layer over the clip of an animator, in 2D and in 3D alike.",
+      "fields": [
+        {
+          "name": "clip",
+          "type": "string",
+          "documentation": "The name of the clip that the layer plays."
+        },
+        {
+          "name": "mode",
+          "type": "enum<LayerMode>",
+          "documentation": "How the layer puts its clip over the layers under it."
+        },
+        {
+          "name": "weight",
+          "type": "f32",
+          "documentation": "How much of the layer shows, from 0 to 1."
+        },
+        {
+          "name": "mask",
+          "type": "list<struct<BoneWeight>>",
+          "documentation": "The bones that the layer moves, or none for every bone that the clip moves."
+        },
+        {
+          "name": "loop",
+          "type": "enum<Loop>",
+          "documentation": "What the clip does at its ends."
+        },
+        {
+          "name": "speed",
+          "type": "f32",
+          "documentation": "How fast the clip plays, such as 1, or below 0 to play backward."
+        },
+        {
+          "name": "sync",
+          "type": "bool",
+          "documentation": "Whether the clip keeps step with the clip of the animator, at the same share of one pass."
+        },
+        {
+          "name": "holding",
+          "type": "bool",
+          "documentation": "Whether a clip that plays once holds its last pose once it ends, or leaves the parts it moves to the layers under it."
+        }
+      ]
+    },
+    {
+      "name": "AnimatorMoment",
+      "documentation": "What a listener of an animator hears.",
+      "fields": [
+        {
+          "name": "tree",
+          "type": "u64",
+          "documentation": "The key of the tree of the animator."
+        },
+        {
+          "name": "node",
+          "type": "u64",
+          "documentation": "The key of the node of the animator."
+        },
+        {
+          "name": "event",
+          "type": "enum<AnimatorEvent>",
+          "documentation": "What happened."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "documentation": "The name of the event, or of the clip that ended."
+        },
+        {
+          "name": "time",
+          "type": "f32",
+          "documentation": "The time in the clip, in seconds."
+        },
+        {
+          "name": "data",
+          "type": "variant",
+          "documentation": "The data that the file or the app gave the event, or nothing."
+        }
+      ]
+    }
+  ],
   "interfaces": [
     {
       "name": "Track",

@@ -539,11 +539,12 @@ The tables list every registry of the contract by its context. The column `Lua` 
 
 | Registry | What a plugin adds | Lua | Example |
 | --- | --- | --- | --- |
+| `haylen.animation2d.SkeletonModifiers2D` | Kinds of skeleton modifiers, such as a cape that swings. | `animation2d.addModifierKind` | [Animators from plugins](../2d/animation.md#animators-from-plugins) |
 | `haylen.navigation2d.Backends2D` | Path finders. | - | [2D navigation](../2d/navigation.md#backends) |
 | `haylen.particles2d.Modules` | Changes to the particles of an emitter. | - | [Modules of plugins](../2d/particles.md#modules-of-plugins) |
 | `haylen.physics2d.Backends2D` | Physics engines. | - | [2D physics](../2d/physics.md#backends-of-the-plugin-contract) |
 
-The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage, as the gauge of the [native plugin](#a-native-plugin) does, `haylen.lighting2d.Lighting2D` tells how much light a place gets, as [2D lighting](../2d/lighting.md#lights-from-plugins) shows, `haylen.physics2d.Worlds2D` adds hooks to the steps of a world, as [2D physics](../2d/physics.md#backends-of-the-plugin-contract) describes, and a plugin makes and asks the spatial structures of the engine through [`haylen.spatial2d.Indexes2D`](../2d/spatial.md#indexes-from-plugins). The materials of `haylen.graphics2d.Materials2D` shade its draws with [shaders of its own](../2d/graphics.md#draw-lists-of-plugins-of-any-language).
+The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage, as the gauge of the [native plugin](#a-native-plugin) does, `haylen.lighting2d.Lighting2D` tells how much light a place gets, as [2D lighting](../2d/lighting.md#lights-from-plugins) shows, `haylen.animation2d.Animators2D` reaches the layers, the modifiers, the poses and the events of characters, as [2D animation](../2d/animation.md#animators-from-plugins) shows, `haylen.physics2d.Worlds2D` adds hooks to the steps of a world, as [2D physics](../2d/physics.md#backends-of-the-plugin-contract) describes, and a plugin makes and asks the spatial structures of the engine through [`haylen.spatial2d.Indexes2D`](../2d/spatial.md#indexes-from-plugins). The materials of `haylen.graphics2d.Materials2D` shade its draws with [shaders of its own](../2d/graphics.md#draw-lists-of-plugins-of-any-language).
 
 ### 3D
 

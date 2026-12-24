@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `203a9ed49a1b8aa980fcd37f4ad88659909059058333453bc5ae03060f8b420c`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `50a8a57ae1129985882e7007ac42bbe0df714215d5210b252e9450ca6e427f9c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,6 +9,56 @@ extern "C" {
 #endif
 
 // The animation that both dimensions share, which the built-in plugin `haylen.animation` provides, with the tracks and the blend nodes that plugins add by name: a track carries a value of the plugin in the clips of characters, such as a parameter of a material, and a blend node sets the weights of the layers of an animator from a parameter that the app moves, such as the speed and the direction of a walk.
+
+// What a clip or a sprite animation does at its ends, in 2D and in 3D alike.
+enum HaylenAnimationLoop { HAYLEN_ANIMATION_LOOP_LOOP = 0, HAYLEN_ANIMATION_LOOP_ONCE = 1, HAYLEN_ANIMATION_LOOP_PING_PONG = 2 };
+
+// How a layer of an animator puts its clip over the layers under it, in 2D and in 3D alike.
+enum HaylenAnimationLayerMode { HAYLEN_ANIMATION_LAYER_MODE_OVERRIDE = 0, HAYLEN_ANIMATION_LAYER_MODE_ADDITIVE = 1 };
+
+// What an animator reports, in 2D and in 3D alike.
+enum HaylenAnimationAnimatorEvent { HAYLEN_ANIMATION_ANIMATOR_EVENT_EVENT = 0, HAYLEN_ANIMATION_ANIMATOR_EVENT_COMPLETE = 1 };
+
+// The share of a bone in a mask.
+typedef struct HaylenAnimationBoneWeight {
+    HaylenStruct header;
+    HaylenString bone;
+    float weight;
+} HaylenAnimationBoneWeight;
+
+// The id of the type of `HaylenAnimationBoneWeight`, the hash of `haylen.animation.BoneWeight`.
+static const uint64_t HAYLEN_ANIMATION_BONE_WEIGHT_TYPE = 0xB67039D377F1AF9CULL;
+
+// A layer over the clip of an animator, in 2D and in 3D alike.
+typedef struct HaylenAnimationAnimatorLayer {
+    HaylenStruct header;
+    HaylenString clip;
+    uint32_t mode;
+    float weight;
+    const HaylenAnimationBoneWeight* mask;
+    size_t maskCount;
+    uint32_t loop;
+    float speed;
+    bool sync;
+    bool holding;
+} HaylenAnimationAnimatorLayer;
+
+// The id of the type of `HaylenAnimationAnimatorLayer`, the hash of `haylen.animation.AnimatorLayer`.
+static const uint64_t HAYLEN_ANIMATION_ANIMATOR_LAYER_TYPE = 0xB0B7C28E66DFFA34ULL;
+
+// What a listener of an animator hears.
+typedef struct HaylenAnimationAnimatorMoment {
+    HaylenStruct header;
+    uint64_t tree;
+    uint64_t node;
+    uint32_t event;
+    HaylenString name;
+    float time;
+    HaylenVariant data;
+} HaylenAnimationAnimatorMoment;
+
+// The id of the type of `HaylenAnimationAnimatorMoment`, the hash of `haylen.animation.AnimatorMoment`.
+static const uint64_t HAYLEN_ANIMATION_ANIMATOR_MOMENT_TYPE = 0xB362333E520B921BULL;
 
 // The value of one target of the track that an animator reached in an update, which stays valid for the call alone.
 typedef struct HaylenAnimationTrackSample {

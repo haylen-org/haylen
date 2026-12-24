@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d6404baed30a72dd45cfe9cffee4ed5d030492752bd0da740e2941849c41b240`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f103986edb81802f28f07e832a1c5fbc71093074232f626410a59f36bece996`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include <span>
 #include <string_view>
 
+#include "haylen/lua/2d/animation/SkeletonModifiers2DClientBinding.hpp"
 #include "haylen/lua/2d/particles/ModulesClientBinding.hpp"
 #include "haylen/lua/2d/procedural/Generators2DClientBinding.hpp"
 #include "haylen/lua/2d/spatial/Indexes2DClientBinding.hpp"
@@ -245,6 +246,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ai::CurveShapeClientBinding::kMetatable, haylen::lua::ai::CurveShapeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::animation::TracksClientBinding::kMetatable, haylen::lua::animation::TracksClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::animation::BlendNodesClientBinding::kMetatable, haylen::lua::animation::BlendNodesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::animation2d::SkeletonModifiers2DClientBinding::kMetatable, haylen::lua::animation2d::SkeletonModifiers2DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::animation3d::SkeletonModifiers3DClientBinding::kMetatable, haylen::lua::animation3d::SkeletonModifiers3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::MixerClientBinding::kMetatable, haylen::lua::audio::MixerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SessionClientBinding::kMetatable, haylen::lua::audio::SessionClientBinding::getMethods());

@@ -1,0 +1,981 @@
+{
+  "context": "animation2d",
+  "documentation": "The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, and the animators of the 2D nodes with their layers, their modifiers, their poses and their events.",
+  "luaModules": [
+    "haylen.animation2d"
+  ],
+  "interfaces": [
+    {
+      "name": "Skeleton2D",
+      "documentation": "The skeleton of a character: its bones by their indices, each after its parent. It is valid during the call that received it, on the frame thread.",
+      "lua": {
+        "reason": "A script reads the bones of a skeleton from the `Skeleton2D` of `haylen.animation2d`, and only the modifiers of plugins receive this one."
+      },
+      "structs": [
+        {
+          "name": "Transform",
+          "documentation": "A place, a turn and a scale, such as those of a bone in the space of its parent, where y grows downward.",
+          "fields": [
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "The position in pixels."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The rotation in radians."
+            },
+            {
+              "name": "scale",
+              "type": "vec2",
+              "documentation": "The scale along each axis, such as (1, 1)."
+            }
+          ]
+        },
+        {
+          "name": "Bone",
+          "documentation": "A bone of a skeleton.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the bone, which is unique in its skeleton and stays valid during the call that hands it over."
+            },
+            {
+              "name": "parent",
+              "type": "i64",
+              "documentation": "The index of the parent, which is lower than the index of the bone, or -1 for the root."
+            },
+            {
+              "name": "rest",
+              "type": "struct<Skeleton2D.Transform>",
+              "documentation": "The transform of the bone at rest, in the space of its parent."
+            },
+            {
+              "name": "length",
+              "type": "f32",
+              "documentation": "The length of the bone along its x axis, in pixels, or 0 for a bone without one."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getBoneCount",
+          "documentation": "Returns how many bones the skeleton holds.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u64",
+            "documentation": "The count."
+          }
+        },
+        {
+          "name": "getBone",
+          "documentation": "Returns a bone by its index.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "bone",
+              "type": "u64",
+              "documentation": "The index of the bone, below the count."
+            }
+          ],
+          "returns": {
+            "type": "struct<Bone>",
+            "documentation": "The bone."
+          }
+        },
+        {
+          "name": "findBone",
+          "documentation": "Finds a bone by its name.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the bone."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The index of the bone."
+          }
+        }
+      ]
+    },
+    {
+      "name": "ModifierPose2D",
+      "documentation": "The pose of a character that a skeleton modifier moves in one update, as the clips, the constraints of the skeleton and the modifiers before it left it. A bone is an index of the skeleton that the modifier was bound to, and the space of the skeleton is the space of the node of the animator. The pose is valid during the call that received it, on the frame thread.",
+      "lua": {
+        "reason": "The modifiers of a script move the `ModifierPose2D` of `haylen.animation2d`, which offers the same functions."
+      },
+      "functions": [
+        {
+          "name": "getDeltaSeconds",
+          "documentation": "Returns the seconds of the update.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "f32",
+            "documentation": "The seconds."
+          }
+        },
+        {
+          "name": "getWorld",
+          "documentation": "Returns the transform that takes the space of the skeleton into the world.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Skeleton2D.Transform>",
+            "documentation": "The transform of the skeleton."
+          }
+        },
+        {
+          "name": "getLocal",
+          "documentation": "Returns the transform of a bone in the space of its parent.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "bone",
+              "type": "u64",
+              "documentation": "The index of the bone."
+            }
+          ],
+          "returns": {
+            "type": "struct<Skeleton2D.Transform>",
+            "documentation": "The transform."
+          }
+        },
+        {
+          "name": "setLocal",
+          "documentation": "Sets the transform of a bone in the space of its parent, which the bones under it follow.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "bone",
+              "type": "u64",
+              "documentation": "The index of the bone."
+            },
+            {
+              "name": "transform",
+              "type": "struct<Skeleton2D.Transform>",
+              "documentation": "The transform."
+            }
+          ]
+        },
+        {
+          "name": "getModel",
+          "documentation": "Returns the transform of a bone in the space of the skeleton, without the shear that a parent scaled differently on each axis gives a turned bone.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "bone",
+              "type": "u64",
+              "documentation": "The index of the bone."
+            }
+          ],
+          "returns": {
+            "type": "struct<Skeleton2D.Transform>",
+            "documentation": "The transform."
+          }
+        },
+        {
+          "name": "setModel",
+          "documentation": "Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "bone",
+              "type": "u64",
+              "documentation": "The index of the bone."
+            },
+            {
+              "name": "transform",
+              "type": "struct<Skeleton2D.Transform>",
+              "documentation": "The transform."
+            }
+          ]
+        },
+        {
+          "name": "rotateModel",
+          "documentation": "Turns a bone around its own position by an angle in the space of the skeleton, so the bones under it follow.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "bone",
+              "type": "u64",
+              "documentation": "The index of the bone."
+            },
+            {
+              "name": "radians",
+              "type": "f32",
+              "documentation": "The angle, clockwise on the screen for a character that is not mirrored."
+            }
+          ]
+        },
+        {
+          "name": "getTarget",
+          "documentation": "Returns where the target of the modifier is in the space of the skeleton: the node that the app gave it, as the tree places it in this update, or the transform that the app gave it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Skeleton2D.Transform>",
+            "documentation": "The transform of the target."
+          }
+        },
+        {
+          "name": "toSkeleton",
+          "documentation": "Takes a transform in the world into the space of the skeleton.",
+          "thread": "frame",
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "transform",
+              "type": "struct<Skeleton2D.Transform>",
+              "documentation": "The transform in the world."
+            }
+          ],
+          "returns": {
+            "type": "struct<Skeleton2D.Transform>",
+            "documentation": "The transform in the space of the skeleton."
+          }
+        }
+      ]
+    },
+    {
+      "name": "SkeletonModifier2D",
+      "documentation": "A kind of skeleton modifier of a plugin, which makes one modifier for each animator that an app adds it to. Every function runs on the frame thread, and a function that fails reaches the app as an error, while the pose of the character stays as its clips wrote it.",
+      "lua": {
+        "reason": "A script adds a kind of its own with `animation2d.addModifierKind`, whose tables keep the functions of each modifier."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What an app asks of a new modifier.",
+          "fields": [
+            {
+              "name": "description",
+              "type": "variant",
+              "documentation": "The description that the app gave the animator, a map with the name of the kind under `kind` and the settings of the modifier, such as the names of its bones."
+            }
+          ]
+        },
+        {
+          "name": "Values",
+          "documentation": "A run of the values that a modifier keeps between updates.",
+          "fields": [
+            {
+              "name": "values",
+              "type": "list<f32>",
+              "documentation": "The values."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The description of the modifier."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The modifier, a number that the kind picks and that the other functions take."
+          }
+        },
+        {
+          "name": "bind",
+          "documentation": "Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "modifier",
+              "type": "u64",
+              "documentation": "The modifier."
+            },
+            {
+              "name": "skeleton",
+              "type": "object<Skeleton2D>",
+              "documentation": "The skeleton, which is valid during the call."
+            }
+          ]
+        },
+        {
+          "name": "apply",
+          "documentation": "Moves the bones of the pose for one update.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "modifier",
+              "type": "u64",
+              "documentation": "The modifier."
+            },
+            {
+              "name": "pose",
+              "type": "object<ModifierPose2D>",
+              "documentation": "The pose, which is valid during the call."
+            }
+          ]
+        },
+        {
+          "name": "isMoving",
+          "documentation": "Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a cape that swings on, so an app that draws only what changed draws its next frame.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "modifier",
+              "type": "u64",
+              "documentation": "The modifier."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the modifier goes on moving the pose."
+          }
+        },
+        {
+          "name": "reset",
+          "documentation": "Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "modifier",
+              "type": "u64",
+              "documentation": "The modifier."
+            }
+          ]
+        },
+        {
+          "name": "save",
+          "documentation": "Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "modifier",
+              "type": "u64",
+              "documentation": "The modifier."
+            },
+            {
+              "name": "values",
+              "type": "sink<Values>",
+              "documentation": "Receives the values in one or more runs, which the engine copies."
+            }
+          ]
+        },
+        {
+          "name": "restore",
+          "documentation": "Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "modifier",
+              "type": "u64",
+              "documentation": "The modifier."
+            },
+            {
+              "name": "values",
+              "type": "list<f32>",
+              "documentation": "The values in the order that `save` wrote them."
+            }
+          ]
+        },
+        {
+          "name": "destroy",
+          "documentation": "Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "modifier",
+              "type": "u64",
+              "documentation": "The modifier."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "SkeletonModifiers2D",
+      "kind": "registry",
+      "documentation": "The kinds of skeleton modifiers that plugins add by name, which the `kind` of a description names beside those of the scripts of the app. The engine adds none of its own, since the inverse kinematics of 2D is a constraint of the skeleton.",
+      "lua": {
+        "module": "haylen.animation2d"
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a kind under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the kind, which starts with the id of the plugin and a dot, such as `mocap.retarget`, and which no other kind holds."
+            },
+            {
+              "name": "modifier",
+              "type": "object<SkeletonModifier2D>",
+              "documentation": "The kind, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<SkeletonModifier2D>",
+            "documentation": "The handle of the kind, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a kind, whose modifiers then move nothing.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "modifier",
+              "type": "handle<SkeletonModifier2D>",
+              "documentation": "The handle of the kind."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Animators2D",
+      "kind": "singleton",
+      "documentation": "The animators of the 2D nodes, the `animator2d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose clip, time, speed, loop, pause and hold are properties of the component. This service reaches what is no property: the layers, the blend, the skeleton modifiers, the pose and the events. An animator is named by its tree and its node. A node without an animator fails with `notFound`.",
+      "lua": {
+        "reason": "A script holds the animator itself, the `Animator2D` that `animation2d.animator` of `haylen.animation2d` returns, which offers the same functions."
+      },
+      "enums": [
+        {
+          "name": "PoseSpace",
+          "documentation": "The space of the transforms that a read of a pose gives.",
+          "values": [
+            {
+              "name": "local",
+              "documentation": "The space of the parent of each bone."
+            },
+            {
+              "name": "model",
+              "documentation": "The space of the skeleton, which is the space of the node of the animator."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "ModifierOptions",
+          "documentation": "How an animator takes a skeleton modifier.",
+          "fields": [
+            {
+              "name": "weight",
+              "type": "f32",
+              "documentation": "How much of what the modifier writes shows over the pose before it, from 0 to 1."
+            },
+            {
+              "name": "targetNode",
+              "type": "u64",
+              "documentation": "The key of the node of the same tree that the modifier reaches, looks at or copies from, or 0 for the place that `target` gives."
+            },
+            {
+              "name": "target",
+              "type": "struct<Skeleton2D.Transform>",
+              "documentation": "The place in the world that the modifier reaches without a node, which stays at the origin of the world for a modifier that takes no target."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "addLayer",
+          "documentation": "Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start. Fails with `invalid` for a name that a layer holds already, a clip or a bone of the mask that the skeleton lacks, and a weight outside 0 to 1.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the layer."
+            },
+            {
+              "name": "layer",
+              "type": "struct<animation.AnimatorLayer>",
+              "documentation": "The layer."
+            }
+          ]
+        },
+        {
+          "name": "removeLayer",
+          "documentation": "Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the layer."
+            }
+          ]
+        },
+        {
+          "name": "fadeLayer",
+          "documentation": "Moves the weight of a layer evenly over the seconds of the updates, or at once for 0 seconds.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the layer."
+            },
+            {
+              "name": "weight",
+              "type": "f32",
+              "documentation": "The weight that the layer ends at, from 0 to 1."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The seconds of the fade, from 0."
+            }
+          ]
+        },
+        {
+          "name": "getLayerWeight",
+          "documentation": "Returns the weight of a layer as of the last update. Fails with `invalid` for a name of no layer.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the layer."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The weight, from 0 to 1."
+          }
+        },
+        {
+          "name": "setBlend",
+          "documentation": "Lets a blend node of `haylen.animation.BlendNodes` set the weights of layers of the animator in every update, or takes the blend away for an empty name. Fails with `notFound` for a blend node that no plugin added and with `invalid` for a layer that the animator lacks.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "blendNode",
+              "type": "string",
+              "documentation": "The name of the blend node, such as `locomotion.stride`, or an empty text."
+            },
+            {
+              "name": "layers",
+              "type": "list<string>",
+              "documentation": "The names of the layers, in the order that the blend node weighs them."
+            }
+          ]
+        },
+        {
+          "name": "setBlendParameter",
+          "documentation": "Moves the parameter that the blend node of the animator reads, such as the speed of a character in its first number.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "parameter",
+              "type": "vec2",
+              "documentation": "The parameter."
+            }
+          ]
+        },
+        {
+          "name": "addModifier",
+          "documentation": "Adds a skeleton modifier after those that the animator holds, made from its description as a script makes one. Fails with `invalid` for a kind that nothing added, a description that the kind refuses, a bone that the skeleton lacks and a name that a modifier holds already.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the modifier."
+            },
+            {
+              "name": "description",
+              "type": "variant",
+              "documentation": "The description, a map with the name of the kind under `kind` and the settings of the modifier."
+            },
+            {
+              "name": "options",
+              "type": "struct<ModifierOptions>",
+              "documentation": "The weight and the target."
+            }
+          ]
+        },
+        {
+          "name": "removeModifier",
+          "documentation": "Removes a skeleton modifier, or does nothing without one of the name. Once the last one leaves, the pose is again what the clips wrote.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the modifier."
+            }
+          ]
+        },
+        {
+          "name": "fadeModifier",
+          "documentation": "Moves the weight of a skeleton modifier evenly over the seconds of the updates, or at once for 0 seconds.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the modifier."
+            },
+            {
+              "name": "weight",
+              "type": "f32",
+              "documentation": "The weight that the modifier ends at, from 0 to 1."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The seconds of the fade, from 0."
+            }
+          ]
+        },
+        {
+          "name": "getModifierWeight",
+          "documentation": "Returns the weight of a skeleton modifier as of the last update. Fails with `invalid` for a name of no modifier.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the modifier."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The weight, from 0 to 1."
+          }
+        },
+        {
+          "name": "getBones",
+          "documentation": "Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "bones",
+              "type": "sink<Skeleton2D.Bone>",
+              "documentation": "Receives the bones."
+            }
+          ]
+        },
+        {
+          "name": "readPose",
+          "documentation": "Reads the transforms of every bone of the pose in one call, as of the last update, five floats for each bone in the order of `getBones`: `x`, `y`, the rotation in radians and the scale along each axis. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "space",
+              "type": "enum<PoseSpace>",
+              "documentation": "The space of the transforms."
+            },
+            {
+              "name": "values",
+              "type": "view",
+              "documentation": "Receives the floats of each bone."
+            }
+          ]
+        },
+        {
+          "name": "listen",
+          "documentation": "Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "event",
+              "type": "enum<animation.AnimatorEvent>",
+              "documentation": "The kind of the event."
+            },
+            {
+              "name": "heard",
+              "type": "callback<animation.AnimatorMoment>",
+              "documentation": "The listener."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the listener, or 0 for the life of the animator."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

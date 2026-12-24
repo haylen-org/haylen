@@ -85,12 +85,16 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/Animation2DPlugin.cpp
   src/2d/animation/Animator2D.cpp
   src/2d/animation/AnimatorComponent2D.cpp
+  src/2d/animation/Animators2DService.cpp
   src/2d/animation/AtlasBuilder.cpp
   src/2d/animation/BatchAnimator2D.cpp
   src/2d/animation/BoneMask2D.cpp
   src/2d/animation/Chain.cpp
   src/2d/animation/Clip2D.cpp
   src/2d/animation/ClipPlayer2D.cpp
+  src/2d/animation/ContractModifierPose2D.cpp
+  src/2d/animation/ContractSkeleton2D.cpp
+  src/2d/animation/ContractSkeletonModifier2D.cpp
   src/2d/animation/ModifierPose2D.cpp
   src/2d/animation/ModifierStack2D.cpp
   src/2d/animation/Pose2D.cpp
@@ -1768,7 +1772,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/ScriptNodes3D.cpp
     src/3d/animation/Skeleton3D.cpp
     src/3d/animation/SkeletonModifier3D.cpp
-    src/3d/animation/SkeletonModifiers3D.cpp src/3d/animation/SkeletonModifiers3DService.cpp src/3d/animation/SkeletonRest3D.cpp
+    src/3d/animation/SkeletonModifiers3D.cpp src/3d/animation/SkeletonRest3D.cpp
     src/3d/animation/Skin3D.cpp
     src/3d/animation/SkinWeights3D.cpp
     src/3d/animation/Skinning3D.cpp

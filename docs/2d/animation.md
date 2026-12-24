@@ -352,6 +352,74 @@ The engine has no kinds of its own in 2D, since a skeleton file already holds th
 
 C++ that compiles with the engine derives a class from `animation2d::SkeletonModifier2D`, whose `apply` moves a `ModifierPose2D`, and gives it to `Animator2D::addModifier`, or adds a kind to the registry `Animation2DPlugin::getSkeletonModifiers()`, which makes modifiers from descriptions.
 
+### Animators from plugins
+
+Plugins of every language that calls C work on the characters of an app through two services of the [plugin contract](../tools/contract.md).
+
+The registry `haylen.animation2d.SkeletonModifiers2D` adds a kind of skeleton modifier, such as a cape or the poses of a motion capture. The name of the kind starts with the id of the plugin and a dot, and a script names it in `animator:addModifier` like any other kind. The plugin implements the interface `SkeletonModifier2D`:
+
+- `create` makes a modifier from the description and answers its number, which every other function takes.
+- `bind` finds the bones of the modifier in the skeleton.
+- `apply` moves them in every update through a `ModifierPose2D`, which is valid during the call alone.
+- `isMoving` tells whether the modifier goes on by itself, and `save` and `restore` let it roll back with its animator.
+
+The service `haylen.animation2d.Animators2D` reaches the animator of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It adds, fades and removes layers and modifiers, sets the blend and its parameter, hands over the bones, reads the whole pose in one call and tells of the events. The clip, the time and the speed are properties of the component `animator2d`, which `haylen.nodes.Trees` sets.
+
+This kind turns a bone toward the target by a share of the way in every update, and the plugin adds it to a character of the app:
+
+```cpp
+#include "haylen/2d/animation/Animators2DClient.hpp"
+#include "haylen/2d/animation/SkeletonModifier2DProvider.hpp"
+#include "haylen/2d/animation/SkeletonModifiers2DClient.hpp"
+
+class Aim final : public haylen::animation2d::SkeletonModifier2DProvider {
+  public:
+    std::uint64_t create(const haylen::animation2d::SkeletonModifier2DClient::Options& options) override {
+        aims.emplace(++last, AimSettings::read(options.description));
+        return last;
+    }
+
+    void bind(std::uint64_t modifier, haylen::animation2d::Skeleton2DClient skeleton) override {
+        AimSettings& aim = aims.at(modifier);
+        aim.index = skeleton.findBone(aim.bone);
+    }
+
+    void apply(std::uint64_t modifier, haylen::animation2d::ModifierPose2DClient pose) override {
+        const AimSettings& aim = aims.at(modifier);
+        const haylen::animation2d::Skeleton2DClient::Transform bone = pose.getModel(aim.index);
+        const haylen::math::Vec2 way = pose.getTarget().position - bone.position;
+        pose.rotateModel(aim.index, haylen::math::Math::wrapAngle(way.getAngle() - bone.rotation) * aim.share);
+    }
+
+    void destroy(std::uint64_t modifier) noexcept override {
+        aims.erase(modifier);
+    }
+
+    // The kind keeps nothing between updates.
+    bool isMoving(std::uint64_t) noexcept override { return false; }
+    void reset(std::uint64_t) override {}
+    void save(std::uint64_t, HaylenSink) override {}
+    void restore(std::uint64_t, std::span<const float>) override {}
+
+  private:
+    std::unordered_map<std::uint64_t, AimSettings> aims;
+    std::uint64_t last = 0;
+};
+
+void StudioPlugin::start(haylen::core::Engine&) {
+    const haylen::animation2d::SkeletonModifiers2DClient modifiers(modifiersObject);
+    static_cast<void>(modifiers.add("studio.aim", aim.getClient(), owner));
+}
+
+void StudioPlugin::watch(std::uint64_t tree, std::uint64_t guard, std::uint64_t hero) {
+    const haylen::animation2d::Animators2DClient animators(animatorsObject);
+    const haylen::core::Variant description = haylen::core::Variant::fromMap({{"bone", "head"}, {"kind", "studio.aim"}, {"share", 0.2}});
+    animators.addModifier(tree, guard, "watch", description, {.weight = 1.0F, .targetNode = hero});
+}
+```
+
+A failure of a function reaches the app with the words of the plugin, and the character keeps the pose of its clips. Once the kind is removed or its owner ends, its modifiers move nothing, and the plugin lets go of those that are left.
+
 ## Tracks and blend nodes of plugins
 
 A plugin carries values of its own in the clips of characters through tracks, and blends the layers of an animator by a rule of its own through blend nodes. Both are entries that a plugin adds by name in C++ through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes` of the [plugin contract](../tools/contract.md), and the name starts with the id of the plugin and a dot, such as `effects.glow` or `locomotion.walk`. The interfaces have no dimension, so the animators of 3D can play the same tracks and blend nodes.

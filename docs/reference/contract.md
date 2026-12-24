@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 352 of the contract.
+The engine follows version 353 of the contract.
 
 ## The context ai
 
@@ -336,6 +336,71 @@ The animation that both dimensions share, which the built-in plugin `haylen.anim
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation`.
 
+#### The enum `Loop` of animation
+
+What a clip or a sprite animation does at its ends, in 2D and in 3D alike.
+
+| Value | Description |
+| --- | --- |
+| `loop` | It starts again from the other end. |
+| `once` | It stops there and reports that it ended. |
+| `pingPong` | It turns and plays the other way. |
+
+#### The enum `LayerMode` of animation
+
+How a layer of an animator puts its clip over the layers under it, in 2D and in 3D alike.
+
+| Value | Description |
+| --- | --- |
+| `override` | It moves each part toward the clip. |
+| `additive` | It adds the difference of the clip from its reference, as a wave over a walk. The reference of a 2D clip is the rest pose of its skeleton, while a 3D clip holds whole values, which `toAdditive` of the clip makes differences from the pose of another clip. |
+
+#### The enum `AnimatorEvent` of animation
+
+What an animator reports, in 2D and in 3D alike.
+
+| Value | Description |
+| --- | --- |
+| `event` | A clip passed one of its events, such as a footstep. |
+| `complete` | A clip that plays once reached its end. |
+
+#### The struct `BoneWeight` of animation
+
+The share of a bone in a mask.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bone` | `string` | The name of the bone. |
+| `weight` | `f32` | How much of the layer the bone takes, from 0 to 1. |
+
+#### The struct `AnimatorLayer` of animation
+
+A layer over the clip of an animator, in 2D and in 3D alike.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clip` | `string` | The name of the clip that the layer plays. |
+| `mode` | `enum<LayerMode>` | How the layer puts its clip over the layers under it. |
+| `weight` | `f32` | How much of the layer shows, from 0 to 1. |
+| `mask` | `list<struct<BoneWeight>>` | The bones that the layer moves, or none for every bone that the clip moves. |
+| `loop` | `enum<Loop>` | What the clip does at its ends. |
+| `speed` | `f32` | How fast the clip plays, such as 1, or below 0 to play backward. |
+| `sync` | `bool` | Whether the clip keeps step with the clip of the animator, at the same share of one pass. |
+| `holding` | `bool` | Whether a clip that plays once holds its last pose once it ends, or leaves the parts it moves to the layers under it. |
+
+#### The struct `AnimatorMoment` of animation
+
+What a listener of an animator hears.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tree` | `u64` | The key of the tree of the animator. |
+| `node` | `u64` | The key of the node of the animator. |
+| `event` | `enum<AnimatorEvent>` | What happened. |
+| `name` | `string` | The name of the event, or of the clip that ended. |
+| `time` | `f32` | The time in the clip, in seconds. |
+| `data` | `variant` | The data that the file or the app gave the event, or nothing. |
+
 ### `haylen.animation.Track`
 
 An interface. A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades and blended toward the rest of the target where they leave it unkeyed, as the engine mixes the bones toward their bind pose. The C++ layer calls it through `animation::TrackClient` and implements it through `animation::TrackProvider`.
@@ -404,6 +469,148 @@ In Lua: the module `haylen.animation` reaches it.
 | `add(name: string, node: object<BlendNode>, owner: owner)` | `handle<BlendNode>` | `frame` | `invalid`, `stale` | Adds a blend node under a name until its owner ends or it is removed. |
 | `remove(node: handle<BlendNode>)` | Nothing | `frame` | `stale` | Removes a blend node, and an animator that still blends with it fails at its next update with a sentence that names the blend node. |
 | `find(name: string)` | `object<BlendNode>` | `frame` | `notFound` | Finds a blend node by its name. |
+
+## The context animation2d
+
+The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, and the animators of the 2D nodes with their layers, their modifiers, their poses and their events.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation2d`.
+
+### `haylen.animation2d.Skeleton2D`
+
+An interface. The skeleton of a character: its bones by their indices, each after its parent. It is valid during the call that received it, on the frame thread. The C++ layer calls it through `animation2d::Skeleton2DClient` and implements it through `animation2d::Skeleton2DProvider`.
+
+In Lua: A script reads the bones of a skeleton from the `Skeleton2D` of `haylen.animation2d`, and only the modifiers of plugins receive this one.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getBoneCount()` | `u64` | `frame` | None | Returns how many bones the skeleton holds. |
+| `getBone(bone: u64)` | `struct<Bone>` | `frame` | `notFound` | Returns a bone by its index. |
+| `findBone(name: string)` | `u64` | `frame` | `notFound` | Finds a bone by its name. |
+
+#### The struct `Skeleton2D.Transform` of animation2d
+
+A place, a turn and a scale, such as those of a bone in the space of its parent, where y grows downward.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | The position in pixels. |
+| `rotation` | `f32` | The rotation in radians. |
+| `scale` | `vec2` | The scale along each axis, such as (1, 1). |
+
+#### The struct `Skeleton2D.Bone` of animation2d
+
+A bone of a skeleton.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the bone, which is unique in its skeleton and stays valid during the call that hands it over. |
+| `parent` | `i64` | The index of the parent, which is lower than the index of the bone, or -1 for the root. |
+| `rest` | `struct<Skeleton2D.Transform>` | The transform of the bone at rest, in the space of its parent. |
+| `length` | `f32` | The length of the bone along its x axis, in pixels, or 0 for a bone without one. |
+
+### `haylen.animation2d.ModifierPose2D`
+
+An interface. The pose of a character that a skeleton modifier moves in one update, as the clips, the constraints of the skeleton and the modifiers before it left it. A bone is an index of the skeleton that the modifier was bound to, and the space of the skeleton is the space of the node of the animator. The pose is valid during the call that received it, on the frame thread. The C++ layer calls it through `animation2d::ModifierPose2DClient` and implements it through `animation2d::ModifierPose2DProvider`.
+
+In Lua: The modifiers of a script move the `ModifierPose2D` of `haylen.animation2d`, which offers the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDeltaSeconds()` | `f32` | `frame` | None | Returns the seconds of the update. |
+| `getWorld()` | `struct<Skeleton2D.Transform>` | `frame` | None | Returns the transform that takes the space of the skeleton into the world. |
+| `getLocal(bone: u64)` | `struct<Skeleton2D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of its parent. |
+| `setLocal(bone: u64, transform: struct<Skeleton2D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets the transform of a bone in the space of its parent, which the bones under it follow. |
+| `getModel(bone: u64)` | `struct<Skeleton2D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of the skeleton, without the shear that a parent scaled differently on each axis gives a turned bone. |
+| `setModel(bone: u64, transform: struct<Skeleton2D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform. |
+| `rotateModel(bone: u64, radians: f32)` | Nothing | `frame` | `notFound` | Turns a bone around its own position by an angle in the space of the skeleton, so the bones under it follow. |
+| `getTarget()` | `struct<Skeleton2D.Transform>` | `frame` | None | Returns where the target of the modifier is in the space of the skeleton: the node that the app gave it, as the tree places it in this update, or the transform that the app gave it. |
+| `toSkeleton(transform: struct<Skeleton2D.Transform>)` | `struct<Skeleton2D.Transform>` | `frame` | `unsupported` | Takes a transform in the world into the space of the skeleton. |
+
+### `haylen.animation2d.SkeletonModifier2D`
+
+An interface. A kind of skeleton modifier of a plugin, which makes one modifier for each animator that an app adds it to. Every function runs on the frame thread, and a function that fails reaches the app as an error, while the pose of the character stays as its clips wrote it. The C++ layer calls it through `animation2d::SkeletonModifier2DClient` and implements it through `animation2d::SkeletonModifier2DProvider`.
+
+In Lua: A script adds a kind of its own with `animation2d.addModifierKind`, whose tables keep the functions of each modifier.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(options: struct<Options>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take. |
+| `bind(modifier: u64, skeleton: object<Skeleton2D>)` | Nothing | `frame` | `invalid`, `failed` | Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it. |
+| `apply(modifier: u64, pose: object<ModifierPose2D>)` | Nothing | `frame` | `failed` | Moves the bones of the pose for one update. |
+| `isMoving(modifier: u64)` | `bool` | `frame` | None | Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a cape that swings on, so an app that draws only what changed draws its next frame. |
+| `reset(modifier: u64)` | Nothing | `frame` | `failed` | Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place. |
+| `save(modifier: u64, values: sink<Values>)` | Nothing | `frame` | `failed` | Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none. |
+| `restore(modifier: u64, values: list<f32>)` | Nothing | `frame` | `invalid`, `failed` | Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote. |
+| `destroy(modifier: u64)` | Nothing | `frame` | None | Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed. |
+
+#### The struct `SkeletonModifier2D.Options` of animation2d
+
+What an app asks of a new modifier.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `description` | `variant` | The description that the app gave the animator, a map with the name of the kind under `kind` and the settings of the modifier, such as the names of its bones. |
+
+#### The struct `SkeletonModifier2D.Values` of animation2d
+
+A run of the values that a modifier keeps between updates.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `values` | `list<f32>` | The values. |
+
+### `haylen.animation2d.SkeletonModifiers2D`
+
+A registry service. The kinds of skeleton modifiers that plugins add by name, which the `kind` of a description names beside those of the scripts of the app. The engine adds none of its own, since the inverse kinematics of 2D is a constraint of the skeleton. The C++ layer calls it through `animation2d::SkeletonModifiers2DClient` and implements it through `animation2d::SkeletonModifiers2DProvider`.
+
+In Lua: the module `haylen.animation2d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, modifier: object<SkeletonModifier2D>, owner: owner)` | `handle<SkeletonModifier2D>` | `frame` | `invalid`, `stale` | Adds a kind under a name until its owner ends or it is removed. |
+| `remove(modifier: handle<SkeletonModifier2D>)` | Nothing | `frame` | `stale` | Removes a kind, whose modifiers then move nothing. |
+
+### `haylen.animation2d.Animators2D`
+
+A singleton service. The animators of the 2D nodes, the `animator2d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose clip, time, speed, loop, pause and hold are properties of the component. This service reaches what is no property: the layers, the blend, the skeleton modifiers, the pose and the events. An animator is named by its tree and its node. A node without an animator fails with `notFound`. The C++ layer calls it through `animation2d::Animators2DClient` and implements it through `animation2d::Animators2DProvider`.
+
+In Lua: A script holds the animator itself, the `Animator2D` that `animation2d.animator` of `haylen.animation2d` returns, which offers the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `addLayer(tree: u64, node: u64, name: string, layer: struct<animation.AnimatorLayer>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start. Fails with `invalid` for a name that a layer holds already, a clip or a bone of the mask that the skeleton lacks, and a weight outside 0 to 1. |
+| `removeLayer(tree: u64, node: u64, name: string)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names. |
+| `fadeLayer(tree: u64, node: u64, name: string, weight: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the weight of a layer evenly over the seconds of the updates, or at once for 0 seconds. |
+| `getLayerWeight(tree: u64, node: u64, name: string)` | `f32` | `frame` | `notFound`, `stale`, `invalid` | Returns the weight of a layer as of the last update. Fails with `invalid` for a name of no layer. |
+| `setBlend(tree: u64, node: u64, blendNode: string, layers: list<string>)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Lets a blend node of `haylen.animation.BlendNodes` set the weights of layers of the animator in every update, or takes the blend away for an empty name. Fails with `notFound` for a blend node that no plugin added and with `invalid` for a layer that the animator lacks. |
+| `setBlendParameter(tree: u64, node: u64, parameter: vec2)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the parameter that the blend node of the animator reads, such as the speed of a character in its first number. |
+| `addModifier(tree: u64, node: u64, name: string, description: variant, options: struct<ModifierOptions>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed`, `unsupported` | Adds a skeleton modifier after those that the animator holds, made from its description as a script makes one. Fails with `invalid` for a kind that nothing added, a description that the kind refuses, a bone that the skeleton lacks and a name that a modifier holds already. |
+| `removeModifier(tree: u64, node: u64, name: string)` | Nothing | `frame` | `notFound`, `stale` | Removes a skeleton modifier, or does nothing without one of the name. Once the last one leaves, the pose is again what the clips wrote. |
+| `fadeModifier(tree: u64, node: u64, name: string, weight: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the weight of a skeleton modifier evenly over the seconds of the updates, or at once for 0 seconds. |
+| `getModifierWeight(tree: u64, node: u64, name: string)` | `f32` | `frame` | `notFound`, `stale`, `invalid` | Returns the weight of a skeleton modifier as of the last update. Fails with `invalid` for a name of no modifier. |
+| `getBones(tree: u64, node: u64, bones: sink<Skeleton2D.Bone>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton. |
+| `readPose(tree: u64, node: u64, space: enum<PoseSpace>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Reads the transforms of every bone of the pose in one call, as of the last update, five floats for each bone in the order of `getBones`: `x`, `y`, the rotation in radians and the scale along each axis. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton. |
+| `listen(tree: u64, node: u64, event: enum<animation.AnimatorEvent>, heard: callback<animation.AnimatorMoment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends. |
+
+#### The enum `Animators2D.PoseSpace` of animation2d
+
+The space of the transforms that a read of a pose gives.
+
+| Value | Description |
+| --- | --- |
+| `local` | The space of the parent of each bone. |
+| `model` | The space of the skeleton, which is the space of the node of the animator. |
+
+#### The struct `Animators2D.ModifierOptions` of animation2d
+
+How an animator takes a skeleton modifier.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `weight` | `f32` | How much of what the modifier writes shows over the pose before it, from 0 to 1. |
+| `targetNode` | `u64` | The key of the node of the same tree that the modifier reaches, looks at or copies from, or 0 for the place that `target` gives. |
+| `target` | `struct<Skeleton2D.Transform>` | The place in the world that the modifier reaches without a node, which stays at the origin of the world for a modifier that takes no target. |
 
 ## The context animation3d
 
