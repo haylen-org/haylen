@@ -832,7 +832,7 @@ Returns a list of `Vec3` points spread evenly through a box, no two closer than 
 | `attempts` | integer | `30` | How many places each point tries for a neighbor before it gives up. |
 | `random` | `Random` | none | The generator that draws the points, in place of `seed`. |
 | `seed` | integer | `0` | The seed of the points when no `random` is given. |
-| `accept` | function | none | Receives each candidate `Vec3` and returns `false` to leave it out, such as points under the ground. |
+| `accept` | function | none | Receives each candidate `Vec3` and returns `false` to leave it out, such as points under the ground. The points fill every part of the box that it accepts and that is at least `minimumDistance` wide, also parts far from each other, such as two islands. |
 
 ```lua
 local m = require('haylen.math')

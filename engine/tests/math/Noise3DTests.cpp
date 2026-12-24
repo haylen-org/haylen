@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <stdexcept>
 #include <vector>
 
@@ -182,6 +186,24 @@ TEST_F(Noise3DTest, SpreadsPoissonPointsThroughABox) {
     EXPECT_EQ(PoissonDisk3D::sample({.volume = {}, .minimumDistance = 1.0F}, random), (std::vector<Vec3>{Vec3{}}));
     EXPECT_THROW(static_cast<void>(PoissonDisk3D::sample({.volume = options.volume, .minimumDistance = 1e-4F}, random)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(PoissonDisk3D::sample({.volume = options.volume, .minimumDistance = 1.0F, .attempts = 0}, random)), std::invalid_argument);
+}
+
+// Two islands far apart both take points, also in a box without height, whichever of them the first point falls on.
+TEST_F(Noise3DTest, FillsEveryPartOfABoxThatPoissonPointsFindSplit) {
+    for (const float height : {0.0F, 6.0F}) {
+        for (std::uint64_t seed = 0; seed < 10; ++seed) {
+            Random random(seed);
+            const std::vector<Vec3> points = PoissonDisk3D::sample({.volume = {{0.0F, 0.0F, 0.0F}, {60.0F, height, 20.0F}}, .minimumDistance = 2.0F, .accept = [](Vec3 point) { return point.x < 20.0F || point.x > 40.0F; }}, random);
+            const auto left = std::ranges::count_if(points, [](Vec3 point) { return point.x < 20.0F; });
+            EXPECT_GT(left, 15) << "The seed is " << seed << " and the height " << height << ".";
+            EXPECT_GT(std::ssize(points) - left, 15) << "The seed is " << seed << " and the height " << height << ".";
+            for (std::size_t first = 0; first < points.size(); ++first) {
+                for (std::size_t second = first + 1; second < points.size(); ++second) {
+                    EXPECT_GE(Vec3::distance(points[first], points[second]), 2.0F - 1e-4F);
+                }
+            }
+        }
+    }
 }
 
 } // namespace haylen::math
