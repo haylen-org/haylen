@@ -18,6 +18,7 @@
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/ComputePrograms.hpp"
+#include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -39,13 +40,13 @@ class GpuEmitter2D final {
     static constexpr std::size_t kParticleBytes = 64;
     static constexpr std::size_t kTrailVertices = 4;
 
-    // Where the emitter stands as it steps or draws: its position, scale, rotation and mirror, the clock of its turbulence, its position in the space of its particles and the point of the world that the positions of its particles are relative to.
+    // Where the emitter stands as it steps or draws: its position, scale, rotation and mirror, the way that the noise of its turbulence slid to the right with its clock, its position in the space of its particles and the point of the world that the positions of its particles are relative to.
     struct Place {
         math::Vec2 position{};
         float scale = 1.0F;
         float rotation = 0.0F;
         bool mirrored = false;
-        float clock = 0.0F;
+        math::Noise2D::Slide slide{};
         math::Vec2 center{};
         math::Vec2 origin{};
     };
@@ -133,6 +134,7 @@ class GpuEmitter2D final {
         std::array<float, 4> spawnCycle{};
         std::array<float, 4> fieldArea{};
         std::array<std::int32_t, 4> fieldCells{};
+        std::array<float, 4> slide{};
     };
 
     // The room that a configuration takes on the GPU and where the parts of the state lie, in words.

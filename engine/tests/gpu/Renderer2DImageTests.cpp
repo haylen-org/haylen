@@ -748,9 +748,39 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         }
     }
 
+    // A pair that ran for a month still takes its push from the noise of that moment, which depends on the clock alone at so low a frequency.
+    particles2d::EmitterConfig2D stirred{.texture = dot, .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {0.0F, 0.0F}, .turbulence = {.strength = 400.0F, .frequency = 1.0e-6F}, .startSize = {6.0F, 6.0F}, .endSize = {6.0F, 6.0F}};
+    particles2d::ParticleEmitter2D stirredCpu(stirred, 7);
+    stirred.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
+    particles2d::ParticleEmitter2D stirredGpu(stirred, 7, plugin.getGpuSimulation());
+    stirredCpu.position = {32.0F, 44.0F};
+    stirredGpu.position = {96.0F, 44.0F};
+    for (particles2d::ParticleEmitter2D* emitter : {&stirredCpu, &stirredGpu}) {
+        emitter->update(2600000.0F);
+        emitter->burst(1);
+        for (int step = 0; step < 30; ++step) {
+            emitter->update(1.0F / 60.0F);
+        }
+    }
+
+    // A pair on a tilted plane leaves a spark of the same plane where its particle dies.
+    const auto spark = std::make_shared<particles2d::EmitterConfig2D>(particles2d::EmitterConfig2D{.texture = dot, .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {0.0F, 0.0F}, .startSize = {8.0F, 8.0F}, .endSize = {8.0F, 8.0F}, .tilt = 1.0F});
+    particles2d::EmitterConfig2D tilted{.texture = dot, .rate = 0.0F, .maxParticles = 8, .lifetime = {0.25F, 0.25F}, .speed = {120.0F, 120.0F}, .direction = std::numbers::pi_v<float> / 2.0F, .spread = 0.0F, .tilt = 1.0F, .subEmitters = {{.config = spark, .trigger = particles2d::EmitterConfig2D::SubEmitter::Trigger::Death}}};
+    particles2d::ParticleEmitter2D tiltedCpu(tilted, 7);
+    tilted.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
+    particles2d::ParticleEmitter2D tiltedGpu(tilted, 7, plugin.getGpuSimulation());
+    tiltedCpu.position = {8.0F, 64.0F};
+    tiltedGpu.position = {72.0F, 64.0F};
+    for (particles2d::ParticleEmitter2D* emitter : {&tiltedCpu, &tiltedGpu}) {
+        emitter->burst(1);
+        for (int step = 0; step < 30; ++step) {
+            emitter->update(1.0F / 60.0F);
+        }
+    }
+
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("gpu-particles", [&cpu, &gpu, &mirroredCpu, &mirroredGpu, &wrappingCpu, &wrappingGpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+    readScene("gpu-particles", [&cpu, &gpu, &mirroredCpu, &mirroredGpu, &wrappingCpu, &wrappingGpu, &stirredCpu, &stirredGpu, &tiltedCpu, &tiltedGpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x0B0F1AFFU)});
         cpu.draw(renderer);
         gpu.draw(renderer);
@@ -758,6 +788,10 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         mirroredGpu.draw(renderer);
         wrappingCpu.draw(renderer);
         wrappingGpu.draw(renderer);
+        stirredCpu.draw(renderer);
+        stirredGpu.draw(renderer);
+        tiltedCpu.draw(renderer);
+        tiltedGpu.draw(renderer);
     }, image);
     // clang-format on
     ASSERT_TRUE(image.has_value());

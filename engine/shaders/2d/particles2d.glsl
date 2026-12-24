@@ -3,7 +3,7 @@
 @include haylen/particles2d.glsl
 
 @block particles2d_params
-// A step of an emitter: the seconds, its center in the space of its particles and its clock, where it stands in the world with its scale and its rotation, the point of the world that the positions of its particles are relative to with the size of a pixel of a draw and its side, which is negative while it is mirrored, which of the two regions of the trails holds the trails of the particles with the seed of the step, the slot of the ring of the trails and the length of the trails, the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice, and for each request of the emission the segment it spawns along, the velocity it passes on, the seconds of the step its births spread over and the seconds after them, its tint, its count and the share of the emission cycle it starts at, then the area of the distance field that the particles collide with and its columns and rows.
+// A step of an emitter: the seconds and its center in the space of its particles, where it stands in the world with its scale and its rotation, the point of the world that the positions of its particles are relative to with the size of a pixel of a draw and its side, which is negative while it is mirrored, which of the two regions of the trails holds the trails of the particles with the seed of the step, the slot of the ring of the trails and the length of the trails, the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice, and for each request of the emission the segment it spawns along, the velocity it passes on, the seconds of the step its births spread over and the seconds after them, its tint, its count and the share of the emission cycle it starts at, then the area of the distance field that the particles collide with and its columns and rows, and the way that the noise of the turbulence slid to the right, as `math::Noise2D::slide` splits it into what is left inside a cell and the cells it crossed.
 layout(binding=0) uniform particles2d_params {
     vec4 step_update;
     vec4 step_place;
@@ -17,6 +17,7 @@ layout(binding=0) uniform particles2d_params {
     vec4 spawn_cycle;
     vec4 field_area;
     ivec4 field_words;
+    vec4 step_slide;
 };
 
 // The words of the step as unsigned words, since uniform blocks hold signed ones.
@@ -243,9 +244,12 @@ float noise_corner(uint corner_hash, float x, float y) {
     return squared * squared * dot(direction, vec2(x, y));
 }
 
-float simplex(float x, float y) {
+// The noise at a point after it slid over a way, the rest inside a cell first and then the cells it crossed.
+float simplex(vec2 point, vec4 way) {
     const float kSkew = 0.36602540378;
     const float kUnskew = 0.21132486540;
+    float x = point.x + way.x;
+    float y = point.y + way.y;
     float skew = (x + y) * kSkew;
     float floor_i = floor(x + skew);
     float floor_j = floor(y + skew);
@@ -260,7 +264,9 @@ float simplex(float x, float y) {
     float y1 = y0 - float(j1) + kUnskew;
     float x2 = x0 - 1.0 + 2.0 * kUnskew;
     float y2 = y0 - 1.0 + 2.0 * kUnskew;
-    float total = noise_corner(noise_hash(i, j), x0, y0) + noise_corner(noise_hash(i + i1, j + j1), x1, y1) + noise_corner(noise_hash(i + 1, j + 1), x2, y2);
+    int column = i + int(way.z);
+    int row = j + int(way.w);
+    float total = noise_corner(noise_hash(column, row), x0, y0) + noise_corner(noise_hash(column + i1, row + j1), x1, y1) + noise_corner(noise_hash(column + 1, row + 1), x2, y2);
     return clamp(total * 70.0, -1.0, 1.0);
 }
 @end
@@ -351,9 +357,8 @@ void simulate(inout Particle2D particle, float seconds) {
 
     float strength = setting(kTurbulence);
     if (strength != 0.0) {
-        float flow = step_update.w * setting(kTurbulence + 2);
         vec2 sampled = (local_space ? particle.position + position : particle.position) * setting(kTurbulence + 1);
-        acceleration += vec2(simplex(sampled.x + flow, sampled.y), simplex(sampled.x - 37.1, sampled.y + 11.3 + flow)) * (strength * scale);
+        acceleration += vec2(simplex(sampled, step_slide), simplex(sampled + vec2(-37.1, 11.3), step_slide.yxwz)) * (strength * scale);
     }
 
     int attractors = int(setting_word(kAttractors));

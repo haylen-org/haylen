@@ -372,7 +372,7 @@ void ParticleEmitter2D::writeGpuInputs() {
 }
 
 void ParticleEmitter2D::placeOnGpu() const {
-    gpuParticles->setPlace({.position = position, .scale = scale, .rotation = rotation, .mirrored = mirrored, .clock = static_cast<float>(clock), .center = getCenter(), .origin = getOrigin()});
+    gpuParticles->setPlace({.position = position, .scale = scale, .rotation = rotation, .mirrored = mirrored, .slide = math::Noise2D::slide(clock * config.turbulence.speed, 0.0), .center = getCenter(), .origin = getOrigin()});
 }
 
 EmitterConfig2D::Simulation ParticleEmitter2D::getSimulation() const noexcept {

@@ -249,7 +249,6 @@ std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig2D& confi
     setFloat(words, 32, config.damping);
     setFloat(words, 33, config.turbulence.strength);
     setFloat(words, 34, config.turbulence.frequency);
-    setFloat(words, 35, config.turbulence.speed);
 
     const Collision& collision = config.collision;
     setFloat(words, 36, collision.y);
@@ -476,10 +475,11 @@ graphics::ComputeProgram::Resource GpuEmitter2D::getField() const {
 
 GpuEmitter2D::Block GpuEmitter2D::makeBlock() const {
     Block block;
-    block.update = {0.0F, place.center.x, place.center.y, place.clock};
+    block.update = {0.0F, place.center.x, place.center.y, 0.0F};
     block.place = {place.position.x, place.position.y, place.scale, place.rotation};
     block.origin = {place.origin.x, place.origin.y, 0.0F, place.mirrored ? -1.0F : 1.0F};
     block.counts = {static_cast<std::int32_t>(trailRegion), 0, static_cast<std::int32_t>(trailSlot), static_cast<std::int32_t>(layout.trailLength)};
+    block.slide = {place.slide.rest.x, place.slide.rest.y, static_cast<float>(place.slide.column), static_cast<float>(place.slide.row)};
     if (usesField && collisionField != nullptr) {
         const math::Rect2D& area = collisionField->getArea();
         block.fieldArea = {area.x, area.y, area.width, area.height};
@@ -490,7 +490,7 @@ GpuEmitter2D::Block GpuEmitter2D::makeBlock() const {
 }
 
 graphics::ComputeProgram::Resource GpuEmitter2D::writeBlock(const Block& block) {
-    static_assert(sizeof(Block) == 240);
+    static_assert(sizeof(Block) == 256);
     return programs.writeUniforms(std::as_bytes(std::span(&block, 1)));
 }
 
