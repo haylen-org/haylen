@@ -28,13 +28,52 @@ haylen_add_app(haylen-consumer CPP
   CONTENT "${package}"
 )
 
-# A project that adds the engine from its sources also builds the app as a program of the headless player, which `haylen engine consumers` runs on the headless platform, while the installed SDK has no headless platform.
+# A project that adds the engine from its sources also builds the app as a program of the headless player, which `haylen engine consumers` runs on the headless platform, while the installed SDK has the dedicated server alone, which plays without a window too.
 set(programs haylen-consumer)
 if(TARGET haylen::headless-player)
   add_executable(haylen-consumer-headless ConsumerApp.cpp)
   target_link_libraries(haylen-consumer-headless PRIVATE haylen::headless-player)
   set_target_properties(haylen-consumer-headless PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   list(APPEND programs haylen-consumer-headless)
+endif()
+
+# The installed SDK holds everything that a built-in plugin compiles against, so a plugin of any project can do what one of the engine does. The project compiles two of them on its own, each from a folder of its build that holds the sources of that plugin and nothing else of `engine/src`, so a source that includes another private header of the engine stops the build. The app links every object of both, so one that the engine brought too would stop the link.
+function(consumer_add_plugin target folder)
+  cmake_parse_arguments(PARSE_ARGV 2 plugin "" "WITHOUT" "")
+  set(root "${CMAKE_CURRENT_BINARY_DIR}/plugins/${target}")
+  file(GLOB_RECURSE files RELATIVE "${engine}/src" CONFIGURE_DEPENDS "${engine}/src/${folder}/*.cpp" "${engine}/src/${folder}/*.hpp")
+  if(plugin_WITHOUT)
+    list(FILTER files EXCLUDE REGEX "^${folder}/${plugin_WITHOUT}/")
+  endif()
+
+  file(GLOB_RECURSE stale RELATIVE "${root}" "${root}/*")
+  list(REMOVE_ITEM stale ${files})
+  foreach(file IN LISTS stale)
+    file(REMOVE "${root}/${file}")
+  endforeach()
+
+  set(sources)
+  foreach(file IN LISTS files)
+    configure_file("${engine}/src/${file}" "${root}/${file}" COPYONLY)
+    if(file MATCHES "\\.cpp$")
+      list(APPEND sources "${root}/${file}")
+    endif()
+  endforeach()
+
+  add_library(${target} STATIC ${sources})
+  target_include_directories(${target} PRIVATE "${root}")
+  target_link_libraries(${target} PUBLIC haylen::engine)
+endfunction()
+
+if(HAYLEN_CONSUMER_MODE STREQUAL "package")
+  consumer_add_plugin(consumer-physics2d 2d/physics WITHOUT box2d)
+  consumer_add_plugin(consumer-navigation2d 2d/navigation)
+  haylen_add_app(haylen-consumer-server CPP SERVER
+    SOURCES PluginsApp.cpp
+    CONTENT "${package}"
+  )
+  target_link_libraries(haylen-consumer-server PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,consumer-physics2d,consumer-navigation2d>")
+  list(APPEND programs haylen-consumer-server)
 endif()
 
 # A C++ app without Lua links nothing of the Lua layer, so the build fails when a program holds a symbol of Lua. The linker of MSVC keeps no symbols in the program and lists them in its map instead.

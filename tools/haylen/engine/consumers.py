@@ -19,11 +19,12 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class Consumers:
-    """Builds the consumer project of the engine tests, which adds the engine the way another repository does and compiles a C++ app without Lua against its public headers: through `add_subdirectory` and CPM from the sources of the engine, and through `find_package` from an installed SDK of this machine. The build of the project fails when a program of the app holds a symbol of Lua, and a project that adds the engine from its sources also runs the app on the headless platform with the application of its own sources, until it quits once it drew its first frame."""
+    """Builds the consumer project of the engine tests, which adds the engine the way another repository does and compiles a C++ app without Lua against its public headers: through `add_subdirectory` and CPM from the sources of the engine, and through `find_package` from an installed SDK of this machine. The build of the project fails when a program of the app holds a symbol of Lua, and a project that adds the engine from its sources also runs the app on the headless platform with the application of its own sources, until it quits once it drew its first frame. A project that takes the installed SDK also compiles the 2D physics and the 2D navigation of the engine from their own folders against the headers of the SDK alone, links them in place of those of the SDK and runs them in a dedicated server, which quits once a ball rests on its floor and fails on anything else."""
 
     PROJECT = Repository.ENGINE / "tests" / "consumer"
     MODES: ClassVar[dict[str, str]] = {"subdirectory": '"add_subdirectory"', "cpm": "CPM", "package": 'an installed SDK and "find_package"'}
     HEADLESS = "haylen-consumer-headless"
+    SERVER = "haylen-consumer-server"
     # The app quits in its first frame, so the bound only stops a run that never quits.
     HEADLESS_FRAMES = 600
 
@@ -61,7 +62,10 @@ class Consumers:
             tree.clear_for(compilers)
             tree.configure(command)
             self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])
-            if mode != "package":
+            if mode == "package":
+                self.context.terminal.step("Running the app whose project compiled two built-in plugins against the SDK")
+                self.context.process.run([tree.folder / "bin" / Consumers.SERVER / Host.executable(Consumers.SERVER)])
+            else:
                 self.context.terminal.step("Running the C++ app of the project on the headless platform")
                 program = tree.folder / "bin" / Host.executable(Consumers.HEADLESS)
                 self.context.process.run([program, tree.folder / "package", "--frames", str(Consumers.HEADLESS_FRAMES), "--", "--quit"])
