@@ -80,8 +80,14 @@ function Groups:update(dt)
     if input.pressed('reset') then
         self.camera:snapTo(self.center[1], self.center[2])
     end
+    local x, y = self.camera.x, self.camera.y
     self.pan:update(dt)
-    if self.swaying and not self.pointer.down then
+    -- The person who moves the camera takes it from the sway.
+    if self.swaying and (self.camera.x ~= x or self.camera.y ~= y) then
+        self.swaying = false
+        self:set('sway', {checked = false})
+    end
+    if self.swaying then
         self.time = self.time + dt
         self.camera.x = self.center[1] + math.sin(self.time * 0.8) * kSway
         self.camera.y = self.center[2] + math.sin(self.time * 0.5) * kSway * 0.3
