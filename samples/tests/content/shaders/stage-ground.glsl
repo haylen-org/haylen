@@ -13,9 +13,9 @@ const float ground_major = 0.14;
 const float ground_width = 0.02;
 const float ground_side = 0.55;
 
-// The share of the lines every `spacing` meters that covers the point, fading over one pixel at their edges and fading out where they would come closer than a few pixels apart.
-float ground_lines(vec2 point, float spacing) {
-    vec2 cell = point / spacing;
+// The share of the lines every `spacing` meters of the world, counted from the `start` where its origin stands, that covers the point, fading over one pixel at their edges and fading out where they would come closer than a few pixels apart.
+float ground_lines(vec2 point, vec2 start, float spacing) {
+    vec2 cell = point / spacing + fract(start / spacing);
     vec2 pixel = max(fwidth(cell), vec2(1.0e-5));
     vec2 distance = abs(fract(cell - 0.5) - 0.5) / pixel;
     vec2 half_width = vec2(ground_width / spacing) / pixel * 0.5;
@@ -28,8 +28,9 @@ float ground_lines(vec2 point, float spacing) {
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     float top = smoothstep(0.6, 0.9, s.normal.y);
     vec2 point = f.world_position.xz;
-    float minor = ground_lines(point, 1.0) * ground_line;
-    float major = ground_lines(point, 5.0) * ground_major;
+    vec2 start = haylen_world_start().xz;
+    float minor = ground_lines(point, start, 1.0) * ground_line;
+    float major = ground_lines(point, start, 5.0) * ground_major;
     float shade = 1.0 - max(minor, major) * top;
     s.base_color *= shade * mix(ground_side, 1.0, top);
 }
