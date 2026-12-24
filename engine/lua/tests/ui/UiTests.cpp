@@ -879,7 +879,7 @@ TEST_F(UiTest, SimulatesTheSafeAreaAndKeepsTheBackButton) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return viewport.safeRect().y .. ' ' .. table.concat(viewport.safeAreaSimulation(), ',')"), "12.0 12.0,0.0,12.0,0.0");
     EXPECT_EQ(fixture.lua("viewport.setSafeAreaSimulation(nil) return tostring(viewport.safeAreaSimulation()) .. ' ' .. viewport.safeRect().y"), "nil 0.0");
-    EXPECT_NE(fixture.lua("viewport.setSafeAreaSimulation('watch')").find("There is no simulated device named \"watch\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("viewport.setSafeAreaSimulation('watch')").find("There is no simulated device named \"watch\". Use \"iphoneNotch\", "), std::string::npos);
 }
 
 TEST_F(UiTest, ChangesTheScalingAndTheDesignSizeWhileRunning) {

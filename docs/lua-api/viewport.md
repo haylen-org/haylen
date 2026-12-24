@@ -269,7 +269,7 @@ The option `debug.safeArea` of `haylen.json` sets it at start, and [`ui.setSafeA
 | `'television'` | The title safe margins of a TV | The same | None |
 | `'watchRound'` | A round watch, whose safe area is the largest square inside its circle | The same | None |
 
-An unknown device raises `There is no simulated device named "<name>".`, and a negative inset raises `A simulated safe area needs non-negative insets.`. Anything else that is not insets raises `A simulated safe area is a device name or one, two or four insets.`.
+An unknown device raises `There is no simulated device named "<name>". Use "iphoneNotch", "iphoneDynamicIsland", "ipad", "androidGestureBar", "television" or "watchRound".`, and a negative inset raises `A simulated safe area needs non-negative insets.`. Anything else that is not insets raises `A simulated safe area is a device name or one, two or four insets.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -289,6 +289,6 @@ viewport.setSafeAreaSimulation(nil)
 | --- | --- |
 | `The design size needs a finite and positive width and height.` | A side of the size of `viewport.setDesignSize` is zero, negative, infinite or not a number. |
 | `bad argument #1 to 'setScaling' (unknown value '<name>')` | The policy of `viewport.setScaling` has another name. |
-| `There is no simulated device named "<name>".` | The device of `viewport.setSafeAreaSimulation` is unknown. |
+| `There is no simulated device named "<name>". Use "iphoneNotch", "iphoneDynamicIsland", "ipad", "androidGestureBar", "television" or "watchRound".` | The device of `viewport.setSafeAreaSimulation` is unknown. |
 | `A simulated safe area needs non-negative insets.` | An inset of `viewport.setSafeAreaSimulation` is negative or not a number. |
 | `A simulated safe area is a device name or one, two or four insets.` | The value of `viewport.setSafeAreaSimulation` has another form. |
