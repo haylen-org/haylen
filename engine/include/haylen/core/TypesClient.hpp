@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c44a60cfa8666b0c11d78f49fd6de63b4ca0ef87efef8f16729548d3c26b8261`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8ac226134c62157ec829c175c9d1a5cd39ee6106b0be32247338701639a7c2dc`.
 #pragma once
 
 #include <array>
@@ -181,6 +181,106 @@ class TypesClient final {
         }
     };
 
+    // A value of an enum that a property holds.
+    struct EnumValue {
+        std::string_view name{};
+        std::int64_t value{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreTypesEnumValue toC(const EnumValue& value) noexcept {
+            HaylenCoreTypesEnumValue result{};
+            result.header.type = HAYLEN_CORE_TYPES_ENUM_VALUE_TYPE;
+            result.header.next = value.next;
+            result.name = core::ContractValues::toC(value.name);
+            result.value = value.value;
+            return result;
+        }
+        [[nodiscard]] static EnumValue fromC(const HaylenCoreTypesEnumValue& value) noexcept {
+            EnumValue result;
+            result.name = core::ContractValues::fromC(value.name);
+            result.value = value.value;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A property of a registered type with what a tool or a binding needs to show and convert its values.
+    struct PropertyDescription {
+        TypesClient::Property property{};
+        bool nullable{};
+        bool hasItemKind{};
+        TypesClient::Kind itemKind{};
+        std::string_view objectType{};
+        std::span<const HaylenCoreTypesEnumValue> enumValues{};
+        std::span<const HaylenString> choices{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreTypesPropertyDescription toC(const PropertyDescription& value) {
+            HaylenCoreTypesPropertyDescription result{};
+            result.header.type = HAYLEN_CORE_TYPES_PROPERTY_DESCRIPTION_TYPE;
+            result.header.next = value.next;
+            result.property = TypesClient::Property::toC(value.property);
+            result.nullable = value.nullable;
+            result.hasItemKind = value.hasItemKind;
+            result.itemKind = static_cast<std::uint32_t>(value.itemKind);
+            result.objectType = core::ContractValues::toC(value.objectType);
+            result.enumValues = value.enumValues.data();
+            result.enumValuesCount = value.enumValues.size();
+            result.choices = value.choices.data();
+            result.choicesCount = value.choices.size();
+            return result;
+        }
+        [[nodiscard]] static PropertyDescription fromC(const HaylenCoreTypesPropertyDescription& value) {
+            PropertyDescription result;
+            result.property = TypesClient::Property::fromC(value.property);
+            result.nullable = value.nullable;
+            result.hasItemKind = value.hasItemKind;
+            result.itemKind = static_cast<TypesClient::Kind>(value.itemKind);
+            result.objectType = core::ContractValues::fromC(value.objectType);
+            result.enumValues = value.enumValuesCount == 0 ? std::span<const HaylenCoreTypesEnumValue>() : std::span<const HaylenCoreTypesEnumValue>(value.enumValues, value.enumValuesCount);
+            result.choices = value.choicesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.choices, value.choicesCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What a registered type declares, with its own properties and methods and the name of the base type whose members it takes too.
+    struct Description {
+        std::string_view name{};
+        TypesClient::Category category{};
+        std::string_view base{};
+        std::string_view eventName{};
+        std::span<const HaylenCoreTypesPropertyDescription> properties{};
+        std::span<const HaylenCoreTypesMethod> methods{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreTypesDescription toC(const Description& value) noexcept {
+            HaylenCoreTypesDescription result{};
+            result.header.type = HAYLEN_CORE_TYPES_DESCRIPTION_TYPE;
+            result.header.next = value.next;
+            result.name = core::ContractValues::toC(value.name);
+            result.category = static_cast<std::uint32_t>(value.category);
+            result.base = core::ContractValues::toC(value.base);
+            result.eventName = core::ContractValues::toC(value.eventName);
+            result.properties = value.properties.data();
+            result.propertiesCount = value.properties.size();
+            result.methods = value.methods.data();
+            result.methodsCount = value.methods.size();
+            return result;
+        }
+        [[nodiscard]] static Description fromC(const HaylenCoreTypesDescription& value) noexcept {
+            Description result;
+            result.name = core::ContractValues::fromC(value.name);
+            result.category = static_cast<TypesClient::Category>(value.category);
+            result.base = core::ContractValues::fromC(value.base);
+            result.eventName = core::ContractValues::fromC(value.eventName);
+            result.properties = value.propertiesCount == 0 ? std::span<const HaylenCoreTypesPropertyDescription>() : std::span<const HaylenCoreTypesPropertyDescription>(value.properties, value.propertiesCount);
+            result.methods = value.methodsCount == 0 ? std::span<const HaylenCoreTypesMethod>() : std::span<const HaylenCoreTypesMethod>(value.methods, value.methodsCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.core.Types";
 
     TypesClient() = default;
@@ -208,6 +308,14 @@ class TypesClient final {
         const HaylenResult code = table->find(self, core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
         return result;
+    }
+
+    [[nodiscard]] TypesClient::Description describe(std::uint32_t type) const {
+        HaylenCoreTypesDescription result{};
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->describe(self, type, &result, failure.getError());
+        failure.check(code, kName, "describe");
+        return TypesClient::Description::fromC(result);
     }
 
     [[nodiscard]] std::uint32_t findProperty(std::uint32_t type, std::string_view name) const {

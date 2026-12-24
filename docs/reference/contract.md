@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 326 of the contract.
+The engine follows version 327 of the contract.
 
 ## The context ai
 
@@ -2078,6 +2078,7 @@ In Lua: the module `haylen.types` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(definition: struct<Definition>, accessors: object<TypeAccessors>)` | `u32` | `frame` | `invalid`, `unsupported` | Registers a type for the engine that runs, whose properties and methods the accessors read, write and call, and returns its id. The type lasts as long as the engine. |
 | `find(name: string)` | `u32` | `frame` | `notFound` | Finds a registered type by its name, such as `Camera2D` or `maps.MapView`. |
+| `describe(type: u32)` | `struct<Description>` | `frame` | `notFound`, `failed` | Describes a registered type, so a binding turns the fields of an event into a table of its language and a tool lists what an object has. The texts and the lists stay valid until the next call of the service. |
 | `findProperty(type: u32, name: string)` | `u32` | `frame` | `notFound` | Finds a property of a type or of one of its bases once, so later reads and writes name it by its id without looking it up. |
 | `findMethod(type: u32, name: string)` | `u32` | `frame` | `notFound` | Finds a method of a type or of one of its bases once. |
 | `read(target: instance, property: u32)` | `callVariant` | `frame` | `invalid`, `notFound`, `stale` | Reads a property of an object, whose text and whose object stay valid until the next call of the service. An object that it hands out changes only through `write` and `invoke`, which check it, never through its address. |
@@ -2178,6 +2179,42 @@ Everything that a type declares when it registers.
 | `category` | `enum<Category>` | What the type describes. |
 | `properties` | `list<struct<Property>>` | The properties of the type. |
 | `methods` | `list<struct<Method>>` | The methods of the type. |
+
+#### The struct `Types.EnumValue` of core
+
+A value of an enum that a property holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the value, in `camelCase`. |
+| `value` | `i64` | The number that the property reads and writes for it. |
+
+#### The struct `Types.PropertyDescription` of core
+
+A property of a registered type with what a tool or a binding needs to show and convert its values.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `property` | `struct<Property>` | The property as its type declared it, where an integer also stands for an enum. |
+| `nullable` | `bool` | Whether the property also holds null, such as a value that may be missing. |
+| `hasItemKind` | `bool` | Whether every item of a list property has the kind that `itemKind` names. |
+| `itemKind` | `enum<Kind>` | The kind of every item of a list property, which holds only while `hasItemKind` is true. |
+| `objectType` | `string` | The name of the type of the objects that an object property refers to, or an empty text for one that takes an object of any registered type and for a property of another kind. |
+| `enumValues` | `list<struct<EnumValue>>` | The values of the enum that an integer property holds, in order, whose names `write` takes too, or none for a property that holds no enum. |
+| `choices` | `list<string>` | The texts that a string property takes, or none for one that takes any text. |
+
+#### The struct `Types.Description` of core
+
+What a registered type declares, with its own properties and methods and the name of the base type whose members it takes too.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the type, such as `Camera2D` or `maps.MapView`. |
+| `category` | `enum<Category>` | What the type describes. |
+| `base` | `string` | The name of the base type, or an empty text for a type without one. |
+| `eventName` | `string` | The name that listeners of an event use, the name of the type with a lowercase first letter, or an empty text for an object. |
+| `properties` | `list<struct<PropertyDescription>>` | The properties that the type declares itself. |
+| `methods` | `list<struct<Method>>` | The methods that the type declares itself. |
 
 ### `haylen.core.Events`
 

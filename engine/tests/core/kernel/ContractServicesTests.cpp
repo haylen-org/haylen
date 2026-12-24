@@ -7,6 +7,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -51,12 +52,14 @@
 #include "haylen/core/TypeAccessorsClient.hpp"
 #include "haylen/core/TypeAccessorsProvider.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/TypeInspector.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "support/AllocationTracker.hpp"
@@ -205,6 +208,39 @@ class ContractServicesTest : public ::testing::Test {
         Variant result;
     };
 
+    struct Keeper {
+        std::int64_t place = 0;
+
+        static void describe(TypeBuilder<Keeper>& type) {
+            type.name("TestKeeper").field<&Keeper::place>("place");
+        }
+    };
+
+    // A type of C++ whose properties hold what only a description tells: an enum, texts to pick from, a list of one kind, a value that may be missing and an object of a type.
+    struct Lantern final : Keeper {
+        TypeDescriptor::Category category = TypeDescriptor::Category::Event;
+        std::string color = "amber";
+        std::vector<math::Vec2> path;
+        std::optional<float> limit;
+        const Keeper* keeper = nullptr;
+
+        static void describe(TypeBuilder<Lantern>& type) {
+            // clang-format off
+            type.name("TestLantern")
+                .base<Keeper>()
+                .field<&Lantern::category>("category")
+                .field<&Lantern::color>("color", {.defaultValue = Variant::fromString("amber"), .choices = {"amber", "white"}})
+                .field<&Lantern::path>("path")
+                .field<&Lantern::limit>("limit")
+                .field<&Lantern::keeper>("keeper");
+            // clang-format on
+        }
+    };
+
+    [[nodiscard]] static TypesClient::PropertyDescription propertyAt(const TypesClient::Description& description, std::size_t index) {
+        return TypesClient::PropertyDescription::fromC(description.properties[index]);
+    }
+
     static void collectHash(void* user, const void* item) {
         const SnapshotsClient::PartHash hash = SnapshotsClient::PartHash::fromC(*static_cast<const HaylenCoreSnapshotsPartHash*>(item));
         auto& texts = *static_cast<std::string*>(user);
@@ -304,6 +340,67 @@ TEST_F(ContractServicesTest, RegistersTheTypesOfPluginsForTheInspectorTweensAndO
     gauge->retired = true;
     EXPECT_EQ(resultOf([&] { static_cast<void>(types.read(instance, property)); }), HAYLEN_RESULT_STALE);
     gauge->retired = false;
+}
+
+// A binding of a language and a tool learn from the description alone what the properties of a type hold and how to convert them.
+TEST_F(ContractServicesTest, DescribesTheRegisteredTypesToPlugins) {
+    Fixture fixture(nullptr, &ContractServicesTest::addCounter);
+    Engine& engine = fixture.engine();
+    engine.getTypes().add<Keeper>();
+    engine.getTypes().add<Lantern>();
+    const TypesClient types = find<TypesClient>(engine);
+
+    // The type of a plugin comes back as it was registered.
+    const TypesClient::Description gauge = types.describe(types.find("c-counter.Gauge"));
+    EXPECT_EQ(gauge.name, "c-counter.Gauge");
+    EXPECT_EQ(gauge.category, TypesClient::Category::Object);
+    EXPECT_TRUE(gauge.eventName.empty());
+    ASSERT_EQ(gauge.properties.size(), 1U);
+    const TypesClient::Property level = propertyAt(gauge, 0).property;
+    EXPECT_EQ(level.name, "level");
+    EXPECT_EQ(level.kind, TypesClient::Kind::Number);
+    EXPECT_EQ(level.access, TypesClient::Access::ReadWrite);
+    EXPECT_TRUE(std::ranges::equal(level.marks, std::array{static_cast<std::uint32_t>(TypesClient::Mark::Animate), static_cast<std::uint32_t>(TypesClient::Mark::Inspect)}));
+    EXPECT_DOUBLE_EQ(level.range.maximum, 10.0);
+    EXPECT_EQ(level.defaultValue, Variant::fromNumber(1.0));
+    EXPECT_EQ(level.group, "Gauge");
+    ASSERT_EQ(gauge.methods.size(), 1U);
+    EXPECT_EQ(TypesClient::Method::fromC(gauge.methods[0]).name, "reset");
+
+    // An event of the engine tells the name that listeners use and the type of the object it carries.
+    const TypesClient::Description entered = types.describe(engine.getTypes().get<SceneManager::SceneEntered>().getId());
+    EXPECT_EQ(entered.category, TypesClient::Category::Event);
+    EXPECT_EQ(entered.eventName, "sceneEntered");
+    ASSERT_FALSE(entered.properties.empty());
+    EXPECT_EQ(propertyAt(entered, 0).property.kind, TypesClient::Kind::Object);
+    EXPECT_EQ(propertyAt(entered, 0).objectType, "Scene");
+
+    // A type names its base and lists only what it declares itself.
+    const TypesClient::Description lantern = types.describe(types.find("TestLantern"));
+    EXPECT_EQ(lantern.base, "TestKeeper");
+    ASSERT_EQ(lantern.properties.size(), 5U);
+    const TypesClient::PropertyDescription category = propertyAt(lantern, 0);
+    EXPECT_EQ(category.property.kind, TypesClient::Kind::Integer);
+    ASSERT_EQ(category.enumValues.size(), 2U);
+    EXPECT_EQ(TypesClient::EnumValue::fromC(category.enumValues[1]).name, "event");
+    EXPECT_EQ(TypesClient::EnumValue::fromC(category.enumValues[1]).value, 1);
+
+    const TypesClient::PropertyDescription color = propertyAt(lantern, 1);
+    EXPECT_EQ(color.property.defaultValue, Variant::fromString("amber"));
+    ASSERT_EQ(color.choices.size(), 2U);
+    EXPECT_EQ(ContractValues::fromC(color.choices[1]), "white");
+    EXPECT_TRUE(color.enumValues.empty());
+    EXPECT_FALSE(color.hasItemKind);
+
+    const TypesClient::PropertyDescription path = propertyAt(lantern, 2);
+    EXPECT_EQ(path.property.kind, TypesClient::Kind::List);
+    EXPECT_TRUE(path.hasItemKind);
+    EXPECT_EQ(path.itemKind, TypesClient::Kind::Vec2);
+    EXPECT_FALSE(path.nullable);
+    EXPECT_TRUE(propertyAt(lantern, 3).nullable);
+    EXPECT_EQ(propertyAt(lantern, 4).objectType, "TestKeeper");
+
+    EXPECT_EQ(resultOf([&] { static_cast<void>(types.describe(static_cast<std::uint32_t>(engine.getTypes().size()))); }), HAYLEN_RESULT_NOT_FOUND);
 }
 
 // An object crosses for the length of a read, a write or a call, and nothing that keeps a value takes one.

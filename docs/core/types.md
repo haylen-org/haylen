@@ -218,6 +218,18 @@ const std::uint32_t zoom = types.findProperty(mapView, "zoom");
 const haylen::core::Variant value = types.read({.type = mapView, .pointer = &view}, zoom);
 ```
 
+The function `Types.describe` tells everything that a registered type declares, so a tool or the binding of a language shows and converts its values without code for each type. The description holds the name, the base, the event name, the methods and the properties, and each property comes with its default, its marks, the values of its enum, its choices, the type of its object and the kind of the items of its list. It lists only what the type declares itself, so the reader follows `base` for the rest. The description belongs to the service until its next call:
+
+```cpp
+// Lists the fields of an event, such as "windowResized", as the binding of a language does once for each type.
+std::vector<std::string> fields;
+const haylen::core::TypesClient::Description event = types.describe(delivery.event.type);
+for (const HaylenCoreTypesPropertyDescription& entry : event.properties) {
+    const auto field = haylen::core::TypesClient::PropertyDescription::fromC(entry);
+    fields.emplace_back(field.property.name);
+}
+```
+
 The services `Types` and `Events` hand an object out as a `HaylenInstance`, the id of its type and its address, which stays valid for the call that hands it out. The value of an event that reaches a listener is read-only, so `Types.write` refuses it.
 
 A property of the kind `object` and the arguments and results of a method refer to an object the same way, so a method of a plugin returns a node or a texture and a script receives the userdata that the rest of its module takes. In C the value has the kind `HAYLEN_VARIANT_INSTANCE` and holds the instance in `value.instance`, and in C++ `getObject` returns its address and the id of its type:

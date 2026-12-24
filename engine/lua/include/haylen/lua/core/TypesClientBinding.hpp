@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8a806ca17abfbe3abc2586d1d04461b31d1fea3a5bb24f90b79ded3400f9df05`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ba81099173c948aad3cb5ef37452656ebbb3af0dce04ca4b2bb8d7d13894260a`.
 #pragma once
 
 #include <array>
@@ -27,9 +27,10 @@ class TypesClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 8> methods{{
+        static constexpr std::array<luaL_Reg, 9> methods{{
             {"add", &add},
             {"find", &find},
+            {"describe", &describe},
             {"findProperty", &findProperty},
             {"findMethod", &findMethod},
             {"read", &read},
@@ -63,6 +64,18 @@ class TypesClientBinding final {
             const auto name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto result = client.find(name);
             haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int describe(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::core::TypesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto type = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto result = client.describe(type);
+            pushCoreTypesDescription(L, result);
             return 1;
         });
         // clang-format on
@@ -136,6 +149,128 @@ class TypesClientBinding final {
             return 1;
         });
         // clang-format on
+    }
+
+    static void pushCoreTypesDescription(lua_State* L, const haylen::core::TypesClient::Description& value) {
+        lua_createtable(L, 0, 6);
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.category);
+        lua_setfield(L, -2, "category");
+        haylen::lua::Stack::push(L, value.base);
+        lua_setfield(L, -2, "base");
+        haylen::lua::Stack::push(L, value.eventName);
+        lua_setfield(L, -2, "eventName");
+        pushCoreTypesPropertyDescriptionList(L, value.properties);
+        lua_setfield(L, -2, "properties");
+        pushCoreTypesMethodList(L, value.methods);
+        lua_setfield(L, -2, "methods");
+    }
+
+    static void pushCoreTypesEnumValue(lua_State* L, const haylen::core::TypesClient::EnumValue& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.value);
+        lua_setfield(L, -2, "value");
+    }
+
+    static void pushCoreTypesEnumValueList(lua_State* L, std::span<const HaylenCoreTypesEnumValue> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushCoreTypesEnumValue(L, haylen::core::TypesClient::EnumValue::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushCoreTypesMarkList(lua_State* L, std::span<const uint32_t> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, static_cast<haylen::core::TypesClient::Mark>(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushCoreTypesMethod(lua_State* L, const haylen::core::TypesClient::Method& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.arity);
+        lua_setfield(L, -2, "arity");
+    }
+
+    static void pushCoreTypesMethodList(lua_State* L, std::span<const HaylenCoreTypesMethod> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushCoreTypesMethod(L, haylen::core::TypesClient::Method::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushCoreTypesProperty(lua_State* L, const haylen::core::TypesClient::Property& value) {
+        lua_createtable(L, 0, 9);
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.kind);
+        lua_setfield(L, -2, "kind");
+        haylen::lua::Stack::push(L, value.access);
+        lua_setfield(L, -2, "access");
+        pushCoreTypesMarkList(L, value.marks);
+        lua_setfield(L, -2, "marks");
+        haylen::lua::Stack::push(L, value.unit);
+        lua_setfield(L, -2, "unit");
+        pushCoreTypesRange(L, value.range);
+        lua_setfield(L, -2, "range");
+        haylen::lua::VariantConverter::push(L, value.defaultValue);
+        lua_setfield(L, -2, "defaultValue");
+        haylen::lua::Stack::push(L, value.group);
+        lua_setfield(L, -2, "group");
+        haylen::lua::Stack::push(L, value.hint);
+        lua_setfield(L, -2, "hint");
+    }
+
+    static void pushCoreTypesPropertyDescription(lua_State* L, const haylen::core::TypesClient::PropertyDescription& value) {
+        lua_createtable(L, 0, 7);
+        pushCoreTypesProperty(L, value.property);
+        lua_setfield(L, -2, "property");
+        haylen::lua::Stack::push(L, value.nullable);
+        lua_setfield(L, -2, "nullable");
+        haylen::lua::Stack::push(L, value.hasItemKind);
+        lua_setfield(L, -2, "hasItemKind");
+        haylen::lua::Stack::push(L, value.itemKind);
+        lua_setfield(L, -2, "itemKind");
+        haylen::lua::Stack::push(L, value.objectType);
+        lua_setfield(L, -2, "objectType");
+        pushCoreTypesEnumValueList(L, value.enumValues);
+        lua_setfield(L, -2, "enumValues");
+        pushStringList(L, value.choices);
+        lua_setfield(L, -2, "choices");
+    }
+
+    static void pushCoreTypesPropertyDescriptionList(lua_State* L, std::span<const HaylenCoreTypesPropertyDescription> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushCoreTypesPropertyDescription(L, haylen::core::TypesClient::PropertyDescription::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushCoreTypesRange(lua_State* L, const haylen::core::TypesClient::Range& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.minimum);
+        lua_setfield(L, -2, "minimum");
+        haylen::lua::Stack::push(L, value.maximum);
+        lua_setfield(L, -2, "maximum");
+        haylen::lua::Stack::push(L, value.step);
+        lua_setfield(L, -2, "step");
+    }
+
+    static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, haylen::core::ContractValues::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
     }
 
     [[nodiscard]] static std::span<const HaylenVariant> readCallVariantList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

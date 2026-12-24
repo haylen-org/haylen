@@ -76,6 +76,10 @@ The core holds every piece that a binding needs to stay small, so each module ad
 | Shared memory | The data views of Varn, which the app, the bridge and native code read without a copy. |
 | Native code | `platform::Bridge`, which carries the methods and events of native plugins as JSON with the views of their bytes. |
 
+A module that ships as a plugin reaches all of this through the [plugin contract](../tools/contract.md). The service `haylen.core.Types` describes every registered type with `describe`, as [`types.md`](types.md) shows, so the module turns the fields of an event into a table of its language without knowing the event.
+
+The calls of the contract need no code by hand either. The desktop SDK holds the description of the contract, one JSON file for each context, in `share/haylen/contract/`, and a generator reads the services, their functions, enums and structs from there and writes the binding of its language, as the generator of the engine writes the C++ layer.
+
 The heavy work of a context lives in the core too, so every language calls the same code. A search of a grid in the background, for example, is `GridSearch::findPathAsync` on the copy of the grid that `Grid::getSnapshot` shares, and the Lua binding only turns its result into a promise, as [`../2d/navigation.md`](../2d/navigation.md) shows.
 
 ## What the module gives the core

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d223e00d150cca367ad805064b24a547e774e5dd23e437fd97c2f57566099344`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6c089cec72d12f26c9cfdebd4bde3f7da16fc3ab9df0d5889384f43e9b045910`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -234,6 +234,49 @@ typedef struct HaylenCoreTypesDefinition {
 
 // The id of the type of `HaylenCoreTypesDefinition`, the hash of `haylen.core.Types.Definition`.
 static const uint64_t HAYLEN_CORE_TYPES_DEFINITION_TYPE = 0x7E864D9A6161E711ULL;
+
+// A value of an enum that a property holds.
+typedef struct HaylenCoreTypesEnumValue {
+    HaylenStruct header;
+    HaylenString name;
+    int64_t value;
+} HaylenCoreTypesEnumValue;
+
+// The id of the type of `HaylenCoreTypesEnumValue`, the hash of `haylen.core.Types.EnumValue`.
+static const uint64_t HAYLEN_CORE_TYPES_ENUM_VALUE_TYPE = 0xC076676389466812ULL;
+
+// A property of a registered type with what a tool or a binding needs to show and convert its values.
+typedef struct HaylenCoreTypesPropertyDescription {
+    HaylenStruct header;
+    HaylenCoreTypesProperty property;
+    bool nullable;
+    bool hasItemKind;
+    uint32_t itemKind;
+    HaylenString objectType;
+    const HaylenCoreTypesEnumValue* enumValues;
+    size_t enumValuesCount;
+    const HaylenString* choices;
+    size_t choicesCount;
+} HaylenCoreTypesPropertyDescription;
+
+// The id of the type of `HaylenCoreTypesPropertyDescription`, the hash of `haylen.core.Types.PropertyDescription`.
+static const uint64_t HAYLEN_CORE_TYPES_PROPERTY_DESCRIPTION_TYPE = 0x42AD2151AE6AE2CDULL;
+
+// What a registered type declares, with its own properties and methods and the name of the base type whose members it takes too.
+typedef struct HaylenCoreTypesDescription {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t category;
+    HaylenString base;
+    HaylenString eventName;
+    const HaylenCoreTypesPropertyDescription* properties;
+    size_t propertiesCount;
+    const HaylenCoreTypesMethod* methods;
+    size_t methodsCount;
+} HaylenCoreTypesDescription;
+
+// The id of the type of `HaylenCoreTypesDescription`, the hash of `haylen.core.Types.Description`.
+static const uint64_t HAYLEN_CORE_TYPES_DESCRIPTION_TYPE = 0x3F606D44716DEF1AULL;
 
 // An event that reaches a listener, valid while the listener runs.
 typedef struct HaylenCoreEventsDelivery {
@@ -609,6 +652,8 @@ typedef struct HaylenCoreTypesTable {
     HaylenResult (*add)(void* self, const HaylenCoreTypesDefinition* definition, HaylenObject accessors, uint32_t* result, HaylenError* error);
     // Finds a registered type by its name, such as `Camera2D` or `maps.MapView`.
     HaylenResult (*find)(void* self, HaylenString name, uint32_t* result, HaylenError* error);
+    // Describes a registered type, so a binding turns the fields of an event into a table of its language and a tool lists what an object has. The texts and the lists stay valid until the next call of the service.
+    HaylenResult (*describe)(void* self, uint32_t type, HaylenCoreTypesDescription* result, HaylenError* error);
     // Finds a property of a type or of one of its bases once, so later reads and writes name it by its id without looking it up.
     HaylenResult (*findProperty)(void* self, uint32_t type, HaylenString name, uint32_t* result, HaylenError* error);
     // Finds a method of a type or of one of its bases once.

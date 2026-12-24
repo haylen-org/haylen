@@ -24,6 +24,7 @@ class TypesService final : public TypesProvider {
 
     [[nodiscard]] std::uint32_t add(const TypesClient::Definition& definition, TypeAccessorsClient accessors) override;
     [[nodiscard]] std::uint32_t find(std::string_view name) override;
+    [[nodiscard]] TypesClient::Description describe(std::uint32_t type) override;
     [[nodiscard]] std::uint32_t findProperty(std::uint32_t type, std::string_view name) override;
     [[nodiscard]] std::uint32_t findMethod(std::uint32_t type, std::string_view name) override;
     [[nodiscard]] const Variant& read(HaylenInstance target, std::uint32_t property) override;
@@ -42,6 +43,13 @@ class TypesService final : public TypesProvider {
         std::uint32_t index = 0;
     };
 
+    // The lists of one described property, which its struct of the contract points into.
+    struct PropertyLists {
+        std::vector<std::uint32_t> marks;
+        std::vector<HaylenCoreTypesEnumValue> enumValues;
+        std::vector<HaylenString> choices;
+    };
+
     [[nodiscard]] static Variant readEntry(const void* context, const void* object);
     static void writeEntry(const void* context, void* object, const Variant& value);
     [[nodiscard]] static Variant invokeEntry(const void* context, void* object, std::span<const Variant> arguments);
@@ -53,6 +61,9 @@ class TypesService final : public TypesProvider {
     [[nodiscard]] static TypeAccessorsClient toClient(const void* context) noexcept;
     [[nodiscard]] static HaylenInstance toInstance(const void* context, const void* object) noexcept;
     [[nodiscard]] TypeDescriptor::Property makeProperty(const TypesClient::Property& property, Accessor place);
+    [[nodiscard]] HaylenCoreTypesPropertyDescription describeProperty(const TypeDescriptor::Property& property, PropertyLists& lists) const;
+    [[nodiscard]] static TypesClient::Kind toContract(Variant::Kind kind);
+    [[nodiscard]] static std::vector<std::uint32_t> toMarks(const TypeDescriptor::Flags& flags);
     [[nodiscard]] const TypeDescriptor& requireType(std::uint32_t type) const;
     [[nodiscard]] const TypeDescriptor& requireInstance(HaylenInstance target, const TypeDescriptor& owner) const;
     static void requireUsable(const TypeDescriptor& type, const void* object);
@@ -63,6 +74,9 @@ class TypesService final : public TypesProvider {
     std::unordered_map<const TypeDescriptor::Property*, std::uint32_t> propertyIds;
     std::vector<const TypeDescriptor::Method*> methods;
     std::unordered_map<const TypeDescriptor::Method*, std::uint32_t> methodIds;
+    std::vector<HaylenCoreTypesPropertyDescription> describedProperties;
+    std::vector<PropertyLists> describedLists;
+    std::vector<HaylenCoreTypesMethod> describedMethods;
     std::vector<Variant> given;
     Variant result;
 };

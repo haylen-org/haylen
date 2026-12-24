@@ -885,6 +885,99 @@
               "documentation": "The methods of the type."
             }
           ]
+        },
+        {
+          "name": "EnumValue",
+          "documentation": "A value of an enum that a property holds.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the value, in `camelCase`."
+            },
+            {
+              "name": "value",
+              "type": "i64",
+              "documentation": "The number that the property reads and writes for it."
+            }
+          ]
+        },
+        {
+          "name": "PropertyDescription",
+          "documentation": "A property of a registered type with what a tool or a binding needs to show and convert its values.",
+          "fields": [
+            {
+              "name": "property",
+              "type": "struct<Property>",
+              "documentation": "The property as its type declared it, where an integer also stands for an enum."
+            },
+            {
+              "name": "nullable",
+              "type": "bool",
+              "documentation": "Whether the property also holds null, such as a value that may be missing."
+            },
+            {
+              "name": "hasItemKind",
+              "type": "bool",
+              "documentation": "Whether every item of a list property has the kind that `itemKind` names."
+            },
+            {
+              "name": "itemKind",
+              "type": "enum<Kind>",
+              "documentation": "The kind of every item of a list property, which holds only while `hasItemKind` is true."
+            },
+            {
+              "name": "objectType",
+              "type": "string",
+              "documentation": "The name of the type of the objects that an object property refers to, or an empty text for one that takes an object of any registered type and for a property of another kind."
+            },
+            {
+              "name": "enumValues",
+              "type": "list<struct<EnumValue>>",
+              "documentation": "The values of the enum that an integer property holds, in order, whose names `write` takes too, or none for a property that holds no enum."
+            },
+            {
+              "name": "choices",
+              "type": "list<string>",
+              "documentation": "The texts that a string property takes, or none for one that takes any text."
+            }
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a registered type declares, with its own properties and methods and the name of the base type whose members it takes too.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the type, such as `Camera2D` or `maps.MapView`."
+            },
+            {
+              "name": "category",
+              "type": "enum<Category>",
+              "documentation": "What the type describes."
+            },
+            {
+              "name": "base",
+              "type": "string",
+              "documentation": "The name of the base type, or an empty text for a type without one."
+            },
+            {
+              "name": "eventName",
+              "type": "string",
+              "documentation": "The name that listeners of an event use, the name of the type with a lowercase first letter, or an empty text for an object."
+            },
+            {
+              "name": "properties",
+              "type": "list<struct<PropertyDescription>>",
+              "documentation": "The properties that the type declares itself."
+            },
+            {
+              "name": "methods",
+              "type": "list<struct<Method>>",
+              "documentation": "The methods that the type declares itself."
+            }
+          ]
         }
       ],
       "functions": [
@@ -930,6 +1023,26 @@
           "returns": {
             "type": "u32",
             "documentation": "The id of the type."
+          }
+        },
+        {
+          "name": "describe",
+          "documentation": "Describes a registered type, so a binding turns the fields of an event into a table of its language and a tool lists what an object has. The texts and the lists stay valid until the next call of the service.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "u32",
+              "documentation": "The id of the type, such as the one of the value of an event."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "The description of the type."
           }
         },
         {

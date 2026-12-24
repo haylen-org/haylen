@@ -62,6 +62,27 @@ std::uint32_t TypesService::find(std::string_view name) {
     return found->getId();
 }
 
+TypesClient::Description TypesService::describe(std::uint32_t type) {
+    const TypeDescriptor& described = requireType(type);
+    const std::span<const TypeDescriptor::Property> declared = described.getProperties();
+    describedProperties.clear();
+    describedProperties.reserve(declared.size());
+    describedLists.assign(declared.size(), {});
+    for (std::size_t index = 0; index < declared.size(); ++index) {
+        describedProperties.push_back(describeProperty(declared[index], describedLists[index]));
+    }
+
+    describedMethods.clear();
+    describedMethods.reserve(described.getMethods().size());
+    for (const TypeDescriptor::Method& method : described.getMethods()) {
+        describedMethods.push_back(TypesClient::Method::toC({.name = method.getName(), .arity = static_cast<std::uint32_t>(method.getArity())}));
+    }
+
+    const TypesClient::Category category = described.getCategory() == TypeDescriptor::Category::Event ? TypesClient::Category::Event : TypesClient::Category::Object;
+    const std::string_view base = described.getBase() == nullptr ? std::string_view() : std::string_view(described.getBase()->getName());
+    return {.name = described.getName(), .category = category, .base = base, .eventName = described.getEventName(), .properties = describedProperties, .methods = describedMethods};
+}
+
 std::uint32_t TypesService::findProperty(std::uint32_t type, std::string_view name) {
     const TypeDescriptor& owner = requireType(type);
     const TypeDescriptor::Property* found = owner.findProperty(name);
@@ -234,6 +255,54 @@ TypeDescriptor::Property TypesService::makeProperty(const TypesClient::Property&
     } catch (const std::invalid_argument& failure) {
         throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
+}
+
+HaylenCoreTypesPropertyDescription TypesService::describeProperty(const TypeDescriptor::Property& property, PropertyLists& lists) const {
+    lists.marks = toMarks(property.getFlags());
+    for (const std::string_view name : property.getEnumNames()) {
+        lists.enumValues.push_back(TypesClient::EnumValue::toC({.name = name, .value = property.findEnumValue(name).value()}));
+    }
+
+    for (const std::string& choice : property.getChoices()) {
+        lists.choices.push_back(ContractValues::toC(std::string_view(choice)));
+    }
+
+    TypesClient::Property declared{.name = property.getName(), .kind = toContract(property.getKind()), .access = property.isReadOnly() ? TypesClient::Access::ReadOnly : TypesClient::Access::ReadWrite, .marks = lists.marks, .unit = property.getUnit(), .range = {}, .defaultValue = {}, .group = property.getGroup(), .hint = property.getHint()};
+    if (property.getRange().has_value()) {
+        declared.range = {.minimum = property.getRange()->min, .maximum = property.getRange()->max, .step = property.getRange()->step};
+    }
+
+    const TypeDescriptor* object = property.getObjectType() == nullptr ? nullptr : types.find(*property.getObjectType());
+    TypesClient::PropertyDescription described{.property = declared, .nullable = property.isNullable(), .hasItemKind = property.getItemKind().has_value(), .itemKind = {}, .objectType = object == nullptr ? std::string_view() : std::string_view(object->getName()), .enumValues = lists.enumValues, .choices = lists.choices};
+    if (property.getItemKind().has_value()) {
+        described.itemKind = toContract(*property.getItemKind());
+    }
+
+    // The default points into the descriptor, which lives as long as the registry. An object lasts only for a call, so a default that holds one crosses as none.
+    HaylenCoreTypesPropertyDescription crossing = TypesClient::PropertyDescription::toC(described);
+    const std::optional<Variant>& defaultValue = property.getDefaultValue();
+    if (defaultValue.has_value() && defaultValue->canCross()) {
+        crossing.property.defaultValue = ContractValues::toC(*defaultValue);
+    }
+
+    return crossing;
+}
+
+TypesClient::Kind TypesService::toContract(Variant::Kind kind) {
+    const auto place = std::ranges::find(kKinds, kind);
+    return static_cast<TypesClient::Kind>(std::distance(kKinds.begin(), place));
+}
+
+std::vector<std::uint32_t> TypesService::toMarks(const TypeDescriptor::Flags& flags) {
+    const std::array<std::pair<bool, TypesClient::Mark>, 4> every{{{flags.serialize, TypesClient::Mark::Serialize}, {flags.animate, TypesClient::Mark::Animate}, {flags.inspect, TypesClient::Mark::Inspect}, {flags.asset, TypesClient::Mark::Asset}}};
+    std::vector<std::uint32_t> marks;
+    for (const auto& [marked, mark] : every) {
+        if (marked) {
+            marks.push_back(static_cast<std::uint32_t>(mark));
+        }
+    }
+
+    return marks;
 }
 
 const TypeDescriptor& TypesService::requireType(std::uint32_t type) const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6d7c5b0fe31f0501bd10bbd92a574a4b11ef9a7fbf8123159754662ddec33b3e`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `59875a808619211efa70d0f5d3241b6f76d8f7c682ccd03cfe2267b9d67a22d1`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,7 @@ class FakeCoreTypes final : public haylen::core::TypesProvider {
     struct Answers {
         std::function<std::uint32_t(const haylen::core::TypesClient::Definition& definition, haylen::core::TypeAccessorsClient accessors)> add;
         std::function<std::uint32_t(std::string_view name)> find;
+        std::function<haylen::core::TypesClient::Description(std::uint32_t type)> describe;
         std::function<std::uint32_t(std::uint32_t type, std::string_view name)> findProperty;
         std::function<std::uint32_t(std::uint32_t type, std::string_view name)> findMethod;
         std::function<haylen::core::Variant(HaylenInstance target, std::uint32_t property)> read;
@@ -37,6 +38,14 @@ class FakeCoreTypes final : public haylen::core::TypesProvider {
         calls.emplace_back("find");
         if (answers.find) {
             return answers.find(name);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::core::TypesClient::Description describe(std::uint32_t type) override {
+        calls.emplace_back("describe");
+        if (answers.describe) {
+            return answers.describe(type);
         }
         return {};
     }

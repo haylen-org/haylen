@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a2ecfb89355b08e48a352865eff03ce088badcbe54fa433d4d0bb2a6f233792c`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fcb2ab9e6ffa6d7fb62d47d79ff1bb8aeed3fd50c2d376103deed6544b368335`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,7 @@ class TypesProvider {
 
     [[nodiscard]] virtual std::uint32_t add(const TypesClient::Definition& definition, TypeAccessorsClient accessors) = 0;
     [[nodiscard]] virtual std::uint32_t find(std::string_view name) = 0;
+    [[nodiscard]] virtual TypesClient::Description describe(std::uint32_t type) = 0;
     [[nodiscard]] virtual std::uint32_t findProperty(std::uint32_t type, std::string_view name) = 0;
     [[nodiscard]] virtual std::uint32_t findMethod(std::uint32_t type, std::string_view name) = 0;
     [[nodiscard]] virtual const core::Variant& read(HaylenInstance target, std::uint32_t property) = 0;
@@ -68,6 +69,10 @@ class TypesProvider {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "find", {}}, [&] { *result = static_cast<TypesProvider*>(self)->find(core::ContractValues::fromC(name)); });
     }
 
+    static HaylenResult describeEntry(void* self, uint32_t type, HaylenCoreTypesDescription* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "describe", {}}, [&] { *result = TypesClient::Description::toC(static_cast<TypesProvider*>(self)->describe(type)); });
+    }
+
     static HaylenResult findPropertyEntry(void* self, uint32_t type, HaylenString name, uint32_t* result, HaylenError* error) noexcept {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "findProperty", {}}, [&] { *result = static_cast<TypesProvider*>(self)->findProperty(type, core::ContractValues::fromC(name)); });
     }
@@ -89,7 +94,7 @@ class TypesProvider {
     }
 
     [[nodiscard]] static const HaylenCoreTypesTable& getTable() noexcept {
-        static constexpr HaylenCoreTypesTable table{.add = &TypesProvider::addEntry, .find = &TypesProvider::findEntry, .findProperty = &TypesProvider::findPropertyEntry, .findMethod = &TypesProvider::findMethodEntry, .read = &TypesProvider::readEntry, .write = &TypesProvider::writeEntry, .invoke = &TypesProvider::invokeEntry};
+        static constexpr HaylenCoreTypesTable table{.add = &TypesProvider::addEntry, .find = &TypesProvider::findEntry, .describe = &TypesProvider::describeEntry, .findProperty = &TypesProvider::findPropertyEntry, .findMethod = &TypesProvider::findMethodEntry, .read = &TypesProvider::readEntry, .write = &TypesProvider::writeEntry, .invoke = &TypesProvider::invokeEntry};
         return table;
     }
 };
