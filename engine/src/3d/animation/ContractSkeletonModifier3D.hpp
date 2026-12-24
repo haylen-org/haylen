@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
@@ -32,6 +33,7 @@ class ContractSkeletonModifier3D final : public SkeletonModifier3D {
     SkeletonModifier3DClient kind;
     core::Lifetime lifetime;
     std::uint64_t modifier = 0;
+    std::vector<std::string> categories;
 };
 
 } // namespace haylen::animation3d

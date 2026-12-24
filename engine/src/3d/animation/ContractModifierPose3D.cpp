@@ -1,9 +1,8 @@
 #include "3d/animation/ContractModifierPose3D.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <stdexcept>
-#include <string>
-#include <vector>
 
 #include "3d/animation/ContractSkeleton3D.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -56,14 +55,13 @@ Skeleton3DClient::Transform ContractModifierPose3D::toSkeleton(const Skeleton3DC
 }
 
 ModifierPose3DClient::GroundHit ContractModifierPose3D::castGround(const ModifierPose3DClient::Ray& ray, std::span<const HaylenString> categories) {
-    std::vector<std::string> names;
-    names.reserve(categories.size());
-    for (const HaylenString& category : categories) {
-        names.emplace_back(core::ContractValues::fromC(category));
+    names.resize(std::max(names.size(), categories.size()));
+    for (std::size_t index = 0; index < categories.size(); ++index) {
+        names[index] = core::ContractValues::fromC(categories[index]);
     }
 
     try {
-        const std::optional<Ground3D::Hit> hit = pose.castGround({ray.origin, ray.direction, ray.length}, names);
+        const std::optional<Ground3D::Hit> hit = pose.castGround({ray.origin, ray.direction, ray.length}, std::span(names).first(categories.size()));
         return hit ? ModifierPose3DClient::GroundHit{.found = true, .point = hit->point, .normal = hit->normal} : ModifierPose3DClient::GroundHit{};
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());

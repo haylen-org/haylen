@@ -26,7 +26,7 @@ void ContractSkeletonModifier3D::bind(const Skeleton3D& skeleton) {
 
 void ContractSkeletonModifier3D::apply(ModifierPose3D& pose) {
     if (!lifetime.isEnded()) {
-        ContractModifierPose3D lent(pose, getTarget());
+        ContractModifierPose3D lent(pose, getTarget(), categories);
         kind.apply(modifier, lent.getClient());
     }
 }
