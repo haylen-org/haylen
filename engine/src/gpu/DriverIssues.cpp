@@ -6,7 +6,7 @@
 
 namespace haylen::gpu {
 
-const std::array<DriverIssues::Entry, 16> DriverIssues::kEntries{{
+const std::array<DriverIssues::Entry, 17> DriverIssues::kEntries{{
     {
         .api = Api::Vulkan,
         .issue = Issue::AvoidApi,
@@ -116,6 +116,12 @@ const std::array<DriverIssues::Entry, 16> DriverIssues::kEntries{{
         .renderer = "GFXStream",
         .lastVersionNumber = makeMesaVersion(24, 2, 4095),
         .reason = "The gfxstream Vulkan driver of Mesa 24.2 in the Android emulator reads the handle of an image that \"vkSetDebugUtilsObjectNameEXT\" names as an object of the Vulkan runtime of Mesa, which its images are not, and crashes on a null pointer, which the x86_64 image of Android Automotive 16 showed on a Linux host, so objects take no names there.",
+    },
+    {
+        .api = Api::OpenGlEs,
+        .issue = Issue::LosesReadFramebuffer,
+        .version = "Chromium",
+        .reason = "The WebGL2 of Chrome now and then reads from another framebuffer than the one that the page bound to \"READ_FRAMEBUFFER\" and refuses every blit with \"INVALID_OPERATION\" until the page binds it again, which Chrome 159 on macOS showed, so the device binds that framebuffer before every blit and readback.",
     },
 }};
 

@@ -110,6 +110,9 @@ class StateCache final {
 
     // Makes the cache track the binding points of storage blocks and the target of indirect dispatches, which only a context whose programs read storage buffers has, so `reset` clears them.
     void setStorageBuffers(bool value);
+
+    // Makes every binding of the framebuffer to read reach the context, which the driver issues ask of a driver that loses that binding.
+    void setReadFramebufferLost(bool value);
     void bindDrawFramebuffer(Gl::Uint framebuffer);
     void bindReadFramebuffer(Gl::Uint framebuffer);
     void bindTexture(std::size_t unit, Gl::Enum target, Gl::Uint texture);
@@ -192,6 +195,7 @@ class StateCache final {
     bool storage = false;
     Gl::Uint drawFramebuffer = 0;
     Gl::Uint readFramebuffer = 0;
+    bool readFramebufferLost = false;
     std::size_t activeUnit = 0;
     std::array<Unit, kMaxUnits> units{};
 };

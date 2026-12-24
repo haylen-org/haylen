@@ -33,6 +33,9 @@ class DriverIssuesTest : public ::testing::Test {
         const Driver translatorInVulkan{.api = Api::Vulkan, .renderer = translator.renderer, .version = translator.version};
         const Driver swiftShader{.api = Api::OpenGlEs, .renderer = "Google SwiftShader", .version = "OpenGL ES 3.0 SwiftShader 4.0.0.1"};
         const Driver newerSwiftShader{.api = Api::OpenGlEs, .renderer = "Google SwiftShader", .version = "OpenGL ES 3.0 SwiftShader 4.1.0.7"};
+        // Every browser names its version alone, whatever GPU it draws on.
+        const Driver chrome{.api = Api::OpenGlEs, .renderer = "WebKit WebGL", .version = "OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium))"};
+        const Driver safari{.api = Api::OpenGlEs, .renderer = "WebKit WebGL", .version = "OpenGL ES 3.0 (WebGL 2.0)"};
         const Driver mesaOfAmd{.api = Api::OpenGl, .renderer = amdMesa, .version = "4.6 (Core Profile) Mesa 25.2.8"};
 
         // clang-format off
@@ -69,6 +72,7 @@ class DriverIssuesTest : public ::testing::Test {
             {.name = "NoObjectNames", .issue = Issue::NoObjectNames,
              .having = {{.api = Api::Vulkan, .renderer = gfxstream, .versionNumber = 100671488}},
              .lacking = {{.api = Api::Vulkan, .renderer = gfxstream, .versionNumber = DriverIssues::readMesaVersion("Mesa 24.3.0")}, {.api = Api::Vulkan, .renderer = "SwiftShader Device (Subzero)", .versionNumber = 100671488}, {.api = Api::OpenGlEs, .renderer = gfxstream, .versionNumber = 100671488}}},
+            {.name = "LosesReadFramebuffer", .issue = Issue::LosesReadFramebuffer, .having = {chrome}, .lacking = {safari, translatorOfAngle, adreno}},
         };
         // clang-format on
     }

@@ -82,7 +82,7 @@ The depth and stencil of the window are invalidated before each swap, since no f
 
 ## Redundant state
 
-Every call that changes OpenGL state goes through a state cache. The cache knows what the context holds, so the device never sends a call that would set the same value again. Each pipeline has its own vertex array object with the layout of its inputs. A draw that binds the same buffers at the same offsets sends nothing, and a new offset sends one call on contexts with vertex attribute binding, OpenGL 4.3 and OpenGL ES 3.1, or one call for each input of that buffer elsewhere.
+Every call that changes OpenGL state goes through a state cache. The cache knows what the context holds, so the device never sends a call that would set the same value again. The one exception is the framebuffer to read in Chrome, which loses that binding, as the [driver issues](rhi.md#driver-issues) describe. Each pipeline has its own vertex array object with the layout of its inputs. A draw that binds the same buffers at the same offsets sends nothing, and a new offset sends one call on contexts with vertex attribute binding, OpenGL 4.3 and OpenGL ES 3.1, or one call for each input of that buffer elsewhere.
 
 ## Reading pixels back
 

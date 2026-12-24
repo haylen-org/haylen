@@ -10,7 +10,7 @@
 
 namespace haylen::gpu {
 
-// The drivers whose bugs the devices work around, each with the reason that the tests on its GPU showed. An entry names the graphics API, a piece of the name the driver gives its GPU, and the versions that have the bug where they are known, as a piece of the version text of the driver or as the last version number where the API numbers its drivers, so a newer driver that fixed the bug leaves the entry.
+// The drivers whose bugs the devices work around, each with the reason that the tests on its GPU showed. An entry names the graphics API, a piece of the name the driver gives its GPU, which an entry for every GPU leaves out, and the versions that have the bug where they are known, as a piece of the version text of the driver or as the last version number where the API numbers its drivers, so a newer driver that fixed the bug leaves the entry.
 class DriverIssues final {
   public:
     enum class Issue : std::uint8_t {
@@ -46,6 +46,8 @@ class DriverIssues final {
         NoDepthReadsBesideComparisons,
         // Objects take no names for GPU debuggers, since the naming of the driver reads the handles of some objects as objects of its own runtime and crashes.
         NoObjectNames,
+        // The framebuffer that the context reads from does not stay bound, so every blit and readback binds it again.
+        LosesReadFramebuffer,
     };
 
     // A driver as its graphics API describes it: the name of its GPU, its version text and its version number, which is 0 where the API gives none.
@@ -66,13 +68,13 @@ class DriverIssues final {
     struct Entry {
         Api api = Api::None;
         Issue issue = Issue::AvoidApi;
-        std::string_view renderer;
+        std::string_view renderer{};
         std::string_view version{};
         std::uint64_t lastVersionNumber = 0;
         std::string_view reason;
     };
 
-    static const std::array<Entry, 16> kEntries;
+    static const std::array<Entry, 17> kEntries;
 
     // Mesa numbers its Vulkan drivers with 10 bits for the minor version and 12 bits for the patch, so larger parts saturate there.
     [[nodiscard]] static constexpr std::uint64_t makeMesaVersion(std::uint64_t major, std::uint64_t minor, std::uint64_t patch) noexcept {

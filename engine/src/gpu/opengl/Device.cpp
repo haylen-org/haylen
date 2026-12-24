@@ -170,8 +170,9 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> refusedSamples = DriverIssues::find(driver, DriverIssues::Issue::NoMultisampledTextures);
     const std::optional<std::string_view> colorlessDepth = DriverIssues::find(driver, DriverIssues::Issue::NoColorlessFragmentDepth);
     const std::optional<std::string_view> comparedDepths = DriverIssues::find(driver, DriverIssues::Issue::NoDepthReadsBesideComparisons);
+    const std::optional<std::string_view> lostReads = DriverIssues::find(driver, DriverIssues::Issue::LosesReadFramebuffer);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth, comparedDepths}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth, comparedDepths, lostReads}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -187,6 +188,7 @@ void Device::applyDriverIssues() {
     multisampledTextures = gl.getFeatures().multisampledTextures && !refusedSamples.has_value();
     colorlessFragmentDepth = !colorlessDepth.has_value();
     depthReadsBesideComparisons = !comparedDepths.has_value();
+    state.setReadFramebufferLost(lostReads.has_value());
 
     if (noGpuDisjoint) {
         timer.setReadsDisjoint(false);

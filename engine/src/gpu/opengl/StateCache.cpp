@@ -444,6 +444,10 @@ void StateCache::setStorageBuffers(bool value) {
     storage = value;
 }
 
+void StateCache::setReadFramebufferLost(bool value) {
+    readFramebufferLost = value;
+}
+
 void StateCache::bindDrawFramebuffer(Gl::Uint framebuffer) {
     if (drawFramebuffer == framebuffer) {
         return;
@@ -454,8 +458,14 @@ void StateCache::bindDrawFramebuffer(Gl::Uint framebuffer) {
 }
 
 void StateCache::bindReadFramebuffer(Gl::Uint framebuffer) {
-    if (readFramebuffer == framebuffer) {
+    if (readFramebuffer == framebuffer && !readFramebufferLost) {
         return;
+    }
+
+    // The flush hands the draws before it to the GPU, so the driver takes the binding and what reads it together, and the browser skips a binding that repeats the one it knows, so the default framebuffer goes between them.
+    if (readFramebufferLost) {
+        gl.flush();
+        gl.bindFramebuffer(Gl::kReadFramebuffer, 0);
     }
 
     readFramebuffer = framebuffer;
