@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "assets/Asset.hpp"
+#include "assets/ScriptedAsset.hpp"
 #include "assets/ScriptedSource.hpp"
 #include "assets/ScriptedType.hpp"
 #include "haylen/assets/GroupManifest.hpp"
