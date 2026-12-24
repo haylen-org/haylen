@@ -162,8 +162,9 @@ bool RangeSlider::follow(Context& context, const math::Rect2D& bounds, const mat
     context.getFocus().addTarget(itemId, bounds);
     part = itemId;
     partBounds = bounds;
-    switched = false;
-    holding = false;
+    const FocusNavigator::Activation activation = context.getFocus().takeActivation(itemId, context.getFocus().isFocusable());
+    switched = activation.pressed;
+    holding = activation.held;
 
     if (!Widgets::isVisible(context, bounds)) {
         return false;
@@ -171,9 +172,6 @@ bool RangeSlider::follow(Context& context, const math::Rect2D& bounds, const mat
 
     context.addPointerPart(bounds, itemId, true);
     Widgets::showFocusRing(context, bounds, itemId, bounds.height * 0.5F);
-    const FocusNavigator::Activation activation = context.getFocus().takeActivation(itemId, context.getFocus().isFocusable());
-    switched = activation.pressed;
-    holding = activation.held;
 
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     const bool enabled = !context.isDisabled();

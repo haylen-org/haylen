@@ -108,14 +108,15 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D&
         context.getFocus().addTarget(id, bounds);
     }
 
-    Interaction interaction{.id = id, .bounds = bounds};
+    // A control that cannot take the focus keeps it where it was when pressed, so a key that also plays the game never presses it. A screen reader presses a control out of view too, which the focus then scrolls in.
+    const bool takesFocus = navigable && context.getFocus().isFocusable();
+    const FocusNavigator::Activation activation = context.getFocus().takeActivation(id, takesFocus);
+    Interaction interaction{.clicked = activation.pressed, .id = id, .bounds = bounds};
     if (!isVisible(context, bounds)) {
         return interaction;
     }
 
-    // A control that cannot take the focus keeps it where it was when pressed, so a key that also plays the game never presses it.
     context.addPointerPart(bounds, id, claims);
-    const bool takesFocus = navigable && context.getFocus().isFocusable();
     Component* node = context.getDrawingNode();
     bool hovered = false;
     bool held = false;
@@ -125,14 +126,12 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D&
         const bool pressed = press && press->part == id;
         held = pressed && press->isHeld();
         hovered = pointer.getHoveredPart() == id || (held && press->over == id);
-        interaction.clicked = pressed && press->tapped && press->over == id;
+        interaction.clicked = interaction.clicked || (pressed && press->tapped && press->over == id);
         if (pressed && navigable) {
             context.focusPress(*press, id, bounds);
         }
     }
 
-    const FocusNavigator::Activation activation = context.getFocus().takeActivation(id, takesFocus);
-    interaction.clicked = interaction.clicked || activation.pressed;
     held = held || activation.held;
     interaction.state.set(InteractionState::State::Hovered, hovered);
     interaction.state.set(InteractionState::State::Pressed, held);

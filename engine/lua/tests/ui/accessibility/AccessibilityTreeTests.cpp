@@ -274,7 +274,7 @@ TEST_F(AccessibilityTreeTest, CoversOnlyWhatTheScrollAreaShows) {
     fixture.runLua(R"(
         local rows = {}
         for index = 1, 10 do
-            rows[index] = ui.button{id = 'row' .. index, text = 'Row ' .. index, height = 40}
+            rows[index] = ui.button{id = 'row' .. index, text = 'Row ' .. index, height = 40, onClick = function() pressed = (pressed or '') .. index end}
         end
         gui = ui.mount(ui.column{gap = 0,
             ui.button{text = 'Search', height = 40},
@@ -310,6 +310,12 @@ TEST_F(AccessibilityTreeTest, CoversOnlyWhatTheScrollAreaShows) {
     EXPECT_EQ(fixture.lua("return ui.focused().id"), "row1");
     EXPECT_FLOAT_EQ(get("Row 1").bounds.height, third.height);
     EXPECT_FLOAT_EQ(get("Row 1").bounds.y, search.getBottom());
+
+    // A press reaches the last row while it lies out of sight, once, and brings it into view.
+    haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = get("Row 10").id, .action = Element::Activate});
+    fixture.frames(30);
+    EXPECT_EQ(fixture.lua("return pressed"), "10");
+    EXPECT_FLOAT_EQ(get("Row 10").bounds.height, third.height);
 }
 
 // A scroll and a collection are areas that scroll, which hold the elements of their content and cover what they show.
