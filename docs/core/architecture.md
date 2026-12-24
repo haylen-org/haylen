@@ -2,6 +2,17 @@
 
 This guide explains how Haylen is put together. It covers the libraries that the engine builds, where each module lives and how subsystems plug into the engine as plugins. It shows how the platform layers, the GPU devices and the renderers stack under the engine, how a frame runs and which thread owns what. It also covers how GPU resources and Lua values are released, what an app package is, and what the web runtime offers to a browser editor. It is written for people who work on the engine and for C++ developers who extend it. If you only write Lua, start with the [Lua guide](lua.md) and the [Lua API reference](../lua-api/README.md).
 
+## The parts in short
+
+- The **core** is the engine itself, in C++ and without Lua: scenes, rendering, sound, input, the interface, physics and the rest.
+- The **Lua layer** stands on the core and brings its API to scripts. An app of C++ alone leaves it out.
+- The **runtime** joins the core to one platform. It opens the window, reads the input and plays the frames. The **player** is the part of it that starts, restarts and ends apps, and the programs `haylen` and `haylen-headless` are players that run any app.
+- A **GPU device** is the code of one graphics API, such as Metal or Vulkan, behind the one interface `gpu::Device`. That interface is what the graphics chapters call the render hardware interface, or RHI.
+- An **app package** is what a player runs: `haylen.json`, the scripts and the content of one app.
+- A **plugin** is how each part of the engine joins the rest, and how your code joins it too.
+
+You need none of the details below to write a plugin. Start with [Extending the engine](extending.md), which builds one from the first command to the running app, and come back when you want to know what runs around it.
+
 ## Libraries and products
 
 The folder `engine/` is a CMake project of its own. It builds these targets, and the [embedding guide](../tools/embedding.md) explains how another project uses them.
@@ -303,7 +314,7 @@ Every Lua module of the engine has exactly one module class, named after it in `
 
 ### Adding a plugin
 
-A project adds a plugin of its own to the plugin set in `Application::configurePlugins`, before any plugin starts, and its plugins start after the plugins of the engine, or after the plugins that provide what they require. An application that delegates to a `lua::Application` calls its `configurePlugins` first, which adds the plugins of the Lua layer, and adds the Lua module of its plugin with `ScriptPlugin::addModule` in `start` before it delegates, so the module installs before `source/main.lua` runs.
+A C++ project adds a plugin of its own, such as the class `ScorePlugin` below, which it writes like the one of [a plugin of C++](plugins.md#a-plugin-of-c), to the plugin set in `Application::configurePlugins`, before any plugin starts, and its plugins start after the plugins of the engine, or after the plugins that provide what they require. An application that delegates to a `lua::Application` calls its `configurePlugins` first, which adds the plugins of the Lua layer, and adds the Lua module of its plugin with `ScriptPlugin::addModule` in `start` before it delegates, so the module installs before `source/main.lua` runs.
 
 ```cpp
 class App final : public haylen::core::Application {

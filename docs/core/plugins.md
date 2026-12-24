@@ -4,11 +4,12 @@ This guide explains plugins: how a plugin describes itself in a definition, how 
 
 ## What a plugin is
 
-Three words come back on this page:
+Four words come back on this page:
 
 - A service is a set of functions with a name, such as `haylen.storage.Preferences`. A plugin provides a service for others to call, requires one that it calls, or wraps one, which means that it stands in front of it and sees every call.
 - The host is the program that runs plugins, such as the player with its engine.
 - The kernel is the part of the host that hands a plugin the services it asks for.
+- An owner is what everything that a plugin adds belongs to, such as a listener or an entry of a registry. Once the owner ends, all of it leaves.
 
 Every part of the engine is a plugin, and a plugin of an app, of a port or of a closed library is one in exactly the same way. A plugin reaches the engine through the plugin contract, a C interface whose version is `HAYLEN_CONTRACT_VERSION` of `haylen/contract/HaylenContract.h`, so a plugin built in C, C++ or any language that calls C works with every build of the engine of the same contract version.
 
@@ -30,6 +31,17 @@ A plugin enters through one function of C named after its id, whose dashes and d
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 ```
 
+### Two ways to write one
+
+| | A plugin in the sources of a C++ app | The engine part of a plugin folder |
+| --- | --- | --- |
+| It is | A class that derives from `core::Plugin`. | A function of C that fills the definition, with the rest in C, C++ or any language that calls C. |
+| It reaches | Every class of the engine, such as `core::SceneManager`, and every service of the contract. | The services of the contract alone. |
+| It runs in | The one C++ app that compiles it. | Every app that lists the plugin, Lua apps too, and it may ship as a prebuilt binary. |
+| It starts from | `haylen app new meadow --kind cpp`, as [a plugin of C++](#a-plugin-of-c) shows. | `haylen plugin new wind`, as [a native plugin](extending.md#a-native-plugin) builds in C++ and [a plugin of C](#a-plugin-of-c-1) in C. |
+
+Write an engine part when other apps should have the plugin, and a class in the app when only this app needs it.
+
 ### The object of a definition
 
 The entry runs once for every engine that takes the plugin, and once for the process for a plugin of the process scope. Two engines of one process hold the same plugin at the same time when an app [embeds another app](../platform/embedded-apps.md) that lists it, so the entry makes a new object for each definition and the plugin keeps nothing outside that object, no global and no `static` that changes. What has to outlive an engine, such as the session of a store, belongs to a plugin of the [process scope](#scopes), which the plugin of the engine reaches through a service.
@@ -45,14 +57,20 @@ A plugin with nothing to free, such as one of constant tables alone, leaves `rel
 
 ## A plugin of C++
 
-A plugin of C++ derives from `haylen::core::Plugin` of `haylen/core/Plugin.hpp` and fills its definition in `define` through a `core::PluginDefinition`, which keeps every text and list that the definition points to. The face of C++ fills the lifecycle with its own virtual functions, `start`, `stop`, `startProcess` and `stopProcess`, and hooks member functions to stages with `hook`, which receive the engine and the context of the stage. A plugin that holds objects of other plugins, such as a runtime of scripts, lets go of them in `releaseObjects`, which runs after every plugin of its scope stopped and before the first one is destroyed.
+The command `haylen app new meadow --kind cpp` makes a C++ app whose code lies in `src/App.cpp`. This whole file takes the place of that one. Its plugin counts the frames, and the app reads the count and shows nothing, so the command `haylen app run meadow` opens an empty window and the log says `The app starts at the frame 0.` and then a line every 60 frames:
 
 ```cpp
+#include <cstdint>
+#include <memory>
 #include <string_view>
 
+#include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Stages.hpp"
 
 namespace app {
 
@@ -71,6 +89,9 @@ class FrameCounter final : public haylen::core::Plugin {
 
     void update(haylen::core::Engine&, const StageContext& stage) {
         frames = stage.frame;
+        if (frames % 60 == 0) {
+            haylen::core::Log::info("The app played {} frames.", frames);
+        }
     }
 
     [[nodiscard]] std::uint64_t getFrames() const noexcept {
@@ -81,8 +102,27 @@ class FrameCounter final : public haylen::core::Plugin {
     std::uint64_t frames = 0;
 };
 
+class App final : public haylen::core::Application {
+  public:
+    void configurePlugins(haylen::core::PluginSet& set) override {
+        set.add(std::make_unique<FrameCounter>());
+    }
+
+    void start(haylen::core::Engine& engine) override {
+        haylen::core::Log::info("The app starts at the frame {}.", engine.getService<FrameCounter>().getFrames());
+    }
+};
+
 } // namespace app
+
+std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
+    return std::make_unique<app::App>();
+}
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
 ```
+
+A plugin of C++ derives from `haylen::core::Plugin` of `haylen/core/Plugin.hpp` and fills its definition in `define` through a `core::PluginDefinition`, which keeps every text and list that the definition points to. The face of C++ fills the lifecycle with its own virtual functions, `start`, `stop`, `startProcess` and `stopProcess`, and hooks member functions to stages with `hook`, which receive the engine and the context of the stage. A plugin that holds objects of other plugins, such as a runtime of scripts, lets go of them in `releaseObjects`, which runs after every plugin of its scope stopped and before the first one is destroyed.
 
 The face of C++ runs these on the frame thread besides its hooks:
 
@@ -177,26 +217,75 @@ const HaylenHandle handle = hooks.add(haylen::core::Stages::kUpdate, {.plugin = 
 
 ## A plugin of C
 
-A plugin of C fills the definition with its own tables and functions, and keeps everything that the definition points to in its object until `release` frees it. The test plugin of the engine in `engine/tests/data/contract/c-plugin/` is a complete example, compiled as C11, which requires the log and the memory of the kernel, provides a service of its own and hooks the update stage.
+A plugin of C fills the definition with its own tables and functions, and keeps everything that the definition points to in its object until `release` frees it. This plugin is whole: it requires the log, provides a service of its own and hooks the update stage.
 
 ```c
-HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestCounterTable table = {counterGetUpdates, counterGetStarts};
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenCore.h"
+
+// The table of the service "c-counter.Counter", which other plugins call.
+typedef struct CounterTable {
+    uint64_t (*getUpdates)(void* self);
+} CounterTable;
+
+// What the plugin keeps for one engine. The definition points into it.
+typedef struct CounterState {
+    HaylenServiceProvision provisions[1];
+    HaylenServiceRequirement requirements[1];
+    HaylenStageHook stages[1];
+    HaylenObject log;
+    uint64_t updates;
+} CounterState;
+
+static HaylenString counterText(const char* text) {
+    const HaylenString value = {text, strlen(text)};
+    return value;
+}
+
+static uint64_t counterGetUpdates(void* self) {
+    return ((const CounterState*)self)->updates;
+}
+
+// Runs once in each frame, and writes a line every 60 frames through the log that the engine handed over.
+static HaylenResult counterUpdate(void* self, const HaylenStageContext* context, HaylenError* error) {
+    CounterState* state = (CounterState*)self;
+    const HaylenCoreLogTable* log = (const HaylenCoreLogTable*)state->log.table;
+    char message[64];
+    HaylenCoreLogRecord record;
+    (void)context;
+
+    state->updates += 1;
+    if (state->updates % 60 != 0) {
+        return HAYLEN_RESULT_OK;
+    }
+
+    snprintf(message, sizeof message, "The counter saw %llu frames.", (unsigned long long)state->updates);
+    memset(&record, 0, sizeof record);
+    record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
+    record.level = HAYLEN_CORE_LOG_LEVEL_INFO;
+    record.message = counterText(message);
+    return log->write(state->log.self, &record, error);
+}
+
+HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
+
+HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+    static const CounterTable table = {counterGetUpdates};
     CounterState* state = (CounterState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
         return HAYLEN_RESULT_OUT_OF_MEMORY;
     }
 
-    state->provisions[0].service = counterText(TEST_COUNTER_SERVICE);
+    state->provisions[0].service = counterText("c-counter.Counter");
     state->provisions[0].object.table = &table;
     state->provisions[0].object.self = state;
-
     state->requirements[0].service = counterText(HAYLEN_CORE_LOG_SERVICE);
     state->requirements[0].resolved = &state->log;
-    state->requirements[1].service = counterText(HAYLEN_CORE_MEMORY_SERVICE);
-    state->requirements[1].resolved = &state->memory;
-
     state->stages[0].stage = counterText(HAYLEN_STAGE_UPDATE);
     state->stages[0].run = counterUpdate;
 
@@ -209,18 +298,40 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* ke
     definition->provisions = state->provisions;
     definition->provisionCount = 1;
     definition->requirements = state->requirements;
-    definition->requirementCount = 2;
+    definition->requirementCount = 1;
     definition->stages = state->stages;
     definition->stageCount = 1;
     definition->self = state;
-    definition->start = counterStart;
-    definition->stop = counterStop;
     definition->release = free;
     return HAYLEN_RESULT_OK;
 }
 ```
 
-An app adds it to its plugin set by its id and its entry, as [the plugin set](#the-plugin-set) shows.
+Four things to know as you read it:
+
+- A `HaylenObject` is a pair of pointers, `table`, the functions of a service, and `self`, the object that each of them takes first. So a call reads `log->write(state->log.self, ...)`.
+- The engine writes the object of each requirement through its `resolved` before the plugin starts, so the hook finds the log ready.
+- Every struct that a function of the contract takes starts with a `header`, whose `type` names the struct. Zero the struct and set the type before you fill the rest.
+- A function that may fail returns a `HaylenResult` and writes its sentence into the `HaylenError` that it received.
+
+To play it, make a folder with `haylen plugin new c-counter`, keep only `CMakeLists.txt` in its folder `engine/` and put the file there as `CounterPlugin.c`. The CMake project then compiles that one file:
+
+```cmake
+cmake_minimum_required(VERSION 3.28...4.4)
+project(c-counter-engine LANGUAGES C CXX)
+
+find_package(haylen CONFIG REQUIRED)
+
+add_library(haylen-plugin-c-counter CounterPlugin.c)
+target_link_libraries(haylen-plugin-c-counter PRIVATE haylen::native)
+set_target_properties(haylen-plugin-c-counter PROPERTIES C_STANDARD 11 C_VISIBILITY_PRESET hidden)
+```
+
+In `plugin.json`, the engine part names this entry alone, `"engine": {"cmake": "engine", "entry": "haylen_plugin_c_counter"}`, and the folder `tests/` goes, since it tests the code that left. After `haylen plugin add c-counter my-app` and `haylen app run my-app`, the log says `The counter saw 60 frames.` soon after the start.
+
+The test plugin of the engine in `engine/tests/data/contract/c-plugin/CounterPlugin.c` is a larger one, which also registers a type, publishes an event and counts its memory.
+
+A C++ app that compiles the file into its own sources adds it to its plugin set by its id and its entry instead, as [the plugin set](#the-plugin-set) shows.
 
 ## Ids
 

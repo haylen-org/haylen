@@ -12,50 +12,165 @@ The runtime is a plugin of the process, so the services it requires as it starts
 
 ## A runtime of C
 
-A runtime of C requires `haylen.core.Lifetimes` and `haylen.core.Applications`, makes an owner in its `startProcess` and adds its kind with that owner. Ending the owner in `stopProcess` removes the kind.
+A runtime of C requires `haylen.core.Lifetimes` and `haylen.core.Applications`, makes an owner in its `startProcess` and adds its kind with that owner. Ending the owner in `stopProcess` removes the kind. [A plugin of C](plugins.md#a-plugin-of-c-1) explains the objects, the tables and the headers that this code uses.
+
+This runtime is whole. Its language has one rule: every line of the source is a text for the log.
 
 ```c
+#include <stdlib.h>
 #include <string.h>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenCore.h"
 
+// What the runtime keeps while the process lives.
+typedef struct TinyState {
+    HaylenServiceRequirement requirements[3];
+    HaylenObject log;
+    HaylenObject lifetimes;
+    HaylenObject applications;
+    HaylenOwner owner;
+} TinyState;
+
+static HaylenString tinyText(const char* text) {
+    const HaylenString value = {text, strlen(text)};
+    return value;
+}
+
+// Runs an app of the tiny language, whose every line is a text for the log.
 static HaylenResult tinyStart(void* self, HaylenBytes entry, uint32_t form, const HaylenKernel* engine, HaylenError* error) {
-    // Runs the bytes of the entry of the app, its source or its compiled code as the form says, finds the services of its engine through the kernel, and writes the error of a failure.
+    const TinyState* state = (const TinyState*)self;
+    const HaylenCoreLogTable* log = (const HaylenCoreLogTable*)state->log.table;
+    const char* text = (const char*)entry.data;
+    size_t begin = 0;
+    (void)form;
+    (void)engine;
+
+    for (size_t end = 0; end <= entry.size; ++end) {
+        if (end == entry.size || text[end] == '\n') {
+            HaylenCoreLogRecord record;
+            HaylenResult result = HAYLEN_RESULT_OK;
+            memset(&record, 0, sizeof record);
+            record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
+            record.level = HAYLEN_CORE_LOG_LEVEL_INFO;
+            record.message = (HaylenString){text + begin, end - begin};
+            if (end > begin) {
+                result = log->write(state->log.self, &record, error);
+            }
+            if (result != HAYLEN_RESULT_OK) {
+                return result;
+            }
+            begin = end + 1;
+        }
+    }
+
     return HAYLEN_RESULT_OK;
 }
 
+// A saved source starts the app again, which is always right. A runtime that can swap code in place answers `HAYLEN_CORE_APPLICATION_CHANGE_IN_PLACE`.
 static HaylenResult tinyReload(void* self, HaylenString path, HaylenBytes source, uint32_t* change, HaylenError* error) {
-    // Takes a saved source of the app in development.
-    *change = HAYLEN_CORE_APPLICATION_CHANGE_IN_PLACE;
+    (void)self;
+    (void)path;
+    (void)source;
+    (void)error;
+    *change = HAYLEN_CORE_APPLICATION_CHANGE_RESTART;
     return HAYLEN_RESULT_OK;
 }
 
-static void tinyReceiveDebugMessage(void* self, HaylenString message) {}
+// This runtime has no debugger, so the three functions of one do nothing.
+static void tinyReceiveDebugMessage(void* self, HaylenString message) {
+    (void)self;
+    (void)message;
+}
 
-static void tinyDisconnectDebugger(void* self) {}
+static void tinyDisconnectDebugger(void* self) {
+    (void)self;
+}
 
 static bool tinyIsHalted(void* self) {
+    (void)self;
     return false;
 }
 
-static void tinyStop(void* self) {}
+static void tinyStop(void* self) {
+    (void)self;
+}
 
 static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, HaylenError* error) {
     static const HaylenCoreApplicationTable table = {tinyStart, tinyReload, tinyReceiveDebugMessage, tinyDisconnectDebugger, tinyIsHalted, tinyStop};
     TinyState* state = (TinyState*)self;
+    const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
     const HaylenCoreApplicationsTable* applications = (const HaylenCoreApplicationsTable*)state->applications.table;
+    HaylenCoreLifetimesOptions options;
     HaylenCoreApplicationsDescription description;
-    HaylenObject application = {&table, state};
+    const HaylenObject application = {&table, state};
     HaylenHandle added = 0;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    (void)kernel;
+
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+    result = lifetimes->create(state->lifetimes.self, &options, &state->owner, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
 
     memset(&description, 0, sizeof description);
     description.header.type = HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE;
-    description.kind = (HaylenString){"tiny", 4};
-    description.entry = (HaylenString){"source/tiny/main.tiny", 21};
-    description.code = (HaylenString){".tinyc", 6};
+    description.kind = tinyText("tiny");
+    description.entry = tinyText("source/tiny/main.tiny");
     return applications->add(state->applications.self, &description, application, state->owner, &added, error);
 }
+
+// Ends the owner, which removes the kind.
+static void tinyStopProcess(void* self) {
+    TinyState* state = (TinyState*)self;
+    const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
+    if (state->owner != 0) {
+        lifetimes->end(state->lifetimes.self, state->owner);
+        state->owner = 0;
+    }
+}
+
+// The process stops only a plugin that started, so the owner that a failed start left ends here.
+static void tinyRelease(void* self) {
+    tinyStopProcess(self);
+    free(self);
+}
+
+HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_tiny_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
+
+HaylenResult haylen_plugin_tiny_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+    TinyState* state = (TinyState*)calloc(1, sizeof *state);
+    (void)kernel;
+    if (state == NULL) {
+        return HAYLEN_RESULT_OUT_OF_MEMORY;
+    }
+
+    state->requirements[0].service = tinyText(HAYLEN_CORE_LOG_SERVICE);
+    state->requirements[0].resolved = &state->log;
+    state->requirements[1].service = tinyText(HAYLEN_CORE_LIFETIMES_SERVICE);
+    state->requirements[1].resolved = &state->lifetimes;
+    state->requirements[2].service = tinyText(HAYLEN_CORE_APPLICATIONS_SERVICE);
+    state->requirements[2].resolved = &state->applications;
+
+    memset(definition, 0, sizeof *definition);
+    definition->contractVersion = HAYLEN_CONTRACT_VERSION;
+    definition->scope = HAYLEN_PLUGIN_SCOPE_PROCESS;
+    definition->id = tinyText("tiny");
+    definition->name = tinyText("Tiny");
+    definition->version = tinyText("1.0.0");
+    definition->requirements = state->requirements;
+    definition->requirementCount = 3;
+    definition->startProcess = tinyStartProcess;
+    definition->stopProcess = tinyStopProcess;
+    definition->release = tinyRelease;
+    definition->self = state;
+    return HAYLEN_RESULT_OK;
+}
 ```
+
+The plugin is a folder `tiny` with this file in `engine/`, whose `plugin.json` names the entry as `processEntry`, since a runtime starts with the process: `"engine": {"cmake": "engine", "processEntry": "haylen_plugin_tiny_process"}`. The next section shows the app that it runs.
 
 A runtime of C++ adds its kind to `core::Applications` of the kernel, which `Kernel::getApplications` returns, with a function that makes the `core::Application` of each app.
 
@@ -99,6 +214,8 @@ The tooling reads the contribution on every platform:
 - A runtime whose `modes` hold only `justInTime` compiles the code of an app into machine code as it runs, so it needs the capability `executableMemory` of the system. A build for a target whose SDK lacks the capability, such as iOS, tvOS and visionOS, stops with the reason. A runtime that also interprets or compiles ahead of time runs there.
 
 An app of the kind of a runtime holds no Lua. The player of the engine asks the runtime of its kind for its application, so the binary of the app links the engine and the engine parts of its plugins without the Lua layer, on every target. The list of plugins that the tooling writes into every build, `HaylenAppPlugins.cpp`, defines the application of the program, which the player makes only for a Lua or a C++ app, such as one that the app launches, and which fails such an app with a sentence that names the kind of the runtime. The `player` target plays the app in the desktop player of the SDK, which loads the engine part of the runtime from the list of `--plugins`, and its verification looks for the entry or the code that the compiler wrote for it.
+
+With `Hello from the tiny language.` in `source/tiny/main.tiny`, the app writes that line to the log as it starts. Without the plugin, it fails to load with `The app is of the kind "tiny", which no language runtime of this program runs. Add the plugin of the runtime to the app.`.
 
 ## Compiled code
 
@@ -157,6 +274,8 @@ The editor attaches to the debugger of a runtime the same way it attaches to the
 - The function `pumpHalted` keeps the platform responsive while the runtime holds the app halted, hands the runtime the messages of the client that arrived and waits a few milliseconds. The runtime calls it in a loop until the client lets the app go on, or until the call answers that the halt must end, such as when the window closes.
 
 The function `isHalted` tells the engine whether the runtime holds the app halted, and `disconnectDebugger` tells the runtime that the client left, so it forgets its breakpoints and lets a halt go.
+
+The function below halts an app of the runtime above, whose state then also holds `channel`, the object of `haylen.platform.DebugChannel` that `tinyStart` found, and `resumed`, which `tinyReceiveDebugMessage` sets once the client sends `continue`:
 
 ```c
 static HaylenResult tinyHalt(TinyState* state, HaylenError* error) {

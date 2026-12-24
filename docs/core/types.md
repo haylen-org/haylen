@@ -2,6 +2,12 @@
 
 This guide explains the type registry: how a C++ type describes its properties and methods once, and how tools that work on any type read that description instead of describing the type again.
 
+## What the registry is for
+
+Three things need to work on objects that they know nothing about: a tween moves a property that a script names by a text, a save writes the properties of a node, and the inspector lists and changes them while the app runs. The registry answers them. A type tells it once which properties it has and how to read and write each one, and any tool then asks the registry by the name of the type and the name of the property.
+
+Two words come back on this page. A descriptor is what the registry knows of one type. A variant is one value whose kind only shows while the program runs, such as a number, a text or a color.
+
 ## What the registry holds
 
 The engine owns one `core::TypeRegistry`, which `Engine::getTypes()` returns. It holds a `core::TypeDescriptor` for every type that the engine, its plugins and the app register. A descriptor has:
@@ -16,11 +22,12 @@ A property holds one value of a `core::Variant`. The kinds of a value are `null`
 
 ## Registering a type
 
-A type registers through a static method `describe` next to its class, which names its fields, getters, setters and methods by their member pointers. There are no macros and no generated code: the `core::TypeBuilder` turns each member pointer into a plain function that reads or writes the value.
+A type registers through a static method `describe` next to its class, which names its fields, getters, setters and methods by their member pointers, such as `&Spinner::getSpeed`. There are no macros and no generated code: the `core::TypeBuilder` turns each member pointer into a plain function that reads or writes the value.
 
 ```cpp
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/math/Vec2.hpp"
 
 class Spinner final {
   public:
@@ -49,7 +56,7 @@ class Spinner final {
 };
 ```
 
-The plugin or the application that owns the type registers it before anything uses it, usually in its `start`:
+The member `lifetime` of the spinner tells others when it is gone, so what follows the spinner ends with it. The plugin or the application that owns the type registers it before anything uses it, usually in its `start`. Here `SpinnerPlugin` is a [plugin of C++](plugins.md#a-plugin-of-c) of the app, and the examples after this one run in its hooks, where `engine` is the engine and `spinner` a `Spinner` that the plugin holds:
 
 ```cpp
 void SpinnerPlugin::start(haylen::core::Engine& engine) {

@@ -156,7 +156,14 @@ A Lua part also provides and wraps whole services, as [the plugin file](../platf
 
 ## A native plugin
 
-This plugin blows gusts of wind over a scene. The engine part makes the wind and shows it in both dimensions, a gauge in 2D and the parameters that bend the plants in 3D. The native parts shake the phone, which only the system can do. The command `haylen plugin new wind` makes the folder with a working part for every platform. The files below take the place of its examples, and this plugin needs none of the other sources of `engine/`, nor the folders `tests/` and `tooling/`.
+This plugin blows gusts of wind over a scene. The engine part makes the wind and shows it in both dimensions, a gauge in 2D and the parameters that bend the plants in 3D. The native parts shake the phone, which only the system can do. Two commands make an app to play it in and the folder of the plugin, with a working part for every platform:
+
+```sh
+haylen app new breeze
+haylen plugin new wind
+```
+
+The files below take the place of the examples in `wind`. This plugin needs none of the other sources of `engine/`, nor the folders `tests/` and `tooling/`, so delete them.
 
 ```text
 wind/
@@ -191,7 +198,17 @@ wind/
 }
 ```
 
+The number of `contract` is the version of the plugin contract that you wrote the plugin for. The command wrote the one of your Haylen into `plugin.json`, so keep that number.
+
 ### The engine part
+
+A few words of the contract come back in the code:
+
+- The **definition** is the struct in which a plugin describes itself: its id, the services it needs and the functions that the engine calls.
+- A **requirement** names a service. The engine writes the object of the service into its `resolved` before the part starts.
+- A **client**, such as `core::LifetimesClient`, is the C++ class that calls the functions of a service.
+- An **owner** holds everything that the part makes. Once it ends, all of that goes.
+- A **handle** is the number that stands for something the engine keeps for the part, such as the list of draws of the gauge.
 
 The engine part fills a definition with the services it needs and the stages it hooks. It compiles against the headers of the engine alone and links no engine, since the desktop player loads it as a library. The clients of the C++ layer, such as `graphics3d::Parameters3DClient`, are complete in their headers, so an engine part calls every service through them. It implements an interface the same way, with a class that derives the provider of the interface, such as `text::FontFormatProvider`. A value of any kind, such as the parameters of the plugin, is a `core::Variant`, which is complete in its header too, as `begin` reads one below.
 
@@ -497,7 +514,26 @@ In a scene of 2D the gauge shows by itself. In a scene of 3D, every surface whos
 
 ### Try it
 
-The command `haylen plugin add` adds the plugin to an app, which `haylen app run` then plays on every platform of the plugin, and `haylen plugin test` runs the tests of its engine part once it has some, as the [commands](../reference/commands.md) describe.
+Add the plugin to the app and play it:
+
+```sh
+haylen plugin add wind breeze
+haylen app run breeze
+```
+
+The first run compiles the engine, which takes a while, and then the engine part. A white line at the top left of the window grows and shrinks with the wind. Put the listener above into the `enter` of the scene of `breeze/source/main.lua`, with a `print` in it, and the log gets a line as each gust begins, every six seconds. When you change a file of the plugin in `wind`, add it again, or list the folder once with `haylen plugin add wind breeze --reference`, so the app reads it where it lies.
+
+The same app plays without a window, which suits a test or a machine without a screen. The command `haylen app build breeze --target player` builds the engine part, and its result names the list of engine parts that the headless player takes with `--plugins`, as [the test project](../tools/testing.md#the-test-project) shows.
+
+Three mistakes stop a first plugin often:
+
+| The app says | What to do |
+| --- | --- |
+| `The plugin "wind" was built for version 41 of the plugin contract, while this engine runs version 42. Build the plugin again with this version of Haylen.` | The library is older or newer than the player. Build the app again. |
+| `No installed SDK holds the engine for "player" on "arm64".` | A command that never builds, such as `haylen project inspect`, found no engine. Run the `sdk build` command that the sentence names. |
+| `The plugin "wind" failed in "haylen.stage.render".`, followed by a reason | A function of the engine part failed in that stage, and the reason says what the service refused. |
+
+The command `haylen plugin test` runs the tests of an engine part once it has some, as the [commands](../reference/commands.md) describe.
 
 ## Every extension point
 
