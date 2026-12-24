@@ -1,8 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
+#include <functional>
 #include <limits>
+#include <optional>
 #include <stdexcept>
+#include <tuple>
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
@@ -13,8 +17,12 @@ namespace haylen::physics2d {
 class JointRuntime2DTest : public ::testing::Test {
   protected:
     void simulate(float seconds) {
+        run(world, seconds);
+    }
+
+    static void run(World2D& space, float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
-            world.step(1.0F / 60.0F);
+            space.step(1.0F / 60.0F);
         }
     }
 
@@ -35,26 +43,19 @@ TEST_F(JointRuntime2DTest, HingesReportTheirAngleAndChangeWhileRunning) {
     EXPECT_EQ(hinge.getType(), Joint2D::Type::Hinge);
     EXPECT_EQ(hinge.getFirst(), pin);
     EXPECT_EQ(hinge.getSecond(), lever);
-    // clang-format off
-    const auto run = [&space](float seconds) {
-        for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
-            space.step(1.0F / 60.0F);
-        }
-    };
-    // clang-format on
-    run(2.0F);
+    run(space, 2.0F);
     EXPECT_NEAR(hinge.getAngle(), 0.0F, 0.05F);
 
     // The motor of position pulls the lever to a new target, and limits stop it short of the target.
     hinge.setMotor({.state = Joint2D::MotorState::Position, .targetPosition = 0.8F, .spring = {.frequency = 4.0F, .damping = 0.7F}});
     EXPECT_FLOAT_EQ(hinge.getMotor().targetPosition, 0.8F);
-    run(3.0F);
+    run(space, 3.0F);
     EXPECT_NEAR(hinge.getAngle(), 0.8F, 0.05F);
     EXPECT_NEAR(hinge.getAngle(), lever.getRotation(), 1e-3F);
     hinge.setLimits(-0.2F, 0.3F);
     EXPECT_FLOAT_EQ(hinge.getLower(), -0.2F);
     EXPECT_FLOAT_EQ(hinge.getUpper(), 0.3F);
-    run(2.0F);
+    run(space, 2.0F);
     EXPECT_LT(hinge.getAngle(), 0.32F);
 
     hinge.setMotor({.state = Joint2D::MotorState::Velocity, .maxTorque = 1000.0F});
@@ -183,6 +184,46 @@ TEST_F(JointRuntime2DTest, MotorAndTargetJointsChangeWhileRunning) {
     EXPECT_NEAR(tow.getTarget().x, crate.getPosition().x, 1e-3F);
     EXPECT_NEAR(tow.getTarget().y, crate.getPosition().y, 1e-3F);
     EXPECT_EQ(tow.getTarget(), tow.getSecondPoint());
+}
+
+TEST_F(JointRuntime2DTest, MotorsWithoutABoundStopAtTheLimits) {
+    // A motor without a most force pushes with whatever it takes, and its joint still rests on the limit and leaves it at full speed once the motor turns around.
+    World2D space({.gravity = {}}, backend);
+    const std::array<std::tuple<Joint2D::Type, Joint2D::Options, std::function<float(const Joint2D&)>>, 3> cases{{
+        {Joint2D::Type::Slider, {.lower = -40.0F, .upper = 40.0F}, &Joint2D::getPosition},
+        {Joint2D::Type::Hinge, {.lower = -1.0F, .upper = 1.0F}, &Joint2D::getAngle},
+        {Joint2D::Type::Distance, {.secondPoint = math::Vec2{100.0F, 0.0F}, .lower = 60.0F, .upper = 140.0F}, &Joint2D::getLength},
+    }};
+    for (const auto& [type, options, read] : cases) {
+        Body2D body = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}})});
+        const float speed = (*options.upper - *options.lower) / 2.0F;
+        Joint2D joint = space.addJoint(type, body, std::nullopt, options);
+        joint.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = speed});
+        run(space, 10.0F);
+        EXPECT_NEAR(read(joint), *options.upper, speed * 0.001F);
+
+        joint.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = -speed});
+        run(space, 0.5F);
+        EXPECT_NEAR(read(joint), *options.upper - speed * 0.5F, speed * 0.01F);
+
+        // Limits that close in on the joint bring it back while the motor drives away from them, without a throw past the other one.
+        joint.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = speed});
+        run(space, 2.0F);
+        joint.setLimits(*options.lower, *options.upper - speed * 0.5F);
+        run(space, 0.05F);
+        EXPECT_GT(read(joint), *options.upper - speed * 0.51F);
+        run(space, 0.5F);
+        EXPECT_NEAR(read(joint), *options.upper - speed * 0.5F, speed * 0.001F);
+        body.destroy();
+    }
+}
+
+TEST_F(JointRuntime2DTest, EqualLimitsHoldADistanceJointAtTheirLength) {
+    World2D space({.gravity = {}}, backend);
+    const Body2D body = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}})});
+    const Joint2D joint = space.addJoint(Joint2D::Type::Distance, body, std::nullopt, {.secondPoint = math::Vec2{100.0F, 0.0F}, .lower = 60.0F, .upper = 60.0F});
+    run(space, 1.0F);
+    EXPECT_NEAR(joint.getLength(), 60.0F, 0.1F);
 }
 
 } // namespace haylen::physics2d
