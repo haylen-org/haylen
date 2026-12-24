@@ -44,9 +44,9 @@ class Stats final {
         std::optional<double> inputAge;
     };
 
-    // Bytes of Lua memory and estimated bytes of GPU and audio memory, where `batches` holds the instance buffers of static sprite batches, `meshes` the vertices, indices, skins and morph targets of 3D meshes and their pools, `buffers` the vertex, index and instance buffers the renderer streams its batches through every frame, `copies` the compressed content that brings textures, buffers and meshes back after a lost GPU device, and the memory that plugins count by category through `haylen.core.Memory`, the largest first.
+    // Bytes of the memory of the scripts of the app, whichever language runs them, and estimated bytes of GPU and audio memory, where `batches` holds the instance buffers of static sprite batches, `meshes` the vertices, indices, skins and morph targets of 3D meshes and their pools, `buffers` the vertex, index and instance buffers the renderer streams its batches through every frame, `copies` the compressed content that brings textures, buffers and meshes back after a lost GPU device, and the memory that plugins count by category through `haylen.core.Memory`, the largest first.
     struct Memory {
-        std::size_t lua = 0;
+        std::size_t scripts = 0;
         std::int64_t textures = 0;
         std::int64_t targets = 0;
         std::int64_t batches = 0;

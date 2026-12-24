@@ -65,7 +65,7 @@ function StreamedMap:enter()
         {id = 'tiles', label = 'Tiles drawn'},
         {id = 'decorations', label = 'Trees and rocks drawn'},
         {id = 'baked', label = 'Baked sprites'},
-        {id = 'memory', label = 'Lua memory'},
+        {id = 'memory', label = 'Script memory'},
         {id = 'zoom', label = 'Zoom'},
     })
     self:frame{
@@ -236,7 +236,7 @@ function StreamedMap:update(dt)
         readout:show('tiles', Readout.count(self.tilesDrawn))
         readout:show('decorations', Readout.count(self.decorationsDrawn))
         readout:show('baked', Readout.count(chunks.bakedSprites))
-        readout:show('memory', string.format('%.1f MB', readout.stats.memory.lua / 1048576))
+        readout:show('memory', string.format('%.1f MB', readout.stats.memory.scripts / 1048576))
         readout:show('zoom', string.format('%.2f', camera.zoom.x))
         self:status(string.format('%s tiles and %s trees and rocks drawn from %s chunks, at %.0f frames per second.', Readout.count(self.tilesDrawn), Readout.count(self.decorationsDrawn), Readout.count(chunks.loadedCount), readout.stats.frame.fps))
     end

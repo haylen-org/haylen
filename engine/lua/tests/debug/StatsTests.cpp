@@ -215,7 +215,7 @@ TEST(StatsTest, CapturesFramesCountersAndMemory) {
     EXPECT_LE(stats.frame.minimum, stats.frame.average);
     EXPECT_GE(stats.frame.maximum, stats.frame.onePercentLow);
     EXPECT_GE(stats.frame.onePercentLow, stats.frame.average);
-    EXPECT_GT(stats.memory.lua, 0U);
+    EXPECT_GT(stats.memory.scripts, 0U);
     EXPECT_GT(stats.memory.textures, 0);
     for (const std::string_view pool : {"images", "buffers", "samplers", "programs", "pipelines"}) {
         EXPECT_NE(std::ranges::find(stats.pools, pool, &haylen::gpu::Device::Pool::name), stats.pools.end()) << pool;
@@ -406,7 +406,7 @@ TEST(StatsTest, ReturnsStatisticsToLua) {
     EXPECT_EQ(fixture.lua(R"(
         local stats = debugging.stats()
         return table.concat({
-            stats.frame.fixedSteps, stats.counts.scenes, tostring(stats.frame.fps > 0), tostring(stats.memory.lua > 0),
+            stats.frame.fixedSteps, stats.counts.scenes, tostring(stats.frame.fps > 0), tostring(stats.memory.scripts > 0),
             tostring(stats.pools.images.size > stats.pools.images.used), tostring(stats.objects.Texture.alive >= 1),
             stats.objects['haylen.Connection'] and stats.objects['haylen.Connection'].kind or 'none', tostring(stats.rendering.drawCalls >= 0),
         }, ' ')

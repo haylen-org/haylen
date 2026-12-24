@@ -224,7 +224,7 @@ The camera flies on its autopilot while the zoom steps down from 1 to 0.03, wher
 
 ### Busy interface
 
-| Cards | Items in each list | Values change | Charts | Lists scrolling | Average frame | One percent low | Frames per second | Changes per second | UI layout and drawing | Live values in Lua | Draw calls | Lua memory |
+| Cards | Items in each list | Values change | Charts | Lists scrolling | Average frame | One percent low | Frames per second | Changes per second | UI layout and drawing | Live values in Lua | Draw calls | Script memory |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 12 | 10,000 | Never | On | No | 1.45 ms | 4.90 ms | 60 | 0 | 0.53 ms | 0.00 ms | 146 | 12.8 MB |
 | 12 | 10,000 | Every frame | On | No | 3.09 ms | 9.90 ms | 60 | 1,040 | 0.60 ms | 0.19 ms | 163 | 9.1 MB |

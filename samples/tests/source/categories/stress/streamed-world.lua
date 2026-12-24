@@ -95,7 +95,7 @@ function StreamedWorld:enter()
         {id = 'triangles', label = 'Triangles of the land'},
         {id = 'trees', label = 'Trees'},
         {id = 'streamTime', label = 'Streaming in Lua'},
-        {id = 'luaMemory', label = 'Lua memory'},
+        {id = 'scriptMemory', label = 'Script memory'},
     })
     self:frame({
         play = true,
@@ -303,7 +303,7 @@ function StreamedWorld:update(dt)
         readout:show('triangles', Readout.count(land:triangles()))
         readout:show('trees', Readout.count(land.treeCount))
         readout:show('streamTime', Readout.milliseconds(Readout.scope('stream')))
-        readout:show('luaMemory', string.format('%.1f MB', readout.stats.memory.lua / 1048576))
+        readout:show('scriptMemory', string.format('%.1f MB', readout.stats.memory.scripts / 1048576))
         self:status(string.format('Chunks loaded %s, building %s and waiting %s, with %s triangles of land, at %.0f frames per second.', Readout.count(land.loadedCount), Readout.count(land.buildCount), Readout.count(land.waiting), Readout.count(land:triangles()), readout.stats.frame.fps))
     end
 end

@@ -148,7 +148,7 @@ function BusyInterface:enter()
         {id = 'liveTime', label = 'Live values in Lua'},
         {id = 'items', label = 'Items in the lists'},
         {id = 'cells', label = 'Cells alive'},
-        {id = 'memory', label = 'Lua memory'},
+        {id = 'memory', label = 'Script memory'},
     })
     self:frame{
         hint = 'Plus and minus or the triggers change the live cards, and R or a click of the right stick changes how often the values change. The arrows, a gamepad or a remote move between the controls, the lists and the table, and the wheel or a finger scroll the lists, as does the scroll bar of the event log.',
@@ -405,7 +405,7 @@ function BusyInterface:update(dt)
         readout:show('liveTime', Readout.milliseconds(Readout.scope('liveValues')))
         readout:show('items', Readout.count(self.vessels and #self.vessels + #self.containers + #self.events or 0))
         readout:show('cells', Readout.count(cells and cells.alive or 0))
-        readout:show('memory', string.format('%.1f MB', stats.memory.lua / 1048576))
+        readout:show('memory', string.format('%.1f MB', stats.memory.scripts / 1048576))
         self:status(string.format('%d cards with values changing %s, %s items in each list, %s changes per second, at %.0f frames per second.', #self.metrics, BusyInterface.rateNames[self.rate], Readout.count(self.itemCount), Readout.count(changes), stats.frame.fps))
     end
 end

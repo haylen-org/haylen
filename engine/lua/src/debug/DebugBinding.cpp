@@ -199,8 +199,8 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "rendering");
 
     lua_createtable(L, 0, 9);
-    lua::Stack::push(L, snapshot.memory.lua);
-    lua_setfield(L, -2, "lua");
+    lua::Stack::push(L, snapshot.memory.scripts);
+    lua_setfield(L, -2, "scripts");
     lua::Stack::push(L, snapshot.memory.textures);
     lua_setfield(L, -2, "textures");
     lua::Stack::push(L, snapshot.memory.targets);

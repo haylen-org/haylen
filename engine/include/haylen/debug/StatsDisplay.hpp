@@ -28,7 +28,7 @@ class StatsDisplay final {
         Full,
     };
 
-    // The lines of the compact mode: the frame rate and frame time, the draw calls and passes, the vertices and instances, the memory of Lua and textures, the scenes, tweens and timers, the physics bodies and contacts, the particles and the voices.
+    // The lines of the compact mode: the frame rate and frame time, the draw calls and passes, the vertices and instances, the memory of scripts and textures, the scenes, tweens and timers, the physics bodies and contacts, the particles and the voices.
     enum class Item : std::uint8_t {
         FrameRate,
         DrawCalls,

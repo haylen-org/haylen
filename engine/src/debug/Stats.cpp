@@ -97,7 +97,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     buses.resize(busCount);
     ObjectCounter::readAll(objects);
 
-    memory.lua = engine.getService<DebugPlugin>().getScriptMemory();
+    memory.scripts = engine.getService<DebugPlugin>().getScriptMemory();
     // clang-format off
     const auto bytesOf = [this](std::string_view name) {
         const ObjectCounter::Snapshot* found = findObject(name);
