@@ -377,6 +377,20 @@ TEST_F(Animator2DTest, BlendsTheTreeOfAStateOnTheClipOfTheAnimatorAlone) {
     EXPECT_THROW(static_cast<void>(animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "body"))), std::invalid_argument);
 }
 
+// The trees of two graphs name their clips by the same places, so a graph that takes over from another plays its own clips.
+TEST_F(Animator2DTest, PlaysTheClipsOfTheTreeOfAnotherGraph) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
+    animator.setSkeleton(hero());
+    const auto target = std::make_shared<Animator2D::StateGraphTarget>(animator);
+    const animation::StateGraphPlayer before(std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"states": {"stand": {"tree": "wave"}}})"), "wave.animgraph"))), target);
+    app.frames(15, 1.0 / 60.0);
+    const animation::StateGraphPlayer after(std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"states": {"stand": {"tree": "lift"}}})"), "lift.animgraph"))), target);
+    app.frames(30, 1.0 / 60.0);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn, 1e-3F);
+    EXPECT_NEAR(boneOf(animator, "body").position.y, -37.0F, 1e-3F);
+}
+
 // A 2D clip differs from the rest pose, so an additive layer adds its turn over the clip under it, and the add node of a tree adds its clip by the weight of the node over the clip it blends.
 TEST_F(Animator2DTest, AddsTheClipsOfAdditiveLayersAndTreesOverThePose) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();

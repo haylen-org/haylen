@@ -65,6 +65,7 @@ void StateGraphPlayer::start() {
     treeTime = 0.0F;
     fade = {};
     fadeTime = 0.0F;
+    enteredShare = 0.0F;
     const StateGraph::State& initial = graph->getStates()[current];
     if (initial.by) {
         point = graph->pickPoint(initial, values, StateGraph::nearestPoint(initial, facing));
@@ -215,20 +216,27 @@ void StateGraphPlayer::playState(float share, const StateGraph::Fade& with) {
     target->play(playing, share, with);
 }
 
-// A blend space starts at the point that lies nearest the direction the player faced in the state before, until its vector turns it, and a fade that syncs starts the clip at the share of a pass the clip before reached. The tree of the state left fades out from the share it had, as a tree that fades out under a clip goes on fading out, while a tree that fades out under a tree gives way to the newer one.
+// A blend space starts at the point that lies nearest the direction the player faced in the state before, until its vector turns it, and a fade that syncs starts the clip at the share of a pass the clip before reached. The tree of the state left fades out from the share it had, as a tree that fades out under a clip goes on fading out, while a tree that fades out under a tree gives way to the newer one, which takes its share. A tree that still shows when its state enters comes in from the share it has with the times of its one-shots and picks, so a transition that turns back halfway never jumps.
 void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& with) {
     const float share = with.sync ? getShare(graph->getStates()[current]) : 0.0F;
-    const float faded = fade.seconds > 0.0F ? math::Easing::apply(fade.curve, std::min(1.0F, fadeTime / fade.seconds)) : 1.0F;
+    const float faded = getFaded();
     const std::string from = getState();
-    if (graph->getStates()[current].tree) {
-        fadingTree = current;
-        fadingShare = faded;
-    } else if (fadingTree) {
-        fadingShare *= 1.0F - faded;
-    }
+    const bool leavesTree = graph->getStates()[current].tree.has_value();
+    const float shown = leavesTree ? getTreeShare(faded) : 0.0F;
+    const float leaving = fadingTree ? fadingShare * (1.0F - faded) : 0.0F;
+    float fadingOut = fadingTree != state ? leaving : 0.0F;
+    enteredShare = 0.0F;
     if (fadingTree == state) {
+        enteredShare = leaving;
         fadingTree.reset();
     }
+    if (leavesTree && state == current) {
+        enteredShare = shown;
+    } else if (leavesTree) {
+        fadingTree = current;
+        fadingOut += shown;
+    }
+    fadingShare = fadingOut;
 
     current = state;
     stateTime = 0.0F;
@@ -236,7 +244,7 @@ void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& wit
     fade = with;
     fadeTime = 0.0F;
     const StateGraph::State& entered = graph->getStates()[current];
-    if (entered.tree) {
+    if (entered.tree && !(enteredShare > 0.0F)) {
         playbacks[*entered.tree] = graph->getTrees()[*entered.tree].makePlayback();
     }
     if (entered.by) {
@@ -318,6 +326,14 @@ void StateGraphPlayer::update(float deltaSeconds) {
     blendTrees(deltaSeconds);
 }
 
+float StateGraphPlayer::getFaded() const {
+    return fade.seconds > 0.0F ? math::Easing::apply(fade.curve, std::min(1.0F, fadeTime / fade.seconds)) : 1.0F;
+}
+
+float StateGraphPlayer::getTreeShare(float faded) const noexcept {
+    return enteredShare + (1.0F - enteredShare) * faded;
+}
+
 void StateGraphPlayer::evaluateTree(std::size_t state, float share, float deltaSeconds) {
     const std::size_t tree = *graph->getStates()[state].tree;
     const std::size_t first = leaves.size();
@@ -328,15 +344,20 @@ void StateGraphPlayer::evaluateTree(std::size_t state, float share, float deltaS
     // clang-format on
     graph->getTrees()[tree].evaluate(values, playbacks[tree], deltaSeconds, share, duration, leaves, answers);
     for (std::size_t index = first; index < leaves.size(); ++index) {
-        leaves[index].key = (static_cast<std::uint64_t>(state) << 32U) | static_cast<std::uint64_t>(leaves[index].node);
+        BlendTree::Leaf& leaf = leaves[index];
+        leaf.key = (static_cast<std::uint64_t>(state) << 32U) | static_cast<std::uint64_t>(leaf.node);
+        if (leaf.group) {
+            leaf.group = state * BlendTree::kMaxNodes + *leaf.group;
+        }
     }
 }
 
-// The tree of the state that plays comes in along the curve of the fade that entered it, the tree that fades out goes out from the share it had, and the clip of the target under them takes the rest of the weight.
+// The tree of the state that plays comes in from the share it had along the curve of the fade that entered it, the tree that fades out goes out from the share it had, and the clip of the target under them takes the rest of the weight.
 void StateGraphPlayer::blendTrees(float deltaSeconds) {
     leaves.clear();
     answers.clear();
-    const float faded = fade.seconds > 0.0F ? math::Easing::apply(fade.curve, std::min(1.0F, fadeTime / fade.seconds)) : 1.0F;
+    const float faded = getFaded();
+    const float entering = getTreeShare(faded);
     float weight = 0.0F;
     if (fadingTree) {
         const float share = fadingShare * (1.0F - faded);
@@ -350,12 +371,12 @@ void StateGraphPlayer::blendTrees(float deltaSeconds) {
 
     const std::size_t first = leaves.size();
     if (graph->getStates()[current].tree) {
-        evaluateTree(current, faded, deltaSeconds);
-        weight += faded;
+        evaluateTree(current, entering, deltaSeconds);
+        weight += entering;
     }
 
     // Both trees read a trigger or a seek before it goes back, so a press during a crossfade fires the shot of the tree that comes in too, which reads nothing while the fade still gives it no share.
-    const bool waits = graph->getStates()[current].tree && !(faded > 0.0F);
+    const bool waits = graph->getStates()[current].tree && !(entering > 0.0F);
     if (!waits) {
         for (const BlendTree::Answer& answer : answers) {
             values[answer.slot] = answer.value;

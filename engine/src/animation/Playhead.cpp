@@ -64,6 +64,7 @@ void Playhead::setTime(float value) noexcept {
 void Playhead::setLoop(Loop value) noexcept {
     phase = getTime();
     loop = value;
+    finished = finished && loop == Loop::Once;
 }
 
 bool Playhead::move(float amount, std::span<const Event> events) {
@@ -90,14 +91,14 @@ bool Playhead::move(float amount, std::span<const Event> events) {
 
     if (loop == Loop::Once) {
         const float end = std::clamp(phase + amount, 0.0F, duration);
-        if (end == phase) {
+        const bool reached = amount > 0.0F ? end == duration : end == 0.0F;
+        if (end == phase && (finished || !reached)) {
             return false;
         }
 
         collect(phase, end, fresh, events);
         phase = end;
         fresh = false;
-        const bool reached = amount > 0.0F ? end == duration : end == 0.0F;
         const bool completes = reached && !finished;
         finished = reached;
         return completes;

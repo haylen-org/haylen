@@ -596,11 +596,11 @@ void AnimatorComponent2D::Entry::blendLeaves(std::span<const animation::BlendTre
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
         leaf->showed = leaf->shows;
         leaf->shows = false;
+        leaf->leader = nullptr;
     }
 
     for (const animation::BlendTree::Leaf& given : leaves) {
-        TreeLeaf* found = findTreeLeaf(given.key);
-        TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(given.key, given.clip, given.mask);
+        TreeLeaf& leaf = takeTreeLeaf(given.key, given.clip, given.mask);
         ClipPlayer2D& played = *leaf.player;
         leaf.shows = true;
         leaf.weight = given.weight;
@@ -630,9 +630,21 @@ bool AnimatorComponent2D::Entry::showsTree() const noexcept {
     return std::ranges::any_of(treeLeaves, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->shows; });
 }
 
-AnimatorComponent2D::TreeLeaf* AnimatorComponent2D::Entry::findTreeLeaf(std::uint64_t key) const noexcept {
+// Another graph, or the same one read again, may play another clip under the key.
+AnimatorComponent2D::TreeLeaf& AnimatorComponent2D::Entry::takeTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* mask) {
     const auto found = std::ranges::find(treeLeaves, key, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->key; });
-    return found != treeLeaves.end() ? found->get() : nullptr;
+    if (found == treeLeaves.end()) {
+        return addTreeLeaf(key, name, mask);
+    }
+
+    TreeLeaf& leaf = **found;
+    const bool sameMask = mask != nullptr ? leaf.names == *mask : leaf.names.empty();
+    if (sameMask && leaf.player->getClip().name == name) {
+        return leaf;
+    }
+
+    treeLeaves.erase(found);
+    return addTreeLeaf(key, name, mask);
 }
 
 AnimatorComponent2D::TreeLeaf& AnimatorComponent2D::Entry::addTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* names) {
@@ -642,7 +654,7 @@ AnimatorComponent2D::TreeLeaf& AnimatorComponent2D::Entry::addTreeLeaf(std::uint
 
     auto leaf = std::make_unique<TreeLeaf>();
     leaf->key = key;
-    if (names != nullptr && !names->empty()) {
+    if (names != nullptr) {
         checkTreeMask(*skeleton, *names);
         leaf->names = *names;
         leaf->mask = BoneMask2D(skeleton, *names);
@@ -856,13 +868,7 @@ void AnimatorComponent2D::Entry::restoreTree(const Animator2D::State& state) {
         leaf->shows = false;
     }
     for (const Animator2D::State::Leaf& saved : state.leaves) {
-        TreeLeaf* found = findTreeLeaf(saved.key);
-        if (found != nullptr && (found->player->getClip().name != saved.clip || found->names != saved.mask)) {
-            std::erase_if(treeLeaves, [found](const std::unique_ptr<TreeLeaf>& leaf) { return leaf.get() == found; });
-            found = nullptr;
-        }
-
-        TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(saved.key, saved.clip, &saved.mask);
+        TreeLeaf& leaf = takeTreeLeaf(saved.key, saved.clip, saved.mask.empty() ? nullptr : &saved.mask);
         leaf.weight = saved.weight;
         leaf.additive = saved.additive;
         leaf.shows = saved.shows;

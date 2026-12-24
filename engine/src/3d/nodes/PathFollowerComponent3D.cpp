@@ -104,7 +104,7 @@ void PathFollowerComponent3D::travel(const std::shared_ptr<Follower>& follower, 
 
     const bool turns = settings.loop == animation::Loop::PingPong;
     animation::Playhead playhead;
-    playhead.restore({.duration = length, .loop = settings.loop, .fresh = false, .phase = turns && settings.returning ? (2.0F * length) - settings.distance : settings.distance});
+    playhead.restore({.duration = length, .loop = settings.loop, .finished = settings.distance == (settings.speed > 0.0F ? length : 0.0F), .fresh = false, .phase = turns && settings.returning ? (2.0F * length) - settings.distance : settings.distance});
     const bool completed = playhead.move(settings.speed * seconds, {});
     settings.distance = playhead.getTime();
     settings.returning = turns && playhead.save().phase > length;

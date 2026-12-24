@@ -21,6 +21,9 @@ namespace haylen::animation {
 // A tree of blend nodes that mixes the clips of one state of a state graph from its parameters, which the animators of 2D and of 3D share: clips, blends of two and of three inputs, an additive input over a base, a one-shot that fades a clip in over a base and out again, a scale and a seek of time, a pick of one input by index with a crossfade, and blend spaces of one and of two dimensions, whose points of two dimensions a Delaunay triangulation joins. Any node may take a mask of bones, which the clips under it move by their weights, and named trees of the graph join a tree as subtrees. A tree evaluates into a flat list of leaves, the clips with their weights, which a target blends: the override leaves by weights that it normalizes for each bone, so the bones that a mask leaves out take the inputs beside it, and then the additive leaves.
 class BlendTree final {
   public:
+    // The most nodes that one tree holds, which bounds the work of a description that names its subtrees again and again.
+    static constexpr std::size_t kMaxNodes = 4096;
+
     enum class Kind : std::uint8_t {
         Clip,
         Blend2,
@@ -164,6 +167,9 @@ class BlendTree final {
 
     // Hands an input its share of the weight of the node, unless the share shows nothing.
     void visitShare(std::size_t input, float share, const Reach& reach, Pass& pass) const;
+
+    // The time that a clip jumps to for a seek, which a clip that loops wraps around its ends and a clip that plays once stops at its end.
+    [[nodiscard]] static float placeSeek(const Node& clip, float seek, float duration) noexcept;
 
     // The number that a node reads, its parameter or its constant value.
     [[nodiscard]] static float readValue(const Node& node, const std::vector<float>& values) noexcept;

@@ -204,4 +204,16 @@ TEST_F(BlendTreeTest, TakesInNamedTreesAndRefusesATreeInsideItself) {
     EXPECT_EQ(error(R"({"root": {"node": "blendSpace", "by": "move", "points": [{"input": "a", "at": [0, 0]}, {"input": "b", "at": [1, 0]}, {"input": "c", "at": [2, 0]}]}})"), "The key \"root.points\" of \"tree.json\" lies on one line, while a blend space of two dimensions needs three points or more that span an area.");
 }
 
+// A seek past the end of a clip wraps around a clip that loops and stops at the end of one that plays once, so one number seeks clips of any length.
+TEST_F(BlendTreeTest, SeeksWithinTheLengthOfEachClip) {
+    const BlendTree tree = parse(R"({"root": {"node": "seek", "by": "speed", "input": {"node": "add", "base": "walk", "additive": {"node": "clip", "clip": "wave", "loop": "once"}}}})");
+    BlendTree::Playback playback = tree.makePlayback();
+    values[kSpeed] = 2.25F;
+    evaluate(tree, playback, 0.1F);
+    ASSERT_EQ(leaves.size(), 2U);
+    EXPECT_EQ(leaves[0].seek, 0.25F);
+    EXPECT_EQ(leaves[1].seek, 1.0F);
+    EXPECT_FLOAT_EQ(values[kSpeed], -1.0F);
+}
+
 } // namespace haylen::animation

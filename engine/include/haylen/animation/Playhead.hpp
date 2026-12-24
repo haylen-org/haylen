@@ -60,7 +60,7 @@ class Playhead final {
     }
     void setLoop(Loop value) noexcept;
 
-    // Whether a playhead of `Loop::Once` reached the end it plays toward.
+    // Whether a playhead of `Loop::Once` reached the end it plays toward, which a playhead that starts or whose time was set at that end reaches with its next move.
     [[nodiscard]] bool isFinished() const noexcept {
         return finished;
     }

@@ -943,11 +943,11 @@ void AnimatorComponent3D::Animator::blendLeaves(std::span<const animation::Blend
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
         leaf->showed = leaf->shows;
         leaf->shows = false;
+        leaf->leader = nullptr;
     }
 
     for (const animation::BlendTree::Leaf& given : leaves) {
-        TreeLeaf* found = findTreeLeaf(given.key);
-        TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(given.key, given.clip, given.mask);
+        TreeLeaf& leaf = takeTreeLeaf(given.key, given.clip, given.mask);
         ClipPlayer3D& played = *leaf.player;
         leaf.shows = true;
         leaf.weight = given.weight;
@@ -977,9 +977,21 @@ bool AnimatorComponent3D::Animator::showsTree() const noexcept {
     return std::ranges::any_of(treeLeaves, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->shows; });
 }
 
-AnimatorComponent3D::TreeLeaf* AnimatorComponent3D::Animator::findTreeLeaf(std::uint64_t key) const noexcept {
+// Another graph, or the same one read again, may play another clip under the key.
+AnimatorComponent3D::TreeLeaf& AnimatorComponent3D::Animator::takeTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* mask) {
     const auto found = std::ranges::find(treeLeaves, key, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->key; });
-    return found != treeLeaves.end() ? found->get() : nullptr;
+    if (found == treeLeaves.end()) {
+        return addTreeLeaf(key, name, mask);
+    }
+
+    TreeLeaf& leaf = **found;
+    const bool sameMask = mask != nullptr ? leaf.mask == *mask : leaf.mask.empty();
+    if (sameMask && leaf.player->getClip().getName() == name) {
+        return leaf;
+    }
+
+    treeLeaves.erase(found);
+    return addTreeLeaf(key, name, mask);
 }
 
 AnimatorComponent3D::TreeLeaf& AnimatorComponent3D::Animator::addTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* mask) {
@@ -1136,13 +1148,7 @@ void AnimatorComponent3D::Animator::restoreTree(const Animator3D::State& state) 
         leaf->shows = false;
     }
     for (const Animator3D::State::Leaf& saved : state.leaves) {
-        TreeLeaf* found = findTreeLeaf(saved.key);
-        if (found != nullptr && (found->player->getClip().getName() != saved.clip || found->mask != saved.mask)) {
-            std::erase_if(treeLeaves, [found](const std::unique_ptr<TreeLeaf>& leaf) { return leaf.get() == found; });
-            found = nullptr;
-        }
-
-        TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(saved.key, saved.clip, saved.mask.empty() ? nullptr : &saved.mask);
+        TreeLeaf& leaf = takeTreeLeaf(saved.key, saved.clip, saved.mask.empty() ? nullptr : &saved.mask);
         leaf.weight = saved.weight;
         leaf.additive = saved.additive;
         leaf.shows = saved.shows;

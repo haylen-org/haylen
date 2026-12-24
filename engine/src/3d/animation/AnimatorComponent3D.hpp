@@ -344,8 +344,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Whether a clip of a blend tree shows.
         [[nodiscard]] bool showsTree() const noexcept;
 
-        // The clip of a blend tree of the key, or null.
-        [[nodiscard]] TreeLeaf* findTreeLeaf(std::uint64_t key) const noexcept;
+        // The clip of a blend tree of the key that plays the clip of the name with the mask, or null for no mask, which it makes when the key names none or another one, with the errors of `blendLeaves`.
+        TreeLeaf& takeTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* mask);
 
         // Makes the clip of a blend tree of the key with its player, which reports its events while the clip reports them, with the errors of `blendLeaves`.
         TreeLeaf& addTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* mask);

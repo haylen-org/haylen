@@ -124,6 +124,10 @@ class StateGraphPlayer final {
     // The share of one pass of the clip of the state that played, which a fade that syncs starts the next clip at.
     [[nodiscard]] float getShare(const StateGraph::State& state) const;
 
+    // The share of the fade that entered the state, along its curve, and the share that the tree of the state shows for it.
+    [[nodiscard]] float getFaded() const;
+    [[nodiscard]] float getTreeShare(float faded) const noexcept;
+
     // Evaluates the trees of the state that plays and of the state that fades out into the leaves of the target.
     void blendTrees(float deltaSeconds);
 
@@ -150,6 +154,9 @@ class StateGraphPlayer final {
     std::vector<BlendTree::Answer> answers;
     std::optional<std::size_t> fadingTree;
     float fadingShare = 0.0F;
+
+    // The share that the tree of the current state had when its state entered, which a fade grows to the whole.
+    float enteredShare = 0.0F;
     StateGraph::Fade fade{};
     float fadeTime = 0.0F;
     bool blending = false;

@@ -54,9 +54,6 @@ class BlendTree::Parser final {
     }
 
   private:
-    // The most nodes that one tree holds, which bounds the work of a description that names its subtrees again and again.
-    static constexpr std::size_t kMaxNodes = 4096;
-
     // The seconds that a one-shot fades in and out by default.
     static constexpr float kOneShotFade = 0.15F;
 
@@ -350,6 +347,18 @@ void BlendTree::evaluate(const std::vector<float>& values, Playback& playback, f
     visit(root, {.weight = weight}, pass);
 }
 
+float BlendTree::placeSeek(const Node& clip, float seek, float duration) noexcept {
+    if (seek <= duration || clip.loop == Loop::Once || !(duration > 0.0F)) {
+        return std::min(seek, duration);
+    }
+    if (clip.loop == Loop::Loop) {
+        return std::fmod(seek, duration);
+    }
+
+    const float place = std::fmod(seek, duration * 2.0F);
+    return place <= duration ? place : duration * 2.0F - place;
+}
+
 float BlendTree::readValue(const Node& node, const std::vector<float>& values) noexcept {
     return node.by ? values[*node.by] : node.value;
 }
@@ -373,7 +382,11 @@ void BlendTree::visit(std::size_t index, const Reach& reach, Pass& pass) const {
 
     switch (node.kind) {
     case Kind::Clip:
-        pass.leaves.push_back({.node = index, .clip = node.clip, .weight = reach.weight, .speed = reach.speed * node.value, .loop = node.loop, .additive = reach.additive, .mask = node.mask == 0 ? nullptr : &masks[node.mask], .seek = reach.seek, .group = reach.group});
+        if (inner.seek) {
+            inner.seek = placeSeek(node, *inner.seek, pass.duration(node.clip));
+        }
+
+        pass.leaves.push_back({.node = index, .clip = node.clip, .weight = reach.weight, .speed = reach.speed * node.value, .loop = node.loop, .additive = reach.additive, .mask = node.mask == 0 ? nullptr : &masks[node.mask], .seek = inner.seek, .group = reach.group});
         return;
     case Kind::Blend2: {
         const float share = math::Math::saturate(readValue(node, pass.values));

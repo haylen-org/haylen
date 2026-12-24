@@ -42,6 +42,15 @@ TEST_F(ClipPlayer2DTest, PlaysBackAndForthAndReportsTheEndOfAClipThatPlaysOnce) 
     EXPECT_FALSE(player.isMoving());
     EXPECT_EQ(ends, (std::vector<float>{1.0F}));
 
+    // A clip set to its end reaches it with the next update, and one that loops from then on moves again.
+    player.setTime(1.0F);
+    player.update(0.1F);
+    EXPECT_TRUE(player.isFinished());
+    EXPECT_EQ(ends.size(), 2U);
+    player.setLoop(animation::Loop::Loop);
+    EXPECT_FALSE(player.isFinished());
+    EXPECT_TRUE(player.isMoving());
+
     // A player samples its clip into a pose at its time.
     Pose2D pose(skeleton);
     player.sample(pose, 1.0F);

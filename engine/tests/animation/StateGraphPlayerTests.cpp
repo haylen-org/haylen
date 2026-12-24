@@ -250,6 +250,33 @@ TEST_F(StateGraphPlayerTest, FiresTheShotsOfBothTreesOfACrossfade) {
     EXPECT_FLOAT_EQ(target->getWeight("slash"), 0.5F);
 }
 
+// The shares of the trees go on from where they stand when a transition turns back halfway, so the character never drops toward its rest pose.
+TEST_F(StateGraphPlayerTest, TurnsBackHalfwayThroughACrossfadeOfTreesWithoutAJump) {
+    // clang-format off
+    const std::shared_ptr<const StateGraph> graph = parse(R"({
+        "parameters": {"running": false},
+        "initial": "walk",
+        "states": {"walk": {"tree": "walk"}, "run": {"tree": "run"}},
+        "transitions": [{"from": "walk", "to": "run", "when": "running", "fade": 0.4}, {"from": "run", "to": "walk", "when": "not running", "fade": 0.4}]
+    })");
+    // clang-format on
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+    player.setBoolean("running", true);
+    player.update(0.1F);
+    player.update(0.1F);
+    EXPECT_FLOAT_EQ(target->getWeight("walk"), 0.75F);
+
+    player.setBoolean("running", false);
+    player.update(0.0F);
+    EXPECT_EQ(player.getState(), "walk");
+    EXPECT_FLOAT_EQ(target->getWeight("walk"), 0.75F);
+    EXPECT_FLOAT_EQ(target->getWeight("run"), 0.25F);
+    player.update(0.2F);
+    EXPECT_FLOAT_EQ(target->getWeight("walk"), 0.875F);
+    EXPECT_FLOAT_EQ(target->treeWeight, 1.0F);
+}
+
 // The exit time of a tree counts what its clip played, so a clip that stood still plays its whole pass once its speed comes back.
 TEST_F(StateGraphPlayerTest, CountsTheExitTimeOfATreeAtTheSpeedItsClipHad) {
     // clang-format off
