@@ -95,12 +95,13 @@ function GuiTexture:buildLamp()
     self.lamp = world:addLight({type = 'point', color = GuiTexture.tints.warm, intensity = GuiTexture.lampIntensity, range = 4, position = head + m.vec3(0, -0.25, 0.2)})
 end
 
--- The GUI of the panel fills the surface, 640 by 400 UI units, on the panel color of the theme.
+-- The GUI of the panel fills the surface, 640 by 400 UI units, on the panel color of the theme. Its text keeps its size at every text scale, since the panel stands in the world with a fixed size, and a person moves the camera closer to read it larger.
 function GuiTexture:mountPanel()
     local units = GuiTexture.pixels / GuiTexture.scale
     self.panel = ui.mount(ui.panel{
         width = units.x,
         height = units.y,
+        maxTextScale = 1,
         gap = 18,
         ui.label{text = 'Harbor lamp', font = 'heading'},
         ui.toggle{id = 'light', text = 'Light', checked = self.lightOn, onChange = function(event) self:setLight(event.checked) end},

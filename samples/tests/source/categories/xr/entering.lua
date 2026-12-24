@@ -81,6 +81,7 @@ function Entering:light(lamp, lit)
     self.balls[lamp.id].materials = {self:material(lit and lamp.material or 'resting', lit and {emissive = Entering.glow} or nil)}
 end
 
+-- The panel on its post, with a toggle for each lamp and the button that enters the session. Its text keeps its size at every text scale, since the panel stands in the world with a fixed size, and a person moves the camera closer to read it larger.
 function Entering:buildPanel()
     local middle = Entering.middle
     local post = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.045, bottomRadius = 0.06, height = middle.y}))
@@ -95,6 +96,7 @@ function Entering:buildPanel()
     ui.mount(ui.panel{
         width = Entering.size.x * Entering.unitsPerMeter,
         height = Entering.size.y * Entering.unitsPerMeter,
+        maxTextScale = 1,
         gap = 14,
         onCancel = function() self.menu.surface.focused = false end,
         children = rows,

@@ -87,7 +87,7 @@ function WorldGuis:buildTurbine()
     self.rotor = self.world:add({mesh = rotor, materials = {self:material('accent')}, transform = m.compose(hub)})
 end
 
--- The panel stands on a post behind its middle, turned to where the camera starts.
+-- The panel stands on a post behind its middle, turned to where the camera starts. Its text keeps its size at every text scale, since the panel stands in the world with a fixed size, and a person moves the camera closer to read it larger.
 function WorldGuis:buildPanel()
     local middle = WorldGuis.middle
     local turn = m.fromAxisAngle(m.up(), WorldGuis.yaw)
@@ -99,6 +99,7 @@ function WorldGuis:buildPanel()
     self.controls = ui.mount(ui.panel{
         width = WorldGuis.size.x * WorldGuis.unitsPerMeter,
         height = WorldGuis.size.y * WorldGuis.unitsPerMeter,
+        maxTextScale = 1,
         gap = 16,
         onCancel = function() self.screen.surface.focused = false end,
         ui.row{gap = 16, alignItems = 'center', ui.label{text = 'Wind turbine', font = 'heading', grow = 1}, ui.badge{id = 'power', text = '0.0 kW', tone = 'success'}},

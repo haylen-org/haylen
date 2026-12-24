@@ -4,9 +4,11 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
+local Test = require('harness.test')
+
 local Labels3D = haylen.class('Labels3D')
 
--- The room in points between a label and what it names, between two labels and between a label and the edge of the free view, and the widest a label grows before its text wraps.
+-- The room in points between a label and what it names, between two labels and between a label and the edge of the free view, and the widest a label grows before its text wraps. Its text grows as far as the frame of the test, so the labels leave the scene in sight.
 Labels3D.gap = 12
 Labels3D.spacing = 6
 Labels3D.margin = 6
@@ -33,7 +35,7 @@ function Labels3D:add(options)
     local eye = options.eye or self.eye
     local target = options.node or options.at
     local anchor = graphics3d.newAnchor(eye, target, {leader = true, pivot = m.vec2(0, 0.5), scaleDistance = options.scaleDistance or 0, minScale = 0.7, maxScale = 1})
-    local gui = ui.mount(ui.panel{id = 'plate', padding = Labels3D.padding, maxWidth = Labels3D.width, ui.richText{id = 'text', text = options.text, font = 'caption', wrap = true}}, {owner = self.owner})
+    local gui = ui.mount(ui.panel{id = 'plate', padding = Labels3D.padding, maxWidth = Labels3D.width, maxTextScale = Test.frameTextScale, ui.richText{id = 'text', text = options.text, font = 'caption', wrap = true}}, {owner = self.owner})
     gui:anchorTo(anchor)
     local label = {
         anchor = anchor,
