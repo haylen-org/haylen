@@ -55,9 +55,10 @@ final class HaylenNativeViewHost extends FrameLayout {
         }
     }
 
-    // Who decides a touch that lands on a `cooperative` view: still open while it travels within the slop, the view, or the GUI once it dragged along an axis that the GUI moves.
+    // Who decides a touch that lands on a `cooperative` view: offered to the view until it takes the start of the touch, still open while the touch travels within the slop, the view, or the GUI once it dragged along an axis that the GUI moves.
     private enum Touch {
         NONE,
+        OFFERED,
         DECIDING,
         NATIVE,
         GUI
@@ -373,7 +374,11 @@ final class HaylenNativeViewHost extends FrameLayout {
 
             touchStartX = event.getX();
             touchStartY = event.getY();
-            touch = request.interaction().equals("cooperative") && placed != null && (placed.dragsHorizontally() || placed.dragsVertically()) ? Touch.DECIDING : Touch.NATIVE;
+            touch = request.interaction().equals("cooperative") && placed != null && (placed.dragsHorizontally() || placed.dragsVertically()) ? Touch.OFFERED : Touch.NATIVE;
+        }
+
+        if (touch == Touch.OFFERED) {
+            return offer(event);
         }
 
         if (touch == Touch.NONE) {
@@ -391,6 +396,21 @@ final class HaylenNativeViewHost extends FrameLayout {
         }
 
         return super.dispatchTouchEvent(event);
+    }
+
+    // A view that takes the start of a touch shares it with the GUI, and one that leaves it hands the whole touch to the surface under the layer, which Android then gives the start itself.
+    private boolean offer(MotionEvent event) {
+        if (!super.dispatchTouchEvent(event)) {
+            touch = Touch.NONE;
+            return false;
+        }
+
+        if (touch == Touch.OFFERED) {
+            forward(event, event.getActionMasked());
+            touch = Touch.DECIDING;
+        }
+
+        return true;
     }
 
     private void decide(MotionEvent event) {
@@ -428,7 +448,9 @@ final class HaylenNativeViewHost extends FrameLayout {
     @Override
     public void requestDisallowInterceptTouchEvent(boolean disallow) {
         super.requestDisallowInterceptTouchEvent(disallow);
-        if (disallow && touch == Touch.DECIDING) {
+        if (disallow && touch == Touch.OFFERED) {
+            touch = Touch.NATIVE;
+        } else if (disallow && touch == Touch.DECIDING) {
             MotionEvent cancel = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, touchStartX, touchStartY, 0);
             forward(cancel, MotionEvent.ACTION_CANCEL);
             cancel.recycle();
