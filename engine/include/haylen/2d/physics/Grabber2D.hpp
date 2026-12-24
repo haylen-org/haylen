@@ -31,8 +31,9 @@ class Grabber2D final {
     Grabber2D(const Grabber2D&) = delete;
     Grabber2D& operator=(const Grabber2D&) = delete;
 
-    // Takes the dynamic body nearest to the point, releasing the one it held, and returns it, or nothing when no dynamic body is within the pick radius.
+    // Takes the dynamic body nearest to the point, releasing the one it held, and returns it, or nothing when no dynamic body is within the pick radius. A point that the queries of the world refuse throws and leaves the held body in the hand.
     std::optional<Body2D> grab(math::Vec2 point);
+    // Throws `std::invalid_argument` for a target that is not finite and keeps the one before.
     void moveTo(math::Vec2 value);
     void release();
 

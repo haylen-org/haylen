@@ -87,10 +87,10 @@ float Grabber2D::getConnectedMass(const Body2D& body) const {
 }
 
 std::optional<Body2D> Grabber2D::grab(math::Vec2 point) {
+    world.pick(point, options.pickRadius, picked, {.mask = options.mask});
     release();
 
     const Simulation2D& simulation = world.getSimulation();
-    world.pick(point, options.pickRadius, picked, {.mask = options.mask});
     for (const Body2D& body : picked) {
         if (body.getType() != Body2D::Type::Dynamic) {
             continue;
@@ -117,7 +117,7 @@ std::optional<Body2D> Grabber2D::grab(math::Vec2 point) {
 }
 
 void Grabber2D::moveTo(math::Vec2 value) {
-    target = value;
+    target = ValueValidator2D::checkFinite(value, "A grabber needs a finite target.");
 
     if (isHolding()) {
         joint.setTarget(value);

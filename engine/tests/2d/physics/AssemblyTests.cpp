@@ -277,6 +277,12 @@ TEST_F(Assembly2DTest, GrabbersLiftWholeAssemblies) {
     EXPECT_LT(previous.getPosition().y, -60.0F);
     EXPECT_NEAR(grabber.getHandle().y, -300.0F, 30.0F);
 
+    // A point and a target that are refused leave the hand as it was.
+    EXPECT_THROW(static_cast<void>(grabber.grab({std::nanf(""), 0.0F})), std::invalid_argument);
+    EXPECT_THROW(grabber.moveTo({0.0F, std::nanf("")}), std::invalid_argument);
+    EXPECT_TRUE(grabber.isHolding());
+    EXPECT_EQ(grabber.getTarget(), math::Vec2(0.0F, -300.0F));
+
     // A point far from every body takes nothing, and the release lets go.
     EXPECT_FALSE(grabber.grab({5000.0F, 5000.0F}).has_value());
     EXPECT_FALSE(grabber.isHolding());

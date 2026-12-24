@@ -4103,7 +4103,7 @@ scene.push({
 
 ### grabber:grab(point)
 
-Takes the dynamic body nearest to the world point `point`, releasing the body it held, and returns it. It returns `nil` when no dynamic body is within the pick radius.
+Takes the dynamic body nearest to the world point `point`, releasing the body it held, and returns it. It returns `nil` when no dynamic body is within the pick radius. A point that is not finite raises an error and leaves the held body in the hand.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4118,7 +4118,7 @@ print(grabber:grab({30, 0}) == crate) -- true
 
 ### grabber:moveTo(target)
 
-Moves the target that the held point is pulled toward to the world point `target`.
+Moves the target that the held point is pulled toward to the world point `target`. A target that is not finite raises `A grabber needs a finite target.` and keeps the one before.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4703,6 +4703,7 @@ Invalid input raises Lua errors with these messages.
 | `A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a hand brake grip and high speed lock from 0 to 1.` | The function `world:addTopDownVehicle()` got bad options. |
 | `The vehicle was destroyed.` | A vehicle whose bodies are gone was used. |
 | `A grabber needs a finite pick radius of zero or more.` | The function `world:addGrabber()` or the property `grabber.pickRadius` got a negative or infinite radius. |
+| `A grabber needs a finite target.` | The method `grabber:moveTo()` got a target that is not finite. |
 | `A grabber needs a positive strength, stiffness and damping ratio.` | The function `world:addGrabber()` or a property of the grabber got a value that is not positive. |
 | `A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, and a minimum distance for an inverse square falloff.` | The function `world:addForceField()` got bad options. |
 | `The values of a force field must be finite numbers.` | An option of `world:addForceField()` or a property of a force field is not finite. |
