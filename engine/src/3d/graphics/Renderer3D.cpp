@@ -30,7 +30,7 @@
 #include "3d/graphics/CloudVolumes3D.hpp"
 #include "3d/graphics/ColorPass3D.hpp"
 #include "3d/graphics/CopyCulling3D.hpp"
-#include "3d/graphics/DebugLines3D.hpp"
+#include "3d/graphics/DebugLineDrawer3D.hpp"
 #include "3d/graphics/DebugViewDrawer3D.hpp"
 #include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/DetailLevels3D.hpp"
@@ -106,7 +106,6 @@
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
 #include "haylen/3d/graphics/Crt3D.hpp"
-#include "haylen/3d/graphics/DebugShapes3D.hpp"
 #include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
@@ -134,7 +133,6 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/debug/Counters.hpp"
-#include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -143,40 +141,16 @@
 #include "haylen/graphics/FrameTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
-#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/math/Vec4.hpp"
 #include "haylen/xr/Session.hpp"
 
 namespace haylen::graphics3d {
 
 // What the renderer keeps between frames and what one frame recorded.
 struct Renderer3D::State {
-    // A drawer of a debug drawing of the views and the link of its connection, which joins the drawings of the debug plugin under the name of its drawing and draws only into the drawing of a view of its renderer, the one that `filling` names while the drawings fill it. It leaves the drawings once it disconnects or its owner ends, and a drawer that disconnects while it draws lives until its call returns.
-    struct DebugDrawerEntry final : core::Connection::Link, debug::DrawerProvider, std::enable_shared_from_this<DebugDrawerEntry> {
-        State* state = nullptr;
-        std::string name;
-        DebugDrawer drawer;
-        core::Lifetime owner;
-        HaylenHandle handle = 0;
-        bool blocked = false;
-
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return state != nullptr && !owner.isEnded();
-        }
-        void setBlocked(bool value) override {
-            blocked = value;
-        }
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return blocked;
-        }
-        void draw(debug::DebugDrawClient target) override;
-    };
-
     static_assert(sizeof(InstanceRecord3D) == kInstanceRecordSize && WrittenCopies3D::kRecordSize == kInstanceRecordSize);
     static_assert(sizeof(RecordStream3D::ShellRecord) == kInstanceRecordSize + sizeof(float));
     static_assert(sizeof(LightsBlock3D::FogVolumeRecord) == kFogVolumeRecordSize && sizeof(LightsBlock3D) == kLightsBlockSize);
@@ -193,8 +167,6 @@ struct Renderer3D::State {
 
     [[nodiscard]] bool waitsForShaders();
     void loadShaders();
-    void uploadDebugLines();
-    void fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn);
 
     // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
     static constexpr std::uint64_t kKeptSlotFrames = 60;
@@ -207,16 +179,6 @@ struct Renderer3D::State {
     void chooseLights(ViewState3D& view) const;
     void renderFace(ViewState3D& view);
     void renderImpostor(ViewState3D& view);
-    void prepareDebug(ViewState3D& view);
-
-    // The drawers of the drawings `lights3d`, `bounds3d` and `shadows3d`. The shadows of a view are planned after its drawing filled, so the drawer only marks the view, and `gatherDebugLines` shows the volumes of its tiles of spot and point lights and tints its surfaces by the cascade of the sun that shades them.
-    static void drawLights(DebugDraw3D& draw);
-    static void drawBounds(DebugDraw3D& draw);
-    void markShadows(const DebugDraw3D& draw);
-    void gatherDebugLines(ViewState3D& view);
-    void drawDebugLines(const ViewState3D& view, const graphics::FramePass& pass, const math::Rect2D& clip);
-    void removeDebugDrawers();
-    void postDebugLabels(const ViewState3D& view);
     void mergeEyes();
 
     RendererState3D shared;
@@ -284,20 +246,7 @@ struct Renderer3D::State {
     CellViews3D cellViews;
     QualityChanges3D qualityChanges;
     ColorPass3D colorPass;
-
-    // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join, the drawing of the view that the drawings fill, and the lines of the views of the frame with their shader.
-    std::vector<std::shared_ptr<DebugDrawerEntry>> debugDrawers;
-    debug::DrawingsClient drawings;
-    DebugDraw3D* filling = nullptr;
-    DebugLines3D debugLines;
-
-    // The color of the drawing `bounds3d`.
-    static constexpr math::Color kBoundsColor{0.48F, 0.74F, 1.0F, 1.0F};
-
-    // The colors of the drawing of the shadows: the volume of a tile of a spot or point light, and the tint of each cascade of the sun from the nearest one.
-    static constexpr math::Color kShadowVolumeColor{0.98F, 0.75F, 0.18F, 1.0F};
-    static constexpr std::array<math::Color, ShadowPlanner3D::kCascades> kCascadeColors{{{0.95F, 0.25F, 0.25F, 0.3F}, {0.25F, 0.85F, 0.35F, 0.3F}, {0.30F, 0.50F, 1.0F, 0.3F}, {0.98F, 0.85F, 0.25F, 0.3F}}};
-    std::optional<graphics::Shader> debugShader;
+    DebugLineDrawer3D debugLineDrawer;
 
     // Whether a view of the last frame adapted its exposure or ran an effect that still settles.
     bool settling = false;
@@ -312,7 +261,7 @@ struct Renderer3D::State {
     core::LifetimeSource reading;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}), cellViews({.shared = shared, .viewOutput = viewOutput, .stillness = stillness, .probeFaces = probeFaces}), qualityChanges({.shared = shared, .planner = planner, .shadowCache = shadowCache, .reflectionProbes = reflectionProbes, .viewCulling = viewCulling, .shadowMaps = shadowMaps, .viewPreparations = viewPreparations}), colorPass({.shared = shared, .viewImages = viewImages, .splatLayer = splatLayer, .skyDrawer = skyDrawer, .cloudDrawer = cloudDrawer, .surfaceDrawer = surfaceDrawer, .viewPaths = viewPaths, .transparencyDrawer = transparencyDrawer}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}), cellViews({.shared = shared, .viewOutput = viewOutput, .stillness = stillness, .probeFaces = probeFaces}), qualityChanges({.shared = shared, .planner = planner, .shadowCache = shadowCache, .reflectionProbes = reflectionProbes, .viewCulling = viewCulling, .shadowMaps = shadowMaps, .viewPreparations = viewPreparations}), colorPass({.shared = shared, .viewImages = viewImages, .splatLayer = splatLayer, .skyDrawer = skyDrawer, .cloudDrawer = cloudDrawer, .surfaceDrawer = surfaceDrawer, .viewPaths = viewPaths, .transparencyDrawer = transparencyDrawer}), debugLineDrawer(shared, shadowCache) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -356,15 +305,6 @@ void Renderer3D::State::forgetImages() {
     viewCaptures.forgetCaptures();
     surfacePicks.forgetPicks();
     viewPreparations.forgetPreparations();
-}
-
-void Renderer3D::State::uploadDebugLines() {
-    debugLines.begin();
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        gatherDebugLines(shared.views[index]);
-    }
-
-    debugLines.upload(shared.device);
 }
 
 // The views and the captures of 3D wait without drawing until the shader packages finished reading on the I/O pool, which their first request starts, so no frame waits for a read.
@@ -693,9 +633,9 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addPostEffect("crt", std::make_shared<Crt3D>(device)));
     static_cast<void>(addPostEffect("flashReduction", std::make_shared<FlashReduction3D>(device)));
     static_cast<void>(addPostEffect("colorVision", std::make_shared<ColorVision3D>(device)));
-    static_cast<void>(addDebugDrawer("lights3d", [](DebugDraw3D& draw) { State::drawLights(draw); }));
-    static_cast<void>(addDebugDrawer("bounds3d", [](DebugDraw3D& draw) { State::drawBounds(draw); }));
-    static_cast<void>(addDebugDrawer("shadows3d", [this](DebugDraw3D& draw) { state->markShadows(draw); }));
+    static_cast<void>(addDebugDrawer("lights3d", [](DebugDraw3D& draw) { DebugLineDrawer3D::drawLights(draw); }));
+    static_cast<void>(addDebugDrawer("bounds3d", [](DebugDraw3D& draw) { DebugLineDrawer3D::drawBounds(draw); }));
+    static_cast<void>(addDebugDrawer("shadows3d", [this](DebugDraw3D& draw) { state->debugLineDrawer.markShadows(draw); }));
     state->extensions.addBuiltInToneMappings();
 }
 
@@ -705,7 +645,7 @@ void Renderer3D::stop() noexcept {
     }
 
     const std::optional<RendererState3D::QualityChange> change = std::exchange(state->shared.qualityChange, std::nullopt);
-    state->removeDebugDrawers();
+    state->debugLineDrawer.removeDebugDrawers();
     state.reset();
     if (change && change->done) {
         change->done(false);
@@ -1439,7 +1379,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
         current.maskDrawer.collectOutlines(current.shared.views[index]);
         current.maskDrawer.collectPostMasks(current.shared.views[index]);
-        current.prepareDebug(current.shared.views[index]);
+        current.debugLineDrawer.prepareDebug(current.shared.views[index]);
         current.probeFaces.prepareReflectionEnvironments(current.shared.views[index]);
         current.viewLights.requestDecalLayers(current.shared.views[index]);
         current.viewLights.requestCookieLayers(current.shared.views[index]);
@@ -1560,7 +1500,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         }
     }
 
-    current.uploadDebugLines();
+    current.debugLineDrawer.uploadDebugLines();
 
     // The views of cells reach no destination of the frame, so their passes join the graph here, before those of every entry, and whatever draws their images in the frame shows them as they are now.
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
@@ -2011,249 +1951,17 @@ void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
     }
 
     if (view.debugCount > 0) {
-        current.drawDebugLines(view, pass, clip);
+        current.debugLineDrawer.drawDebugLines(view, pass, clip);
     }
-}
-
-// The lines of the debug drawing of the view draw over its image and its outlines in its destination, through its camera without jitter, so they hold still while its antialiasing moves the view, and each eye of a pair that draws in one pass of two views tests its layer of the depth that the first eye drew.
-void Renderer3D::State::drawDebugLines(const ViewState3D& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
-    if (!debugShader) {
-        debugShader = shared.shaders.get("debug3d");
-    }
-
-    const ViewState3D& drawn = view.eyeLayer == 1 ? shared.views[*view.partner] : view;
-    const DebugLines3D::Edge edge{
-        .pass = pass,
-        .area = view.area,
-        .clip = clip,
-        .viewMatrix = view.viewMatrix,
-        .projection = view.steadyProjection,
-        .pixelsPerPoint = shared.pixelsPerPoint,
-        .depth = view.debugTests ? drawn.surfaceDepths[drawn.depthIndex].get() : gpu::Device::Image{},
-        .reconstruction = shared.makeReconstruction(view),
-        .lines = static_cast<float>(view.lines),
-        .parity = static_cast<float>(view.parity),
-        .toOutput = ViewState3D::getOutputSpace(view.camera.outputColorSpace).toOutput,
-        .encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear,
-        .channels = view.channels,
-        .layer = view.eyeLayer,
-    };
-    debugLines.draw(shared.device, *debugShader, edge, view.debugFirst, view.debugCount);
-    ++shared.stats.drawCalls;
-}
-
-void Renderer3D::State::drawLights(DebugDraw3D& draw) {
-    const std::shared_ptr<const RenderWorld3D> world = draw.getWorld();
-    if (!world) {
-        return;
-    }
-
-    for (const lighting3d::Light3D& light : world->getLights()) {
-        if (light.visible) {
-            DebugShapes3D::drawLight(draw, light, {light.color.r, light.color.g, light.color.b, 1.0F}, {});
-        }
-    }
-}
-
-void Renderer3D::State::drawBounds(DebugDraw3D& draw) {
-    const std::shared_ptr<const RenderWorld3D> world = draw.getWorld();
-    if (!world) {
-        return;
-    }
-
-    const RenderWorld3D::Instances instances = world->getInstances();
-    for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
-        if (instances.visible[place] != 0) {
-            DebugShapes3D::drawBounds(draw, *world, {.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]}, kBoundsColor, {});
-        }
-    }
-}
-
-void Renderer3D::State::markShadows(const DebugDraw3D& draw) {
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        if (shared.views[index].debug.get() == &draw) {
-            shared.views[index].showsShadows = true;
-        }
-    }
-}
-
-// The volume of a tile is what its projection sees, the cube of clip space with the range of depth of the device. The cascades follow the camera of the view that they shade, which stands inside them, so they show as the tint of the surfaces that take each one.
-void Renderer3D::State::gatherDebugLines(ViewState3D& view) {
-    const ShadowPlanner3D::Plan& plan = shared.views[view.leader].shadows;
-    if (view.showsShadows) {
-        const math::Mat4 fromUnit = math::Mat4::depthRangeConversion(math::Mat4::DepthRange::ZeroToOne, shared.depth.depthRange);
-        const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
-        for (const ShadowPlanner3D::Request& request : plan.requests) {
-            if (request.entry) {
-                const math::Mat4& projection = entries[shadowCache.getPlaced(*request.entry)].tile.viewProjection;
-                view.debug->drawBox({{-1.0F, -1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, projection.getInverse() * fromUnit, kShadowVolumeColor, {});
-            }
-        }
-    }
-
-    const std::span<const DebugDraw3D::Line> lines = view.debug->getLines();
-    view.debugFirst = debugLines.add(lines);
-    view.debugCount = lines.size();
-    if (!view.showsShadows) {
-        return;
-    }
-
-    float nearest = 0.0F;
-    for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
-        const float farthest = plan.block.splits[cascade];
-        debugLines.addBand(nearest, farthest, kCascadeColors[cascade]);
-        nearest = farthest;
-    }
-
-    view.debugCount += plan.cascadeCount;
-}
-
-// A view whose lines test their depth keeps the depth of its surfaces in a G-buffer, where the device samples the depth images of the views and the app keeps the variants of the surfaces that draw a G-buffer.
-void Renderer3D::State::prepareDebug(ViewState3D& view) {
-    view.debugTests = false;
-    shared.degradations.add(Degradation3D::Kind::DebugDrawings, view.debug->isFull() ? 1 : 0, "A 3D view drew more lines or labels of debug drawings than a frame keeps, so it left the rest out. Draw less in the drawers of the debug drawings.");
-
-    const std::span<const DebugDraw3D::Line> lines = view.debug->getLines();
-    if (!view.showsShadows && std::ranges::none_of(lines, [](const DebugDraw3D::Line& line) { return line.style.depthTest; })) {
-        return;
-    }
-
-    constexpr std::array<std::string_view, 1> kGBuffer{"gbuffer"};
-    const bool samples = shared.deviceSupport.samplesDepth();
-    const bool kept = !shared.shaders.getFeatures().findMissing(kGBuffer).has_value();
-    if (samples && kept) {
-        view.debugTests = true;
-        return;
-    }
-
-    shared.degradations.add(Degradation3D::Kind::DebugDepth, 1, samples ? "The app leaves out both \"screenEffects\" and \"transmission\" in \"graphics3d.features\" of \"haylen.json\", which keep the depth of the surfaces of 3D views, so the lines of the debug drawings of 3D draw over every surface. Add one of them to hide the lines behind surfaces." : "This device samples no depth image of 3D views, so the lines of the debug drawings of 3D draw over every surface.");
-}
-
-void Renderer3D::State::DebugDrawerEntry::disconnect() {
-    if (state == nullptr) {
-        return;
-    }
-
-    State& owning = *std::exchange(state, nullptr);
-    if (handle != 0 && owning.drawings.isPresent()) {
-        owning.drawings.remove(std::exchange(handle, 0));
-    }
-
-    std::erase_if(owning.debugDrawers, [this](const std::shared_ptr<DebugDrawerEntry>& entry) { return entry.get() == this; });
-}
-
-// The drawings of the debug plugin hand every drawer each drawing they fill, so the drawer draws only into the drawing of the view of its renderer that they fill now.
-void Renderer3D::State::DebugDrawerEntry::draw(debug::DebugDrawClient target) {
-    if (state == nullptr || blocked || owner.isEnded() || state->filling == nullptr) {
-        return;
-    }
-
-    DebugDraw3D& filled = *state->filling;
-    if (target.getObject().self != static_cast<void*>(static_cast<debug::DebugDrawProvider*>(&filled))) {
-        return;
-    }
-
-    const std::shared_ptr<DebugDrawerEntry> alive = shared_from_this();
-    drawer(filled);
-}
-
-void Renderer3D::State::removeDebugDrawers() {
-    for (const std::shared_ptr<DebugDrawerEntry>& entry : debugDrawers) {
-        if (entry->handle != 0 && drawings.isPresent()) {
-            drawings.remove(std::exchange(entry->handle, 0));
-        }
-
-        entry->state = nullptr;
-    }
-
-    debugDrawers.clear();
 }
 
 core::Connection Renderer3D::addDebugDrawer(std::string name, DebugDrawer drawer, core::Lifetime owner) {
     requireRunning();
-    if (name.empty()) {
-        throw std::invalid_argument("A debug drawing of 3D views needs a name, such as \"navigation3d\".");
-    }
-
-    if (!drawer) {
-        throw std::invalid_argument(std::format("The debug drawing of 3D views \"{}\" needs a drawer.", name));
-    }
-
-    State& current = *state;
-    auto entry = std::make_shared<State::DebugDrawerEntry>();
-    entry->state = &current;
-    entry->name = std::move(name);
-    entry->drawer = std::move(drawer);
-    entry->owner = std::move(owner);
-    if (current.drawings.isPresent()) {
-        entry->handle = current.drawings.add(entry->name, entry->getClient(), 0);
-    }
-
-    current.debugDrawers.push_back(entry);
-    return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
+    return state->debugLineDrawer.addDebugDrawer(std::move(name), std::move(drawer), std::move(owner));
 }
 
-// The drawers leave the drawings they joined and join the new ones.
 void Renderer3D::setDrawings(debug::DrawingsClient value) {
-    State& current = *state;
-    for (const std::shared_ptr<State::DebugDrawerEntry>& entry : current.debugDrawers) {
-        if (entry->handle != 0 && current.drawings.isPresent()) {
-            current.drawings.remove(std::exchange(entry->handle, 0));
-        }
-    }
-
-    current.drawings = value;
-    if (!current.drawings.isPresent()) {
-        return;
-    }
-
-    for (const std::shared_ptr<State::DebugDrawerEntry>& entry : current.debugDrawers) {
-        entry->handle = current.drawings.add(entry->name, entry->getClient(), 0);
-    }
-}
-
-// A drawer whose owner ended leaves the drawings before they fill the views of the frame, and a capture draws no debug drawing.
-void Renderer3D::State::fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn) {
-    // clang-format off
-    std::erase_if(debugDrawers, [this](const std::shared_ptr<DebugDrawerEntry>& entry) {
-        if (!entry->owner.isEnded()) {
-            return false;
-        }
-
-        if (entry->handle != 0 && drawings.isPresent()) {
-            drawings.remove(std::exchange(entry->handle, 0));
-        }
-
-        entry->state = nullptr;
-        return true;
-    });
-    // clang-format on
-
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        ViewState3D& view = shared.views[index];
-        if (view.capture != 0) {
-            continue;
-        }
-
-        view.debug->append(drawn);
-        if (!drawings.isPresent()) {
-            continue;
-        }
-
-        filling = view.debug.get();
-        try {
-            drawings.draw(view.debug->getClient());
-            if (mark) {
-                mark(*view.debug);
-            }
-        } catch (...) {
-            filling = nullptr;
-            throw;
-        }
-
-        filling = nullptr;
-        postDebugLabels(view);
-    }
+    state->debugLineDrawer.setDrawings(value);
 }
 
 void Renderer3D::drawDebug(const DebugDrawer& mark) {
@@ -2261,33 +1969,7 @@ void Renderer3D::drawDebug(const DebugDrawer& mark) {
         throw std::logic_error("The debug drawings of 3D views draw only while the frame draws.");
     }
 
-    state->fillDrawings(mark, debugDraw);
-}
-
-// The labels of a view on the screen go to the drawings at the point of the screen where the camera without jitter sees them, in design units, unless they lie behind the camera or outside the view.
-void Renderer3D::State::postDebugLabels(const ViewState3D& view) {
-    const std::span<const DebugDraw3D::Label> labels = view.debug->getLabels();
-    if (!view.onScreen || labels.empty()) {
-        return;
-    }
-
-    const math::Mat4 viewProjection = view.steadyProjection * view.viewMatrix;
-    const graphics::Viewport& viewport = shared.composer.getViewport();
-    for (const DebugDraw3D::Label& label : labels) {
-        const math::Vec4 clip = viewProjection * math::Vec4{label.position.x, label.position.y, label.position.z, 1.0F};
-        if (!(clip.w > 0.0F)) {
-            continue;
-        }
-
-        const float x = clip.x / clip.w;
-        const float y = clip.y / clip.w;
-        if (std::fabs(x) > 1.0F || std::fabs(y) > 1.0F) {
-            continue;
-        }
-
-        const math::Vec2 pixel{view.area.x + (x * 0.5F + 0.5F) * view.area.width, view.area.y + (0.5F - y * 0.5F) * view.area.height};
-        drawings.drawLabel(viewport.toDesign(pixel), view.debug->getText(label), label.style.size, label.color);
-    }
+    state->debugLineDrawer.fillDrawings(mark, debugDraw);
 }
 
 // The views let go of their worlds, and the buffers of worlds that no longer exist go back to the device.

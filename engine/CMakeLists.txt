@@ -1915,6 +1915,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CopyCulling3D.cpp
     src/3d/graphics/Crt3D.cpp
     src/3d/graphics/DebugDraw3D.cpp
+    src/3d/graphics/DebugLineDrawer3D.cpp
     src/3d/graphics/DebugShapes3D.cpp
     src/3d/graphics/DebugLines3D.cpp
     src/3d/graphics/DebugViewDrawer3D.cpp
