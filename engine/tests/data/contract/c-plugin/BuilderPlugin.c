@@ -42,10 +42,11 @@ static HaylenResult builderMove(const BuilderState* state, uint64_t tree, uint64
         result = types->findProperty(state->types.self, instance.type, builderText("position"), &position, error);
     }
 
-    if (result == HAYLEN_RESULT_OK) {
-        result = types->read(state->types.self, instance, position, &place, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
+    result = types->read(state->types.self, instance, position, &place, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }

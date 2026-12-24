@@ -116,10 +116,11 @@ static HaylenResult pilotAdvance(void* self, bool* finished, HaylenError* error)
     const HaylenInputPlaybacksTable* playbacks = (const HaylenInputPlaybacksTable*)state->playbacks.table;
     HaylenInputPlaybacksState reached;
     HaylenResult result = playbacks->advance(state->playbacks.self, state->playback, error);
-    if (result == HAYLEN_RESULT_OK) {
-        result = playbacks->getState(state->playbacks.self, state->playback, &reached, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
+    result = playbacks->getState(state->playbacks.self, state->playback, &reached, error);
     if (result == HAYLEN_RESULT_OK) {
         *finished = reached.finished;
     }
