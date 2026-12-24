@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <limits>
 #include <memory>
 #include <span>
@@ -206,7 +207,9 @@ class ComponentStore final {
     void setActive(const Node& node, bool value);
 
     NodeTree& tree;
-    std::vector<Pool> pools;
+
+    // A pool stays in its place as others join, since the code of a plugin that makes or changes a component may add one of a type that the tree did not hold yet.
+    std::deque<Pool> pools;
     const assets::AssetIds* assetIds = nullptr;
 };
 

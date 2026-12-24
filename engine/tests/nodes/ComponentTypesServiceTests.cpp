@@ -74,6 +74,10 @@ class ComponentTypesServiceTest : public ::testing::Test {
         Spinner(core::TypesClient typesClient, std::uint32_t spinType) noexcept : types(typesClient), type(spinType) {}
 
         [[nodiscard]] HaylenInstance create(const ComponentTypeClient::Component&) override {
+            if (making) {
+                making();
+            }
+
             spins.emplace_back();
             return {.type = type, .pointer = &spins.back()};
         }
@@ -97,6 +101,7 @@ class ComponentTypesServiceTest : public ::testing::Test {
         core::TypesClient types;
         std::uint32_t type = 0;
         std::deque<Spin> spins;
+        std::function<void()> making;
         int destroyed = 0;
         int runs = 0;
     };
@@ -210,6 +215,23 @@ TEST_F(ComponentTypesServiceTest, AddsA2DComponentTypeThatTurnsItsNodes) {
     EXPECT_EQ(spinner.destroyed, 2);
     EXPECT_EQ(plugin.getComponentTypes().find("spinner2d"), nullptr);
     EXPECT_EQ(resultOf([&] { componentTypes.remove(handle); }), HAYLEN_RESULT_STALE);
+}
+
+// A component of a plugin gives another node a component of a type that the tree held none of yet, such as the particles of its sparks, while it is made itself.
+TEST_F(ComponentTypesServiceTest, AComponentAddsOneOfAnotherTypeAsItIsMade) {
+    Spinner spinner(types, addSpinType());
+    static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({})));
+
+    NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
+    const std::shared_ptr<World> world = plugin.createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<const ComponentType> sparks = plugin.getComponentTypes().find("particles2d");
+    nodes2d::Node2D helper = tree->add({});
+    spinner.making = [&] { static_cast<void>(helper.addComponent(sparks)); };
+
+    const Component component = tree->add({}).addComponent(plugin.getComponentTypes().find("spinner2d"), {{"speed", 2.0}});
+    EXPECT_DOUBLE_EQ(component.get("speed").getNumber(), 2.0);
+    EXPECT_TRUE(tree->getComponents().has(helper, *sparks));
 }
 
 // A 3D component type of a plugin moves the nodes of a 3D tree through their registered type, as the built-in components of 3D do, and leaves with its owner.
