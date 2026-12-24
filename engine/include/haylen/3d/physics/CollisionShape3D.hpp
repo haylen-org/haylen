@@ -85,7 +85,7 @@ class CollisionShape3D {
         std::vector<math::Vec3> points{};
         float convexRadius = kDefaultConvexRadius;
 
-        // Takes every position of the mesh of a node of a glTF file, in the space of the node, morphed by the weights of the node and sized by the absolute value of its scale in the world. Throws `std::invalid_argument` with a sentence that names the file and the node for a node that the file lacks or that has no mesh.
+        // Takes every position of the mesh of a node of a glTF file, in the space of the node, morphed by the weights of the node and sized by its scale in the world, which mirrors them where it is negative. Throws `std::invalid_argument` with a sentence that names the file and the node for a node that the file lacks or that has no mesh.
         [[nodiscard]] static ConvexHull fromGltf(const gltf::GltfDocument3D& document, std::size_t node);
     };
 

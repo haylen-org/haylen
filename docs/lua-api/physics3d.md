@@ -2735,7 +2735,7 @@ Makes the smallest convex solid that holds the points, from a `FloatBuffer` of t
 local rock = physics3d.newConvexHull({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.6, 0.6, 0.6}})
 ```
 
-With `physics3d.newConvexHull(document, node, options)`, the hull holds every position of the mesh of a node of a [glTF document](gltf.md), a node table of `document.nodes`. The positions are in the space of the node, moved by the morph weights of the node and sized by the absolute value of its scale in the world, which the hull keeps, so a body placed where the node is matches it. A node without a mesh raises `The node <index> of the glTF file "<file>" has no mesh to make a collision shape of.`.
+With `physics3d.newConvexHull(document, node, options)`, the hull holds every position of the mesh of a node of a [glTF document](gltf.md), a node table of `document.nodes`. The positions are in the space of the node, moved by the morph weights of the node and sized by its scale in the world, which mirrors them where it is negative and which the hull keeps, so a body with the world position and the world rotation of the node matches it. A node without a mesh raises `The node <index> of the glTF file "<file>" has no mesh to make a collision shape of.`.
 
 ```lua
 local document = gltf.read('models/rock.glb')

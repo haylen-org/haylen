@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -60,6 +61,17 @@ class CollisionShape3DTest : public ::testing::Test {
         }
 
         return {};
+    }
+
+    // The direction that the front of a triangle faces.
+    [[nodiscard]] static math::Vec3 normalOf(const CollisionShape3D::Mesh& mesh, std::size_t triangle) {
+        std::array<math::Vec3, 3> corners;
+        for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+            const std::size_t first = static_cast<std::size_t>(mesh.indices[triangle * 3 + corner]) * 3;
+            corners[corner] = {mesh.positions[first], mesh.positions[first + 1], mesh.positions[first + 2]};
+        }
+
+        return math::Vec3::cross(corners[1] - corners[0], corners[2] - corners[0]).getNormalized();
     }
 
     // The eight corners of a box of the size around the origin.
@@ -209,6 +221,23 @@ TEST_F(CollisionShape3DTest, MakesShapesOfTheMeshesOfGltfNodesSizedByTheirScaleI
     EXPECT_EQ(refusalOf([&] { static_cast<void>(CollisionShape3D::Mesh::fromGltf(scaled, 0)); }), "The node 0 of the glTF file \"scaled-nodes.glb\" has no mesh to make a collision shape of.");
     EXPECT_EQ(refusalOf([&] { static_cast<void>(CollisionShape3D::Mesh::fromGltf(scaled, 2)); }), "The mesh of the node 2 of the glTF file \"scaled-nodes.glb\" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.");
     EXPECT_EQ(refusalOf([&] { static_cast<void>(CollisionShape3D::ConvexHull::fromGltf(scaled, 7)); }), "The glTF file \"scaled-nodes.glb\" has no node 7.");
+}
+
+// A model that a negative scale mirrors collides where it draws, with the outside of its triangles still outside.
+TEST_F(CollisionShape3DTest, MirrorsTheMeshOfAGltfNodeWithANegativeScale) {
+    gltf::GltfDocument3D document = readGltf("primitive-modes.gltf");
+    const CollisionShape3D::Mesh drawn = CollisionShape3D::Mesh::fromGltf(document, 0);
+    const std::vector<math::Vec3> points = CollisionShape3D::ConvexHull::fromGltf(document, 0).points;
+    document.nodes[0].scale.x *= -1.0F;
+    const CollisionShape3D::Mesh mirrored = CollisionShape3D::Mesh::fromGltf(document, 0);
+    ASSERT_EQ(mirrored.positions.size(), drawn.positions.size());
+    for (std::size_t value = 0; value < drawn.positions.size(); ++value) {
+        EXPECT_FLOAT_EQ(mirrored.positions[value], value % 3 == 0 ? -drawn.positions[value] : drawn.positions[value]);
+    }
+
+    const math::Vec3 front = normalOf(drawn, 0);
+    EXPECT_GT(math::Vec3::dot(normalOf(mirrored, 0), math::Vec3{-front.x, front.y, front.z}), 0.99F);
+    EXPECT_FLOAT_EQ(CollisionShape3D::ConvexHull::fromGltf(document, 0).points[1].x, -points[1].x);
 }
 
 // The node of the quad weighs its targets by 0.25 and 0.75, which raise a corner by 0.125 and stretch the right side by 0.375, and strips and fans join their vertices into triangles.

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "3d/physics/GltfGeometry3D.hpp"
 #include "3d/physics/GltfPhysicsParser3D.hpp"
 #include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/physics/Body3D.hpp"
@@ -13,7 +14,6 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
-#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -38,7 +38,7 @@ class GltfPhysicsBuilder3D final {
         std::optional<std::size_t> mover{};
     };
 
-    void place(std::size_t node, const math::Mat4& parent, std::optional<std::size_t> mover);
+    void place(std::size_t node, const GltfGeometry3D::Placement& parent, std::optional<std::size_t> mover);
     [[nodiscard]] std::vector<std::size_t> getRoots() const;
 
     void addMovingBody(std::size_t node, std::vector<GltfPhysics3D::NodeBody>& bodies);
@@ -48,8 +48,8 @@ class GltfPhysicsBuilder3D final {
 
     // The shape of a geometry at a node, in the space of the node, sized by the scale of the node.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> makeShape(const Parser::Geometry& geometry, std::size_t node, bool moving, float density) const;
-    [[nodiscard]] CollisionShape3D::Geometry makeImplicit(const Parser::ImplicitShape& shape, math::Vec3 scale, std::size_t node) const;
-    [[nodiscard]] CollisionShape3D::Geometry makePlane(const Parser::ImplicitShape& shape, math::Vec3 scale) const;
+    [[nodiscard]] CollisionShape3D::Geometry makeImplicit(const Parser::ImplicitShape& shape, math::Vec3 mirroredScale, std::size_t node) const;
+    [[nodiscard]] CollisionShape3D::Geometry makePlane(const Parser::ImplicitShape& shape, math::Vec3 scale, bool upsideDown) const;
 
     // The shape of parts at nodes in the space of the node of their body: the shape of one part at the node itself, or a compound of the parts.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> joinParts(std::size_t owner, const std::vector<std::size_t>& parts, const std::vector<std::shared_ptr<const CollisionShape3D>>& shapes) const;

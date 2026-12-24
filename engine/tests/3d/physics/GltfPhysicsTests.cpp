@@ -117,6 +117,18 @@ TEST_F(PhysicsGltf3DTest, MakesTheBodiesOfTheNodesWithTheirShapesMaterialsAndFil
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 
+// A cone that a negative scale turns over stands on its tip as the model does, while its body keeps the turn of its node.
+TEST_F(PhysicsGltf3DTest, MirrorsTheShapeOfANodeWithANegativeScale) {
+    PhysicsWorld3D world({}, backend);
+    const GltfPhysics3D upright(world, read(), {.categories = &categories});
+    const GltfPhysics3D mirrored(world, read([](core::Json& document) { document["nodes"][8]["scale"] = {1.0F, -1.0F, 1.0F}; }), {.categories = &categories});
+    const Body3D cone = *upright.findBody(8);
+    const Body3D turned = *mirrored.findBody(8);
+    ASSERT_GT(std::abs(cone.getShape()->getCenterOfMass().y), 0.01F);
+    EXPECT_NEAR(turned.getShape()->getCenterOfMass().y, -cone.getShape()->getCenterOfMass().y, 1.0e-4F);
+    EXPECT_NEAR(math::Quat::dot(turned.getTransform().rotation, cone.getTransform().rotation), 1.0F, 1.0e-4F);
+}
+
 // The cart lands on the ground on its box and its wheel, and the trigger that rides it stays a meter above its middle.
 TEST_F(PhysicsGltf3DTest, MovesATriggerWithTheBodyItRides) {
     PhysicsWorld3D world({}, backend);

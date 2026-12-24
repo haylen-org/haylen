@@ -4,10 +4,10 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <initializer_list>
 #include <limits>
 #include <stdexcept>
 
-#include "3d/physics/GltfGeometry3D.hpp"
 #include "haylen/3d/physics/CollisionCategories3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
@@ -15,7 +15,8 @@ namespace haylen::physics3d {
 
 GltfPhysicsBuilder3D::GltfPhysicsBuilder3D(PhysicsWorld3D& owner, const gltf::GltfDocument3D& source, const GltfPhysics3D::Options& settings) : world(owner), document(source), options(settings), description(Parser(source).parse()) {
     placements.resize(document.nodes.size());
-    const math::Mat4 scene = math::Mat4::compose(options.transform.position, options.transform.rotation.getNormalized(), {1.0F, 1.0F, 1.0F});
+    const math::Transform3D origin{.position = options.transform.position, .rotation = options.transform.rotation.getNormalized()};
+    const GltfGeometry3D::Placement scene{.matrix = origin.toMatrix(), .transform = origin};
     for (const std::size_t root : getRoots()) {
         place(root, scene, std::nullopt);
     }
@@ -46,9 +47,9 @@ std::vector<std::size_t> GltfPhysicsBuilder3D::getRoots() const {
     return document.scenes[scene].nodes;
 }
 
-// A node with a motion moves itself and the children that have none, and the transform of a node without size on an axis keeps only its position.
-void GltfPhysicsBuilder3D::place(std::size_t node, const math::Mat4& parent, std::optional<std::size_t> mover) {
-    const math::Mat4 matrix = parent * document.nodes[node].getLocalMatrix();
+// A node with a motion moves itself and the children that have none.
+void GltfPhysicsBuilder3D::place(std::size_t node, const GltfGeometry3D::Placement& parent, std::optional<std::size_t> mover) {
+    const GltfGeometry3D::Placement placed = GltfGeometry3D::place(parent, document.nodes[node]);
     const std::optional<Parser::NodePhysics>& physics = description.nodes[node];
     if (physics && physics->motion) {
         mover = node;
@@ -56,15 +57,11 @@ void GltfPhysicsBuilder3D::place(std::size_t node, const math::Mat4& parent, std
 
     Placement& placement = placements[node];
     placement.inScene = true;
-    placement.scale = GltfGeometry3D::getScale(matrix);
+    placement.scale = placed.transform.scale;
     placement.mover = mover;
-    placement.transform.position = matrix.getTranslation();
-    if (placement.scale.x > 0.0F && placement.scale.y > 0.0F && placement.scale.z > 0.0F) {
-        placement.transform.rotation = matrix.decompose().rotation.getNormalized();
-    }
-
+    placement.transform = {.position = placed.transform.position, .rotation = placed.transform.rotation.getNormalized()};
     for (const std::size_t child : document.nodes[node].children) {
-        place(child, matrix, mover);
+        place(child, placed, mover);
     }
 }
 
@@ -110,8 +107,8 @@ void GltfPhysicsBuilder3D::build(std::vector<GltfPhysics3D::NodeBody>& bodies, s
 void GltfPhysicsBuilder3D::addMovingBody(std::size_t node, std::vector<GltfPhysics3D::NodeBody>& bodies) {
     const Placement& placement = placements[node];
     const Parser::Motion& motion = *description.nodes[node]->motion;
-    if (!(placement.scale.x > 0.0F && placement.scale.y > 0.0F && placement.scale.z > 0.0F)) {
-        refuse(node, "moves as a body but scales an axis to zero, which leaves it no shape. Give it a scale above zero on every axis");
+    if (placement.scale.x == 0.0F || placement.scale.y == 0.0F || placement.scale.z == 0.0F) {
+        refuse(node, "moves as a body but scales an axis to zero, which leaves it no shape. Give it a scale other than zero on every axis");
     }
 
     std::vector<std::size_t> parts;
@@ -418,8 +415,10 @@ std::shared_ptr<const CollisionShape3D> GltfPhysicsBuilder3D::makeShape(const Pa
     }
 }
 
-// The size of a box follows the scale of its node on every axis, while round shapes keep the same scale across their axis and take the scale along it for their height.
-CollisionShape3D::Geometry GltfPhysicsBuilder3D::makeImplicit(const Parser::ImplicitShape& shape, math::Vec3 scale, std::size_t node) const {
+// The size of a box follows the scale of its node on every axis, while round shapes keep the same scale across their axis and take the scale along it for their height. These shapes are symmetric across their height, so only a scale mirrored along it shows, which turns them upside down.
+CollisionShape3D::Geometry GltfPhysicsBuilder3D::makeImplicit(const Parser::ImplicitShape& shape, math::Vec3 mirroredScale, std::size_t node) const {
+    const math::Vec3 scale{std::abs(mirroredScale.x), std::abs(mirroredScale.y), std::abs(mirroredScale.z)};
+    const bool upsideDown = mirroredScale.y < 0.0F;
     using Kind = Parser::ImplicitShape::Kind;
     const auto same = [](float first, float second) { return std::abs(first - second) <= 1.0e-4F * std::max(first, second); };
     switch (shape.kind) {
@@ -435,7 +434,7 @@ CollisionShape3D::Geometry GltfPhysicsBuilder3D::makeImplicit(const Parser::Impl
     case Kind::Cylinder:
         break;
     case Kind::Plane:
-        return makePlane(shape, scale);
+        return makePlane(shape, scale, upsideDown);
     }
 
     if (!same(scale.x, scale.z)) {
@@ -443,8 +442,8 @@ CollisionShape3D::Geometry GltfPhysicsBuilder3D::makeImplicit(const Parser::Impl
     }
 
     const float height = shape.height * scale.y;
-    const float top = shape.radiusTop * scale.x;
-    const float bottom = shape.radiusBottom * scale.x;
+    const float top = (upsideDown ? shape.radiusBottom : shape.radiusTop) * scale.x;
+    const float bottom = (upsideDown ? shape.radiusTop : shape.radiusBottom) * scale.x;
     if (shape.kind == Kind::Cylinder) {
         if (top == bottom) {
             return CollisionShape3D::Cylinder{.height = height, .radius = top};
@@ -465,17 +464,20 @@ CollisionShape3D::Geometry GltfPhysicsBuilder3D::makeImplicit(const Parser::Impl
 }
 
 // A plane without an end on either axis that collides from above alone is the half space under it, and any other plane is a rectangle of two triangles, which a plane of two sides gives both ways.
-CollisionShape3D::Geometry GltfPhysicsBuilder3D::makePlane(const Parser::ImplicitShape& shape, math::Vec3 scale) const {
+CollisionShape3D::Geometry GltfPhysicsBuilder3D::makePlane(const Parser::ImplicitShape& shape, math::Vec3 scale, bool upsideDown) const {
     if (!shape.sizeX && !shape.sizeZ && !shape.doubleSided) {
-        return CollisionShape3D::Plane{};
+        return CollisionShape3D::Plane{.normal = {0.0F, upsideDown ? -1.0F : 1.0F, 0.0F}};
     }
 
     const float endless = CollisionShape3D::Plane{}.halfExtent;
     const float x = shape.sizeX ? *shape.sizeX * scale.x * 0.5F : endless;
     const float z = shape.sizeZ ? *shape.sizeZ * scale.z * 0.5F : endless;
     CollisionShape3D::Mesh rectangle{.positions = {-x, 0.0F, -z, x, 0.0F, -z, x, 0.0F, z, -x, 0.0F, z}, .indices = {0, 2, 1, 0, 3, 2}};
+    const std::initializer_list<std::uint32_t> underside{0, 1, 2, 0, 2, 3};
     if (shape.doubleSided) {
-        rectangle.indices.insert(rectangle.indices.end(), {0, 1, 2, 0, 2, 3});
+        rectangle.indices.insert(rectangle.indices.end(), underside);
+    } else if (upsideDown) {
+        rectangle.indices = underside;
     }
 
     return rectangle;

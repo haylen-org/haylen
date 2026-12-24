@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 #include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 #include "haylen/3d/gltf/AccessorReader3D.hpp"
 #include "haylen/math/Mat3.hpp"
@@ -24,7 +26,7 @@ GltfGeometry3D::Source GltfGeometry3D::ofNode(const gltf::GltfDocument3D& docume
     }
 
     const std::vector<float>& weights = owner.weights.empty() ? document.meshes[*owner.mesh].weights : owner.weights;
-    return {.mesh = *owner.mesh, .weights = weights, .scale = getScale(getWorldMatrix(document, node)), .subject = std::format("mesh of the node {}", node)};
+    return {.mesh = *owner.mesh, .weights = weights, .scale = placeInFile(document, node).transform.scale, .subject = std::format("mesh of the node {}", node)};
 }
 
 // Each target moves the positions by its weight, and the scale sizes them after.
@@ -59,18 +61,19 @@ std::vector<math::Vec3> GltfGeometry3D::readPositions(const gltf::GltfDocument3D
     return positions;
 }
 
-math::Mat4 GltfGeometry3D::getWorldMatrix(const gltf::GltfDocument3D& document, std::size_t node) {
-    math::Mat4 world = document.nodes[node].getLocalMatrix();
-    for (std::optional<std::size_t> parent = document.nodes[node].parent; parent; parent = document.nodes[*parent].parent) {
-        world = document.nodes[*parent].getLocalMatrix() * world;
-    }
-
-    return world;
+GltfGeometry3D::Placement GltfGeometry3D::place(const Placement& parent, const gltf::GltfNode3D& node) {
+    const math::Transform3D local{.position = node.translation, .rotation = node.rotation.getNormalized(), .scale = node.scale};
+    Placement placement{.matrix = parent.matrix * node.getLocalMatrix(), .transform = parent.transform * local};
+    const math::Mat3 linear = placement.matrix.getLinear();
+    math::Vec3& scale = placement.transform.scale;
+    scale = {std::copysign(linear.getColumn(0).getLength(), scale.x), std::copysign(linear.getColumn(1).getLength(), scale.y), std::copysign(linear.getColumn(2).getLength(), scale.z)};
+    placement.transform.position = placement.matrix.getTranslation();
+    return placement;
 }
 
-math::Vec3 GltfGeometry3D::getScale(const math::Mat4& matrix) {
-    const math::Mat3 linear = matrix.getLinear();
-    return {linear.getColumn(0).getLength(), linear.getColumn(1).getLength(), linear.getColumn(2).getLength()};
+GltfGeometry3D::Placement GltfGeometry3D::placeInFile(const gltf::GltfDocument3D& document, std::size_t node) {
+    const std::optional<std::size_t> parent = document.nodes[node].parent;
+    return place(parent ? placeInFile(document, *parent) : Placement{}, document.nodes[node]);
 }
 
 // Strips and fans turn into lists of triangles that keep the winding of their first triangle.
@@ -115,6 +118,12 @@ GltfGeometry3D::Surface GltfGeometry3D::readTriangles(const gltf::GltfDocument3D
 
     if (surface.indices.empty()) {
         throw std::invalid_argument(std::format("The {} of the glTF file \"{}\" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.", source.subject, document.file));
+    }
+
+    if (source.scale.x * source.scale.y * source.scale.z < 0.0F) {
+        for (std::size_t corner = 0; corner < surface.indices.size(); corner += 3) {
+            std::swap(surface.indices[corner + 1], surface.indices[corner + 2]);
+        }
     }
 
     return surface;
