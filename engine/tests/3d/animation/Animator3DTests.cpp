@@ -877,6 +877,12 @@ TEST_F(Animator3DTest, TurnsItsNodeAlongTheCurveOfTheClipOrLeavesTheMotionToTheA
     app.frames(1, 1.0 / 60.0);
     EXPECT_EQ(character.getPosition(), before);
     EXPECT_NEAR(animator.getRootDelta().turn, math::Math::kHalfPi / 60.0F, 1e-4F);
+
+    // An animator that stopped moves nothing, so an app that moves its character by the motion of every update stands still.
+    animator.setClip("");
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_EQ(animator.getRootDelta().turn, 0.0F);
+    EXPECT_EQ(animator.getRootDelta().position, math::Vec3{});
 }
 
 // A crowd moves its clips on the job system and shares the poses of the walkers in step, while its events reach the listeners in the order of the animators, and a frame of it allocates nothing.

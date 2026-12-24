@@ -265,6 +265,7 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
 
         const bool layered = std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });
         if (batch.active[index] == 0 || (!animator.player && !layered && !animator.showsTree())) {
+            animator.rootDelta = {};
             continue;
         }
 
