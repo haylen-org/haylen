@@ -67,13 +67,7 @@ void List::render(Context& context, const math::Rect2D& bounds) {
         dragging.clear();
     }
 
-    // The focus goes to the selected row, or to the first row that can take it, also when the drop that the focus carried onto the empty list brought its rows.
-    const bool filled = std::exchange(endFocused, false) && !items.empty();
-    const bool focusing = takeFocusRequest() || filled;
-    const auto target = std::ranges::find_if(items, [this](const ChoiceItem& item) { return item.id == selected && item.enabled; });
-    const auto first = std::ranges::find_if(items, [](const ChoiceItem& item) { return item.enabled; });
-    const auto focusedItem = target != items.end() ? target : first;
-    const std::string_view focused = focusing && focusedItem != items.end() ? std::string_view(focusedItem->id) : std::string_view();
+    const std::string_view focused = findFocusedRow(context);
     const auto focusedIndex = focused.empty() ? items.end() : std::ranges::find(items, focused, &ChoiceItem::id);
 
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
@@ -95,6 +89,23 @@ void List::render(Context& context, const math::Rect2D& bounds) {
     }
 
     drawEnd(context, bounds, height);
+}
+
+// The focus that the app asks for goes to the selected row, or to the first row that can take it. The focus on the end of the list goes to the last row once nothing is carried anymore, which is the row that a drop there brought.
+std::string_view List::findFocusedRow(const Context& context) {
+    const auto isEnabled = [](const ChoiceItem& item) { return item.enabled; };
+    if (takeFocusRequest()) {
+        const auto target = std::ranges::find_if(items, [this](const ChoiceItem& item) { return item.id == selected && item.enabled; });
+        const auto focused = target != items.end() ? target : std::ranges::find_if(items, isEnabled);
+        return focused != items.end() ? std::string_view(focused->id) : std::string_view();
+    }
+
+    if (end == 0 || context.getDrag().isCarried() || context.getFocus().getFocusedTarget() != end) {
+        return {};
+    }
+
+    const auto last = std::ranges::find_if(items.rbegin(), items.rend(), isEnabled);
+    return last != items.rend() ? std::string_view(last->id) : std::string_view();
 }
 
 // The paint holds the rows the list shows, and a disabled row fades as the items of a disabled node do.
@@ -189,22 +200,20 @@ void List::drawRow(Context& context, const math::Rect2D& bounds, float height, s
     }
 }
 
-// The focus stops on the free room only while it carries a payload that a list without rows takes, since the rows of any other list take it.
+// The room is a stop of the focus only while the focus carries a payload that the list takes, and room under one unit is what the layout rounds the height of the rows by.
 void List::drawEnd(Context& context, const math::Rect2D& bounds, float height) {
+    end = 0;
     const float top = bounds.y + height * static_cast<float>(items.size());
     const math::Rect2D room{bounds.x, top, bounds.width, bounds.getBottom() - top};
     const DragSession& drag = context.getDrag();
-    if (room.height <= 0.0F || !drag.isAcceptedBy(getCommon().accepts)) {
+    if (room.height < 1.0F || !drag.isAcceptedBy(getCommon().accepts)) {
         return;
     }
 
     const float radius = context.getMetric(Theme::Metric::ControlRadius) * 0.5F;
-    ItemStack::Id end = 0;
-    if (items.empty() && drag.isCarried()) {
+    if (drag.isCarried()) {
         end = Widgets::interact(context, room, radius, "##end").id;
-        endFocused = context.getFocus().getFocusedTarget() == end;
-        const std::string_view label = context.getText(getCommon().accessibilityLabel);
-        context.getAccessibility().addPart(context, end, room, platform::AccessibilityElement::Role::Button, label.empty() ? context.getText(EngineTexts::Id::EmptyList) : label, 0);
+        context.getAccessibility().addPart(context, end, room, platform::AccessibilityElement::Role::Button, context.getText(EngineTexts::Id::ListEnd), 0);
     }
 
     const DragAndDrop::Result moved = DragAndDrop::receive(context, *this, end, room);
@@ -212,10 +221,7 @@ void List::drawEnd(Context& context, const math::Rect2D& bounds, float height) {
         DragAndDrop::drawMark(context, room, radius);
     }
 
-    if (endFocused) {
-        DragAndDrop::drawCarried(context, end, room);
-    }
-
+    DragAndDrop::drawCarried(context, end, room);
     if (moved.dropped) {
         context.emit(*this, Dropped{.item = std::nullopt, .source = moved.dropped->first, .sourceItem = moved.dropped->second});
     }

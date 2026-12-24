@@ -34,7 +34,7 @@ class EngineTexts final {
         CommandPlaceholder,
         NoPreview,
         OutputMirror,
-        EmptyList,
+        ListEnd,
     };
 
     static constexpr std::size_t kCount = 19;
@@ -59,7 +59,7 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::ui::EngineTexts::Id> : EnumTable<haylen::ui::EngineTexts::Id> {
     static constexpr std::array<Entry, haylen::ui::EngineTexts::kCount> kNames{{
-        {"cut", Value::Cut}, {"copy", Value::Copy}, {"paste", Value::Paste}, {"selectAll", Value::SelectAll}, {"close", Value::Close}, {"remove", Value::Remove}, {"sheetGrabber", Value::SheetGrabber}, {"previousMonth", Value::PreviousMonth}, {"nextMonth", Value::NextMonth}, {"color", Value::Color}, {"saturation", Value::Saturation}, {"brightness", Value::Brightness}, {"hue", Value::Hue}, {"opacity", Value::Opacity}, {"degrees", Value::Degrees}, {"commandPlaceholder", Value::CommandPlaceholder}, {"noPreview", Value::NoPreview}, {"outputMirror", Value::OutputMirror}, {"emptyList", Value::EmptyList},
+        {"cut", Value::Cut}, {"copy", Value::Copy}, {"paste", Value::Paste}, {"selectAll", Value::SelectAll}, {"close", Value::Close}, {"remove", Value::Remove}, {"sheetGrabber", Value::SheetGrabber}, {"previousMonth", Value::PreviousMonth}, {"nextMonth", Value::NextMonth}, {"color", Value::Color}, {"saturation", Value::Saturation}, {"brightness", Value::Brightness}, {"hue", Value::Hue}, {"opacity", Value::Opacity}, {"degrees", Value::Degrees}, {"commandPlaceholder", Value::CommandPlaceholder}, {"noPreview", Value::NoPreview}, {"outputMirror", Value::OutputMirror}, {"listEnd", Value::ListEnd},
     }};
 };
 

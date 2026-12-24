@@ -60,8 +60,8 @@ std::optional<std::string_view> EngineTexts::findDefault(std::string_view key) n
         return "This file has no preview.";
     case Id::OutputMirror:
         return platform::Accessibility::kOutputMirrorLabel;
-    case Id::EmptyList:
-        return "Empty list";
+    case Id::ListEnd:
+        return "End of the list";
     }
 
     return std::nullopt;

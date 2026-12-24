@@ -12,6 +12,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -85,6 +86,9 @@ class List final : public Component {
     [[nodiscard]] std::pair<std::size_t, std::size_t> findRowRange(const Context& context, const math::Rect2D& bounds, float height) const;
     void drawRow(Context& context, const math::Rect2D& bounds, float height, std::size_t index, std::string_view focused);
 
+    // Returns the row that takes the focus in this frame, or nothing when the focus stays where it is.
+    [[nodiscard]] std::string_view findFocusedRow(const Context& context);
+
     // Takes the drops on the free room under the last row, which is the whole of an empty list, as the end of the list.
     void drawEnd(Context& context, const math::Rect2D& bounds, float height);
 
@@ -96,8 +100,8 @@ class List final : public Component {
     std::optional<std::size_t> remembered;
     ShownRows shown;
 
-    // Whether the focus carried a payload over the list without rows in the last frame.
-    bool endFocused = false;
+    // The target of the focus on the free room under the rows in the last frame, or 0 while nothing that the list takes is carried.
+    ItemStack::Id end = 0;
 };
 
 } // namespace haylen::ui

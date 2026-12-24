@@ -1714,7 +1714,7 @@ A draggable list moves its rows the way a [slot grid](#uislotgridproperties) mov
 - A finger picks a row up once it held it for the theme `longPressDuration`, since a finger that moves at once scrolls.
 - A dragged row near an end of a `scroll` or a `collection` around it scrolls that area, faster the closer it gets, so it reaches any row.
 - The keyboard, gamepads and remotes carry a row with accept. Accept on a row that is not selected selects it and reports `select`. Accept on the selected row picks it up. So players without a pointer can both choose rows and carry them.
-- While a row is carried, accept on another row drops it there. A list without rows that accepts the row takes the focus then, so accept drops the row there as well. Accept on the carried row, or `uiCancel`, puts it back.
+- While a row is carried, accept on another row drops it there. The free room under the last row of a list that accepts the row takes the focus then too, so accept there drops the row at the end of the list. A list as tall as its rows has no such room. Accept on the carried row, or `uiCancel`, puts it back.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

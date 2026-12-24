@@ -43,6 +43,12 @@ class GameComponentTest : public ::testing::Test, public test::UiFixture {
         frames(2);
     }
 
+    void walkDown(int steps) {
+        for (int step = 0; step < steps; ++step) {
+            key(input::Key::Down);
+        }
+    }
+
     [[nodiscard]] std::size_t count(const std::string& name) const {
         const std::vector<std::string> names = getEventNames();
         return static_cast<std::size_t>(std::ranges::count_if(names, [&](const std::string& entry) { return entry.ends_with(":" + name); }));
@@ -515,37 +521,68 @@ TEST_F(GameComponentTest, DropsAtTheEndOfAList) {
     EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"source", "bag"}, {"sourceItem", "s1"}}));
 }
 
-// The focus reaches a list without rows only while it carries an item that the list takes, and stays in the list once the drop brought its row.
-TEST_F(GameComponentTest, CarriesAnItemIntoAnEmptyList) {
-    // clang-format off
-    auto gui = mount(R"({"kind": "column", "padding": 20, "gap": 20, "children": [
-        {"kind": "slotGrid", "id": "bag", "align": "start", "columns": 1, "slots": [{"id": "s1", "count": 3}]},
-        {"kind": "list", "id": "chest", "draggable": true},
-        {"kind": "button", "id": "done", "text": "Done"}
-    ]})");
+// The focus reaches the free room under the last row of a list only while it carries an item that the list takes, and goes to the new row once the drop there brought it. A list as tall as its rows has no room to stop on.
+TEST_F(GameComponentTest, CarriesAnItemToTheEndOfAList) {
+    struct Case {
+        std::string_view name;
+        std::string_view properties;
+        int rows = 0;
+        bool stops = true;
+    };
 
-    // The app gives the list the row while it hears the drop.
-    const core::Connection filled = getUi().events.connect([&gui](Gui&, const NodeEvent& event) {
-        if (event.getName() == "drop") {
-            gui->set("chest", {{"items", core::Json::parse(R"([{"id": "gold", "text": "Gold"}])")}});
+    const std::array<Case, 3> cases{{
+        {.name = "without rows", .properties = "{}"},
+        {.name = "with room under its row", .properties = R"({"height": 200, "items": [{"id": "gold", "text": "Gold"}]})", .rows = 1},
+        {.name = "as tall as its row", .properties = R"({"items": [{"id": "gold", "text": "Gold"}]})", .rows = 1, .stops = false},
+    }};
+
+    for (const Case& each : cases) {
+        SCOPED_TRACE(each.name);
+        // clang-format off
+        auto gui = mount(R"({"kind": "column", "padding": 20, "gap": 20, "children": [
+            {"kind": "slotGrid", "id": "bag", "align": "start", "columns": 1, "slots": [{"id": "s1", "count": 3}]},
+            {"kind": "list", "id": "chest", "draggable": true},
+            {"kind": "button", "id": "done", "text": "Done"}
+        ]})");
+        const core::Json properties = core::Json::parse(each.properties);
+        gui->set("chest", properties);
+        frames(2);
+        clearEvents();
+
+        // The app gives the list the row while it hears the drop.
+        const core::Connection filled = getUi().events.connect([&gui, &properties](Gui&, const NodeEvent& event) {
+            if (event.getName() == "drop") {
+                core::Json items = properties.value("items", core::Json::array());
+                items.push_back(core::Json{{"id", "gem"}, {"text", "Gem"}});
+                gui->set("chest", {{"items", items}});
+            }
+        });
+        // clang-format on
+
+        focus(*gui, "bag");
+        walkDown(each.rows + 1);
+        EXPECT_TRUE(isFocused(*gui, "done"));
+
+        focus(*gui, "bag");
+        key(input::Key::Enter);
+        ASSERT_TRUE(getUi().getDrag().isCarried());
+        walkDown(each.rows + 1);
+        if (!each.stops) {
+            EXPECT_TRUE(isFocused(*gui, "done"));
+            getUi().getDrag().cancel();
+            getUi().unmount(*gui);
+            continue;
         }
-    });
-    // clang-format on
 
-    focus(*gui, "bag");
-    key(input::Key::Down);
-    EXPECT_TRUE(isFocused(*gui, "done"));
-
-    key(input::Key::Up);
-    key(input::Key::Enter);
-    ASSERT_TRUE(getUi().getDrag().isCarried());
-    key(input::Key::Down);
-    key(input::Key::Enter);
-    ASSERT_EQ(count("drop"), 1U);
-    EXPECT_EQ(findLastEvent("drop").id, "chest");
-    EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"source", "bag"}, {"sourceItem", "s1"}}));
-    EXPECT_FALSE(getUi().getDrag().isCarried());
-    EXPECT_TRUE(isFocused(*gui, "chest"));
+        key(input::Key::Enter);
+        ASSERT_EQ(count("drop"), 1U);
+        EXPECT_EQ(findLastEvent("drop").id, "chest");
+        EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"source", "bag"}, {"sourceItem", "s1"}}));
+        EXPECT_FALSE(getUi().getDrag().isCarried());
+        key(input::Key::Enter);
+        EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "gem"}}));
+        getUi().unmount(*gui);
+    }
 }
 
 // The pointer and the keyboard move a node onto a node that accepts its type, while a payload of another type drops nowhere and stays carried until cancel puts it back.
