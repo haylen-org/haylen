@@ -230,6 +230,7 @@ A plugin loads many assets together through the same service, in the preload gro
 
 ```cpp
 #include "haylen/assets/AssetsClient.hpp"
+#include "haylen/core/ContractCallback.hpp"
 
 using haylen::assets::AssetsClient;
 
