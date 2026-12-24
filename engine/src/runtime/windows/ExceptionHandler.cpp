@@ -13,8 +13,15 @@ namespace haylen::platform::windows {
 
 ExceptionHandler::ExceptionFilter& ExceptionHandler::previousFilter = *new ExceptionFilter(nullptr);
 
+const thread_local bool ExceptionHandler::roomKept = keepRoom();
+
 void ExceptionHandler::install() {
     previousFilter = SetUnhandledExceptionFilter(&handleException);
+}
+
+bool ExceptionHandler::keepRoom() noexcept {
+    ULONG room = kFilterStackSize;
+    return SetThreadStackGuarantee(&room) != FALSE;
 }
 
 void ExceptionHandler::writeFile(const std::filesystem::path::value_type* file, std::span<const std::string_view> pieces) noexcept {

@@ -34,6 +34,19 @@ class CrashGuardTest : public ::testing::Test {
         return haylen::core::Json::parse(test::TestFiles::readText(file));
     }
 
+#if !defined(__EMSCRIPTEN__)
+    static int overflowTheStack(int depth) {
+        std::array<volatile char, 4096> frame{};
+        frame[0] = static_cast<char>(depth);
+
+        if (depth < 0) {
+            return 0;
+        }
+
+        return overflowTheStack(depth + 1) + frame[static_cast<std::size_t>(depth) % frame.size()];
+    }
+#endif
+
 #if defined(_WIN32)
     static long __stdcall exitFromThePreviousFilter(_EXCEPTION_POINTERS* info) {
         _exit(info->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION ? kForwarded : kForwardedWithoutTheCrash);
@@ -48,6 +61,34 @@ class CrashGuardTest : public ::testing::Test {
         EXCEPTION_POINTERS pointers{.ExceptionRecord = &record, .ContextRecord = &context};
         UnhandledExceptionFilter(&pointers);
     }
+
+    static long __stdcall holdTheCrash(_EXCEPTION_POINTERS*) {
+        SetEvent(crashed);
+        Sleep(INFINITE);
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    static unsigned long __stdcall overflowOnAThread(void*) {
+        return static_cast<unsigned long>(overflowTheStack(0));
+    }
+
+    [[nodiscard]] static bool reportsAStackOverflow() {
+        const test::TemporaryDirectory directory;
+        const std::filesystem::path report = directory.getPath() / "crash-report.json";
+        crashed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        SetUnhandledExceptionFilter(&holdTheCrash);
+        CrashGuard::install();
+        CrashGuard::setReport(report);
+        CreateThread(nullptr, 0, &overflowOnAThread, nullptr, 0, nullptr);
+        return WaitForSingleObject(crashed, kCrashMilliseconds) == WAIT_OBJECT_0 && std::filesystem::exists(report) && readReport(report).at("reason") == "stackOverflow";
+    }
+
+    static void exitAfterAStackOverflow() {
+        _exit(reportsAStackOverflow() ? kForwarded : kForwardedWithoutTheCrash);
+    }
+
+    static constexpr unsigned long kCrashMilliseconds = 30'000;
+    static inline HANDLE crashed = nullptr;
 #elif !defined(__EMSCRIPTEN__)
     // The fault of a page without access arrives as a segmentation fault on Linux and as a bus error on Apple platforms.
     static void installPreviousHandler(void (*handler)(int, siginfo_t*, void*)) {
@@ -65,17 +106,6 @@ class CrashGuardTest : public ::testing::Test {
 
     static void exitAfterTheCrash(int, siginfo_t*, void*) {
         _exit(kForwarded);
-    }
-
-    static int overflowTheStack(int depth) {
-        std::array<volatile char, 4096> frame{};
-        frame[0] = static_cast<char>(depth);
-
-        if (depth < 0) {
-            return 0;
-        }
-
-        return overflowTheStack(depth + 1) + frame[static_cast<std::size_t>(depth) % frame.size()];
     }
 
     static void reportLaterAndExit(int signal, siginfo_t* info, void* context) {
@@ -117,6 +147,11 @@ TEST_F(CrashGuardTest, WritesTheReasonAndTheLastPublishedContext) {
 #if defined(_WIN32)
 TEST_F(CrashGuardTest, HandsAnExceptionToTheFilterThatWasThereBefore) {
     EXPECT_EXIT(crashThroughTheFilter(), testing::ExitedWithCode(kForwarded), "");
+}
+
+// The overflow of any thread leaves the filter only the room that the thread kept as it started. The test framework takes the exceptions of its own thread before the filter sees them.
+TEST_F(CrashGuardTest, ReportsAStackOverflow) {
+    EXPECT_EXIT(exitAfterAStackOverflow(), testing::ExitedWithCode(kForwarded), "");
 }
 #elif !defined(__EMSCRIPTEN__)
 
