@@ -237,18 +237,27 @@ local skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
 local skin = animation3d.skinFromGltf(document, document.skins[1], skeleton)
 local weights = animation3d.skinWeightsFromGltf(document, document.meshes[1], skin, {influences = 8})
 local targets = animation3d.morphTargetsFromGltf(document, document.meshes[1])
-local source = document:readAccessor(primitive.attributes.POSITION)
-local positions = {}
-for vertex = 1, #source / 3 do
-    positions[vertex] = m.vec3(source[vertex * 3 - 2], source[vertex * 3 - 1], source[vertex * 3])
+
+local function readVectors(accessor)
+    local numbers = document:readAccessor(accessor)
+    local vectors = {}
+    for vertex = 1, #numbers / 3 do
+        vectors[vertex] = m.vec3(numbers[vertex * 3 - 2], numbers[vertex * 3 - 1], numbers[vertex * 3])
+    end
+
+    return vectors
 end
+
+local positions, normals = readVectors(primitive.attributes.POSITION), readVectors(primitive.attributes.NORMAL)
 local indices = document:readUnsigned(primitive.indices)
 for place = 1, #indices do
     indices[place] = indices[place] + 1
 end
-local knight = graphics3d.newMesh({positions = positions, indices = indices, generateNormals = math.pi / 3, skinWeights = weights, morphTargets = targets})
+local knight = graphics3d.newMesh({positions = positions, normals = normals, indices = indices, skinWeights = weights, morphTargets = targets})
 print(knight.jointCount, knight.influenceCount, knight.morphTargetCount)
 ```
+
+The skin weights and the morph targets of a file follow the order of its vertices, so the mesh takes the vertices in that order too, with the normals of the file. The options `generateNormals` and `generateTangents` order the vertices anew, so they do not go together with `skinWeights` and `morphTargets`. The keys `joints` and `weights` follow the vertices and go with every option.
 
 A mesh made from lists takes its skin the same way, here two joints that share each vertex:
 
