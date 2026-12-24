@@ -9,7 +9,6 @@ local ui = require('haylen.ui')
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
 local Board = require('categories.algorithms.board')
-local code = require('harness.code')
 local picture = require('categories.algorithms.picture')
 
 local Mazes = haylen.class('Mazes', AlgorithmTest)
@@ -33,8 +32,7 @@ function Mazes:enter()
         controls = {
             ui.radioGroup{id = 'algorithm', items = {{id = 'backtracker', text = 'Recursive backtracker'}, {id = 'prim', text = 'Prim'}, {id = 'kruskal', text = 'Kruskal'}}, selected = 'backtracker', onChange = function(event)
                 self.algorithm = event.value
-                self.codeSource = string.format(Mazes.code, event.value)
-                self:set('code', {text = code.markup(self.codeSource)})
+                self:setCode(string.format(Mazes.code, event.value))
                 self:generate()
             end},
             ui.checkbox{id = 'solve', text = 'Show the solution', checked = true, onChange = function(event) self.solve = event.checked end},

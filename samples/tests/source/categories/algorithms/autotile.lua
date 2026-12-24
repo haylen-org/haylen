@@ -54,7 +54,7 @@ function Autotile:enter()
     }
     self.mode, self.numbers = 'blob', true
     self.random = m.random(97)
-    self.set = Autotile.cornerSet()
+    self.tileSet = Autotile.cornerSet()
     self.board = Board(kColumns, kRows, kCell)
     self.art = Art()
     -- Each terrain covers the whole board once, and the masks show the parts of it the tiles pick.
@@ -97,7 +97,7 @@ function Autotile:retile()
     elseif self.mode == 'blob' then
         self.tiles = procedural2d.autotile8(self.cells, 1)
     else
-        self.tiles = procedural2d.autotileWang(self.corners, self.set, 3)
+        self.tiles = procedural2d.autotileWang(self.corners, self.tileSet, 3)
     end
 end
 
