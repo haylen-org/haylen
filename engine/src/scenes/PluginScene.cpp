@@ -13,7 +13,12 @@ PluginScene::~PluginScene() {
     lifetimes.end(owner);
 }
 
+// A scene that unloaded and loads again owns what it registers through a new owner.
 void PluginScene::load(core::Engine&, core::SceneLoad& context) {
+    if (owner == 0) {
+        owner = lifetimes.create({.parent = 0, .next = nullptr});
+    }
+
     type.load(handle, context.getParameters());
 }
 
@@ -30,11 +35,11 @@ void PluginScene::unload(core::Engine&) {
     try {
         type.unload(handle);
     } catch (...) {
-        lifetimes.end(owner);
+        lifetimes.end(std::exchange(owner, 0));
         throw;
     }
 
-    lifetimes.end(owner);
+    lifetimes.end(std::exchange(owner, 0));
 }
 
 void PluginScene::pause(core::Engine&) {

@@ -46,7 +46,7 @@ void ScenesService::pop(const ScenesClient::Change& options) {
 HaylenOwner ScenesService::getOwner(HaylenHandle scene) {
     const std::weak_ptr<PluginScene>* found = made.find(scene);
     const std::shared_ptr<PluginScene> alive = found == nullptr ? nullptr : found->lock();
-    if (!alive) {
+    if (!alive || alive->getOwner() == 0) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The scene {} left the stack and unloaded.", scene));
     }
 

@@ -12,7 +12,7 @@ class LifetimesService;
 
 namespace haylen::scenes {
 
-// A scene of a type that a plugin added through `haylen.scenes.SceneTypes`, which hands every hook of the scene to the object of the type with the handle of the scene. The scene keeps an owner of the contract from its creation until it unloads, which the plugin reads with `haylen.scenes.Scenes.getOwner`.
+// A scene of a type that a plugin added through `haylen.scenes.SceneTypes`, which hands every hook of the scene to the object of the type with the handle of the scene. The scene keeps an owner of the contract from its creation until it unloads, which the plugin reads with `haylen.scenes.Scenes.getOwner`, and takes a new one when it loads again.
 class PluginScene final : public core::Scene {
   public:
     PluginScene(std::string typeName, SceneTypeClient sceneType, HaylenHandle scene, core::LifetimesService& owners);
@@ -28,6 +28,8 @@ class PluginScene final : public core::Scene {
     [[nodiscard]] HaylenHandle getHandle() const noexcept {
         return handle;
     }
+
+    // The owner of what the scene registers, or 0 while the scene is unloaded.
     [[nodiscard]] HaylenOwner getOwner() const noexcept {
         return owner;
     }

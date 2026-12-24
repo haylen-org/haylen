@@ -215,6 +215,23 @@ TEST_F(ScenesTest, RunsTheHooksOfASceneThroughItsLife) {
     EXPECT_EQ(scenes.getDepth(), 1U);
 }
 
+// A scene that the caller kept and puts on the stack again owns what it registers until it unloads again.
+TEST_F(ScenesTest, GivesASceneThatLoadsAgainANewOwner) {
+    const HaylenHandle scene = scenes.push("test.Journal", change());
+    fixture.frames(1);
+    const HaylenOwner first = scenes.getOwner(scene);
+    const SceneClient kept = scenes.getScene(0);
+    scenes.pop(change());
+    fixture.frames(1);
+    EXPECT_TRUE(lifetimes.isEnded(first));
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.getOwner(scene)); }), HAYLEN_RESULT_STALE);
+
+    scenes.pushScene(kept, change());
+    fixture.frames(1);
+    ASSERT_EQ(scenes.getDepth(), 1U);
+    EXPECT_FALSE(lifetimes.isEnded(scenes.getOwner(scene)));
+}
+
 // A load that fails ends its change with the sentence of its error, which also reaches the error screen, and the scene still unloads.
 TEST_F(ScenesTest, ReportsALoadThatFails) {
     journal.failing = true;
