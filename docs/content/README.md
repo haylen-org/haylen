@@ -2,6 +2,8 @@
 
 Content brings the files of an app to the device and into memory, protects them in releases and updates them.
 
+Start with [Loading](loading.md), which begins with a whole app that shows a loading screen. A small game needs nothing else of this block, since all its files ship with it. Read the parts on delivery and updates there once a game grows too large to download at once, or once it gets new content after its release. The [content system](content.md) explains what happens inside, for those who run the servers, check the security or work on the engine.
+
 ## Guides
 
 | Name | Description | Link |

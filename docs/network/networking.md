@@ -2,6 +2,52 @@
 
 This guide shows how an app talks to servers and to other devices. It covers HTTP requests, WebSockets, WebTransport, raw TCP and UDP sockets and servers that run inside the app, and it helps you pick the right one. It also explains what each platform allows, how timeouts and owners work, how to send large data and how errors reach your code. Read it before you add an online feature, such as a leaderboard or a chat. For a match of several players, read the [multiplayer guide](multiplayer.md).
 
+## Your first request
+
+This app asks a server for a small text, the version of the newest Haylen, and shows it. Make an app with `haylen app new my-news`, put this in its `source/main.lua` in the place of what is there and start it with `haylen app run my-news`:
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local http = require('http')
+local scene = require('haylen.scene')
+
+local News = {text = 'Asking...'}
+
+function News:enter()
+    haylen.spawn(function()
+        local address = 'https://raw.githubusercontent.com/haylen-org/haylen/main/engine/VERSION'
+        local response, problem = http.client.get(address, {timeoutSeconds = 10}):await()
+        if not response then
+            self.text = 'No answer: ' .. problem
+        elseif not response.ok then
+            self.text = 'The server answered with the status ' .. response.status .. '.'
+        else
+            self.text = 'The newest Haylen is ' .. response.body
+        end
+    end, {owner = self})
+end
+
+function News:ui()
+    graphics2d.beginScreen()
+    graphics2d.drawText(nil, self.text, 960, 540, {size = 40, anchor = {0.5, 0.5}})
+end
+
+scene.push(News)
+```
+
+The text changes from `Asking...` to the answer a moment later, and the app draws every frame in between. The line with `:await()` waits inside its task alone, so nothing else stops. Turn the network of your computer off and start the app again, and it shows why no answer came.
+
+These words come back on this page:
+
+- A **server** is a program that waits for others to connect, and a **client** is the one that connects. Here the app is the client.
+- **HTTP** is the way in which browsers and apps ask: one request, one answer. The number `status` of the answer says how it went, such as `200` for success and `404` for an address that does not exist.
+- A **WebSocket** is a connection that stays open, on which both sides send whenever they want.
+- **TCP** and **UDP** carry the bytes below both. TCP delivers everything in order and waits for what was lost. UDP sends single packets, which are fast and may get lost.
+- A **port** is a number that tells the programs of one machine apart, such as `7400` in `192.168.1.20:7400`.
+
+An app that only asks a web service reads on with [how results arrive](#results-arrive-on-the-frame-thread), [HTTP requests](#http-requests) and [errors](#errors). An app with a live connection goes to [WebSockets](#websockets). A game that people play together starts better with the [multiplayer guide](multiplayer.md).
+
 ## Pick a tool
 
 Haylen gives an app three modules for the network. The modules `http` and `socket` come from [Varn](https://github.com/varn-org/varn), the Lua runtime of the engine, and the module `haylen.net` comes from the engine.

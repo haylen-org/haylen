@@ -2,6 +2,66 @@
 
 This guide explains, from the side of an app, how its Lua code and its assets reach the device and then memory. It covers what happens to `source/` and `content/` in development and in a release, when autoloads run, how assets load at once, in the background and in preload groups, and how scenes load them. It also covers when the bytes of an asset are on the device, which caches hold what, how each platform and store ships the same content, and how to publish updates and keep your keys. The [content guide](content.md) describes the formats, the cryptography, the tools and the local store in depth.
 
+## Your first loading screen
+
+This app shows a growing bar while it loads a level and then fades to its picture, the `logo.png` that every new app has in its `content/` folder. Make an app with `haylen app new my-game`, put this in its `source/main.lua` in the place of what is there and start it with `haylen app run my-game`:
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local timer = require('haylen.timer')
+
+-- The files that the level needs, which load together under one name.
+assets.defineGroup('level', {'logo.png'})
+
+local Level = {}
+
+function Level:load(context)
+    context:preloadAsync({'level'}):await()
+    -- One picture loads in an instant, so these steps stand for the many files of a real level.
+    for step = 1, 10 do
+        context:progress(step / 10)
+        timer.waitAsync(0.1):await()
+    end
+    self.picture = graphics2d.newSprite(assets.load('logo.png'))
+    self.picture.x, self.picture.y = 960, 540
+end
+
+function Level:ui()
+    graphics2d.beginScreen()
+    self.picture:draw()
+end
+
+function Level:unload()
+    assets.unloadGroup('level')
+end
+
+-- The view that shows while the level loads: a bar that grows to the right.
+local Loading = {}
+
+function Loading:ui(progress)
+    graphics2d.beginScreen()
+    graphics2d.drawText(nil, 'Loading', 960, 480, {size = 48, anchor = {0.5, 0.5}})
+    graphics2d.drawShape({660, 530, 600, 20}, {radius = 10, color = '#FF2A313A'})
+    graphics2d.drawShape({660, 530, 600 * progress, 20}, {radius = 10, color = '#FFF2B23A'})
+end
+
+scene.push(Level, {duration = 0.5, loading = Loading})
+```
+
+The hook `load` runs before the level enters, and each `:await()` in it waits without stopping the app, so the bar keeps moving. The hook `unload` runs when the level leaves the stack and lets go of its files. A real level lists its maps, images and sounds in the group and drops the loop.
+
+These words come back on this page:
+
+- An **asset** is a file of the `content/` folder that the app uses, such as an image, a sound or a map.
+- To **decode** a file is to turn it into the form that the device draws or plays, such as a PNG file into pixels. A decoded image takes much more memory than its file.
+- The **package** is `haylen.json` with the folders `source/` and `content/`, which is what the engine runs.
+- A **release** is the package as it ships: compressed, encrypted and signed. Its data lives in large files, the **shards**, and a signed list, the **manifest**, says what they hold.
+- The **store** of the app on the device, or local store, is the folder that keeps what the app downloaded.
+
+For a first game, read [loading an asset](#loading-an-asset), [preload groups](#preload-groups) and [scenes](#scenes). Come back for [delivery](#delivery) when the app grows too large to ship at once, for [platforms and stores](#platforms-and-stores) and [keys](#keys) before the first release, and for [updates](#updates) after it.
+
 ## Development and release
 
 An app runs in development whenever it plays its package as it is. That happens in the desktop player of `haylen app run <app>`, and in the Debug configuration of `haylen app run`, `haylen app build` and `haylen app prepare` on every target. It runs as a release in the Release configuration, which ships the package only as its protected release, as the [distribution guide](../tools/distribution.md) describes.

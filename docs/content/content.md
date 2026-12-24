@@ -2,6 +2,8 @@
 
 This guide explains how a release stores the files of an app: its format, its cryptography, the tools that build and publish it, and how the engine reads, downloads and updates it. Read it to know what a release holds and what it protects, or before you work on the content system. The [loading guide](loading.md) covers the same system from the side of an app, with examples to copy: autoloads, preload groups, scene loads, deliveries, caches, the packages of each store, updates and keys.
 
+An app needs nothing of this page to ship: `haylen app build` makes the release on its own. Read [what a release is](#what-a-release-is) first, whose words the other sections use. After it, [the content tool](#the-content-tool) and [serving a release](#serving-a-release) are for those who publish content, [cryptography](#cryptography) and [compatibility](#compatibility-and-generations) for those who check the security, and [formats](#formats) for those who read the files with a tool of their own.
+
 ## What a release is
 
 A release is the form in which an app ships its files. No archive tool opens it, and nobody can change it without the app noticing. It works like this:

@@ -2,6 +2,13 @@
 
 Network reaches servers and peers from every platform, with every result on the frame thread.
 
+Pick the page by what you build:
+
+1. An app that asks a web service, such as for scores or news, needs [Networking](networking.md) alone. It starts with a whole app that asks for a text.
+2. A game that people play together starts with [Multiplayer](multiplayer.md), whose first match runs in two windows of your computer.
+3. A match that runs on a server of yours goes on with [Dedicated server](dedicated-server.md).
+4. [Network architecture](architecture.md) explains each part in depth. Look things up there once a match works.
+
 ## Guides
 
 | Name | Description | Link |

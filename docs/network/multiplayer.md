@@ -2,6 +2,100 @@
 
 This guide shows how to build a match that several people play over the network. It explains the parts of a match, the three models that keep its players in step and when to use each one, with a complete example of every model. It also covers how the players meet, how they connect, how to run and publish a server, how to keep a match fair and how to test it. The [network architecture guide](architecture.md) explains how each piece works inside, and the [`haylen.net` reference](../lua-api/net.md) lists every function and option.
 
+## Your first match
+
+In this app each player moves a circle and sees the circles of the others. Make an app with `haylen app new first-match` and put this in its `source/main.lua` in the place of what is there:
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local input = require('haylen.input')
+local net = require('haylen.net')
+local scene = require('haylen.scene')
+
+input.loadActions({actions = {
+    {name = 'move', type = 'vector', up = {'key:up'}, down = {'key:down'}, left = {'key:left'}, right = {'key:right'}, bindings = {'stick:left'}},
+}})
+
+local Match = {places = {}}
+
+function Match:enter()
+    self.place = {x = 960, y = 540}
+    if haylen.launchArguments()[1] == 'host' then
+        self.peer = net.newWebSocketServer({host = '127.0.0.1', port = 7400}):addPeer()
+    else
+        self.peer = net.connectWebSocket('ws://127.0.0.1:7400'):addPeer()
+    end
+end
+
+function Match:update(dt)
+    self:receive()
+
+    local x, y = input.vector('move')
+    self.place.x, self.place.y = self.place.x + x * 400 * dt, self.place.y + y * 400 * dt
+    self.places[self.peer.localPlayer] = self.place
+
+    self:send()
+end
+
+function Match:receive()
+    for _, event in ipairs(self.peer:receive()) do
+        if event.kind == 'joined' then
+            self.places[event.player] = {x = 960, y = 540}
+        elseif event.kind == 'left' then
+            self.places[event.player] = nil
+        elseif self.peer.role == 'server' then
+            self.places[event.player] = net.decodeMessagePack(event.data)
+        else
+            self.places = net.decodeMessagePack(event.data)
+        end
+    end
+end
+
+-- The host sends every place to every player, and a player sends its own place to the host.
+function Match:send()
+    local message = net.encodeMessagePack(self.peer.role == 'server' and self.places or self.place)
+    for player in pairs(self.places) do
+        if player ~= self.peer.localPlayer and (player == 1 or self.peer.role == 'server') then
+            self.peer:send(player, message)
+        end
+    end
+end
+
+function Match:ui()
+    graphics2d.beginScreen()
+    for player, place in pairs(self.places) do
+        graphics2d.drawCircle(place.x, place.y, 30, player == self.peer.localPlayer and '#F2B23A' or '#5BB8F0')
+    end
+end
+
+scene.push(Match)
+```
+
+Start it in two terminals of the same computer. The first player hosts the match and the second one joins it. Two runs at the same time need ports of their own for the tools, which the options of the second one name:
+
+```sh
+haylen app run first-match -- host
+haylen app run first-match --port 8001 --debugger-port 4712
+```
+
+The arrows move the circle of the window that has the focus, and it moves in the other window too. Every other run that joins adds a circle, and one that closes takes its circle away.
+
+The host opened a server at the address `127.0.0.1`, which always means this computer. To play between two computers of one network, let the host listen on every address with `host = '0.0.0.0'`, and give the player who joins the address of the computer of the host, such as `ws://192.168.1.20:7400`.
+
+This match is honest and simple, and it shows what the rest of this guide solves. The host believes every place that arrives, so a changed app could jump anywhere. The circles of the others move in small jumps when the network is slow. And two circles never touch, since no one decides who was there first. The three models below answer these questions, each in its own way.
+
+These words come back on this page:
+
+- The **host** is a player whose app is also the server of the match. A **dedicated server** is a server without a player.
+- **Latency** is the time that a message travels, and a **round trip** the time of a message with its answer.
+- The **state** is everything that the rules of the match know, such as places, points and lives.
+- A **command** is what a player does in one moment, such as the buttons that it holds.
+- A **step** is one move of the rules, of the same length for everyone, such as a sixtieth of a second.
+- The **authority** is the one who decides, when two players see different things.
+
+To build your own match, read [the parts of a match](#the-parts-of-a-match) and [pick a model](#pick-a-model). Then copy [the match of the examples](#the-match-of-the-examples) with the one model that you picked, and leave the other two. Add [a lobby](#meet-the-players) once two players can play, and read [keep the match fair](#keep-the-match-fair) and [test a match](#test-a-match) before you publish.
+
 ## The parts of a match
 
 Every match has the same parts, whatever its rules are.

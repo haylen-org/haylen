@@ -149,11 +149,13 @@ function Launch.value(name, default)
 end
 
 if haylen.launchReason() == 'server' then
-    Launch.sockets = net.newWebSocketServer({port = tonumber(Launch.value('--port', '7400'))})
+    Launch.peer = net.newWebSocketServer({port = tonumber(Launch.value('--port', '7400'))}):addPeer()
 else
-    Launch.socket = net.connectWebSocket('ws://' .. Launch.value('--server', 'play.example.com:7400'))
+    Launch.peer = net.connectWebSocket('ws://' .. Launch.value('--server', 'play.example.com:7400')):addPeer()
 end
 ```
+
+Both sides then play through `Launch.peer`, as the [first match](multiplayer.md#your-first-match) does with the peer of its host and of its players.
 
 The host of the address follows the way in which `app run` reaches the device, and none of them needs a permission of the app:
 
