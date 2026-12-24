@@ -162,13 +162,18 @@ TEST_P(PeerContractTest, HandsNothingMoreOnceTheAppLetsGoOfThePeerAsItHearsAnEve
         harness->step();
     }
 
+    // A peer that simulates a slow network takes what arrived with the first call and hands it over some steps later.
     int heard = 0;
-    // clang-format off
-    peers[1].receive([&](const Peer::Event&) {
-        ++heard;
-        peers[1] = Peer(PeerClient());
-    });
-    // clang-format on
+    for (int index = 0; index < PeerHarness::kMaxSteps && heard == 0; ++index) {
+        // clang-format off
+        peers[1].receive([&](const Peer::Event&) {
+            ++heard;
+            peers[1] = Peer(PeerClient());
+        });
+        // clang-format on
+        harness->step();
+    }
+
     EXPECT_EQ(heard, 1);
 }
 
