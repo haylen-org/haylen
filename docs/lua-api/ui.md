@@ -5921,7 +5921,7 @@ saves:move(2, 1)
 
 ### collection:replace(index, item)
 
-Puts another item table at `index`. The cell stays when the id stays.
+Puts another item table at `index`. The cell stays when the id stays. An item with another id takes the place of the one before, such as a sent message that gets its id from the server: the row stays where it is and keeps the focus, while a press or a drag on it ends and its selection goes.
 
 ```lua
 local ui = require('haylen.ui')

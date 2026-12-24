@@ -156,7 +156,7 @@ void ScriptedItemSource::move(lua_State* L, std::size_t from, std::size_t to) {
     changed.emit({.kind = Change::Kind::Moved, .index = from, .count = 1, .target = to});
 }
 
-// An item that keeps its id changes in place and keeps its cell, and an item with another id leaves while the new one comes in at its place.
+// An item that keeps its id changes in place and keeps its cell, and an item with another id takes the place of the one it replaces.
 void ScriptedItemSource::replace(lua_State* L, std::size_t index, int item) {
     auto [id, type] = readItem(L, item, index + 1);
     const std::array<std::string_view, 1> added{id};
@@ -174,13 +174,7 @@ void ScriptedItemSource::replace(lua_State* L, std::size_t index, int item) {
     ids[index] = std::move(id);
     types[index] = type;
 
-    if (same) {
-        changed.emit({.kind = Change::Kind::Changed, .index = index, .count = 1});
-        return;
-    }
-
-    changed.emit({.kind = Change::Kind::Removed, .index = index, .count = 1});
-    changed.emit({.kind = Change::Kind::Inserted, .index = index, .count = 1});
+    changed.emit({.kind = same ? Change::Kind::Changed : Change::Kind::Exchanged, .index = index, .count = 1});
 }
 
 void ScriptedItemSource::reload(lua_State* L, std::size_t index) {

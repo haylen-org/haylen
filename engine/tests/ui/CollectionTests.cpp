@@ -1229,6 +1229,51 @@ TEST_F(CollectionTest, MovesTheFocusWhenTheFocusedItemIsRemoved) {
     EXPECT_EQ(getFocusedItem(), "i21");
 }
 
+// A row whose item gets another id, such as a sent message that the server names, stays where it is with its focus, whether the app replaces the item or hands over the whole list again, at the start of the list, at the edge of a row and in the middle of one.
+TEST_F(CollectionTest, KeepsARowInItsPlaceWhenItsItemGetsAnotherId) {
+    for (const bool whole : {false, true}) {
+        for (const double offset : {0.0, 600.0, 630.0}) {
+            auto gui = mountCollection(kRows);
+            Collection& list = gui->getCollection("list");
+            const std::shared_ptr<CountingSource> source = show(list, makeItems(100));
+            list.setScrollOffset(offset);
+            frames(3);
+            const double place = list.getScrollOffset();
+            const std::size_t row = list.getVisibleRange()->first;
+            const float top = getItemBounds(list, row).y;
+
+            // clang-format off
+            const auto rename = [&](std::size_t index, const std::string& id) {
+                const CollectionItems::Item named{.id = id, .fields = {{"title", id}}};
+                if (!whole) {
+                    source->replace(index, named);
+                    return;
+                }
+
+                std::vector<CollectionItems::Item> items = makeItems(100);
+                items[index] = named;
+                source->assign(std::move(items));
+            };
+            // clang-format on
+
+            rename(row, "sent");
+            frames(3);
+            EXPECT_DOUBLE_EQ(list.getScrollOffset(), place) << whole << ' ' << offset;
+            EXPECT_EQ(list.getVisibleRange()->first, row) << whole << ' ' << offset;
+            EXPECT_FLOAT_EQ(getItemBounds(list, row).y, top) << whole << ' ' << offset;
+
+            list.focusItem(row + 3);
+            frames(40);
+            ASSERT_EQ(getFocusedItem(), "i" + std::to_string(row + 4));
+            rename(row + 3, "named");
+            frames(3);
+            EXPECT_EQ(getFocusedItem(), "named") << whole << ' ' << offset;
+            EXPECT_DOUBLE_EQ(list.getScrollOffset(), place) << whole << ' ' << offset;
+            getUi().unmount(*gui);
+        }
+    }
+}
+
 TEST_F(CollectionTest, RestoresTheSavedStateById) {
     auto gui = mountCollection(kRows);
     Collection& list = gui->getCollection("list");

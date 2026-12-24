@@ -20,6 +20,7 @@ class CollectionSource {
             Removed,
             Moved,
             Changed,
+            Exchanged,
             Replaced,
         };
 
@@ -28,7 +29,7 @@ class CollectionSource {
 
         Kind kind = Kind::Replaced;
 
-        // The first item inserted, removed, moved or changed, and how many.
+        // The first item inserted, removed, moved, changed in place or exchanged for an item with another id, and how many.
         std::size_t index = 0;
         std::size_t count = 0;
 

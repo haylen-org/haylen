@@ -465,6 +465,7 @@ class Collection : public Component {
     void readTypes(std::size_t first, std::size_t count, const CellTypes& table, std::optional<std::uint16_t> placeholderIndex, std::vector<std::uint16_t>& found) const;
     void applyChange(const CollectionSource::Change& change);
     [[nodiscard]] std::optional<std::size_t> mapIndex(std::size_t index, const CollectionSource::Change& change) const;
+    [[nodiscard]] std::optional<std::size_t> findSuccessor(std::size_t index, const CollectionSource::Change& change, std::size_t before) const;
     void remapIndices(const CollectionSource::Change& change, std::size_t before);
     void arrangeChange(const CollectionSource::Change& change);
     [[nodiscard]] bool isStickyItem(std::size_t index) const;

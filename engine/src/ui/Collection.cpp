@@ -356,10 +356,14 @@ void Collection::applyChange(const CollectionSource::Change& change) {
 
         break;
     case Kind::Changed:
+    case Kind::Exchanged:
         for (std::size_t index = change.index; index < change.index + change.count; ++index) {
             const std::uint16_t type = readType(index, *types, placeholderType);
             layoutDirty = layoutDirty || type != sizes->getType(index);
             sizes->setType(index, type);
+            if (change.kind == Kind::Exchanged) {
+                selected[index] = 0;
+            }
         }
 
         break;
@@ -396,7 +400,7 @@ void Collection::applyChange(const CollectionSource::Change& change) {
 
     remapIndices(change, before);
 
-    if (!layoutDirty && change.kind != Kind::Changed) {
+    if (!layoutDirty && change.kind != Kind::Changed && change.kind != Kind::Exchanged) {
         arrangeChange(change);
     }
 }
@@ -508,6 +512,7 @@ std::optional<std::size_t> Collection::mapIndex(std::size_t index, const Collect
 
         return index;
     case Kind::Changed:
+    case Kind::Exchanged:
         return index;
     case Kind::Replaced:
         return index < remapping.size() && remapping[index] != CollectionSource::Change::kNew ? std::optional<std::size_t>(remapping[index]) : std::nullopt;
@@ -516,12 +521,39 @@ std::optional<std::size_t> Collection::mapIndex(std::size_t index, const Collect
     return index;
 }
 
-// Cells follow their items, and a cell whose item left or changed its type goes back to its pool. The focus of a removed item passes to the item that takes its place.
+// The item that takes the place of one that left lies as many places before the next item that stayed as the one that left did, such as the item that came in for it, or is that next item where nothing came.
+std::optional<std::size_t> Collection::findSuccessor(std::size_t index, const CollectionSource::Change& change, std::size_t before) const {
+    std::optional<std::size_t> earlier;
+    std::size_t first = index;
+    while (!earlier && first > 0) {
+        --first;
+        earlier = mapIndex(first, change);
+    }
+
+    const std::size_t lowest = earlier ? *earlier + 1 : 0;
+    for (std::size_t next = index + 1; next < before; ++next) {
+        if (const std::optional<std::size_t> later = mapIndex(next, change)) {
+            const std::size_t places = next - index;
+            return *later < lowest ? *later : std::max(lowest, *later > places ? *later - places : 0);
+        }
+    }
+
+    return earlier ? std::optional<std::size_t>(std::min(*earlier + (index - first), sizes->size() - 1)) : std::nullopt;
+}
+
+// Cells follow their items, and a cell whose item left or changed its type goes back to its pool. The focus of an item that left passes to the item that takes its place, and the view moves there only when it showed the item.
 void Collection::remapIndices(const CollectionSource::Change& change, std::size_t before) {
     using Kind = CollectionSource::Change::Kind;
     const std::size_t count = sizes->size();
+    const std::size_t end = change.index + change.count;
     // clang-format off
+    const auto isExchanged = [&](std::size_t index) { return change.kind == Kind::Exchanged && index >= change.index && index < end; };
     std::erase_if(cells, [&](const std::shared_ptr<CollectionCell>& cell) {
+        if (isExchanged(cell->index)) {
+            release(cell);
+            return true;
+        }
+
         const std::optional<std::size_t> index = mapIndex(cell->index, change);
         if (!index || sizes->getType(*index) == SizeCache::kNoType || &types->get(sizes->getType(*index)) != &cell->type) {
             if (cell->origin && cell->placed.intersects(viewport)) {
@@ -536,7 +568,7 @@ void Collection::remapIndices(const CollectionSource::Change& change, std::size_
             return true;
         }
 
-        const bool changedHere = change.kind == Kind::Changed && cell->index >= change.index && cell->index < change.index + change.count;
+        const bool changedHere = change.kind == Kind::Changed && cell->index >= change.index && cell->index < end;
         cell->stale = cell->stale || changedHere || change.kind == Kind::Replaced;
         if (*index != cell->index) {
             cell->type.bindIndex(*cell, *index);
@@ -553,7 +585,7 @@ void Collection::remapIndices(const CollectionSource::Change& change, std::size_
     }
 
     if (lift) {
-        const std::optional<std::size_t> index = mapIndex(lift->index, change);
+        const std::optional<std::size_t> index = isExchanged(lift->index) ? std::nullopt : mapIndex(lift->index, change);
         if (index) {
             lift->index = *index;
         } else {
@@ -570,15 +602,13 @@ void Collection::remapIndices(const CollectionSource::Change& change, std::size_
         }
     }
 
-    // A held item that moves leaves its place to the item that takes it, so the view stays where it was.
+    // A held item that moves or leaves gives its place to the item that takes it, so the view stays where it was.
+    const bool holdsFocus = hold && !hold->end && focusedIndex == hold->index;
     if (hold && !hold->end) {
-        std::optional<std::size_t> index;
-        if (change.kind == Kind::Moved && hold->index == change.index) {
-            index = hold->index;
-        }
-
-        for (std::size_t next = hold->index; !index && next < before; ++next) {
-            index = mapIndex(next, change);
+        const bool moved = change.kind == Kind::Moved && hold->index == change.index;
+        std::optional<std::size_t> index = moved ? hold->index : mapIndex(hold->index, change);
+        if (!index) {
+            index = findSuccessor(hold->index, change, before);
         }
 
         if (index) {
@@ -590,9 +620,13 @@ void Collection::remapIndices(const CollectionSource::Change& change, std::size_
 
     if (focusedIndex) {
         const std::size_t old = *focusedIndex;
-        focusedIndex = mapIndex(old, change);
+        const bool exchanged = isExchanged(old);
+        focusedIndex = exchanged ? std::nullopt : mapIndex(old, change);
         if (!focusedIndex && count > 0) {
-            focusItem(std::min(change.kind == Kind::Removed ? change.index : old, count - 1));
+            pendingFocus = exchanged ? old : findSuccessor(old, change, before).value_or(std::min(old, count - 1));
+            if (holdsFocus && !exchanged) {
+                focusItem(*pendingFocus);
+            }
         }
     }
 }

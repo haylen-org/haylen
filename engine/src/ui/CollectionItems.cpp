@@ -97,7 +97,7 @@ void CollectionItems::move(std::size_t from, std::size_t to) {
     changed.emit({.kind = Change::Kind::Moved, .index = from, .count = 1, .target = to});
 }
 
-// An item that keeps its id changes in place, and one with another id comes in while the item it replaces leaves.
+// An item that keeps its id changes in place, and one with another id takes the place of the item it replaces.
 void CollectionItems::replace(std::size_t index, Item value) {
     checkIndex(index, items.size());
     const std::vector<Item> added{value};
@@ -108,13 +108,7 @@ void CollectionItems::replace(std::size_t index, Item value) {
     known->add(value.id);
     items[index] = std::move(value);
 
-    if (same) {
-        changed.emit({.kind = Change::Kind::Changed, .index = index, .count = 1});
-        return;
-    }
-
-    changed.emit({.kind = Change::Kind::Removed, .index = index, .count = 1});
-    changed.emit({.kind = Change::Kind::Inserted, .index = index, .count = 1});
+    changed.emit({.kind = same ? Change::Kind::Changed : Change::Kind::Exchanged, .index = index, .count = 1});
 }
 
 void CollectionItems::update(std::size_t index, std::string_view field, core::Json value) {
