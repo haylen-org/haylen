@@ -14,6 +14,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "ui/components/media/MediaControls.hpp"
 
 namespace haylen::audio {
 class Sound;
@@ -46,6 +47,8 @@ class SoundView final : public Component {
             type.name("SoundViewSought").category(core::TypeDescriptor::Category::Event).field<&Sought::time>("time");
         }
     };
+
+    SoundView() : Component(MediaControls::makeDefaults()) {}
 
     static void describe(KindBuilder<SoundView>& builder);
 

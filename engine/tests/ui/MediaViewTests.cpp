@@ -237,6 +237,20 @@ TEST_F(MediaViewTest, PlaysASoundAndSeeksAlongItsWaveform) {
     EXPECT_EQ(getEngine().getService<audio::Audio>().getMixer().getVoiceCount(), 0U);
 }
 
+// Media plays from left to right in every interface, as the triangle of its button points, unless the app mirrors the view itself.
+TEST_F(MediaViewTest, KeepsTheTrackOfMediaFromLeftToRight) {
+    getUi().setDirection(text::Direction::RightToLeft);
+    auto gui = mountSound();
+    const math::Rect2D view = getBounds(*gui, "view");
+    click({view.getRight() - 4.0F, view.getCenter().y});
+    EXPECT_GT(findLastEvent("seek").value.at("time").get<double>(), 0.9);
+
+    gui->set("view", {{"direction", "inherit"}});
+    frames(2);
+    click({view.x + 4.0F, view.getCenter().y});
+    EXPECT_GT(findLastEvent("seek").value.at("time").get<double>(), 0.9);
+}
+
 // The picture of a video fits the view above its bar of controls, a press on the picture plays it, a press on the track moves the playhead, the end of the video pauses the view, and a file that the platform cannot decode shows its reason.
 TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
     useDecoder();

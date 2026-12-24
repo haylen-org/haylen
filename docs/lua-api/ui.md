@@ -3170,7 +3170,7 @@ The direction of the layout is separate from the direction of each text. The cal
 - Steppers and carousels swap their ends, so the arrow that points left moves forward. The closed arrows of trees and accordions point left, and the arrow of a combo stands at its left. Menus, combo lists and context menus open from the right edge of their button.
 - Text fields line their text up on the right. In every direction, the caret stands on the side of the letter it follows, and the left and right arrow keys move it the way they point on screen. A selection across a change of direction covers every run it spans.
 
-Some things never mirror. Anchors, sides given as numbers or as `left` and `right`, and the properties `focusLeft` and `focusRight` name fixed sides, while the sides `start` and `end` of a padding, a margin or an inset follow the direction, as [sides](#sides) describes. Images and icons draw as they are. A node with `direction = 'leftToRight'` inside a right-to-left UI keeps its own direction, for a phone number, a code or a game board.
+Some things never mirror. Anchors, sides given as numbers or as `left` and `right`, and the properties `focusLeft` and `focusRight` name fixed sides, while the sides `start` and `end` of a padding, a margin or an inset follow the direction, as [sides](#sides) describes. Images and icons draw as they are. A node with `direction = 'leftToRight'` inside a right-to-left UI keeps its own direction, for a phone number, a code or a game board. A `soundView` and a `videoView` read from left to right in every interface, since their track runs the way the triangle of play points, as in the players of every system. Set their `direction` to `'inherit'` to mirror them too.
 
 ```lua
 local ui = require('haylen.ui')

@@ -17,6 +17,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "ui/components/media/MediaControls.hpp"
 
 namespace haylen::graphics {
 class Video;
@@ -66,6 +67,8 @@ class VideoView final : public Component {
             type.name("VideoViewFailed").category(core::TypeDescriptor::Category::Event).field<&Failed::code>("code").field<&Failed::message>("message");
         }
     };
+
+    VideoView() : Component(MediaControls::makeDefaults()) {}
 
     static void describe(KindBuilder<VideoView>& builder);
 
