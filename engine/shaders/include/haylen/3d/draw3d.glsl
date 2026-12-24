@@ -142,7 +142,7 @@ mat3 haylen_normal_matrix(mat4 model) {
 #define HAYLEN_CLIP
 #endif
 
-// The block of the draw: the alpha cutoff of the material, the distance in meters over which a soft surface fades, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, then the position of the camera and the time of the world in seconds, the four numbers that turn a depth of the depth image of the view into a distance along the camera, `(x * depth + y) / (z * depth + w)`, for the mask of outlines the style of the outline from 0 to 1 and the share of its distance by which a surface of the G-buffer may lie in front of the surface without hiding it, or for a pick the number of the surface, the least alpha that it takes and 1 for the texel of the number or 2 for the one of the distance, and for a surface that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays, as the shadow map of the sun, looks along, and the position of each eye of a pass of two views, then the eye that the camera of each view of the pass sees for, 0 for the left eye and 1 for the right, the view of a pass of one view first, with the pixels of the view in a pixel of its light and how the fog of the view meets the surface, 0 for a surface without fog, 1 for one that covers what lies behind it, 2 for one that adds its light to it or takes it away and 3 for one that multiplies it, and the render state of the material: 1 for a surface whose light is already multiplied by its alpha, 1 for flat shading, 1 for a dither of its light and 1 for a surface whose blend adds its light to what lies behind it, and the layers of the instance that takes the decals, the lower and the upper 16 of their bits, with the share of the points that the surface draws while its level of detail changes, below 0 for the level that leaves and 0 for a surface that draws in full, and 1 for an instance that takes the shadows of the lights or 0 for one that takes none, and the place of the origin of the world as `haylen_world_start` gives it.
+// The block of the draw: the alpha cutoff of the material, the distance in meters over which a soft surface fades, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, then the position of the camera and the time of the world in seconds, the four numbers that turn a depth of the depth image of the view into a distance along the camera, `(x * depth + y) / (z * depth + w)`, for the mask of outlines the style of the outline from 0 to 1 and the share of its distance by which a surface of the G-buffer may lie in front of the surface without hiding it, or for a pick the number of the surface, the least alpha that it takes and 1 for the texel of the number or 2 for the one of the distance, and for a surface that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays, as the shadow map of the sun, looks along, and the position of each eye of a pass of two views, then the eye that the camera of each view of the pass sees for, 0 for the left eye and 1 for the right, the view of a pass of one view first, with the pixels of the view in a pixel of its light and how the fog of the view meets the surface, 0 for a surface without fog, 1 for one that covers what lies behind it, 2 for one that adds its light to it or takes it away and 3 for one that multiplies it, and the render state of the material: 1 for a surface whose light is already multiplied by its alpha, 1 for flat shading, 1 for a dither of its light and 1 for a surface whose blend adds its light to what lies behind it, and the layers of the instance that takes the decals, the lower and the upper 16 of their bits, with the share of the points that the surface draws while its level of detail changes, below 0 for the level that leaves and 0 for a surface that draws in full, and 1 for an instance that takes the shadows of the lights or 0 for one that takes none, and the place of the origin of the world as `haylen_world_start` gives it, and the direction that the camera of the view looks along with 1 for a camera of parallel rays, which the shadow maps of the view take too.
 layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_settings;
     vec3 haylen_draw_eye;
@@ -157,6 +157,7 @@ layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_material;
     vec4 haylen_draw_receiver;
     vec4 haylen_draw_origin;
+    vec4 haylen_draw_facing;
 #ifdef HAYLEN_CLIP
     vec4 haylen_draw_clip_planes[8];
     vec4 haylen_draw_clip_sets;
@@ -227,13 +228,11 @@ vec3 haylen_draw_ray_direction(vec3 world_position) {
 #endif
 }
 
-// The direction from a point of the world toward the camera of the view, the same for every point that a camera of parallel rays sees, so its surfaces shine alike wherever they stand in its image. A shadow map has the rays of its light, so it takes the camera of its view as a point.
+// The direction from a point of the world toward the camera of the view, the same for every point that a camera of parallel rays sees, so its surfaces shine alike wherever they stand in its image. The shadow maps of the view take it too, so a surface that its relief cuts throws the shadow of what it shows.
 vec3 haylen_draw_view_direction(vec3 world_position) {
-#if !defined(HAYLEN_STEREO) && !defined(HAYLEN_CASTER)
-    if (haylen_draw_ray.w < 0.5) {
-        return -haylen_draw_ray.xyz;
+    if (haylen_draw_facing.w > 0.5) {
+        return -haylen_draw_facing.xyz;
     }
-#endif
     return normalize(haylen_draw_eye - world_position);
 }
 
