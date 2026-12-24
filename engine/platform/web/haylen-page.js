@@ -5654,7 +5654,16 @@ class HaylenPageXr {
         }
     }
 
+    // A session that ends refuses every state of its frames, and its layers leave with it.
+    static takesState(entry) {
+        return entry.session !== null && !entry.closing && !entry.ended;
+    }
+
     static applyLayers(entry) {
+        if (!HaylenPageXr.takesState(entry)) {
+            return;
+        }
+
         entry.session.updateRenderState({ layers: [entry.layer, ...entry.composition.map((item) => item.layer)] });
     }
 
@@ -6142,7 +6151,7 @@ class HaylenPageXr {
     // The browser reprojects the projection layer of WebGPU by the depth that the engine draws, from the planes of the views of the frame, which it takes only when they change.
     setDepthRange(id, depthNear, depthFar) {
         const entry = this.sessions.get(id);
-        if (entry === undefined || entry.session === null || entry.ended || (entry.depthNear === depthNear && entry.depthFar === depthFar)) {
+        if (entry === undefined || !HaylenPageXr.takesState(entry) || (entry.depthNear === depthNear && entry.depthFar === depthFar)) {
             return;
         }
 
