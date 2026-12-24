@@ -5,8 +5,10 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/tiled/Map2D.hpp"
@@ -145,6 +147,30 @@ class AutoMapper final {
         bool matchInOrder = false;
     };
 
+    // Cells by row and then by column.
+    using CellSet = std::set<std::pair<int, int>>;
+
+    // A layer of a rule map that conditions come from, with the index and the target layer that its name holds.
+    struct InputSource {
+        const Layer* layer = nullptr;
+        bool inverted = false;
+        std::string index;
+        std::string target;
+    };
+
+    struct OutputSource {
+        const Layer* layer = nullptr;
+        std::string index;
+        std::string target;
+    };
+
+    // The layers of a rule map by what their names say, with the layer of options, if the map has one.
+    struct Sources {
+        std::vector<InputSource> inputs;
+        std::vector<OutputSource> outputs;
+        const Layer* options = nullptr;
+    };
+
     // The working map with its edits counted.
     struct Target;
 
@@ -154,6 +180,17 @@ class AutoMapper final {
     [[nodiscard]] static bool isMap(std::string_view text) noexcept;
     static void loadRules(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth);
     [[nodiscard]] static CompiledMap compile(const RuleMap& ruleMap);
+    [[nodiscard]] static Sources findSources(Map2D& map);
+    static void addFilledCells(const Map2D& map, const Layer& layer, CellSet& cells);
+
+    // Takes the first cell out of the set with every cell that touches it or another cell of the region.
+    [[nodiscard]] static std::vector<Cell> takeRegion(CellSet& cells);
+    static void readInput(const Map2D& map, const InputSource& input, const CellSet& covered, Rule& rule);
+
+    // Tells each condition what the rule uses on its layer, and drops the conditions that hold everywhere.
+    static void finishInputs(Rule& rule);
+    static void readOutput(const Map2D& map, const OutputSource& output, Rule& rule);
+    [[nodiscard]] static Options readRuleOptions(const Map2D& map, const Layer& layer, const Rule& rule, Options defaults);
     [[nodiscard]] static Match matchOf(const Map2D& map, std::uint32_t gid);
     [[nodiscard]] static math::Vec2 objectCellSize(const Map2D& map) noexcept;
     [[nodiscard]] static Cell objectCell(const Object& object, const Map2D& map) noexcept;

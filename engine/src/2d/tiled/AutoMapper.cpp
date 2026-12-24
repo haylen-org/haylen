@@ -298,31 +298,8 @@ AutoMapper::Options AutoMapper::readOptions(const Properties& properties, Option
     return defaults;
 }
 
-// A rule is a group of cells that touch, on any side or corner, and hold a tile of an input or output layer, or the origin of an output object.
-AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
-    Map2D& map = *ruleMap.map;
-    CompiledMap result{.source = ruleMap.map, .filter = ruleMap.filter};
-    result.deleteTiles = map.properties.getBool("DeleteTiles", false);
-    result.overflowBorder = map.properties.getBool("OverflowBorder", false);
-    result.wrapBorder = map.properties.getBool("WrapBorder", false);
-    result.matchOutsideMap = map.properties.getBool("MatchOutsideMap", map.infinite) || result.overflowBorder || result.wrapBorder;
-    result.matchInOrder = map.properties.getBool("MatchInOrder", false);
-    const Options defaults = readOptions(map.properties, {});
-
-    struct Input {
-        const Layer* layer = nullptr;
-        bool inverted = false;
-        std::string index;
-        std::string target;
-    };
-    struct Output {
-        const Layer* layer = nullptr;
-        std::string index;
-        std::string target;
-    };
-    std::vector<Input> inputs;
-    std::vector<Output> outputs;
-    const Layer* options = nullptr;
+AutoMapper::Sources AutoMapper::findSources(Map2D& map) {
+    Sources sources;
     std::vector<Layer*> layers;
     collectLayers(map.layers, layers);
 
@@ -336,214 +313,243 @@ AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
         }
 
         if (lower == "rule_options") {
-            options = layer;
+            sources.options = layer;
         } else if (lower.starts_with("input") && underscore != std::string::npos && layer->kind == Layer::Kind::Tile) {
             std::string index = lower.substr(5, underscore - 5);
             const bool inverted = index.starts_with("not");
-            inputs.push_back({.layer = layer, .inverted = inverted, .index = inverted ? index.substr(3) : index, .target = layer->name.substr(underscore + 1)});
+            sources.inputs.push_back({.layer = layer, .inverted = inverted, .index = inverted ? index.substr(3) : index, .target = layer->name.substr(underscore + 1)});
         } else if (lower.starts_with("output") && underscore != std::string::npos && layer->kind != Layer::Kind::Image) {
-            outputs.push_back({.layer = layer, .index = lower.substr(6, underscore - 6), .target = layer->name.substr(underscore + 1)});
+            sources.outputs.push_back({.layer = layer, .index = lower.substr(6, underscore - 6), .target = layer->name.substr(underscore + 1)});
         }
     }
 
-    if (inputs.empty() || outputs.empty()) {
+    if (sources.inputs.empty() || sources.outputs.empty()) {
         throw std::invalid_argument("The rule map \"" + map.path + "\" needs an input layer and an output layer.");
     }
 
-    // The cells of every rule, and the cells input tiles cover, which deleting tiles clears.
-    std::set<std::pair<int, int>> filled;
-    std::set<std::pair<int, int>> covered;
+    return sources;
+}
+
+void AutoMapper::addFilledCells(const Map2D& map, const Layer& layer, CellSet& cells) {
     // clang-format off
-    const auto markArea = [&](const Layer& layer, bool input, int left, int top, int width, int height) {
+    const auto addArea = [&](int left, int top, int width, int height) {
         for (int row = top; row < top + height; ++row) {
             for (int column = left; column < left + width; ++column) {
                 if (layer.getGid(column, row) != 0) {
-                    filled.insert({row, column});
-
-                    if (input) {
-                        covered.insert({row, column});
-                    }
+                    cells.insert({row, column});
                 }
             }
-        }
-    };
-    const auto mark = [&](const Layer& layer, bool input) {
-        if (!map.infinite) {
-            markArea(layer, input, 0, 0, map.width, map.height);
-        }
-
-        for (const Layer::Chunk& chunk : layer.chunks) {
-            markArea(layer, input, chunk.x, chunk.y, chunk.width, chunk.height);
         }
     };
     // clang-format on
-    for (const Input& input : inputs) {
-        mark(*input.layer, true);
+    if (!map.infinite) {
+        addArea(0, 0, map.width, map.height);
     }
 
-    for (const Output& output : outputs) {
-        if (output.layer->kind == Layer::Kind::Tile) {
-            mark(*output.layer, false);
-        }
+    for (const Layer::Chunk& chunk : layer.chunks) {
+        addArea(chunk.x, chunk.y, chunk.width, chunk.height);
+    }
+}
 
-        for (const Object& object : output.layer->objects) {
-            const Cell cell = objectCell(object, map);
-            filled.insert({cell.y, cell.x});
+// The cells come out row by row from the top.
+std::vector<AutoMapper::Cell> AutoMapper::takeRegion(CellSet& cells) {
+    std::vector<Cell> region;
+    std::vector<std::pair<int, int>> pending{*cells.begin()};
+    cells.erase(cells.begin());
+    while (!pending.empty()) {
+        const auto [row, column] = pending.back();
+        pending.pop_back();
+        region.push_back({column, row});
+
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (const auto next = cells.find({row + dy, column + dx}); next != cells.end()) {
+                    pending.push_back(*next);
+                    cells.erase(next);
+                }
+            }
         }
     }
 
-    std::set<std::pair<int, int>> left = filled;
-    while (!left.empty()) {
-        Rule rule;
-        std::vector<std::pair<int, int>> pending{*left.begin()};
-        left.erase(left.begin());
-        while (!pending.empty()) {
-            const auto [row, column] = pending.back();
-            pending.pop_back();
-            rule.region.push_back({column, row});
+    std::ranges::sort(region, [](Cell a, Cell b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
+    return region;
+}
 
-            for (int dy = -1; dy <= 1; ++dy) {
-                for (int dx = -1; dx <= 1; ++dx) {
-                    if (const auto next = left.find({row + dy, column + dx}); next != left.end()) {
-                        pending.push_back(*next);
-                        left.erase(next);
-                    }
-                }
-            }
+// Conditions read the cells of the rule relative to its origin.
+void AutoMapper::readInput(const Map2D& map, const InputSource& input, const CellSet& covered, Rule& rule) {
+    auto index = std::ranges::find(rule.inputs, input.index, &InputIndex::index);
+    if (index == rule.inputs.end()) {
+        rule.inputs.push_back({.index = input.index});
+        index = rule.inputs.end() - 1;
+    }
+
+    auto target = std::ranges::find(index->targets, input.target, &TargetCondition::layer);
+    if (target == index->targets.end()) {
+        index->targets.push_back({.layer = input.target});
+        target = index->targets.end() - 1;
+    }
+
+    const std::uint32_t ignored = (input.layer->properties.getBool("IgnoreHorizontalFlip", false) ? Map2D::kFlipHorizontal : 0U) | (input.layer->properties.getBool("IgnoreVerticalFlip", false) ? Map2D::kFlipVertical : 0U) | (input.layer->properties.getBool("IgnoreDiagonalFlip", false) ? Map2D::kFlipDiagonal : 0U) | (input.layer->properties.getBool("IgnoreHexRotate120", false) ? Map2D::kRotateHexagonal : 0U);
+    const bool strictEmpty = input.layer->properties.getBool("AutoEmpty", false) || input.layer->properties.getBool("StrictEmpty", false);
+    for (const Cell cell : rule.region) {
+        const std::uint32_t gid = input.layer->getGid(cell.x, cell.y);
+        const Cell relative{cell.x - rule.origin.x, cell.y - rule.origin.y};
+        auto condition = std::ranges::find(target->cells, relative, &CellCondition::cell);
+        if (condition == target->cells.end()) {
+            target->cells.push_back({.cell = relative});
+            condition = target->cells.end() - 1;
         }
 
-        rule.origin = {std::ranges::min(rule.region, {}, &Cell::x).x, std::ranges::min(rule.region, {}, &Cell::y).y};
-        std::ranges::sort(rule.region, [](Cell a, Cell b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
-
-        // Conditions read the cells of the rule relative to its origin.
-        for (const Input& input : inputs) {
-            auto index = std::ranges::find(rule.inputs, input.index, &InputIndex::index);
-            if (index == rule.inputs.end()) {
-                rule.inputs.push_back({.index = input.index});
-                index = rule.inputs.end() - 1;
+        if (gid == 0) {
+            if (strictEmpty && covered.contains({cell.y, cell.x}) && !input.inverted) {
+                condition->wanted.push_back({.match = Match::Empty});
             }
 
-            auto target = std::ranges::find(index->targets, input.target, &TargetCondition::layer);
-            if (target == index->targets.end()) {
-                index->targets.push_back({.layer = input.target});
-                target = index->targets.end() - 1;
-            }
-
-            const std::uint32_t ignored = (input.layer->properties.getBool("IgnoreHorizontalFlip", false) ? Map2D::kFlipHorizontal : 0U) | (input.layer->properties.getBool("IgnoreVerticalFlip", false) ? Map2D::kFlipVertical : 0U) | (input.layer->properties.getBool("IgnoreDiagonalFlip", false) ? Map2D::kFlipDiagonal : 0U) | (input.layer->properties.getBool("IgnoreHexRotate120", false) ? Map2D::kRotateHexagonal : 0U);
-            const bool strictEmpty = input.layer->properties.getBool("AutoEmpty", false) || input.layer->properties.getBool("StrictEmpty", false);
-            for (const Cell cell : rule.region) {
-                const std::uint32_t gid = input.layer->getGid(cell.x, cell.y);
-                const Cell relative{cell.x - rule.origin.x, cell.y - rule.origin.y};
-                auto condition = std::ranges::find(target->cells, relative, &CellCondition::cell);
-                if (condition == target->cells.end()) {
-                    target->cells.push_back({.cell = relative});
-                    condition = target->cells.end() - 1;
-                }
-
-                if (gid == 0) {
-                    if (strictEmpty && covered.contains({cell.y, cell.x}) && !input.inverted) {
-                        condition->wanted.push_back({.match = Match::Empty});
-                    }
-
-                    continue;
-                }
-
-                const Match match = matchOf(map, gid);
-                if (match == Match::Negate) {
-                    condition->negated = true;
-                } else if (match != Match::Ignore) {
-                    (input.inverted ? condition->unwanted : condition->wanted).push_back({.match = match, .gid = gid, .ignoredFlags = ignored});
-                }
-            }
+            continue;
         }
 
-        // The tiles a rule uses on a target layer are what "Other" stays away from, over every index of the rule.
-        std::map<std::string, std::pair<std::vector<std::uint32_t>, bool>> used;
-        for (const InputIndex& index : rule.inputs) {
-            for (const TargetCondition& target : index.targets) {
-                for (const CellCondition& condition : target.cells) {
-                    for (const std::vector<Entry>* entries : {&condition.wanted, &condition.unwanted}) {
-                        for (const Entry& entry : *entries) {
-                            if (entry.match == Match::Tile) {
-                                used[target.layer].first.push_back(Map2D::tileId(entry.gid));
-                            } else if (entry.match == Match::Empty) {
-                                used[target.layer].second = true;
-                            }
+        const Match match = matchOf(map, gid);
+        if (match == Match::Negate) {
+            condition->negated = true;
+        } else if (match != Match::Ignore) {
+            (input.inverted ? condition->unwanted : condition->wanted).push_back({.match = match, .gid = gid, .ignoredFlags = ignored});
+        }
+    }
+}
+
+void AutoMapper::finishInputs(Rule& rule) {
+    // The tiles a rule uses on a target layer are what "Other" stays away from, over every index of the rule.
+    std::map<std::string, std::pair<std::vector<std::uint32_t>, bool>> used;
+    for (const InputIndex& index : rule.inputs) {
+        for (const TargetCondition& target : index.targets) {
+            for (const CellCondition& condition : target.cells) {
+                for (const std::vector<Entry>* entries : {&condition.wanted, &condition.unwanted}) {
+                    for (const Entry& entry : *entries) {
+                        if (entry.match == Match::Tile) {
+                            used[target.layer].first.push_back(Map2D::tileId(entry.gid));
+                        } else if (entry.match == Match::Empty) {
+                            used[target.layer].second = true;
                         }
                     }
                 }
             }
         }
+    }
 
-        // An input layer without tiles in the rule sets no condition, and an index without conditions is no alternative, since it would hold everywhere.
-        for (InputIndex& index : rule.inputs) {
-            for (TargetCondition& target : index.targets) {
-                std::erase_if(target.cells, [](const CellCondition& condition) { return condition.wanted.empty() && condition.unwanted.empty(); });
-                target.used = used[target.layer].first;
-                target.usesEmpty = used[target.layer].second;
-            }
-
-            std::erase_if(index.targets, [](const TargetCondition& target) { return target.cells.empty(); });
+    // An input layer without tiles in the rule sets no condition, and an index without conditions is no alternative, since it would hold everywhere.
+    for (InputIndex& index : rule.inputs) {
+        for (TargetCondition& target : index.targets) {
+            std::erase_if(target.cells, [](const CellCondition& condition) { return condition.wanted.empty() && condition.unwanted.empty(); });
+            target.used = used[target.layer].first;
+            target.usesEmpty = used[target.layer].second;
         }
 
-        std::erase_if(rule.inputs, [](const InputIndex& index) { return index.targets.empty(); });
+        std::erase_if(index.targets, [](const TargetCondition& target) { return target.cells.empty(); });
+    }
 
-        // An output index with nothing in the rule is never chosen, and the top layer of an index sets its probability.
-        for (const Output& output : outputs) {
-            OutputLayer written{.layer = output.target, .objects = output.layer->kind == Layer::Kind::Object};
-            std::vector<Property> kept;
-            for (const Property& property : output.layer->properties.getItems()) {
-                if (property.name != "Probability") {
-                    kept.push_back(property);
-                }
-            }
+    std::erase_if(rule.inputs, [](const InputIndex& index) { return index.targets.empty(); });
+}
 
-            written.properties = Properties(std::move(kept));
-            for (const Cell cell : rule.region) {
-                if (output.layer->kind == Layer::Kind::Tile) {
-                    if (const std::uint32_t gid = output.layer->getGid(cell.x, cell.y); gid != 0) {
-                        written.cells.push_back({{cell.x - rule.origin.x, cell.y - rule.origin.y}, {.match = matchOf(map, gid), .gid = gid}});
-                    }
-                }
-            }
-
-            for (const Object& object : output.layer->objects) {
-                if (std::ranges::find(rule.region, objectCell(object, map)) != rule.region.end()) {
-                    Object placed = object;
-                    placed.position -= math::Vec2{static_cast<float>(rule.origin.x), static_cast<float>(rule.origin.y)} * objectCellSize(map);
-                    written.placed.push_back(std::move(placed));
-                }
-            }
-
-            if (written.cells.empty() && written.placed.empty()) {
-                continue;
-            }
-
-            auto index = std::ranges::find(rule.outputs, output.index, &OutputIndex::index);
-            if (index == rule.outputs.end()) {
-                rule.outputs.push_back({.index = output.index});
-                index = rule.outputs.end() - 1;
-            }
-
-            index->probability = static_cast<float>(output.layer->properties.getNumber("Probability", index->probability));
-            index->layers.push_back(std::move(written));
+// An output index with nothing in the rule is never chosen, and the top layer of an index sets its probability.
+void AutoMapper::readOutput(const Map2D& map, const OutputSource& output, Rule& rule) {
+    OutputLayer written{.layer = output.target, .objects = output.layer->kind == Layer::Kind::Object};
+    std::vector<Property> kept;
+    for (const Property& property : output.layer->properties.getItems()) {
+        if (property.name != "Probability") {
+            kept.push_back(property);
         }
+    }
 
-        // The options of a rule come from the map and from every object of the options layer that holds the whole rule.
-        rule.options = defaults;
-        if (options != nullptr) {
-            for (const Object& object : options->objects) {
-                const math::Vec2 size = objectCellSize(map);
-                const math::Rect2D area{object.position.x / size.x, object.position.y / size.y, object.size.x / size.x, object.size.y / size.y};
-                const bool holds = std::ranges::all_of(rule.region, [&area](Cell cell) { return area.contains(math::Rect2D{static_cast<float>(cell.x), static_cast<float>(cell.y), 1.0F, 1.0F}); });
-                if (holds) {
-                    rule.options = readOptions(object.properties, rule.options);
-                }
+    written.properties = Properties(std::move(kept));
+    for (const Cell cell : rule.region) {
+        if (output.layer->kind == Layer::Kind::Tile) {
+            if (const std::uint32_t gid = output.layer->getGid(cell.x, cell.y); gid != 0) {
+                written.cells.push_back({{cell.x - rule.origin.x, cell.y - rule.origin.y}, {.match = matchOf(map, gid), .gid = gid}});
             }
         }
+    }
 
-        rule.inputCells.clear();
+    for (const Object& object : output.layer->objects) {
+        if (std::ranges::find(rule.region, objectCell(object, map)) != rule.region.end()) {
+            Object placed = object;
+            placed.position -= math::Vec2{static_cast<float>(rule.origin.x), static_cast<float>(rule.origin.y)} * objectCellSize(map);
+            written.placed.push_back(std::move(placed));
+        }
+    }
 
+    if (written.cells.empty() && written.placed.empty()) {
+        return;
+    }
+
+    auto index = std::ranges::find(rule.outputs, output.index, &OutputIndex::index);
+    if (index == rule.outputs.end()) {
+        rule.outputs.push_back({.index = output.index});
+        index = rule.outputs.end() - 1;
+    }
+
+    index->probability = static_cast<float>(output.layer->properties.getNumber("Probability", index->probability));
+    index->layers.push_back(std::move(written));
+}
+
+// The options of a rule come from the map and from every object of the options layer that holds the whole rule.
+AutoMapper::Options AutoMapper::readRuleOptions(const Map2D& map, const Layer& layer, const Rule& rule, Options defaults) {
+    for (const Object& object : layer.objects) {
+        const math::Vec2 size = objectCellSize(map);
+        const math::Rect2D area{object.position.x / size.x, object.position.y / size.y, object.size.x / size.x, object.size.y / size.y};
+        const bool holds = std::ranges::all_of(rule.region, [&area](Cell cell) { return area.contains(math::Rect2D{static_cast<float>(cell.x), static_cast<float>(cell.y), 1.0F, 1.0F}); });
+        if (holds) {
+            defaults = readOptions(object.properties, defaults);
+        }
+    }
+
+    return defaults;
+}
+
+// A rule is a group of cells that touch, on any side or corner, and hold a tile of an input or output layer, or the origin of an output object.
+AutoMapper::CompiledMap AutoMapper::compile(const RuleMap& ruleMap) {
+    Map2D& map = *ruleMap.map;
+    CompiledMap result{.source = ruleMap.map, .filter = ruleMap.filter};
+    result.deleteTiles = map.properties.getBool("DeleteTiles", false);
+    result.overflowBorder = map.properties.getBool("OverflowBorder", false);
+    result.wrapBorder = map.properties.getBool("WrapBorder", false);
+    result.matchOutsideMap = map.properties.getBool("MatchOutsideMap", map.infinite) || result.overflowBorder || result.wrapBorder;
+    result.matchInOrder = map.properties.getBool("MatchInOrder", false);
+    const Options defaults = readOptions(map.properties, {});
+    const Sources sources = findSources(map);
+
+    // The cells that input tiles cover, which deleting tiles clears, and the cells of every rule.
+    CellSet covered;
+    for (const InputSource& input : sources.inputs) {
+        addFilledCells(map, *input.layer, covered);
+    }
+
+    CellSet left = covered;
+    for (const OutputSource& output : sources.outputs) {
+        if (output.layer->kind == Layer::Kind::Tile) {
+            addFilledCells(map, *output.layer, left);
+        }
+
+        for (const Object& object : output.layer->objects) {
+            const Cell cell = objectCell(object, map);
+            left.insert({cell.y, cell.x});
+        }
+    }
+
+    while (!left.empty()) {
+        Rule rule;
+        rule.region = takeRegion(left);
+        rule.origin = {std::ranges::min(rule.region, {}, &Cell::x).x, std::ranges::min(rule.region, {}, &Cell::y).y};
+
+        for (const InputSource& input : sources.inputs) {
+            readInput(map, input, covered, rule);
+        }
+
+        finishInputs(rule);
+        for (const OutputSource& output : sources.outputs) {
+            readOutput(map, output, rule);
+        }
+
+        rule.options = sources.options != nullptr ? readRuleOptions(map, *sources.options, rule, defaults) : defaults;
         for (const Cell cell : rule.region) {
             if (covered.contains({cell.y, cell.x})) {
                 rule.inputCells.push_back({cell.x - rule.origin.x, cell.y - rule.origin.y});

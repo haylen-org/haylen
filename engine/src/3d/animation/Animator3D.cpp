@@ -393,6 +393,7 @@ void Animator3D::save(State& state) const {
     state.player = animator.player ? std::optional(animator.player->save()) : std::nullopt;
     state.speedTarget = animator.speedTarget;
     state.speedRate = animator.speedRate;
+
     if (animator.fading) {
         state.fading = animator.fading->getClip().getName();
         state.fadingPlayer = animator.fading->save();
@@ -400,10 +401,12 @@ void Animator3D::save(State& state) const {
         state.fading.clear();
         state.fadingPlayer.reset();
     }
+
     state.fade = animator.fade;
     state.fadeDuration = animator.fadeDuration;
     state.fadeCurve = animator.fadeCurve;
     state.fadeSync = animator.fadeSync;
+
     state.layers.resize(animator.layers.size());
     for (std::size_t index = 0; index < animator.layers.size(); ++index) {
         const AnimatorComponent3D::Layer& layer = animator.layers[index];
@@ -414,6 +417,7 @@ void Animator3D::save(State& state) const {
         saved.rate = layer.rate;
         saved.player = layer.player ? std::optional(layer.player->save()) : std::nullopt;
     }
+
     state.leaves.clear();
     for (const std::unique_ptr<AnimatorComponent3D::TreeLeaf>& leaf : animator.treeLeaves) {
         state.leaves.push_back({
@@ -427,8 +431,10 @@ void Animator3D::save(State& state) const {
             .player = leaf->player->save(),
         });
     }
+
     state.treeWeight = animator.treeWeight;
     state.blendParameter = animator.blendParameter;
+
     const std::size_t modifierCount = animator.modifiers ? animator.modifiers->entries.size() : 0;
     state.modifiers.resize(modifierCount);
     for (std::size_t index = 0; index < modifierCount; ++index) {
