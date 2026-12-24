@@ -211,7 +211,7 @@ function LiveLight:update(dt)
     if not self.shown then
         self.shown = self.capturing and stats.lightProbeFaces == 0
         self.capturing = self.capturing or stats.lightProbeFaces > 0
-        if self.shown then
+        if self.shown and self.doorGoal == 0 then
             self:act()
         end
     end
