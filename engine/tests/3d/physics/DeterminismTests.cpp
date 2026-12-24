@@ -24,7 +24,7 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr int kSteps = 300;
     static constexpr std::uint64_t kGoldenHash = 0x59962961D55BA188ULL;
-    static constexpr std::uint64_t kArticulationHash = 0x0ULL;
+    static constexpr std::uint64_t kArticulationHash = 0xADC812FB95BD373CULL;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry, float density = 1000.0F) const {
         return backend.createShape({.geometry = std::move(geometry), .density = density});
