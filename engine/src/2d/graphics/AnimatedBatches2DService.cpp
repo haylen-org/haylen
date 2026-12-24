@@ -269,7 +269,12 @@ void AnimatedBatches2DService::listen(HaylenHandle batch, HaylenCallback heard, 
 
     // clang-format off
     static_cast<void>(crowd->getAnimator().completed.connect([held](std::span<const std::size_t> ended) {
-        const std::vector<std::uint32_t> sprites(ended.begin(), ended.end());
+        std::vector<std::uint32_t> sprites;
+        sprites.reserve(ended.size());
+        for (const std::size_t sprite : ended) {
+            sprites.push_back(static_cast<std::uint32_t>(sprite));
+        }
+
         held->invoke(AnimatedBatches2DClient::Completed::toC({.sprites = sprites}).header);
     }, {.owner = lifetime}));
     // clang-format on
