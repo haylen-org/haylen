@@ -101,6 +101,28 @@ TEST_F(Terrain3DTest, CastsRaysOntoTheNearestTriangle) {
     EXPECT_FALSE(terrain.raycast(math::Ray3D{.origin = {6.5F, 20.0F, 2.5F}, .direction = math::Vec3::up(), .length = 100.0F}).has_value());
 }
 
+// The triangles around a sample meet only in it, so no rounding of a ray that aims there may slip between them.
+TEST_F(Terrain3DTest, MeetsRaysThatAimAtItsSamples) {
+    for (const float steepness : {0.0F, 0.7F}) {
+        Terrain3D terrain = makeTerrain();
+        for (int row = 0; row < 17; ++row) {
+            for (int column = 0; column < 17; ++column) {
+                terrain.setSample(column, row, steepness * static_cast<float>((column * 5 + row * 3) % 4));
+            }
+        }
+
+        for (int row = 1; row < 16; ++row) {
+            for (int column = 1; column < 16; ++column) {
+                const math::Vec3 sample{static_cast<float>(column), terrain.getSample(column, row), static_cast<float>(row)};
+                const math::Vec3 eye{static_cast<float>(row) * 1.3F, 90.0F, 21.0F - static_cast<float>(column)};
+                const std::optional<math::RayHit3D> hit = terrain.raycast({.origin = eye, .direction = (sample - eye).getNormalized()});
+                ASSERT_TRUE(hit.has_value()) << "Column " << column << " and row " << row;
+                EXPECT_LT(math::Vec3::distance(hit->point, sample), 1e-3F);
+            }
+        }
+    }
+}
+
 TEST_F(Terrain3DTest, UndoesAndRedoesEveryBrush) {
     Terrain3D terrain = makeTerrain(3, 1);
     const std::vector<float> start(terrain.getHeights().begin(), terrain.getHeights().end());

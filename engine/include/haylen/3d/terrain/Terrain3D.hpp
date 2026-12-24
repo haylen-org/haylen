@@ -14,6 +14,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -207,6 +208,28 @@ class Terrain3D final {
         math::Vec3 normal{};
     };
 
+    // The plane of a triangle of a cell: the height of the corner of the cell with the smallest x and z and how much it changes over one cell along x and along z, which doubles hold without rounding.
+    struct Face {
+        double corner = 0.0;
+        double slopeX = 0.0;
+        double slopeZ = 0.0;
+    };
+
+    // A ray from the corner of the terrain, with x and z in cells and y in meters.
+    struct CellRay {
+        math::DVec3 origin{};
+        math::DVec3 direction{};
+    };
+
+    // The part of a ray inside one triangle of a cell, the one of the corner of the larger z when `alongZ` is set.
+    struct Stretch {
+        int column = 0;
+        int row = 0;
+        bool alongZ = false;
+        double from = 0.0;
+        double to = 0.0;
+    };
+
     [[nodiscard]] std::size_t getIndex(int column, int row) const;
     void checkLayer(int layer, int count, std::string_view what) const;
     [[nodiscard]] math::Vec3 getCorner(int column, int row) const noexcept;
@@ -221,8 +244,10 @@ class Terrain3D final {
         return static_cast<float>(density[sample * static_cast<std::size_t>(options.densityMaps) + static_cast<std::size_t>(map)]);
     }
     [[nodiscard]] std::optional<Surface> findSurface(float x, float z) const noexcept;
-    [[nodiscard]] std::optional<float> hitTriangle(const math::Ray3D& ray, math::Vec3 a, math::Vec3 b, math::Vec3 c) const noexcept;
-    [[nodiscard]] std::optional<math::RayHit3D> hitCell(const math::Ray3D& ray, int column, int row) const noexcept;
+    [[nodiscard]] std::optional<Face> findFace(int column, int row, bool alongZ) const noexcept;
+    [[nodiscard]] math::Vec3 getNormal(const Face& face) const noexcept;
+    [[nodiscard]] std::optional<double> crossFace(const CellRay& ray, const Stretch& stretch, std::optional<double>& gap) const noexcept;
+    [[nodiscard]] double findCellEnd(double origin, double direction, int cell) const noexcept;
     [[nodiscard]] float getFalloff(const Brush& brush, float distance) const noexcept;
     [[nodiscard]] float getNeighborhood(const Edit& before, int column, int row) const noexcept;
     void checkBrush(const Brush& brush) const;

@@ -200,6 +200,23 @@ math::Vec3 Terrain3D::getCorner(int column, int row) const noexcept {
 }
 
 // The diagonal of a cell runs from its corner of the smallest x and z to the opposite one, so the triangle of the corner of the larger z holds the points whose share along z passes their share along x.
+std::optional<Terrain3D::Face> Terrain3D::findFace(int column, int row, bool alongZ) const noexcept {
+    const int sideColumn = alongZ ? column : column + 1;
+    const int sideRow = alongZ ? row + 1 : row;
+    if (isHoleAt(column, row) || isHoleAt(column + 1, row + 1) || isHoleAt(sideColumn, sideRow)) {
+        return std::nullopt;
+    }
+
+    const double corner = static_cast<double>(getHeightAt(column, row));
+    const double side = static_cast<double>(getHeightAt(sideColumn, sideRow));
+    const double opposite = static_cast<double>(getHeightAt(column + 1, row + 1));
+    return alongZ ? Face{.corner = corner, .slopeX = opposite - side, .slopeZ = side - corner} : Face{.corner = corner, .slopeX = side - corner, .slopeZ = opposite - side};
+}
+
+math::Vec3 Terrain3D::getNormal(const Face& face) const noexcept {
+    return math::Vec3{-static_cast<float>(face.slopeX) / spacing, 1.0F, -static_cast<float>(face.slopeZ) / spacing}.getNormalized();
+}
+
 std::optional<Terrain3D::Surface> Terrain3D::findSurface(float x, float z) const noexcept {
     const float last = static_cast<float>(options.resolution - 1);
     const float u = (x - options.position.x) / spacing;
@@ -212,35 +229,13 @@ std::optional<Terrain3D::Surface> Terrain3D::findSurface(float x, float z) const
     const int row = std::min(static_cast<int>(v), options.resolution - 2);
     const float across = u - static_cast<float>(column);
     const float along = v - static_cast<float>(row);
-    const float corner = getHeightAt(column, row);
-    const float opposite = getHeightAt(column + 1, row + 1);
-    if (isHoleAt(column, row) || isHoleAt(column + 1, row + 1)) {
+    const std::optional<Face> face = findFace(column, row, along >= across);
+    if (!face) {
         return std::nullopt;
     }
 
-    float slopeX = 0.0F;
-    float slopeZ = 0.0F;
-    if (along >= across) {
-        if (isHoleAt(column, row + 1)) {
-            return std::nullopt;
-        }
-
-        const float side = getHeightAt(column, row + 1);
-        slopeX = opposite - side;
-        slopeZ = side - corner;
-    } else {
-        if (isHoleAt(column + 1, row)) {
-            return std::nullopt;
-        }
-
-        const float side = getHeightAt(column + 1, row);
-        slopeX = side - corner;
-        slopeZ = opposite - side;
-    }
-
-    const float height = corner + across * slopeX + along * slopeZ;
-    const math::Vec3 normal = math::Vec3{-slopeX / spacing, 1.0F, -slopeZ / spacing}.getNormalized();
-    return Surface{.height = options.position.y + height, .normal = normal};
+    const float height = static_cast<float>(face->corner) + across * static_cast<float>(face->slopeX) + along * static_cast<float>(face->slopeZ);
+    return Surface{.height = options.position.y + height, .normal = getNormal(*face)};
 }
 
 std::optional<float> Terrain3D::getHeight(float x, float z) const noexcept {
@@ -261,85 +256,74 @@ std::optional<math::Vec3> Terrain3D::getNormal(float x, float z) const noexcept 
     return surface->normal;
 }
 
-// Intersects both faces of a triangle and returns the distance along the ray.
-std::optional<float> Terrain3D::hitTriangle(const math::Ray3D& ray, math::Vec3 a, math::Vec3 b, math::Vec3 c) const noexcept {
-    constexpr float kParallel = 1e-12F;
-    const math::Vec3 edge = b - a;
-    const math::Vec3 other = c - a;
-    const math::Vec3 side = math::Vec3::cross(ray.direction, other);
-    const float determinant = math::Vec3::dot(edge, side);
-    if (std::fabs(determinant) < kParallel) {
+// Finds where a stretch of the ray inside one triangle passes through it. The gap between the ray and the ground carries over from the triangle before, so a ray through an edge or a sample that triangles share never slips between them.
+std::optional<double> Terrain3D::crossFace(const CellRay& ray, const Stretch& stretch, std::optional<double>& gap) const noexcept {
+    const std::optional<Face> face = findFace(stretch.column, stretch.row, stretch.alongZ);
+    if (!face) {
+        gap.reset();
         return std::nullopt;
     }
 
-    const float inverse = 1.0F / determinant;
-    const math::Vec3 offset = ray.origin - a;
-    const float first = math::Vec3::dot(offset, side) * inverse;
-    if (first < 0.0F || first > 1.0F) {
+    const std::array<double, 2> ends = {stretch.from, stretch.to};
+    std::array<double, 2> gaps{};
+    for (std::size_t end = 0; end < ends.size(); ++end) {
+        const math::DVec3 point = ray.origin + ray.direction * ends[end];
+        gaps[end] = point.y - face->corner - (point.x - stretch.column) * face->slopeX - (point.z - stretch.row) * face->slopeZ;
+    }
+
+    const double before = gap.value_or(gaps[0]);
+    gap = gaps[1];
+    if (gaps[0] == 0.0 || (before < 0.0) != (gaps[0] < 0.0)) {
+        return stretch.from;
+    }
+    if (gaps[1] != 0.0 && (gaps[0] < 0.0) == (gaps[1] < 0.0)) {
         return std::nullopt;
     }
 
-    const math::Vec3 turn = math::Vec3::cross(offset, edge);
-    const float second = math::Vec3::dot(ray.direction, turn) * inverse;
-    if (second < 0.0F || first + second > 1.0F) {
-        return std::nullopt;
-    }
-
-    const float distance = math::Vec3::dot(other, turn) * inverse;
-    if (distance < 0.0F || distance > ray.length) {
-        return std::nullopt;
-    }
-
-    return distance;
+    return stretch.from + (stretch.to - stretch.from) * gaps[0] / (gaps[0] - gaps[1]);
 }
 
-std::optional<math::RayHit3D> Terrain3D::hitCell(const math::Ray3D& ray, int column, int row) const noexcept {
-    const math::Vec3 corner = getCorner(column, row);
-    const math::Vec3 opposite = getCorner(column + 1, row + 1);
-    const bool diagonal = !isHoleAt(column, row) && !isHoleAt(column + 1, row + 1);
-    std::optional<float> nearest;
-    if (diagonal && !isHoleAt(column, row + 1)) {
-        nearest = hitTriangle(ray, corner, getCorner(column, row + 1), opposite);
-    }
-    if (diagonal && !isHoleAt(column + 1, row)) {
-        const std::optional<float> other = hitTriangle(ray, corner, opposite, getCorner(column + 1, row));
-        if (other && (!nearest || *other < *nearest)) {
-            nearest = other;
-        }
-    }
-    if (!nearest) {
-        return std::nullopt;
+// The distance along the ray where it leaves a cell along one axis, which is endless on the last cell of its way.
+double Terrain3D::findCellEnd(double origin, double direction, int cell) const noexcept {
+    const int way = direction > 0.0 ? options.resolution - 2 : 0;
+    if (direction == 0.0 || cell == way) {
+        return std::numeric_limits<double>::infinity();
     }
 
-    const math::Vec3 point = ray.at(*nearest);
-    const std::optional<Surface> surface = findSurface(point.x, point.z);
-    const float fraction = std::isinf(ray.length) ? 0.0F : *nearest / ray.length;
-    return math::RayHit3D{.point = point, .normal = surface ? surface->normal : math::Vec3::up(), .distance = *nearest, .fraction = fraction};
+    return (static_cast<double>(direction > 0.0 ? cell + 1 : cell) - origin) / direction;
 }
 
-// Clips the ray to the box of the terrain and walks the cells under it in order, so the first cell with a hit holds the nearest one.
+// Clips the ray to the box of the terrain and walks the triangles under it in order, so the first one that it passes through holds the nearest hit. It measures x and z in cells and y in meters, in doubles.
 std::optional<math::RayHit3D> Terrain3D::raycast(const math::Ray3D& ray) const noexcept {
-    if (!ray.origin.isFinite() || !ray.direction.isFinite() || std::isnan(ray.length)) {
+    if (!ray.origin.isFinite() || !ray.direction.isFinite() || ray.direction == math::Vec3{} || std::isnan(ray.length)) {
         return std::nullopt;
     }
 
-    const math::Box3D box = getBounds();
-    float enter = 0.0F;
-    float exit = ray.length;
-    const std::array<float, 3> origins = {ray.origin.x, ray.origin.y, ray.origin.z};
-    const std::array<float, 3> directions = {ray.direction.x, ray.direction.y, ray.direction.z};
-    const std::array<float, 3> minimums = {box.min.x, box.min.y, box.min.z};
-    const std::array<float, 3> maximums = {box.max.x, box.max.y, box.max.z};
+    // The box is wider than the ground by a sliver of a cell, so a ray finds no gap between two tiles whose places rounded apart and still crosses a flat ground.
+    constexpr double kSliver = 1e-3;
+    const auto cell = static_cast<double>(spacing);
+    const math::DVec3 offset = math::DVec3::fromVec3(ray.origin) - math::DVec3::fromVec3(options.position);
+    const math::DVec3 direction = math::DVec3::fromVec3(ray.direction);
+    const CellRay local{.origin = {offset.x / cell, offset.y, offset.z / cell}, .direction = {direction.x / cell, direction.y, direction.z / cell}};
+    const Range& root = ranges.back().front();
+    const double side = static_cast<double>(options.resolution - 1) + kSliver;
+    const double margin = kSliver * cell;
+    const std::array<double, 3> origins = {local.origin.x, local.origin.y, local.origin.z};
+    const std::array<double, 3> directions = {local.direction.x, local.direction.y, local.direction.z};
+    const std::array<double, 3> minimums = {-kSliver, static_cast<double>(root.minimum) - margin, -kSliver};
+    const std::array<double, 3> maximums = {side, static_cast<double>(root.maximum) + margin, side};
+    double enter = 0.0;
+    double exit = static_cast<double>(ray.length);
     for (std::size_t axis = 0; axis < origins.size(); ++axis) {
-        if (directions[axis] == 0.0F) {
+        if (directions[axis] == 0.0) {
             if (origins[axis] < minimums[axis] || origins[axis] > maximums[axis]) {
                 return std::nullopt;
             }
             continue;
         }
 
-        const float toMinimum = (minimums[axis] - origins[axis]) / directions[axis];
-        const float toMaximum = (maximums[axis] - origins[axis]) / directions[axis];
+        const double toMinimum = (minimums[axis] - origins[axis]) / directions[axis];
+        const double toMaximum = (maximums[axis] - origins[axis]) / directions[axis];
         enter = std::max(enter, std::min(toMinimum, toMaximum));
         exit = std::min(exit, std::max(toMinimum, toMaximum));
     }
@@ -347,42 +331,43 @@ std::optional<math::RayHit3D> Terrain3D::raycast(const math::Ray3D& ray) const n
         return std::nullopt;
     }
 
-    const int lastCell = options.resolution - 2;
-    const math::Vec3 start = ray.at(enter) - options.position;
-    int column = std::clamp(static_cast<int>(std::floor(start.x / spacing)), 0, lastCell);
-    int row = std::clamp(static_cast<int>(std::floor(start.z / spacing)), 0, lastCell);
-    const int stepColumn = ray.direction.x > 0.0F ? 1 : -1;
-    const int stepRow = ray.direction.z > 0.0F ? 1 : -1;
-    const float infinity = std::numeric_limits<float>::infinity();
-    const float deltaColumn = ray.direction.x == 0.0F ? infinity : spacing / std::fabs(ray.direction.x);
-    const float deltaRow = ray.direction.z == 0.0F ? infinity : spacing / std::fabs(ray.direction.z);
-    const std::array<float, 2> local = {ray.origin.x - options.position.x, ray.origin.z - options.position.z};
-    const float columnEdge = static_cast<float>(column + (stepColumn > 0 ? 1 : 0)) * spacing;
-    const float rowEdge = static_cast<float>(row + (stepRow > 0 ? 1 : 0)) * spacing;
-    float nextColumn = ray.direction.x == 0.0F ? infinity : (columnEdge - local[0]) / ray.direction.x;
-    float nextRow = ray.direction.z == 0.0F ? infinity : (rowEdge - local[1]) / ray.direction.z;
+    const auto lastCell = static_cast<double>(options.resolution - 2);
+    int column = static_cast<int>(std::clamp(std::floor(local.origin.x + local.direction.x * enter), 0.0, lastCell));
+    int row = static_cast<int>(std::clamp(std::floor(local.origin.z + local.direction.z * enter), 0.0, lastCell));
+    std::optional<double> gap;
+    for (double from = enter;;) {
+        const double columnEnd = findCellEnd(local.origin.x, local.direction.x, column);
+        const double rowEnd = findCellEnd(local.origin.z, local.direction.z, row);
+        const double to = std::clamp(std::min(columnEnd, rowEnd), from, exit);
 
-    for (int walked = 0; walked <= 2 * options.resolution; ++walked) {
-        if (const std::optional<math::RayHit3D> hit = hitCell(ray, column, row)) {
-            return hit;
+        // How far the ray lies past the diagonal of the cell toward z at both ends, whose change of sign parts the way through the cell between its triangles.
+        const double lead = local.origin.z - row - local.origin.x + column;
+        const double leadFrom = lead + (local.direction.z - local.direction.x) * from;
+        const double leadTo = lead + (local.direction.z - local.direction.x) * to;
+        const bool alongZ = leadFrom > 0.0 || (leadFrom == 0.0 && leadTo >= 0.0);
+        const bool parted = alongZ ? leadTo < 0.0 : leadTo > 0.0;
+        const double middle = parted ? from + (to - from) * leadFrom / (leadFrom - leadTo) : to;
+        std::optional<double> hit = crossFace(local, {.column = column, .row = row, .alongZ = alongZ, .from = from, .to = middle}, gap);
+        bool hitAlongZ = alongZ;
+        if (!hit && parted) {
+            hit = crossFace(local, {.column = column, .row = row, .alongZ = !alongZ, .from = middle, .to = to}, gap);
+            hitAlongZ = !alongZ;
+        }
+        if (hit) {
+            const auto distance = static_cast<float>(*hit);
+            return math::RayHit3D{.point = ray.at(distance), .normal = getNormal(*findFace(column, row, hitAlongZ)), .distance = distance, .fraction = ray.fractionAt(distance)};
         }
 
-        if (std::min(nextColumn, nextRow) > exit) {
+        if (std::min(columnEnd, rowEnd) >= exit) {
             return std::nullopt;
         }
-        if (nextColumn < nextRow) {
-            column += stepColumn;
-            nextColumn += deltaColumn;
+        if (columnEnd < rowEnd) {
+            column += local.direction.x > 0.0 ? 1 : -1;
         } else {
-            row += stepRow;
-            nextRow += deltaRow;
+            row += local.direction.z > 0.0 ? 1 : -1;
         }
-        if (column < 0 || row < 0 || column > lastCell || row > lastCell) {
-            return std::nullopt;
-        }
+        from = to;
     }
-
-    return std::nullopt;
 }
 
 void Terrain3D::checkBrush(const Brush& brush) const {
