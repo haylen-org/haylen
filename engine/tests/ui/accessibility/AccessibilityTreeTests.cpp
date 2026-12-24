@@ -285,7 +285,7 @@ TEST_F(AccessibilityTreeTest, ReadsTheFocusOfAnAreaWithoutControls) {
 TEST_F(AccessibilityTreeTest, NamesACellByItsPicturesAndItsTexts) {
     // clang-format off
     auto gui = mount(R"({"kind": "collection", "id": "photos", "width": 400, "height": 600, "types": {
-        "post": {"template": {"kind": "row", "children": [
+        "post": {"interactive": true, "template": {"kind": "row", "children": [
             {"kind": "image", "width": 40, "height": 40, "bind": {"accessibilityLabel": "photo"}},
             {"kind": "label", "bind": {"text": "title"}},
             {"kind": "button", "text": "Like"}
