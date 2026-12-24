@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -31,6 +32,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/BlendNodeProvider.hpp"
 #include "haylen/animation/BlendNodesClient.hpp"
+#include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/animation/TrackProvider.hpp"
@@ -563,6 +565,26 @@ TEST_F(Animator3DTest, RollsBackHowTheNextClipStarts) {
     animator.setClip("reach");
     EXPECT_EQ(animator.getSpeed(), 1.0F);
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
+}
+
+// A step before a clip joined the blend of a tree comes back without that clip, so the players of a game with rollback agree on the state of the step.
+TEST_F(Animator3DTest, RollsBackTheClipsThatJoinedATree) {
+    Animator3D animator = addAnimator(getTree()->add({.name = "Character"}));
+    animator.setSkeleton(arm());
+    animator.addClip(pace("walk", 1.0F));
+    animator.addClip(pace("run", 0.5F));
+    Animator3D::StateGraphTarget target(animator);
+    const animation::BlendTree::Leaf first{.clip = "walk", .weight = 1.0F, .key = 1};
+    target.blend(std::span(&first, 1), 1.0F);
+    core::StatePart<Animator3D> part(animator);
+    part.save(0);
+    const std::uint64_t alone = animator.computeStateHash();
+
+    const std::array<animation::BlendTree::Leaf, 2> both{{{.clip = "run", .weight = 0.5F, .key = 2}, {.clip = "walk", .weight = 0.5F, .key = 1}}};
+    target.blend(both, 1.0F);
+    app.frames(3, 1.0 / 60.0);
+    part.restore(0);
+    EXPECT_EQ(animator.computeStateHash(), alone);
 }
 
 TEST_F(Animator3DTest, RefusesLayersItCannotPlay) {

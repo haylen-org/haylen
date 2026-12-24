@@ -224,7 +224,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Queues the events that a player passed in its last move and the end of its clip when it completes.
         void queuePassed(const ClipPlayer2D& played, bool completes);
 
-        // Takes back the clips of the blend trees of a state whose clips and masks the caller checked, and hides the clips that the state does not show.
+        // Takes back the clips of the blend trees of a state whose clips and masks the caller checked, and lets go of the clips that the state does not hold.
         void restoreTree(const Animator2D::State& state);
 
         // Moves a clip and its crossfade by the time, or to the share of a pass of the leader for a layer that syncs, queuing the events that the playing clip passed.

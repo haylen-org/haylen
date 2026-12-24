@@ -404,7 +404,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Takes back the crossfade of a state whose clips the caller checked, after the player of the clip of the state took back its place.
         void restoreFade(const Animator3D::State& state);
 
-        // Takes back the clips of the blend trees of a state, after it checked every clip and mask that they name, and hides the clips that the state does not show.
+        // Takes back the clips of the blend trees of a state, after it checked every clip and mask that they name, and lets go of the clips that the state does not hold.
         void restoreTree(const Animator3D::State& state);
 
         // Moves the clips, their fades and the weights of the layers by the time, which touches nothing but the animator, so animators move on the job system.

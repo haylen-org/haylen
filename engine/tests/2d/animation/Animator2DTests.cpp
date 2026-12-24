@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -21,6 +22,7 @@
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/animation/BlendNodeProvider.hpp"
 #include "haylen/animation/BlendNodesClient.hpp"
+#include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
@@ -479,6 +481,24 @@ TEST_F(Animator2DTest, RollsBackItsClipCrossfadeAndLayersThroughAPartOfTheSnapsh
     // A state keeps the layers of its animator, so an animator with other layers refuses it.
     animator.removeLayer("flap");
     EXPECT_THROW(part.restore(8), std::invalid_argument);
+}
+
+// A step before a clip joined the blend of a tree comes back without that clip, so the players of a game with rollback agree on the state of the step.
+TEST_F(Animator2DTest, RollsBackTheClipsThatJoinedATree) {
+    Animator2D animator = addAnimator(getTree()->add({.name = "Hero"}));
+    animator.setSkeleton(hero());
+    Animator2D::StateGraphTarget target(animator);
+    const animation::BlendTree::Leaf first{.clip = "wave", .weight = 1.0F, .key = 1};
+    target.blend(std::span(&first, 1), 1.0F);
+    core::StatePart<Animator2D> part(animator);
+    part.save(0);
+    const std::uint64_t alone = animator.computeStateHash();
+
+    const std::array<animation::BlendTree::Leaf, 2> both{{{.clip = "lift", .weight = 0.5F, .key = 2}, {.clip = "wave", .weight = 0.5F, .key = 1}}};
+    target.blend(both, 1.0F);
+    app.frames(3, 1.0 / 60.0);
+    part.restore(0);
+    EXPECT_EQ(animator.computeStateHash(), alone);
 }
 
 TEST_F(Animator2DTest, RefusesWhatItCannotPlay) {

@@ -862,12 +862,10 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
     }
 }
 
-// A clip of a tree that the animator holds under the same key goes on with its player, so a restore of the same blend allocates nothing.
+// A clip of a tree that the animator holds under the same key goes on with its player, so a restore of the same blend allocates nothing. The clips take the order of the state, since the order in which the weights add up shows in the last bits of the pose, and the clips that came after the state leave.
 void AnimatorComponent2D::Entry::restoreTree(const Animator2D::State& state) {
-    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
-        leaf->shows = false;
-    }
-    for (const Animator2D::State::Leaf& saved : state.leaves) {
+    for (std::size_t index = 0; index < state.leaves.size(); ++index) {
+        const Animator2D::State::Leaf& saved = state.leaves[index];
         TreeLeaf& leaf = takeTreeLeaf(saved.key, saved.clip, saved.mask.empty() ? nullptr : &saved.mask);
         leaf.weight = saved.weight;
         leaf.additive = saved.additive;
@@ -875,8 +873,10 @@ void AnimatorComponent2D::Entry::restoreTree(const Animator2D::State& state) {
         leaf.showed = saved.shows;
         leaf.group = saved.group;
         leaf.player->restore(saved.player);
+        std::swap(treeLeaves[index], *std::ranges::find(treeLeaves, saved.key, [](const std::unique_ptr<TreeLeaf>& held) { return held->key; }));
     }
 
+    treeLeaves.resize(state.leaves.size());
     linkLeaders();
     treeWeight = state.treeWeight;
 }
