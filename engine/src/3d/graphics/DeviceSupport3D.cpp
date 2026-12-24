@@ -89,7 +89,7 @@ gpu::Device::PixelFormat DeviceSupport3D::getSplatFormat(int samples) const noex
     return half.render && half.blend && half.sample && drawsSamples(samples, kHalf) ? kHalf : gpu::Device::PixelFormat::Rgba8;
 }
 
-// The moments of the variance filters keep half floats that the device draws into and blends between texels.
+// The moments of the variance filters and the pyramids of the soft shadows keep half floats that the device draws into and blends between texels.
 bool DeviceSupport3D::drawsMoments() const noexcept {
     const gpu::Device::FormatSupport& support = capabilities.getFormat(kMomentsFormat);
     return support.render && support.sample && support.filter;
@@ -151,7 +151,7 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
     case Kind::ShadowEdges:
         return "This device blends no comparisons of the shadow maps of 3D, so the edges of the shadows show the texels of the maps.";
     case Kind::ShadowFilter:
-        return "This device draws into no images of half floats that it also filters, which the \"vsm\" and \"evsm\" shadow filters of 3D lights keep their moments in, so those lights filter their shadows with \"pcf\".";
+        return "This device draws into no images of half floats that it also filters, which the \"pcss\", \"vsm\" and \"evsm\" shadow filters of 3D lights read, so those lights filter their shadows with \"pcf\".";
     case Kind::ShadowTransmittance:
         return "This device draws into no images of half floats that it also blends, which the shadows of transparent 3D surfaces keep the light they let through in, so transmissive surfaces cast whole shadows and blended surfaces cast none.";
     case Kind::ScreenShadows:

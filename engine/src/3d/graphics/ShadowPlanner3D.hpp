@@ -112,7 +112,7 @@ class ShadowPlanner3D final {
         std::uint32_t level = 0;
     };
 
-    // A tile of the atlas: the projection of its light, its pixels in the atlas, its casters of depth and its transparent casters, each sorted by pipeline, whether one of them has a surface shader of its own, whose vertex hook may move it with the time of its world or turn it to the camera, its filter with the blur of its moments, and for the moments of a spot or point light its position with 1 over its range, which the casters write the distance from, or 0 for a cascade of the sun, whose casters write their depth.
+    // A tile of the atlas: the projection of its light, its pixels in the atlas, its casters of depth and its transparent casters, each sorted by pipeline, whether one of them has a surface shader of its own, whose vertex hook may move it with the time of its world or turn it to the camera, its filter with the blur of its moments, and for the moments of a spot or point light its position with 1 over its range, which the casters write the distance from, or 0 for a cascade of the sun, whose casters write their depth, and for the pyramid of the percentage-closer soft shadows the two numbers that turn a depth of the tile into a share of its farthest distance from the light, with 1 for a spot or point light and 0 for a cascade.
     struct Tile {
         math::Mat4 viewProjection;
         math::Rect2D pixels;
@@ -122,6 +122,7 @@ class ShadowPlanner3D final {
         lighting3d::Light3D::ShadowFilter filter = lighting3d::Light3D::ShadowFilter::Pcf;
         float blur = 0.0F;
         std::array<float, 4> momentsLight{};
+        std::array<float, 4> reach{};
     };
 
     // A tile of a spot light or of a face of a point light that a view asks the shadow cache for: the place of the light in its world and in the lights block of the view, the face of its cube, the texels it would take on a side to give each pixel of the view that it covers a texel, the place of the tile in the block of the view, and the entry of the cache that holds it.
@@ -173,7 +174,7 @@ class ShadowPlanner3D final {
         }
     };
 
-    // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters only when `moments` says that it draws into images of half floats and filters them, and the transmittance map only when `transmittance` says that it draws into images of half floats and blends them.
+    // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters and the pyramids of the soft shadows only when `moments` says that it draws into images of half floats and filters them, and the transmittance map only when `transmittance` says that it draws into images of half floats and blends them.
     ShadowPlanner3D(const graphics::Device& device, const DepthConvention3D& depth, int maxImageSize, bool moments, bool transmittance) noexcept;
 
     // Gives the shadow maps their texels on a side, or the most that fit the images of the device, before the views of a frame plan. The tiles planned before it lie in the atlas of the size before.
@@ -219,7 +220,7 @@ class ShadowPlanner3D final {
         return transmittanceDrawn;
     }
 
-    // The filter that the shadows take on the device: the one asked for, or the percentage-closer filter for a variance filter on a device without the moments.
+    // The filter that the shadows take on the device: the one asked for, or the percentage-closer filter for a softer one on a device without the moments.
     [[nodiscard]] lighting3d::Light3D::ShadowFilter getFilter(lighting3d::Light3D::ShadowFilter asked) const noexcept;
 
     // Starts the plan of a view, which then holds no tile, with what the quality gives the lights that leave their values to it and the parts of their texels that they take.

@@ -2875,7 +2875,7 @@ TEST_F(Renderer3DTest, FillsTheGridOfAFogOnlyWhereItsLightShows) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// The percentage-closer soft shadows and the variance filters draw the lit surfaces through programs of their own, whose blocks and images match what the view binds, and the tiles of the variance filters draw their moments, blur them across and blur them down into the atlas of the moments, three passes each, which the atlas keeps too.
+// The percentage-closer soft shadows and the variance filters draw the lit surfaces through programs of their own, whose blocks and images match what the view binds, the tiles of the soft shadows build the pyramids of their depths together in four passes, and the tiles of the variance filters draw their moments, blur them across and blur them down into the atlas of the moments, three passes each, which the atlas keeps too.
 TEST_F(Renderer3DTest, DrawsSoftShadowsThroughProgramsOfTheirOwn) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss});
@@ -2898,7 +2898,7 @@ TEST_F(Renderer3DTest, DrawsSoftShadowsThroughProgramsOfTheirOwn) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 4U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 7U);
-    EXPECT_EQ(getGpu().getLastFrame().passes.size(), passes - 21 - 1 + 12);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), passes - 21 - 5 + 12);
 }
 
 // A light that names no cascades takes those of the quality, in the frame after the change, and one that names them keeps them. A quality of another filter waits for the programs of the views, a later change takes its place, and one whose owner ends first changes nothing.
@@ -3203,8 +3203,8 @@ TEST(Renderer3DDeviceTest, FitsTheLightOfViewsOnTheScreenIntoTheGamutOfDisplayP3
     EXPECT_THROW(renderer.setScreenColorSpace(graphics::Texture::ColorSpace::Linear), std::invalid_argument);
 }
 
-// A device that filters no image of half floats draws the shadows of the variance filters with the percentage-closer filter and says so in the log once.
-TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloats) {
+// A device that filters no image of half floats draws the soft shadows and those of the variance filters with the percentage-closer filter and says so in the log once.
+TEST(Renderer3DDeviceTest, FiltersSoftShadowsWithPcfWhereTheDeviceFiltersNoHalfFloats) {
     // clang-format off
     const auto makeDevice = [] {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
@@ -3228,7 +3228,10 @@ TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloat
     const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
     const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
     static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
-    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Vsm}));
+    for (const lighting3d::Light3D::ShadowFilter filter : {lighting3d::Light3D::ShadowFilter::Vsm, lighting3d::Light3D::ShadowFilter::Pcss}) {
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true, .shadowFilter = filter}));
+    }
+
     Camera3D camera;
     camera.position = {0.0F, 0.0F, 10.0F};
     // clang-format off
@@ -3239,17 +3242,17 @@ TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloat
     fixture.frames(1);
     listener.stop();
 
-    // The tile draws its depths into the atlas in one pass, with no passes of moments.
+    // The two tiles draw their depths into the atlas in one pass, with no passes of moments or of pyramids.
     const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
     const gpu::NullDevice::FrameRecord& frame = device.getLastFrame();
     ASSERT_FALSE(frame.passes.empty());
-    EXPECT_EQ(frame.passes[0].draws, 2);
-    EXPECT_EQ(fixture.engine().getService<graphics3d::Renderer3D>().getStats().shadowTiles, 1U);
-    EXPECT_EQ(std::ranges::count_if(warnings, [](const std::string& line) { return line.find("\"vsm\" and \"evsm\"") != std::string::npos; }), 1);
+    EXPECT_EQ(frame.passes[0].draws, 4);
+    EXPECT_EQ(fixture.engine().getService<graphics3d::Renderer3D>().getStats().shadowTiles, 2U);
+    EXPECT_EQ(std::ranges::count_if(warnings, [](const std::string& line) { return line.find("\"pcss\", \"vsm\" and \"evsm\"") != std::string::npos; }), 1);
     const std::span<const Degradation3D> degraded = fixture.engine().getService<graphics3d::Renderer3D>().getDegradations();
     const auto filtered = std::ranges::find(degraded, Degradation3D::Kind::ShadowFilter, &Degradation3D::kind);
     ASSERT_NE(filtered, degraded.end());
-    EXPECT_EQ(filtered->count, 1U);
+    EXPECT_EQ(filtered->count, 2U);
 }
 
 TEST_F(Renderer3DTest, DrawsIntoTheCaptureThatIsOpen) {

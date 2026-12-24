@@ -343,7 +343,7 @@ class Render3DBenchmark final {
         // clang-format on
     }
 
-    // A hundred spot lights that cast shadows, each over a box on a floor, with the tiles of the atlas that the cache keeps while nothing moves, then with one box that moves in every frame, which draws the tile of its spot alone, then with every spot moving, which draws every tile in every frame, and then still again with the soft shadows of the percentage-closer and variance filters.
+    // A hundred spot lights that cast shadows, each over a box on a floor, with the tiles of the atlas that the cache keeps while nothing moves, then with one box that moves in every frame, which draws the tile of its spot alone, then with every spot moving, which draws every tile in every frame, and then still again with the soft shadows of the percentage-closer and variance filters. Last, the spots go out and a wide sun moves in every frame, whose four cascades fall from the boxes with the percentage-closer filter and then with the percentage-closer soft shadows.
     static void measureSpots3D(core::Engine& engine, BenchmarkFrames& frames) {
         graphics3d::MeshData3D floorData;
         floorData.positions = {{-40.0F, 0.0F, 40.0F}, {40.0F, 0.0F, 40.0F}, {40.0F, 0.0F, -40.0F}, {-40.0F, 0.0F, -40.0F}};
@@ -398,6 +398,23 @@ class Render3DBenchmark final {
 
             // clang-format off
             frames.measure(std::format("3D view, 100 spots with {} shadows, still", core::EnumNames<lighting3d::Light3D::ShadowFilter>::name(filter)), [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
+
+        for (const graphics3d::LightInstance3D spot : spots) {
+            world->removeLight(spot);
+        }
+
+        const graphics3d::LightInstance3D sun = world->addLight({.intensity = 3.0F, .direction = {0.4F, -1.0F, -0.3F}, .castsShadows = true, .shadowCascades = 4, .shadowDistance = 60.0F, .sourceAngle = 0.1F});
+        for (const lighting3d::Light3D::ShadowFilter filter : {lighting3d::Light3D::ShadowFilter::Pcf, lighting3d::Light3D::ShadowFilter::Pcss}) {
+            // clang-format off
+            frames.measure(std::format("3D view, a moving sun with four cascades of {} shadows", core::EnumNames<lighting3d::Light3D::ShadowFilter>::name(filter)), [world, camera, sun, filter, frame](core::Engine& current) {
+                lighting3d::Light3D light = world->getLight(sun);
+                light.shadowFilter = filter;
+                light.direction.x = ++*frame % 2 == 0 ? 0.4F : 0.41F;
+                world->setLight(sun, light);
                 current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
             });
             // clang-format on

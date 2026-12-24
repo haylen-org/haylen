@@ -497,7 +497,7 @@ vec3 haylen_environment_light(vec3 direction, float roughness) {
 @include_block haylen_shadow_atlas3d
 #endif
 #ifdef HAYLEN_LIT
-// The layers of half floats of the light. While a frame has transparent casters or variance filters, the first two lie over the atlas with the same texture coordinates. The first is the transmittance map of the shadows, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha. The second holds the moments of the depths of the tiles of the variance filters: the depth and its square, or the two warped depths and their squares of the exponential variance filter. The layers after them hold the pages of the reflection probes and of the grids of light probes, each one at the place that its record names. One texture holds them all, since a stage reads at most 16 textures on WebGL2. Every read of them names the linear sampler, since OpenGL ES and WebGL2 count a texture once for each sampler that a stage reads it through.
+// The layers of half floats of the light. While a frame has transparent casters, soft shadows or variance filters, the first two lie over the atlas with the same texture coordinates. The first is the transmittance map of the shadows, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha. The second holds the moments of the depths of the tiles of the variance filters: the depth and its square, or the two warped depths and their squares of the exponential variance filter, or at the tiles of the percentage-closer soft shadows the pyramid of their depths. The layers after them hold the pages of the reflection probes and of the grids of light probes, each one at the place that its record names. One texture holds them all, since a stage reads at most 16 textures on WebGL2. Every read of them names the linear sampler, since OpenGL ES and WebGL2 count a texture once for each sampler that a stage reads it through.
 layout(binding=7) uniform texture2DArray haylen_light_layers;
 #endif
 #if defined(HAYLEN_OCCLUSION) || defined(HAYLEN_SHADOWS)
@@ -573,6 +573,9 @@ const float kHaylenShadowOffset = 0.5;
 
 // The steepest plane that the lookups of the shadows follow, as the tangent of its angle to the light, about 84 degrees, past which a surface takes almost no light and the depth of its plane would run away.
 const float kHaylenMaxShadowSlope = 10.0;
+
+// The steepest plane that the percentage-closer soft shadows follow, about 89.4 degrees, since their wide blocks would shadow a surface that falls faster than the plane they compare it with.
+const float kHaylenMaxSoftSlope = 100.0;
 
 // Nine lookups of the hardware comparison of depths at the one level of the atlas, which the loops of the lights may run without the slopes of a pixel, each the bilinear blend of four texels, weighted into a tent five texels wide around the point, so the edge of a shadow fades over its texels as a penumbra instead of showing them. Each lookup compares the depth that the plane of the surface has at its own place, from the depth at the point and the slope of the plane, so a surface at any angle to the light never shadows itself inside the tent.
 float haylen_filter_shadow(vec2 point, float depth, vec2 slope) {
@@ -654,50 +657,156 @@ float haylen_filter_contact(vec2 point, float depth, vec2 slope, vec4 info, vec4
     return haylen_filter_penumbra(point, depth, slope, haylen_penumbra(receiver, blockers / found, texel, mode, perspective));
 }
 
-// The lookups of the percentage-closer soft shadows: sixteen points spread evenly over a disk of radius 1, which turn by a noise of the pixel so the steps between their lookups blend into grain, the widest search for casters and the widest penumbra in texels of the tile.
-const vec2 kHaylenSoftDisk[16] = vec2[16](vec2(-0.9420, -0.3991), vec2(0.9456, -0.7689), vec2(-0.0942, -0.9294), vec2(0.3450, 0.2939), vec2(-0.9159, 0.4577), vec2(-0.8154, -0.8791), vec2(-0.3828, 0.2768), vec2(0.9748, 0.7565), vec2(0.4432, -0.9751), vec2(0.5374, -0.4737), vec2(-0.2650, -0.4189), vec2(0.7920, 0.1909), vec2(-0.2419, 0.9971), vec2(-0.8141, 0.9144), vec2(0.1998, 0.7864), vec2(0.1438, -0.1410));
-const float kHaylenMaxSoftSearch = 16.0;
-const float kHaylenMaxPenumbra = 24.0;
+// The pyramid of the depths of a tile of the percentage-closer soft shadows, which lies at the place of the tile in the layer of the moments: the texels between the edge of a tile and the rectangle of its lookups, the share of the range of a level that blends into the level before, the blocks along the radius of the penumbra where a level starts, which keep the light behind an edge out of its umbra, the coarsest level, and the share of a distance that its half floats may miss, twice over.
+const float kHaylenRectMargin = 3.5;
+const float kHaylenLevelBlend = 0.15;
+const float kHaylenFilterBlocks = 2.0;
+const float kHaylenBlockLevels = 4.0;
+const float kHaylenHalfError = 0.001;
 
-// The percentage-closer soft shadows: a search over the disk through which the point sees the source of the light finds the casters in front of it, whose mean distance from the light gives the width of the penumbra by similar triangles, and the comparisons over a disk of that width blend into the share of light. A point without casters around it takes all the light, and a penumbra within the reach of the tent takes the hardening of the percentage-closer filter, so a shadow stays sharp where its caster touches it.
-float haylen_filter_soft(vec2 point, float depth, vec2 slope, vec4 info, vec4 mode, vec4 rect) {
+// The distance of a depth of the tile from the light as the pyramid keeps it, a share of the farthest distance of the tile, which a depth past either end of the tile stops at. A cascade counts it back from its far end, from -1 to 0, since what takes its light lies near that end, where half floats then hold steps far smaller than a texel however far its casters stand.
+float haylen_shadow_reach(float depth, vec4 info, vec4 mode) {
+    float inside = clamp(depth, 0.0, 1.0);
+    return info.y > 0.0 ? min(mode.w * info.y / (inside - mode.z), 1.0) : abs(inside - mode.z) - 1.0;
+}
+
+// The width of the penumbra in texels that a caster at a distance of the pyramid throws on a receiver at a distance in meters.
+float haylen_reach_penumbra(float receiver, float reach, float texel, vec4 info, vec4 mode) {
     bool perspective = info.y > 0.0;
-    bool reversed = haylen_shadow_atlas_texel.z > 0.5;
-    float receiver = haylen_shadow_distance(depth, mode, perspective);
-    float texel = perspective ? info.x * receiver : info.x;
-    float search = min(kHaylenMaxSoftSearch, max(perspective ? mode.y / texel : receiver * mode.y / texel, 1.0));
-    vec2 size = 1.0 / haylen_shadow_atlas_texel.xy;
-    float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
-    mat2 spin = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
+    float blocker = perspective ? reach / info.y : (reach + 1.0) / abs(mode.w);
+    return haylen_penumbra(receiver, blocker, texel, mode, perspective);
+}
 
-    float blockers = 0.0;
-    float found = 0.0;
-    for (int index = 0; index < 16; ++index) {
-        vec2 place = clamp(point + spin * kHaylenSoftDisk[index] * (search * haylen_shadow_atlas_texel.xy), rect.xy, rect.zw);
-        float stored = texelFetch(sampler2D(haylen_shadow_depths, haylen_nearest_sampler), ivec2(place * size), 0).r;
-        float plane = depth + dot(slope, place - point);
-        if (reversed ? stored > plane : stored < plane) {
-            blockers += haylen_shadow_distance(stored, mode, perspective);
-            found += 1.0;
+// The share of the light of a block that reaches a receiver between its nearest and its farthest distance, from the mean and the mean square of the distances between them. A block of a caster, the receiver and one surface behind it has one answer, the curve through no light at the caster and all of it at both others. Where the receiver is the farthest surface, a curve that stays near zero until close to it takes over, so casters at several distances let no light through.
+float haylen_block_light(vec4 block, float receiver) {
+    float place = clamp((receiver - block.x) / (block.y - block.x), 1e-3, 1.0);
+    float between = block.z + (block.z - block.w) / place;
+    float farthest = 2.0 * block.w - block.z;
+    return clamp(mix(between, farthest, smoothstep(0.6, 0.95, place)), 0.0, 1.0);
+}
+
+// The share of a block that a disk around the zero covers, from the first corner of the block and the radius of the disk in blocks. The chords of the disk at two places across the block and two along it measure it, so the blocks of a row or a column cover the same however the disk lies between them, and an edge has no grain.
+float haylen_cover_block(vec2 corner, float rim) {
+    vec4 places = corner.xxyy + vec4(0.2113, 0.7887, 0.2113, 0.7887);
+    vec4 chords = sqrt(max(rim * rim - places * places, 0.0));
+    vec4 low = corner.yyxx;
+    return dot(max(min(chords, low + 1.0) - max(-chords, low), 0.0), vec4(0.25));
+}
+
+// The blocks of one level of the pyramid under a disk around the point: the share of light that they let through, how far what blocks it stands before the surface weighted by the shares that they block, and the sum of those shares. A block that the rim of the disk crosses counts by the part that the disk covers, so the light has neither steps nor grain as the disk moves. Each block compares the plane of the surface at its own middle, moved toward the light by what the plane falls over half a block, so a surface at any angle to the light never shadows itself.
+vec3 haylen_read_blocks(int level, float radius, vec2 texels, float depth, vec2 slope, vec4 info, vec4 mode, ivec2 origin, int across, float first) {
+    int count = across >> level;
+    float side = first * float(1u << uint(level));
+    vec2 place = texels / side;
+    float rim = radius / side;
+    ivec2 corner = origin + (level == 0 ? ivec2(0) : ivec2(across, across - 2 * count));
+    float toward = haylen_shadow_atlas_texel.z > 0.5 ? 1.0 : -1.0;
+    float lean = toward * dot(abs(slope), haylen_shadow_atlas_texel.xy) * side * 0.5;
+    ivec2 low = ivec2(floor(place - rim));
+    ivec2 high = ivec2(floor(place + rim));
+
+    vec3 sum = vec3(0.0);
+    float total = 0.0;
+    for (int y = low.y; y <= high.y; ++y) {
+        for (int x = low.x; x <= high.x; ++x) {
+            float weight = haylen_cover_block(vec2(x, y) - place, rim);
+            if (weight <= 0.0) {
+                continue;
+            }
+
+            ivec2 index = clamp(ivec2(x, y), ivec2(0), ivec2(count - 1));
+            vec4 block = texelFetch(sampler2DArray(haylen_light_layers, haylen_linear_sampler), ivec3(corner + index, 1), 0);
+            float plane = depth + dot(slope, ((vec2(index) + 0.5) * side - texels) * haylen_shadow_atlas_texel.xy);
+            float front = haylen_shadow_reach(plane + lean, info, mode);
+            front -= abs(front) * kHaylenHalfError;
+            float middle = haylen_shadow_reach(plane, info, mode);
+            float light = 1.0;
+            if (block.x < front) {
+                light = block.y < front ? 0.0 : haylen_block_light(block, middle);
+            }
+
+            // What blocks the light stands at the mean distance of the block without its lit part, which lies at the farthest distance or before it, so several casters count by what each one covers. The gap to it runs from between the middle of the surface in the block and where it falls the most.
+            float blocked = 1.0 - light;
+            float caster = block.x + (block.y - block.x) * clamp((block.z - light) / max(blocked, 1e-3), 0.0, 1.0);
+            float gap = max(0.5 * (middle + front) - caster, 0.0);
+            sum += weight * vec3(light, blocked * gap, blocked);
+            total += weight;
         }
     }
+    return sum / total;
+}
 
-    if (found < 0.5) {
-        return 1.0;
+// The blocks under a disk at the coarsest level that has the wanted blocks along its radius, blended into the level before it at the start of its range, so a penumbra that widens across a surface shows no seam where the levels change.
+vec3 haylen_read_disk(float radius, vec2 texels, float depth, vec2 slope, vec4 info, vec4 mode, ivec2 origin, int across, float first, float coarsest, float wanted) {
+    float level = clamp(log2(radius / (first * wanted)), 0.0, coarsest);
+    float whole = floor(level);
+    vec3 found = haylen_read_blocks(int(whole), radius, texels, depth, slope, info, mode, origin, across, first);
+    float blend = 1.0 - smoothstep(0.0, kHaylenLevelBlend, level - whole);
+    if (whole < 0.5 || blend <= 0.0) {
+        return found;
     }
 
-    float penumbra = min(haylen_penumbra(receiver, blockers / found, texel, mode, perspective), kHaylenMaxPenumbra);
-    if (penumbra <= kHaylenTentReach) {
-        return haylen_filter_penumbra(point, depth, slope, penumbra);
+    return mix(found, haylen_read_blocks(int(whole) - 1, radius, texels, depth, slope, info, mode, origin, across, first), blend);
+}
+
+// The percentage-closer soft shadows: the blocks of the pyramid over the disk through which the point sees the source of the light find the casters in front of it, whose mean distance from the surface gives the width of the penumbra by similar triangles, and the blocks over a disk of that width give the share of light. A point without casters in its blocks and a penumbra within the tent take the percentage-closer filter, which reads the shadow map itself, so a shadow stays sharp where its caster touches it, and a point whose blocks are all covered takes no light.
+float haylen_filter_soft(vec2 point, float depth, vec2 slope, vec4 info, vec4 mode, vec4 rect) {
+    bool perspective = info.y > 0.0;
+    vec2 size = 1.0 / haylen_shadow_atlas_texel.xy;
+    vec2 start = rect.xy * size - kHaylenRectMargin;
+    vec2 texels = point * size - start;
+    float first = 2.0 * haylen_shadow_atlas_texel.w;
+    int across = int((rect.z - rect.x) * size.x + 2.0 * kHaylenRectMargin + 0.5) / int(first);
+    ivec2 origin = ivec2(start / haylen_shadow_atlas_texel.w + 0.5);
+    float coarsest = min(kHaylenBlockLevels, floor(log2(float(across)) - 1.5));
+
+    float receiver = haylen_shadow_distance(depth, mode, perspective);
+    float texel = perspective ? info.x * receiver : info.x;
+    float source = perspective ? mode.y / texel : receiver * mode.y / texel;
+    float search = min(source, 2.0 * first * exp2(coarsest));
+    if (search <= kHaylenTentReach) {
+        return haylen_filter_contact(point, depth, slope, info, mode, rect);
     }
 
-    float lit = 0.0;
-    for (int index = 0; index < 16; ++index) {
-        vec2 place = clamp(point + spin * kHaylenSoftDisk[index] * (penumbra * haylen_shadow_atlas_texel.xy), rect.xy, rect.zw);
-        float plane = depth + dot(slope, place - point);
-        lit += textureLod(sampler2DShadow(haylen_shadow_atlas, haylen_shadow_sampler), vec3(place, plane), 0.0);
+    // Blocks that fall along a steep surface hide the casters that stand over it by less than they fall, so the search goes on over the disk that such a caster could throw its penumbra over.
+    float reach = haylen_shadow_reach(depth, info, mode);
+    float toward = haylen_shadow_atlas_texel.z > 0.5 ? 1.0 : -1.0;
+    float fall = max(reach - haylen_shadow_reach(depth + toward * dot(abs(slope), haylen_shadow_atlas_texel.xy), info, mode), 0.0);
+    vec3 found = vec3(0.0);
+    for (int turn = 0; turn < 2; ++turn) {
+        search = max(search, first);
+        found = haylen_read_disk(search, texels, depth, slope, info, mode, origin, across, first, coarsest, 1.0);
+        if (found.z > 0.0) {
+            break;
+        }
+
+        float hidden = haylen_reach_penumbra(receiver, reach - 0.5 * search * fall, texel, info, mode);
+        if (hidden <= kHaylenTentReach) {
+            break;
+        }
+        search = min(search, hidden);
     }
-    return lit / 16.0;
+
+    if (found.z <= 0.0) {
+        return haylen_filter_contact(point, depth, slope, info, mode, rect);
+    }
+    if (found.x <= 0.0) {
+        return 0.0;
+    }
+
+    // The penumbra stops where its own blocks still tell the caster from the fall of the surface.
+    float gap = found.y / found.z;
+    float penumbra = min(haylen_reach_penumbra(receiver, reach - gap, texel, info, mode), search);
+    penumbra = min(penumbra, 2.0 * gap / max(fall, 1e-6));
+
+    // The disk of the first level holds one block at least, and the filter of the tent hands over to it as the penumbra widens.
+    float wide = smoothstep(kHaylenTentReach, max(first, 2.0 * kHaylenTentReach), penumbra);
+    if (wide <= 0.0) {
+        return haylen_filter_contact(point, depth, slope, info, mode, rect);
+    }
+
+    float lit = haylen_read_disk(max(penumbra, first), texels, depth, slope, info, mode, origin, across, first, coarsest, kHaylenFilterBlocks).x;
+    return wide < 1.0 ? mix(haylen_filter_contact(point, depth, slope, info, mode, rect), lit, wide) : lit;
 }
 
 // The smallest variance of the moments, which keeps flat surfaces from shadowing themselves.
@@ -747,7 +856,22 @@ vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float d
     vec3 two = haylen_project_shadow(tile, receiver + second) - coordinate;
     float determinant = one.x * two.y - two.x * one.y;
     vec2 slope = abs(determinant) > 1e-12 ? vec2(one.z * two.y - two.z * one.y, one.x * two.z - two.x * one.z) / determinant : vec2(0.0);
-    slope *= min(1.0, kHaylenMaxShadowSlope * facing / max(angle, 1e-4));
+
+    // The transmittance map adds a number of its own to the mode of the filter.
+    vec4 mode = haylen_shadow_filters[tile];
+    bool tinted = mode.x > kHaylenTransmittanceMode - 0.5;
+    if (tinted) {
+        mode.x -= kHaylenTransmittanceMode;
+    }
+
+    float steepest = kHaylenMaxShadowSlope;
+    if (HAYLEN_PCSS) {
+        if (mode.x > 0.5 && mode.x < 1.5) {
+            steepest = kHaylenMaxSoftSlope;
+        }
+    }
+    float followed = min(1.0, steepest * facing / max(angle, 1e-4));
+    slope *= followed;
 
     // A texel of the tile holds the depth of its middle, which the plane leaves by its slope over half a texel and the blend of four texels by a whole one, so the depth moves toward the light by that much.
     float toward = haylen_project_shadow(tile, receiver + l * texel).z - coordinate.z;
@@ -757,12 +881,8 @@ vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float d
     vec4 rect = haylen_shadow_rects[tile];
     vec2 clamped = clamp(place, rect.xy, rect.zw);
     float depth = coordinate.z + spread + dot(slope, clamped - coordinate.xy);
-    vec4 mode = haylen_shadow_filters[tile];
-    vec3 tint = vec3(1.0);
-    if (mode.x > kHaylenTransmittanceMode - 0.5) {
-        mode.x -= kHaylenTransmittanceMode;
-        tint = haylen_shadow_tint(clamped, depth, slope);
-    }
+    vec3 tint = tinted ? haylen_shadow_tint(clamped, depth, slope) : vec3(1.0);
+
     // A constant stands alone in its condition, so the targets that compile its value leave the filter out of the variants without it.
     if (HAYLEN_MOMENTS) {
         if (mode.x > 1.5) {
@@ -773,6 +893,8 @@ vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float d
     }
     if (HAYLEN_PCSS) {
         if (mode.x > 0.5) {
+            // Past the steepest plane that the lookups follow, the source shrinks with the light that the surface takes, since its blocks would lie off the surface.
+            mode.y *= followed;
             return tint * haylen_filter_soft(clamped, depth, slope, info, mode, rect);
         }
     }

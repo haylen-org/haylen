@@ -3410,6 +3410,113 @@ TEST_P(GpuRenderer3DTest, HardensTheShadowOfAnEdgeWhereItsCasterMeetsItsReceiver
     EXPECT_LT(hardAway * 2.0F, away) << "The edge of a sun without a size is " << hardAway << " pixels wide 5 meters from the wall, against " << away << " pixels for a sun of 0.05 radians.";
 }
 
+// A slab ends straight above the middle of a floor, under a sun and under a spot with a source of a medium and of a large size, and an orthographic view looks at the floor from under the slab. The penumbra runs evenly along the edge without grain, rises across it from full shadow to full light, and is as wide as the size of the source throws it from the height of the slab.
+TEST_P(GpuRenderer3DTest, SpreadsAWidePenumbraWithoutGrain) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    using Type = lighting3d::Light3D::Type;
+    constexpr int kSide = 256;
+    constexpr float kView = 10.0F;
+    constexpr float kSlab = 4.0F;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, -30.0F}, {-30.0F, 0.0F, -30.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    addLit(makeCube(1.0F), math::Mat4::compose({-15.0F, kSlab, 0.0F}, math::Quat::identity(), {30.0F, 0.1F, 40.0F}));
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = kView;
+    camera.position = {0.0F, 3.0F, 0.01F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    camera.samples = 1;
+
+    for (const Type type : {Type::Directional, Type::Spot}) {
+        for (const float radius : {0.3F, 0.6F}) {
+            // The spot hangs as far over the slab as the slab over the floor, so its source throws a penumbra of its own size.
+            lighting3d::Light3D options{.type = type, .intensity = math::Math::kPi, .position = {0.0F, 2.0F * kSlab, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .range = 30.0F, .outerConeAngle = 0.9F, .shadowCascades = 1, .shadowDistance = 10.0F, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss, .sourceRadius = radius, .sourceAngle = 2.0F * std::atan(radius / kSlab)};
+            options.intensity = type == Type::Directional ? math::Math::kPi : 60.0F * math::Math::kPi;
+            const graphics3d::LightInstance3D light = world->addLight(options);
+            const graphics::Image plain = readScene();
+            options.castsShadows = true;
+            world->setLight(light, options);
+            const graphics::Image image = readScene();
+            world->removeLight(light);
+
+            const std::string name = std::format("a source of {} meters of a light of type {}", radius, static_cast<int>(type));
+            std::vector<float> means;
+            float grain = 0.0F;
+            for (int x = kSide / 4; x < kSide * 3 / 4; ++x) {
+                float least = 2.0F;
+                float most = 0.0F;
+                float sum = 0.0F;
+                for (int y = kSide / 4; y < kSide * 3 / 4; ++y) {
+                    const float share = readLight(image, x, y) / readLight(plain, x, y);
+                    least = std::min(least, share);
+                    most = std::max(most, share);
+                    sum += share;
+                }
+
+                means.push_back(sum / static_cast<float>(kSide / 2));
+                grain = std::max(grain, most - least);
+            }
+
+            EXPECT_LT(grain, 0.03F) << name;
+            EXPECT_LT(means.front(), 0.01F) << name;
+            EXPECT_GT(means.back(), 0.99F) << name;
+            for (std::size_t column = 1; column < means.size(); ++column) {
+                EXPECT_GE(means[column], means[column - 1] - 0.01F) << name << " at column " << column;
+            }
+
+            // The light of a disk rises from a tenth to nine tenths over 1.37 times its radius.
+            // clang-format off
+            const auto count = std::ranges::count_if(means, [](float mean) { return mean > 0.1F && mean < 0.9F; });
+            // clang-format on
+            const float width = static_cast<float>(count) * kView / static_cast<float>(kSide);
+            EXPECT_NEAR(width, 1.37F * radius, 0.25F * radius) << name;
+        }
+    }
+}
+
+// A floor without a caster under a sun of the largest size takes all of its light, however low the sun stands: the wide blocks of the soft shadows hold the slope of the floor, which never shadows itself.
+TEST_P(GpuRenderer3DTest, KeepsAFloorUnderALowWideSunInFullLight) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, -60.0F}, {-60.0F, 0.0F, -60.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    camera.position = {0.0F, 6.0F, 10.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    camera.samples = 1;
+
+    for (const float height : {0.05F, 0.15F, 0.5F}) {
+        lighting3d::Light3D sun{.intensity = 0.8F * math::Math::kPi / std::sin(height), .direction = {std::cos(height) * 0.8F, -std::sin(height), std::cos(height) * 0.6F}, .shadowCascades = 2, .shadowDistance = 40.0F, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss, .sourceAngle = lighting3d::Light3D::kMaxSourceAngle};
+        const graphics3d::LightInstance3D light = world->addLight(sun);
+        const graphics::Image plain = readScene();
+        sun.castsShadows = true;
+        world->setLight(light, sun);
+        const graphics::Image image = readScene();
+        world->removeLight(light);
+
+        float least = 2.0F;
+        for (int y = kSide / 2; y < kSide; ++y) {
+            for (int x = 0; x < kSide; ++x) {
+                least = std::min(least, readLight(image, x, y) / readLight(plain, x, y));
+            }
+        }
+
+        EXPECT_GT(least, 0.98F) << "under a sun " << height << " radians over the horizon";
+    }
+}
+
 // A wall in an orthographic view takes the light of 128 small lamps, each 10 centimeters in front of the center of a pixel with a range of 20 centimeters and the intensity that gives that pixel the light of a sun of pi lux, so every lamp lights its pixel through the clusters of the view as it would alone, and the pixels between the lamps stay dark.
 TEST_P(GpuRenderer3DTest, LightsEveryPixelWithEveryLampOfItsCluster) {
     constexpr int kSide = 256;

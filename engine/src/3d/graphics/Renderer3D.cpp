@@ -2194,6 +2194,20 @@ struct Renderer3D::State {
         std::array<float, 4> origin{};
     };
 
+    // The blocks of the passes that build the pyramids of the soft shadows: the first texel of what a pass reads with the texels on a side that a texel of its image takes, or for the whole pyramid the blocks on a side of its first level, the first pixel that it draws, and for the first level the numbers that turn a depth into a distance.
+    struct ShadowPyramidBlock {
+        std::array<float, 4> source{};
+        std::array<float, 4> origin{};
+        std::array<float, 4> reach{};
+    };
+
+    // The passes that build the pyramids of the soft shadows, by the key of their pipelines among those of the tiles: the first level from the depths, a later level from an earlier one, and the whole pyramid into the layer of the moments.
+    enum class ShadowPyramidPass : std::uint8_t {
+        Depths = 3,
+        Blocks = 4,
+        Whole = 5,
+    };
+
     // The tiles of moments of the smallest side that fit across the layers of the light.
     static constexpr int kMomentsAcrossLayers = 64;
 
@@ -2858,6 +2872,10 @@ struct Renderer3D::State {
     void drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
     void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, int layer, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
     [[nodiscard]] MomentsScratch& getMomentsScratch(int size);
+    void drawShadowPyramids(std::span<const ShadowPlanner3D::Tile* const> tiles);
+    void beginShadowPyramids(gpu::Device::Image image, gpu::Device::Load load, int layer = 0);
+    void drawShadowPyramid(ShadowPyramidPass pass, const math::Rect2D& pixels, const ShadowPyramidBlock& block, std::span<const gpu::Device::Image> images);
+    [[nodiscard]] gpu::Device::Pipeline getShadowPyramidPipeline(ShadowPyramidPass pass);
     [[nodiscard]] gpu::Device::Pipeline getTilesPipeline(bool blur);
     [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
     void drawSurfaces(View& view);
@@ -3158,7 +3176,7 @@ struct Renderer3D::State {
     graphics::Buffer instanceIndices;
     std::size_t indexCapacity = 0;
 
-    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the texels on a side that the shadow maps took last, the atlas of the moments of the variance filters, with the images of each side of a tile that their blur passes through, and the transmittance map over it.
+    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the texels on a side that the shadow maps took last, the atlas of the moments of the variance filters, with the images of each side of a tile that their blur passes through, the two images that the pyramids of the soft shadows take turns in with the tiles that build theirs, and the transmittance map over it.
     ShadowPlanner3D planner;
     ShadowCache3D shadowCache;
     int shadowMapSize = 0;
@@ -3169,6 +3187,8 @@ struct Renderer3D::State {
     graphics::Texture shadowAtlas;
     graphics::GpuObject<gpu::Device::Sampler> shadowSampler;
     std::array<MomentsScratch, 5> momentsScratch;
+    std::array<graphics::GpuObject<gpu::Device::Image>, 2> shadowPyramids;
+    std::vector<const ShadowPlanner3D::Tile*> shadowPyramidTiles;
     std::optional<graphics::Shader> tilesShader;
 
     // The format of the stencil images of the volumes and planar shadows, none on a device that draws no depth with stencil, and their programs.
@@ -9073,7 +9093,7 @@ void Renderer3D::State::resizeShadows() {
     }
 }
 
-// The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows. A device that samples no depth format draws its views without shadows, one without the moments filters the shadows of their lights by the percentage-closer filter, and one without the transmittance map casts the shadows of transmissive surfaces into the atlas and none of blended ones.
+// The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows. A device that samples no depth format draws its views without shadows, one without half floats that it filters softens the shadows of its lights by the percentage-closer filter alone, and one without the transmittance map casts the shadows of transmissive surfaces into the atlas and none of blended ones.
 void Renderer3D::State::prepareShadows() {
     const bool planned = std::ranges::any_of(std::span(views).first(viewCount), [](const View& view) { return view.shadows.hasTiles(); });
     if (planned && !shadowAtlas.isValid()) {
@@ -9143,14 +9163,14 @@ std::size_t Renderer3D::State::countCaustics(const ShadowPlanner3D::Tile& tile, 
     // clang-format on
 }
 
-// The transmittance map and the moments lie over the shadow atlas at a size of their own, so a tile reads them at the texture coordinates of its depths, as the first two layers of the light, which stay from the first frame on in which a light takes a variance filter or a tile has transparent casters. The lit surfaces read the transmittance map only in the tiles whose transparent casters drew their part of it. The records of the reflection probes name the layers after them, so the frame asks for them before it writes any.
+// The transmittance map and the moments lie over the shadow atlas at a size of their own, so a tile reads them at the texture coordinates of its depths, as the first two layers of the light, which stay from the first frame on in which a light takes soft shadows or a variance filter or a tile has transparent casters. The lit surfaces read the transmittance map only in the tiles whose transparent casters drew their part of it. The records of the reflection probes name the layers after them, so the frame asks for them before it writes any.
 void Renderer3D::State::prepareShadowLayers() {
     static_assert(kTransmittanceFormat == LightLayers3D::kFormat && kMomentsFormat == LightLayers3D::kFormat);
     bool moments = false;
     bool transparent = false;
     for (std::size_t index = 0; index < viewCount; ++index) {
         const ShadowPlanner3D::Plan& plan = views[index].shadows;
-        moments = moments || plan.moments;
+        moments = moments || plan.moments || plan.pcss;
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
             transparent = transparent || !plan.cascades[cascade].transparent.empty();
         }
@@ -9758,7 +9778,7 @@ void Renderer3D::State::preskinCasters() {
     }
 }
 
-// The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas when the cache holds no tile, a cascade of moments draws its moments, blurs them into its tile of the atlas of the moments and draws its part of the transmittance map while its moments wait in the images of its side, and then the transparent casters of the cascades of depths draw their parts of the transmittance map, whose caustics read the depths of the cascades. The views of a group camera read the cascades that the view leading them drew, while the atlas still holds them.
+// The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas when the cache holds no tile, the cascades of soft shadows then build their pyramids, a cascade of moments draws its moments, blurs them into its tile of the atlas of the moments and draws its part of the transmittance map while its moments wait in the images of its side, and then the transparent casters of the cascades of depths draw their parts of the transmittance map, whose caustics read the depths of the cascades. The views of a group camera read the cascades that the view leading them drew, while the atlas still holds them.
 void Renderer3D::State::drawShadows(View& view) {
     drawLocalShadows();
     const View& leader = views[view.leader];
@@ -9799,6 +9819,15 @@ void Renderer3D::State::drawCascades(const View& leader) {
     }
 
     composer.endPass();
+    if (plan.cascades[0].filter == lighting3d::Light3D::ShadowFilter::Pcss) {
+        shadowPyramidTiles.clear();
+        for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
+            shadowPyramidTiles.push_back(&plan.cascades[cascade]);
+        }
+
+        drawShadowPyramids(shadowPyramidTiles);
+    }
+
     drawCascadeTransmittance(leader);
 }
 
@@ -9921,7 +9950,7 @@ bool Renderer3D::State::keepsTile(std::size_t index, const TileWaits& before) {
     return false;
 }
 
-// The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, the tiles of moments one by one, each with its part of the transmittance map while its moments wait in the images of its side, and then the parts of the transmittance map of the other tiles with transparent casters, whose caustics read the depths of their tiles.
+// The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, then the pyramids of those of soft shadows, the tiles of moments one by one, each with its part of the transmittance map while its moments wait in the images of its side, and then the parts of the transmittance map of the other tiles with transparent casters, whose caustics read the depths of their tiles.
 void Renderer3D::State::drawLocalShadows() {
     if (localDrawn) {
         return;
@@ -9949,6 +9978,14 @@ void Renderer3D::State::drawLocalShadows() {
         }
 
         composer.endPass();
+        shadowPyramidTiles.clear();
+        for (const ShadowCache3D::Entry& entry : entries) {
+            if (entry.isDirty() && entry.tile.filter == lighting3d::Light3D::ShadowFilter::Pcss) {
+                shadowPyramidTiles.push_back(&entry.tile);
+            }
+        }
+
+        drawShadowPyramids(shadowPyramidTiles);
     }
 
     for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -10353,6 +10390,112 @@ Renderer3D::State::MomentsScratch& Renderer3D::State::getMomentsScratch(int size
     scratch.depth = device.makeImage({.width = size, .height = size, .format = *deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-moments3d-depth"});
     scratch.blurred = device.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-blurred"});
     return scratch;
+}
+
+// The pyramids of the tiles of soft shadows, which all lie in one half of the atlas, build together in four passes: the first level from the depths of the atlas into one image, the second and the third from it into the other, the last two from the third back into the first image, and the whole pyramids into the layer of the moments, which keeps the rest of what it holds. The two images keep a pyramid at the place of its tile in the half, squeezed to half of its height, since a pyramid takes the upper half of its tile.
+void Renderer3D::State::drawShadowPyramids(std::span<const ShadowPlanner3D::Tile* const> tiles) {
+    if (tiles.empty()) {
+        return;
+    }
+
+    const int across = planner.getLayerHeight();
+    for (graphics::GpuObject<gpu::Device::Image>& image : shadowPyramids) {
+        if (!image.isValid()) {
+            image = device.makeImage({.width = across, .height = across / 2, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shadows3d-pyramid"});
+        }
+    }
+
+    const gpu::Device::Image even = shadowPyramids[0].get();
+    const gpu::Device::Image odd = shadowPyramids[1].get();
+    const auto half = static_cast<float>(across);
+    const float texels = 2.0F * planner.getLayerRatio();
+    // clang-format off
+    const auto place = [half](const math::Rect2D& pixels) {
+        return math::Rect2D{std::fmod(pixels.x, half), pixels.y * 0.5F, pixels.width * 0.5F, pixels.width * 0.5F};
+    };
+    const auto placeLevel = [](const math::Rect2D& first, int level) {
+        const float side = std::ldexp(first.width, -level);
+        return math::Rect2D{first.x + first.width, first.y + first.width - 2.0F * side, side, side};
+    };
+    const auto drawLevel = [&](gpu::Device::Image image, const math::Rect2D& from, const math::Rect2D& into) {
+        const ShadowPyramidBlock block{.source = {from.x, from.y, from.width / into.width, 0.0F}, .origin = {into.x, into.y, 0.0F, 0.0F}};
+        drawShadowPyramid(ShadowPyramidPass::Blocks, into, block, std::span(&image, 1));
+    };
+    // clang-format on
+
+    beginShadowPyramids(even, gpu::Device::Load::DontCare);
+    const gpu::Device::Image atlas = shadowAtlas.getResource()->getImage();
+    for (const ShadowPlanner3D::Tile* tile : tiles) {
+        const math::Rect2D first = place(planner.getLayerPixels(tile->pixels));
+        const ShadowPyramidBlock block{.source = {tile->pixels.x, tile->pixels.y, texels, 0.0F}, .origin = {first.x, first.y, 0.0F, 0.0F}, .reach = tile->reach};
+        drawShadowPyramid(ShadowPyramidPass::Depths, first, block, std::span(&atlas, 1));
+    }
+
+    composer.endPass();
+    beginShadowPyramids(odd, gpu::Device::Load::DontCare);
+    for (const ShadowPlanner3D::Tile* tile : tiles) {
+        const math::Rect2D first = place(planner.getLayerPixels(tile->pixels));
+        drawLevel(even, first, placeLevel(first, 1));
+        drawLevel(even, first, placeLevel(first, 2));
+    }
+
+    composer.endPass();
+    beginShadowPyramids(even, gpu::Device::Load::Keep);
+    for (const ShadowPlanner3D::Tile* tile : tiles) {
+        const math::Rect2D first = place(planner.getLayerPixels(tile->pixels));
+        drawLevel(odd, placeLevel(first, 2), placeLevel(first, 3));
+        drawLevel(odd, placeLevel(first, 2), placeLevel(first, 4));
+    }
+
+    composer.endPass();
+    beginShadowPyramids(lightLayers.getImage(), gpu::Device::Load::Keep, LightLayers3D::kMomentsLayer);
+    const std::array<gpu::Device::Image, 2> both{even, odd};
+    for (const ShadowPlanner3D::Tile* tile : tiles) {
+        const math::Rect2D placed = planner.getLayerPixels(tile->pixels);
+        const math::Rect2D first = place(placed);
+        const ShadowPyramidBlock block{.source = {first.x, first.y, first.width, 0.0F}, .origin = {placed.x, placed.y, 0.0F, 0.0F}};
+        drawShadowPyramid(ShadowPyramidPass::Whole, {placed.x, placed.y, placed.width, first.width}, block, both);
+    }
+
+    composer.endPass();
+}
+
+void Renderer3D::State::beginShadowPyramids(gpu::Device::Image image, gpu::Device::Load load, int layer) {
+    const gpu::Device::ColorAttachment color{.image = image, .layer = layer, .load = load, .store = gpu::Device::Store::Store};
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-shadows3d-pyramid-pass"});
+    ++stats.passes;
+}
+
+void Renderer3D::State::drawShadowPyramid(ShadowPyramidPass pass, const math::Rect2D& pixels, const ShadowPyramidBlock& block, std::span<const gpu::Device::Image> images) {
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    gpu.applyPipeline(getShadowPyramidPipeline(pass));
+
+    gpu::Device::Bindings bindings;
+    std::ranges::copy(images, bindings.textures.begin());
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu.applyBindings(bindings);
+
+    // Only the first level turns depths into distances, so the blocks of the other passes hold no numbers for it.
+    const std::size_t size = pass == ShadowPyramidPass::Depths ? sizeof(ShadowPyramidBlock) : offsetof(ShadowPyramidBlock, reach);
+    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(kTilesBlock, std::as_bytes(std::span(&block, 1)).first(size));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+}
+
+gpu::Device::Pipeline Renderer3D::State::getShadowPyramidPipeline(ShadowPyramidPass pass) {
+    const auto key = static_cast<std::uint64_t>(pass);
+    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    const std::string_view name = pass == ShadowPyramidPass::Depths ? "shadowtiles3d_depths" : (pass == ShadowPyramidPass::Blocks ? "shadowtiles3d_blocks" : "shadowtiles3d_pyramid");
+    const gpu::Device::ColorTarget color{.format = kMomentsFormat};
+    const graphics::Shader::Program& program = tilesShader->getProgram(device, name);
+    return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-shadows3d-pyramid"}));
 }
 
 // The clear of a tile writes the farthest depth through a depth test that always passes, and the blur writes the half floats of the moments.

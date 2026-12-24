@@ -120,7 +120,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `shadowAtlas` | The shadow maps, which take fewer texels on a side than they ask for. | Lights |
 | `shadowTiles` | The shadow maps of spot and point lights that shrink because many lights share the atlas. | Shadow maps |
 | `shadowEdges` | The edges of shadows, which show the texels of their maps. | Lights |
-| `shadowFilter` | The filters `'vsm'` and `'evsm'`, which draw as `'pcf'`. | Lights |
+| `shadowFilter` | The filters `'pcss'`, `'vsm'` and `'evsm'`, which draw as `'pcf'`. | Lights |
 | `shadowTransmittance` | The shadows of blended and transmissive surfaces, whole or absent. | Surfaces |
 | `screenShadows` | The shadow volumes and planar shadows, which the device cannot draw. | Lights |
 | `screenShadowsCut` | The lights past the three that a view gives contact shadows, shadow volumes or planar shadows. | Lights |

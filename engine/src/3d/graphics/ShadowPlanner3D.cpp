@@ -134,8 +134,7 @@ ShadowPlanner3D::Cast ShadowPlanner3D::getCast(const Material3D& material) const
 }
 
 lighting3d::Light3D::ShadowFilter ShadowPlanner3D::getFilter(lighting3d::Light3D::ShadowFilter asked) const noexcept {
-    const bool moments = asked == lighting3d::Light3D::ShadowFilter::Vsm || asked == lighting3d::Light3D::ShadowFilter::Evsm;
-    return moments && !momentsDrawn ? lighting3d::Light3D::ShadowFilter::Pcf : asked;
+    return momentsDrawn ? asked : lighting3d::Light3D::ShadowFilter::Pcf;
 }
 
 void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera, const Quality3D::Shadows& quality, const Shares& shares) const noexcept {
@@ -232,8 +231,15 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
 
         // Each side takes a step of the square of the sphere and two texels to spare, and its first texel lies on the grid of its texels, which stands in the world, so the edges of the shadows hold still as the origin moves.
         const auto size = static_cast<float>(texels);
-        const float width = fitSide((fit.right - fit.left) * (1.0F + 2.0F / size), radius * 2.0F);
-        const float height = fitSide((fit.top - fit.bottom) * (1.0F + 2.0F / size), radius * 2.0F);
+        float width = fitSide((fit.right - fit.left) * (1.0F + 2.0F / size), radius * 2.0F);
+        float height = fitSide((fit.top - fit.bottom) * (1.0F + 2.0F / size), radius * 2.0F);
+
+        // The soft shadows measure their penumbra in texels, so theirs are square and the penumbra is as wide along every direction.
+        if (filter == lighting3d::Light3D::ShadowFilter::Pcss) {
+            width = std::max(width, height);
+            height = width;
+        }
+
         const float texelWidth = width / size;
         const float texelHeight = height / size;
         const float left = snapSide(fit.left, texelWidth, world.getOrigin(), lightView.getRow(0));
@@ -418,6 +424,7 @@ void ShadowPlanner3D::fillTile(Tile& tile, Slot& slot, const lighting3d::Light3D
     slot.info = info;
     slot.rect = makeRect(pixels);
     slot.filter = makeFilter(light, filter, projection, perspective);
+    tile.reach = {slot.filter[2], perspective ? slot.filter[3] / light.range : 0.0F, perspective ? 1.0F : 0.0F, 0.0F};
 }
 
 // Every filter turns a depth of the tile into a distance from the light, which the percentage-closer filters measure the penumbra with and scattering surfaces the thickness that the light crosses: for a perspective, whose depth runs as `a + b / distance`, the distance is `b / (depth - a)`, and for a cascade, whose depth runs evenly from its near plane, the distance from that plane is `(depth - a) / b`. Depths count from 0 to 1 as the lookups of the tile do, so the numbers take the range of depth of the device and its direction from the projection. The percentage-closer filters, with or without the soft shadows, also take the size of the source of the light, and the variance filters 1 over the range of a spot or point light.

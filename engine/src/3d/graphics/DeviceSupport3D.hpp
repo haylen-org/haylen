@@ -84,7 +84,7 @@ class DeviceSupport3D final {
     // The format of the layer of the clouds of splats of a view with the samples.
     [[nodiscard]] gpu::Device::PixelFormat getSplatFormat(int samples) const noexcept;
 
-    // Whether the atlas keeps the moments of the variance filters and the light that transparent casters let through.
+    // Whether the atlas keeps the moments of the variance filters with the pyramids of the soft shadows and the light that transparent casters let through.
     [[nodiscard]] bool drawsMoments() const noexcept;
     [[nodiscard]] bool drawsTransmittance() const noexcept;
 
