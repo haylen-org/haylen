@@ -288,7 +288,7 @@ The command `haylen sdk build` with the Apple targets builds the Apple SDK into 
 3. The script `haylen-framework.cmake` merges both into `libhaylen.a`, and the Lua layer of `haylen-install.cmake` with the player into `libhaylen-lua.a`. It writes `haylen-apple.json` with the lists of system frameworks in `haylen-app.cmake`, the same lists that `haylen_link_runtime_platform` links into CMake apps, and the preprocessor definitions that C++ sources compile with against the headers.
 4. The tool `lipo` joins the architectures of a slice, and `xcodebuild -create-xcframework` joins the slices of each framework. A slice that the SDK folder holds from the same engine sources and configuration stays, so building one slice later adds it.
 5. The tool `codesign` signs both frameworks ad hoc with `--sign -` and `--timestamp=none`, and `codesign --verify --strict` checks the signatures, so Xcode takes them as signed and a broken signature stops the build of the SDK.
-6. The engine port copies `haylen-apple.json`, the privacy manifest of the engine, its Swift helpers, the headers and the CMake package that gives native libraries `haylen::native` into the SDK folder, and lists them in `haylen-sdk.json`.
+6. The component `haylen-framework` of `cmake --install` holds the two libraries of each architecture with the headers, their digest and the CMake package of native libraries. The engine port copies `haylen-apple.json`, the privacy manifest of the engine, its Swift helpers, the headers and the CMake package that gives native libraries `haylen::native` into the SDK folder, and lists them in `haylen-sdk.json`.
 
 | Slice | Architectures | Built with |
 | --- | --- | --- |

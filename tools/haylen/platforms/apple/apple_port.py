@@ -42,7 +42,6 @@ class ApplePort(EnginePort):
     TOOLS = ("xcodebuild", "cmake", "ninja", "haylen-shaderc")
     BUILD = "haylen-framework"
     FRAMEWORK_COMPONENT = "haylen-framework"
-    SDK_COMPONENT = "haylen-sdk"
 
     @dataclass(frozen=True)
     class Slice:
@@ -97,7 +96,6 @@ class ApplePort(EnginePort):
             built[target.slice] = ApplePort.Slice(target, library, lua, architectures, components[0] / SdkSlice.SHADERS_FOLDER, licenses)
         if component is None:
             raise UnsupportedTargetError("The request names no slice of the Apple SDK to build.")
-        installed = self.install_headers(component.parent, configuration)
 
         # The libraries of the slices that stay come out of the frameworks before they are made again.
         staging = request.folder.parent / f"{request.folder.name}.slices"
@@ -116,8 +114,8 @@ class ApplePort(EnginePort):
             slices[target.slice] = ApplePort.Slice(target, Path(library), Path(lua), entry.architectures, shaders, ApplePort.located(copy, licenses))
         slices |= built
 
-        shared = ApplePort.install_shared(request.folder, installed, component)
-        manifest = self.create_sdk(request.folder, request.revision, request.configuration, slices, installed / "include", shared)
+        shared = ApplePort.install_shared(request.folder, component)
+        manifest = self.create_sdk(request.folder, request.revision, request.configuration, slices, component / "include", shared)
         Folders.remove(staging)
         return manifest
 
@@ -243,13 +241,6 @@ class ApplePort(EnginePort):
         self.context.terminal.step(f'Checking the symbols that the slice "{target.slice}" exports')
         AppleSymbolCheck(self.context).check(library, target.sdk)
 
-    def install_headers(self, tree: Path, configuration: str) -> Path:
-        """Installs the SDK component of an engine tree beside it, whose headers, the same in every slice, go into the frameworks and the SDK folder."""
-        installed = tree / "sdk"
-        Folders.remove(installed)
-        CMakeTree(self.context, tree).install(ApplePort.SDK_COMPONENT, installed, configuration)
-        return installed
-
     def join(self, libraries: list[Path], output: Path) -> Path:
         """Joins the libraries of the architectures of a slice with `lipo`, or returns the one library of a slice of one architecture."""
         if len(libraries) == 1:
@@ -274,13 +265,12 @@ class ApplePort(EnginePort):
         return {(entry["SupportedPlatform"], entry.get("SupportedPlatformVariant")): entry["LibraryIdentifier"] for entry in info["AvailableLibraries"]}
 
     @staticmethod
-    def install_shared(folder: Path, installed: Path, component: Path) -> dict[str, str]:
-        """Installs the files that every slice shares and returns them by their names: the headers from the SDK component of an engine tree, the CMake package of native libraries and the settings of Apple projects from its framework component, and the privacy manifest and the Swift helpers of the engine."""
+    def install_shared(folder: Path, component: Path) -> dict[str, str]:
+        """Installs the files that every slice shares and returns them by their names: the headers, the CMake package of native libraries and the settings of Apple projects from the framework component of an engine tree, and the privacy manifest and the Swift helpers of the engine."""
         Folders.remove(folder / "include")
-        shutil.copytree(installed / "include", folder / "include")
+        shutil.copytree(component / "include", folder / "include")
         Folders.remove(folder / "lib" / "cmake")
         shutil.copytree(component / "lib" / "cmake", folder / "lib" / "cmake")
-        shutil.copy2(EngineSdkTree.package_folder(installed) / AppleSdkFiles.HEADERS_DIGEST_NAME, folder / "lib" / "cmake" / "haylen" / AppleSdkFiles.HEADERS_DIGEST_NAME)
         shutil.copy2(component / "share" / "haylen" / AppleSdkFiles.SETTINGS_NAME, folder / AppleSdkFiles.SETTINGS_NAME)
         shutil.copy2(Repository.ENGINE / "platform" / "apple" / AppleSdkFiles.PRIVACY_NAME, folder / AppleSdkFiles.PRIVACY_NAME)
         Folders.remove(folder / AppleSdkFiles.SWIFT_HELPERS_NAME)

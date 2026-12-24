@@ -44,14 +44,16 @@ class ApplePortTest:
         recorded.commands.append(command)
         if command[:2] == ["cmake", "--install"]:
             prefix = Path(command[command.index("--prefix") + 1])
-            if command[command.index("--component") + 1] == "haylen-sdk":
-                (prefix / "include" / "haylen").mkdir(parents=True)
-                package = prefix / "lib" / "cmake" / "haylen"
-                package.mkdir(parents=True)
-                for name in ("haylen-config.cmake", AppleSdkFiles.HEADERS_DIGEST_NAME):
-                    (package / name).write_text(name, encoding="utf-8")
-                return
-            for name in ("lib/libhaylen.a", "lib/libhaylen-lua.a", "lib/cmake/haylen/haylen-config.cmake", "share/haylen/shaders/haylen-shaders/mesh3d.shader"):
+            # The build of a slice makes the libraries of the frameworks alone, so an install of any other component finds none of its files.
+            assert command[command.index("--component") + 1] == "haylen-framework"
+            (prefix / "include" / "haylen").mkdir(parents=True)
+            for name in (
+                "lib/libhaylen.a",
+                "lib/libhaylen-lua.a",
+                "lib/cmake/haylen/haylen-config.cmake",
+                "lib/cmake/haylen/haylen-sdk-headers.cmake",
+                "share/haylen/shaders/haylen-shaders/mesh3d.shader",
+            ):
                 (prefix / name).parent.mkdir(parents=True, exist_ok=True)
                 (prefix / name).write_text(name, encoding="utf-8")
             SdkLicenses.install(prefix)
@@ -95,8 +97,8 @@ class ApplePortTest:
         assert manifest.slices[1].libraries[SdkSlice.LUA] == f"{AppleSdkFiles.LUA_NAME}/ios-ios-simulator/{AppleSdkFiles.LUA_LIBRARY_NAME}"
         for name in (AppleSdkFiles.FRAMEWORK, AppleSdkFiles.LUA, AppleSdkFiles.SETTINGS, AppleSdkFiles.PRIVACY, AppleSdkFiles.SWIFT_HELPERS, AppleSdkFiles.CMAKE):
             assert manifest.file(name).exists(), name
-        # The package of an Apple SDK comes from the component of the frameworks, and the digest from the install of the headers.
-        assert (tmp_path / "sdk" / "lib" / "cmake" / "haylen" / AppleSdkFiles.HEADERS_DIGEST_NAME).is_file()
+        # The CMake package of native libraries reads the digest of the headers from a file beside it.
+        assert (tmp_path / "sdk" / "lib" / "cmake" / "haylen" / "haylen-sdk-headers.cmake").is_file()
         signed = [command[-1] for command in recorded.commands if command[:2] == ["codesign", "--sign"]]
         assert signed == [str(tmp_path / "sdk" / AppleSdkFiles.FRAMEWORK_NAME), str(tmp_path / "sdk" / AppleSdkFiles.LUA_NAME)]
 

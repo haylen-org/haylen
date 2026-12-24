@@ -290,22 +290,29 @@ string(REGEX REPLACE "^\\$<BUILD_INTERFACE:(.*)>$" "\\1" lua_include "${lua_incl
 install(FILES ${sdk_library_files} DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT haylen-sdk)
 install(FILES "$<TARGET_OBJECTS:haylen-player>" DESTINATION "${CMAKE_INSTALL_LIBDIR}" RENAME "${HAYLEN_SDK_PLAYER_FILE}" COMPONENT haylen-sdk)
 install(FILES "${sdk}/haylen-config.cmake" "${sdk}/haylen-config-version.cmake" DESTINATION "${HAYLEN_SDK_CONFIG_DIR}" COMPONENT haylen-sdk)
-install(DIRECTORY "${HAYLEN_ENGINE_DIR}/include/" "${HAYLEN_ENGINE_DIR}/lua/include/" "${HAYLEN_ENGINE_DIR}/test/include/" "${HAYLEN_GENERATED_INCLUDE_DIR}/" "${nlohmann_json_SOURCE_DIR}/include/" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
-install(FILES "${lua_include}/lua.h" "${lua_include}/luaconf.h" "${lua_include}/lualib.h" "${lua_include}/lauxlib.h" "${varn_SOURCE_DIR}/include/lua.hpp"
-  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
-# The data views of the bridge are those of Varn, so C++ apps, native libraries and the Objective-C and Swift of apps include the headers of Varn that describe them.
-install(FILES "${varn_SOURCE_DIR}/modules/api/include/varn/varn.h" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/varn" COMPONENT haylen-sdk)
-install(DIRECTORY "${varn_SOURCE_DIR}/modules/dataview/include/varn/dataview" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/varn" COMPONENT haylen-sdk)
-install(FILES "${HAYLEN_VARN_DATAVIEW_SCRIPT}" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/platform/web" COMPONENT haylen-sdk)
-if(APPLE)
-  install(FILES "${varn_SOURCE_DIR}/modules/dataview/platform/apple/VarnDataView.h" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
+# The Apple SDK takes the headers and their digest with its frameworks and none of the libraries for CMake projects, which its build does not make.
+set(header_components haylen-sdk)
+if(HAYLEN_BUILD_FRAMEWORK)
+  list(APPEND header_components haylen-framework)
 endif()
-# Every header is in its place by now, so the digest covers them all.
-install(CODE "
-  set(HAYLEN_SDK_INCLUDE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}\")
-  set(HAYLEN_SDK_HEADERS_FILE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${HAYLEN_SDK_CONFIG_DIR}/haylen-sdk-headers.cmake\")
-  include(\"${HAYLEN_CMAKE_DIR}/haylen-hash-headers.cmake\")
-" COMPONENT haylen-sdk)
+foreach(component IN LISTS header_components)
+  install(DIRECTORY "${HAYLEN_ENGINE_DIR}/include/" "${HAYLEN_ENGINE_DIR}/lua/include/" "${HAYLEN_ENGINE_DIR}/test/include/" "${HAYLEN_GENERATED_INCLUDE_DIR}/" "${nlohmann_json_SOURCE_DIR}/include/" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT ${component})
+  install(FILES "${lua_include}/lua.h" "${lua_include}/luaconf.h" "${lua_include}/lualib.h" "${lua_include}/lauxlib.h" "${varn_SOURCE_DIR}/include/lua.hpp"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT ${component})
+  # The data views of the bridge are those of Varn, so C++ apps, native libraries and the Objective-C and Swift of apps include the headers of Varn that describe them.
+  install(FILES "${varn_SOURCE_DIR}/modules/api/include/varn/varn.h" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/varn" COMPONENT ${component})
+  install(DIRECTORY "${varn_SOURCE_DIR}/modules/dataview/include/varn/dataview" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/varn" COMPONENT ${component})
+  if(APPLE)
+    install(FILES "${varn_SOURCE_DIR}/modules/dataview/platform/apple/VarnDataView.h" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT ${component})
+  endif()
+  # Every header is in its place by now, so the digest covers them all.
+  install(CODE "
+    set(HAYLEN_SDK_INCLUDE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}\")
+    set(HAYLEN_SDK_HEADERS_FILE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${HAYLEN_SDK_CONFIG_DIR}/haylen-sdk-headers.cmake\")
+    include(\"${HAYLEN_CMAKE_DIR}/haylen-hash-headers.cmake\")
+  " COMPONENT ${component})
+endforeach()
+install(FILES "${HAYLEN_VARN_DATAVIEW_SCRIPT}" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/platform/web" COMPONENT haylen-sdk)
 # The shader packages of 3D, of which every app carries the variants it declares.
 if(HAYLEN_SDK_SHADERS)
   get_target_property(haylen_installed_shaders haylen-engine HAYLEN_SHADER_FILES)
