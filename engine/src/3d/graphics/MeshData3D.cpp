@@ -666,7 +666,7 @@ void MeshData3D::checkSubmeshes(std::span<const Submesh> ranges, std::string_vie
             throw std::invalid_argument(std::format("The submesh {}{} of a mesh must start at a whole triangle and take whole triangles.", place + 1, owner));
         }
 
-        if (static_cast<std::size_t>(range.firstIndex) + range.indexCount > indexCount) {
+        if (std::uint64_t{range.firstIndex} + range.indexCount > indexCount) {
             throw std::invalid_argument(std::format("The submesh {}{} of a mesh takes indices past the end of its {} indices.", place + 1, owner, indexCount));
         }
     }

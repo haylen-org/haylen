@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -126,6 +127,13 @@ TEST_F(Mesh3DTest, UpdatesRangesOfADynamicMesh) {
     EXPECT_THROW(mesh.updateVertices(device, moved, 4), std::invalid_argument);
     const std::array<std::uint32_t, 1> past{4};
     EXPECT_THROW(mesh.updateIndices(device, past, 0), std::invalid_argument);
+
+    // A place near the end of 32 bits is past the mesh on a system whose sizes hold 32 bits too, such as the web.
+    constexpr std::uint32_t kLast = std::numeric_limits<std::uint32_t>::max();
+    EXPECT_THROW(mesh.updateVertices(device, moved, kLast), std::invalid_argument);
+    EXPECT_THROW(mesh.updateIndices(device, indices, kLast), std::invalid_argument);
+    EXPECT_THROW(mesh.setDrawRange(Mesh3D::DrawRange{.firstIndex = kLast, .indexCount = 3}), std::invalid_argument);
+
     moved.colors.clear();
     EXPECT_THROW(mesh.updateVertices(device, moved, 0), std::invalid_argument);
 

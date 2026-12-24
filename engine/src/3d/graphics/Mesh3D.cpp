@@ -966,7 +966,7 @@ void Mesh3D::setDrawRange(const std::optional<DrawRange>& value) {
         throw std::logic_error("A mesh that streams its levels of detail takes no draw range, since its triangles come and go with its levels. Load the model without the option \"stream\".");
     }
 
-    if (value && (value->firstIndex % 3 != 0 || value->indexCount % 3 != 0 || static_cast<std::size_t>(value->firstIndex) + value->indexCount > state->indexCount)) {
+    if (value && (value->firstIndex % 3 != 0 || value->indexCount % 3 != 0 || std::uint64_t{value->firstIndex} + value->indexCount > state->indexCount)) {
         throw std::invalid_argument(std::format("The draw range of a mesh must take whole triangles within its {} indices.", state->indexCount));
     }
 
@@ -989,7 +989,7 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
     }
 
     const std::size_t count = data.getVertexCount();
-    if (static_cast<std::size_t>(firstVertex) + count > state->vertexCount) {
+    if (std::uint64_t{firstVertex} + count > state->vertexCount) {
         throw std::invalid_argument(std::format("An update of {} vertices from the vertex {} reaches past the {} vertices of the mesh.", count, firstVertex, state->vertexCount));
     }
 
@@ -1043,7 +1043,7 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
 // Indices of 16 bits write the whole words that hold them, from the bytes the mesh keeps.
 void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32_t> values, std::uint32_t firstIndex) {
     checkUpdate("indices");
-    if (static_cast<std::size_t>(firstIndex) + values.size() > state->indexCount) {
+    if (std::uint64_t{firstIndex} + values.size() > state->indexCount) {
         throw std::invalid_argument(std::format("An update of {} indices from the index {} reaches past the {} indices of the mesh.", values.size(), firstIndex, state->indexCount));
     }
 
