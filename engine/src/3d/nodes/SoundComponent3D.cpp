@@ -88,11 +88,7 @@ void SoundComponent3D::Pool::apply(std::size_t index) {
     entry.loop = settings.loop;
     if (!settings.playing) {
         ++entry.stops;
-        if (entry.lent && settings.startAt == entry.lent->start) {
-            entry.settings.startAt = entry.lent->held;
-        }
-
-        entry.lent.reset();
+        endLoan(entry);
     }
 
     if (changed || !settings.playing) {
@@ -103,6 +99,35 @@ void SoundComponent3D::Pool::apply(std::size_t index) {
     if (entry.voice) {
         mixer.setVolume(*entry.voice, settings.volume);
         mixer.setPitch(*entry.voice, settings.pitch);
+    }
+}
+
+SoundComponent3D::HeldSound SoundComponent3D::Pool::getHeldSound(std::size_t index) const {
+    const Entry& entry = entries[index];
+    return {.path = entry.soundPath, .sound = entry.sound, .startAt = entry.settings.startAt};
+}
+
+void SoundComponent3D::Pool::lend(std::size_t index, HeldSound held) {
+    Entry& entry = entries[index];
+    entry.loan = Loan{.path = entry.soundPath, .startAt = entry.settings.startAt, .held = std::move(held)};
+}
+
+// The app may have set the sound or the start since, and what it set stays, each for itself.
+void SoundComponent3D::Pool::endLoan(Entry& entry) {
+    if (!entry.loan) {
+        return;
+    }
+
+    Loan loan = std::move(*entry.loan);
+    entry.loan.reset();
+    if (entry.settings.startAt == loan.startAt) {
+        entry.settings.startAt = loan.held.startAt;
+    }
+
+    if (entry.soundPath == loan.path) {
+        entry.settings.sound = loan.held.path;
+        entry.soundPath = std::move(loan.held.path);
+        entry.sound = std::move(loan.held.sound);
     }
 }
 

@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <limits>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -29,6 +31,7 @@
 #include "haylen/nodes/World.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::animation3d {
 
@@ -95,7 +98,14 @@ class TimelinePlayer3DTest : public ::testing::Test {
 })";
     // clang-format on
 
-    test::EngineFixture app;
+    // The sounds that the segments of a sequence and the speaker name.
+    [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
+        const std::vector<std::uint8_t> tone = test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.5F));
+        const std::string bytes(tone.begin(), tone.end());
+        return {{"content/audio/steps.wav", bytes}, {"content/audio/door.wav", bytes}, {"content/audio/hum.wav", bytes}};
+    }
+
+    test::EngineFixture app{makeFiles()};
     std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
     nodes3d::Node3D stage = world->getTree<nodes3d::NodeTree3D>()->add({.name = "Stage"});
     nodes3d::Node3D door = stage.add({.name = "Door"});
@@ -248,7 +258,7 @@ TEST_F(TimelinePlayer3DTest, PlaysTheSoundsOfTheSegmentsFromTheMatchingPoint) {
     EXPECT_FALSE(playing());
 }
 
-// A sound loops until something stops it, so a player that goes takes its sound along, and leaves the sound that a later player or the app began. The sound keeps the start that the app gave it, whichever player played it.
+// A sound loops until something stops it, so a player that goes takes its sound along, and leaves the sound that a later player or the app began. The sound keeps the start and the file that the app gave it, whichever player and segments played it, and what the app sets while one plays stays.
 TEST_F(TimelinePlayer3DTest, StopsItsSoundsAsItEnds) {
     const std::shared_ptr<Timeline3D> timeline = read(R"({"duration": 4, "sounds": [{"start": 0, "duration": 4, "node": "Speaker", "offset": 0.25}]})");
     const auto playing = [this] { return sound.get("playing").getBool(); };
@@ -271,6 +281,25 @@ TEST_F(TimelinePlayer3DTest, StopsItsSoundsAsItEnds) {
     sound.set("playing", core::Variant::fromBool(true));
     third.reset();
     EXPECT_TRUE(playing());
+    EXPECT_EQ(startAt(), 0.5);
+
+    const std::shared_ptr<Timeline3D> files = read(R"({"duration": 2, "sounds": [{"start": 0, "duration": 1, "node": "Speaker", "sound": "audio/steps.wav"}, {"start": 1, "duration": 1, "node": "Speaker", "sound": "audio/door.wav", "offset": 0.25}]})");
+    const auto file = [this] { return sound.get("sound").getString(); };
+    sound.set("sound", core::Variant::fromString("audio/hum.wav"));
+    const std::shared_ptr<TimelinePlayer3D> fourth = play(files);
+    fourth->update(0.5F);
+    EXPECT_EQ(file(), "audio/steps.wav");
+    fourth->update(1.0F);
+    EXPECT_EQ(file(), "audio/door.wav");
+    fourth->pause();
+    EXPECT_EQ(file(), "audio/hum.wav");
+    EXPECT_EQ(startAt(), 0.5);
+
+    fourth->play();
+    fourth->update(0.1F);
+    sound.set("sound", core::Variant::fromString("audio/steps.wav"));
+    fourth->pause();
+    EXPECT_EQ(file(), "audio/steps.wav");
     EXPECT_EQ(startAt(), 0.5);
 }
 

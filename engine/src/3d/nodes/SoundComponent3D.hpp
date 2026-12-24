@@ -48,12 +48,21 @@ class SoundComponent3D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    struct LentStart {
-        float start = 0.0F;
-        float held = 0.0F;
+    // The sound of the app and its start, which the component holds while a part of the engine plays another one. The loaded sound stays here, so giving it back loads nothing.
+    struct HeldSound {
+        std::string path{};
+        audio::Sound sound{};
+        float startAt = 0.0F;
     };
 
-    // One sound: its settings, its node, the sound, bus and loop that the settings gave it when they last applied, the voice that plays it and whether it began, so a sound that does not loop stays finished until it begins again, how many times `playing` went off, and the start that a part of the engine lent it with the one of the app, which it takes back once `playing` goes off.
+    // The sound and the start that a part of the engine lent, with those of the app.
+    struct Loan {
+        std::string path{};
+        float startAt = 0.0F;
+        HeldSound held{};
+    };
+
+    // One sound: its settings, its node, the sound, bus and loop that the settings gave it when they last applied, the voice that plays it and whether it began, so a sound that does not loop stays finished until it begins again, how many times `playing` went off, and the sound and start that a part of the engine lent it with those of the app, which it takes back once `playing` goes off.
     struct Entry {
         Settings settings{};
         Node3D node{};
@@ -64,7 +73,7 @@ class SoundComponent3D final : public nodes::ComponentType {
         std::optional<HaylenHandle> voice{};
         bool begun = false;
         std::uint64_t stops = 0;
-        std::optional<LentStart> lent{};
+        std::optional<Loan> loan{};
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -96,10 +105,11 @@ class SoundComponent3D final : public nodes::ComponentType {
             return entries[index].stops;
         }
 
-        // Tells that a part which turned the sound on lent it the start it has now. The sound takes the held one back once anything turns it off, unless the app gave it another one since.
-        void lendStart(std::size_t index, float held) {
-            entries[index].lent = LentStart{.start = entries[index].settings.startAt, .held = held};
-        }
+        // The sound and start of a component now, which a part that is about to lend it others hands to `lend` afterwards.
+        [[nodiscard]] HeldSound getHeldSound(std::size_t index) const;
+
+        // Tells that a part which turned the sound on lent it the sound and the start it has now. The component takes each held one back once anything turns it off, unless the app gave it another one since.
+        void lend(std::size_t index, HeldSound held);
 
         // Starts and stops the voices as their nodes and settings ask, and moves each voice to its node.
         void run(nodes::Phase phase, const Batch& batch) override;
@@ -107,6 +117,7 @@ class SoundComponent3D final : public nodes::ComponentType {
       private:
         [[nodiscard]] static audio::Emitter makeEmitter(const Entry& entry);
         [[nodiscard]] static audio::MixerClient::PlayOptions makeOptions(const Entry& entry);
+        static void endLoan(Entry& entry);
         void startVoice(Entry& entry);
         [[nodiscard]] HaylenHandle findBus(const std::string& name) const;
         void stopVoice(Entry& entry);

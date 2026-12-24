@@ -126,12 +126,19 @@ class TimelinePlayer3D final : public std::enable_shared_from_this<TimelinePlaye
         std::vector<float> durations{};
     };
 
+    // The sound and the start that a component of a sound held at one moment.
+    struct HeldSound {
+        std::string path{};
+        float startAt = 0.0F;
+    };
+
     struct SoundBinding {
         nodes::Component component{};
         bool playing = false;
 
-        // The start that the component held before the player set it, which it takes back once the sound stops.
-        float heldStart = 0.0F;
+        // What the component held before the player set it, which it takes back once the sound stops, and what the player lent it.
+        HeldSound held{};
+        HeldSound lent{};
 
         // How many times the sound was stopped before the player began it, which grows once something else stops it.
         std::uint64_t stops = 0;
@@ -208,6 +215,7 @@ class TimelinePlayer3D final : public std::enable_shared_from_this<TimelinePlaye
     void playSounds(float moved, bool wrapped);
     static void startSound(const Timeline3D::SoundSegment& segment, SoundBinding& binding, float inside);
     static void stopSound(SoundBinding& binding);
+    [[nodiscard]] static HeldSound readSound(const nodes::Component& component);
     void stopSounds();
 
     void report(bool completes);

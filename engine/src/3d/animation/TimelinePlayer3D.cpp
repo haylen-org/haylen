@@ -380,45 +380,62 @@ void TimelinePlayer3D::playSounds(float moved, bool wrapped) {
 }
 
 // A sound whose start the time passed in this update plays from the offset of its segment, so the frame that starts it cuts nothing off its beginning, and one that the time entered further in plays from the point that it would have reached at its pitch.
+// The component stops first, so it holds the sound and the start of the app again when an earlier segment or another player lent it others.
 void TimelinePlayer3D::startSound(const Timeline3D::SoundSegment& segment, SoundBinding& binding, float inside) {
     nodes::Component& component = binding.component;
-    if (!segment.sound.empty() && component.get("sound").getString() != segment.sound) {
+    component.set("playing", core::Variant::fromBool(false));
+    binding.held = readSound(component);
+    nodes3d::SoundComponent3D::HeldSound held;
+    if (const auto sound = nodes3d::SoundComponent3D::find(component)) {
+        held = sound->pool.getHeldSound(sound->index);
+    }
+
+    if (!segment.sound.empty() && binding.held.path != segment.sound) {
         component.set("sound", core::Variant::fromString(segment.sound));
     }
 
     const double pitch = component.get("pitch").getNumber();
-    component.set("playing", core::Variant::fromBool(false));
-    binding.heldStart = static_cast<float>(component.get("startAt").getNumber());
     component.set("startAt", core::Variant::fromNumber(segment.offset + (inside * pitch)));
     component.set("playing", core::Variant::fromBool(true));
+    binding.lent = readSound(component);
     binding.playing = true;
     if (const auto sound = nodes3d::SoundComponent3D::find(component)) {
-        sound->pool.lendStart(sound->index, binding.heldStart);
+        sound->pool.lend(sound->index, std::move(held));
         binding.stops = sound->pool.getStops(sound->index);
     }
 }
 
-// A sound of the engine takes its own start back as it stops, and one that another player or the app began again since is theirs and plays on. A type of a plugin that takes the place of the sounds of the engine tells nothing of this, so its sounds always stop and get their start back here.
+// A sound of the engine takes the sound and the start of the app back as it stops, and one that another player or the app began again since is theirs and plays on. A type of a plugin that takes the place of the sounds of the engine tells nothing of this, so its sounds always stop and get both back here.
 void TimelinePlayer3D::stopSound(SoundBinding& binding) {
     if (!binding.playing) {
         return;
     }
 
     binding.playing = false;
-    if (!binding.component.isValid()) {
+    nodes::Component& component = binding.component;
+    if (!component.isValid()) {
         return;
     }
 
-    const auto sound = nodes3d::SoundComponent3D::find(binding.component);
-    if (!sound) {
-        binding.component.set("playing", core::Variant::fromBool(false));
-        binding.component.set("startAt", core::Variant::fromNumber(binding.heldStart));
+    if (const auto sound = nodes3d::SoundComponent3D::find(component)) {
+        if (sound->pool.getStops(sound->index) == binding.stops) {
+            component.set("playing", core::Variant::fromBool(false));
+        }
         return;
     }
 
-    if (sound->pool.getStops(sound->index) == binding.stops) {
-        binding.component.set("playing", core::Variant::fromBool(false));
+    component.set("playing", core::Variant::fromBool(false));
+    const HeldSound now = readSound(component);
+    if (now.path == binding.lent.path) {
+        component.set("sound", core::Variant::fromString(binding.held.path));
     }
+    if (now.startAt == binding.lent.startAt) {
+        component.set("startAt", core::Variant::fromNumber(binding.held.startAt));
+    }
+}
+
+TimelinePlayer3D::HeldSound TimelinePlayer3D::readSound(const nodes::Component& component) {
+    return {.path = std::string(component.get("sound").getString()), .startAt = static_cast<float>(component.get("startAt").getNumber())};
 }
 
 void TimelinePlayer3D::stopSounds() {
