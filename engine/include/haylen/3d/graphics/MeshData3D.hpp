@@ -132,6 +132,9 @@ class MeshData3D final {
 
     [[nodiscard]] bool has(Semantic semantic) const noexcept;
 
+    // How many values an attribute holds, which `validate` compares with the count of the vertices.
+    [[nodiscard]] std::size_t getCount(Semantic semantic) const noexcept;
+
     // How many numbers a value of an attribute holds, from 2 for texture coordinates to 4.
     [[nodiscard]] static std::size_t getComponentCount(Semantic semantic) noexcept;
 
@@ -203,8 +206,6 @@ class MeshData3D final {
         std::uint32_t vertex = 0;
         math::Vec4 value{};
     };
-
-    [[nodiscard]] std::size_t getCount(Semantic semantic) const noexcept;
 
     // The first vertex at the position of each vertex.
     [[nodiscard]] std::vector<std::uint32_t> findFirstVertices() const;

@@ -97,9 +97,10 @@ int MeshData3DBinding::values(lua_State* L) {
     }
 
     const std::size_t components = MeshData3D::getComponentCount(semantic);
-    const auto buffer = std::make_shared<haylen::core::FloatBuffer>(data.getVertexCount() * components);
+    const std::size_t count = data.getCount(semantic);
+    const auto buffer = std::make_shared<haylen::core::FloatBuffer>(count * components);
     const std::span<float> numbers = buffer->getValues();
-    for (std::size_t vertex = 0; vertex < data.getVertexCount(); ++vertex) {
+    for (std::size_t vertex = 0; vertex < count; ++vertex) {
         const std::array<float, 4> value = data.getValue(semantic, vertex);
         std::copy_n(value.begin(), components, numbers.begin() + static_cast<std::ptrdiff_t>(vertex * components));
     }

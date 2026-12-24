@@ -3233,7 +3233,7 @@ end
 
 ### data:values(name)
 
-Returns the numbers of the attribute `name` as a new [`FloatBuffer`](collections.md#floatbuffer), one vertex after another, or `nil` for an attribute the data does not have. A vertex takes 3 numbers for a position and a normal, 2 for texture coordinates and 4 for a tangent, a color, the joints and the weights. It is the fast way to read a large mesh, and [`data:setAttribute`](#datasetattributename-values) takes the buffer back.
+Returns the numbers of the attribute `name` as a new [`FloatBuffer`](collections.md#floatbuffer), one vertex after another, or `nil` for an attribute the data does not have. A vertex takes 3 numbers for a position and a normal, 2 for texture coordinates and 4 for a tangent, a color, the joints and the weights. The buffer holds the values that the attribute has, even while their count differs from `data.vertexCount`, such as after new positions. It is the fast way to read a large mesh, and [`data:setAttribute`](#datasetattributename-values) takes the buffer back.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

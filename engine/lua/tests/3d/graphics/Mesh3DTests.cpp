@@ -135,6 +135,7 @@ TEST_F(Mesh3DTest, SharesTheAttributesOfItsDataAsBuffersAndViews) {
     EXPECT_EQ(lua("data:setIndices(data:indexView()) data:setIndices({1, 3, 4}) return table.concat(data:indices(), ' ')"), "1 3 4");
     EXPECT_EQ(lua("data:setAttribute('normal', {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}}) local had = data:has('normal') data:setAttribute('normal', nil) return tostring(had) .. ' ' .. tostring(data:has('normal'))"), "true false");
     EXPECT_NE(lua("data:setAttribute('position', require('haylen.collections').newFloatBuffer(10))").find("The attribute \"position\" of a mesh takes 3 numbers for each vertex, but 10 numbers make no whole vertices."), std::string::npos);
+    EXPECT_EQ(lua("data:setAttribute('normal', {{0, 0, 1}}) return #data:values('normal') .. ' ' .. #data:values('position')"), "3 12");
 }
 
 // A height image moves the vertices of mesh data along their normals, which go since the faces turn.
