@@ -267,12 +267,16 @@ void SoftBodies3D::setPinned(SoftBodyId id, std::uint32_t vertex, bool value) {
     wake(id);
 }
 
+// A vertex that already stands at its target leaves the sleep of the soft body alone, so a flag on a pole at rest falls asleep.
 void SoftBodies3D::moveVertex(SoftBodyId id, std::uint32_t vertex, math::Vec3 target, float seconds) {
     const JPH::RMat44 center = getBody(id).GetCenterOfMassTransform();
     JPH::SoftBodyMotionProperties::Vertex& each = getMotion(id).GetVertex(vertex);
     const JPH::Vec3 local(center.InversedRotationTranslation() * Converter::toJolt(target));
-    each.mVelocity = (local - each.mPosition) / seconds;
-    wake(id);
+    const JPH::Vec3 way = local - each.mPosition;
+    each.mVelocity = way / seconds;
+    if (way.LengthSq() > kStill * kStill) {
+        wake(id);
+    }
 }
 
 // Each face takes the air that crosses it, the difference of velocity along its normal times its area, and shares it among its corners, so a face edge-on to the wind catches none of it.

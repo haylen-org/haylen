@@ -201,7 +201,8 @@ void World::moveAttachedVertices(float deltaSeconds) {
 
         const Body::Transform transform = simulation->getBodyTransform(attachment.body);
         const math::Vec3 point = transform.position + transform.rotation.rotate(attachment.local);
-        const math::Vec3 velocity = simulation->getVelocityAt(attachment.body, point);
+        const bool moving = simulation->hasBodyFlag(attachment.body, Body::Flag::Enabled);
+        const math::Vec3 velocity = moving ? simulation->getVelocityAt(attachment.body, point) : math::Vec3{};
         simulation->moveSoftBodyVertex(attachment.softBody, attachment.vertex, point + velocity * deltaSeconds, deltaSeconds);
         ++index;
     }

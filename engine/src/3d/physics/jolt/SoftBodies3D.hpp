@@ -58,6 +58,9 @@ class SoftBodies3D final {
     void collect(const math::Box3D& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const;
 
   private:
+    // A pinned vertex this near its target, in meters, stands at it.
+    static constexpr float kStill = 1.0e-4F;
+
     // What a soft body keeps beside its body of Jolt. The pushes and areas of the vertices hold the wind of a step, and the joints hold the matrices of its skin.
     struct Record {
         SoftBodyId id = 0;

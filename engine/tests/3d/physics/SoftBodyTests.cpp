@@ -220,6 +220,20 @@ TEST_F(SoftBody3DTest, KeepsAnAttachedVertexOnItsMovingBody) {
     EXPECT_TRUE(rope.isPinned(0));
 }
 
+TEST_F(SoftBody3DTest, SleepsWhileItHangsFromABodyAtRest) {
+    World world({}, backend);
+    SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.start = {0.0F, 2.0F, 0.0F}, .end = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false})), .linearDamping = 2.0F});
+    Body hook = world.addBody({.type = Body::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}});
+    rope.attach(0, hook);
+    run(world, 600);
+    EXPECT_FALSE(rope.isAwake());
+
+    hook.setLinearVelocity({1.0F, 0.0F, 0.0F});
+    run(world, 60);
+    EXPECT_TRUE(rope.isAwake());
+    EXPECT_NEAR(positionsOf(rope)[0].x, 1.0F, 0.02F);
+}
+
 TEST_F(SoftBody3DTest, MovesItsPinnedVerticesAndRefusesTheFreeOnes) {
     World world({.gravity = {}}, backend);
     SoftBody3D cloth = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::cloth({.columns = 5, .rows = 5, .pin = SoftBodyShape3D::Cloth::Pin::TopCorners}))});
