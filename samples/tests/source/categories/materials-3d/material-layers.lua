@@ -173,6 +173,7 @@ function MaterialLayers:setEvery(on)
     for _, layer in ipairs(self.layers) do
         self:setLayer(layer, on)
     end
+    self:showCode(self.shown)
 end
 
 -- A tap or the action button turns the layer of the nearest object under it off or on.
@@ -192,6 +193,7 @@ end
 
 -- The card shows the material of the object that changed last, with the options that tune its layer in the order of their names.
 function MaterialLayers:showCode(layer)
+    self.shown = layer
     local subject = layer.subject
     local names = {}
     for name in pairs(subject.material) do
