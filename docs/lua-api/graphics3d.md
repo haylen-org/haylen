@@ -6581,7 +6581,7 @@ local taken = gizmo:press(camera, camera:ray(x, y), {touch = true})
 
 ### gizmo:drag(camera, x, y, options)
 
-Follows the drag of a press to the pointer, and returns whether the handle changed the target.
+Follows the drag of a press to the pointer, and returns whether the handle changed the target. Once the destination changes its size, the target stays where it is until the pointer reports another point, and the drag starts again from there.
 
 ```lua
 if gizmo:drag(camera, x, y) then
@@ -6654,7 +6654,7 @@ Adds a handle that the functions of the table `handler` answer, for a handle of 
 | `opacity(context)` | function or `nil` | Returns how much the handle shows, from 0 to 1, where 0 hides it and takes it out of reach. Without it the handle shows fully in its modes. Another answer raises `The "opacity" of the gizmo handle "<name>" must return a number from 0 to 1.` |
 | `grabPoint(context)` | function or `nil` | Returns the `Vec2` of the destination where the keys and the sticks grab the handle, or `nil`. Without it they skip the handle. |
 | `begin(context, ray, steered)` | function or `nil` | Starts a drag with the `Ray3D`, `steered` being `true` when the keys and the sticks drive it. |
-| `finish(context)` | function or `nil` | Ends the drag. Its context holds no view. The gizmo holds no handle anymore, so the function may change the gizmo or remove the handle. |
+| `finish(context)` | function or `nil` | Ends the drag. A drag whose destination changes its size also ends and begins again. Its context holds no view. The gizmo holds no handle anymore, so the function may change the gizmo or remove the handle. |
 
 A handler without `distance`, `drag` or `draw` raises `The gizmo handler "<name>" needs the functions "distance", "drag" and "draw".`.
 

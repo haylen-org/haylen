@@ -239,14 +239,14 @@ bool Gizmo::press(const GizmoView& view, const math::Ray3D& ray, bool touch) {
         return false;
     }
 
-    held = handle;
     hovered = handle.get();
     focusShown = false;
-    handle->begin(getContext(view), ray, false);
+    hold(handle, view, ray, false);
     return true;
 }
 
 bool Gizmo::press(const GizmoView& view, math::Vec2 point, bool touch) {
+    heldPoint = point;
     return press(view, view.getRay(point), touch);
 }
 
@@ -259,8 +259,35 @@ bool Gizmo::drag(const GizmoView& view, const math::Ray3D& ray) {
     return handle->drag(getContext(view), ray);
 }
 
+// A point that the pointer reported before the area changed means nothing in the new one, so the drag waits for the next point and starts again from it.
 bool Gizmo::drag(const GizmoView& view, math::Vec2 point) {
-    return drag(view, view.getRay(point));
+    const bool moved = std::exchange(heldPoint, point) != point;
+    if (held == nullptr || steering || view.getArea() == heldArea) {
+        return drag(view, view.getRay(point));
+    }
+
+    if (moved) {
+        holdAgain(view, view.getRay(point));
+    }
+
+    return false;
+}
+
+void Gizmo::hold(const std::shared_ptr<GizmoHandle>& handle, const GizmoView& view, const math::Ray3D& ray, bool steered) {
+    held = handle;
+    heldArea = view.getArea();
+    steering = steered;
+    handle->begin(getContext(view), ray, steered);
+}
+
+// A handle may remove itself as its drag ends, and then nothing starts again.
+void Gizmo::holdAgain(const GizmoView& view, const math::Ray3D& ray) {
+    const std::shared_ptr<GizmoHandle> handle = held;
+    const bool steered = steering;
+    release();
+    if (std::ranges::find(*handles, handle) != handles->end()) {
+        hold(handle, view, ray, steered);
+    }
 }
 
 void Gizmo::release() {
@@ -320,11 +347,18 @@ bool Gizmo::steer(const GizmoView& view, math::Vec2 travel) {
             return false;
         }
 
-        held = handle;
-        steering = true;
         focusShown = true;
         steerPoint = *grab;
-        handle->begin(context, view.getRay(steerPoint), true);
+        hold(handle, view, view.getRay(steerPoint), true);
+    } else if (view.getArea() != heldArea) {
+        const std::optional<math::Vec2> grab = held->getGrabPoint(context);
+        if (!grab) {
+            release();
+            return false;
+        }
+
+        steerPoint = *grab;
+        holdAgain(view, view.getRay(steerPoint));
     }
 
     // A handle may end the drag as it begins, such as by changing the mode.
@@ -356,9 +390,13 @@ bool Gizmo::update(const GizmoView& view, const Input& input, float deltaTime) {
     const std::optional<math::Ray3D> ray = getRay(view, input);
     pointerDown = input.down;
     if (pressed && ray) {
-        press(view, *ray, input.touch);
+        if (input.ray) {
+            press(view, *input.ray, input.touch);
+        } else {
+            press(view, *input.pointer, input.touch);
+        }
     } else if (input.down && ray && held != nullptr && !steering) {
-        changed = drag(view, *ray);
+        changed = input.ray ? drag(view, *input.ray) : drag(view, *input.pointer);
     } else if (released && held != nullptr && !steering) {
         release();
     }

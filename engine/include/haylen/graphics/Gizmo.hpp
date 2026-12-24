@@ -17,6 +17,7 @@
 #include "haylen/graphics/GizmoPiece.hpp"
 #include "haylen/graphics/GizmoView.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -163,7 +164,7 @@ class Gizmo final {
     bool press(const GizmoView& view, const math::Ray3D& ray, bool touch);
     bool press(const GizmoView& view, math::Vec2 point, bool touch);
 
-    // Follows the drag of a press to a ray, and returns whether the handle changed what it changes.
+    // Follows the drag of a press to a ray, and returns whether the handle changed what it changes. Once the area of the view changes, such as with the window, a drag of points leaves everything where it is until the pointer reports another point, from which the handle ends its drag and starts it again.
     bool drag(const GizmoView& view, const math::Ray3D& ray);
     bool drag(const GizmoView& view, math::Vec2 point);
 
@@ -173,7 +174,7 @@ class Gizmo final {
     // Picks the next handle that shows for the keys and sticks, or the one before it for a negative step.
     void focusNext(const GizmoView& view, int step);
 
-    // Moves the picked handle by a travel in units of the destination, as a pointer would from its grab point, starting a drag of the keys and sticks the first time, and returns whether the handle changed what it changes. The drag ends with `release`.
+    // Moves the picked handle by a travel in units of the destination, as a pointer would from its grab point, starting a drag of the keys and sticks the first time and again from its grab point once the area of the view changes, and returns whether the handle changed what it changes. The drag ends with `release`.
     bool steer(const GizmoView& view, math::Vec2 travel);
 
     // Follows the input of a frame of the time in seconds in the view, then lays the gizmo out, and returns whether a handle changed what it changes.
@@ -215,6 +216,12 @@ class Gizmo final {
 
     [[nodiscard]] bool isOffered(GizmoMode value) const noexcept;
 
+    // Starts the drag of a handle with a ray.
+    void hold(const std::shared_ptr<GizmoHandle>& handle, const GizmoView& view, const math::Ray3D& ray, bool steered);
+
+    // Ends the drag that runs and starts it again with a ray of the view, from where the target is.
+    void holdAgain(const GizmoView& view, const math::Ray3D& ray);
+
     // Ends a drag that runs and leaves the hover and the focus on the handles that remain.
     void cancel();
 
@@ -226,6 +233,8 @@ class Gizmo final {
     std::shared_ptr<GizmoHandle> held;
     GizmoHandle* hovered = nullptr;
     std::size_t focus = 0;
+    math::Rect2D heldArea{};
+    math::Vec2 heldPoint{};
     math::Vec2 steerPoint{};
     bool steering = false;
     bool focusShown = false;

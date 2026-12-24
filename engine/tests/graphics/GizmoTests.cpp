@@ -27,9 +27,9 @@ class GizmoTest : public ::testing::Test {
     static constexpr math::Vec3 kZ{0.0F, 0.0F, 1.0F};
 
     // The view of an eye that looks at the origin, with the depth that a gizmo takes, from 0 at the near plane to 1 at the far plane.
-    [[nodiscard]] static GizmoView view(math::Vec3 eye) {
-        const math::Mat4 projection = math::Mat4::perspective({.fieldOfView = math::Math::kPi / 3.0F, .aspect = kArea.width / kArea.height, .nearPlane = 0.1F, .farPlane = 100.0F, .reversedDepth = false});
-        return {projection * math::Mat4::lookAt(eye, {}), kArea};
+    [[nodiscard]] static GizmoView view(math::Vec3 eye, const math::Rect2D& area = kArea) {
+        const math::Mat4 projection = math::Mat4::perspective({.fieldOfView = math::Math::kPi / 3.0F, .aspect = area.width / area.height, .nearPlane = 0.1F, .farPlane = 100.0F, .reversedDepth = false});
+        return {projection * math::Mat4::lookAt(eye, {}), area};
     }
 
     [[nodiscard]] static math::Vec2 at(const GizmoView& seen, math::Vec3 point) {
@@ -333,6 +333,49 @@ TEST_F(GizmoTest, KeepsADragWhoseTargetTheAppConstrains) {
     EXPECT_TRUE(kept.isDragging());
     kept.drag(seen, grab + math::Vec2{60.0F, 0.0F});
     EXPECT_FLOAT_EQ(kept.getTransform().position.x, expected);
+}
+
+// A window that changes its size while a handle is held leaves the target where it is, and the drag goes on from the first point that the pointer reports in the new window.
+TEST_F(GizmoTest, HoldsTheTargetStillWhileTheWindowChangesItsSize) {
+    const GizmoView wide = view({0.0F, 0.0F, 6.0F}, {0.0F, 0.0F, 1280.0F, 720.0F});
+    const GizmoView narrow = view({0.0F, 0.0F, 6.0F}, {0.0F, 0.0F, 390.0F, 844.0F});
+    constexpr float kFrame = 1.0F / 60.0F;
+    for (const GizmoMode mode : core::EnumNames<GizmoMode>::values()) {
+        SCOPED_TRACE(core::EnumNames<GizmoMode>::name(mode));
+        Gizmo gizmo({.mode = mode});
+        const float length = size(gizmo, wide);
+        const math::Vec2 grab = mode == GizmoMode::Rotate ? ringPoint(wide, 0.8F * length, 45.0F) : at(wide, kX * (0.6F * length));
+        const math::Vec2 pointer = grab + math::Vec2{30.0F, 0.0F};
+        gizmo.update(wide, {.pointer = grab, .down = true}, kFrame);
+        ASSERT_TRUE(gizmo.update(wide, {.pointer = pointer, .down = true}, kFrame));
+        const math::Transform3D kept = gizmo.getTransform();
+
+        for (const math::Vec2 point : {pointer, pointer, math::Vec2{250.0F, 300.0F}}) {
+            EXPECT_FALSE(gizmo.update(narrow, {.pointer = point, .down = true}, kFrame));
+            EXPECT_TRUE(gizmo.isDragging());
+            EXPECT_EQ(gizmo.getTransform().position, kept.position);
+            EXPECT_EQ(gizmo.getTransform().rotation, kept.rotation);
+            EXPECT_EQ(gizmo.getTransform().scale, kept.scale);
+        }
+
+        EXPECT_TRUE(gizmo.update(narrow, {.pointer = math::Vec2{270.0F, 300.0F}, .down = true}, kFrame));
+        if (mode == GizmoMode::Move) {
+            EXPECT_NEAR(at(narrow, gizmo.getTransform().position).x - at(narrow, kept.position).x, 20.0F, 1.0F);
+        }
+    }
+}
+
+// The keys and sticks go on from the handle where the new window shows it.
+TEST_F(GizmoTest, SteersOnFromTheHandleOnceTheWindowChangesItsSize) {
+    const GizmoView wide = view({0.0F, 0.0F, 6.0F}, {0.0F, 0.0F, 1280.0F, 720.0F});
+    const GizmoView narrow = view({0.0F, 0.0F, 6.0F}, {0.0F, 0.0F, 390.0F, 844.0F});
+    Gizmo gizmo({});
+    ASSERT_TRUE(gizmo.steer(wide, {30.0F, 0.0F}));
+    const math::Vec3 kept = gizmo.getTransform().position;
+
+    ASSERT_TRUE(gizmo.steer(narrow, {5.0F, 0.0F}));
+    EXPECT_TRUE(gizmo.isSteering());
+    EXPECT_NEAR(at(narrow, gizmo.getTransform().position).x - at(narrow, kept).x, 5.0F, 0.1F);
 }
 
 // A handle of a plugin is reached, held, dragged on the plane that faces the eye and drawn like the handles of the gizmo.
