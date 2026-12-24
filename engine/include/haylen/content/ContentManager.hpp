@@ -254,8 +254,9 @@ class ContentManager final {
         std::function<void()> ready;
     };
 
-    // Asks the sources for each pack in turn, and then for the next pack, until every pack was asked for or a source failed.
     void bringAssets(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done, bool readIn);
+
+    // Asks the sources for each pack in turn, and then for the next pack, until every pack was asked for or a source failed.
     void deliverPacks(std::vector<std::string> packs, std::size_t index, std::shared_ptr<const PackSources> sources, ProgressCallback onProgress, Completion done);
     void askSource(std::string pack, std::shared_ptr<const PackSources> sources, std::size_t index, ProgressCallback onProgress, Completion done);
     void fetchFromServer(std::vector<std::string> wanted, ProgressCallback onProgress, Completion done, bool readIn);

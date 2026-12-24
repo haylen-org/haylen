@@ -2227,8 +2227,8 @@ void Device::applyBindings(const Bindings& bindings) try {
     bindUniformBuffers(pipeline, bindings);
     bindStorageBuffers(pipeline, bindings);
 
-    // A heap that runs out of room is replaced, which drops every table that the list set in its heaps, so the tables go into the new heaps again, and a new heap always has room for the tables of one draw.
     applyConversions(pipeline, bindings.textures);
+    // A heap that runs out of room is replaced, which drops every table that the list set in its heaps, so the tables go into the new heaps again, and a new heap always has room for the tables of one draw.
     for (DescriptorRing* full = applyTables(pipeline.layout, pipeline.frames, bindings.textures, bindings.samplers, {}); full != nullptr; full = applyTables(pipeline.layout, pipeline.frames, bindings.textures, bindings.samplers, {})) {
         retire(full->grow());
         setHeaps();

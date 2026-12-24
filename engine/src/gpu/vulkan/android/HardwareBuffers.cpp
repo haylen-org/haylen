@@ -38,11 +38,11 @@ HardwareBuffers::Acquire HardwareBuffers::getAcquire() noexcept {
     return {.queueFamily = VK_QUEUE_FAMILY_FOREIGN_EXT, .layout = VK_IMAGE_LAYOUT_UNDEFINED};
 }
 
-// The buffer takes the color format of the swapchain, which the formats of `AHardwareBuffer` hold for the formats that Android gives the surfaces of windows.
 std::uint64_t HardwareBuffers::getAdapter(const Context&) {
     return 0;
 }
 
+// The buffer takes the color format of the swapchain, which the formats of `AHardwareBuffer` hold for the formats that Android gives the surfaces of windows.
 std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context& context, VkExtent2D extent, VkFormat format) {
     std::uint32_t bufferFormat = 0;
     switch (format) {

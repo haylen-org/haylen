@@ -2342,7 +2342,6 @@ void Device::popDebugGroup() {
     wgpuCommandEncoderPopDebugGroup(encoder);
 }
 
-// The uniforms of the frame reach the GPU through the queue before the commands that read them, and what the frame destroyed goes to WebGPU once the commands that may record it are submitted.
 void Device::trim() {
     rules.requireNoPass();
 
@@ -2355,6 +2354,7 @@ std::size_t Device::getSpareBytes() const noexcept {
     return uniformRing.getSpareBytes() + uploads.getSpareBytes();
 }
 
+// The uniforms of the frame reach the GPU through the queue before the commands that read them, and what the frame destroyed goes to WebGPU once the commands that may record it are submitted.
 // A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() {
     if (isLost()) {

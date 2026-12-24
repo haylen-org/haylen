@@ -105,7 +105,6 @@ std::string Displays::getWindowDisplayId() {
     return getId(screen != nil ? screen : UIScreen.mainScreen).UTF8String;
 }
 
-// A scene often opens upright and turns to the orientation of the app right after, and UIKit reports no change of the screen when it turns.
 std::optional<Display> Displays::describeWindowDisplay() {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     UIScreen* screen = window.windowScene.screen;
@@ -132,6 +131,7 @@ void Displays::followHeadroom() {
 #endif
 
 // UIKit reports no change of what shows the window, so every layout of the window compares the display of the window with the one before.
+// A scene often opens upright and turns to the orientation of the app right after, and UIKit reports no change of the screen when it turns.
 void Displays::followWindow() {
     std::optional<Display> shown = describeWindowDisplay();
     if (!shown || *shown == windowDisplay) {
