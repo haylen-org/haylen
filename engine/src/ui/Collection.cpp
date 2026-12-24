@@ -1774,6 +1774,9 @@ void Collection::drawCells(Context& context, const Range& window, std::optional<
 
     drawProxy(context, focusDrawn, reveal);
     passFocusOn(context, window);
+    if (pendingFocus) {
+        context.getFocus().awaitFocus();
+    }
 }
 
 // An item without a target, such as a header or a disabled item, passes the focus that waits for it on to the nearest item in view that has one, the item after it before the one as far before it. An item of a page that still loads keeps the focus waiting.

@@ -176,6 +176,11 @@ class FocusNavigator final {
     // Gives the first control of a GUI that comes, such as the GUI of a screen that appears, to a player who navigates, once its controls draw while nothing has the focus. A control with autofocus takes the focus from it until the player moves on.
     void seekFocus(const Gui& gui) noexcept;
 
+    // Tells in every frame that a component chose the item that takes the focus next and still waits for it, such as a collection whose focused item went away, so a focus lost in the frame goes to no other control.
+    void awaitFocus() noexcept {
+        awaited = true;
+    }
+
     // Whether the component being drawn and every node around it can take the focus.
     [[nodiscard]] bool isFocusable() const noexcept;
 
@@ -407,6 +412,9 @@ class FocusNavigator final {
 
     // Whether the app took the focus away in this frame, so nothing gives it back.
     bool cleared = false;
+
+    // Whether a component waits in this frame for the item that takes the focus next.
+    bool awaited = false;
     std::vector<std::pair<TargetId, Notice>> notices;
     std::optional<std::pair<TargetId, FocusDirection>> pendingDirection;
     std::optional<std::pair<TargetId, Paging>> pendingPaging;

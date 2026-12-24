@@ -181,6 +181,7 @@ void FocusNavigator::beginDraw() {
     building.guis.clear();
     levels.clear();
     cancelPanes.clear();
+    awaited = false;
     drawingOverlays.clear();
     currentGui = nullptr;
     cellOwner = nullptr;
@@ -405,7 +406,7 @@ void FocusNavigator::endDraw() {
         }
 
         restore();
-        if (!cleared && draws && focusId == 0) {
+        if (!cleared && !awaited && draws && focusId == 0) {
             focusNearest();
         }
     }
