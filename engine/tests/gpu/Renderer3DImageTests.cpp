@@ -2430,7 +2430,7 @@ TEST_P(GpuRenderer3DTest, BlendsTheLightOfBakedProbesAcrossTheirGridAndIntoTheSk
     sky.reflectionIntensity = 0.0F;
     world->setEnvironment(lighting3d::Environment3D::create(sky));
     const graphics3d::Material3D matte = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .specular = 0.0F});
-    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {matte}}));
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {matte}, .layers = 1}));
 
     // The harmonics of light of radiance 1 from every side hold it in the first of them alone.
     const float even = std::sqrt(4.0F * math::Math::kPi);
