@@ -14,12 +14,16 @@
 #include "haylen/3d/graphics/FollowControl3D.hpp"
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/RailControl3D.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/input/PointerEmulation.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Spline3D.hpp"
+#include "haylen/platform/Event.hpp"
 
 namespace haylen::graphics3d {
 
@@ -82,6 +86,40 @@ TEST_F(CameraControl3DTest, OrbitKeepsItsDistanceWhileItTurns) {
 
     EXPECT_NEAR(camera.position.getLength(), 5.0F, 1e-3F);
     EXPECT_GT(std::abs(camera.position.x), 0.5F);
+}
+
+// A finger that drives the mouse too turns a control once, and with a second finger it only pans.
+TEST_F(CameraControl3DTest, ReadsAFingerThatDrivesTheMouseOnce) {
+    input::Input devices;
+    input::PointerEmulation emulation;
+    emulation.setTouchAsMouse(true);
+    graphics::Viewport viewport;
+    viewport.update({800.0F, 600.0F}, {800.0F, 600.0F}, viewport::ScalingPolicy::Fit);
+    // clang-format off
+    const auto touch = [&](platform::Event::Type type, std::uint64_t id, math::Vec2 position) {
+        platform::Event event;
+        event.type = type;
+        event.touchCount = 1;
+        event.touches[0] = {.id = id, .position = position, .changed = true};
+        for (const platform::Event& converted : emulation.convert(event, devices, viewport)) {
+            devices.handleEvent(converted, viewport);
+        }
+    };
+    // clang-format on
+
+    touch(platform::Event::Type::TouchBegan, 1, {100.0F, 100.0F});
+    devices.endFrame();
+    touch(platform::Event::Type::TouchMoved, 1, {130.0F, 100.0F});
+    EXPECT_EQ(CameraControl3D::readInput(devices, {}, kFrame).rotate, math::Vec2(30.0F, 0.0F));
+
+    devices.endFrame();
+    touch(platform::Event::Type::TouchBegan, 2, {230.0F, 100.0F});
+    devices.endFrame();
+    touch(platform::Event::Type::TouchMoved, 1, {130.0F, 120.0F});
+    touch(platform::Event::Type::TouchMoved, 2, {230.0F, 120.0F});
+    const CameraControl3D::Input both = CameraControl3D::readInput(devices, {}, kFrame);
+    EXPECT_EQ(both.rotate, math::Vec2());
+    EXPECT_EQ(both.pan, math::Vec2(0.0F, 20.0F));
 }
 
 TEST_F(CameraControl3DTest, OrbitZoomMovesTowardTheTarget) {

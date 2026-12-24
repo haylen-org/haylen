@@ -24,15 +24,7 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
 
     // A pointer that the UI holds belongs to the UI, so the controls read only the wheel, the keys and the gamepads then.
     if (!devices.isPointerCaptured()) {
-        const math::Vec2 drag = devices.getMouseDelta();
-        if (options.rotateWithoutButton || devices.isMouseDown(input::MouseButton::Left)) {
-            result.rotate = result.rotate + drag;
-        }
-        if (devices.isMouseDown(input::MouseButton::Right) || devices.isMouseDown(input::MouseButton::Middle)) {
-            result.pan = result.pan + drag;
-        }
-
-        // One finger rotates, and two fingers pan by the move of their middle and zoom by the change of their spread.
+        // One finger rotates, and two fingers pan by the move of their middle and zoom by the change of their spread. The mouse steers only while no finger is down, since a finger drives the mouse too in an app that asks for `input.touchAsMouse`.
         std::array<const input::Touch*, 2> fingers{};
         std::size_t count = 0;
         for (const input::Touch& touch : devices.getTouches()) {
@@ -42,7 +34,15 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
             count += touch.isActive() ? 1U : 0U;
         }
 
-        if (count == 1) {
+        if (count == 0) {
+            const math::Vec2 drag = devices.getMouseDelta();
+            if (options.rotateWithoutButton || devices.isMouseDown(input::MouseButton::Left)) {
+                result.rotate = result.rotate + drag;
+            }
+            if (devices.isMouseDown(input::MouseButton::Right) || devices.isMouseDown(input::MouseButton::Middle)) {
+                result.pan = result.pan + drag;
+            }
+        } else if (count == 1) {
             result.rotate = result.rotate + (fingers[0]->position - fingers[0]->previousPosition);
         } else if (count == 2) {
             const math::Vec2 middle = (fingers[0]->position + fingers[1]->position) * 0.5F;
