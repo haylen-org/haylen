@@ -112,6 +112,10 @@ class PropertyReader final {
 
     // Names the values a number may take, such as `must be from 0 to 1`, leaving out a maximum that only marks the limit of its type.
     template <typename Number> [[nodiscard]] static std::string describeRange(Number minimum, Number maximum);
+    [[nodiscard]] static std::string describeNumber(double number);
+
+    // The bounds from here on, which no property needs, read shorter with an exponent.
+    static constexpr double kLongestDigits = 1.0e15;
 
     // Names a property as `kind.key`, such as `list.items`, which `describeProperty` turns into the start of a message.
     [[nodiscard]] std::string getQualifiedName(std::string_view key) const;

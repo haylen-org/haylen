@@ -74,10 +74,19 @@ std::string PropertyReader::describeKind(std::string_view componentKind) {
 
 template <typename Number> std::string PropertyReader::describeRange(Number minimum, Number maximum) {
     if (maximum == std::numeric_limits<Number>::max()) {
-        return std::format("must be at least {}", minimum);
+        return "must be at least " + describeNumber(static_cast<double>(minimum));
     }
 
-    return std::format("must be from {} to {}", minimum, maximum);
+    return "must be from " + describeNumber(static_cast<double>(minimum)) + " to " + describeNumber(static_cast<double>(maximum));
+}
+
+// A bound reads with its digits, such as 1000000 instead of 1e+06, and at the precision of a float, which holds the bounds of most properties.
+std::string PropertyReader::describeNumber(double number) {
+    if (number == std::trunc(number) && std::fabs(number) < kLongestDigits) {
+        return std::format("{:.0f}", number);
+    }
+
+    return std::format("{}", static_cast<float>(number));
 }
 
 void PropertyReader::read(std::string_view key, Invalidation what, bool& out) {

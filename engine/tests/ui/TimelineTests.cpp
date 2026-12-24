@@ -223,6 +223,7 @@ TEST_F(TimelineKindTest, PicksAndMovesWithTheArrowsOnceFocused) {
 }
 
 TEST_F(TimelineKindTest, ReportsProblemsOfTheTracks) {
+    EXPECT_EQ(problem(R"("duration": 0)"), "The property \"duration\" of a \"timeline\" must be from 0.001 to 1000000.");
     EXPECT_EQ(problem(R"("tracks": 3)"), "The property \"tracks\" of a \"timeline\" must be a list.");
     EXPECT_EQ(problem(R"("tracks": [{"text": "A"}])"), "The property \"tracks\" of a \"timeline\" must hold objects with a non-empty string id.");
     EXPECT_EQ(problem(R"("tracks": [{"id": "a"}, {"id": "a"}])"), "The property \"tracks\" of a \"timeline\" uses the track id \"a\" more than once.");
