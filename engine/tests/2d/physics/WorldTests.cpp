@@ -176,10 +176,9 @@ TEST_F(World2DTest, UsesWorldUnitsForTorquesAndMotors) {
     }
 }
 
-TEST_F(World2DTest, SensesQueriesAndCastsRays) {
+TEST_F(World2DTest, TellsOnceWhenABodyEntersAndLeavesASensor) {
     PhysicsWorld2D world({.gravity = {0.0F, 980.0F}}, backend);
     const Body2D zone = world.addBody({.type = Body2D::Type::Static, .shape = box({200.0F, 40.0F}), .sensor = true, .position = {0.0F, 200.0F}});
-    Body2D wall = world.addBody({.type = Body2D::Type::Static, .shape = box({20.0F, 400.0F}), .filter = {.category = 2}, .position = {300.0F, 0.0F}});
     const Body2D ball = world.addBody({.shape = circle(8.0F), .position = {0.0F, 0.0F}});
 
     std::size_t sensed = 0;
@@ -201,32 +200,6 @@ TEST_F(World2DTest, SensesQueriesAndCastsRays) {
     EXPECT_EQ(sensed, 1U);
     EXPECT_EQ(left, 1U);
     EXPECT_TRUE(zone.isSensor());
-
-    const math::Ray2D across = math::Ray2D::between({0.0F, -100.0F}, {600.0F, -100.0F});
-    const std::optional<RaycastHit2D> hit = world.raycast(across);
-    ASSERT_TRUE(hit.has_value());
-    EXPECT_EQ(hit->body, wall);
-    EXPECT_NEAR(hit->hit.point.x, 290.0F, 0.5F);
-    EXPECT_NEAR(hit->hit.normal.x, -1.0F, 0.001F);
-    EXPECT_FALSE(world.raycast(across, {.mask = 1}).has_value());
-    EXPECT_FALSE(world.raycast(math::Ray2D::between({0.0F, -500.0F}, {10.0F, -500.0F})).has_value());
-
-    std::vector<Body2D> bodies;
-    world.queryRect({280.0F, -10.0F, 40.0F, 20.0F}, bodies);
-    EXPECT_EQ(bodies.size(), 1U);
-    world.queryCircle({.center = {300.0F, 0.0F}, .radius = 5.0F}, bodies);
-    EXPECT_EQ(bodies, std::vector<Body2D>{wall});
-    world.queryPoint({300.0F, 0.0F}, bodies);
-    EXPECT_EQ(bodies.size(), 1U);
-    world.queryPoint({500.0F, 500.0F}, bodies);
-    EXPECT_TRUE(bodies.empty());
-    EXPECT_NEAR(wall.getBounds().width, 20.0F, 4.0F);
-
-    wall.setFilter({.category = 4, .mask = 1});
-    EXPECT_EQ(wall.getFilter().category, 4U);
-    EXPECT_EQ(wall.getFilter().mask, 1U);
-    EXPECT_FALSE(world.raycast(across, {.mask = 2}).has_value());
-    EXPECT_TRUE(world.raycast(across, {.mask = 4}).has_value());
 }
 
 TEST_F(World2DTest, LocksBodiesAlongTheAxesOfTheWorld) {

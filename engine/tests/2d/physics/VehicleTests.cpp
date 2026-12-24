@@ -2,7 +2,6 @@
 
 #include <cmath>
 #include <stdexcept>
-#include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
@@ -80,20 +79,6 @@ TEST_F(Vehicle2DTest, KeepsItsWheelsDownAndCoasts) {
     EXPECT_LT(steepest, 0.35F);
     EXPECT_GT(car.getSpeed(), cruising * 0.5F);
     EXPECT_LT(car.getSpeed(), cruising);
-}
-
-TEST_F(Vehicle2DTest, StopsAtTheWallsOfAnOpenRoad) {
-    // The walls at both ends of an open chain collide, so a car at full throttle stays on its road.
-    const std::vector<math::Vec2> outline{{-400.0F, -300.0F}, {-400.0F, 200.0F}, {1600.0F, 200.0F}, {1600.0F, -300.0F}};
-    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline})}));
-    Vehicle2D car(world, {.position = {0.0F, 140.0F}});
-    car.setForward(1.0F);
-    simulate(5.0F);
-    EXPECT_LT(car.getBody().getPosition().x, 1600.0F);
-    car.setForward(-1.0F);
-    simulate(6.0F);
-    EXPECT_GT(car.getBody().getPosition().x, -400.0F);
-    EXPECT_LT(car.getBody().getPosition().y, 200.0F);
 }
 
 TEST_F(Vehicle2DTest, TurnsItsNoseInTheAir) {

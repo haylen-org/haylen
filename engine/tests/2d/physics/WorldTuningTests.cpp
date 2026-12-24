@@ -1,7 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
-#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -216,19 +214,6 @@ TEST_F(WorldTuning2DTest, PredictsTheFlightOfABody) {
     ASSERT_TRUE(blocked.hit.has_value());
     EXPECT_NEAR(blocked.points.back().x, 286.0F, 1.0F);
     EXPECT_THROW(static_cast<void>(PathPredictor2D::predict(world, {}, {}, {.steps = 0})), std::invalid_argument);
-}
-
-TEST_F(WorldTuning2DTest, PicksTheNearestBodiesWithinARadius) {
-    PhysicsWorld2D world({.gravity = {}}, backend);
-    const Body2D rod = world.addBody({.shape = box({4.0F, 100.0F}), .position = {10.0F, 0.0F}});
-    const Body2D coin = world.addBody({.shape = circle(3.0F), .position = {-20.0F, 0.0F}});
-    std::vector<Body2D> picked;
-    world.pick({0.0F, 0.0F}, 0.0F, picked);
-    EXPECT_TRUE(picked.empty());
-    world.pick({0.0F, 0.0F}, 25.0F, picked);
-    ASSERT_EQ(picked.size(), 2U);
-    EXPECT_EQ(picked[0], rod);
-    EXPECT_EQ(picked[1], coin);
 }
 
 // The `physics2d` section of `haylen.json` sets the defaults of every world and names the categories by their bits, and refuses a key or a value out of its range with a sentence that names the key.

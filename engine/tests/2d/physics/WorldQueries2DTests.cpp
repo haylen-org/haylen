@@ -159,6 +159,12 @@ TEST_F(WorldQueries2DTest, FindsWhatTheMaskTakesSensorsWhenAskedAndNoBodyItIgnor
     range.world.queryPoint({100.0F, 0.0F}, bodies);
     EXPECT_EQ(bodies, std::vector<Body2D>{range.posts[0]});
 
+    // The mask of a query follows the category that a body changes to.
+    range.posts[2].setFilter({.category = 8});
+    EXPECT_EQ(range.posts[2].getFilter().category, 8U);
+    EXPECT_EQ(test::Physics2DHelper::requireHit(range.world.raycast(kAcross, {.mask = 8})).body, range.posts[2]);
+    EXPECT_FALSE(range.world.raycast(kAcross, {.mask = 16}).has_value());
+
     // A ray that starts inside a body passes out of it.
     const RaycastHit2D outward = test::Physics2DHelper::requireHit(range.world.raycast(math::Ray2D::between({100.0F, 0.0F}, {1000.0F, 0.0F})));
     EXPECT_EQ(outward.body, range.posts[1]);
@@ -261,6 +267,8 @@ TEST_F(WorldQueries2DTest, FindsTheBodiesThatShapesPointsAndAreasTouch) {
     EXPECT_EQ(bodies, (std::vector<Body2D>{range.posts[1], range.posts[2]}));
     range.world.pick({202.0F, 0.0F}, 100.0F, bodies);
     EXPECT_EQ(bodies, (std::vector<Body2D>{range.posts[1], range.posts[2], range.posts[0]}));
+    range.world.pick({150.0F, 0.0F}, 0.0F, bodies);
+    EXPECT_TRUE(bodies.empty());
 }
 
 // The bounces and fans of `math::Raycast2D` cast through a world, which reflects a laser between its mirrors.
