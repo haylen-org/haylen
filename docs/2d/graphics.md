@@ -1199,7 +1199,7 @@ An effect that covers the screen works in three phases:
 
 An effect that shows both scenes starts once the next scene has loaded. The scenes that leave the stack keep rendering into the outgoing image until its exit point. There they exit before that frame renders, so nothing draws them after they exit, and the image keeps their last frame.
 
-An effect is a `core::TransitionEffect`, which knows no dimension: it receives the engine and the two images as render targets, and draws through any renderer it reaches. The built-in effects of `graphics2d::SceneTransition` draw the images through the 2D renderer of `graphics2d::Graphics2DPlugin` with sprites, perspective meshes and clipped polygons, and `SceneTransition::fade` makes the classic transition through a color. The 2D graphics plugin offers every kind of `SceneTransition` to the scene manager under its name in `SceneTransition::kKindNames`, such as `fade` or `pageTurn`, through `SceneManager::addEffect`. A change of Lua names an effect, and `SceneManager::makeEffect` makes it with the `core::TransitionEffect::Options` of the change, its direction and its color, so the scene module of Lua knows no dimension and a renderer of a plugin offers effects of its own the same way. The effects `dissolve`, `pixelate`, the radial wipes, `iris` and `pageTurn` use the patterns of `Renderer2D::drawImageBlend`, one full-rectangle draw of the `blend.glsl` program that reads both images.
+An effect is a `core::TransitionEffect`, which knows no dimension: it receives the engine and the two images as render targets, and draws through any renderer it reaches. The built-in effects of `graphics2d::SceneTransition` draw the images through the 2D renderer of `graphics2d::Graphics2DPlugin` with sprites, perspective meshes and clipped polygons, and `SceneTransition::fade` makes the classic transition through a color. The 2D graphics plugin offers every kind of `SceneTransition` to the scene manager under its name in the table `core::EnumNames<SceneTransition::Kind>`, such as `fade` or `pageTurn`, through `SceneManager::addEffect`. A change of Lua names an effect, and `SceneManager::makeEffect` makes it with the `core::TransitionEffect::Options` of the change, its direction and its color, so the scene module of Lua knows no dimension and a renderer of a plugin offers effects of its own the same way. The effects `dissolve`, `pixelate`, the radial wipes, `iris` and `pageTurn` use the patterns of `Renderer2D::drawImageBlend`, one full-rectangle draw of the `blend.glsl` program that reads both images.
 
 The images hold colors premultiplied by their alpha, since the scenes render over the clear color, which a [transparent window](../platform/desktop.md#transparency) keeps transparent. So the built-in effects draw them with the `premultiplied` blend mode, which looks the same as `alpha` over an opaque clear color. Custom effects that should compose with the desktop do the same. The [scene reference](../lua-api/scene.md#changes) lists the effects and the Lua API, and custom effects in Lua or C++ receive both images too. In C++, a transition takes a `graphics2d::SceneTransition` or any `core::TransitionEffect`:
 
@@ -1272,11 +1272,12 @@ The functions `graphics2d.drawLight` and `Renderer2D::drawLight(const lighting2d
 
 Shadows come from occluders, which become edges in world space when they are drawn:
 
-- Before the passes, every light with shadows gets one row of a shadow atlas. The atlas is an `R32F` image 1024 texels wide that the frame writes once.
+- Before the passes, every light with shadows gets one row of a shadow atlas. The atlas is an `R32F` image 2048 texels wide that the frame writes once. A row holds the map of the light, which is 1024 texels wide, and then six smaller copies of it. Each copy is half as wide as the one before it, and each of its texels keeps the nearer edge of the two that it covers.
 - The class `lighting2d::ShadowMap` casts the rows on the task pool, from the edges of the canvas of each light.
 - A point or spot light stores in each texel the distance to the nearest edge in that direction, as a share of its radius. A directional light stores, at each point across the view of the canvas, the depth along the light of the nearest edge.
 - Every texel that an edge touches takes it, so the outlines of occluders that overlap leave no gaps.
-- The light shader reads one texel, or 5 or 13 texels spaced by the smoothness for the PCF filters. It counts a pixel as shadowed where it lies more than 1.5 world units behind the stored depth.
+- The light shader looks at a window of texels around the direction of the pixel. The window is 1, 5 or 13 texels wide for the filters `none`, `pcf5` and `pcf13`, the smoothness widens it, and it is never narrower than the pixel itself. The shadow is the share of the window that lies more than 1.5 world units in front of the pixel, so an edge fades without steps.
+- A wide window reads the smallest copy that still gives it at most 16 texels, so a soft shadow costs about the same as a hard one.
 - The method `lighting2d::Light::isShadowedAt` answers the same question exactly on the CPU, for gameplay.
 
 Every lit canvas owns its targets. They are created before the first pass of the frame, and created again when the pixel size of the canvas changes.
@@ -1713,7 +1714,7 @@ C++ apps and plugins reach the same renderer through `engine.getService<haylen::
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 class NightScene final : public haylen::core::Scene {
   public:

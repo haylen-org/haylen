@@ -77,7 +77,7 @@ An emitter spawns particles in three ways, which add up:
 
 The emission cycle sets when the emitter is active. The `delay` waits before the cycle starts. The `cycle` says how long it lasts: an `endless` emitter emits until you stop it, a `once` emitter stops at the end of its `duration`, and a `loop` emitter starts the cycle of its `duration` again when it ends. The `prewarm` simulates some seconds on the first update, so smoke starts fully grown.
 
-The `maxParticles` limit keeps an emitter from growing without end. New particles are skipped while the emitter is full. The `seed` makes an emitter repeatable: the same seed and options always give the same particles.
+The `maxParticles` limit keeps an emitter from growing without end. New particles are skipped while the emitter is full. The `seed` makes an emitter repeatable: the same seed and options always give the same particles. The `particles2d` components of a node tree take a seed each, so two torches of one effect never burn alike.
 
 A one-shot effect, such as an explosion, bursts once and ends. Its `alive` property turns `false` once it finished and its last particle died. Then remove the effect or call `restart` to play it again.
 
@@ -170,7 +170,7 @@ Particles can hit things. The `collision` option picks what:
 
 A particle that hits can bounce, stick where it hit or die. Particles touch a surface at their edge, half their size away from their center, so a ball rests on a floor and stays inside a box. The `sizeScale` of the collision changes that distance for a texture whose shape fills less of it. A scale of 0 collides at the center, for sparks and drops.
 
-The separate option `bounds` is a box that particles stay in without hitting it: they die when they leave it, or come back on the other side with `boundsMode = 'wrap'`.
+The separate option `bounds` is a box that particles stay in without hitting it: they die when they leave it, or come back on the other side with `boundsMode = 'wrap'`. A trail starts again where its particle comes back, so no ribbon crosses the box.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -344,6 +344,7 @@ The tooling compiles the source in `content/shaders/` of the plugin with the oth
 
 #include "haylen/2d/particles/ModuleProvider.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/io/Package.hpp"
 
 namespace weather {
 
@@ -589,7 +590,7 @@ The rows that start with `GPU simulation of` update and draw the large fountain 
 The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2d`:
 
 - `Emitter` (`Emitter.hpp`) simulates and draws one emitter. Its method `getParticle(index)` returns a live particle with the sprite it draws as, for gameplay that reacts to particles and for tests.
-- `EmitterConfig` (`EmitterConfig.hpp`) holds the options, which a Lua table or an effect file fills with the same keys. Every enum of it has one table of names, such as `EmitterConfig::kShapeNames`, which the file parser and the Lua binding read with `EmitterConfig::fromName` and `EmitterConfig::nameOf`.
+- `EmitterConfig` (`EmitterConfig.hpp`) holds the options, which a Lua table or an effect file fills with the same keys. Every enum of it has one table of names, such as `core::EnumNames<EmitterConfig::Shape>`, which the file parser and the Lua binding read with its `fromName` and `name`.
 - `Effect` (`Effect.hpp`) parses a `.particles` file. Its `Effect::parse(document, path, read)` reads the keys in one pass. It follows the effect files that sub-emitters and composite entries name through `read`, which the asset loader gives the package. It refuses an effect that refers to itself, and reads image shapes from their images. The particles plugin decodes the textures of every emitter of a file on the worker thread that loads it, and shares them with the texture cache on the frame thread.
 - `System` (`System.hpp`) holds the emitters of an effect, one for each entry of a composite file, or one for an effect of a single emitter.
 - `ModulesClient` (`ModulesClient.hpp`) is the registry of the [modules of plugins](#modules-of-plugins), and `ModuleProvider` (`ModuleProvider.hpp`) is the base of a module. The particles plugin finds a module by name with `Particles2DPlugin::findModule`, which fills an item of `EmitterConfig::modules`.

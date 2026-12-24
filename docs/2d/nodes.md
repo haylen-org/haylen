@@ -8,7 +8,7 @@ A node tree holds nodes. A node is one part of an object. It has a parent, or no
 
 Each node has a local transform: a position `x` and `y`, a `rotation` in radians and a scale `scaleX` and `scaleY`. The local transform is relative to the parent. The tree combines it with the transforms of all the ancestors into a world transform, which places the node in the world.
 
-What a node shows comes from its components: a sprite, a block of text, a nine-slice frame or particles. A node shows at most one of them. A node that shows nothing still groups its children, so a whole object can move as one.
+What a node shows comes from its components: a sprite, a block of text, a nine-slice frame, a skeleton or particles. A node shows at most one of them. A node that shows nothing still groups its children, so a whole object can move as one.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -394,6 +394,7 @@ end
 A node shows particles of [`haylen.particles2d`](particles.md) through a `particles2d` component, whose `effect` is the package path of a `.particles` file. The functions `particles2d.setEffect(component, effect)` and `particles2d.setEmitter(component, options)` play an effect or one emitter that code made instead. The node places the particles. They spawn where the node is, turned, scaled and mirrored with it, and the engine advances them every frame while their node is on, so you do not update them yourself. A clone of the node plays particles of its own.
 
 ```lua
+local graphics = require('haylen.graphics')
 local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
 local particles2d = require('haylen.particles2d')
@@ -403,7 +404,7 @@ local tree = nodes2d.tree(nodesWorld)
 local ship = tree:add({name = 'ship', x = 300, y = 200})
 ship:add({name = 'exhaust', x = -30, components = {particles2d = {effect = 'effects/exhaust.particles'}}})
 local sparks = ship:add({name = 'sparks', components = {particles2d = {}}})
-particles2d.setEmitter(sparks:component('particles2d'), {rate = 40})
+particles2d.setEmitter(sparks:component('particles2d'), {texture = graphics.whiteTexture(), rate = 40})
 ```
 
 ## Rolling a tree back

@@ -71,7 +71,7 @@ The `blend` of a light says how it changes the light map:
 
 ## Light beyond white
 
-The light map holds light in floating point when the graphics device can render and blend such images. The function `graphics2d.hdrLighting()` tells whether it can. It can on Metal, Direct3D 11, desktop OpenGL, WebGPU, and WebGL2 with the extension `EXT_color_buffer_float`.
+The light map holds light in floating point when the graphics device can render and blend such images. The function `graphics2d.hdrLighting()` tells whether it can. It can on Metal, Direct3D, Vulkan, desktop OpenGL and WebGPU. On OpenGL ES and WebGL2 it needs an extension of the driver, `EXT_color_buffer_float` or `EXT_color_buffer_half_float`.
 
 With floating point, light can go past 1. An `intensity` of 3, or lights that overlap, brighten the scene beyond its unlit colors. A subtracted light can also take the light map below 0. Without floating point, the light map stops at white.
 

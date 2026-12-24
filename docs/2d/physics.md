@@ -232,15 +232,15 @@ One step does this, in order:
 
 1. It releases the `data` of the bodies destroyed since the last step.
 2. The step hooks of Lua of the phase `'before'` run.
-3. Vehicles and force fields apply their forces.
+3. Tile collisions take the tiles that changed since the last step, and vehicles and force fields apply their forces.
 4. Box2D advances the bodies in the sub-steps of the world, on its threads.
 5. Joints loaded beyond their break limits break.
 6. A world that interpolates records where its bodies moved.
-7. Fluids move their particles and push the bodies they hit.
+7. Fluids move their particles and push the bodies they hit, and the sights and hearings of agents look and listen.
 8. The step hooks of Lua of the phase `'after'` run.
-9. The event callbacks of the world run for the contacts, hits, sensor overlaps and broken joints of the step.
+9. The event callbacks of the world run for the contacts, hits, sensor overlaps and broken joints of the step, and then those of the senses.
 
-Vehicles, force fields and fluids act through the step hooks of the world. So they run in every step without a call from the app.
+All of these helpers act through the step hooks of the world. So they run in every step without a call from the app.
 
 ### Step hooks
 
@@ -530,7 +530,7 @@ print(physics2d.category('shots')) -- 4
 
 ### Rules for contacts
 
-Filters decide for each body alone. Rules decide for pairs: a ghost that passes through walls but still lands on the ground, or a player that slides on ice while crates keep their grip. The property `world.contactRules` holds such rules as data, pairs of categories or groups that never touch and the friction and the restitution of the contacts between categories, so a script sets them without a listener of C++ and the world reads them on the threads of its steps. The [reference](../lua-api/physics2d.md#contact-rules) lists every key.
+Filters decide for each body alone. Rules decide for pairs: a ghost that passes through walls but still lands on the ground, or a player that slides on ice while crates keep their grip. The property `world.contactRules` holds such rules as data, pairs of categories or groups that never touch and the friction and the restitution of the contacts between categories, so a script sets them without a listener of C++ and the world reads them on the threads of its steps. The names in the example are categories that `physics2d.categories` of `haylen.json` lists, here `["player", "ghost", "walls", "ice"]`. The [reference](../lua-api/physics2d.md#contact-rules) lists every key.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -609,9 +609,11 @@ A `RayBatch2D` holds many rays and the closest hit of each. The method `world:ra
 The sights and hearings of 2D worlds work in world units and turn with their bodies. The method `body:addSight` or `body:addHearing` gives a body a sense, which works until its `destroy`, or until its body or its world ends. A [`Sight2D`](../lua-api/physics2d.md#sight2d) looks along `forward` in the space of its body, positive x by default, and sees the bodies whose category shares a bit with its `mask` and whose middle lies in its cone with a clear line, and a [`Hearing2D`](../lua-api/physics2d.md#hearing2d) hears the noises of [`world:reportNoise`](../lua-api/physics2d.md#worldreportnoiseposition-options). The records they publish into their [perception](../core/ai.md#perception) hold `Vec2` positions. The method [`sight:debugDraw`](../lua-api/physics2d.md#sightdebugdraworder) draws the cone, its range and a line to each body in view on the current canvas, with lines that keep their width at any zoom.
 
 ```lua
+local graphics2d = require('haylen.graphics2d')
 local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 
+local camera = graphics2d.newCamera()
 local world, guard, sight
 
 scene.push({
@@ -620,10 +622,11 @@ scene.push({
         guard = world:addBody({type = 'kinematic', position = {100, 100}, shape = physics2d.newCircle(12)})
         sight = guard:addSight({angle = math.rad(90), range = 250, mask = 2})
     end,
-    update = function(self, dt)
+    fixedUpdate = function(self, dt)
         world:step(dt)
     end,
     render = function(self)
+        graphics2d.beginWorld(camera)
         sight:debugDraw({layer = 10})
     end,
 })

@@ -355,6 +355,7 @@ Plugins written in C, or in any language that reaches C, and plugins that ship p
 ```cpp
 #include "haylen/2d/navigation/Backend2DProvider.hpp"
 #include "haylen/2d/navigation/Backends2DClient.hpp"
+#include "haylen/core/Engine.hpp"
 
 class CountingBackend final : public haylen::navigation2d::Backend2DProvider {
   public:
@@ -640,7 +641,7 @@ The command `haylen engine bench --suite algorithms` times A\*, weighted A\*, ju
 
 The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `Grid` with `GridSearch`, `DijkstraMap`, `FlowField`, `HierarchicalPathfinder`, `Graph2D` with `GraphSearch2D`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, the backends `Backend2D`, `NavMeshBackend2D` and `CrowdBackend2D` with their `BackendRegistry2D`, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` keeps the backends, registers the asset type `navMesh2d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
-The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `Grid::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch::findPathAsync`, `DijkstraMap::computeAsync`, `FlowField::computeAsync` and `HierarchicalPathfinder::buildAsync` and `NavMesh2D::buildAsync` run on the task pool of the job system and call back on the frame thread with a `core::JobSystem::Result`, which holds the value or the error. A callback ends with its owner, so it never runs for an object that is gone.
+The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `Grid::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch::findPathAsync`, `DijkstraMap::computeAsync`, `FlowField::computeAsync`, `HierarchicalPathfinder::buildAsync` and `NavMesh2D::buildAsync` run on the task pool of the job system and call back on the frame thread with a `core::JobSystem::Result`, which holds the value or the error. A callback ends with its owner, so it never runs for an object that is gone.
 
 ```cpp
 navigation2d::GridSearch::findPathAsync(engine.getJobs(), grid.getSnapshot(), {0, 0}, {120, 80}, {.jumpPoint = true}, [this](core::JobSystem::Result<std::vector<navigation2d::Grid::Cell>> result) {
