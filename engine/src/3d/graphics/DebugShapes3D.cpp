@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "3d/graphics/NormalTurn3D.hpp"
 #include "haylen/3d/animation/PoseSampler3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -202,7 +203,7 @@ void DebugShapes3D::drawNormals(DebugDraw3D& target, const Mesh3D& mesh, const m
         throw std::invalid_argument("The mesh has no normals to draw. Give its data normals, such as with \"generateNormals\".");
     }
 
-    const math::Mat3 normalMatrix = transform.getNormalMatrix();
+    const math::Mat3 normalMatrix = NormalTurn3D::of(transform);
     for (std::size_t vertex = 0; vertex < data.positions.size(); ++vertex) {
         const math::Vec3 from = transform.apply(data.positions[vertex]);
         const math::Vec3 normal = normalMatrix * data.normals[vertex];

@@ -15,6 +15,7 @@
 
 #include "3d/graphics/LightmapSeams3D.hpp"
 #include "3d/graphics/MeshTopology3D.hpp"
+#include "3d/graphics/NormalTurn3D.hpp"
 #include "3d/graphics/VertexCodec3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
@@ -248,7 +249,7 @@ MeshData3D MeshTools3D::merge(std::span<const PlacedMesh> meshes) {
     for (const PlacedMesh& placed : meshes) {
         const MeshData3D& mesh = *placed.mesh;
         const math::Mat4& transform = placed.transform;
-        const math::Mat3 normalMatrix = transform.getNormalMatrix();
+        const math::Mat3 normalMatrix = NormalTurn3D::of(transform);
         const bool mirrored = transform.getDeterminant() < 0.0F;
         const auto base = static_cast<std::uint32_t>(result.positions.size());
         const std::size_t count = mesh.getVertexCount();

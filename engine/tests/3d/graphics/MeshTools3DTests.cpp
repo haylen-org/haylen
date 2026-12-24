@@ -129,6 +129,16 @@ TEST_F(MeshTools3DTest, MergePlacesEachMeshAndKeepsItsSubmeshes) {
     EXPECT_FLOAT_EQ(merged.positions[0].x, meshes[0].positions[0].x + 2.0F);
 }
 
+// A matrix that squashes a mesh onto a plane has no inverse, and its normals still point along the axis that it squashes.
+TEST_F(MeshTools3DTest, MergeKeepsTheNormalsOfAMeshThatItsPlaceSquashesFlat) {
+    const std::array meshes{Primitives3D::plane({.tangents = false})};
+    const std::array transforms{math::Mat4::compose({}, math::Quat::identity(), {4.0F, 0.0F, 4.0F})};
+    const MeshData3D merged = MeshTools3D::merge(meshes, transforms);
+
+    ASSERT_FALSE(merged.normals.empty());
+    EXPECT_TRUE(std::ranges::all_of(merged.normals, [](math::Vec3 normal) { return normal == math::Vec3::up(); }));
+}
+
 // The faces of a box with hard edges share no vertex, only positions, so a part that followed the vertices would be a face.
 TEST_F(MeshTools3DTest, SeparateTakesEachSolidOutWhole) {
     MeshData3D box = cube();
