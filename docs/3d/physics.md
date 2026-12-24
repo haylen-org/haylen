@@ -1046,6 +1046,23 @@ end
 haylen app bake fracture --model models/statue.glb --node Statue --pieces 16
 ```
 
+The app also breaks a body itself, whatever the energy, such as a crate that a bullet strikes or a wall beside a bomb. The method [`fracture:shatter`](../lua-api/physics3d.md#fractureshatterbody-point) breaks a body that the fracture holds at a point of the world and returns its pieces:
+
+```lua
+local physics3d = require('haylen.physics3d')
+
+local fracture = world:addFracture()
+local crate = world:addBody({position = {0, 1, -5}, mass = 20, shape = physics3d.newBox({1, 1, 1})})
+fracture:add(crate, {energy = 250, cuts = 3})
+
+local pieces = fracture:shatter(crate, {0, 1.2, -4.5})
+for _, piece in ipairs(pieces) do
+    piece:applyImpulse(m.vec3(0, 2, -4))
+end
+```
+
+A shape that no body holds breaks with [`physics3d.cutShape`](../lua-api/physics3d.md#physics3dcutshapeshape-point-options), which returns the convex pieces of the same planar cuts.
+
 ## Debug drawing
 
 The debug drawing `physics3d` shows what every world simulates over every view of 3D, so a person sees at once where the shapes of the bodies really are and why a body stops or falls through. Each body and soft body draws the edges of its shape, grey when it is static, green when it is kinematic, yellow when it is dynamic and red while it sleeps, and each joint draws its points and axes with the range of its limits. A character draws through its inner body, which moves with it. The drawing shows every physics world while it lives, and the key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.

@@ -118,6 +118,22 @@ The `grip` decides what the vectors mean. Without one, they are accelerations th
 
 Particles then bounce, stick or die. The types `'floor'`, `'bounds'`, `'heights'`, `'field'` and `'depth'` cost a few numbers for each particle. The type `'world'` casts a ray for each particle that moves, all of them in one batch on the worker threads, so it suits hundreds or a few thousand particles. The particles never push the bodies.
 
+### Heights
+
+A landscape is a grid of heights, so a particle finds the ground under it with one lookup. The function [`particles3d.newHeightField`](../lua-api/particles3d.md#particles3dnewheightfieldheights-samplecount-options) takes the same heights as the terrain that the app draws or collides with, and `emitter:setCollisionHeights` gives them to an emitter of the type `'heights'`:
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local dunes = particles3d.newHeightField({0, 0, 0, 0, 1, 0, 0, 0, 0}, 3, {scale = {5, 1, 5}, offset = {-5, 0, -5}})
+local sand = particles3d.newEmitter({
+    shape = 'box', shapeSize = {4, 0, 4}, rate = 200, lifetime = 3, gravity = {0, -9.81, 0},
+    collision = {type = 'heights', friction = 0.6, bounce = 0.1},
+})
+sand.position = {0, 4, 0}
+sand:setCollisionHeights(dunes)
+```
+
 ### Distance fields
 
 A [distance field](procedural.md) is a grid that knows how far each place is from the surface of a solid, so a particle finds the surface of any form with one lookup, on the CPU and on the GPU alike. The field takes its solid from the edits that players dig with, or from the triangles of a closed mesh:
@@ -218,7 +234,7 @@ local fire = particles3d.newEmitter({
     collision = {type = 'floor', y = -1},
     observers = {
         {condition = 'time', above = 5, action = 'change', change = {rate = 10}},
-        {condition = 'collision', action = 'sound', sound = assets.sound('audio/tick.ogg'), volume = 0.4},
+        {condition = 'collision', action = 'sound', sound = assets.load('audio/tick.ogg'), volume = 0.4},
         {name = 'landed', condition = 'collision', action = 'event'},
     },
 })
@@ -229,7 +245,7 @@ fire:on('observed', function(events)
 end)
 ```
 
-A batch of events arrives once for each update, however many particles it tells of, so a thousand hits cost one call. The change of an observer holds until `restart` or `configure`, which take it back.
+A batch of events arrives once for each update, however many particles it tells of, so a thousand hits cost one call. The `rate`, `gravity`, `damping` and `turbulence` that an observer changed hold until another observer replaces them, or until `restart` or `configure` takes them back. An observer of the count or the time whose condition still holds then changes them again in the next update. The `emitting` that an observer changed holds until `restart` or until the app sets it.
 
 ## Effect files
 

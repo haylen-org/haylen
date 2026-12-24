@@ -642,6 +642,8 @@ The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animatio
 
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
 
 const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/robot.glb");
 auto walk = std::make_shared<const haylen::animation3d::Clip3D>(haylen::animation3d::Clip3D::fromGltf(document, 0));
