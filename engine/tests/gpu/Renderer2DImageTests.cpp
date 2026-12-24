@@ -612,14 +612,30 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         }
     }
 
+    // A pair that comes back on the other side of its bounds starts its trail again there, so no ribbon runs across them.
+    particles2d::EmitterConfig wrapping{.texture = dot, .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {75.0F, 75.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect2D{-24.0F, -12.0F, 48.0F, 24.0F}, .boundsMode = particles2d::EmitterConfig::BoundsMode::Wrap, .startSize = {6.0F, 6.0F}, .endSize = {6.0F, 6.0F}, .trail = {.length = 8, .lifetime = 0.25F, .widthStart = 12.0F, .widthEnd = 12.0F}};
+    particles2d::Emitter wrappingCpu(wrapping, 7);
+    wrapping.simulation = particles2d::EmitterConfig::Simulation::Gpu;
+    particles2d::Emitter wrappingGpu(wrapping, 7, plugin.getGpuSimulation());
+    wrappingCpu.position = {32.0F, 104.0F};
+    wrappingGpu.position = {96.0F, 104.0F};
+    for (particles2d::Emitter* emitter : {&wrappingCpu, &wrappingGpu}) {
+        emitter->burst(1);
+        for (int step = 0; step < 30; ++step) {
+            emitter->update(1.0F / 60.0F);
+        }
+    }
+
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("gpu-particles", [&cpu, &gpu, &mirroredCpu, &mirroredGpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+    readScene("gpu-particles", [&cpu, &gpu, &mirroredCpu, &mirroredGpu, &wrappingCpu, &wrappingGpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x0B0F1AFFU)});
         cpu.draw(renderer);
         gpu.draw(renderer);
         mirroredCpu.draw(renderer);
         mirroredGpu.draw(renderer);
+        wrappingCpu.draw(renderer);
+        wrappingGpu.draw(renderer);
     }, image);
     // clang-format on
     ASSERT_TRUE(image.has_value());
