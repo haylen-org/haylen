@@ -618,16 +618,21 @@ mat3 haylen_coordinate_frame(HaylenFragment f, vec3 n, vec2 coordinates) {
 mat3 haylen_tangent_frame(HaylenFragment f, vec3 n) {
 #ifdef HAYLEN_TANGENT
     vec3 t = normalize(f.world_tangent.xyz - n * dot(n, f.world_tangent.xyz));
-    vec3 b = cross(n, t) * f.world_tangent.w;
+    vec3 b = cross(n, t) * (gl_FrontFacing ? f.world_tangent.w : -f.world_tangent.w);
     return mat3(t, b, n);
 #else
     return haylen_coordinate_frame(f, n, f.uv);
 #endif
 }
 
-// Takes a normal of a normal texture, from -1 to 1 in the space of the tangents of the surface, where its x runs along the first texture coordinate and its y against the second, into the world.
+// The normal of a normal texture as the side of the surface that the camera sees shows it, in the space of the tangents. The back shows the relief of the front from behind, where a bump is a dent, so its normals lean the other way.
+vec3 haylen_side_normal(vec3 tangent_normal) {
+    return gl_FrontFacing ? tangent_normal : vec3(-tangent_normal.xy, tangent_normal.z);
+}
+
+// Takes a normal of a normal texture, from -1 to 1 in the space of the tangents of the surface, where its x runs along the first texture coordinate and its y against the second, into the world, turned over on the back of the surface.
 vec3 haylen_map_normal(HaylenFragment f, vec3 tangent_normal) {
-    return normalize(haylen_tangent_frame(f, f.face_normal) * tangent_normal);
+    return normalize(haylen_tangent_frame(f, f.face_normal) * haylen_side_normal(tangent_normal));
 }
 
 #if defined(HAYLEN_EXTENSIONS) && (defined(HAYLEN_LIT) || defined(HAYLEN_DISPLAY))

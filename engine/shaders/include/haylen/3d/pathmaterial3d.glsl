@@ -289,8 +289,9 @@ vec2 path_untilt_direction(vec4 first, vec4 second, vec2 along) {
     return mat2(second.y, second.x, first.y, first.x) * along;
 }
 
+// A normal of a normal texture around a normal of the surface, whose back shows the relief of its front from behind, as `haylen_side_normal` turns it.
 vec3 path_map_normal(PathPoint point, vec3 around, vec3 tilted) {
-    vec3 normal = path_frame(point, around) * tilted;
+    vec3 normal = path_frame(point, around) * (point.front ? tilted : vec3(-tilted.xy, tilted.z));
     return dot(normal, normal) > 1e-12 ? normalize(normal) : around;
 }
 

@@ -1992,6 +1992,47 @@ TEST_P(GpuRenderer3DTest, TiltsTheSurfaceByItsNormalTexture) {
     }
 }
 
+// The back of a surface that draws both its sides shows the relief of its textures from behind, where what leans out in front leans in, as the normals of glTF ask, with and without tangents.
+TEST_P(GpuRenderer3DTest, TurnsTheReliefOfASurfaceOverOnItsBack) {
+    constexpr int kSteps = 256;
+    graphics::Image ramp(kSteps, 1);
+    for (int x = 0; x < kSteps; ++x) {
+        const float height = static_cast<float>(x) / static_cast<float>(kSteps - 1);
+        ramp.setPixel(x, 0, {.r = height, .g = height, .b = height, .a = 1.0F});
+    }
+
+    // The wall turns its back to the camera, so its first texture coordinate runs to the left there.
+    struct Relief {
+        std::string_view name;
+        graphics3d::Material3D::Options material;
+        math::Vec3 toward;
+    };
+
+    const std::array<const graphics::Image*, 1> images{&ramp};
+    const graphics::Texture layers = graphics3d::MapTexture3D::create(fixture->engine().getGraphics(), images);
+    const float lean = std::sin(math::Math::kPi / 3.0F);
+    const std::array<Relief, 3> reliefs{{
+        {"The normals that lean along the image", {.normalTexture = makeFlat({.r = 0.75F, .g = 0.5F, .b = 0.933F, .a = 1.0F})}, {lean, 0.0F, 0.5F}},
+        {"The normals that lean up the image", {.normalTexture = makeFlat({.r = 0.5F, .g = 0.75F, .b = 0.933F, .a = 1.0F})}, {0.0F, -lean, 0.5F}},
+        {"The bumps that rise along the image", {.bumpScale = 20.0F * std::tan(math::Math::kPi / 6.0F), .mapTexture = layers, .bumpMap = {.layer = 0}}, {-lean, 0.0F, 0.5F}},
+    }};
+    for (const Relief& relief : reliefs) {
+        for (const bool tangents : {false, true}) {
+            SCOPED_TRACE(std::string(relief.name) + (tangents ? " with tangents" : " without tangents"));
+            graphics3d::Material3D::Options material = relief.material;
+            material.baseColor = kGray;
+            material.roughness = 1.0F;
+            material.doubleSided = true;
+            world = std::make_shared<graphics3d::RenderWorld3D>();
+            static_cast<void>(world->add({.mesh = makeWall(true, tangents), .materials = {graphics3d::Material3D::create(material)}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi), {1.0F, 1.0F, 1.0F})}));
+            const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = relief.toward * -1.0F});
+            EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F * 0.866F, 0.02F);
+            world->setLight(sun, {.intensity = math::Math::kPi, .direction = {relief.toward.x, relief.toward.y, -relief.toward.z}});
+            EXPECT_LT(readLight(readScene(), kSize / 2, kSize / 2), 0.01F);
+        }
+    }
+}
+
 // A normal texture whose transform turns it by a right angle shows its image turned, so the normals that it tilts across the image tilt down the wall, toward the sun from below and away from the one from above.
 TEST_P(GpuRenderer3DTest, TurnsTheNormalsOfATextureWithItsTransform) {
     const graphics::Texture tilted = makeFlat({.r = 0.75F, .g = 0.5F, .b = 0.933F, .a = 1.0F});

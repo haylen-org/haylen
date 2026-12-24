@@ -399,7 +399,7 @@ vec3 read_normal(HaylenFragment f, TextureReads reads) {
         vec3 result = vec3(0.0);
         for (int plane = 0; plane < 3; ++plane) {
             vec3 tangent_normal = (plane_sample(reads, plane).rgb * 2.0 - 1.0) * vec3(surface.z, surface.z, 1.0);
-            result += haylen_coordinate_frame(f, f.face_normal, reads.coordinates[plane]) * tangent_normal * reads.planes.weights[plane];
+            result += haylen_coordinate_frame(f, f.face_normal, reads.coordinates[plane]) * haylen_side_normal(tangent_normal) * reads.planes.weights[plane];
         }
         return normalize(result);
     }
@@ -556,7 +556,7 @@ HaylenFragment apply_relief(HaylenFragment f) {
     return result;
 }
 
-// The slope of the bump map tilts the normal of the surface, its red from black at the bottom to white at the top of its height in meters, which follows the scale of the instance, so a height map lights its bumps as a normal map does.
+// The slope of the bump map tilts the normal of the surface, its red from black at the bottom to white at the top of its height in meters, which follows the scale of the instance, so a height map lights its bumps as a normal map does, and as dents on the back of the surface.
 vec3 add_bump(HaylenFragment f, vec3 normal) {
     vec4 first = map_rows[kLayerBump * 2];
     vec4 second = map_rows[kLayerBump * 2 + 1];
@@ -565,7 +565,7 @@ vec3 add_bump(HaylenFragment f, vec3 normal) {
     vec2 down = dFdy(coordinates);
     float height = sample_map(first, second, coordinates, across, down).r;
     vec2 rise = vec2(sample_map(first, second, coordinates + across, across, down).r, sample_map(first, second, coordinates + down, across, down).r) - height;
-    return haylen_bump_normal(f, normal, rise * (layer_relief.w * f.instance_scale));
+    return haylen_bump_normal(f, normal, rise * ((gl_FrontFacing ? layer_relief.w : -layer_relief.w) * f.instance_scale));
 }
 
 // The normal of the detail normal map laid over a normal of the world by reoriented normal mapping, in a frame around the normal of the face that both share, so the detail follows the slopes of the normal under it.
@@ -573,7 +573,7 @@ vec3 add_detail_normal(HaylenFragment f, vec3 normal) {
     vec4 first = map_rows[kLayerDetailNormal * 2];
     vec4 second = map_rows[kLayerDetailNormal * 2 + 1];
     vec3 tangent_normal = untilt_normal(first, second, read_map(kLayerDetailNormal, f, vec4(0.5, 0.5, 1.0, 1.0)).rgb * 2.0 - 1.0, layer_relief.y);
-    vec3 detail = haylen_coordinate_frame(f, f.face_normal, mesh_coordinates(second, f)) * tangent_normal;
+    vec3 detail = haylen_coordinate_frame(f, f.face_normal, mesh_coordinates(second, f)) * haylen_side_normal(tangent_normal);
 
     vec3 up = f.face_normal;
     vec3 side = normalize(abs(up.y) < 0.999 ? cross(vec3(0.0, 1.0, 0.0), up) : cross(vec3(1.0, 0.0, 0.0), up));
