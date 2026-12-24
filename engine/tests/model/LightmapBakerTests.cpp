@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "3d/graphics/GltfEnvironment3D.hpp"
+#include "graphics/ExrWriter.hpp"
 #include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -210,6 +211,20 @@ TEST_F(LightmapBakerTest, KeepsTheLightOfAClosedRoom) {
     }
 
     EXPECT_EQ(readFile("models/room.glb"), source);
+}
+
+// A floor under a sky that gives one unit of light from everywhere takes `pi` of it, whichever format holds the panorama.
+TEST_F(LightmapBakerTest, LightsAFloorWithAPanoramaOfAnOpenExrFileAndRefusesATexture) {
+    write({{.corner = {-1.0F, 0.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {2.0F, 0.0F, 0.0F}}}, {0.0F, -1.0F, 0.0F});
+    const std::vector<float> light(std::size_t{8} * 4 * 4, 1.0F);
+    const std::vector<std::uint8_t> panorama = graphics::ExrWriter::write(8, 4, light, graphics::ExrWriter::Precision::Half);
+    app.write("content/skies/noon.exr", std::string(panorama.begin(), panorama.end()));
+    ASSERT_EQ(run("models/lit.glb", {"--density", "4", "--samples", "64", "--sky", "skies/noon.exr"}), 0) << errors.str();
+    EXPECT_NEAR(read("models/lit.glb").read(0, 0.5F, 0.5F), std::numbers::pi_v<float>, 0.05F);
+
+    app.write("content/skies/noon.ktx2", std::string("\xABKTX 20\xBB\r\n\x1A\n", 12));
+    EXPECT_EQ(run("models/lit.glb", {"--sky", "skies/noon.ktx2"}), 1);
+    EXPECT_EQ(errors.str(), "Error: The sky \"skies/noon.ktx2\" is a KTX2 texture, whose pixels only the GPU reads. Name the image that the texture was made from, such as a \".hdr\" or an \".exr\" file.\n");
 }
 
 // Two squares side by side make one floor, whose light runs on across the edge between their charts and falls with the square of the distance and the slant of the light.

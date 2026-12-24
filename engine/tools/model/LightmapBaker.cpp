@@ -13,11 +13,14 @@
 #include "3d/gltf/NodeNames3D.hpp"
 #include "3d/graphics/GltfEnvironment3D.hpp"
 #include "3d/graphics/LightmapFilter3D.hpp"
+#include "graphics/HdrImage.hpp"
+#include "graphics/KtxTexture.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "model/EncoderThreads.hpp"
+#include "model/ExrConverter.hpp"
 #include "model/GltfFileWriter.hpp"
 #include "model/ModelSurfaces.hpp"
 #include "model/ProbeRooms.hpp"
@@ -230,10 +233,21 @@ BakedSky LightmapBaker::readSky(const io::Package& package, const gltf::GltfDocu
     return {faces, light.rotation, math::Vec3{strength, strength, strength}};
 }
 
-// An image of colors holds the light of its colors in the curve of sRGB.
+// An image of colors holds the light of its colors in the curve of sRGB, and the build of the app converts an OpenEXR image, which the decoders of the engine leave alone.
 BakedSky::Image LightmapBaker::readPanorama(const io::Package& package, const std::string& path) {
     const std::vector<std::uint8_t> bytes = package.readAsset(path);
-    graphics::ImageDecoder::Decoded decoded = graphics::ImageDecoders{}.decodePixels(bytes, graphics::Image::kMaxSide, path);
+    graphics::ImageDecoder::Decoded decoded;
+    if (ExrConverter::isExr(bytes)) {
+        graphics::HdrImage image = ExrConverter::decode(bytes, graphics::Image::kMaxSide, path);
+        decoded.width = image.getWidth();
+        decoded.height = image.getHeight();
+        decoded.light = std::move(image).takeLight();
+    } else if (graphics::KtxTexture::isKtx(bytes)) {
+        throw std::invalid_argument(std::format("The sky \"{}\" is a KTX2 texture, whose pixels only the GPU reads. Name the image that the texture was made from, such as a \".hdr\" or an \".exr\" file.", path));
+    } else {
+        decoded = graphics::ImageDecoders{}.decodePixels(bytes, graphics::Image::kMaxSide, path);
+    }
+
     if (decoded.light.empty()) {
         decoded.width = decoded.image.getWidth();
         decoded.height = decoded.image.getHeight();

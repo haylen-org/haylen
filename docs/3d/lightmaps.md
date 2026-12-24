@@ -39,7 +39,7 @@ The bake takes this light:
 
 - The directional, point, spot and profile lights of the file that stand still, in the units of light of the file.
 - The surfaces that glow, by their `emissiveFactor`, their texture and their strength.
-- The sky: the panorama of `--sky`, the plain color of `--sky-color`, or without both the image-based light of the file, if it has one.
+- The sky: the panorama of `--sky`, such as a `.hdr` or an `.exr` file, the plain color of `--sky-color`, or without both the image-based light of the file, if it has one.
 - What bounces between the surfaces, up to the surfaces of `--bounces`, in the colors of their textures.
 
 The lights that the lightmaps hold leave their nodes in the written file, so nothing lights twice. The extension `HAYLEN_lightmap` of the file names them under `lights`, for tools that want to know what was baked.

@@ -266,7 +266,7 @@ Bakes the light of the scene that a glTF file of the content of the app shows, s
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--sky` | The image-based light of the model | The panorama of the content that lights the scene, an image twice as wide as it is high, such as `skies/noon.hdr`. |
+| `--sky` | The image-based light of the model | The panorama of the content that lights the scene, an image twice as wide as it is high, such as `skies/noon.hdr` or `skies/noon.exr`. A `.ktx2` texture is no panorama, so name the image it was made from. |
 | `--sky-color` | None | The color of a plain sky, such as `"#87B5E0"`, in place of a panorama. |
 | `--moving` | None | The name of a node that the app moves, which takes no lightmap and throws no baked shadow. The option repeats. |
 | `--real-time` | None | The name of the node of a light that stays out of the lightmaps. The option repeats. |
