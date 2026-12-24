@@ -63,7 +63,7 @@ Http3Connection::Fields Http3Connection::readFields(const std::vector<Qpack::Fie
     return read;
 }
 
-// Each side sends its settings first, the client before the request that waits for the settings of the server. The settings name no limits of WebTransport itself, so the windows of QUIC alone bound the one session of the connection.
+// Each side sends its settings first, the client before the request that waits for the settings of the server, which alone offers the extended CONNECT. The settings name no limits of WebTransport itself, so the windows of QUIC alone bound the one session of the connection.
 void Http3Connection::opened() {
     const std::int64_t control = quic->openStream(false);
     if (control < 0) {
@@ -73,7 +73,7 @@ void Http3Connection::opened() {
 
     const Http3Wire::Settings settings{
         .maxFieldSectionSize = kMaxFieldSectionSize,
-        .enableConnectProtocol = true,
+        .enableConnectProtocol = role == Role::Server,
         .datagrams = true,
         .webTransportEnabled = true,
         .webTransportMaxSessions = 1,
@@ -198,7 +198,7 @@ void Http3Connection::identify(std::int64_t stream, Incoming& arrival) {
     readRequest(stream, *arrival.frames);
 }
 
-// The settings come first on the control stream, and the draft is the newest that both sides speak. The session goes on after the other side announced that it goes away, until it ends.
+// The settings come first on the control stream, and the draft is the newest that both sides speak. A client needs a server that offers the extended CONNECT, while a server takes a client that says nothing of it, as every browser does. The session goes on after the other side announced that it goes away, until it ends.
 void Http3Connection::readControl(Incoming& arrival) {
     Http3Wire::Frame frame;
     while (phase != Phase::Ended && arrival.frames->next(frame)) {
@@ -209,7 +209,9 @@ void Http3Connection::readControl(Incoming& arrival) {
             }
 
             arrival.sawSettings = true;
-            draft = Http3Wire::chooseDraft(Http3Wire::readSettings(frame.payload), false);
+            const Http3Wire::Settings settings = Http3Wire::readSettings(frame.payload);
+            const bool connects = role == Role::Server || settings.enableConnectProtocol;
+            draft = connects ? Http3Wire::chooseDraft(settings, false) : std::nullopt;
             if (!draft) {
                 fail(Http3Wire::kSettingsError, "The other side does not speak WebTransport over HTTP/3.");
                 return;

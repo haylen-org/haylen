@@ -134,7 +134,7 @@ class Http3Wire final {
     // Reads the stream or push ID of a frame that ends the connection, and throws `Error` for a payload that holds other than one integer.
     [[nodiscard]] static std::uint64_t readGoaway(std::span<const std::byte> payload);
 
-    // The draft that a connection speaks with a peer that announced these settings, the newest that both sides speak, of which draft 17 needs `RESET_STREAM_AT` of QUIC on the connection, or none for a peer without WebTransport, the extended CONNECT or datagrams.
+    // The draft that a connection speaks with a peer that announced these settings, the newest that both sides speak, of which draft 17 needs `RESET_STREAM_AT` of QUIC on the connection, or none for a peer without WebTransport or datagrams.
     [[nodiscard]] static std::optional<Draft> chooseDraft(const Settings& peer, bool resetStreamAt) noexcept;
 
   private:

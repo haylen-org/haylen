@@ -176,7 +176,7 @@ std::uint64_t Http3Wire::readGoaway(std::span<const std::byte> payload) {
 }
 
 std::optional<Http3Wire::Draft> Http3Wire::chooseDraft(const Settings& peer, bool resetStreamAt) noexcept {
-    if (!peer.enableConnectProtocol || !peer.datagrams) {
+    if (!peer.datagrams) {
         return std::nullopt;
     }
 

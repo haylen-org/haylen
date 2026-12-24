@@ -121,7 +121,6 @@ TEST_F(Http3WireTest, FindsFramesInPiecesAndRefusesTypesOfHttp2AndFramesPastTheL
 
 TEST_F(Http3WireTest, PicksTheNewestDraftThatBothSidesSpeak) {
     Http3Wire::Settings peer;
-    peer.enableConnectProtocol = true;
     peer.datagrams = true;
     EXPECT_EQ(Http3Wire::chooseDraft(peer, true), std::nullopt);
 
