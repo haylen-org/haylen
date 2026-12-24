@@ -427,7 +427,7 @@ std::vector<ActionMap::Binding> ActionMap::parseBindings(const core::Json& actio
     return bindings;
 }
 
-// A binding is its text, or an object with the text in "binding" and its modifiers.
+// A binding is its text, or an object with the text in `binding` and its modifiers.
 ActionMap::Binding ActionMap::parseBinding(const core::Json& entry) {
     const bool shaped = entry.is_object() && entry.contains("binding");
     const core::Json& text = shaped ? entry.at("binding") : entry;
