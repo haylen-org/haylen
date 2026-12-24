@@ -28,9 +28,14 @@ HaylenHandle TweensService::animate(HaylenInstance object, std::string_view prop
     return run(tween, callback);
 }
 
-// The track belongs to the tween from the start, so a refused tween releases it too.
+// The callback, the parent and the track belong to the tween from the start, so a refused tween releases them too.
 HaylenHandle TweensService::animateTrack(TweenTrackClient track, HaylenCallback finished, const TweensClient::Options& options) {
     auto callback = std::make_shared<core::ContractCallback>(finished);
+    std::function<core::ProcessMode()> parentMode = core::ParentMode::follow(options.parent);
+    if (!track.isPresent()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A tween of a track needs the track that writes its values.");
+    }
+
     auto written = std::make_unique<ContractTrack>(track);
     if (options.target == 0) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A tween of a track needs the owner of its target in \"target\", so it never writes into a target that is gone.");
@@ -44,7 +49,7 @@ HaylenHandle TweensService::animateTrack(TweenTrackClient track, HaylenCallback 
     try {
         auto tween = std::make_shared<core::PropertyTween>(options.duration);
         tween->addTrack(std::move(written));
-        configure(*tween, options, core::ParentMode::follow(options.parent));
+        configure(*tween, options, std::move(parentMode));
         return run(tween, callback);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());

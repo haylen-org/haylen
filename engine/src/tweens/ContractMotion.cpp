@@ -3,9 +3,7 @@
 namespace haylen::tweens {
 
 ContractMotion::~ContractMotion() {
-    if (motion.isPresent()) {
-        motion.release();
-    }
+    motion.release();
 }
 
 core::Variant ContractMotion::evaluate(const core::Variant& from, const core::Variant& to, float progress) const {

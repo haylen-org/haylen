@@ -508,8 +508,11 @@ TEST_F(TweensTest, AnimatesTheTracksOfPlugins) {
     EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animateTrack(refused.getClient(), {}, options)); }), HAYLEN_RESULT_INVALID);
     options.motion = "";
     options.target = 0;
+    ParentSource parent;
+    options.parent = parent.getClient();
     EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animateTrack(refused.getClient(), {}, options)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(refused.releases, 2);
+    EXPECT_EQ(parent.releases, 1);
 }
 
 } // namespace haylen::tweens
