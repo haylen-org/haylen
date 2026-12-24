@@ -239,7 +239,7 @@ int Graphics2DBinding::newCamera(lua_State* L) {
     return 1;
 }
 
-// Builds a nine-slice with `newNineSlice(texture, {source = rect, borders = {left, top, right, bottom}})` or `newNineSlice(texture, {pieces = {nine rects}})`.
+// Builds a nine-slice with `newNineSlice(texture, {source = rect, borders = {left, top, right, bottom}, fill})` or `newNineSlice(texture, {pieces = {nine rects}, fill})`.
 int Graphics2DBinding::newNineSlice(lua_State* L) {
     const haylen::graphics::Texture texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -347,7 +347,7 @@ int Graphics2DBinding::beginTarget(lua_State* L) {
     return 0;
 }
 
-// Draws a texture immediately with `draw(texture, x, y, {source, width, height, scaleX, scaleY, pivotX, pivotY, rotation, tilt, color, flash, flipHorizontal, flipVertical, flipDiagonal, layer, depth, blend})`.
+// Draws a texture immediately with `draw(texture, x, y, {source, width, height, scaleX, scaleY, pivotX, pivotY, rotation, tilt, color, flash, flipHorizontal, flipVertical, flipDiagonal, partColors, effect, pick})`, which takes the options of the order of a draw too, such as `layer` and `blend`.
 int Graphics2DBinding::draw(lua_State* L) {
     haylen::graphics2d::Sprite sprite;
     sprite.texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);

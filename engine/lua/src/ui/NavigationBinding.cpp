@@ -728,7 +728,7 @@ int NavigationBinding::addMessageStyle(lua_State* L) {
     return 1;
 }
 
-// Shows a message with `ui.showMessage{style = 'snackbar', text = 'Photo deleted.', action = 'Undo', priority = 'high', owner = scene, onAction = function(event) end, onDismiss = function(event) end}`.
+// Shows a message with `ui.showMessage{style = 'snackbar', text = 'Photo deleted.', action = 'Undo', priority = 'high', owner = scene, onShow = function(event) end, onAction = function(event) end, onTap = function(event) end, onDismiss = function(event) end}`.
 int NavigationBinding::showMessage(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {haylen::ui::Message::kContentKeys, haylen::ui::Message::kPlacementKeys, kMessageHandlerFields});

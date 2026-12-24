@@ -37,7 +37,7 @@ void AssemblyBinding::pushWorld(lua_State* L) {
     lua_getiuservalue(L, 1, 1);
 }
 
-// Builds a rope with `world:addRope({start, end, segments, thickness, density, friction, linearDamping, angularDamping, planks, pinStart, pinEnd, startBody, endBody, category, mask, group})`.
+// Builds a rope with `world:addRope({start, end, segments, thickness, density, friction, linearDamping, angularDamping, planks, pinStart, pinEnd, limitLength, startBody, endBody, category, mask, group})`.
 int AssemblyBinding::createRope(lua_State* L, bool bridge) {
     haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);

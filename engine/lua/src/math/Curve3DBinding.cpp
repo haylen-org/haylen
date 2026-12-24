@@ -140,7 +140,7 @@ int Curve3DBinding::newLissajous(lua_State* L) {
     return 1;
 }
 
-// Creates a surface with `nurbsSurface(points, {columns = n})`, whose points go row after row.
+// Creates a surface with `nurbsSurface(points, {columns = n, weights, knotsU, knotsV, degreeU, degreeV})`, whose points go row after row.
 int Curve3DBinding::newSurface(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -156,7 +156,7 @@ int Curve3DBinding::newSurface(lua_State* L) {
     return 1;
 }
 
-// Creates a volume with `nurbsVolume(points, {columns = n, rows = m})`, whose points go layer after layer and row after row.
+// Creates a volume with `nurbsVolume(points, {columns = n, rows = m, weights, knotsU, knotsV, knotsW, degreeU, degreeV, degreeW})`, whose points go layer after layer and row after row.
 int Curve3DBinding::newVolume(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);

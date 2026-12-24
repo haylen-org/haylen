@@ -316,7 +316,7 @@ haylen::localization::FormatterClient::Width LocalizationBinding::readWidth(cons
     return width;
 }
 
-// Returns the day that starts the weeks of a language with `firstDay([{language}])`, such as "monday".
+// Returns the day that starts the weeks of a language with `firstDay([{language}])`, such as `monday`.
 int LocalizationBinding::firstDay(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kLanguageOptions});
     lua::Stack::push(L, getFormatter(L).getCalendar(readLanguage(L, fields)).firstDay);
@@ -353,7 +353,7 @@ int LocalizationBinding::monthNames(lua_State* L) {
     return 1;
 }
 
-// Returns whether the clock of a language counts twelve or twenty-four hours with `hourCycle([{language}])`, as "h12" or "h23".
+// Returns whether the clock of a language counts twelve or twenty-four hours with `hourCycle([{language}])`, as `h12` or `h23`.
 int LocalizationBinding::hourCycle(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kLanguageOptions});
     lua::Stack::push(L, getFormatter(L).getCalendar(readLanguage(L, fields)).hourCycle);

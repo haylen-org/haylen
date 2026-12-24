@@ -261,7 +261,7 @@ int MapGeneratorsBinding::dungeonAsync(lua_State* L) {
     // clang-format on
 }
 
-// Generates a maze with `maze({width, height, algorithm = 'backtracker', seed})`.
+// Generates a maze with `maze({width, height, algorithm = 'backtracker', seed, random})`.
 int MapGeneratorsBinding::maze(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kMazeFields});

@@ -40,7 +40,7 @@ float Animation2DBinding::readFramesPerSecond(lua_State* L, const lua::Options& 
     return framesPerSecond;
 }
 
-// Cuts a grid animation with `fromGrid(texture, {frameWidth, frameHeight, cells = {1, 2, 3}, framesPerSecond, loop, margin = {x, y}, spacing = {x, y}})`. Cells count from one, left to right and top to bottom.
+// Cuts a grid animation with `fromGrid(texture, {frameWidth, frameHeight, cells = {1, 2, 3}, framesPerSecond, ticksPerFrame, loop, margin = {x, y}, spacing = {x, y}})`. Cells count from one, left to right and top to bottom.
 int Animation2DBinding::fromGrid(lua_State* L) {
     haylen::graphics::Texture texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);

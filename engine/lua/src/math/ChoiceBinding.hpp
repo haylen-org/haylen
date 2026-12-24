@@ -15,7 +15,7 @@ class ChoiceBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `shuffleBag` and `weightedChoice` on the module table at the top of the stack.
+    // Sets `newShuffleBag` and `newWeightedChoice` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:

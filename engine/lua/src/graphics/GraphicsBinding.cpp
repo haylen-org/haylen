@@ -232,7 +232,7 @@ haylen::graphics::Texture::Options GraphicsBinding::readMadeOptions(lua_State* L
     return options;
 }
 
-// Creates a texture from raw RGBA bytes or a fill color with `newTexture(width, height, {pixels = bytes or fill = color, dynamic, filter, wrap})`, where a dynamic texture changes its pixels with `update`, or from the bytes of an image file with `newTexture(bytes, {dynamic, filter, wrap})`, where bytes are a string or a data view.
+// Creates a texture from raw RGBA bytes or a fill color with `newTexture(width, height, {pixels = bytes or fill = color, dynamic, kind, layers, depth})`, where a dynamic texture changes its pixels with `update`, from data in a format of the GPU with `newTexture(width, height, {format, levels, kind, layers, depth})`, from the bytes of an image file with `newTexture(bytes, {dynamic})`, where bytes are a string or a data view, or from an image with `newTexture(image)`. Each one also takes `keepContent`, `announcesLoss` and the options of every texture, such as `filter` and `wrap`.
 int GraphicsBinding::newTexture(lua_State* L) {
     if (lua_type(L, 1) == LUA_TSTRING || luaL_testudata(L, 1, varn::dataview::DataViewModule::kMetatable) != nullptr) {
         pushImageTexture(L);

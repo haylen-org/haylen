@@ -34,7 +34,7 @@ namespace haylen::lua::conversation {
 // Installs `haylen.conversation` with the `Conversation` and `ConversationState` classes. Lines and choices resolve their text through the localization catalog, with the variables as the arguments of the text, and keep the key they came from.
 class ConversationBinding final {
   public:
-    // What `conversation:on` listens to.
+    // What `state:on` listens to.
     enum class Event : std::uint8_t {
         Command,
     };

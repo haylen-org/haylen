@@ -80,7 +80,7 @@ class TweenBinding final {
         std::vector<std::pair<std::vector<std::string>, haylen::core::TweenProperty>> pending{};
     };
 
-    // A native property of a userdata target, or one component of a `Vec2` or `Color` property.
+    // A native property of a userdata target, or one component of a `Vec2`, a `Vec3` or a `Color` property.
     struct NativeField {
         void* storage = nullptr;
         const lua::NativeProperty* property = nullptr;

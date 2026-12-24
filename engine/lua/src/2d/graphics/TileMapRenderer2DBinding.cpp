@@ -44,7 +44,7 @@ haylen::graphics2d::TileMapRenderer2D::View TileMapRenderer2DBinding::readView(l
     return {.center = lua::Userdata::check<haylen::graphics2d::Camera>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().getCanvasBounds()};
 }
 
-// Reads `{layer, depth, sortOffset, visibility, blend, x, y, ysort}`, where `x` and `y` place the map origin in the world.
+// Reads the options of the order of a draw with `x`, `y` and `ysort`, where `x` and `y` place the map origin in the world.
 haylen::graphics2d::TileMapRenderer2D::DrawOptions TileMapRenderer2DBinding::readDrawOptions(lua_State* L, int index) {
     haylen::graphics2d::TileMapRenderer2D::DrawOptions options{.order = lua::TypeConverter2D::readDrawOrder(L, index, {kDrawFields})};
     if (!lua_isnoneornil(L, index)) {

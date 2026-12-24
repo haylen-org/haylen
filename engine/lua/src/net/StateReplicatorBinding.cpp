@@ -122,7 +122,7 @@ std::pair<std::uint32_t, std::size_t> StateReplicatorBinding::readObjectField(lu
     return {object, findField(type, lua::Stack::read<std::string_view>(L, 3))};
 }
 
-// Adds a player with `replicator:addPlayer(player, {groups = bits, bytesPerStep = bytes})`.
+// Adds a player with `replicator:addPlayer(player, {groups = bits, bytesPerStep = bytes, objects = ids})`.
 int StateReplicatorBinding::addPlayer(lua_State* L) {
     Replicator& replicator = check(L);
     const auto player = lua::Stack::read<std::uint32_t>(L, 2);

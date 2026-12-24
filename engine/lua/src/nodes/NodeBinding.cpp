@@ -373,7 +373,7 @@ int NodeBinding::treeLoad(lua_State* L) {
     return 1;
 }
 
-// Builds a prefab with `instantiate(prefab, {parent = node, overrides = {x = 10}})`, whose overrides change its nodes as the keys of a node that names it do.
+// Builds a prefab with `instantiate(prefab, {parent = node, overrides = {x = 10}, onMissing = function(missing) end})`, whose overrides change its nodes as the keys of a node that names it do.
 int NodeBinding::treeInstantiate(lua_State* L) {
     NodeTree& tree = checkTree(L, 1);
     const haylen::nodes::Prefab& prefab = NodesBinding::checkPrefab(L, 2);
@@ -409,7 +409,7 @@ int NodeBinding::worldInstantiate(lua_State* L) {
     return 1;
 }
 
-// Builds a prefab over frames with `instantiateAsync(prefab, {parent = node, overrides = {x = 10}, owner = self, cancel = cancellation})`.
+// Builds a prefab over frames with `instantiateAsync(prefab, {parent = node, overrides = {x = 10}, onMissing = function(missing) end, owner = self, cancel = cancellation})`.
 int NodeBinding::treeInstantiateAsync(lua_State* L) {
     const std::shared_ptr<NodeTree> tree = checkTree(L, 1).shared_from_this();
     if (!lua_isnoneornil(L, 3)) {
