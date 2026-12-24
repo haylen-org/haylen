@@ -68,6 +68,7 @@ function BodiesShapes:enter()
     self:reach(world)
     self.bodies = {}
     self.next = 0
+    self.dropped = 0
     self.clock = 0
     self:look({yaw = math.rad(-30), pitch = math.rad(22), bounds = m.box3d({-6, 0, -3.5}, {6, 3.8, 3.5})})
     self:legend({{'body', 'Awake'}, {'resting', 'Asleep'}, {'accent', 'Kinematic'}})
@@ -107,7 +108,8 @@ function BodiesShapes:dropBody(kind)
     if #self.bodies >= BodiesShapes.maxBodies then
         self:remove(1)
     end
-    local turn = #self.bodies % 3 - 1
+    local turn = self.dropped % 3 - 1
+    self.dropped = self.dropped + 1
     local position = self.dropPoint + m.vec3(turn * 0.3, 0, turn * 0.2)
     local body = self.world:addBody({shape = self.shapes[kind], position = position, restitution = self.restitution, angularVelocity = {0.4, 0, 0.5}})
     self.bodies[#self.bodies + 1] = body
