@@ -2450,7 +2450,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint64_t makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance, bool clouded) noexcept;
     [[nodiscard]] static bool isMasked(const Material3D::Options& options) noexcept;
     [[nodiscard]] static bool writesDepth(const Material3D::Options& options) noexcept;
-    [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples, bool clips = false) noexcept;
+    [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples, bool cuts = false) noexcept;
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
     [[nodiscard]] bool foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const;
@@ -2529,7 +2529,7 @@ struct Renderer3D::State {
     void drawCapture(CaptureJob& job, graphics::FrameSource& source);
 
     // Takes a camera that a job keeps along with every move of the origin of its world since the job last looked, and returns how far the origin moved.
-    static math::DVec3 followOrigin(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera);
+    static math::DVec3 followCamera(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera);
     void readCapture(CaptureJob& job);
     void finishCaptureFrame(View& view);
     void finishPreparedFrame(const View& view);
@@ -2590,7 +2590,7 @@ struct Renderer3D::State {
     void drawPreparations(graphics::FrameSource& source);
     void drawPicks(graphics::FrameSource& source);
     void drawPick(PickJob& job, graphics::FrameSource& source);
-    static void followOrigin(PickJob& job);
+    static void followPick(PickJob& job);
     void collectPicked(View& view);
     // Adds the draws of one surface of an instance, one for each copy of a batch that the point may lie on, or those of a cap, which draw together for each copy. The first draw names the instance and its copies.
     void addPicked(View& view, PickJob& job, std::span<const Draw> draws, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
@@ -2651,7 +2651,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Image drawScale(const View& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label);
     void checkPostEffects(const Camera3D& camera) const;
     void findPostEffects(View& view, const RenderWorld3D::View& shown);
-    void addPostEffect(View& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value);
+    void takePostEffect(View& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value);
     void preparePostEffects(View& view);
     bool keepStepImages(const View& view, StepImages& images, const StepImages::Shape& asked, std::string_view label, std::string_view addedLabel = {});
     [[nodiscard]] static const StepImages& getStageImages(const View& view, PostEffect3D::Stage stage) noexcept;
@@ -4348,10 +4348,10 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
     }
 
     const std::span<const std::byte> bytes = material.getUniformBytes();
-    const std::vector<graphics::Shader::Block>& shared = options.shader.getBlocks();
+    const std::vector<graphics::Shader::Block>& surfaceBlocks = options.shader.getBlocks();
     std::size_t offset = 0;
-    for (std::size_t index = 0; index < shared.size(); ++index) {
-        const graphics::Shader::Block& block = shared[index];
+    for (std::size_t index = 0; index < surfaceBlocks.size(); ++index) {
+        const graphics::Shader::Block& block = surfaceBlocks[index];
         if (declares(block.slot)) {
             const std::optional<Parameters3D::Place> place = Parameters3D::findPlace(block);
             gpu.applyUniforms(block.slot, place ? packParameters(options.shader, index, place->ofView ? &view : nullptr, view.impostor.has_value()) : bytes.subspan(offset, block.size));
@@ -4476,7 +4476,7 @@ bool Renderer3D::State::writesDepth(const Material3D::Options& options) noexcept
 }
 
 // A masked surface of a view with several samples in each pixel turns its alpha into the share of the samples it covers, so its cut edges smooth as the edges of its triangles do, as an opaque one that clip planes cross does, and with one sample it draws only where its alpha reaches the cutoff.
-Renderer3D::State::AlphaDraw Renderer3D::State::getAlphaDraw(const Material3D::Options& options, int samples, bool clips) noexcept {
+Renderer3D::State::AlphaDraw Renderer3D::State::getAlphaDraw(const Material3D::Options& options, int samples, bool cuts) noexcept {
     if (options.alphaMode == Material3D::AlphaMode::Blend) {
         return AlphaDraw::Blend;
     }
@@ -4485,7 +4485,7 @@ Renderer3D::State::AlphaDraw Renderer3D::State::getAlphaDraw(const Material3D::O
         return AlphaDraw::Hashed;
     }
 
-    return (options.alphaMode == Material3D::AlphaMode::Mask || clips) && samples > 1 ? AlphaDraw::Coverage : AlphaDraw::Solid;
+    return (options.alphaMode == Material3D::AlphaMode::Mask || cuts) && samples > 1 ? AlphaDraw::Coverage : AlphaDraw::Solid;
 }
 
 // The bits of a float that is not negative grow with its value, so they order distances as integers do.
@@ -5622,13 +5622,13 @@ void Renderer3D::State::findPostEffects(View& view, const RenderWorld3D::View& s
     }
 
     for (std::size_t index = 0; index < view.partEffects.size(); ++index) {
-        addPostEffect(view, view.partEntries[index], view.partEffects[index].value);
+        takePostEffect(view, view.partEntries[index], view.partEffects[index].value);
     }
 
     for (const Camera3D::PostEffect& effect : view.camera.post.effects) {
         const PostEffectEntry& entry = *postEffects.find(effect.name)->second;
         if (!entry.blocked) {
-            addPostEffect(view, effect, entry.value);
+            takePostEffect(view, effect, entry.value);
         }
     }
 
@@ -5637,7 +5637,7 @@ void Renderer3D::State::findPostEffects(View& view, const RenderWorld3D::View& s
 }
 
 // Leaves out an effect that the device cannot run and one that reads the depth of the surfaces on a device that samples no depth image of the views. The log says once for each effect when it does not run as itself.
-void Renderer3D::State::addPostEffect(View& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value) {
+void Renderer3D::State::takePostEffect(View& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value) {
     PostEffect3D::Support support = measurePostEffect(*value);
     const PostEffect3D::Needs needs = value->getNeeds(deviceSupport.getTier(), device.getGpu().getCapabilities());
     if (support.state != PostEffect3D::Support::State::Unsupported && effect.mask && !deviceSupport.samplesDepth()) {
@@ -5677,12 +5677,12 @@ void Renderer3D::State::preparePostEffects(View& view) {
     }
 
     const std::size_t lit = view.masksLight ? 3 : 2;
-    const std::size_t shared = scene || (lens && !view.upscales) ? lit : 0;
+    const std::size_t plain = scene || (lens && !view.upscales) ? lit : 0;
     const std::size_t enlarged = lens && view.upscales ? lit : 0;
     const std::size_t shown = !view.displays ? 0 : view.masksColors ? 3 : 2;
     const bool startsAdded = view.keepsAdded && !view.blendsAdded;
     keepStepImages(view, view.cleared, {.count = startsAdded ? 1U : 0U, .width = view.width, .height = view.height, .format = view.format}, "haylen-added3d");
-    keepStepImages(view, view.post, {.count = shared, .adds = view.keepsAdded, .width = view.width, .height = view.height, .format = view.format}, "haylen-post3d", "haylen-post3d-added");
+    keepStepImages(view, view.post, {.count = plain, .adds = view.keepsAdded, .width = view.width, .height = view.height, .format = view.format}, "haylen-post3d", "haylen-post3d-added");
     keepStepImages(view, view.lens, {.count = enlarged, .adds = view.keepsAdded, .width = view.lightWidth, .height = view.lightHeight, .format = view.format}, "haylen-post3d", "haylen-post3d-added");
     keepStepImages(view, view.display, {.count = shown, .adds = view.keepsAdded, .width = view.areaWidth, .height = view.areaHeight, .format = deviceSupport.getColorFormat()}, "haylen-display3d", "haylen-display3d-added");
 }
@@ -13069,9 +13069,9 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
     // A raw shader reads the attributes it declares, which the mesh has to give, while a surface reads the second texture coordinates of a mesh without them from its first ones.
     const bool sharesCoordinates = !mesh.has(MeshData3D::Semantic::Uv1) && getProgram(shader) == Material3D::kSurfaceProgram;
     for (const auto& [semantic, name] : kInputs) {
-        const bool shared = semantic == MeshData3D::Semantic::Uv1 && sharesCoordinates;
+        const bool borrowed = semantic == MeshData3D::Semantic::Uv1 && sharesCoordinates;
         const bool replaced = semantic == MeshData3D::Semantic::Normal && contourNormals;
-        if (!mesh.has(semantic) && !shared && !replaced && shader.findAttribute(device, program, name).has_value()) {
+        if (!mesh.has(semantic) && !borrowed && !replaced && shader.findAttribute(device, program, name).has_value()) {
             throw std::invalid_argument(std::format("The shader \"{}\" reads the attribute \"{}\", which the mesh lacks. Read only the attributes that the mesh has, or give the mesh that attribute.", shader.getName(), name));
         }
     }
@@ -15452,7 +15452,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
         return;
     }
 
-    static_cast<void>(followOrigin(*job.world, job.origin, job.camera));
+    static_cast<void>(followCamera(*job.world, job.origin, job.camera));
     const bool measures = job.step == CaptureStep::Measure;
     const CaptureTile whole{.core = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}, .part = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}};
     const CaptureTile& tile = measures ? whole : job.tiles[job.tile];
@@ -16103,7 +16103,7 @@ ShadowPlanner3D::Shares Renderer3D::State::getShadowShares(const View& view) con
 
 // The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and they draw again in every frame until one drew all of them whole.
 void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
-    static_cast<void>(followOrigin(*job.world, job.origin, job.camera));
+    static_cast<void>(followCamera(*job.world, job.origin, job.camera));
     const int side = job.resolution;
     const math::Vec2 size{static_cast<float>(side), static_cast<float>(side)};
     const auto [format, samples] = checkCamera(makeSkyCamera(job.camera, 0));
@@ -16242,7 +16242,7 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
         job.target = device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
     }
 
-    const math::DVec3 moved = followOrigin(*job.world, job.origin, job.camera);
+    const math::DVec3 moved = followCamera(*job.world, job.origin, job.camera);
     if (job.group && moved != math::DVec3{}) {
         job.group->shiftOrigin(moved);
     }
@@ -16564,12 +16564,12 @@ void Renderer3D::State::drawPicks(graphics::FrameSource& source) {
     // clang-format on
 }
 
-void Renderer3D::State::followOrigin(PickJob& job) {
-    const math::DVec3 offset = followOrigin(*job.world, job.origin, job.camera);
+void Renderer3D::State::followPick(PickJob& job) {
+    const math::DVec3 offset = followCamera(*job.world, job.origin, job.camera);
     job.ray.origin = offset.rebase(job.ray.origin);
 }
 
-math::DVec3 Renderer3D::State::followOrigin(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera) {
+math::DVec3 Renderer3D::State::followCamera(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera) {
     const math::DVec3 offset = world.getOrigin() - origin;
     origin = world.getOrigin();
     if (offset != math::DVec3{}) {
@@ -16582,7 +16582,7 @@ math::DVec3 Renderer3D::State::followOrigin(const RenderWorld3D& world, math::DV
 // A pick adds a view of the one pixel around its point, whose projection is that of the whole view cut to the pixel, so the surfaces keep the levels of detail and the sizes on the screen that the whole view shows. A camera that cannot draw anymore ends the pick with the sentence that says why.
 void Renderer3D::State::drawPick(PickJob& job, graphics::FrameSource& source) {
     constexpr math::Rect2D kPixel{0.0F, 0.0F, 1.0F, 1.0F};
-    followOrigin(job);
+    followPick(job);
     try {
         const auto [format, samples] = checkCamera(job.camera);
         const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, depth.depthRange, depth.reversedDepth);
@@ -16796,7 +16796,7 @@ void Renderer3D::State::answerPick(std::uint64_t number, const core::Result<grap
 
     PickJob job = std::move(*found);
     picks.erase(found);
-    followOrigin(job);
+    followPick(job);
     if (!texels.isOk()) {
         job.done(texels.getFailure());
         return;
