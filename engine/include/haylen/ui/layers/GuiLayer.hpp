@@ -49,8 +49,7 @@ class GuiLayer final : public Layer {
     // The decisions the layer keeps, the newest last, for the inspector and the scripts that show them.
     static constexpr std::size_t kKeptDecisions = 16;
 
-    // The node with the focus, in a GUI that the layer showed in the last frame and that takes input, or no node.
-    // The node that holds the focus in its GUI, and whether it hears the keys alone, without the nodes around it, as a control that edits does.
+    // The node with the focus, in a GUI that the layer showed in the last frame and that takes input, or no node, and whether it hears the keys alone, without the nodes around it, as a control that edits does.
     struct Focused {
         std::shared_ptr<Gui> gui;
         Component* node = nullptr;

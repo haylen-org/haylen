@@ -94,7 +94,6 @@ class Component {
         Clip,
     };
 
-    // Whether a node takes the pointer as its kind does, or lets it through, with every node inside it, to what lies under it.
     // The direction a node lays out itself and the nodes inside it in, or the direction of the node around it.
     enum class Direction : std::uint8_t {
         Inherit,
@@ -102,6 +101,7 @@ class Component {
         RightToLeft,
     };
 
+    // Whether a node takes the pointer as its kind does, or lets it through, with every node inside it, to what lies under it.
     enum class Pointer : std::uint8_t {
         Auto,
         None,

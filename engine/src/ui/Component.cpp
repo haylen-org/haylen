@@ -246,7 +246,6 @@ void Component::writeBound() const {
     }
 }
 
-// A class is a name, a list of names or a string of names separated by spaces, which the theme styles in their order.
 // The keys and the actions are lists of their names, such as `{"enter", "f2"}` and `{"uiAccept"}`.
 void Component::readKeys(PropertyReader& reader, std::string_view name, Invalidation what) {
     const core::Json* value = reader.take(name, what);
@@ -346,6 +345,7 @@ core::Json Component::writeAccepts(std::string_view) const {
     return core::Json(common.accepts);
 }
 
+// A class is a name, a list of names or a string of names separated by spaces, which the theme styles in their order.
 void Component::readClasses(PropertyReader& reader, std::string_view name, Invalidation what) {
     const core::Json* value = reader.take(name, what);
     if (value == nullptr) {
@@ -1151,9 +1151,6 @@ void Component::draw(Context& context) {
     }
 }
 
-// The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it, the content of its scroll areas included, take too, while popups, tooltips and the other windows of their own keep their look.
-// A plain opacity multiplies the colors of every draw, which matches a group only while nothing the node draws lies over something else it draws, so the node opens a group only for overlapping draws or for effects that need its whole image.
-// The move and the scale of the style and of a motion change only how the node looks, so its items keep their input where its layout put them.
 void Component::describeElements(std::vector<DrawnElements::Element> value) {
     if (drawnElements == nullptr) {
         if (value.empty()) {
@@ -1181,6 +1178,9 @@ void Component::describeDrawnElements(Context& context, const math::Rect2D& boun
     }
 }
 
+// The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it, the content of its scroll areas included, take too, while popups, tooltips and the other windows of their own keep their look.
+// A plain opacity multiplies the colors of every draw, which matches a group only while nothing the node draws lies over something else it draws, so the node opens a group only for overlapping draws or for effects that need its whole image.
+// The move and the scale of the style and of a motion change only how the node looks, so its items keep their input where its layout put them.
 void Component::renderPainted(Context& context, const math::Rect2D& bounds) {
     const ResolvedStyle::Part& own = getStyle().getNode();
     const bool grouped = own.isGrouped() || (own.opacity < 1.0F && drawsOverlapping());

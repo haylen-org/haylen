@@ -794,7 +794,6 @@ std::size_t Collection::findFirstFrom(double offset) const {
     return placement->findFirstFrom(offset, kSettleDistance);
 }
 
-// Vertical cells take the width of their slot, and horizontal ones lie along the axis from the start of the reading direction, with the lanes of a vertical grid filled from the start side too.
 // The cells move back by the offset along the main axis, and toward the right end of a mirrored row.
 math::Vec2 Collection::getScrolledOffset() const noexcept {
     const auto offset = static_cast<float>(scroller->getOffset());
@@ -805,6 +804,7 @@ math::Vec2 Collection::getScrolledOffset() const noexcept {
     return {rightToLeft ? -offset : offset, 0.0F};
 }
 
+// Vertical cells take the width of their slot, and horizontal ones lie along the axis from the start of the reading direction, with the lanes of a vertical grid filled from the start side too.
 math::Rect2D Collection::getItemRect(std::size_t index) const {
     const auto main = static_cast<float>(getBase() + getPaddingStart() + placement->getOffset(index) - ScrollStretch::getShownOffset(*scroller));
     const float length = placement->getExtent(index);

@@ -40,7 +40,7 @@ class StyleReader final {
         "background", "border", "borderAlign", "radius", "cornerShape", "polygon", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint", "transform", "transition", "transitions", "filter", "backdrop", "blendMode", "mask", "clip", "properties",
     };
 
-    // Reads a transition: `none`, a number of seconds, a duration or a spring of the theme such as "motion.short" or "motion.snappy", or a table with its `duration`, `delay`, `easing` or `spring` and `motion`, where the table of `transition` may also name the `properties` it moves. The key names the value in the errors.
+    // Reads a transition: `none`, a number of seconds, a duration or a spring of the theme such as `motion.short` or `motion.snappy`, or a table with its `duration`, `delay`, `easing` or `spring` and `motion`, where the table of `transition` may also name the `properties` it moves. The key names the value in the errors.
     [[nodiscard]] static Transition readTransition(const PropertyReader& reader, std::string_view key, const core::Json& value);
 
     // The keys of the top of a style table that set the theme roles of the node and of the nodes inside it.
