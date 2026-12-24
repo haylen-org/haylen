@@ -9,9 +9,9 @@
 | 🟢 | 🏠 Own Machines | The Mac, with the small checks of the streams, and the Windows laptop, which builds main and runs its engine tests | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, at work since 2026-12-23 11:50 with the builds of main and of the branches, the engine and GPU tests, the captures and the shaders of the lines | €97.20 before tax: €26.10 for haylen-mac-1, €47.30 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-24 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
-| 🟢 | ⚙️ CI | The engine on Linux, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
+| 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-24 09:05, with the consumption of Scaleway and the runs of the day
+Last updated: 2026-12-24 13:45, with the runs of the day and the disk of each machine
 
 ## 🏃 Running Now
 
@@ -25,7 +25,7 @@ Last updated: 2026-12-24 09:05, with the consumption of Scaleway and the runs of
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
+| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the comparison of the GPU calls of the 3D renderer before and after its split, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
 
 ### 🔷 Azure
 
@@ -37,8 +37,8 @@ Last updated: 2026-12-24 09:05, with the consumption of Scaleway and the runs of
 
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The small checks of the streams before they land on main, with no new full build | 53 GB |
-| 🟢 | Windows laptop | 🪟 Windows | Yes, one job at a time behind its own lock | 2026-12-22 | The build of main with MSVC, then its engine tests and its GPU tests on Direct3D 11, Direct3D 12, Vulkan and OpenGL | 51 GB |
+| 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The small checks of the streams before they land on main, with no new full build | 44 GB |
+| 🟢 | Windows laptop | 🪟 Windows | Yes, one job at a time behind its own lock | 2026-12-22 | The build of main with MSVC, then its engine tests and its GPU tests on Direct3D 11, Direct3D 12, Vulkan and OpenGL, without a window | 51 GB at 09:05 |
 
 ### 📱 AWS Device Farm
 
@@ -50,10 +50,17 @@ Last updated: 2026-12-24 09:05, with the consumption of Scaleway and the runs of
 
 | Status | Run | Workflow | Ref | Started by | Started | Runners | Minutes | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 51573077164 | CI on linux | main `019fdccc55` | The coordinator | 2026-12-24 | GitHub | Not measured | Running |
-| 🟢 | 51573082145 | CI on windows | main `019fdccc55` | The coordinator | 2026-12-24 | GitHub | Not measured | Running |
-| 🟢 | 51573086980 | CI on web | main `019fdccc55` | The coordinator | 2026-12-24 | GitHub | Not measured | Running |
-| 🟢 | 51573092127 | Android Devices | main `019fdccc55` | The coordinator | 2026-12-24 | GitHub | Not measured | Running |
+| 🔴 | 51573077164 | CI on linux | main `019fdccc55` | The coordinator | 2026-12-24 11:13 UTC | GitHub | Not measured | ❌ stopped by compile errors of main that are fixed since |
+| 🔴 | 51573086980 | CI on web | main `019fdccc55` | The coordinator | 2026-12-24 11:13 UTC | GitHub | Not measured | ❌ stopped by compile errors of main that are fixed since |
+| 🔴 | 51573092127 | Android Devices | main `019fdccc55` | The coordinator | 2026-12-24 11:13 UTC | GitHub | Not measured | ❌ stopped by compile errors of main that are fixed since |
+| ⚪ | 51573082145 | CI on windows | main `019fdccc55` | The coordinator | 2026-12-24 11:13 UTC | GitHub | Not measured | Cancelled by GitHub after five hours in its queue |
+| 🔴 | 51582915049 | Android Devices | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | ❌ a compile error of the Android SDK that is fixed since |
+| 🟢 | 51582897321 | CI by hand | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | Running, with the fuzzers failed for a cause that is fixed since |
+| 🟢 | 51582902932 | CI by hand | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | Running |
+| 🟢 | 51582909426 | CI by hand | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | Running |
+| 🟢 | 51620409300 | CI on linux | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running |
+| 🟢 | 51620414373 | CI on web | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Waiting for a runner |
+| 🟢 | 51620419802 | Android Devices | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running |
 
 ## 🧹 Open Cleanup Items
 
