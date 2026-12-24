@@ -61,6 +61,8 @@ class Spline2D final {
 
   private:
     static constexpr std::size_t kStepsPerSegment = 32;
+    // The least difference of parameters that tells a direction, several steps of a float beside 1.
+    static constexpr float kLeastTangentStep = 1e-6F;
 
     // Every segment splits at least this many times and at most that many, so a curve that crosses its chord at the middle still bends and no tolerance splits forever.
     static constexpr int kFlattenMinimumDepth = 2;

@@ -129,9 +129,10 @@ Vec2 Spline2D::getPoint(float t) const noexcept {
     return evaluate(segment, scaled - static_cast<float>(segment));
 }
 
+// The direction runs between two points right beside the parameter, which wraps around a closed curve first, so both stay apart after any number of laps and on a curve of any number of points.
 Vec2 Spline2D::getTangent(float t) const {
-    const float step = 1e-3F / static_cast<float>(segmentCount);
-    const float at = closed ? t : std::clamp(t, 0.0F, 1.0F);
+    const float step = std::max(1e-3F / static_cast<float>(segmentCount), kLeastTangentStep);
+    const float at = closed ? t - std::floor(t) : std::clamp(t, 0.0F, 1.0F);
     const float before = closed ? at - step : std::max(0.0F, at - step);
     const float after = closed ? at + step : std::min(1.0F, at + step);
     const Vec2 travel = getPoint(after) - getPoint(before);

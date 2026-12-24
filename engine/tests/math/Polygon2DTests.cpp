@@ -6,6 +6,7 @@
 #include <limits>
 #include <numbers>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "haylen/math/Geometry2D.hpp"
@@ -262,6 +263,18 @@ TEST(SplineTest, SamplesEvenlyByDistance) {
     EXPECT_NEAR(curve.getTangentAtDistance(0.0F).getLength(), 1.0F, 1e-4F);
     EXPECT_EQ(curve.getParameterAtDistance(curve.getLength() + 50.0F), 1.0F);
     EXPECT_EQ(curve.getDistanceAtParameter(1.5F), curve.getLength());
+}
+
+TEST(SplineTest, ATangentHoldsAfterManyLapsAndOnACurveOfManyPoints) {
+    const Spline2D loop({{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}, Spline2D::Kind::CatmullRom, true);
+    EXPECT_NEAR(Vec2::distance(loop.getTangent(10000.375F), loop.getTangent(0.375F)), 0.0F, 1e-3F);
+
+    std::vector<Vec2> track;
+    for (int index = 0; index < 50000; ++index) {
+        track.push_back({static_cast<float>(index), 0.0F});
+    }
+
+    EXPECT_EQ(Spline2D(std::move(track)).getTangent(0.8F), Vec2(1.0F, 0.0F));
 }
 
 TEST(SplineTest, CurvesWithoutLengthStayAtTheirStart) {
