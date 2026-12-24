@@ -855,7 +855,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
         boolean selects = (element.actions & ACTION_SET_SELECTION) != 0;
         boolean forward = action == AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY;
-        int place = selects ? element.selectionEnd : readingPlaces.getOrDefault(element.id, forward ? 0 : element.characterCount());
+        int place = selects ? element.selectionEnd : Math.min(readingPlaces.getOrDefault(element.id, forward ? 0 : element.characterCount()), element.characterCount());
         int[] segment = forward ? findNext(element, starts, place) : findPrevious(element, starts, place);
         if (segment == null) {
             return false;
