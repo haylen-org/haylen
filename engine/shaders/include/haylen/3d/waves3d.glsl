@@ -2,11 +2,12 @@
 
 // The motion of the water at a place at rest. A program declares the numbers and the images that `Water3D` keeps under the names of `water3d.glsl` first, `water_count`, `water_waves`, `water_pushers`, `water_detail`, `water_cascades`, `water_layers`, `water_wake`, `water_displacement` and `water_wake_heights`, and then pastes this block into any of its stages.
 @block haylen_waves3d
-// How far the water moved from its place at rest in meters, the slope of the long waves and of what pushes the water along `x` and `z`, how much the crests lift the normal, and how much a pusher stirs the water into foam.
+// How far the water moved from its place at rest in meters, the slope of the long waves and of what pushes the water along `x` and `z`, how much the crests lift the normal, how sharp the crests are for the foam, and how much a pusher stirs the water into foam.
 struct HaylenWaves {
     vec3 moved;
     vec2 slope;
     float lift;
+    float crest;
     float stirred;
 };
 
@@ -28,6 +29,7 @@ HaylenWaves haylen_waves(vec2 rest, float cell, bool previous) {
     vec3 moved = vec3(0.0);
     vec2 slope = vec2(0.0);
     float lift = 0.0;
+    float crest = 0.0;
     int count = clamp(int(water_count.x + 0.5), 0, 16);
     float time = previous ? water_count.z : water_count.y;
     for (int index = 0; index < count; ++index) {
@@ -42,6 +44,9 @@ HaylenWaves haylen_waves(vec2 rest, float cell, bool previous) {
         moved += shown * vec3(wave.x * shape.y * cosine, shape.x * sine, wave.y * shape.y * cosine);
         slope += shown * wave.xy * wave.z * shape.x * cosine;
         lift += shown * shape.w * sine;
+
+        // A crest leans the way its wave runs, so its sharpness falls at once in front of it and slowly behind it, where its foam trails.
+        crest += shown * shape.w * sin(angle + 0.45 * (1.0 - sine));
     }
 
     // What pushes the water, such as a boat or a person who wades through it, sinks it under its middle and lifts it in a ring around it, where it foams.
@@ -72,6 +77,6 @@ HaylenWaves haylen_waves(vec2 rest, float cell, bool previous) {
         float since = previous ? water_wake[1].y : water_wake[1].x;
         moved.y += (wake.x + wake.y * since) * (1.0 - smoothstep(0.0125, 0.025, cell * water_wake[0].x));
     }
-    return HaylenWaves(moved, slope, lift, stirred);
+    return HaylenWaves(moved, slope, lift, crest, stirred);
 }
 @end
