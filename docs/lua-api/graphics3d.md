@@ -2878,11 +2878,11 @@ shake:apply(camera, dt)
 
 ## CameraTransition3D
 
-A blend of a camera from where it was when the transition started into where its control places it, over a time and an easing, so a switch between controls glides instead of jumping. It blends the position, the turn and the field of view. Its properties read: `progress`, from 0 to 1, and `finished`, whether the time of the transition has passed.
+A blend of a camera from where it was when the transition started into where its control places it, over a time and an easing, so a switch between controls glides instead of jumping. It blends the position, the turn, the `fieldOfView`, the `orthographicSize`, the `exposure` and the `physical` camera, as the [guide](../3d/cameras.md#transitions) explains. Its properties read: `progress`, from 0 to 1, and `finished`, whether the time of the transition has passed.
 
 ### graphics3d.newCameraTransition(camera, options)
 
-Returns a new `CameraTransition3D` that starts from the position, the turn and the field of view of the `Camera3D` as they are. An unknown option raises `Unknown option "<key>".`
+Returns a new `CameraTransition3D` that starts from the position, the turn, the lens and the exposure of the `Camera3D` as they are. An unknown option raises `Unknown option "<key>".`
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2899,7 +2899,7 @@ local orbit = graphics3d.newOrbitControl(camera, {target = picked})
 
 ### transition:apply(camera, dt)
 
-Moves the time of the transition on by `dt` seconds and blends the `Camera3D` from the start of the transition into the place its control gave it in this frame. Call it after the control placed the camera.
+Moves the time of the transition on by `dt` seconds and blends the `Camera3D` from the start of the transition into the place its control gave it in this frame. Call it after the control placed the camera. The lens and the exposure go to what the camera held before the transition wrote them, so set them once, and a value that you change later becomes the new goal.
 
 ```lua
 orbit:update(dt)

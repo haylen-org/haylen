@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <optional>
@@ -345,6 +346,58 @@ TEST_F(CameraControl3DTest, TransitionEndsAtTheCameraItEases) {
 
     EXPECT_TRUE(transition.isFinished());
     EXPECT_FLOAT_EQ(transition.getProgress(), 1.0F);
+}
+
+// A control leaves the lens of its camera alone, so the transition goes from the view of the start to the lens that the app set once, without a jump at either end, also between a physical camera and a plain one.
+TEST_F(CameraControl3DTest, TransitionGlidesFromOneLensToAnother) {
+    Camera3D wide;
+    wide.fieldOfView = 1.4F;
+    wide.exposure = 0.5F;
+    Camera3D narrow;
+    narrow.fieldOfView = 0.4F;
+    narrow.exposure = 2.0F;
+    Camera3D bright;
+    bright.physical = Camera3D::Physical{.focalLength = 24.0F, .aperture = 1.0F, .shutterTime = 1.0F, .iso = 100.0F};
+    Camera3D dark;
+    dark.physical = Camera3D::Physical{.focalLength = 85.0F, .aperture = 2.0F, .shutterTime = 0.5F, .iso = 200.0F};
+    Camera3D street;
+    street.projection = Camera3D::Projection::Orthographic;
+    street.orthographicSize = 4.0F;
+    Camera3D city = street;
+    city.orthographicSize = 40.0F;
+
+    struct Case {
+        std::string name;
+        Camera3D from;
+        Camera3D to;
+    };
+    const std::array cases{
+        Case{"Two plain cameras.", wide, narrow}, Case{"Two physical cameras.", bright, dark}, Case{"A plain and a physical camera.", wide, dark}, Case{"A physical and a plain camera.", bright, narrow}, Case{"Two orthographic cameras.", street, city},
+    };
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(entry.name);
+        CameraTransition3D transition{entry.from, {.duration = 0.5F}};
+        Camera3D camera = entry.to;
+        transition.apply(camera, 0.0F);
+        EXPECT_NEAR(camera.getVerticalFieldOfView(1.5F), entry.from.getVerticalFieldOfView(1.5F), 1e-4F);
+        EXPECT_NEAR(camera.getAppliedExposure() / entry.from.getAppliedExposure(), 1.0F, 1e-3F);
+        EXPECT_FLOAT_EQ(camera.orthographicSize, entry.from.orthographicSize);
+
+        while (!transition.isFinished()) {
+            const float fieldOfView = camera.getVerticalFieldOfView(1.5F);
+            const float exposure = camera.getAppliedExposure();
+            const float size = camera.orthographicSize;
+            transition.apply(camera, kFrame);
+            EXPECT_NEAR(camera.getVerticalFieldOfView(1.5F), fieldOfView, 0.1F);
+            EXPECT_NEAR(camera.getAppliedExposure(), exposure, 0.12F);
+            EXPECT_NEAR(camera.orthographicSize, size, 2.5F);
+        }
+
+        EXPECT_FLOAT_EQ(camera.fieldOfView, entry.to.fieldOfView);
+        EXPECT_FLOAT_EQ(camera.exposure, entry.to.exposure);
+        EXPECT_FLOAT_EQ(camera.orthographicSize, entry.to.orthographicSize);
+        EXPECT_EQ(camera.physical, entry.to.physical);
+    }
 }
 
 TEST_F(CameraControl3DTest, ShakeFadesItsTraumaAndThenLeavesTheCameraStill) {

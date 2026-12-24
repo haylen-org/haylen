@@ -661,7 +661,11 @@ A [`CameraShake3D`](../lua-api/graphics3d.md#camerashake3d) shakes the camera by
 
 ### Transitions
 
-A [`CameraTransition3D`](../lua-api/graphics3d.md#cameratransition3d) glides from one control to another. Make it from the camera just before the switch, so it keeps where the camera was, then switch the control. Each frame after the new control placed the camera, `transition:apply(camera, dt)` blends the position, the turn and the field of view from where the camera was into where the control puts it, over the `duration` and the `easing`, until `finished` is `true`.
+A [`CameraTransition3D`](../lua-api/graphics3d.md#cameratransition3d) glides from one control to another. Make it from the camera just before the switch, so it keeps where the camera was, then switch the control. Each frame after the new control placed the camera, `transition:apply(camera, dt)` blends the position and the turn from where the camera was into where the control puts it, over the `duration` and the `easing`, until `finished` is `true`.
+
+The lens glides too: the `fieldOfView`, the `orthographicSize`, the `exposure` and the [physical camera](#physical-cameras). Controls leave most of the lens alone, so set it once at the switch, and the transition goes there. A value that you change while the camera glides becomes the new goal. Between a physical camera and a plain one, the transition gives the plain one the lens and the settings that show the same view, so nothing jumps at either end.
+
+Two things change at once instead of gliding. The camera takes its `projection` and its `fovAxis` as they are, and between two different ones it also takes its `fieldOfView`, its `orthographicSize` and its focal length and sensor in the first frame, since a perspective and an orthographic view have no view between them. The position, the turn and the exposure still glide. A lens also never passes its goal, so an easing such as `backOut` swings only the position and the turn past it.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
