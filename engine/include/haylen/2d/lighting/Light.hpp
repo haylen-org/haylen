@@ -98,7 +98,7 @@ struct Light {
     // Returns how strongly the light reaches a point, from 0 to 1, through the falloff and the cone of point and spot lights. Directional lights reach every point fully.
     [[nodiscard]] float getStrengthAt(math::Vec2 point) const noexcept;
 
-    // Returns the light map value after the light draws over the value below at a point, with its blend mode, where a point in its shadow receives its shadow color by the alpha of that color.
+    // Returns the light map value after the light draws over the value below at a point, with its blend mode, where a point in its shadow receives its shadow color by the alpha of that color, and a mixed light mixes in that much less.
     [[nodiscard]] math::Color apply(math::Color below, math::Vec2 point, bool shadowed = false) const noexcept;
 
     // Tells whether an occluder whose mask shares a bit with the shadow mask stands between the light and a point, following the cull mode of each occluder the way the shadow map does. Lights without shadows never shadow a point. Throws `std::invalid_argument` when an occluder has too few points.

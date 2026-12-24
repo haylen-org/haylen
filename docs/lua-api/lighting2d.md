@@ -206,7 +206,7 @@ print(spot:strengthAt(100, 0), spot:strengthAt(0, 100))
 
 ### light:apply(color, x, y, shadowed)
 
-Returns the light map value after the light draws over `color` at a point, with its blend mode and its falloff, without normal maps. With `shadowed` set to `true`, which is `false` by default, the point lies in a shadow of the light and gets its `shadowColor` instead.
+Returns the light map value after the light draws over `color` at a point, with its blend mode and its falloff, without normal maps. With `shadowed` set to `true`, which is `false` by default, the point lies in a shadow of the light and gets its `shadowColor` instead, by the alpha of that color, while a light with the blend `'mix'` mixes in that much less and gives no `shadowColor`.
 
 ```lua
 local lighting2d = require('haylen.lighting2d')
