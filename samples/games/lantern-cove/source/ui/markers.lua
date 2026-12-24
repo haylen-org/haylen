@@ -1,8 +1,11 @@
--- The marks over the beacons that still wait for oil: a flame in a ring with the distance under it, which stays at the edge of the picture while its beacon is out of the view.
+-- The marks over the beacons that still wait for oil, a flame in a ring with the distance under it, over the barrel that a crab goes for, a barrel in a red ring, and over the empty place at the camp of a buried barrel, with the day that brings it back. A mark stays at the edge of the picture while what it marks is out of the view.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
+local localization = require('haylen.localization')
 local m = require('haylen.math')
 local viewport = require('haylen.viewport')
+
+local Barrel = require('entities.barrel')
 
 local Markers = {}
 
@@ -11,6 +14,9 @@ Markers.margin = 90
 
 -- The distance in meters under which a beacon needs no mark.
 Markers.near = 14
+
+-- The distance in meters from which the empty place of a buried barrel shows its mark.
+Markers.camp = 45
 
 -- The place of a mark in the safe area for the point of the world, on its edge when the point lies outside of the view or behind the eye.
 function Markers.place(camera, point, area)
@@ -37,17 +43,33 @@ function Markers.draw(cove)
         local distance = beacon.position:distance(player)
         if not beacon.lit and distance > Markers.near then
             local x, y = Markers.place(cove.view.camera, beacon.position + m.vec3(0, 5.4, 0), area)
-            Markers.drawOne(x, y, distance, bright and 1 or 0.6)
+            Markers.drawOne('flame', '#E02F3352', x, y, Markers.meters(distance), bright and 1 or 0.6)
+        end
+    end
+    for _, crab in ipairs(cove.raid.crabs) do
+        if crab.prey then
+            local x, y = Markers.place(cove.view.camera, crab.prey.position + m.vec3(0, 1.6, 0), area)
+            Markers.drawOne('barrel', '#E0F0473E', x, y, Markers.meters(crab.prey.position:distance(player)), 1)
+        end
+    end
+    for _, barrel in ipairs(cove.barrels) do
+        if barrel.state == Barrel.states.buried and barrel.home:distance(player) < Markers.camp then
+            local x, y = Markers.place(cove.view.camera, barrel.home + m.vec3(0, 1, 0), area)
+            Markers.drawOne('barrel', '#E02F3352', x, y, localization.text('hud.day', {day = barrel.returnDay}), 0.6)
         end
     end
 end
 
-function Markers.drawOne(x, y, distance, alpha)
+function Markers.meters(distance)
+    return string.format('%d m', math.floor(distance + 0.5))
+end
+
+function Markers.drawOne(icon, color, x, y, caption, alpha)
     local radius = Markers.radius
     local font = assets.font('fonts/lilita-one-regular.ttf')
-    graphics2d.drawShape({x - radius, y - radius, radius * 2, radius * 2}, {kind = 'ellipse', color = m.color('#E02F3352'):withAlpha(0.85 * alpha), borderWidth = 4, borderColor = m.color('#FF1E1B33'):withAlpha(alpha)})
-    graphics2d.drawVector(assets.vectorImage('ui/icons/flame.svg'), x, y, {width = 42, height = 42, color = m.color('#FFFFFFFF'):withAlpha(alpha)})
-    graphics2d.drawText(font, string.format('%d m', math.floor(distance + 0.5)), x, y + radius + 6, {size = 24, color = m.color('#FFFFFFFF'):withAlpha(alpha), outlineWidth = 3, outlineColor = m.color('#FF1E1B33'):withAlpha(alpha), anchor = {0.5, 0}})
+    graphics2d.drawShape({x - radius, y - radius, radius * 2, radius * 2}, {kind = 'ellipse', color = m.color(color):withAlpha(0.85 * alpha), borderWidth = 4, borderColor = m.color('#FF1E1B33'):withAlpha(alpha)})
+    graphics2d.drawVector(assets.vectorImage('ui/icons/' .. icon .. '.svg'), x, y, {width = 42, height = 42, color = m.color('#FFFFFFFF'):withAlpha(alpha)})
+    graphics2d.drawText(font, caption, x, y + radius + 6, {size = 24, color = m.color('#FFFFFFFF'):withAlpha(alpha), outlineWidth = 3, outlineColor = m.color('#FF1E1B33'):withAlpha(alpha), anchor = {0.5, 0}})
 end
 
 return Markers

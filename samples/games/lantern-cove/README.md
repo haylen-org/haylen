@@ -45,10 +45,10 @@ A line at the bottom names what the action button does at that moment. The view 
 
 | Part | What it does |
 | --- | --- |
-| Barrels | Five barrels wait at the camp. The player carries one in the hands and stows up to three in the boat, and every landing brings one ashore. A barrel rolls, floats and comes back to the camp when it drifts out of the cove. |
+| Barrels | Four barrels wait at the camp, one for each beacon. The player carries one in the hands and stows up to three in the boat, and every landing brings one ashore. A barrel rolls, floats and comes back to the camp when it drifts out of the cove, or a day later when a crab buried it, where a mark over its empty place names the day. |
 | Beacons | A barrel lights a beacon for the rest of the voyage. Its light covers 15 meters. |
 | Day and night | A dawn of 20 seconds, a day of 150, a dusk of 22 and a night of 95. |
-| Crabs | They come at night, more of them on later nights and more often with every beacon that burns. A crab lifts its claws before it strikes, which leaves the time to step back. Two strikes beat one. They stay out of the water, off the dock and out of the light, and dig themselves in at dawn. |
+| Crabs | They come at night, more of them on later nights and more often with every beacon that burns. A crab lifts its claws before it strikes, which leaves the time to step back. Two strikes beat one. They stay out of the water, off the dock and out of the light, and dig themselves in at dawn. When the player runs into the light, one crab a night goes for the nearest barrel that lies loose outside of it and drags it under the sand, where it stays until the dawn after the next, unless the player beats the crab first. |
 | Hearts | Each hit takes one of five hearts, and a quiet while gives one back. A player without hearts wakes up at the camp on the next morning, and the lit beacons keep burning. |
 
 ## How it is built

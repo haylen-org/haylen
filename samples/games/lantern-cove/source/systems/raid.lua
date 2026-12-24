@@ -16,6 +16,9 @@ Raid.around = 19
 -- How much the ground may rise over two cells of the bake, which are 0.8 meters, so the crabs walk every slope that the player walks.
 Raid.rise = 1.2
 
+-- How far a crab drags a barrel away from the light of a beacon.
+Raid.haul = 8
+
 -- How far over the ground the player stands on something, and where the mesh is searched for the ground beside it.
 Raid.step = 0.2
 Raid.beside = {searchExtents = {3, 4, 3}}
@@ -26,6 +29,7 @@ function Raid:init(cove)
     self.crabs = {}
     self.wait = 0
     self.beaten = 0
+    self.robbed = false
 end
 
 -- Bakes the ground that the crabs walk, which ends at the water. It waits, so only the load of the scene calls it.
@@ -46,8 +50,10 @@ end
 function Raid:restart()
     self.wait = 0
     self.beaten = 0
+    self.robbed = false
     for _, crab in ipairs(self.crabs) do
         if crab.alive then
+            crab:dropPrey()
             crab:vanish()
         end
     end
@@ -113,16 +119,61 @@ function Raid:bring(dt)
     end
 end
 
+-- Whether a barrel lies on dry ground outside the light, where a crab can take it.
+function Raid:isLoose(barrel)
+    local place = barrel:isFree() and barrel.position
+    return place and not self.cove:isLit(place) and self.cove.island:heightAt(place.x, place.z) > Raid.step
+end
+
+-- The nearest loose barrel on the island of the crab, or `nil`.
+function Raid:nearestLoose(crab)
+    local island = Shape.nearestIsland(crab.position.x, crab.position.z)
+    local nearest, reach
+    for _, barrel in ipairs(self.cove.barrels) do
+        local distance = self:isLoose(barrel) and crab.position:distance(barrel.position)
+        if distance and distance < (reach or math.huge) and Shape.nearestIsland(barrel.position.x, barrel.position.z) == island then
+            nearest, reach = barrel, distance
+        end
+    end
+    return nearest
+end
+
+-- Where a crab drags its barrel to, away from the player.
+function Raid:hideout(crab)
+    local player = self.cove.player.position
+    local away = m.vec3(crab.position.x - player.x, 0, crab.position.z - player.z):normalized()
+    return crab.position + away * Raid.haul
+end
+
+-- Sends a crab whose prey ran into the light after a barrel that lies loose, once in a night, and returns whether it goes.
+function Raid:rob(crab)
+    if self.robbed or not crab.hunting or not self.cove.player:isAlive() or not self.cove:isLit(self.cove.player.position) then
+        return false
+    end
+    local barrel = self:nearestLoose(crab)
+    if not barrel then
+        return false
+    end
+    self.robbed = true
+    barrel.returnDay = self.cove.cycle.day + config.crabs.buriedDays
+    crab:fetch(barrel)
+    self.cove:notify('thief')
+    return true
+end
+
 -- Sends a crab after the player, out of the light of a beacon, or home when the player is out of reach for good.
 function Raid:guide(crab)
     local player = self.cove.player.position
     local beacon = self.cove:isLit(crab.position)
-    if beacon then
+    if self:rob(crab) then
+        return
+    elseif beacon then
         local away = m.vec3(crab.position.x - beacon.position.x, 0, crab.position.z - beacon.position.z):normalized()
         self.crowd:setTarget(crab.agent, crab.position + away * 6)
     elseif crab.position:distance(player) > 34 then
         crab:dig()
     elseif self:isPlayerInReach() and crab.position:distance(player) < config.crabs.chase * 1.4 then
+        crab.hunting = true
         self.crowd:setTarget(crab.agent, self.goal)
     else
         self.crowd:clearTarget(crab.agent)
@@ -181,6 +232,7 @@ end
 function Raid:update(dt)
     self:mark()
     local over = self.cove.won or self.cove.cycle.phase == 'dawn'
+    self.robbed = self.robbed and self.cove.cycle:isNight()
     if self.cove.cycle:isNight() and not over then
         self:bring(dt)
     end

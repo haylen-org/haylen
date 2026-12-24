@@ -11,7 +11,7 @@ local widgets = require('ui.widgets')
 
 local Hud = haylen.class('Hud')
 
-Hud.tones = {won = 'success', lit = 'success', dawn = 'success', tide = 'warning', dusk = 'warning', night = 'danger'}
+Hud.tones = {won = 'success', lit = 'success', dawn = 'success', tide = 'warning', dusk = 'warning', night = 'danger', claws = 'warning', thief = 'danger', buried = 'warning', returned = 'success'}
 
 -- The label of the top button of a gamepad, which acts, by the labels that the gamepad carries.
 Hud.gamepadKeys = {letters = 'Y', swappedLetters = 'X', shapes = '△', unknown = '▲'}
@@ -130,8 +130,8 @@ function Hud:showPrompt()
     end
 end
 
-function Hud:notice(key)
-    ui.showMessage{text = widgets.text('notice.' .. key), tone = Hud.tones[key], position = 'top', duration = 4, owner = self.gui}
+function Hud:notice(key, arguments)
+    ui.showMessage{text = widgets.text('notice.' .. key, arguments), tone = Hud.tones[key], position = 'top', duration = 4, owner = self.gui}
 end
 
 function Hud:setVisible(visible)

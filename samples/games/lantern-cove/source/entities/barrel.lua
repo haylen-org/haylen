@@ -1,4 +1,4 @@
--- A barrel of oil: it rolls, floats, rides in the hands of the player or in the hold of the boat and burns up in a beacon.
+-- A barrel of oil: it rolls, floats, rides in the hands of the player or in the hold of the boat, burns up in a beacon and, when a crab gets hold of it, goes under the sand for a day.
 local assets = require('haylen.assets')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -11,8 +11,8 @@ local Barrel = haylen.class('Barrel')
 Barrel.height = 0.8
 Barrel.radius = 0.34
 
--- The places of a barrel: free in the world, in the hands, in the hold of the boat or used up in a beacon.
-Barrel.states = {free = 'free', held = 'held', stowed = 'stowed', burned = 'burned'}
+-- The places of a barrel: free in the world, in the hands, in the hold of the boat, used up in a beacon, behind a crab that drags it or under the sand.
+Barrel.states = {free = 'free', held = 'held', stowed = 'stowed', burned = 'burned', dragged = 'dragged', buried = 'buried'}
 
 function Barrel:init(cove, home, turn)
     self.cove = cove
@@ -48,11 +48,11 @@ function Barrel:free(position, rotation, velocity)
     self.instance.visible = true
 end
 
--- Takes the barrel out of the physics, for the hands, the hold or a fire.
+-- Takes the barrel out of the physics, for the hands, the hold, a fire or a crab.
 function Barrel:take(state)
     self.state = state
     self.body.enabled = false
-    self.instance.visible = state ~= Barrel.states.burned
+    self.instance.visible = state ~= Barrel.states.burned and state ~= Barrel.states.buried
 end
 
 function Barrel:isFree()
@@ -79,6 +79,9 @@ function Barrel:update()
     elseif self.state == states.stowed then
         self.instance.transform = self.cove.boat:berthTransform(self)
         self.position = self.cove.boat.position
+    elseif self.state == states.dragged then
+        self.position = self.thief.node.position
+        self.instance.transform = self.thief:dragTransform()
     end
 end
 

@@ -39,7 +39,7 @@ end
 
 function Voyage:enter()
     self.ambience = Ambience()
-    self.cove.onNotice = function(key) self:notice(key) end
+    self.cove.onNotice = function(key, arguments) self:notice(key, arguments) end
     if self.launch.play then
         self:play()
         self:openMoment()
@@ -119,9 +119,9 @@ function Voyage:updateCover(dt)
     end
 end
 
-function Voyage:notice(key)
+function Voyage:notice(key, arguments)
     if self.mode == 'play' then
-        self.screen:notice(key)
+        self.screen:notice(key, arguments)
     end
 end
 

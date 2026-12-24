@@ -48,8 +48,8 @@ return {
     boat = {thrust = 7800, boarding = 3.4, landing = 5, limit = 86},
     beacon = {reach = 2.9, light = 15},
 
-    -- The crabs at once on each island on the first night, how many more every night brings and the most of all, the seconds between two and how much faster every night and every lit beacon make them come. A strike hits after its wind-up, when the claws of the clip are down.
-    crabs = {perIsland = {7, 4, 5, 4}, morePerNight = 0.3, most = 9, interval = 1.65, fasterPerNight = 0.025, fasterPerBeacon = 0.04, speed = 3.1, chase = 17, reach = 1.35, windUp = 0.65, recover = 0.7, health = 2, damage = 1},
+    -- The crabs at once on each island on the first night, how many more every night brings and the most of all, the seconds between two and how much faster every night and every lit beacon make them come. A strike hits after its wind-up, when the claws of the clip are down. A barrel that one buries comes back at the dawn of so many days later.
+    crabs = {perIsland = {7, 4, 5, 4}, morePerNight = 0.3, most = 9, interval = 1.65, fasterPerNight = 0.025, fasterPerBeacon = 0.04, speed = 3.1, chase = 17, reach = 1.35, windUp = 0.65, recover = 0.7, health = 2, damage = 1, buriedDays = 2},
 
     -- Long gentle swells with a short chop across them, low enough that the sea never climbs over the dock.
     waves = {

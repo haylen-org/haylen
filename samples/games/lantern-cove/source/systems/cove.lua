@@ -25,8 +25,8 @@ local sound = require('systems.sound')
 
 local Cove = haylen.class('Cove')
 
--- Where the barrels of oil wait at the camp, as the offsets from its middle in meters.
-Cove.barrels = {{4.2, 3.2}, {5.1, 3.7}, {5.9, 3}, {4.7, 4.6}, {6, 4.4}}
+-- Where the barrels of oil wait at the camp, one for each beacon, as the offsets from its middle in meters.
+Cove.barrels = {{4.2, 3.2}, {5.1, 3.7}, {5.9, 3}, {4.7, 4.6}}
 
 -- The seconds of a faint: the picture darkens, the tide carries the player to the camp and the picture comes back.
 Cove.faintTime = 3.2
@@ -107,6 +107,7 @@ end
 function Cove:restart()
     self.cycle:restart()
     self.won = false
+    self.warned = false
     self.faint = nil
     self.triumph = 0
     self.prompt = nil
@@ -126,9 +127,9 @@ function Cove:restart()
     self.raid:restart()
 end
 
-function Cove:notify(key)
+function Cove:notify(key, arguments)
     if self.onNotice then
-        self.onNotice(key)
+        self.onNotice(key, arguments)
     end
 end
 
@@ -335,6 +336,9 @@ function Cove:hurtPlayer(from)
     end
     if not self.player:isAlive() then
         self.faint = 0
+    elseif not self.warned then
+        self.warned = true
+        self:notify('claws')
     end
 end
 
@@ -368,9 +372,19 @@ function Cove:updateFaint(dt)
     end
 end
 
--- Returns a barrel that drifted out of the cove to the camp.
+-- Puts a barrel under the sand, where it stays until the dawn of its day.
+function Cove:buryBarrel(barrel)
+    barrel:take(Barrel.states.buried)
+    self:notify('buried', {day = barrel.returnDay})
+end
+
+-- Returns a barrel that drifted out of the cove to the camp, and one that a crab buried once its day dawns.
 function Cove:returnBarrels()
     for _, barrel in ipairs(self.barrels) do
+        if barrel.state == Barrel.states.buried and self.cycle.day >= barrel.returnDay then
+            barrel:restart()
+            self:notify('returned')
+        end
         local place = barrel:isFree() and barrel.body.position
         if place and (place.x * place.x + place.z * place.z > 90 * 90 or place.y < -8) then
             barrel:restart()

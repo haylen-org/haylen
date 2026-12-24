@@ -44,7 +44,11 @@
         "tide": "The tide carried you back to the camp.",
         "dusk": "The sun goes down. The crabs wake up soon.",
         "night": "Night falls. Strike the crabs or stay in the light!",
-        "dawn": "The sun rises. The crabs dig themselves in."
+        "dawn": "The sun rises. The crabs dig themselves in.",
+        "claws": "Strike a crab before its claws come down, or run for the light!",
+        "thief": "A crab goes for a barrel outside the light! Beat the crab to save it.",
+        "buried": "The crab buried the barrel. It is back at the camp on day {day}.",
+        "returned": "The buried barrel is back at the camp."
     },
     "pause": {
         "title": "Paused",

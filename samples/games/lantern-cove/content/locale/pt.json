@@ -44,7 +44,11 @@
         "tide": "A maré levou você de volta ao acampamento.",
         "dusk": "O sol está se pondo. Os caranguejos logo acordam.",
         "night": "A noite caiu. Enfrente os caranguejos ou fique na luz!",
-        "dawn": "O sol nasceu. Os caranguejos se enterram na areia."
+        "dawn": "O sol nasceu. Os caranguejos se enterram na areia.",
+        "claws": "Acerte o caranguejo antes que as garras desçam, ou corra para a luz!",
+        "thief": "Um caranguejo foi atrás de um barril fora da luz! Vença-o para salvar o barril.",
+        "buried": "O caranguejo enterrou o barril. Ele volta ao acampamento no dia {day}.",
+        "returned": "O barril enterrado voltou ao acampamento."
     },
     "pause": {
         "title": "Pausado",
