@@ -110,8 +110,9 @@ local first = graphics3d.newCamera({viewport = {x = 0, y = 0, width = 0.5, heigh
 local second = graphics3d.newCamera({viewport = {x = 0.5, y = 0, width = 0.5, height = 1}})
 local mirror = graphics3d.newCamera({viewport = {x = 0.35, y = 0.02, width = 0.3, height = 0.15}})
 local map = graphics.newRenderTarget(256, 256, {filter = 'linear'})
-local above = graphics3d.newCamera({projection = 'orthographic', orthographicSize = 60, layers = 1})
-above:lookAt(m.vec3(0, 0, 0))
+local above = graphics3d.newCamera({projection = 'orthographic', orthographicSize = 60, position = m.vec3(0, 50, 0), layers = 1})
+-- The top of the map points along negative z, since a camera that looks straight down needs a direction for the top of its view.
+above:lookAt(m.vec3(0, 0, 0), m.vec3(0, 0, -1))
 
 function scene:render()
     graphics3d.render(world, first)
@@ -629,6 +630,10 @@ class Dolly final : public haylen::graphics3d::CameraControl3DProvider {
 
     void attach(std::uint64_t control, const Client::Pose& pose) override {
         heights[control] = pose.position.y;
+    }
+
+    void shiftOrigin(std::uint64_t control, haylen::math::DVec3 offset) override {
+        heights[control] -= static_cast<float>(offset.y);
     }
 
     Client::Pose update(std::uint64_t control, const Client::Pose& pose, const Client::Input& input, float deltaTime) override {
