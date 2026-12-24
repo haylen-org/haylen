@@ -203,6 +203,8 @@ Makes `language` the fallback language, which gives the keys that the current la
 ```lua
 local localization = require('haylen.localization')
 
+localization.add('en', {menu = {play = 'Play'}})
+localization.add('pt-BR', {menu = {play = 'Jogar'}})
 localization.setFallback('en')
 ```
 

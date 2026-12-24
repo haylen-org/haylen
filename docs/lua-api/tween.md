@@ -1136,3 +1136,4 @@ These messages stop the app and show the error screen, because they happen while
 | `An easing function must return a number.` | The easing function returned another value. |
 | `An easing function must return a number from -3.4028234663853e+38 to 3.4028234663853e+38.` | The easing function returned a finite number that a float cannot hold. |
 | `The easing of a tween returned a value that is not a finite number.` | The easing function returned NaN or an infinity. |
+| `Cannot tween the field "<name>" because a "Vec3" has only "x", "y" and "z".` | The field that holds a part became a `Vec3` without that part. |

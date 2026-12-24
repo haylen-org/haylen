@@ -392,7 +392,7 @@ end
 
 Loads the Lua module `module` as an autoload, calls its `start` hook and returns its table. An autoload is a module whose table lives for the whole app and receives the hooks that the [lifecycle guide](../core/lifecycle.md#autoloads) lists. The table is kept in `haylen.autoloads` under `name`.
 
-With one argument, `haylen.autoload(module)`, the name is the last part of the module in camel case. So `haylen.autoload('state.player-data')` names it `playerData`. The autoloads that the `autoload` list of `haylen.json` names load in its order before `source/main.lua` runs.
+With one argument, `haylen.autoload(module)`, the name is the last part of the module in camel case. So `haylen.autoload('state.player-data')` names it `playerData`. The autoloads that the list `lua.autoloads` of `haylen.json` names load in its order before `source/main.lua` runs.
 
 Adding the same module under the same name again returns the autoload that exists. So a module that adds an autoload at its top level runs again unchanged when it [reloads](hot-reload.md). What `start` registers without an `owner` then lives as long as the autoload, instead of ending with that reload. Starting an autoload publishes the event `autoloadStarted` with its name.
 
@@ -643,8 +643,9 @@ Apple Vision Pro has the holds of a keyboard and a gamepad, since a pinch there 
 
 ```lua
 local haylen = require('haylen')
+local storage = require('haylen.storage')
 
-haylen.launch(path, {returnHold = {back = true}})
+haylen.launch(storage.root() .. '/demo.zip', {returnHold = {back = true}})
 ```
 
 The links that open the process, such as those of a URL scheme that the plugins of this app declare, belong to this app, since the system knows only its schemes. A link that arrives while a launched app plays ends that app, and every app it launched, and this app hears the link as [`linkOpened`](events.md#app-and-plugins) once it starts again. So an app that opens other apps from links, such as from a QR code that the camera of the system reads, takes the next link while it plays one.
@@ -933,7 +934,7 @@ These messages are raised by the functions of the module.
 | Message | Cause |
 | --- | --- |
 | `The time scale must be a finite number.` | The scale of `haylen.setTimeScale` is not finite. |
-| `Unknown option "<key>".` | The table of `haylen.setLifecycle`, `haylen.quit`, `haylen.spawn` or `haylen.finishBackgroundTask` has a key that the function does not take. |
+| `Unknown option "<key>".` | The table of `haylen.setLifecycle`, `haylen.quit`, `haylen.launch`, `haylen.packageInfoAsync`, `haylen.spawn` or `haylen.finishBackgroundTask` has a key that the function does not take. |
 | `The option "status" of "quit" is invalid: <reason>.` | The `status` of `haylen.quit` is not an integer from `0` to `255`. |
 | `No app package is at "<path>". Launch a folder or a zip file that holds "haylen.json".` | Nothing is at the path of `haylen.launch`. |
 | `The address "<address>" of the launch holds no "://". Name the address that the package came from, such as "https://example.com/apps/garden.zip".` | The option `address` of `haylen.launch` is not an address. |

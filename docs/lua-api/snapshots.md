@@ -205,3 +205,4 @@ end)
 | `The state "<name>" of the snapshots keeps nothing of the step <step>.` | A state of `snapshots.addTable` holds no copy of the step that a restore asked for. |
 | `bad argument #2 to 'add' (a table of methods or an object that keeps its own states expected, got <type>)` | The part of `snapshots.add` is a userdata of a type that keeps no states, such as a `Timer`. |
 | `bad argument #<n> to '<function>' (<type> expected, got <type>)` | An argument has the wrong type, such as a name that is not a string, a part that is not a table or a step that is not an integer. |
+| `The method "save" of the part "<name>" of the snapshots returns the hash of the state of the step as an integer.` | The method `save` of a part of `snapshots.add` returned another value. |

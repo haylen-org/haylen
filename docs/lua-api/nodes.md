@@ -634,3 +634,6 @@ Takes the component off its node.
 | `The node "<path>" holds a "<type>" component already.` | Raised by `node:addComponent`, as its section explains. |
 | `The node "<path>" holds a "<other>" component, and a node holds one component of the group "<group>".` | Raised by `node:addComponent`, as its section explains. |
 | `The node "<path>" holds no "<type>" component.` | Raised by `component:get`, as its section explains. |
+| `The options of a component are a table of its properties by name.` | Raised by `node:addComponent` for options with a key that is not a name. |
+| `The "dimensions" of the component type "<name>" are 2, 3 or both.` | Raised by `nodes.addComponentType` for another number. |
+| `The data of the node "<path>" is a single value, so Lua reads it as a table only when it is a JSON object or array.` | Raised by `node.data` of a node whose data came from C++ or a file as a number, a text or a boolean. |
