@@ -62,7 +62,7 @@ NavMeshBaker::Result NavMeshBaker::bake(const Request& request) {
     const navigation3d::recast::Backend3D backend;
     const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::build(backend, baker.geometry, makeSettings(request.options));
     if (mesh.getPolygonCount() == 0) {
-        throw std::invalid_argument(std::format("The agent finds no ground to walk on in the model \"{}\". Its floors have to face up, and they have to be wider than the agent and hold its height. Fix the model, or give the agent a smaller radius or height.", request.model));
+        throw std::invalid_argument(std::format("The agent finds no ground to walk on in the model \"{}\". Its floors have to face up, be wider than the agent, hold its height and leave an island of at least {} square meters away from walls and ledges. Fix the model, give the agent a smaller radius or height, or lower \"--region-min-area\".", request.model, request.options.settings.regionMinArea));
     }
 
     const std::vector<std::uint8_t> bytes = mesh.encode();
