@@ -7,7 +7,6 @@ from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
-from haylen.model.configuration import Configuration
 from haylen.model.file_type import FileType
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.resolved_product import ResolvedProduct
@@ -150,8 +149,7 @@ class DesktopProject:
         if platform == "linux":
             values["HAYLEN_APP_DEBIAN_SECTION"] = LinuxCategories.debian_section(app.category)
         if platform == "windows":
-            debug = product.request.engine_configuration is Configuration.DEBUG
-            values["HAYLEN_MSVC_RUNTIME"] = "MultiThreadedDebugDLL" if debug else "MultiThreadedDLL"
+            values["HAYLEN_MSVC_RUNTIME"] = CMakeApp.msvc_runtime(product.request.engine_configuration)
             values["HAYLEN_APP_FILE_NAME"] = app.file_name
             values["HAYLEN_APP_SIGNED"] = "ON" if self.signed else "OFF"
             values["HAYLEN_APP_MINIMUM_SYSTEM"] = WindowsResources.check_minimum(product.primary.minimum_system_version)

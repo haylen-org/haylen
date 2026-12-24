@@ -5,6 +5,10 @@ project(Server LANGUAGES C CXX)
 include(app.cmake)
 
 set_target_properties(main PROPERTIES OUTPUT_NAME "${HAYLEN_APP_EXECUTABLE}")
+# The engine links the C runtime of its configuration, so a server of Windows does too.
+if(HAYLEN_MSVC_RUNTIME)
+  set_target_properties(main PROPERTIES MSVC_RUNTIME_LIBRARY "${HAYLEN_MSVC_RUNTIME}")
+endif()
 # A Linux server finds its native libraries next to it and carries the C++ library of the compiler, so it runs on distributions older than the one that built it and in a slim container.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set_target_properties(main PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")

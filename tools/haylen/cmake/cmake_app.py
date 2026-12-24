@@ -4,6 +4,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
 from haylen.model.engine_part import EnginePart
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 
@@ -21,6 +22,11 @@ class CMakeApp:
         while f"]{'=' * level}]" in value:
             level += 1
         return f"[{'=' * level}[{value}]{'=' * level}]"
+
+    @staticmethod
+    def msvc_runtime(engine_configuration: Configuration) -> str:
+        """The C runtime of MSVC that an app links, the one of the configuration of its engine SDK, whatever the configuration of the app, since a program holds one."""
+        return "MultiThreadedDebugDLL" if engine_configuration is Configuration.DEBUG else "MultiThreadedDLL"
 
     @staticmethod
     def lines(
