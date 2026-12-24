@@ -11,7 +11,7 @@
 
 namespace haylen::graphics3d {
 
-// Reads the splats of the compressed format SPZ, which keeps each one in 20 bytes and a byte for each number of its higher harmonics before the compression: files of version 1 to 3, whose one stream of gzip holds every value, and files of version 4, whose streams of Zstandard hold one kind of value each. The bytes are hostile, so every size is checked against what the file can hold before anything of that size is made.
+// Reads the splats of the compressed format SPZ, which keeps each one in 16 to 20 bytes, by its version, and a byte for each number of its higher harmonics before the compression: files of version 1 to 3, whose one stream of gzip holds every value, and files of version 4, whose streams of Zstandard hold one kind of value each. The bytes are hostile, so every size is checked against what the file can hold before anything of that size is made.
 class SpzReader3D final {
   public:
     // Reads the file with the errors of `SplatData3D::fromSpz`.

@@ -145,7 +145,7 @@ class FogGrid3D final {
     static constexpr std::size_t kCellBytes = 8;
     static_assert(sizeof(Block) == 23 * 4 * sizeof(float) && sizeof(Block) <= kEyeBlockSize);
 
-    // How many of its slices lie in each doubling of the distance once the first ones grew, for slices that take 24 times as many meters at the reach of the grid as at the eye, which match `haylen_media_slices` of `media3d.glsl`.
+    // How many of its slices lie in each doubling of the distance once the first ones grew, for slices that take 25 times as many meters at the reach of the grid as at the eye, which match `haylen_media_slices` of `media3d.glsl`.
     static constexpr float kDoublings = 4.64385619F;
 
     // The share of its light that a cell keeps of the frame before, about the mean of the last twelve frames.
