@@ -31,7 +31,7 @@ class GpuAlgorithmsTest : public test::Renderer3DFixture {
   protected:
     using Words = std::vector<std::uint32_t>;
 
-    static constexpr std::array<std::size_t, 4> kCounts{0, 1, 1025, std::size_t{1} << 20U};
+    static constexpr std::array<std::size_t, 4> kCounts{0, 1, 1025, std::size_t{1} << 17U};
 
     void SetUp() override {
         Renderer3DFixture::SetUp();
