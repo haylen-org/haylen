@@ -1285,6 +1285,8 @@ class HaylenUserData {
         this.runtime = runtime;
         this.storageNamespace = storageNamespace;
         this.root = storageNamespace === undefined ? "/persistent" : "/persistent/" + storageNamespace;
+        this.lastSave = Promise.resolve();
+        this.nextSave = null;
         this.lock = "haylen-user-data:" + this.root;
         this.held = this.describeHeld();
         this.subject = "the user data of this page, so it keeps none";
@@ -1381,15 +1383,27 @@ class HaylenUserData {
         return database.refusal;
     }
 
+    // The engine asks after each of its writes and never waits, so a failure goes to the console.
     persist() {
-        FS.syncfs(false, (error) => {
-            if (error) {
-                console.error("Saving user data failed.", error);
-            }
-        });
+        this.save().catch((error) => console.error(error.message));
     }
 
+    // Saves the files as they are once the calls of the engine that run now returned, one save at a time, since a save reads the files while the database answers it. Everything that asks before a save starts shares it, such as the writes of one frame.
     save() {
+        if (this.nextSave === null) {
+            this.nextSave = this.lastSave.then(() => {
+                this.nextSave = null;
+                const save = HaylenUserData.write();
+                // Whoever asked for this save hears its failure, and the next one only waits for its end.
+                this.lastSave = save.catch(() => undefined);
+                return save;
+            });
+        }
+
+        return this.nextSave;
+    }
+
+    static write() {
         return new Promise((resolve, reject) => FS.syncfs(false, (error) => (error ? reject(HaylenEngineCalls.failure("failed", "Saving user data failed: " + error)) : resolve())));
     }
 
