@@ -233,8 +233,8 @@ void ContentManager::bringBackLost() {
     engine.getJobs().run([store = release->getStore(), content, wanted = lostWanted, chunks = Updater::getChunks(*content->catalog, Delivery::Required, settings)] {
         const std::size_t lost = store->forgetLostRecords();
         return std::pair(lost, lost > 0 || wanted ? Downloader::findMissing(*content->shards, chunks) : std::vector<Catalog::Chunk>{});
-    }, [this, owner = lifetime.getLifetime(), content](core::JobSystem::Result<std::pair<std::size_t, std::vector<Catalog::Chunk>>> found) {
-        if (owner.isEnded() || !found.isOk()) {
+    }, [this, owner = lifetime.getLifetime(), content, wanted = lostWanted](core::JobSystem::Result<std::pair<std::size_t, std::vector<Catalog::Chunk>>> found) {
+        if (owner.isEnded() || !found.isOk() || (found.value->first == 0 && !wanted)) {
             return;
         }
 
@@ -246,29 +246,35 @@ void ContentManager::bringBackLost() {
             }
         }
 
+        // The prefetch, a read or the app may have brought back what the device removed.
         if (found.value->second.empty()) {
-            lostWanted = false;
+            finishBringingBack(std::nullopt);
             return;
         }
 
         downloader->fetch(content->shards, found.value->second, [this](const ShardReference& pack) { return locate(pack); }, {
             .onProgress = {},
             .onComplete = [this, owner](std::optional<Error> failure) {
-                if (owner.isEnded()) {
-                    return;
-                }
-
-                const bool failedBefore = std::exchange(lostWanted, failure.has_value());
-                if (failure) {
-                    fail(*failure);
-                } else if (failedBefore && status == Status::Failed) {
-                    status = readyUpdate ? Status::Ready : Status::Idle;
-                    error.reset();
+                if (!owner.isEnded()) {
+                    finishBringingBack(failure);
                 }
             },
         }, Downloader::Priority::Foreground, Downloader::Use::Read);
     });
     // clang-format on
+}
+
+void ContentManager::finishBringingBack(const std::optional<Error>& failure) {
+    const bool failedBefore = std::exchange(lostWanted, failure.has_value());
+    if (failure) {
+        fail(*failure);
+        return;
+    }
+
+    if (failedBefore && status == Status::Failed) {
+        status = readyUpdate ? Status::Ready : Status::Idle;
+        error.reset();
+    }
 }
 
 std::optional<Error> ContentManager::checkRoom(std::uint64_t downloadBytes, std::uint64_t records, std::uint64_t available) const {
