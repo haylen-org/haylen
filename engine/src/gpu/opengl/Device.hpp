@@ -184,8 +184,6 @@ class Device final : public gpu::Device {
         BufferRules::Description description{};
     };
 
-    // A multisampled image is a renderbuffer, whose target is `Gl::kRenderbuffer`, and the others are textures, with the format they are stored in. An image keeps the ids of its views, which go with it.
-    // The name of a texture or a framebuffer of an owner outside the device, which the device never deletes, draws into the layer of its texture that the owner named.
     // An array view of the faces of a cube or a cube array that a pass of several views draws into from a face of a mip level, since a framebuffer attaches the views of an array texture alone.
     struct LayeredView {
         int mipLevel = 0;
@@ -193,6 +191,8 @@ class Device final : public gpu::Device {
         Gl::Uint name = 0;
     };
 
+    // A multisampled image is a renderbuffer, whose target is `Gl::kRenderbuffer`, and the others are textures, with the format they are stored in. An image keeps the ids of its views, which go with it.
+    // The name of a texture or a framebuffer of an owner outside the device, which the device never deletes, draws into the layer of its texture that the owner named.
     struct ImageRecord {
         Gl::Uint name = 0;
         Gl::Enum target = Gl::kTexture2d;
