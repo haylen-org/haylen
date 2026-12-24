@@ -35,6 +35,13 @@ void System3D::place() {
     }
 }
 
+void System3D::hold() {
+    place();
+    for (const Placed& placed : emitters) {
+        placed.emitter->hold();
+    }
+}
+
 void System3D::setPosition(math::Vec3 value) {
     if (!value.isFinite()) {
         throw std::invalid_argument("The position of a particle system must be finite.");

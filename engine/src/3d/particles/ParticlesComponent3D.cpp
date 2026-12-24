@@ -215,11 +215,15 @@ void ParticlesComponent3D::Pool::follow() {
 }
 
 // Particles have one scale, so a node with a scale of its own on each axis gives them the one that keeps its volume.
-template <typename Particles> void ParticlesComponent3D::Pool::place(Particles& particles, const nodes3d::Node3D& node) {
+template <typename Particles> void ParticlesComponent3D::Pool::place(Particles& particles, const nodes3d::Node3D& node, bool rested) {
     const math::Vec3 scale = node.getWorldScale();
     particles.setPosition(node.getWorldPosition());
     particles.setRotation(node.getWorldRotation());
     particles.setScale(std::cbrt(std::fabs(scale.x * scale.y * scale.z)));
+
+    if (rested) {
+        particles.hold();
+    }
 }
 
 // The tree placed its nodes before this phase, so particles are born where their nodes moved this frame. A listener of an observer may change the components of the tree, so every set of particles has its place before the first one advances, and they advance from a list of their own.
@@ -227,7 +231,7 @@ void ParticlesComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     follow();
     playing.clear();
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        const Entry& entry = entries[index];
+        Entry& entry = entries[index];
         const std::shared_ptr<graphics3d::RenderWorld3D::Part> part = getPart(entry);
         if (!part) {
             continue;
@@ -235,6 +239,7 @@ void ParticlesComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
 
         if (batch.active[index] == 0) {
             release(entry);
+            entry.rested = true;
             continue;
         }
 
@@ -243,10 +248,11 @@ void ParticlesComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             attached->addPart(part);
         }
 
+        const bool rested = std::exchange(entry.rested, false);
         if (entry.system) {
-            place(*entry.system, entry.node);
+            place(*entry.system, entry.node, rested);
         } else {
-            place(*entry.emitter, entry.node);
+            place(*entry.emitter, entry.node, rested);
         }
 
         playing.push_back({.system = entry.system, .emitter = entry.emitter});

@@ -43,8 +43,9 @@ class GpuEmitter2D;
 
 // Simulates particles on the frame thread and draws them in one batch. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The modules of plugins that the configuration names change the particles after they moved, through views of those arrays that the emitter makes once for each configuration. The emitters of the sub-emitters update and draw with their parent. An emitter whose `simulation` is `gpu` keeps its particles on the GPU of the simulation it takes, where `GpuSimulation2D` moves and draws them and the CPU never reads them, holds its time and its bursts until the programs of the GPU compiled in the background, and simulates on the CPU on a device without that simulation, as `getSimulation` tells.
 class Emitter final {
-    // The emitters of a system hold their time together.
+    // The emitters of a system hold their time together, and a component whose node comes on again starts from where the node stands.
     friend class System;
+    friend class ParticlesComponent2D;
 
   public:
     // The most particles that an emitter holds.
@@ -215,7 +216,7 @@ class Emitter final {
     // Whether a compute program that the emitter or its sub-emitters run still compiles.
     [[nodiscard]] bool isWaiting();
 
-    // Keeps the emitter as it is for an update that waits for a program, so the time it holds moves neither its cycle nor its velocity.
+    // Keeps the emitter as it is for an update that waits for a program or as it goes on after a rest, so the way it went meanwhile spawns nothing and gives no velocity.
     void hold() noexcept;
     void advance(float deltaSeconds, core::JobSystem* jobs);
     void prewarm();

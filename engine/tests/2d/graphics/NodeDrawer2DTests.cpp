@@ -242,6 +242,17 @@ TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
     const std::size_t count = emitter->getCount();
     fixture.frames(10);
     EXPECT_EQ(emitter->getCount(), count);
+
+    // A node that moved while it was off leaves nothing along the way.
+    plugin.setEmitter(particles, {.texture = emitter->getConfig().texture, .rate = 0.0F, .rateOverDistance = 1.0F, .lifetime = {10.0F, 10.0F}});
+    node.setEnabled(true);
+    fixture.frames(2);
+    node.setEnabled(false);
+    fixture.frames(1);
+    node.setPosition({105.0F, 0.0F});
+    node.setEnabled(true);
+    fixture.frames(2);
+    EXPECT_EQ(plugin.getEmitter(particles)->getCount(), 0U);
 }
 
 } // namespace haylen::graphics2d

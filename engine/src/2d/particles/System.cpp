@@ -27,6 +27,14 @@ void System::place() {
     }
 }
 
+void System::hold() {
+    place();
+
+    for (const Part& part : parts) {
+        part.emitter->hold();
+    }
+}
+
 void System::update(float deltaSeconds) {
     advance(deltaSeconds, nullptr);
 }

@@ -23,6 +23,9 @@ namespace haylen::particles2d {
 
 // The emitters of an effect, which update, draw, move, scale, turn and restart together, such as the flash, fireball, smoke and debris of an explosion. Every emitter sits at its offset from the position of the system and draws in the order the effect lists it.
 class System final {
+    // A component whose node comes on again starts from where the node stands.
+    friend class ParticlesComponent2D;
+
   public:
     // Throws what `Emitter` throws for the configuration of each emitter.
     explicit System(const Effect& effect, std::uint64_t seed = 0, const std::shared_ptr<GpuSimulation2D>& gpu = {});
@@ -61,6 +64,9 @@ class System final {
 
     // Places every emitter at its offset, turned and scaled with the system.
     void place();
+
+    // Places the emitters without spawning anything along the way they went while the system rested.
+    void hold();
     void advance(float deltaSeconds, core::JobSystem* jobs);
 
     std::vector<Part> parts;

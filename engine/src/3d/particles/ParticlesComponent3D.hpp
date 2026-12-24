@@ -63,7 +63,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         PlacedVectorField3D vectors{};
     };
 
-    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, and the surfaces of each emitter that played last, which the next ones take.
+    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, the surfaces of each emitter that played last, which the next ones take, and whether it rested because its node was off.
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
@@ -72,6 +72,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         std::shared_ptr<System3D> system{};
         std::shared_ptr<Emitter3D> emitter{};
         std::vector<Surfaces> surfaces{};
+        bool rested = false;
     };
 
     // What the pools of the type work with, which lives as long as the plugin runs.
@@ -106,7 +107,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
 
-        // Follows the worlds of the tree, places the particles of every node that is on at their node and advances them by the time of the phase. The particles of a node that is off leave the render world.
+        // Follows the worlds of the tree, places the particles of every node that is on at their node and advances them by the time of the phase. The particles of a node that is off leave the render world, and go on from where it stands once it comes on again.
         void run(nodes::Phase phase, const Batch& batch) override;
         [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
 
@@ -136,7 +137,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
 
         // Follows the render world and the physics world of the tree.
         void follow();
-        template <typename Particles> static void place(Particles& particles, const nodes3d::Node3D& node);
+        template <typename Particles> static void place(Particles& particles, const nodes3d::Node3D& node, bool rested);
 
         Services services;
         nodes3d::NodeTree3D& tree;

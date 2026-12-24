@@ -59,6 +59,10 @@ void Emitter3D::step(float deltaSeconds, core::JobSystem* jobs, bool holds) {
     }
 }
 
+void Emitter3D::hold() {
+    simulation->hold(0.0F);
+}
+
 void Emitter3D::burst(std::size_t count) {
     simulation->burst(count);
 }

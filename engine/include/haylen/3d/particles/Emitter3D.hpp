@@ -129,8 +129,9 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
     void leave(graphics3d::RenderWorld3D& world) noexcept override;
 
   private:
-    // The emitters of a system hold their time together.
+    // The emitters of a system hold their time together, and a component whose node comes on again starts from where the node stands.
     friend class System3D;
+    friend class ParticlesComponent3D;
 
     // Throws `std::logic_error` for an emitter whose particles the CPU does not hold.
     void requireCpuParticles() const;
@@ -143,6 +144,9 @@ class Emitter3D final : public graphics3d::RenderWorld3D::Part {
 
     // Moves the emitter by the time, or keeps it as it is while it holds its time.
     void step(float deltaSeconds, core::JobSystem* jobs, bool holds);
+
+    // Goes on after a rest from where the emitter stands, so the way it went meanwhile spawns nothing and gives no velocity.
+    void hold();
 
     std::shared_ptr<ParticleKit3D> kit;
     std::unique_ptr<EmitterSimulation3D> simulation;

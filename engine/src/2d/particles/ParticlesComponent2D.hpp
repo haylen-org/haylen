@@ -42,13 +42,14 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One set of particles: its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, and the system or the emitter that plays.
+    // One set of particles: its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, and whether it rested because its node was off.
     struct Entry {
         Settings settings{};
         std::string loaded{};
         std::shared_ptr<const Effect> effect{};
         std::shared_ptr<System> system{};
         std::shared_ptr<Emitter> emitter{};
+        bool rested = false;
     };
 
     class Pool final : public graphics2d::DrawablePool2D {
@@ -71,7 +72,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
 
-        // Places the particles of every node that is on at their node and advances them by the time of the phase.
+        // Places the particles of every node that is on at their node and advances them by the time of the phase. Particles whose node comes on again go on from where it stands now.
         void run(nodes::Phase phase, const Batch& batch) override;
         [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
         [[nodiscard]] std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;

@@ -83,6 +83,9 @@ class System3D final : public graphics3d::RenderWorld3D::Part {
     void leave(graphics3d::RenderWorld3D& world) noexcept override;
 
   private:
+    // A component whose node comes on again starts from where the node stands.
+    friend class ParticlesComponent3D;
+
     struct Placed {
         std::string name{};
         math::Vec3 offset{};
@@ -92,6 +95,9 @@ class System3D final : public graphics3d::RenderWorld3D::Part {
 
     // Places every emitter at its offset, turned and scaled with the system.
     void place();
+
+    // Places the emitters without spawning anything along the way they went while the system rested.
+    void hold();
     void step(float deltaSeconds, core::JobSystem* jobs);
     [[nodiscard]] const Placed& at(std::size_t index) const;
 

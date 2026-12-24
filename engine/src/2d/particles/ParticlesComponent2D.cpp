@@ -123,11 +123,13 @@ void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConf
 // The tree placed its nodes before this phase, so particles are born where their nodes moved this frame.
 void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < entries.size(); ++index) {
+        Entry& entry = entries[index];
         if (batch.active[index] == 0) {
+            entry.rested = true;
             continue;
         }
 
-        Entry& entry = entries[index];
+        const bool rested = std::exchange(entry.rested, false);
         const math::Transform2D& world = tree.getWorldState(batch.nodes[index].getIndex()).transform;
         const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world);
         const float scale = std::sqrt(std::fabs(world.getDeterminant()));
@@ -135,11 +137,19 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             entry.system->position = placement.position;
             entry.system->rotation = placement.rotation;
             entry.system->scale = scale;
+            if (rested) {
+                entry.system->hold();
+            }
+
             entry.system->update(batch.deltaSeconds, jobs);
         } else if (entry.emitter) {
             entry.emitter->position = placement.position;
             entry.emitter->rotation = placement.rotation;
             entry.emitter->scale = scale;
+            if (rested) {
+                entry.emitter->hold();
+            }
+
             entry.emitter->update(batch.deltaSeconds, jobs);
         }
     }
