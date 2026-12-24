@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ff88e1b51d758d15b5558e1772db4005a387cd40b7243cc98d0a4b2a58380519`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fb6ada8deab0feae2f6c2bdc02eba5fb998d328ccf81fcd36e3221bca4c13a73`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,10 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/BlendFactor.hpp"
+#include "haylen/gpu/BlendOperation.hpp"
+#include "haylen/gpu/CompareFunction.hpp"
+#include "haylen/gpu/StencilOperation.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -71,64 +75,14 @@ class Materials3DClient final {
         Never,
     };
 
-    // What a blend multiplies the light of a surface or what lies behind it by. A material holds no blend color, so it refuses the two factors of the blend color.
-    enum class BlendFactor : std::uint32_t {
-        Zero,
-        One,
-        SourceColor,
-        OneMinusSourceColor,
-        SourceAlpha,
-        OneMinusSourceAlpha,
-        DestinationColor,
-        OneMinusDestinationColor,
-        DestinationAlpha,
-        OneMinusDestinationAlpha,
-        SourceAlphaSaturated,
-        BlendColor,
-        OneMinusBlendColor,
-    };
-
-    // How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.
-    enum class BlendOperation : std::uint32_t {
-        Add,
-        Subtract,
-        ReverseSubtract,
-        Minimum,
-        Maximum,
-    };
-
-    // Which stencil of a pixel lets a surface draw, with the reference of the surface on the left of the comparison.
-    enum class CompareFunction : std::uint32_t {
-        Never,
-        Less,
-        Equal,
-        LessEqual,
-        Greater,
-        NotEqual,
-        GreaterEqual,
-        Always,
-    };
-
-    // What becomes of the stencil of a pixel.
-    enum class StencilOperation : std::uint32_t {
-        Keep,
-        Zero,
-        Replace,
-        IncrementClamp,
-        DecrementClamp,
-        Invert,
-        IncrementWrap,
-        DecrementWrap,
-    };
-
-    // The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
+    // The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha. A material holds no blend color, so it refuses the two factors of the blend color.
     struct BlendEquation {
-        Materials3DClient::BlendOperation colorOperation{};
-        Materials3DClient::BlendFactor sourceColor{};
-        Materials3DClient::BlendFactor destinationColor{};
-        Materials3DClient::BlendOperation alphaOperation{};
-        Materials3DClient::BlendFactor sourceAlpha{};
-        Materials3DClient::BlendFactor destinationAlpha{};
+        haylen::gpu::BlendOperation colorOperation{};
+        haylen::gpu::BlendFactor sourceColor{};
+        haylen::gpu::BlendFactor destinationColor{};
+        haylen::gpu::BlendOperation alphaOperation{};
+        haylen::gpu::BlendFactor sourceAlpha{};
+        haylen::gpu::BlendFactor destinationAlpha{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DBlendEquation toC(const BlendEquation& value) noexcept {
@@ -145,12 +99,12 @@ class Materials3DClient final {
         }
         [[nodiscard]] static BlendEquation fromC(const HaylenGraphics3DMaterials3DBlendEquation& value) noexcept {
             BlendEquation result;
-            result.colorOperation = static_cast<Materials3DClient::BlendOperation>(value.colorOperation);
-            result.sourceColor = static_cast<Materials3DClient::BlendFactor>(value.sourceColor);
-            result.destinationColor = static_cast<Materials3DClient::BlendFactor>(value.destinationColor);
-            result.alphaOperation = static_cast<Materials3DClient::BlendOperation>(value.alphaOperation);
-            result.sourceAlpha = static_cast<Materials3DClient::BlendFactor>(value.sourceAlpha);
-            result.destinationAlpha = static_cast<Materials3DClient::BlendFactor>(value.destinationAlpha);
+            result.colorOperation = static_cast<haylen::gpu::BlendOperation>(value.colorOperation);
+            result.sourceColor = static_cast<haylen::gpu::BlendFactor>(value.sourceColor);
+            result.destinationColor = static_cast<haylen::gpu::BlendFactor>(value.destinationColor);
+            result.alphaOperation = static_cast<haylen::gpu::BlendOperation>(value.alphaOperation);
+            result.sourceAlpha = static_cast<haylen::gpu::BlendFactor>(value.sourceAlpha);
+            result.destinationAlpha = static_cast<haylen::gpu::BlendFactor>(value.destinationAlpha);
             result.next = value.header.next;
             return result;
         }
@@ -185,12 +139,12 @@ class Materials3DClient final {
         }
     };
 
-    // The stencil test of the faces of one side of a surface and what it does to the stencil.
+    // The stencil test of the faces of one side of a surface, which compares the reference of the surface with the stencil of the pixel, and what it does to the stencil.
     struct StencilFace {
-        Materials3DClient::CompareFunction compare{};
-        Materials3DClient::StencilOperation fail{};
-        Materials3DClient::StencilOperation depthFail{};
-        Materials3DClient::StencilOperation pass{};
+        haylen::gpu::CompareFunction compare{};
+        haylen::gpu::StencilOperation fail{};
+        haylen::gpu::StencilOperation depthFail{};
+        haylen::gpu::StencilOperation pass{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DStencilFace toC(const StencilFace& value) noexcept {
@@ -205,10 +159,10 @@ class Materials3DClient final {
         }
         [[nodiscard]] static StencilFace fromC(const HaylenGraphics3DMaterials3DStencilFace& value) noexcept {
             StencilFace result;
-            result.compare = static_cast<Materials3DClient::CompareFunction>(value.compare);
-            result.fail = static_cast<Materials3DClient::StencilOperation>(value.fail);
-            result.depthFail = static_cast<Materials3DClient::StencilOperation>(value.depthFail);
-            result.pass = static_cast<Materials3DClient::StencilOperation>(value.pass);
+            result.compare = static_cast<haylen::gpu::CompareFunction>(value.compare);
+            result.fail = static_cast<haylen::gpu::StencilOperation>(value.fail);
+            result.depthFail = static_cast<haylen::gpu::StencilOperation>(value.depthFail);
+            result.pass = static_cast<haylen::gpu::StencilOperation>(value.pass);
             result.next = value.header.next;
             return result;
         }
@@ -511,22 +465,6 @@ template <> struct EnumNames<haylen::graphics3d::Materials3DClient::ContourUnit>
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::DepthTest> : EnumTable<haylen::graphics3d::Materials3DClient::DepthTest> {
     static constexpr std::array<Entry, 8> kNames{{{"nearer", Value::Nearer}, {"nearerOrEqual", Value::NearerOrEqual}, {"equal", Value::Equal}, {"farther", Value::Farther}, {"fartherOrEqual", Value::FartherOrEqual}, {"notEqual", Value::NotEqual}, {"always", Value::Always}, {"never", Value::Never}}};
-};
-
-template <> struct EnumNames<haylen::graphics3d::Materials3DClient::BlendFactor> : EnumTable<haylen::graphics3d::Materials3DClient::BlendFactor> {
-    static constexpr std::array<Entry, 13> kNames{{{"zero", Value::Zero}, {"one", Value::One}, {"sourceColor", Value::SourceColor}, {"oneMinusSourceColor", Value::OneMinusSourceColor}, {"sourceAlpha", Value::SourceAlpha}, {"oneMinusSourceAlpha", Value::OneMinusSourceAlpha}, {"destinationColor", Value::DestinationColor}, {"oneMinusDestinationColor", Value::OneMinusDestinationColor}, {"destinationAlpha", Value::DestinationAlpha}, {"oneMinusDestinationAlpha", Value::OneMinusDestinationAlpha}, {"sourceAlphaSaturated", Value::SourceAlphaSaturated}, {"blendColor", Value::BlendColor}, {"oneMinusBlendColor", Value::OneMinusBlendColor}}};
-};
-
-template <> struct EnumNames<haylen::graphics3d::Materials3DClient::BlendOperation> : EnumTable<haylen::graphics3d::Materials3DClient::BlendOperation> {
-    static constexpr std::array<Entry, 5> kNames{{{"add", Value::Add}, {"subtract", Value::Subtract}, {"reverseSubtract", Value::ReverseSubtract}, {"minimum", Value::Minimum}, {"maximum", Value::Maximum}}};
-};
-
-template <> struct EnumNames<haylen::graphics3d::Materials3DClient::CompareFunction> : EnumTable<haylen::graphics3d::Materials3DClient::CompareFunction> {
-    static constexpr std::array<Entry, 8> kNames{{{"never", Value::Never}, {"less", Value::Less}, {"equal", Value::Equal}, {"lessEqual", Value::LessEqual}, {"greater", Value::Greater}, {"notEqual", Value::NotEqual}, {"greaterEqual", Value::GreaterEqual}, {"always", Value::Always}}};
-};
-
-template <> struct EnumNames<haylen::graphics3d::Materials3DClient::StencilOperation> : EnumTable<haylen::graphics3d::Materials3DClient::StencilOperation> {
-    static constexpr std::array<Entry, 8> kNames{{{"keep", Value::Keep}, {"zero", Value::Zero}, {"replace", Value::Replace}, {"incrementClamp", Value::IncrementClamp}, {"decrementClamp", Value::DecrementClamp}, {"invert", Value::Invert}, {"incrementWrap", Value::IncrementWrap}, {"decrementWrap", Value::DecrementWrap}}};
 };
 
 } // namespace haylen::core

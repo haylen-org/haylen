@@ -67,12 +67,12 @@ void Materials3DService::apply(const Materials3DClient::Options& options, Materi
     made.singlePass = options.singlePass;
     made.blend = core::ContractEnums::convert<Material3D::Blend>(options.blend, "blend");
     made.blendEquation = {
-        .colorOperation = core::ContractEnums::convert<gpu::Device::BlendOperation>(options.blendEquation.colorOperation, "blend operation"),
-        .sourceColor = core::ContractEnums::convert<gpu::Device::BlendFactor>(options.blendEquation.sourceColor, "blend factor"),
-        .destinationColor = core::ContractEnums::convert<gpu::Device::BlendFactor>(options.blendEquation.destinationColor, "blend factor"),
-        .alphaOperation = core::ContractEnums::convert<gpu::Device::BlendOperation>(options.blendEquation.alphaOperation, "blend operation"),
-        .sourceAlpha = core::ContractEnums::convert<gpu::Device::BlendFactor>(options.blendEquation.sourceAlpha, "blend factor"),
-        .destinationAlpha = core::ContractEnums::convert<gpu::Device::BlendFactor>(options.blendEquation.destinationAlpha, "blend factor"),
+        .colorOperation = core::ContractEnums::check(options.blendEquation.colorOperation, "blend operation"),
+        .sourceColor = core::ContractEnums::check(options.blendEquation.sourceColor, "blend factor"),
+        .destinationColor = core::ContractEnums::check(options.blendEquation.destinationColor, "blend factor"),
+        .alphaOperation = core::ContractEnums::check(options.blendEquation.alphaOperation, "blend operation"),
+        .sourceAlpha = core::ContractEnums::check(options.blendEquation.sourceAlpha, "blend factor"),
+        .destinationAlpha = core::ContractEnums::check(options.blendEquation.destinationAlpha, "blend factor"),
     };
     made.depthTest = core::ContractEnums::convert<Material3D::DepthTest>(options.depthTest, "depth test");
     made.depthBias = options.depthBias;
@@ -120,18 +120,18 @@ Materials3DClient::Options Materials3DService::getDefaults() noexcept {
         .blend = core::ContractEnums::convert<Client::Blend>(options.blend, "blend"),
         .blendEquation =
             {
-                .colorOperation = core::ContractEnums::convert<Client::BlendOperation>(equation.colorOperation, "blend operation"),
-                .sourceColor = core::ContractEnums::convert<Client::BlendFactor>(equation.sourceColor, "blend factor"),
-                .destinationColor = core::ContractEnums::convert<Client::BlendFactor>(equation.destinationColor, "blend factor"),
-                .alphaOperation = core::ContractEnums::convert<Client::BlendOperation>(equation.alphaOperation, "blend operation"),
-                .sourceAlpha = core::ContractEnums::convert<Client::BlendFactor>(equation.sourceAlpha, "blend factor"),
-                .destinationAlpha = core::ContractEnums::convert<Client::BlendFactor>(equation.destinationAlpha, "blend factor"),
+                .colorOperation = equation.colorOperation,
+                .sourceColor = equation.sourceColor,
+                .destinationColor = equation.destinationColor,
+                .alphaOperation = equation.alphaOperation,
+                .sourceAlpha = equation.sourceAlpha,
+                .destinationAlpha = equation.destinationAlpha,
             },
         .depthTest = core::ContractEnums::convert<Client::DepthTest>(options.depthTest, "depth test"),
         .depthBias = options.depthBias,
         .depthBiasSlope = options.depthBiasSlope,
         .colorWrite = {.red = options.colorWrite.red, .green = options.colorWrite.green, .blue = options.colorWrite.blue, .alpha = options.colorWrite.alpha},
-        .stencil = {.front = {.compare = Client::CompareFunction::Always}, .back = {.compare = Client::CompareFunction::Always}, .readMask = kStencilMask, .writeMask = kStencilMask},
+        .stencil = {.front = {.compare = gpu::CompareFunction::Always}, .back = {.compare = gpu::CompareFunction::Always}, .readMask = kStencilMask, .writeMask = kStencilMask},
         .renderOrder = options.renderOrder,
         .shells = options.shells,
         .flatShading = options.flatShading,
@@ -170,10 +170,10 @@ Material3D::Stencil Materials3DService::readStencil(const Materials3DClient::Ste
 
 gpu::Device::StencilFace Materials3DService::readStencilFace(const Materials3DClient::StencilFace& face) {
     return {
-        .compare = core::ContractEnums::convert<gpu::Device::CompareFunction>(face.compare, "compare function"),
-        .fail = core::ContractEnums::convert<gpu::Device::StencilOperation>(face.fail, "stencil operation"),
-        .depthFail = core::ContractEnums::convert<gpu::Device::StencilOperation>(face.depthFail, "stencil operation"),
-        .pass = core::ContractEnums::convert<gpu::Device::StencilOperation>(face.pass, "stencil operation"),
+        .compare = core::ContractEnums::check(face.compare, "compare function"),
+        .fail = core::ContractEnums::check(face.fail, "stencil operation"),
+        .depthFail = core::ContractEnums::check(face.depthFail, "stencil operation"),
+        .pass = core::ContractEnums::check(face.pass, "stencil operation"),
     };
 }
 

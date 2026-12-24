@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `c953f5640adad94def52db713f5e97977d3afcbdf53c4249f4d1fc9a4d30ecea`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `de4feec64d6d4d0f553b8159c13a1d26afd794577472358beb14f83f9bc279b6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -230,19 +230,7 @@ enum HaylenGraphics3DMaterials3DContourUnit { HAYLEN_GRAPHICS3D_MATERIALS3D_CONT
 // Which depth that a view holds lets a point of a surface draw.
 enum HaylenGraphics3DMaterials3DDepthTest { HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEARER = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEARER_OR_EQUAL = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_EQUAL = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_FARTHER = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_FARTHER_OR_EQUAL = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NOT_EQUAL = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_ALWAYS = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEVER = 7 };
 
-// What a blend multiplies the light of a surface or what lies behind it by. A material holds no blend color, so it refuses the two factors of the blend color.
-enum HaylenGraphics3DMaterials3DBlendFactor { HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ZERO = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_SOURCE_COLOR = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_SOURCE_COLOR = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_SOURCE_ALPHA = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_SOURCE_ALPHA = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_DESTINATION_COLOR = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_DESTINATION_COLOR = 7, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_DESTINATION_ALPHA = 8, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_DESTINATION_ALPHA = 9, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_SOURCE_ALPHA_SATURATED = 10, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_BLEND_COLOR = 11, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_BLEND_COLOR = 12 };
-
-// How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.
-enum HaylenGraphics3DMaterials3DBlendOperation { HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_ADD = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_SUBTRACT = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_REVERSE_SUBTRACT = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_MINIMUM = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_MAXIMUM = 4 };
-
-// Which stencil of a pixel lets a surface draw, with the reference of the surface on the left of the comparison.
-enum HaylenGraphics3DMaterials3DCompareFunction { HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_NEVER = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_LESS = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_EQUAL = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_LESS_EQUAL = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_GREATER = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_NOT_EQUAL = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_GREATER_EQUAL = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_ALWAYS = 7 };
-
-// What becomes of the stencil of a pixel.
-enum HaylenGraphics3DMaterials3DStencilOperation { HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_KEEP = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_ZERO = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_REPLACE = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_INCREMENT_CLAMP = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_DECREMENT_CLAMP = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_INVERT = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_INCREMENT_WRAP = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_DECREMENT_WRAP = 7 };
-
-// The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
+// The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha. A material holds no blend color, so it refuses the two factors of the blend color.
 typedef struct HaylenGraphics3DMaterials3DBlendEquation {
     HaylenStruct header;
     uint32_t colorOperation;
@@ -268,7 +256,7 @@ typedef struct HaylenGraphics3DMaterials3DColorWrite {
 // The id of the type of `HaylenGraphics3DMaterials3DColorWrite`, the hash of `haylen.graphics3d.Materials3D.ColorWrite`.
 static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_COLOR_WRITE_TYPE = 0xAF7E7665A1DCE099ULL;
 
-// The stencil test of the faces of one side of a surface and what it does to the stencil.
+// The stencil test of the faces of one side of a surface, which compares the reference of the surface with the stencil of the pixel, and what it does to the stencil.
 typedef struct HaylenGraphics3DMaterials3DStencilFace {
     HaylenStruct header;
     uint32_t compare;

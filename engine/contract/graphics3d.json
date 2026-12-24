@@ -795,201 +795,41 @@
               "documentation": "No depth."
             }
           ]
-        },
-        {
-          "name": "BlendFactor",
-          "documentation": "What a blend multiplies the light of a surface or what lies behind it by. A material holds no blend color, so it refuses the two factors of the blend color.",
-          "values": [
-            {
-              "name": "zero",
-              "documentation": "Zero."
-            },
-            {
-              "name": "one",
-              "documentation": "One."
-            },
-            {
-              "name": "sourceColor",
-              "documentation": "The light of the surface."
-            },
-            {
-              "name": "oneMinusSourceColor",
-              "documentation": "One minus the light of the surface."
-            },
-            {
-              "name": "sourceAlpha",
-              "documentation": "The alpha of the surface."
-            },
-            {
-              "name": "oneMinusSourceAlpha",
-              "documentation": "One minus the alpha of the surface."
-            },
-            {
-              "name": "destinationColor",
-              "documentation": "What lies behind the surface."
-            },
-            {
-              "name": "oneMinusDestinationColor",
-              "documentation": "One minus what lies behind the surface."
-            },
-            {
-              "name": "destinationAlpha",
-              "documentation": "The alpha behind the surface."
-            },
-            {
-              "name": "oneMinusDestinationAlpha",
-              "documentation": "One minus the alpha behind the surface."
-            },
-            {
-              "name": "sourceAlphaSaturated",
-              "documentation": "The smaller of the alpha of the surface and one minus the alpha behind it."
-            },
-            {
-              "name": "blendColor",
-              "documentation": "The blend color."
-            },
-            {
-              "name": "oneMinusBlendColor",
-              "documentation": "One minus the blend color."
-            }
-          ]
-        },
-        {
-          "name": "BlendOperation",
-          "documentation": "How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.",
-          "values": [
-            {
-              "name": "add",
-              "documentation": "The sum of both."
-            },
-            {
-              "name": "subtract",
-              "documentation": "The surface minus what lies behind it."
-            },
-            {
-              "name": "reverseSubtract",
-              "documentation": "What lies behind minus the surface."
-            },
-            {
-              "name": "minimum",
-              "documentation": "The smaller of both."
-            },
-            {
-              "name": "maximum",
-              "documentation": "The larger of both."
-            }
-          ]
-        },
-        {
-          "name": "CompareFunction",
-          "documentation": "Which stencil of a pixel lets a surface draw, with the reference of the surface on the left of the comparison.",
-          "values": [
-            {
-              "name": "never",
-              "documentation": "No stencil."
-            },
-            {
-              "name": "less",
-              "documentation": "A stencil that the reference is less than."
-            },
-            {
-              "name": "equal",
-              "documentation": "A stencil equal to the reference."
-            },
-            {
-              "name": "lessEqual",
-              "documentation": "A stencil that the reference is less than or equal to."
-            },
-            {
-              "name": "greater",
-              "documentation": "A stencil that the reference is greater than."
-            },
-            {
-              "name": "notEqual",
-              "documentation": "A stencil that differs from the reference."
-            },
-            {
-              "name": "greaterEqual",
-              "documentation": "A stencil that the reference is greater than or equal to."
-            },
-            {
-              "name": "always",
-              "documentation": "Any stencil."
-            }
-          ]
-        },
-        {
-          "name": "StencilOperation",
-          "documentation": "What becomes of the stencil of a pixel.",
-          "values": [
-            {
-              "name": "keep",
-              "documentation": "It stays as it is."
-            },
-            {
-              "name": "zero",
-              "documentation": "It becomes 0."
-            },
-            {
-              "name": "replace",
-              "documentation": "It becomes the reference."
-            },
-            {
-              "name": "incrementClamp",
-              "documentation": "It grows by one, up to 255."
-            },
-            {
-              "name": "decrementClamp",
-              "documentation": "It shrinks by one, down to 0."
-            },
-            {
-              "name": "invert",
-              "documentation": "Each of its bits turns over."
-            },
-            {
-              "name": "incrementWrap",
-              "documentation": "It grows by one, and 255 becomes 0."
-            },
-            {
-              "name": "decrementWrap",
-              "documentation": "It shrinks by one, and 0 becomes 255."
-            }
-          ]
         }
       ],
       "structs": [
         {
           "name": "BlendEquation",
-          "documentation": "The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.",
+          "documentation": "The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha. A material holds no blend color, so it refuses the two factors of the blend color.",
           "fields": [
             {
               "name": "colorOperation",
-              "type": "enum<BlendOperation>",
+              "type": "enum<gpu.BlendOperation>",
               "documentation": "How the colors combine."
             },
             {
               "name": "sourceColor",
-              "type": "enum<BlendFactor>",
+              "type": "enum<gpu.BlendFactor>",
               "documentation": "What the color of the surface is multiplied by."
             },
             {
               "name": "destinationColor",
-              "type": "enum<BlendFactor>",
+              "type": "enum<gpu.BlendFactor>",
               "documentation": "What the color behind the surface is multiplied by."
             },
             {
               "name": "alphaOperation",
-              "type": "enum<BlendOperation>",
+              "type": "enum<gpu.BlendOperation>",
               "documentation": "How the alphas combine."
             },
             {
               "name": "sourceAlpha",
-              "type": "enum<BlendFactor>",
+              "type": "enum<gpu.BlendFactor>",
               "documentation": "What the alpha of the surface is multiplied by."
             },
             {
               "name": "destinationAlpha",
-              "type": "enum<BlendFactor>",
+              "type": "enum<gpu.BlendFactor>",
               "documentation": "What the alpha behind the surface is multiplied by."
             }
           ]
@@ -1022,26 +862,26 @@
         },
         {
           "name": "StencilFace",
-          "documentation": "The stencil test of the faces of one side of a surface and what it does to the stencil.",
+          "documentation": "The stencil test of the faces of one side of a surface, which compares the reference of the surface with the stencil of the pixel, and what it does to the stencil.",
           "fields": [
             {
               "name": "compare",
-              "type": "enum<CompareFunction>",
+              "type": "enum<gpu.CompareFunction>",
               "documentation": "Which stencil lets the surface draw."
             },
             {
               "name": "fail",
-              "type": "enum<StencilOperation>",
+              "type": "enum<gpu.StencilOperation>",
               "documentation": "What becomes of the stencil where the comparison fails."
             },
             {
               "name": "depthFail",
-              "type": "enum<StencilOperation>",
+              "type": "enum<gpu.StencilOperation>",
               "documentation": "What becomes of the stencil where the comparison passes and the test of depth fails."
             },
             {
               "name": "pass",
-              "type": "enum<StencilOperation>",
+              "type": "enum<gpu.StencilOperation>",
               "documentation": "What becomes of the stencil where the surface draws."
             }
           ]

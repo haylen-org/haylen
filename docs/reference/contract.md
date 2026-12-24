@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 411 of the contract.
+The engine follows version 412 of the contract.
 
 ## The context ai
 
@@ -7406,80 +7406,18 @@ Which depth that a view holds lets a point of a surface draw.
 | `always` | Any depth. |
 | `never` | No depth. |
 
-#### The enum `Materials3D.BlendFactor` of graphics3d
-
-What a blend multiplies the light of a surface or what lies behind it by. A material holds no blend color, so it refuses the two factors of the blend color.
-
-| Value | Description |
-| --- | --- |
-| `zero` | Zero. |
-| `one` | One. |
-| `sourceColor` | The light of the surface. |
-| `oneMinusSourceColor` | One minus the light of the surface. |
-| `sourceAlpha` | The alpha of the surface. |
-| `oneMinusSourceAlpha` | One minus the alpha of the surface. |
-| `destinationColor` | What lies behind the surface. |
-| `oneMinusDestinationColor` | One minus what lies behind the surface. |
-| `destinationAlpha` | The alpha behind the surface. |
-| `oneMinusDestinationAlpha` | One minus the alpha behind the surface. |
-| `sourceAlphaSaturated` | The smaller of the alpha of the surface and one minus the alpha behind it. |
-| `blendColor` | The blend color. |
-| `oneMinusBlendColor` | One minus the blend color. |
-
-#### The enum `Materials3D.BlendOperation` of graphics3d
-
-How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.
-
-| Value | Description |
-| --- | --- |
-| `add` | The sum of both. |
-| `subtract` | The surface minus what lies behind it. |
-| `reverseSubtract` | What lies behind minus the surface. |
-| `minimum` | The smaller of both. |
-| `maximum` | The larger of both. |
-
-#### The enum `Materials3D.CompareFunction` of graphics3d
-
-Which stencil of a pixel lets a surface draw, with the reference of the surface on the left of the comparison.
-
-| Value | Description |
-| --- | --- |
-| `never` | No stencil. |
-| `less` | A stencil that the reference is less than. |
-| `equal` | A stencil equal to the reference. |
-| `lessEqual` | A stencil that the reference is less than or equal to. |
-| `greater` | A stencil that the reference is greater than. |
-| `notEqual` | A stencil that differs from the reference. |
-| `greaterEqual` | A stencil that the reference is greater than or equal to. |
-| `always` | Any stencil. |
-
-#### The enum `Materials3D.StencilOperation` of graphics3d
-
-What becomes of the stencil of a pixel.
-
-| Value | Description |
-| --- | --- |
-| `keep` | It stays as it is. |
-| `zero` | It becomes 0. |
-| `replace` | It becomes the reference. |
-| `incrementClamp` | It grows by one, up to 255. |
-| `decrementClamp` | It shrinks by one, down to 0. |
-| `invert` | Each of its bits turns over. |
-| `incrementWrap` | It grows by one, and 255 becomes 0. |
-| `decrementWrap` | It shrinks by one, and 0 becomes 255. |
-
 #### The struct `Materials3D.BlendEquation` of graphics3d
 
-The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
+The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha. A material holds no blend color, so it refuses the two factors of the blend color.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `colorOperation` | `enum<BlendOperation>` | How the colors combine. |
-| `sourceColor` | `enum<BlendFactor>` | What the color of the surface is multiplied by. |
-| `destinationColor` | `enum<BlendFactor>` | What the color behind the surface is multiplied by. |
-| `alphaOperation` | `enum<BlendOperation>` | How the alphas combine. |
-| `sourceAlpha` | `enum<BlendFactor>` | What the alpha of the surface is multiplied by. |
-| `destinationAlpha` | `enum<BlendFactor>` | What the alpha behind the surface is multiplied by. |
+| `colorOperation` | `enum<gpu.BlendOperation>` | How the colors combine. |
+| `sourceColor` | `enum<gpu.BlendFactor>` | What the color of the surface is multiplied by. |
+| `destinationColor` | `enum<gpu.BlendFactor>` | What the color behind the surface is multiplied by. |
+| `alphaOperation` | `enum<gpu.BlendOperation>` | How the alphas combine. |
+| `sourceAlpha` | `enum<gpu.BlendFactor>` | What the alpha of the surface is multiplied by. |
+| `destinationAlpha` | `enum<gpu.BlendFactor>` | What the alpha behind the surface is multiplied by. |
 
 #### The struct `Materials3D.ColorWrite` of graphics3d
 
@@ -7494,14 +7432,14 @@ The channels of the image of a view that a surface writes.
 
 #### The struct `Materials3D.StencilFace` of graphics3d
 
-The stencil test of the faces of one side of a surface and what it does to the stencil.
+The stencil test of the faces of one side of a surface, which compares the reference of the surface with the stencil of the pixel, and what it does to the stencil.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `compare` | `enum<CompareFunction>` | Which stencil lets the surface draw. |
-| `fail` | `enum<StencilOperation>` | What becomes of the stencil where the comparison fails. |
-| `depthFail` | `enum<StencilOperation>` | What becomes of the stencil where the comparison passes and the test of depth fails. |
-| `pass` | `enum<StencilOperation>` | What becomes of the stencil where the surface draws. |
+| `compare` | `enum<gpu.CompareFunction>` | Which stencil lets the surface draw. |
+| `fail` | `enum<gpu.StencilOperation>` | What becomes of the stencil where the comparison fails. |
+| `depthFail` | `enum<gpu.StencilOperation>` | What becomes of the stencil where the comparison passes and the test of depth fails. |
+| `pass` | `enum<gpu.StencilOperation>` | What becomes of the stencil where the surface draws. |
 
 #### The struct `Materials3D.Stencil` of graphics3d
 

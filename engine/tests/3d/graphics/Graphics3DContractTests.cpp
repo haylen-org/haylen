@@ -160,8 +160,8 @@ TEST_F(Graphics3DContractTest, DrawsThePassOfAPluginWithItsMaterial) {
 
 // A material of a plugin takes a stencil with a test of its own for the back faces, and a number that no stencil holds fails with the sentence that names it.
 TEST_F(Graphics3DContractTest, TestsTheStencilOfTheMaterialOfAPlugin) {
-    using Compare = Materials3DClient::CompareFunction;
-    using Operation = Materials3DClient::StencilOperation;
+    using Compare = gpu::CompareFunction;
+    using Operation = gpu::StencilOperation;
     Materials3DClient::Options options{.baseColor = math::Color::white(), .roughness = 0.5F};
     options.stencil = {.enabled = true, .front = {.compare = Compare::Always, .pass = Operation::Replace}, .back = {.compare = Compare::Never}, .separatesBack = true, .reference = 12, .readMask = 255, .writeMask = 255};
     const HaylenHandle material = materials.create(0, options);
