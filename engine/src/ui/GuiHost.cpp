@@ -391,6 +391,21 @@ void GuiHost::drawLeaving(core::Engine& engine, const core::SceneView& view) {
     backend.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), &kLeavingPane);
 }
 
+// The GUIs of the scenes that a loading view covers draw before it, in the pane of the GUIs that draw over it, so they keep their input and their focus while their scenes keep running.
+void GuiHost::drawCovered(core::Engine& engine, const core::SceneView& view) {
+    collectGuis(engine, &view, false);
+    const std::size_t under = countUnderPresentation();
+    if (under > 0) {
+        drawUnder(engine, under);
+    }
+
+    context.beginPane({.id = kGuisPane, .area = backend.getDisplayRect()});
+    drawGuis(under, drawnGuis.size(), false);
+    drawnGuis.clear();
+    context.endPane();
+    backend.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), nullptr);
+}
+
 // The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
 void GuiHost::drawAbove(core::Engine& engine) {
     context.beginPane({.id = kAbovePane, .area = backend.getDisplayRect(), .input = false, .inert = true, .group = this});

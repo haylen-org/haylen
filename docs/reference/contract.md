@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 364 of the contract.
+The engine follows version 365 of the contract.
 
 ## The context ai
 
@@ -15821,7 +15821,7 @@ One view of the frame.
 | Field | Type | Description |
 | --- | --- | --- |
 | `index` | `u32` | The place of the view among the views of the frame, from 0. |
-| `current` | `bool` | Whether the view holds the scenes that the app runs, which also draws the loading view, the drawing of the plugins and the interface that belongs to no scene. |
+| `current` | `bool` | Whether the view holds the scenes that the app runs, besides those that draw in the view before it because a loading view covers them, which also draws the loading view, the drawing of the plugins and the interface that belongs to no scene. |
 | `effect` | `bool` | Whether the view draws the effect of a transition before its scenes, onto the screen. |
 
 ## The context spatial2d

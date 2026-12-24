@@ -65,6 +65,10 @@ class Panes final {
         std::size_t order = 0;
         bool drawn = false;
         std::vector<Command> commands;
+
+        // The commands that the last draw of the pane replays, which a pane that opens again after it drew only adds to.
+        std::size_t first = 0;
+        std::size_t last = 0;
     };
 
     // The id of a pane named by a word and a key, such as the pane of the overlay of a node, which stays the same in every frame. The id hashes the name and then the key in two halves with FNV-1a.
@@ -82,7 +86,7 @@ class Panes final {
     // Closes the panes that a frame which failed while it drew left open.
     void recover() noexcept;
 
-    // Begins a pane, or opens again a pane that began in this frame and adds to its paint, and ends the pane that began last.
+    // Begins a pane, or opens again a pane that began in this frame and adds to its paint, which draws next over what the pane drew before when it drew already, such as the GUIs over a loading view, and ends the pane that began last.
     void begin(const Options& options);
     void end();
 
@@ -118,7 +122,7 @@ class Panes final {
         return ++lastRank;
     }
 
-    // Takes the panes of a group that have not drawn yet in the order they stack, which then count as drawn.
+    // Takes the panes of a group with paint that has not drawn yet in the order they stack, whose paint then counts as drawn.
     void takeGroup(const void* group, std::vector<const Pane*>& taken);
 
     // The pane that takes the pointer at a point, the topmost pane with input that drew there in the last frame that drew, or in the frame being built once it drew.

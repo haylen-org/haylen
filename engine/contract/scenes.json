@@ -940,7 +940,7 @@
             {
               "name": "current",
               "type": "bool",
-              "documentation": "Whether the view holds the scenes that the app runs, which also draws the loading view, the drawing of the plugins and the interface that belongs to no scene."
+              "documentation": "Whether the view holds the scenes that the app runs, besides those that draw in the view before it because a loading view covers them, which also draws the loading view, the drawing of the plugins and the interface that belongs to no scene."
             },
             {
               "name": "effect",

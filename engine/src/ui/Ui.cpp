@@ -610,7 +610,7 @@ void Ui::deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event) {
     owner->runReporting([&] { deliver(gui, event); });
 }
 
-// Every view draws the GUIs of its scenes, a view that leaves through a transition into its own image before the frame ends, and the current view also the GUIs that belong to no scene, which ends the frame. During an effect that shows both scenes, such as a slide, the GUIs of no scene wait for the view of the effect, which draws them on the screen above it, so the bars of an app stay in place while its pages change. The frame tells which view is the current one and which one draws an effect, since a plugin may provide the views, and the scene manager tells which scenes it shows in the view, none in an app without scenes. The profiler measures the layout and drawing of the GUIs of every view in the scope `ui` under `render`.
+// Every view draws the GUIs of its scenes, a view that leaves through a transition into its own image before the frame ends, a view that a loading view covers on the screen before that view draws, and the current view also the GUIs that belong to no scene, which ends the frame. During an effect that shows both scenes, such as a slide, the GUIs of no scene wait for the view of the effect, which draws them on the screen above it, so the bars of an app stay in place while its pages change. The frame tells which view is the current one and which one draws an effect, since a plugin may provide the views, and the scene manager tells which scenes it shows in the view, none in an app without scenes. The profiler measures the layout and drawing of the GUIs of every view in the scope `ui` under `render`.
 void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage) {
     const debug::ProfileScope scope(engine.getProfiler(), "ui");
     core::SceneManager* scenes = engine.findService<core::SceneManager>();
@@ -635,7 +635,11 @@ void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage)
     if (stage.view->current) {
         drawCurrent(engine, view);
     } else if (view != nullptr && !view->scenes.empty()) {
-        host->drawLeaving(engine, *view);
+        if (view->covered) {
+            host->drawCovered(engine, *view);
+        } else {
+            host->drawLeaving(engine, *view);
+        }
     }
 }
 

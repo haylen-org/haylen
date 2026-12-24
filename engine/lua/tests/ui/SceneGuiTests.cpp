@@ -1,10 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LoadingView.hpp"
+#include "haylen/core/SceneLoad.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
@@ -12,6 +18,7 @@
 #include "support/DrawingScene.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordingEffect.hpp"
+#include "support/RecordingScene.hpp"
 #include "ui/GuiHost.hpp"
 
 namespace haylen::lua::ui {
@@ -27,6 +34,19 @@ class SceneGuiTest : public ::testing::Test, public test::LuaUiFixture {
         getUi().mount(gui, 0, menu);
         frames(2);
     }
+
+    // A loading view that runs a function as it draws.
+    class DrawingView final : public haylen::core::LoadingView {
+      public:
+        explicit DrawingView(std::function<void()> function) : draw(std::move(function)) {}
+
+        void render(haylen::core::Engine&, const haylen::core::SceneLoad::Progress&) override {
+            draw();
+        }
+
+      private:
+        std::function<void()> draw;
+    };
 
     // Whether the GUIs painted into a pane of the UI this frame.
     [[nodiscard]] bool hasDrawn(haylen::ui::Panes::Id id) {
@@ -169,6 +189,38 @@ TEST_F(SceneGuiTest, DrawsAGuiWithoutASceneOnTheScreenAboveATransition) {
     frames(60);
     ASSERT_FALSE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
     EXPECT_FALSE(hasDrawn(haylen::ui::GuiHost::kAbovePane));
+    click(*hud, "coins");
+    EXPECT_EQ(findLastEvent("click").id, "coins");
+}
+
+// A loading view over scenes that keep running draws after their GUIs, which keep their input, and before the GUIs of no scene.
+TEST_F(SceneGuiTest, DrawsALoadingViewOverTheGuisOfTheScenesThatItCovers) {
+    auto hud = getUi().createGui(haylen::core::Json::parse(R"({"kind": "column", "padding": 200, "children": [{"kind": "button", "id": "coins", "text": "Coins 12"}]})"), haylen::ui::Placement::Screen);
+    getUi().mount(hud);
+    frames(2);
+
+    std::size_t painted = 0;
+    // clang-format off
+    const auto view = std::make_shared<DrawingView>([&] {
+        const haylen::ui::Panes::Pane* pane = getUi().getBackend().findPane(haylen::ui::GuiHost::kGuisPane);
+        painted = pane != nullptr && pane->drawn ? pane->last : 0;
+    });
+    // clang-format on
+    std::vector<std::string> log;
+    const auto next = std::make_shared<test::RecordingScene>("next", log);
+    next->loading = test::RecordingScene::Load::Deferred;
+    getEngine().getService<haylen::core::SceneManager>().replace(next, {.loading = view});
+    frames(5);
+    ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isLoadingViewShown());
+
+    const haylen::ui::Panes::Pane* pane = getUi().getBackend().findPane(haylen::ui::GuiHost::kGuisPane);
+    ASSERT_NE(pane, nullptr);
+    EXPECT_GT(painted, 0U);
+    EXPECT_GT(pane->last, painted);
+
+    clearEvents();
+    click(*gui, "play");
+    EXPECT_EQ(findLastEvent("click").id, "play");
     click(*hud, "coins");
     EXPECT_EQ(findLastEvent("click").id, "coins");
 }

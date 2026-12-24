@@ -1207,13 +1207,16 @@ void SceneManager::endTransition() noexcept {
     loadingImage = {};
 }
 
-// The out phase renders the current scenes into the outgoing image with the incoming image empty, the covered screen draws the covered frame with the loading view on top and no scene renders, and the in phase renders the scenes after the change into the incoming image, next to the scenes still leaving through an effect that shows both scenes.
+// A loading view over scenes that keep running draws in a view of its own after theirs. The out phase renders the current scenes into the outgoing image with the incoming image empty, the covered screen draws the covered frame with the loading view on top and no scene renders, and the in phase renders the scenes after the change into the incoming image, next to the scenes still leaving through an effect that shows both scenes.
 void SceneManager::prepareViews() {
     openedView.reset();
     if (!isEffectShown()) {
-        resetViews(1);
+        // The scenes draw with their interface before the loading view, which the interface of no scene, such as a GUI of the view, draws over.
+        const bool covered = isLoadingViewShown() && !stack.empty();
+        resetViews(covered ? 2 : 1);
         copyVisible(views[0].scenes);
-        views[0].current = true;
+        views[0].covered = covered;
+        views.back().current = true;
         return;
     }
 
@@ -1281,7 +1284,14 @@ const SceneView* SceneManager::findView(bool current) {
         return nullptr;
     }
 
-    plainView.scenes.assign(running->scenes.begin(), running->scenes.end());
+    // A plugin that provides the views shows the scenes that a loading view covers in its current view too.
+    plainView.scenes.clear();
+    for (const SceneView& view : views) {
+        if (view.current || view.covered) {
+            plainView.scenes.insert(plainView.scenes.end(), view.scenes.begin(), view.scenes.end());
+        }
+    }
+
     plainView.current = true;
     return &plainView;
 }
@@ -1294,6 +1304,7 @@ void SceneManager::resetViews(std::size_t count) {
         view.target = {};
         view.current = false;
         view.effect = false;
+        view.covered = false;
     }
 }
 

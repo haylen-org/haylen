@@ -557,7 +557,7 @@ void Backend::renderPanes(graphics2d::Renderer2D& renderer, const void* group) {
 
 // The canvas maps UI coordinates to the visible area at the scale of the UI, so the draws of the components keep their UI coordinates. The debug drawings, in the units of the worlds of the app, stay out of it.
 void Backend::drawPanes(graphics2d::Renderer2D& renderer, std::span<const Panes::Pane* const> stacked) {
-    if (std::ranges::all_of(stacked, [](const Panes::Pane* pane) { return pane->commands.empty(); })) {
+    if (std::ranges::all_of(stacked, [](const Panes::Pane* pane) { return pane->first == pane->last; })) {
         return;
     }
 
@@ -591,9 +591,12 @@ void Backend::renderInto(graphics2d::Renderer2D& renderer, const graphics::Rende
 
 void Backend::replayPanes(std::span<const Panes::Pane* const> stacked) {
     for (const Panes::Pane* pane : stacked) {
-        drawnPanes.push_back(pane->id);
-        for (const Panes::Command& command : pane->commands) {
-            replay(command);
+        if (std::ranges::find(drawnPanes, pane->id) == drawnPanes.end()) {
+            drawnPanes.push_back(pane->id);
+        }
+
+        for (std::size_t index = pane->first; index < pane->last; ++index) {
+            replay(pane->commands[index]);
         }
     }
 }

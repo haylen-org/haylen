@@ -6,7 +6,7 @@ namespace haylen::core {
 
 class Engine;
 
-// What a scene change shows while its next scene loads: over the covered screen during the hold of an effect that covers the screen, or over the current scenes before a change without an effect or with an effect that shows both scenes. It enters when it appears, receives the progress of the load in every other hook and exits when the load is done, and it draws like the top scene, before the drawing of the engine plugins. It runs on real time, so it animates while the game is paused.
+// What a scene change shows while its next scene loads: over the covered screen during the hold of an effect that covers the screen, or over the current scenes before a change without an effect or with an effect that shows both scenes. It enters when it appears, receives the progress of the load in every other hook and exits when the load is done, and it draws over the current scenes and their GUIs, before the drawing of the engine plugins and the GUIs of no scene, such as one that the view mounts itself. It runs on real time, so it animates while the game is paused.
 class LoadingView {
   public:
     virtual ~LoadingView() = default;

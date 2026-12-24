@@ -128,8 +128,9 @@ class GuiHost final {
     // Starts the drawing of the frame, once before its first view, and lets the collections of the GUIs bind their cells, where Lua may run.
     void beginDraw();
 
-    // Draws the GUIs of a view that leaves through a transition into the image of its view, and the GUIs of the current view, which ends the drawing of the frame and draws every layer of the UI.
+    // Draws the GUIs of a view that leaves through a transition into the image of its view, the GUIs of the scenes that a loading view covers, before it draws, and the GUIs of the current view, which ends the drawing of the frame and draws every layer of the UI.
     void drawLeaving(core::Engine& engine, const core::SceneView& view);
+    void drawCovered(core::Engine& engine, const core::SceneView& view);
     void drawCurrent(core::Engine& engine, const core::SceneView* view, bool safeAreaVisible);
 
     // Whether a GUI appeared in the frame, which then is incomplete, and whether a GUI laid out in an earlier frame with every picture it shows, which the navigation waits for before a screen moves in.

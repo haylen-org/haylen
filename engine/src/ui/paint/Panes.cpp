@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <ranges>
 #include <tuple>
+#include <utility>
 
 namespace haylen::ui {
 
@@ -18,6 +19,7 @@ void Panes::beginFrame(const math::Rect2D& area) {
     drawing.clear();
     for (std::size_t index = 0; index < used; ++index) {
         panes[index].commands.clear();
+        panes[index].last = 0;
     }
 
     used = 0;
@@ -28,6 +30,7 @@ void Panes::begin(const Options& options) {
     const auto found = std::ranges::find(begun, options.id, &Pane::id);
     clips.push_back(options.clip.value_or(options.area));
     if (found != begun.end()) {
+        found->drawn = false;
         open.push_back(static_cast<std::size_t>(std::distance(begun.begin(), found)));
         return;
     }
@@ -89,6 +92,7 @@ void Panes::takeGroup(const void* group, std::vector<const Pane*>& taken) {
         Pane& pane = panes[index];
         if (pane.group == group && !pane.drawn) {
             pane.drawn = true;
+            pane.first = std::exchange(pane.last, pane.commands.size());
             taken.push_back(&pane);
         }
     }
@@ -100,8 +104,11 @@ void Panes::takeGroup(const void* group, std::vector<const Pane*>& taken) {
     });
     // clang-format on
 
+    // A pane that draws again keeps its place under the pointer, below the panes that opened over it.
     for (const Pane* pane : taken) {
-        drawing.push_back({.id = pane->id, .area = pane->area, .input = pane->input});
+        if (std::ranges::find(drawing, pane->id, &Shown::id) == drawing.end()) {
+            drawing.push_back({.id = pane->id, .area = pane->area, .input = pane->input});
+        }
     }
 }
 

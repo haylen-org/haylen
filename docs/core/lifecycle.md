@@ -730,7 +730,7 @@ A scene that a push covers receives `pause` only at full cover, and `resume` whe
 
 ### Effects that show both scenes
 
-Crossfades, slides, pushes and the other effects that show both scenes at once load first. The current scenes stay on the screen and keep running meanwhile, with the loading view over them once its delay passed. A change without a transition loads the same way, and then it switches within one update in this order: `exitTransitionStarted` on the top scene, the exits and unloads, `pause` or `resume`, `enter` and `enterTransitionFinished`. A change without an effect publishes no transition events.
+Crossfades, slides, pushes and the other effects that show both scenes at once load first. The current scenes stay on the screen and keep running meanwhile, with the loading view over them and their GUIs once its delay passed. The GUIs of no scene, such as a GUI that the loading view mounts itself, draw over the view. A change without a transition loads the same way, and then it switches within one update in this order: `exitTransitionStarted` on the top scene, the exits and unloads, `pause` or `resume`, `enter` and `enterTransitionFinished`. A change without an effect publishes no transition events.
 
 ```text
 scene.replace(game, {effect = 'slideIn', duration = 0.5})
