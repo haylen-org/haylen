@@ -143,6 +143,10 @@ float Context::getMetric(Theme::Metric role) const noexcept {
 
 float Context::growWithText(Theme::Metric role, float value) const noexcept {
     const std::optional<Theme::Font> line = Theme::findLineFont(role);
+    if (role == Theme::Metric::IconSize) {
+        return value * getWidthGrowth();
+    }
+
     return line ? value + getLineGrowth(*line) : value;
 }
 

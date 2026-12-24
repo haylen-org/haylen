@@ -281,7 +281,7 @@ class Context final {
     void popStyle();
 
     [[nodiscard]] math::Color getColor(Theme::Color role) const noexcept;
-    // The value of a metric for the node being measured or drawn. The heights of the controls, the rows and the bars that hold a line of text grow with the text scale by as much as that line, so the text keeps its room inside them.
+    // The value of a metric for the node being measured or drawn. The heights of the controls, the rows and the bars that hold a line of text grow with the text scale by as much as that line, so the text keeps its room inside them, and the icons beside text grow with it.
     [[nodiscard]] float getMetric(Theme::Metric role) const noexcept;
 
     // Returns the value of a metric as it grows with the text scale, for a value that comes from elsewhere, such as the theme itself.

@@ -1607,7 +1607,7 @@ An icon is a small square picture, such as an item or a resource. A theme color 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `image` | image | none | The picture. |
-| `size` | number from 0 to 1024 | `0` | The width and height. The value `0` uses the theme `iconSize` metric. |
+| `size` | number from 0 to 1024 | `0` | The width and height, which the text scale leaves as they are. The value `0` uses the theme `iconSize` metric, which grows with the text. |
 | `color` | theme color | none | The tint of the picture. Without it, the picture keeps its colors. |
 
 ```lua
@@ -3608,7 +3608,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 | `scrollbarSize` | `10` | The thickness of [scroll bars](#scroll-bars). |
 | `scrollbarGap` | `8` | The space between scrolling content and its scroll bar, never fewer than 4 points of the screen. |
 | `scrollbarInset` | `4` | The space between a scroll bar and the edges and rounded corners of its area. |
-| `iconSize` | `36` | The size of button icons, row pictures and icons without a size, and the indent of tree levels. |
+| `iconSize` | `36` | The size of button icons, row pictures and icons without a size, and the indent of tree levels. It grows with the text beside it, up to the `maxTextScale` of the node, while an icon with a `size` of its own keeps that size. |
 | `choiceSize` | `36` | The size of check boxes and radio marks. |
 | `sliderTrackHeight` | `10` | The height of the slider track. |
 | `sliderKnobSize` | `34` | The size of the slider knob. |
