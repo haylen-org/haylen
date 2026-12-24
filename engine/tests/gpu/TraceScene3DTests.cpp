@@ -37,6 +37,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
@@ -158,6 +159,8 @@ class GpuTraceScene3DTest : public test::Renderer3DFixture {
     void dispatch(TraceScene3D& scene, const graphics::ComputeProgram& program, const graphics::Buffer& root, const graphics::Buffer& list, const graphics::Buffer& results) {
         graphics::Device& device = fixture->engine().getGraphics();
         graphics::FrameComposer& composer = fixture->engine().getFrameComposer();
+        // The rays read the textures in this one frame, so the copies of them compile inside it.
+        composer.getPipelineWaits().setPatient(false);
         scene.renderTextures();
         gpu::Device::ComputeBindings bindings;
         scene.bind(bindings);

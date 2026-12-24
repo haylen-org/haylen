@@ -606,10 +606,11 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         finishScene(*scene);
     }
 
-    // Plays frames of a scene that draws in every frame until the engine completes one, since a device that compiles pipelines in the background shows a view only once they compiled.
+    // Plays frames of a scene that draws in every frame until the engine completes one, since a device that compiles pipelines in the background shows a view only once they compiled, and until a view that already shows takes the effects and the antialiasing that its camera names now, which it does once their programs are prepared.
     void waitForView() {
+        const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
         fixture->frames(1);
-        EXPECT_TRUE(fixture->frameUntil([this] { return fixture->engine().isFrameComplete(); }, test::EngineFixture::kCompileTimeout)) << "The view never drew.";
+        EXPECT_TRUE(fixture->frameUntil([this, &renderer] { return fixture->engine().isFrameComplete() && !renderer.isCapturing(); }, test::EngineFixture::kCompileTimeout)) << "The view never drew.";
     }
 
     // Draws the world for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back as the last of them drew it.
