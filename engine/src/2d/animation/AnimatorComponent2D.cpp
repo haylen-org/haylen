@@ -317,6 +317,9 @@ void AnimatorComponent2D::Pool::gatherQuestions(nodes::Phase, const Batch& batch
 void AnimatorComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = *entries[index];
+        if (batch.active[index] == 0 && entry.modifiers) {
+            entry.modifiers->rest();
+        }
         if (batch.active[index] == 0 || !entry.pose) {
             continue;
         }
@@ -970,9 +973,10 @@ void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {
     }
     state.treeWeight = treeWeight;
     if (modifiers) {
-        modifiers->save(state.modifiers);
+        modifiers->save(state);
     } else {
         state.modifiers.clear();
+        state.rested = false;
     }
 }
 
@@ -1024,7 +1028,7 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
     }
     restoreTree(state);
     if (modifiers) {
-        modifiers->restore(state.modifiers);
+        modifiers->restore(state);
     }
 
     if (pose) {

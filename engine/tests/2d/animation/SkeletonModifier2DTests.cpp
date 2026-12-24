@@ -66,6 +66,9 @@ class SkeletonModifier2DTest : public ::testing::Test {
         [[nodiscard]] bool isMoving() const override {
             return swings;
         }
+        void reset() override {
+            ++resets;
+        }
         void save(std::vector<float>& values) const override {
             values.assign(1, updates);
         }
@@ -74,6 +77,7 @@ class SkeletonModifier2DTest : public ::testing::Test {
         }
 
         float updates = 0.0F;
+        int resets = 0;
         bool swings = false;
         const Skeleton2D* bound = nullptr;
 
@@ -139,6 +143,33 @@ TEST_F(SkeletonModifier2DTest, RunsInOrderOverThePoseOfTheClips) {
 
     animator.removeModifier("raise");
     expectNear(placeOf(animator, "body").position, rest);
+}
+
+// A character that a game put away and shows elsewhere starts its cape from where it stands now, instead of swinging it over the way between, also after a rollback to a moment while it was away.
+TEST_F(SkeletonModifier2DTest, StartsAnewOnceItsNodeIsBack) {
+    nodes2d::Node2D hero = tree->add({.name = "Hero"});
+    Animator2D animator = addAnimator(hero, {{"clip", "wave"}});
+    const auto cape = std::make_shared<Mover>("body", [](ModifierPose2D&, std::size_t) {});
+    animator.addModifier("cape", cape);
+    app.frames(2);
+    EXPECT_EQ(cape->resets, 0);
+
+    hero.setEnabled(false);
+    app.frames(2);
+    Animator2D::State away;
+    animator.save(away);
+    hero.setEnabled(true);
+    app.frames(2);
+    EXPECT_EQ(cape->resets, 1);
+    animator.restore(away);
+    app.frames(2);
+    EXPECT_EQ(cape->resets, 2);
+
+    hero.setScale({0.0F, 0.0F});
+    app.frames(2);
+    hero.setScale({1.0F, 1.0F});
+    app.frames(2);
+    EXPECT_EQ(cape->resets, 3);
 }
 
 // The space of the skeleton is the one of the node, so a mirrored and turned character reaches a node of the world with the same bone, and what hangs from the bone follows it.

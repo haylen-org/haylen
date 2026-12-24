@@ -113,6 +113,9 @@ class Animator2D final {
         float treeWeight = 0.0F;
         math::Vec2 blendParameter{};
         std::vector<Modifier> modifiers{};
+
+        // Whether the modifiers start from the pose as it is with the next update, as they do once the node was off.
+        bool rested = false;
     };
 
     class StateGraphTarget;

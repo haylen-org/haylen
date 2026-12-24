@@ -179,10 +179,15 @@ void ModifierStack2D::run() {
 bool ModifierStack2D::applyAll(const std::shared_ptr<Pose2D>& animated) {
     const math::Transform2D world = node.getWorldTransform();
     if (!world.isInvertible()) {
+        rested = true;
         return true;
     }
 
+    const bool starting = std::exchange(rested, false);
     for (const Running& step : running) {
+        if (starting) {
+            step.modifier->reset();
+        }
         if (step.weight > 0.0F) {
             apply(step, world);
         }
@@ -226,11 +231,12 @@ void ModifierStack2D::apply(const Running& step, const math::Transform2D& world)
     }
 }
 
-void ModifierStack2D::save(std::vector<Animator2D::State::Modifier>& states) const {
-    states.resize(entries.size());
+void ModifierStack2D::save(Animator2D::State& state) const {
+    state.rested = rested && !entries.empty();
+    state.modifiers.resize(entries.size());
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const Entry& entry = entries[index];
-        Animator2D::State::Modifier& saved = states[index];
+        Animator2D::State::Modifier& saved = state.modifiers[index];
         saved.name = entry.name;
         saved.weight = entry.weight;
         saved.target = entry.target;
@@ -243,9 +249,10 @@ bool ModifierStack2D::holds(std::span<const Animator2D::State::Modifier> states)
     return std::ranges::equal(entries, states, [](const Entry& entry, const Animator2D::State::Modifier& saved) { return entry.name == saved.name; });
 }
 
-void ModifierStack2D::restore(std::span<const Animator2D::State::Modifier> states) {
-    for (std::size_t index = 0; index < states.size(); ++index) {
-        const Animator2D::State::Modifier& saved = states[index];
+void ModifierStack2D::restore(const Animator2D::State& state) {
+    rested = state.rested;
+    for (std::size_t index = 0; index < state.modifiers.size(); ++index) {
+        const Animator2D::State::Modifier& saved = state.modifiers[index];
         Entry& entry = entries[index];
         entry.modifier->restore(saved.values);
         entry.weight = saved.weight;
@@ -256,6 +263,7 @@ void ModifierStack2D::restore(std::span<const Animator2D::State::Modifier> state
 
 void ModifierStack2D::mix(core::Fnv1a<std::uint64_t>& hash) const {
     std::vector<float> values;
+    hash.mix(rested && !entries.empty() ? 1U : 0U);
     for (const Entry& entry : entries) {
         hash.mix(std::bit_cast<std::uint32_t>(entry.weight));
         hash.mix(std::bit_cast<std::uint32_t>(entry.target));
