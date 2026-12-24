@@ -97,7 +97,9 @@ void Camera2D::update(float deltaSeconds) noexcept {
     const bool eases = rotationMode == RotationMode::Smooth && std::isfinite(smoothedRotation);
     smoothedRotation = eases ? lerpAngle(smoothedRotation, rotation, math::Math::dampFactor(rotationSmoothingSpeed, deltaSeconds)) : rotation;
 
-    time += deltaSeconds;
+    // A time that is not a number starts anew too, so one bad step never ends every later shake.
+    time += static_cast<double>(deltaSeconds);
+    time = std::isfinite(time) ? time : 0.0;
     flashLeft = std::max(0.0F, flashLeft - deltaSeconds);
     trauma = std::max(0.0F, trauma - traumaDecay * deltaSeconds);
     if (trauma <= 0.0F) {
@@ -106,16 +108,16 @@ void Camera2D::update(float deltaSeconds) noexcept {
 
     // Shake strength grows with the square of trauma so small hits stay subtle.
     const float strength = trauma * trauma;
-    const float phase = time * shakeFrequency;
+    const math::Noise2D::Slide way = math::Noise2D::slide(time * static_cast<double>(shakeFrequency), 0.0);
     const math::Noise2D& noise = getShakeNoise();
     if (!shakeDirection.isZero()) {
-        shakeOffset = shakeDirection * (noise.simplex(phase, 1.0F) * maxShakeOffset * strength);
+        shakeOffset = shakeDirection * (noise.simplex(0.0F, 1.0F, way) * maxShakeOffset * strength);
         shakeAngle = 0.0F;
         return;
     }
 
-    shakeOffset = math::Vec2{noise.simplex(phase, 1.0F), noise.simplex(phase, 2.0F)} * (maxShakeOffset * strength);
-    shakeAngle = noise.simplex(phase, 3.0F) * maxShakeAngle * strength;
+    shakeOffset = math::Vec2{noise.simplex(0.0F, 1.0F, way), noise.simplex(0.0F, 2.0F, way)} * (maxShakeOffset * strength);
+    shakeAngle = noise.simplex(0.0F, 3.0F, way) * maxShakeAngle * strength;
 }
 
 void Camera2D::clampToLimits(const math::Rect2D& screen) noexcept {

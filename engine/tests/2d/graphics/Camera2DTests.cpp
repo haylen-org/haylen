@@ -183,6 +183,34 @@ TEST_F(Camera2DTest, ShakesWithTraumaFrequencyAndDirection) {
     EXPECT_TRUE(camera.getShakeOffset().isZero());
 }
 
+// The camera of a scene that stays open for months shakes as smoothly as in its first second.
+TEST_F(Camera2DTest, ShakesSmoothlyAfterMonths) {
+    Camera2D camera;
+    camera.shakeFrequency = 4.0F;
+    camera.traumaDecay = 0.0F;
+    camera.update(8'388'608.0F);
+    camera.addTrauma(1.0F);
+    camera.update(0.0F);
+    math::Vec2 before = camera.getShakeOffset();
+    for (int step = 0; step < 64; ++step) {
+        camera.update(1.0F / 64.0F);
+        const math::Vec2 moved = camera.getShakeOffset() - before;
+        before = camera.getShakeOffset();
+        EXPECT_FALSE(moved.isZero()) << step;
+        EXPECT_LT(moved.getLength(), camera.maxShakeOffset * 0.5F) << step;
+    }
+}
+
+// One step that is no number leaves the shakes after it alone.
+TEST_F(Camera2DTest, ShakesAgainAfterAStepThatIsNoNumber) {
+    Camera2D camera;
+    camera.update(std::numeric_limits<float>::quiet_NaN());
+    camera.addTrauma(1.0F);
+    camera.update(0.1F);
+    EXPECT_TRUE(std::isfinite(camera.getShakeOffset().x));
+    EXPECT_FALSE(camera.getShakeOffset().isZero());
+}
+
 // A snapped view of an odd size keeps the world on whole view pixels, where its exact center would put everything half a pixel off.
 TEST_F(Camera2DTest, SnapsTheCenterOfAViewOfAnOddSize) {
     Camera2D camera;

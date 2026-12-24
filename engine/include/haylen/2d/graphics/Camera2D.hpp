@@ -158,7 +158,7 @@ class Camera2D final {
     float smoothedRotation = 0.0F;
     float trauma = 0.0F;
     math::Vec2 shakeDirection{};
-    float time = 0.0F;
+    double time = 0.0;
     math::Vec2 shakeOffset{};
     float shakeAngle = 0.0F;
     math::Color flashColor = math::Color::transparent();
