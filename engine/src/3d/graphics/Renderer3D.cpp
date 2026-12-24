@@ -2695,6 +2695,9 @@ struct Renderer3D::State {
 
     // Draws the background of a view with the shader of its sky and returns whether it drew, which it does once its pipeline compiled.
     [[nodiscard]] bool drawSkyShader(View& view);
+
+    // Whether the pipeline of the motion that a shader gives the sky of a view still compiles, which the first call starts, in a view that follows motion.
+    [[nodiscard]] bool awaitsSkyMotion(const View& view, const graphics::Shader& shader);
     [[nodiscard]] static SkyShader3D::Moment getSkyMoment(const View& view);
     void drawPanoramaBackground(const View& view);
     [[nodiscard]] static SkyStereoBlock joinSkyBlocks(const SkyBlock& first, const SkyBlock& second) noexcept;
@@ -13020,7 +13023,11 @@ void Renderer3D::State::drawEnvironmentBackground(View& view) {
     ++stats.pipelineChanges;
 }
 
-// The shader runs for each pixel, so its sky stays sharp at any size of the view. A view shows the cube of the sky while its program compiles, and one that never showed a sky waits for it.
+bool Renderer3D::State::awaitsSkyMotion(const View& view, const graphics::Shader& shader) {
+    return view.motion.isValid() && skyShaders.getMotionState(shader, view.depthFormat, depth.reversedDepth, view.skyViews) == gpu::Device::PipelineState::Compiling;
+}
+
+// The shader runs for each pixel, so its sky stays sharp at any size of the view. A view shows the cube of the sky while its program compiles, and one that never showed a sky waits for it. The first frame of a sky waits for the program of its motion too, since the temporal effects would smear a sky that moves without it, while a view that starts to follow motion under a sky that it shows goes on with that sky.
 bool Renderer3D::State::drawSkyShader(View& view) {
     const lighting3d::Environment3D& environment = *getEnvironment(view);
     const lighting3d::Environment3D::Options& options = environment.getOptions();
@@ -13032,8 +13039,10 @@ bool Renderer3D::State::drawSkyShader(View& view) {
         .compresses = view.compresses,
         .unsignedLight = view.unsignedLight,
     };
-    const gpu::Device::PipelineState drawn = skyShaders.draw(options.shader, options.values, getSkyMoment(view), shown, *view.skyTarget);
-    if (drawn == gpu::Device::PipelineState::Compiling) {
+    const bool shows = view.shownEnvironment == environment.getId() && !keepsPicture(view);
+    const bool awaitsMotion = awaitsSkyMotion(view, options.shader) && !shows;
+    const gpu::Device::PipelineState progress = skyShaders.getState(options.shader, *view.skyTarget, view.skyViews);
+    if (progress == gpu::Device::PipelineState::Compiling || awaitsMotion) {
         view.settling = true;
         if (!view.shownEnvironment || keepsPicture(view)) {
             ++stats.waitingDraws;
@@ -13050,10 +13059,11 @@ bool Renderer3D::State::drawSkyShader(View& view) {
         second.skyViews = view.skyViews;
     }
 
-    if (drawn != gpu::Device::PipelineState::Ready) {
+    if (progress != gpu::Device::PipelineState::Ready) {
         return false;
     }
 
+    skyShaders.draw(options.shader, options.values, getSkyMoment(view), shown, *view.skyTarget);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
     return true;
@@ -13159,7 +13169,7 @@ void Renderer3D::State::takeSky(View& view) {
     if (shows && view.skyTarget) {
         const gpu::Device::PipelineState progress = skyShaders.getState(options.shader, *view.skyTarget, view.skyViews);
         view.sharpSky = progress == gpu::Device::PipelineState::Ready;
-        view.awaitsSky = progress == gpu::Device::PipelineState::Compiling;
+        view.awaitsSky = awaitsSkyMotion(view, options.shader) || progress == gpu::Device::PipelineState::Compiling;
     }
 
     const bool lit = view.environment && (view.environment->ambient || options.sky != lighting3d::Environment3D::Sky::Shader);

@@ -42,13 +42,16 @@ gpu::Device::PipelineState SkyShader3D::getState(const graphics::Shader& shader,
     return shader.isProgramReady(device, getProgramName(views)) ? device.getGpu().getPipelineState(getPipeline(shader, target, views)) : gpu::Device::PipelineState::Compiling;
 }
 
-gpu::Device::PipelineState SkyShader3D::draw(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const View& view, const Target& target) {
-    const int views = static_cast<int>(view.toWorld.size());
-    const gpu::Device::PipelineState state = getState(shader, target, views);
-    if (state != gpu::Device::PipelineState::Ready) {
-        return state;
+gpu::Device::PipelineState SkyShader3D::getMotionState(const graphics::Shader& shader, gpu::Device::PixelFormat depthFormat, bool reversedDepth, int views) {
+    if (!declaresMotion(shader, views)) {
+        return gpu::Device::PipelineState::Ready;
     }
 
+    return shader.isProgramReady(device, getMotionProgramName(views)) ? device.getGpu().getPipelineState(getMotionPipeline(shader, depthFormat, reversedDepth, views)) : gpu::Device::PipelineState::Compiling;
+}
+
+void SkyShader3D::draw(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const View& view, const Target& target) {
+    const int views = static_cast<int>(view.toWorld.size());
     SkyBlock block = makeBlock(moment, view.light);
     std::ranges::copy(view.toWorld.front().values, block.toWorld.begin());
     block.place = view.place;
@@ -71,7 +74,6 @@ gpu::Device::PipelineState SkyShader3D::draw(const graphics::Shader& shader, con
     }
 
     drawTriangle(shader, values, shader.getProgram(device, getProgramName(views), views), block);
-    return state;
 }
 
 void SkyShader3D::drawFace(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, int face, int side, float light, gpu::Device::PixelFormat format) {
@@ -88,14 +90,7 @@ void SkyShader3D::drawFace(const graphics::Shader& shader, const graphics::Shade
 
 bool SkyShader3D::drawMotion(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const Motion& motion, gpu::Device::PixelFormat depthFormat, bool reversedDepth) {
     const int views = static_cast<int>(motion.toWorld.size());
-    const std::string_view name = getMotionProgramName(views);
-    if (!shader.isProgramReady(device, name)) {
-        return false;
-    }
-
-    const gpu::Device::Pipeline pipeline = getMotionPipeline(shader, depthFormat, reversedDepth, views);
-    gpu::Device& gpu = device.getGpu();
-    if (gpu.getPipelineState(pipeline) != gpu::Device::PipelineState::Ready) {
+    if (getMotionState(shader, depthFormat, reversedDepth, views) != gpu::Device::PipelineState::Ready) {
         return false;
     }
 
@@ -108,7 +103,8 @@ bool SkyShader3D::drawMotion(const graphics::Shader& shader, const graphics::Sha
     const math::Mat4 rotation = math::Mat4::compose({}, moment.rotation, {1.0F, 1.0F, 1.0F});
     const std::array<float, 4> far{reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F};
     const std::array<float, 4> pixels{motion.pixels[0], motion.pixels[1], 0.0F, 0.0F};
-    gpu.applyPipeline(pipeline);
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyPipeline(getMotionPipeline(shader, depthFormat, reversedDepth, views));
     if (views == 1) {
         const MotionBlock vertex{.far = far, .pixels = pixels, .toPrevious = (motion.toPrevious.front() * rotation).values};
         gpu.applyUniforms(kVertexBlock, std::as_bytes(std::span(&vertex, 1)));
@@ -122,7 +118,7 @@ bool SkyShader3D::drawMotion(const graphics::Shader& shader, const graphics::Sha
         gpu.applyUniforms(kVertexBlock, std::as_bytes(std::span(&vertex, 1)));
     }
 
-    drawTriangle(shader, values, shader.getProgram(device, name, views), block);
+    drawTriangle(shader, values, shader.getProgram(device, getMotionProgramName(views), views), block);
     return true;
 }
 

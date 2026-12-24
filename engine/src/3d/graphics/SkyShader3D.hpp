@@ -75,8 +75,11 @@ class SkyShader3D final {
     // How far the pipeline that draws the sky in the pass of a view of one or two eyes came, which the first call starts.
     [[nodiscard]] gpu::Device::PipelineState getState(const graphics::Shader& shader, const Target& target, int views);
 
-    // Draws the sky in the pass of a view that has begun, where no surface covers it, and returns how far its pipeline came, which draws nothing before it is ready.
-    gpu::Device::PipelineState draw(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const View& view, const Target& target);
+    // How far the pipeline that draws the motion of the sky of a view of one or two eyes came, which the first call starts and which is ready for a shader that declares no motion.
+    [[nodiscard]] gpu::Device::PipelineState getMotionState(const graphics::Shader& shader, gpu::Device::PixelFormat depthFormat, bool reversedDepth, int views);
+
+    // Draws the sky in the pass of a view that has begun, where no surface covers it, once `getState` says that its pipeline is ready.
+    void draw(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const View& view, const Target& target);
 
     // Draws the motion of the sky in the pass that writes the normals and the motion of a view, where no surface covers it, and returns whether it drew, which it does once its pipeline compiled.
     bool drawMotion(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const Motion& motion, gpu::Device::PixelFormat depthFormat, bool reversedDepth);

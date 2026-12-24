@@ -3931,6 +3931,25 @@ TEST_F(Renderer3DTest, TurnsTheSkyOfAShaderWithoutAnotherBake) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A sky shader that says how its sky moves compiles that program before the view first shows the sky, even while the sky stands still, so a sky that starts to move never smears for the frames that a compilation takes.
+TEST_F(Renderer3DTest, CompilesTheMotionOfASkyShaderBeforeTheSkyMoves) {
+    lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Shader, .shader = graphics::Shader::parse(test::MaterialShaders::read("sky-faces")), .resolution = 16});
+    sky.set("spin", std::array<float, 1>{1.5F});
+    world->setTimeScale(0.0F);
+    world->setEnvironment(sky);
+    camera.clear = Camera3D::Clear::Environment;
+    camera.antialiasing = "temporal";
+    renderWorldEachFrame();
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && !getRenderer().isBakingEnvironments(); }));
+
+    const std::uint64_t compiled = getGpu().getPipelineCounts().compiled;
+    world->setTimeScale(1.0F);
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getPipelineCounts().compiled, compiled);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // Clouds in the wind bake the light of their sky again only now and then, and those of a paused world never do.
 TEST_F(Renderer3DTest, BakesTheSkyOfCloudsInTheWindNowAndThen) {
     static_cast<void>(addAt({}, Material3D::create()));
