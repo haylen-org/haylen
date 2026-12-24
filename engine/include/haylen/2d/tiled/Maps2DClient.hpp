@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `cadfaff9c3e83af5afd48e21ed3bd9c347a3fb81bfbeeb80796f3dc29ddfa294`.
+// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `35ff5ddfce5c3756e08926daf8a1fd1c321cff48b4dc5fd38efb82de9e18fc95`.
 #pragma once
 
 #include <cstdint>
@@ -139,6 +139,14 @@ class Maps2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->release(self, map, failure.getError());
         failure.check(code, kName, "release");
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle map) const {
+        HaylenInstance result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getInstance(self, map, &result, failure.getError());
+        failure.check(code, kName, "getInstance");
+        return result;
     }
 
     [[nodiscard]] Maps2DClient::Info getInfo(HaylenHandle map) const {

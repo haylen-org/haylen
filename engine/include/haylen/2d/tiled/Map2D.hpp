@@ -24,6 +24,10 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::spatial2d {
 class CellGrid;
 }
@@ -31,7 +35,7 @@ class CellGrid;
 namespace haylen::tiled {
 
 // A Tiled map in the current JSON format, with external tilesets and templates already merged in. Its methods edit it at run time and record each edit as a change with a growing revision, so what follows the map, such as its drawing and its collision, catches up with only what changed.
-class Map2D final {
+class Map2D final : public std::enable_shared_from_this<Map2D> {
   public:
     // The most cells of a finite map and of one layer, 64 MiB of tile ids.
     static constexpr std::int64_t kMaxCells = std::int64_t{1} << 24;
@@ -116,6 +120,9 @@ class Map2D final {
     [[nodiscard]] static constexpr std::uint32_t tileId(std::uint32_t gid) noexcept {
         return gid & ~kFlagMask;
     }
+
+    // Describes the map to the type registry as the type `Map2D`, by which the services of the engine hand the maps of plugins to each other.
+    static void describe(core::TypeBuilder<Map2D>& type);
 
     // Parses a map stored at `file` inside the package content folder. The reader loads external tilesets and templates by their resolved path.
     [[nodiscard]] static Map2D parse(const core::Json& document, std::string_view file, const FileReader& read);

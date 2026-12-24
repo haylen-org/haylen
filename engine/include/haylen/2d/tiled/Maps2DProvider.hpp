@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `24a9a1f117357b57e7f030828f16ed13b206f299995c36f61afc974f5d0657da`.
+// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `b0653f5d1311748a48ad10db24148e05af478fc3c3ae83d31a4ee0501d71ad86`.
 #pragma once
 
 #include <cstdint>
@@ -44,6 +44,7 @@ class Maps2DProvider {
 
     [[nodiscard]] virtual HaylenHandle load(std::string_view path, HaylenOwner owner) = 0;
     virtual void release(HaylenHandle map) = 0;
+    [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle map) = 0;
     [[nodiscard]] virtual Maps2DClient::Info getInfo(HaylenHandle map) = 0;
     [[nodiscard]] virtual std::uint32_t getTile(HaylenHandle map, std::string_view layer, std::int32_t column, std::int32_t row) = 0;
     virtual void setTile(HaylenHandle map, std::string_view layer, std::int32_t column, std::int32_t row, std::uint32_t gid) = 0;
@@ -62,6 +63,10 @@ class Maps2DProvider {
 
     static HaylenResult releaseEntry(void* self, HaylenHandle map, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Maps2DClient::kName, "release", {}}, [&] { static_cast<Maps2DProvider*>(self)->release(map); });
+    }
+
+    static HaylenResult getInstanceEntry(void* self, HaylenHandle map, HaylenInstance* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Maps2DClient::kName, "getInstance", {}}, [&] { *result = static_cast<Maps2DProvider*>(self)->getInstance(map); });
     }
 
     static HaylenResult getInfoEntry(void* self, HaylenHandle map, HaylenTiledMaps2DInfo* result, HaylenError* error) noexcept {
@@ -93,7 +98,7 @@ class Maps2DProvider {
     }
 
     [[nodiscard]] static const HaylenTiledMaps2DTable& getTable() noexcept {
-        static constexpr HaylenTiledMaps2DTable table{.load = &Maps2DProvider::loadEntry, .release = &Maps2DProvider::releaseEntry, .getInfo = &Maps2DProvider::getInfoEntry, .getTile = &Maps2DProvider::getTileEntry, .setTile = &Maps2DProvider::setTileEntry, .getObjects = &Maps2DProvider::getObjectsEntry, .getProperty = &Maps2DProvider::getPropertyEntry, .cellToWorld = &Maps2DProvider::cellToWorldEntry, .worldToCell = &Maps2DProvider::worldToCellEntry};
+        static constexpr HaylenTiledMaps2DTable table{.load = &Maps2DProvider::loadEntry, .release = &Maps2DProvider::releaseEntry, .getInstance = &Maps2DProvider::getInstanceEntry, .getInfo = &Maps2DProvider::getInfoEntry, .getTile = &Maps2DProvider::getTileEntry, .setTile = &Maps2DProvider::setTileEntry, .getObjects = &Maps2DProvider::getObjectsEntry, .getProperty = &Maps2DProvider::getPropertyEntry, .cellToWorld = &Maps2DProvider::cellToWorldEntry, .worldToCell = &Maps2DProvider::worldToCellEntry};
         return table;
     }
 };

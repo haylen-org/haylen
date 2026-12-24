@@ -19,6 +19,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -158,6 +159,7 @@ core::Json TiledPlugin::getTextureOptions(const core::Json& options) {
 }
 
 void TiledPlugin::start(core::Engine& engine) {
+    engine.getTypes().add<Map2D>();
     maps.start(engine);
     const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
     // clang-format off
@@ -246,6 +248,10 @@ void TiledPlugin::start(core::Engine& engine) {
         .finalize = [](std::shared_ptr<World> world, const assets::Manager::Request&) { return world; },
     }, getLifetime());
     // clang-format on
+}
+
+void TiledPlugin::stop(core::Engine&) {
+    maps.stop();
 }
 
 } // namespace haylen::tiled

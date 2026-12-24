@@ -11,9 +11,14 @@
 #include "haylen/2d/spatial/CellGrid.hpp"
 #include "haylen/2d/tiled/MapQuery.hpp"
 #include "haylen/2d/tiled/MapWriter.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::tiled {
+
+void Map2D::describe(core::TypeBuilder<Map2D>& type) {
+    type.name("Map2D");
+}
 
 Map2D Map2D::parse(const core::Json& document, std::string_view file, const FileReader& read) {
     return MapParser::parse(document, file, read);

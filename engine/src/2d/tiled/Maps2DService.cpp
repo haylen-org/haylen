@@ -7,9 +7,7 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/tiled/Layer.hpp"
-#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/Property.hpp"
 #include "haylen/assets/LoadError.hpp"
@@ -17,13 +15,10 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/core/Kernel.hpp"
 
 namespace haylen::tiled {
 
-// The maps whose owners ended leave with every new one, so the handles never pile up.
 HaylenHandle Maps2DService::load(std::string_view path, HaylenOwner owner) {
-    std::erase_if(maps, [](const auto& entry) { return entry.second.owner.isEnded(); });
     std::shared_ptr<Map2D> map;
     try {
         map = engine->getAssets().load<std::shared_ptr<Map2D>>("tiled", path);
@@ -32,14 +27,15 @@ HaylenHandle Maps2DService::load(std::string_view path, HaylenOwner owner) {
         throw core::ContractError(absent ? HAYLEN_RESULT_NOT_FOUND : HAYLEN_RESULT_FAILED, error.what());
     }
 
-    const HaylenHandle handle = next++;
-    maps.emplace(handle, Held{.map = std::move(map), .owner = engine->getKernel().getLifetimes().toLifetime(owner)});
-    return handle;
+    return maps.add(std::move(map), owner);
 }
 
 void Maps2DService::release(HaylenHandle map) {
-    static_cast<void>(find(map));
-    maps.erase(map);
+    maps.release(map);
+}
+
+HaylenInstance Maps2DService::getInstance(HaylenHandle map) {
+    return maps.getInstance(map);
 }
 
 Maps2DClient::Info Maps2DService::getInfo(HaylenHandle map) {
@@ -119,13 +115,8 @@ Maps2DClient::Cell Maps2DService::worldToCell(HaylenHandle map, math::Vec2 posit
     return {.column = cell[0], .row = cell[1], .next = nullptr};
 }
 
-Map2D& Maps2DService::find(HaylenHandle map) {
-    const auto found = maps.find(map);
-    if (found == maps.end() || found->second.owner.isEnded()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The map {} was released or its owner ended.", map));
-    }
-
-    return *found->second.map;
+Map2D& Maps2DService::find(HaylenHandle map) const {
+    return *static_cast<Map2D*>(maps.getInstance(map).pointer);
 }
 
 } // namespace haylen::tiled

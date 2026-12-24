@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `6c0308658c2071eae7d2031d8be51b99d2f6a2a112db38a53b6f402ba2c1ce74`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `55b6cd5f214995ffc55dc46c420c4a0aff7467cc69abc64d02f24a3bda451e65`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -92,6 +92,28 @@ typedef struct HaylenGraphics2DCanvases2DOccluder {
 
 // The id of the type of `HaylenGraphics2DCanvases2DOccluder`, the hash of `haylen.graphics2d.Canvases2D.Occluder`.
 static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_TYPE = 0xC4193C3B06AEC984ULL;
+
+// What a drawing shows.
+typedef struct HaylenGraphics2DTileMaps2DOptions {
+    HaylenStruct header;
+    HaylenHandle map;
+} HaylenGraphics2DTileMaps2DOptions;
+
+// The id of the type of `HaylenGraphics2DTileMaps2DOptions`, the hash of `haylen.graphics2d.TileMaps2D.Options`.
+static const uint64_t HAYLEN_GRAPHICS2D_TILE_MAPS2D_OPTIONS_TYPE = 0xE02A4608B847D380ULL;
+
+// What of the map draws and where.
+typedef struct HaylenGraphics2DTileMaps2DDraw {
+    HaylenStruct header;
+    HaylenString mapLayer;
+    HaylenVec2 position;
+    int32_t layer;
+    float depth;
+    bool ysort;
+} HaylenGraphics2DTileMaps2DDraw;
+
+// The id of the type of `HaylenGraphics2DTileMaps2DDraw`, the hash of `haylen.graphics2d.TileMaps2D.Draw`.
+static const uint64_t HAYLEN_GRAPHICS2D_TILE_MAPS2D_DRAW_TYPE = 0x43ECA79BE55F0898ULL;
 
 // What a polygon is.
 enum HaylenGraphics2DPolygonShapes2DKind { HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_REGULAR = 0, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_STAR = 1, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_CIRCLE = 2, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_RECTANGLE = 3, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_PILL = 4, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_CUSTOM = 5 };
@@ -405,6 +427,21 @@ typedef struct HaylenGraphics2DCanvases2DTable {
     // Blocks the lights with shadows of the lit canvas that is open with an outline, whichever draws first. Fails with `invalid` in a canvas that is not lit and for an outline with too few points.
     HaylenResult (*drawOccluder)(void* self, const HaylenGraphics2DCanvases2DOccluder* occluder, HaylenError* error);
 } HaylenGraphics2DCanvases2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DTileMaps2DTable`.
+static const char HAYLEN_GRAPHICS2D_TILE_MAPS2D_SERVICE[] = "haylen.graphics2d.TileMaps2D";
+
+// The drawings of the Tiled maps that plugins hold through `haylen.tiled.Maps2D`, each kept until it is released or its owner ends. A drawing bakes the tiles of its map once, draws them in few calls and catches up with every change of a cell by itself, so a plugin draws a map of any size in every frame with one call.
+typedef struct HaylenGraphics2DTileMaps2DTable {
+    // Makes a drawing of a map.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics2DTileMaps2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level.
+    HaylenResult (*update)(void* self, HaylenHandle drawing, float seconds, HaylenError* error);
+    // Draws the map, or one of its layers, into the canvas that is open, such as one that `Canvases2D.beginWorld` began. Only what the canvas shows draws, and a layer with a parallax moves with the middle of a world canvas. It fails with `notFound` for a layer that the map lacks and with `invalid` when no canvas is open.
+    HaylenResult (*draw)(void* self, HaylenHandle drawing, const HaylenGraphics2DTileMaps2DDraw* options, HaylenError* error);
+    // Lets a drawing and its hold on the map go.
+    HaylenResult (*release)(void* self, HaylenHandle drawing, HaylenError* error);
+} HaylenGraphics2DTileMaps2DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DPolygonShapes2DTable`.
 static const char HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_SERVICE[] = "haylen.graphics2d.PolygonShapes2D";

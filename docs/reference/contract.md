@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 363 of the contract.
+The engine follows version 364 of the contract.
 
 ## The context ai
 
@@ -6071,6 +6071,39 @@ An outline that blocks lights with shadows, in the units of the canvas that draw
 | `position` | `vec2` | Where the outline stands. |
 | `rotation` | `f32` | The turn of the outline, in radians. |
 | `scale` | `vec2` | How the outline stretches, such as (1, 1), where a negative scale mirrors it. |
+
+### `haylen.graphics2d.TileMaps2D`
+
+A singleton service. The drawings of the Tiled maps that plugins hold through `haylen.tiled.Maps2D`, each kept until it is released or its owner ends. A drawing bakes the tiles of its map once, draws them in few calls and catches up with every change of a cell by itself, so a plugin draws a map of any size in every frame with one call. The C++ layer calls it through `graphics2d::TileMaps2DClient` and implements it through `graphics2d::TileMaps2DProvider`.
+
+In Lua: Scripts draw the maps of `haylen.tiled` with `newTileMapRenderer` of `haylen.graphics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<TileMap2D>` | `frame` | `stale`, `unsupported` | Makes a drawing of a map. |
+| `update(drawing: handle<TileMap2D>, seconds: f32)` | Nothing | `frame` | `stale` | Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level. |
+| `draw(drawing: handle<TileMap2D>, options: struct<Draw>)` | Nothing | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Draws the map, or one of its layers, into the canvas that is open, such as one that `Canvases2D.beginWorld` began. Only what the canvas shows draws, and a layer with a parallax moves with the middle of a world canvas. It fails with `notFound` for a layer that the map lacks and with `invalid` when no canvas is open. |
+| `release(drawing: handle<TileMap2D>)` | Nothing | `frame` | `stale` | Lets a drawing and its hold on the map go. |
+
+#### The struct `TileMaps2D.Options` of graphics2d
+
+What a drawing shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `map` | `handle<tiled.Maps2D.Map2D>` | The map, which the drawing holds until it is released. |
+
+#### The struct `TileMaps2D.Draw` of graphics2d
+
+What of the map draws and where.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mapLayer` | `string` | The name of the layer of the map to draw, such as the ground under the characters, with the layers inside it when it is a group, or an empty text for the whole map. |
+| `position` | `vec2` | The place of the origin of the map in the canvas. |
+| `layer` | `i32` | The layer of the canvas that the map draws in, where higher layers draw later. |
+| `depth` | `f32` | The depth inside the layer, where higher depths draw later in a canvas that sorts by depth. |
+| `ysort` | `bool` | Whether the tiles draw row by row and the objects one by one, each sorted by the y it stands on, so the characters of a canvas that sorts by y or by depth pass behind and in front of them. |
 
 ### `haylen.graphics2d.PolygonShapes2D`
 
@@ -16605,6 +16638,7 @@ In Lua: the module `haylen.tiled` reaches it.
 | --- | --- | --- | --- | --- |
 | `load(path: string, owner: owner)` | `handle<Map2D>` | `frame` | `notFound`, `failed` | Loads the map of a `.tmj` file of the package and its images without waiting, or takes it from the cache, and holds it until it is released or the owner ends. A map that downloads only when the app asks for it fails with `notFound` until a load in the background brought it. |
 | `release(map: handle<Map2D>)` | Nothing | `frame` | `stale` | Lets go of a map, which leaves the cache once nothing else holds it. |
+| `getInstance(map: handle<Map2D>)` | `instance` | `frame` | `stale` | Returns a map as an object of the registered type `Map2D`, by which another service of the engine takes the map of a handle. The object is valid while the handle is. |
 | `getInfo(map: handle<Map2D>)` | `struct<Info>` | `frame` | `stale` | Returns the size of a map. |
 | `getTile(map: handle<Map2D>, layer: string, column: i32, row: i32)` | `u32` | `frame` | `notFound`, `stale` | Returns the global id of the tile of a cell of a tile layer with its flip flags, or 0 for an empty cell. |
 | `setTile(map: handle<Map2D>, layer: string, column: i32, row: i32, gid: u32)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Puts a tile into a cell of a tile layer, or empties the cell with 0, which every view of the map draws from its next frame. |

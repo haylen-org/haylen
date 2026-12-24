@@ -507,6 +507,24 @@ maps.setTile(map, "ground", 2, 1, 5);
 maps.release(map);
 ```
 
+The service `haylen.graphics2d.TileMaps2D` draws such a map, as [drawing](#drawing) describes for scripts. The call `create` makes a drawing of the map, which holds it, and `draw` puts the whole map or one of its layers into the open canvas, such as one that a hook of the stage `haylen.stage.render` began with `Canvases2D.beginWorld`. The call `update` moves the animated tiles on, which a hook of the stage `haylen.stage.update` does with the time of the frame, so they stand still while the plugin does not call it. A change of a cell reaches the drawing by itself:
+
+```c
+static HaylenResult levelsRender(void* self, const HaylenStageContext* context, HaylenError* error) {
+    const LevelsState* state = (const LevelsState*)self;
+    const HaylenGraphics2DCanvases2DTable* canvases = (const HaylenGraphics2DCanvases2DTable*)state->canvases.table;
+    const HaylenGraphics2DTileMaps2DTable* tileMaps = (const HaylenGraphics2DTileMaps2DTable*)state->tileMaps.table;
+    const HaylenGraphics2DCanvases2DCamera camera = {.header.type = HAYLEN_GRAPHICS2D_CANVASES2D_CAMERA_TYPE, .position = state->camera, .zoom = 1.0F};
+    const HaylenGraphics2DCanvases2DCanvas canvas = {.header.type = HAYLEN_GRAPHICS2D_CANVASES2D_CANVAS_TYPE};
+    const HaylenGraphics2DTileMaps2DDraw ground = {.header.type = HAYLEN_GRAPHICS2D_TILE_MAPS2D_DRAW_TYPE, .mapLayer = {"ground", 6}};
+
+    const HaylenResult result = canvases->beginWorld(state->canvases.self, &camera, &canvas, error);
+    return result == HAYLEN_RESULT_OK ? tileMaps->draw(state->tileMaps.self, state->drawing, &ground, error) : result;
+}
+```
+
+The `position` of a draw places the origin of the map, its `layer` and `depth` order it among the other draws of the canvas, and `ysort` sorts its rows and objects by the y they stand on. A layer that the map lacks fails with `notFound`, and a draw without an open canvas with `invalid`.
+
 ## From C++
 
 The runtime is plain C++ under `haylen/2d/tiled/`, in the namespace `haylen::tiled`:

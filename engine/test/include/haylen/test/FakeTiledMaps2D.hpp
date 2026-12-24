@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `123b9b9cfc8d48730490efddc249ce5700d1770932192e6b5c38b77cc715b364`.
+// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `3664f3caee98cba719955d5680de6e0c9e94dc4d70f2a1dcad571312cc377ff6`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,7 @@ class FakeTiledMaps2D final : public haylen::tiled::Maps2DProvider {
     struct Answers {
         std::function<HaylenHandle(std::string_view path, HaylenOwner owner)> load;
         std::function<void(HaylenHandle map)> release;
+        std::function<HaylenInstance(HaylenHandle map)> getInstance;
         std::function<haylen::tiled::Maps2DClient::Info(HaylenHandle map)> getInfo;
         std::function<std::uint32_t(HaylenHandle map, std::string_view layer, std::int32_t column, std::int32_t row)> getTile;
         std::function<void(HaylenHandle map, std::string_view layer, std::int32_t column, std::int32_t row, std::uint32_t gid)> setTile;
@@ -40,6 +41,14 @@ class FakeTiledMaps2D final : public haylen::tiled::Maps2DProvider {
         if (answers.release) {
             answers.release(map);
         }
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle map) override {
+        calls.emplace_back("getInstance");
+        if (answers.getInstance) {
+            return answers.getInstance(map);
+        }
+        return {};
     }
 
     [[nodiscard]] haylen::tiled::Maps2DClient::Info getInfo(HaylenHandle map) override {

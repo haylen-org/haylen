@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `4f5718587a7643e925cd8eb8e15456763bf654363144921efadf02bfa51ce6da`.
+// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `b7ac6ea0bbb45dd3f2188b9d09fb9a202503824513241e405375026d6a10a989`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -59,6 +59,8 @@ typedef struct HaylenTiledMaps2DTable {
     HaylenResult (*load)(void* self, HaylenString path, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Lets go of a map, which leaves the cache once nothing else holds it.
     HaylenResult (*release)(void* self, HaylenHandle map, HaylenError* error);
+    // Returns a map as an object of the registered type `Map2D`, by which another service of the engine takes the map of a handle. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle map, HaylenInstance* result, HaylenError* error);
     // Returns the size of a map.
     HaylenResult (*getInfo)(void* self, HaylenHandle map, HaylenTiledMaps2DInfo* result, HaylenError* error);
     // Returns the global id of the tile of a cell of a tile layer with its flip flags, or 0 for an empty cell.

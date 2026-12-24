@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d4f32ecd62f16da185e3c2623c030ce326d68c9d426486c1e0740f08f2713c3d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ae372238d5793d1e46cefc69e1752c799723abb1c431413cde171467cdddf116`.
 #pragma once
 
 #include <lua.hpp>
@@ -46,6 +46,18 @@ class ScriptedMaps2DProvider final : public haylen::tiled::Maps2DProvider, publi
             callMethod(L, 1, 0);
         });
         // clang-format on
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle map) override {
+        HaylenInstance result{};
+        // clang-format off
+        runMethod("getInstance", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            callMethod(L, 1, 1);
+            result = haylen::lua::ContractValues::readInstance(L, -1);
+        });
+        // clang-format on
+        return result;
     }
 
     [[nodiscard]] haylen::tiled::Maps2DClient::Info getInfo(HaylenHandle map) override {

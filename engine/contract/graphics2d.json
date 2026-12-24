@@ -445,6 +445,74 @@
       ]
     },
     {
+      "name": "TileMaps2D",
+      "kind": "singleton",
+      "documentation": "The drawings of the Tiled maps that plugins hold through `haylen.tiled.Maps2D`, each kept until it is released or its owner ends. A drawing bakes the tiles of its map once, draws them in few calls and catches up with every change of a cell by itself, so a plugin draws a map of any size in every frame with one call.",
+      "lua": {"reason": "Scripts draw the maps of `haylen.tiled` with `newTileMapRenderer` of `haylen.graphics2d`."},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What a drawing shows.",
+          "fields": [
+            {"name": "map", "type": "handle<tiled.Maps2D.Map2D>", "documentation": "The map, which the drawing holds until it is released."}
+          ]
+        },
+        {
+          "name": "Draw",
+          "documentation": "What of the map draws and where.",
+          "fields": [
+            {"name": "mapLayer", "type": "string", "documentation": "The name of the layer of the map to draw, such as the ground under the characters, with the layers inside it when it is a group, or an empty text for the whole map."},
+            {"name": "position", "type": "vec2", "documentation": "The place of the origin of the map in the canvas."},
+            {"name": "layer", "type": "i32", "documentation": "The layer of the canvas that the map draws in, where higher layers draw later."},
+            {"name": "depth", "type": "f32", "documentation": "The depth inside the layer, where higher depths draw later in a canvas that sorts by depth."},
+            {"name": "ysort", "type": "bool", "documentation": "Whether the tiles draw row by row and the objects one by one, each sorted by the y it stands on, so the characters of a canvas that sorts by y or by depth pass behind and in front of them."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a drawing of a map.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the drawing, or 0 for one that stays until `release`."},
+            {"name": "options", "type": "struct<Options>", "documentation": "What the drawing shows."}
+          ],
+          "returns": {"type": "handle<TileMap2D>", "documentation": "The handle of the drawing."}
+        },
+        {
+          "name": "update",
+          "documentation": "Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "drawing", "type": "handle<TileMap2D>", "documentation": "The drawing."},
+            {"name": "seconds", "type": "f32", "documentation": "The seconds since the last call."}
+          ]
+        },
+        {
+          "name": "draw",
+          "documentation": "Draws the map, or one of its layers, into the canvas that is open, such as one that `Canvases2D.beginWorld` began. Only what the canvas shows draws, and a layer with a parallax moves with the middle of a world canvas. It fails with `notFound` for a layer that the map lacks and with `invalid` when no canvas is open.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "stale", "unsupported"],
+          "parameters": [
+            {"name": "drawing", "type": "handle<TileMap2D>", "documentation": "The drawing."},
+            {"name": "options", "type": "struct<Draw>", "documentation": "What draws and where."}
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a drawing and its hold on the map go.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "drawing", "type": "handle<TileMap2D>", "documentation": "The drawing."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "PolygonShapes2D",
       "kind": "singleton",
       "documentation": "The rounded polygons of plugins and the morphs between them, each kept with its triangles until it is released or its owner ends. The shapes and boxes of `DrawLists2D` take one as their form by its handle, and a morph shows its progress as its list draws, so a plugin that moves it records nothing again.",

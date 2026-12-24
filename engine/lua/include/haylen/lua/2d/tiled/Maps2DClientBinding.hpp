@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d8aaed61875d2cc050b19de450c17333e824a81cb8ba4e090a26aec6c6396548`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5f5e6c5b73a94801e6547351642c933ccaa30b440eac5d143157332d1262f8cb`.
 #pragma once
 
 #include <array>
@@ -21,9 +21,10 @@ class Maps2DClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 10> methods{{
+        static constexpr std::array<luaL_Reg, 11> methods{{
             {"load", &load},
             {"release", &release},
+            {"getInstance", &getInstance},
             {"getInfo", &getInfo},
             {"getTile", &getTile},
             {"setTile", &setTile},
@@ -58,6 +59,18 @@ class Maps2DClientBinding final {
             const auto map = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.release(map);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int getInstance(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::tiled::Maps2DClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto map = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.getInstance(map);
+            haylen::lua::ContractValues::pushInstance(L, result);
+            return 1;
         });
         // clang-format on
     }

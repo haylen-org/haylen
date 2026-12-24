@@ -173,6 +173,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/TextPath2D.cpp
   src/2d/graphics/TileLayer.cpp
   src/2d/graphics/TileMapRenderer2D.cpp
+  src/2d/graphics/TileMaps2DService.cpp
   src/2d/graphics/VectorAtlas.cpp
   src/2d/lighting/LightFlicker.cpp
   src/2d/lighting/Light.cpp

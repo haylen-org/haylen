@@ -29,6 +29,7 @@ class TiledPlugin final : public core::Plugin {
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
+    void stop(core::Engine& engine) override;
 
   private:
     struct DecodedMap;

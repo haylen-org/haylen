@@ -66,6 +66,16 @@
           ]
         },
         {
+          "name": "getInstance",
+          "documentation": "Returns a map as an object of the registered type `Map2D`, by which another service of the engine takes the map of a handle. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<Map2D>", "documentation": "The map."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
           "name": "getInfo",
           "documentation": "Returns the size of a map.",
           "thread": "frame",
