@@ -752,6 +752,10 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
         throw std::invalid_argument("A mesh instance needs a mesh.");
     }
 
+    if (meshes[place].getId() != value.getId()) {
+        reshown.add(place);
+    }
+
     // The levels of the blocks are those of the mesh before.
     batches[place].blocks.clear();
     meshes[place] = value;

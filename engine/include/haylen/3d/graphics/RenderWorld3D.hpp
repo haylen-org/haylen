@@ -945,7 +945,7 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
         return changed.list;
     }
 
-    // The places of the instances whose materials, layers, shadows, visibility, distances or group of levels changed in that time, each once, which changes what shows of them and no record of the GPU.
+    // The places of the instances whose mesh, materials, layers, shadows, visibility, distances or group of levels changed in that time, each once, which changes what shows of them and no record of the GPU.
     [[nodiscard]] std::span<const std::uint32_t> getReshown() const noexcept {
         return reshown.list;
     }

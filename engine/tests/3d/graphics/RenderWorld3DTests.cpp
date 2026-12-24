@@ -347,6 +347,18 @@ TEST_F(RenderWorld3DTest, TakesAValueThatAnInstanceHoldsAsNoChange) {
     EXPECT_EQ(world.getInstances().teleported[0], 1);
 }
 
+// What keeps a picture of the world, such as the scene of the rays, draws again only what the world lists, and a mesh keeps no record of the instances that show it.
+TEST_F(RenderWorld3DTest, ListsAnInstanceThatTakesAnotherMesh) {
+    const MeshInstance3D crate = addAt(1.0F);
+    static_cast<void>(addAt(2.0F));
+    world.clearChanged();
+    world.setMesh(crate, mesh);
+    EXPECT_FALSE(world.hasChanged());
+
+    world.setMesh(crate, makeDeformed(false, false));
+    EXPECT_TRUE(std::ranges::equal(world.getReshown(), std::array<std::uint32_t, 1>{0}));
+}
+
 // Seven floats of a position and a rotation place each instance with the scale of the last matrix it took, mirrored or flat on an axis alike, as the transforms of bodies and nodes come, and the same floats again change nothing.
 TEST_F(RenderWorld3DTest, WritesPositionsAndRotationsAndKeepsTheScaleOfEachInstance) {
     const MeshInstance3D plain = addAt(0.0F);
