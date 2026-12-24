@@ -1451,6 +1451,28 @@ struct Renderer3D::State {
     [[nodiscard]] static gpu::Device::ColorTarget makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept;
 
     RendererState3D shared;
+
+    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view.
+    ShadowPlanner3D planner;
+    ShadowCache3D shadowCache;
+    EnvironmentBaker3D environments;
+    CloudVolumes3D cloudVolumes;
+    SkyShader3D skyShaders;
+    DecalAtlas3D decalAtlas;
+
+    // The layers that the shadows and the reflection probes share, and the captures of the probes.
+    LightLayers3D lightLayers;
+    ProbeTiles3D probeTiles;
+    ReflectionProbes3D reflectionProbes;
+    LightProbeGrids3D lightProbeGrids;
+    RadianceVolumes3D radianceVolumes;
+    ImpostorBakes3D impostors;
+
+    // The lightmaps that bake.
+    LightmapBakes3D lightmapBakes;
+    AnchorProbes3D anchors;
+    SceneDepthPass3D sceneDepths;
+    SessionViews3D sessions{shared.device, shared.composer};
     WorldRecords3D worldRecords;
     RendererExtensions3D extensions;
     SurfaceVariants3D variants;
@@ -1482,9 +1504,7 @@ struct Renderer3D::State {
     // The instances of a world that one job tests at a time.
     static constexpr std::size_t kClassifiedInstances = 1024;
 
-    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the texels on a side that the shadow maps took last, the atlas of the moments of the variance filters, with the images of each side of a tile that their blur passes through, the two images that the pyramids of the soft shadows take turns in with the tiles that build theirs, and the transmittance map over it.
-    ShadowPlanner3D planner;
-    ShadowCache3D shadowCache;
+    // The texels on a side that the shadow maps took last, the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame with the view whose stream holds their runs, the images of each side of a tile that the blur of its moments passes through, and the two images that the pyramids of the soft shadows take turns in with the tiles that build theirs.
     int shadowMapSize = 0;
     std::vector<std::vector<DrawItem3D>> localCasters;
     std::vector<std::vector<DrawItem3D>> localTransparent;
@@ -1590,7 +1610,6 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> eyeLightShader;
     MeshEdges3D meshEdges{shared.device};
     bool waitedForShaders = false;
-    SessionViews3D sessions{shared.device, shared.composer};
     PickSourceEntry::Registry pickSources;
     std::vector<std::shared_ptr<PickSourceEntry>> pickSnapshot;
     PickMover pickMover;
@@ -1616,30 +1635,15 @@ struct Renderer3D::State {
     // The render targets whose depth a view of the frame wrote, which the first view of the frame clears, and the view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
     std::vector<graphics::RenderTarget> depthTargets;
     std::size_t shadowsHeld = 0;
-    AnchorProbes3D anchors;
-    SceneDepthPass3D sceneDepths;
-    EnvironmentBaker3D environments;
-    CloudVolumes3D cloudVolumes;
-    SkyShader3D skyShaders;
-    DecalAtlas3D decalAtlas;
-
-    // The layers that the shadows and the reflection probes share, and the captures of the probes.
-    LightLayers3D lightLayers;
-    ProbeTiles3D probeTiles;
-    ReflectionProbes3D reflectionProbes;
-    LightProbeGrids3D lightProbeGrids;
-    RadianceVolumes3D radianceVolumes;
-    ImpostorBakes3D impostors;
     graphics::RenderTarget impostorTarget;
 
-    // The lightmaps that bake, with the lights and the sky that the paths of the frame meet, and whether that sky still draws.
-    LightmapBakes3D lightmapBakes;
+    // The lights and the sky that the paths of the lightmaps that bake meet, and whether that sky still draws.
     std::vector<lighting3d::Light3D> bakeLights;
     std::optional<LightmapBakes3D::Sky> bakeSky;
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
