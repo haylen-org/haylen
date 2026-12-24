@@ -3,6 +3,7 @@
 The module `haylen.scene` manages the stack of scenes of an app. A scene is one screen of the app, such as the title screen, a level, a pause menu or a dialog. Use this module to push, replace and pop scenes, to load them with progress, and to play transitions between them. The [lifecycle guide](../core/lifecycle.md#scene-lifecycle) explains how a change runs step by step, and the [Lua guide](../core/lua.md#scenes) shows how to write a scene.
 
 ```lua
+local scene = require('haylen.scene')
 ```
 
 ## Functions
@@ -35,7 +36,7 @@ A scene is any Lua table. It may define hooks, which are functions that the engi
 
 The visible scenes are the top scene and every scene below it, down to the first scene that is not transparent. So a transparent pause menu keeps the level under it on the screen.
 
-A wrong `processMode` raises `The "processMode" must be "inherit", "pausable", "whenPaused", "always" or "disabled".`. The functions `push`, `replace` and `preload` check it at once. A field that turns wrong later stops the app with the same message.
+A wrong `processMode` raises `The "processMode" must be "inherit", "pausable", "whenPaused", "always" or "disabled".`. The functions `push`, `replace` and `preloadAsync` check it at once. A field that turns wrong later stops the app with the same message.
 
 Everything that a scene owns ends when the scene unloads. That covers the task of a `load` that has not finished, and the tasks, timers, tweens, event listeners, signal connections and GUIs created with the scene as their `owner`, as [owners](#owners) shows. The tasks stop for good and close their to-be-closed variables. So no callback or task of a scene runs once the scene is gone, as [subscription scopes](../core/lifecycle.md#subscription-scopes) explain.
 
