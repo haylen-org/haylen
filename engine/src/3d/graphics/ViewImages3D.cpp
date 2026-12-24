@@ -443,7 +443,12 @@ ViewState3D& ViewImages3D::takeSlot(const std::shared_ptr<RenderWorld3D>& world,
         std::rotate(place, taken, std::next(taken));
     }
 
+    // The exposure of another scene says nothing about the light of this one.
     ViewState3D& view = shared.views[shared.viewCount];
+    if (!view.identity.matches(identity)) {
+        view.adapted = {};
+    }
+
     view.identity = identity;
     view.takenFrame = shared.frame;
     return view;
