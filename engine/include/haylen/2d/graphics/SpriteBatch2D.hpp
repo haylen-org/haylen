@@ -32,6 +32,7 @@ class SpriteBatch2D final {
     // Throws `std::invalid_argument` for more textures than one batch draws from, `SpriteData2D::kMaxTextures`.
     static void checkTextureCount(std::size_t count);
 
+    // Throws `std::invalid_argument` for a sprite past `kMaxSprites`.
     std::size_t add(const SpriteInstance2D& sprite);
     void set(std::size_t index, const SpriteInstance2D& sprite);
     [[nodiscard]] const SpriteInstance2D& get(std::size_t index) const;
@@ -73,7 +74,7 @@ class SpriteBatch2D final {
 
     void draw(Renderer2D& renderer, const DrawOrder2D& order = {}) const;
 
-    // Throws `std::logic_error` for a batch with several textures or with data, which a baked batch cannot draw.
+    // Throws `std::logic_error` for a batch with several textures or with data, which a baked batch cannot draw. The part colors stay behind, since a baked batch draws without a part mask.
     [[nodiscard]] StaticSpriteBatch2D bake(Renderer2D& renderer) const;
 
   private:

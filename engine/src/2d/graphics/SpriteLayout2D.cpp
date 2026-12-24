@@ -76,10 +76,10 @@ void SpriteLayout2D::store(const SpriteInstance2D& sprite, const SpriteData2D& d
     }
 }
 
-// The texture counts from 1 in the values, and a value outside the textures a byte can name stays at its nearest end, so the draw names the texture it lacks.
+// The texture counts from 1 in the values, and a value outside the textures a byte can name stays at its nearest end and one that is not a number at the last, so the draw names the texture it lacks.
 void SpriteLayout2D::setData(Field field, float value, SpriteData2D& data) noexcept {
     if (field == Field::Texture) {
-        data.texture = static_cast<std::uint8_t>(std::lround(std::clamp(value, 1.0F, 256.0F)) - 1);
+        data.texture = static_cast<std::uint8_t>(std::lround(value <= 256.0F ? std::max(value, 1.0F) : 256.0F) - 1);
         return;
     }
 

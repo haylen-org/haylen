@@ -54,6 +54,7 @@ void SpriteBatch2D::checkTexture(std::uint8_t texture) const {
 }
 
 std::size_t SpriteBatch2D::add(const SpriteInstance2D& sprite) {
+    checkCount(sprites.size() + 1);
     sprites.push_back(sprite);
 
     if (!partColors.empty()) {
@@ -68,11 +69,13 @@ std::size_t SpriteBatch2D::add(const SpriteInstance2D& sprite) {
 }
 
 void SpriteBatch2D::set(std::size_t index, const SpriteInstance2D& sprite) {
-    sprites.at(index) = sprite;
+    checkIndex(index);
+    sprites[index] = sprite;
 }
 
 const SpriteInstance2D& SpriteBatch2D::get(std::size_t index) const {
-    return sprites.at(index);
+    checkIndex(index);
+    return sprites[index];
 }
 
 void SpriteBatch2D::remove(std::size_t index) {

@@ -3611,7 +3611,7 @@ scene.push({
 
 ### batch:bake()
 
-Copies the sprites into a [`StaticSpriteBatch2D`](#staticspritebatch2d) on the GPU, which draws every frame without uploading sprite data again. Later changes to the batch do not reach the baked copy. An empty batch raises `A static batch needs a texture and at least one sprite.`. A batch with several textures or with sprite data raises `A sprite batch with several textures or sprite data does not bake. Draw it as a sprite batch instead.`.
+Copies the sprites into a [`StaticSpriteBatch2D`](#staticspritebatch2d) on the GPU, which draws every frame without uploading sprite data again. Later changes to the batch do not reach the baked copy. An empty batch raises `A static batch needs a texture and at least one sprite.`. A batch with several textures or with sprite data raises `A sprite batch with several textures or sprite data does not bake. Draw it as a sprite batch instead.`. The part colors of the sprites do not reach the copy, which draws without a part mask.
 
 ```lua
 local graphics = require('haylen.graphics')
