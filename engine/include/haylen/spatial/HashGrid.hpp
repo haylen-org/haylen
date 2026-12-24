@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -125,6 +126,9 @@ template <typename Bounds, typename Hit> class HashGrid {
     static constexpr std::int64_t kCellOffset = std::int64_t{1} << (kKeyBits - 1U);
     static constexpr std::uint64_t kMaxEntryCells = 65536U;
 
+    // How far a point of a ray rounds, as a share of the coordinates and the distance that it comes from.
+    static constexpr float kRayRounding = 8.0F * std::numeric_limits<float>::epsilon();
+
     [[nodiscard]] static constexpr Cell filled(int value) noexcept {
         Cell cell{};
         cell.fill(value);
@@ -160,6 +164,9 @@ template <typename Bounds, typename Hit> class HashGrid {
     void offerBucket(const Cell& cell, const Cell& center, Point point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
     void scanNearest(Point point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
     void scanCrossed(const Ray& ray, std::size_t limit, std::vector<Hit>& hits) const;
+
+    // Returns the cells that meet at a point of a ray at the distance from its origin, the cells on both sides of an edge that lies within the rounding of the point.
+    [[nodiscard]] CellRange cellsAround(Point point, float distance) const noexcept;
 
     float cellSize;
     std::unordered_map<std::uint64_t, std::vector<std::uint64_t>> buckets;
@@ -432,6 +439,18 @@ template <typename Bounds, typename Hit> void HashGrid<Bounds, Hit>::scanCrossed
     SpatialHelper::finishHits(hits, limit);
 }
 
+template <typename Bounds, typename Hit> typename HashGrid<Bounds, Hit>::CellRange HashGrid<Bounds, Hit>::cellsAround(Point point, float distance) const noexcept {
+    const auto values = Geometry::toArray(point);
+    CellRange cells;
+    for (std::size_t axis = 0; axis < kAxes; ++axis) {
+        const float rounding = kRayRounding * (std::fabs(values[axis]) + distance);
+        cells.low[axis] = static_cast<int>(cellOf(values[axis] - rounding));
+        cells.high[axis] = static_cast<int>(cellOf(values[axis] + rounding));
+    }
+
+    return cells;
+}
+
 template <typename Bounds, typename Hit> void HashGrid<Bounds, Hit>::raycast(const Ray& ray, std::size_t limit, std::vector<Hit>& hits) const {
     hits.clear();
     const std::optional<std::array<float, 2>> travel = entries.empty() ? std::nullopt : Geometry::clip(ray, getOccupiedBox());
@@ -453,7 +472,22 @@ template <typename Bounds, typename Hit> void HashGrid<Bounds, Hit>::raycast(con
         return;
     }
 
-    // Cells are visited in the order the ray crosses them, so once the ray enters a cell beyond the last kept hit, no later entry can come closer.
+    // clang-format off
+    const auto offer = [&](const Cell& cell) {
+        const auto bucket = buckets.find(cellKey(cell));
+        if (bucket == buckets.end()) {
+            return;
+        }
+
+        for (const std::uint64_t id : bucket->second) {
+            if (!SpatialHelper::hasHit(hits, id)) {
+                SpatialHelper::addHit<Geometry>(hits, id, ray, entries.at(id).bounds);
+            }
+        }
+    };
+    // clang-format on
+
+    // Cells are visited in the order the ray crosses them, so once the ray enters a cell beyond the last kept hit, no later entry can come closer. A ray through a corner of cells passes only some of the cells that meet there, while an entry that touches the corner may lie in the others alone, so every one of them counts, as at both ends of the ray.
     std::array<float, kAxes> sizes{};
     sizes.fill(cellSize);
     // clang-format off
@@ -462,20 +496,17 @@ template <typename Bounds, typename Hit> void HashGrid<Bounds, Hit>::raycast(con
             return false;
         }
 
-        const auto bucket = buckets.find(cellKey(cell));
-        if (bucket == buckets.end()) {
-            return true;
-        }
-
-        for (const std::uint64_t id : bucket->second) {
-            if (!SpatialHelper::hasHit(hits, id)) {
-                SpatialHelper::addHit<Geometry>(hits, id, ray, entries.at(id).bounds);
-            }
+        offer(cell);
+        const CellRange around = cellsAround(inside.at(distance), distance);
+        if (around.getCount() > 2) {
+            forEachCell(around, offer);
         }
 
         return true;
     });
     // clang-format on
+    forEachCell(cellsAround(inside.origin, 0.0F), offer);
+    forEachCell(cellsAround(inside.getEndPoint(), inside.length), offer);
     SpatialHelper::finishHits(hits, limit);
 }
 

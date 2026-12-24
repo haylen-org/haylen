@@ -161,6 +161,22 @@ TEST(AabbTree2DTest, StaysBalancedAndSkipsSmallMoves) {
     EXPECT_LE(tree.getHeight(), 20);
 }
 
+TEST(AabbTree2DTest, WithoutAMarginFindsWhatTouchesTheEdgesOfItsBoxes) {
+    AabbTree2D tree(0.0F);
+    std::vector<haylen::math::Vec2> points;
+    haylen::math::Random random(11);
+    for (std::uint64_t id = 0; id < 200; ++id) {
+        points.push_back({random.range(-40.0F, 40.0F), random.range(-40.0F, 40.0F)});
+        tree.set(id, {points.back().x, points.back().y, 0.0F, 0.0F});
+    }
+
+    std::vector<std::uint64_t> ids;
+    for (std::uint64_t id = 0; id < points.size(); ++id) {
+        tree.queryPoint(points[id], ids);
+        EXPECT_EQ(ids, std::vector<std::uint64_t>{id});
+    }
+}
+
 TEST(KdTree2DTest, FindsNearestPointsLikeTestingEveryEntry) {
     KdTree2D tree;
     haylen::math::Random random(7);
@@ -441,6 +457,27 @@ TYPED_TEST(SpatialStructure2DTest, AnswersLikeTestingEveryEntry) {
     structure.query({-1000.0F, -1000.0F, 2000.0F, 2000.0F}, ids);
     EXPECT_TRUE(ids.empty());
     EXPECT_EQ(structure.size(), 0U);
+}
+
+// Coins on the corners of the cells and rays from corner to corner, as in a world of tiles, meet where several cells do.
+TYPED_TEST(SpatialStructure2DTest, HitsTheEntriesOnTheCornersOfItsCells) {
+    TypeParam structure = TestFixture::makeStructure();
+    typename TestFixture::Reference reference;
+    haylen::math::Random random(7);
+    const auto pickCorner = [&random] { return haylen::math::Vec2{static_cast<float>(random.range(-8, 8)), static_cast<float>(random.range(-8, 8))} * 24.0F; };
+    for (std::uint64_t id = 1; id <= 100; ++id) {
+        const haylen::math::Vec2 corner = pickCorner();
+        structure.set(id, {corner.x, corner.y, 0.0F, 0.0F});
+        reference.set(id, {corner.x, corner.y, 0.0F, 0.0F});
+    }
+
+    for (int probe = 0; probe < 200; ++probe) {
+        const haylen::math::Ray2D ray = haylen::math::Ray2D::between(pickCorner(), pickCorner());
+        std::vector<SpatialRayHit2D> hits;
+        structure.raycast(ray, 0, hits);
+        const std::vector<SpatialRayHit2D> expected = reference.raycast(ray, 0);
+        EXPECT_TRUE(std::ranges::equal(hits, expected, {}, &SpatialRayHit2D::id, &SpatialRayHit2D::id));
+    }
 }
 
 TYPED_TEST(SpatialStructure2DTest, CountsTouchingBoundsAndRejectsInvalidInput) {

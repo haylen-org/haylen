@@ -170,7 +170,7 @@ template <typename Bounds, typename Hit> void KdTree<Bounds, Hit>::build() {
     for (const auto& [id, entry] : entries) {
         tree.push_back(entry);
         maxRadius = std::max(maxRadius, entry.ball.radius);
-        extent = tree.size() == 1 ? entry.ball.getBounds() : extent.merged(entry.ball.getBounds());
+        extent = tree.size() == 1 ? entry.ball.getBounds() : Geometry::merge(extent, entry.ball.getBounds());
     }
 
     // Sorting by id first makes the tree independent of the order the hash map keeps.

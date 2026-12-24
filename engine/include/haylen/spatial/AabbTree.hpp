@@ -192,13 +192,13 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::insertLeaf(
     std::int32_t sibling = root;
     while (!at(sibling).isLeaf()) {
         const Node& node = at(sibling);
-        const float combined = Geometry::getCost(node.box.merged(box));
+        const float combined = Geometry::getCost(Geometry::merge(node.box, box));
         const float cost = 2.0F * combined;
         const float inheritance = 2.0F * (combined - Geometry::getCost(node.box));
         // clang-format off
         const auto descentCost = [&](std::int32_t child) {
             const Node& candidate = at(child);
-            const float grown = Geometry::getCost(candidate.box.merged(box));
+            const float grown = Geometry::getCost(Geometry::merge(candidate.box, box));
             return (candidate.isLeaf() ? grown : grown - Geometry::getCost(candidate.box)) + inheritance;
         };
         // clang-format on
@@ -215,7 +215,7 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::insertLeaf(
     const std::int32_t parent = allocate();
     Node& joined = at(parent);
     joined.parent = oldParent;
-    joined.box = at(sibling).box.merged(box);
+    joined.box = Geometry::merge(at(sibling).box, box);
     joined.height = at(sibling).height + 1;
     joined.left = sibling;
     joined.right = leaf;
@@ -254,7 +254,7 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::removeLeaf(
 template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::refit(std::int32_t node) {
     for (std::int32_t index = node; index >= 0; index = at(index).parent) {
         Node& current = at(index);
-        current.box = at(current.left).box.merged(at(current.right).box);
+        current.box = Geometry::merge(at(current.left).box, at(current.right).box);
         current.height = 1 + std::max(at(current.left).height, at(current.right).height);
         rotate(index);
     }
@@ -293,14 +293,14 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::rotate(std:
     at(best.child).parent = parent;
 
     Node& changed = at(parent);
-    changed.box = at(changed.left).box.merged(at(changed.right).box);
+    changed.box = Geometry::merge(at(changed.left).box, at(changed.right).box);
     changed.height = 1 + std::max(at(changed.left).height, at(changed.right).height);
     Node& top = at(a);
     top.height = 1 + std::max(at(top.left).height, at(top.right).height);
 }
 
 template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::consider(Rotation& best, std::int32_t child, std::int32_t grandChild, std::int32_t kept, std::int32_t parent, float area) const noexcept {
-    const float gain = area - Geometry::getCost(at(child).box.merged(at(kept).box));
+    const float gain = area - Geometry::getCost(Geometry::merge(at(child).box, at(kept).box));
     const int height = 1 + std::max(at(grandChild).height, 1 + std::max(at(child).height, at(kept).height));
     if (gain > best.gain || (gain == best.gain && height < best.height)) {
         best = {.child = child, .grandChild = grandChild, .parent = parent, .gain = gain, .height = height};
@@ -318,14 +318,14 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::set(std::ui
         }
 
         removeLeaf(leaf);
-        at(leaf).box = bounds.expanded(margin);
+        at(leaf).box = Geometry::merge(bounds, bounds.expanded(margin));
         insertLeaf(leaf);
         return;
     }
 
     const std::int32_t leaf = allocate();
     Node& node = at(leaf);
-    node.box = bounds.expanded(margin);
+    node.box = Geometry::merge(bounds, bounds.expanded(margin));
     node.bounds = bounds;
     node.id = id;
     insertLeaf(leaf);

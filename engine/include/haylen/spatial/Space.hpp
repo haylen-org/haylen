@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 
@@ -50,8 +51,23 @@ template <> class Space<math::Rect2D> final {
     [[nodiscard]] static Point getHigh(const math::Rect2D& bounds) noexcept {
         return bounds.getMax();
     }
+    // Returns the bounds that hold both corners. A rectangle keeps its size, whose sum with the low corner may round to less than the high one, so such a side grows by one step of a float.
     [[nodiscard]] static math::Rect2D fromCorners(Point low, Point high) noexcept {
-        return math::Rect2D::fromMinMax(low, high);
+        math::Rect2D bounds = math::Rect2D::fromMinMax(low, high);
+        if (bounds.getRight() < high.x) {
+            bounds.width = std::nextafter(bounds.width, std::numeric_limits<float>::infinity());
+        }
+
+        if (bounds.getBottom() < high.y) {
+            bounds.height = std::nextafter(bounds.height, std::numeric_limits<float>::infinity());
+        }
+
+        return bounds;
+    }
+
+    // Returns the bounds that hold both bounds to the last bit.
+    [[nodiscard]] static math::Rect2D merge(const math::Rect2D& lhs, const math::Rect2D& rhs) noexcept {
+        return fromCorners(Point::min(lhs.getMin(), rhs.getMin()), Point::max(lhs.getMax(), rhs.getMax()));
     }
 
     static void requireValid(const math::Rect2D& bounds) {
@@ -121,6 +137,11 @@ template <> class Space<math::Box3D> final {
     }
     [[nodiscard]] static math::Box3D fromCorners(Point low, Point high) noexcept {
         return {low, high};
+    }
+
+    // Returns the bounds that hold both bounds to the last bit.
+    [[nodiscard]] static math::Box3D merge(const math::Box3D& lhs, const math::Box3D& rhs) noexcept {
+        return lhs.merged(rhs);
     }
 
     static void requireValid(const math::Box3D& bounds) {
