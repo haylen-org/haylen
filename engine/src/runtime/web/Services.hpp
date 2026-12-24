@@ -49,6 +49,9 @@ class Services final {
     // The folder of the file system of the module that holds the package of a release or of the web app of a CMake project.
     static constexpr std::string_view kBundleFolder = "/app";
 
+    // The zipped package that the page hands over, which `HaylenRuntime` of the runtime script writes before the app starts.
+    static constexpr std::string_view kPagePackage = "/package.zip";
+
     static void provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page, port::Provision window);
     static void provideXr(RuntimePlugin& runtime, const std::shared_ptr<xr::Runtime>& xr);
     static void endProcess();

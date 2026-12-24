@@ -31,6 +31,7 @@
 #include "platform/NativeHandlesService.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/ScreensService.hpp"
+#include "platform/SdkShaders.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/SystemVideoDecodersService.hpp"
@@ -112,6 +113,10 @@ EM_JS(void, haylen_js_shutdown, (), {
 
 EM_JS(char*, haylen_js_user_data_root, (), {
     return stringToNewUTF8(Module.haylenRuntime.userData.root);
+});
+
+EM_JS(char*, haylen_js_app_refusal, (), {
+    return stringToNewUTF8(Module.haylenRuntime.appRefusal);
 });
 
 EM_JS(char*, haylen_js_user_data_refusal, (), {
@@ -313,12 +318,27 @@ void Services::endProcess() {
     haylen_js_shutdown();
 }
 
-// A page holds the manifests and the app domain of its release, and the shards of its content stay next to the page, where downloads read them, while the web app of a CMake project preloads its package there. A page with neither, such as a page of the web editor before its first project, plays the empty package of the editor, which shows no app until the editor runs one.
+// A page that hands over a zipped package plays it instead of the one that ships with the runtime, and one whose package or engine parts of plugins did not download shows the reason. A page holds the manifests and the app domain of its release, and the shards of its content stay next to the page, where downloads read them, while the web app of a CMake project preloads its package there. A page with none of them, such as a page of the web editor before its first project, plays the empty package of the editor, which shows no app until the editor runs one.
 std::shared_ptr<io::Package> Services::openBundledPackage() {
+    char* text = haylen_js_app_refusal();
+    const std::string refusal(text);
+    std::free(text);
+    if (!refusal.empty()) {
+        throw std::runtime_error(refusal);
+    }
+
+    std::error_code error;
+    if (std::filesystem::exists(std::filesystem::path(kPagePackage), error)) {
+        if (content::Bootstrap::find() == nullptr) {
+            return SdkShaders::mount(io::Package::open(kPagePackage), SdkShaders::find());
+        }
+
+        core::Log::warning("The release build of the app ignores the package that the page hands over, since it plays only its own release.");
+    }
+
     char* address = haylen_js_release_address();
     std::string remote(address);
     std::free(address);
-    std::error_code error;
     if (remote.empty() && !std::filesystem::exists(std::filesystem::path(kBundleFolder), error)) {
         return Editor::createEditorPackage();
     }
