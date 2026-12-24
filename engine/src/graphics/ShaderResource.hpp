@@ -7,19 +7,19 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "graphics/ResourceGraveyard.hpp"
+#include "graphics/ShaderLists.hpp"
 #include "graphics/ShaderPackage.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -32,7 +32,7 @@ class SerialQueue;
 
 namespace haylen::graphics {
 
-// The contents of a shader package that the Haylen shader compiler writes: the reflections and interfaces that the programs share, read and checked once each, whose names, like the names of the programs, are views into the index of `package`, which the resource holds for as long as it holds them, and every program with where its code lies for every shader language, the code that decodes on the queue of preparations the first time a program is asked for, and the GPU programs and pipelines made from it on the frame thread, which go to the device graveyard when the contents change or the last handle goes away.
+// The contents of a shader package that the Haylen shader compiler writes: the reflections and interfaces that the programs share, each part of them read and checked once, whose names, like the names of the programs, are views into the index of `package`, which the resource holds for as long as it holds them, and every program with where its code lies for every shader language, the code that decodes on the queue of preparations the first time a program is asked for, and the GPU programs and pipelines made from it on the frame thread, which go to the device graveyard when the contents change or the last handle goes away.
 struct ShaderResource {
     // A uniform block that the OpenGL languages find by its name.
     struct GlslBlock {
@@ -47,7 +47,16 @@ struct ShaderResource {
         int set = 0;
     };
 
-    // The entry points of a program in one shader language and the binding of every slot of its reflection, which the programs that share a reflection and an interface share.
+    // The bind slots of each kind of part, one bit for each slot.
+    struct Slots {
+        std::uint32_t blocks = 0;
+        std::uint32_t storageBuffers = 0;
+        std::uint32_t images = 0;
+        std::uint32_t textures = 0;
+        std::uint32_t samplers = 0;
+    };
+
+    // The entry points and the bindings of an interface of the package in one shader language, which the programs that share the interface share, and the slots that it binds, where the OpenGL languages bind a uniform block by its name.
     struct InterfaceInfo {
         std::string_view vertexEntry{};
         std::string_view vertexProfile{};
@@ -61,15 +70,7 @@ struct ShaderResource {
         std::vector<Binding> textureBindings{};
         std::vector<Binding> samplerBindings{};
         std::vector<GlslBlock> glslBlocks{};
-    };
-
-    // The code of a program in one shader language: the sources of its stages, the vertex and the fragment source of a render program or the compute source of a compute program, its reflection in `layouts` and its interface in `interfaces`.
-    struct Target {
-        std::size_t vertex = 0;
-        std::size_t fragment = 0;
-        std::size_t compute = 0;
-        std::size_t layout = 0;
-        std::size_t interfaceIndex = 0;
+        Slots slots{};
     };
 
     struct Block {
@@ -126,16 +127,17 @@ struct ShaderResource {
         std::string_view name{};
     };
 
-    // The reflection of the programs that share it: their vertex inputs, uniform blocks, storage buffers, storage images, textures, samplers, pairs, color outputs and the size of the workgroups of a compute program.
+    // The reflection of the programs that share it: their vertex inputs, uniform blocks, storage buffers, storage images, textures, samplers, pairs, color outputs and the size of the workgroups of a compute program. Its lists are views into the lists of `Reflections`, which other reflections share.
     struct LayoutInfo {
-        std::vector<Attribute> attributes{};
-        std::vector<Block> blocks{};
-        std::vector<StorageInfo> storageBuffers{};
-        std::vector<ImageInfo> images{};
-        std::vector<TextureInfo> textures{};
-        std::vector<SamplerInfo> samplers{};
-        std::vector<Pair> pairs{};
-        std::vector<gpu::Device::FrameBinding> frames{};
+        std::span<const Attribute> attributes{};
+        std::span<const Block> blocks{};
+        std::span<const StorageInfo> storageBuffers{};
+        std::span<const ImageInfo> images{};
+        std::span<const TextureInfo> textures{};
+        std::span<const SamplerInfo> samplers{};
+        std::span<const Pair> pairs{};
+        std::span<const gpu::Device::FrameBinding> frames{};
+        Slots slots{};
         std::uint32_t chromaTextures = 0;
         std::uint32_t conversionBlocks = 0;
         int outputs = 1;
@@ -144,11 +146,6 @@ struct ShaderResource {
         // Whether a stage of a render program and the compute stage read anything of the reflection, which belongs to programs of one kind alone.
         bool render = false;
         bool compute = false;
-
-        void addStage(gpu::Device::Stage stage) noexcept {
-            render = render || stage != gpu::Device::Stage::Compute;
-            compute = compute || stage == gpu::Device::Stage::Compute;
-        }
 
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
 
@@ -181,13 +178,66 @@ struct ShaderResource {
         [[nodiscard]] friend auto operator<=>(const LibraryBinding&, const LibraryBinding&) = default;
     };
 
-    // One program of the package: the program of the source it is a variant of, the features of its key and its code for each shader language it was compiled for.
+    // What a reflection takes from one of its lists: the slots of its items and whether a stage of a render program and the compute stage read them. A list of blocks also tells the slots of the blocks whose slot or size differs from the material block of their name, a list of pairs the slots of the textures and of the samplers that it pairs, and a list of frames the slots of their textures, of their chroma and of their conversion blocks.
+    struct ListInfo {
+        std::uint32_t slots = 0;
+        std::uint32_t differing = 0;
+        std::uint32_t samplers = 0;
+        std::uint32_t chroma = 0;
+        std::uint32_t conversions = 0;
+        bool render = false;
+        bool compute = false;
+
+        void addStage(gpu::Device::Stage stage) noexcept {
+            render = render || stage != gpu::Device::Stage::Compute;
+            compute = compute || stage == gpu::Device::Stage::Compute;
+        }
+    };
+
+    // Lists of one kind of part with what the reflections take from each one, by the numbers that the package gives them.
+    template <typename Item> struct Lists {
+        ShaderLists<Item> items{};
+        std::vector<ListInfo> infos{};
+
+        void finish(ListInfo info) {
+            items.finish();
+            infos.push_back(info);
+        }
+    };
+
+    // The reflections and the interfaces of a package once they are checked, which never change, so a shader that reloads takes those of its new contents as they are.
+    struct Reflections {
+        Lists<Attribute> attributes{};
+        Lists<Block> blocks{};
+        Lists<StorageInfo> storageBuffers{};
+        Lists<ImageInfo> images{};
+        Lists<TextureInfo> textures{};
+        Lists<SamplerInfo> samplers{};
+        Lists<Pair> pairs{};
+        Lists<gpu::Device::FrameBinding> frames{};
+        std::vector<LayoutInfo> layouts{};
+        std::vector<InterfaceInfo> interfaces{};
+        // The place in `interfaces` of each interface of the package in each shader language, one row for each interface, or nothing in the languages that no code gives it.
+        std::vector<std::array<std::optional<std::uint32_t>, ShaderPackage::kTargetCount + 1>> interfacePlaces{};
+        // The bindings of the shader library that the programs declare, once each and in order, which tell the version of the library that the package was compiled with.
+        std::vector<LibraryBinding> library{};
+
+        // The interface of a code of the package in its language.
+        [[nodiscard]] const InterfaceInfo& getInterface(const ShaderPackage::Code& code) const {
+            return interfaces[interfacePlaces[code.interfaceIndex][static_cast<std::size_t>(getLanguage(code.target))].value()];
+        }
+    };
+
+    // One program of the package: the program of the source it is a variant of, the features of its key and its code for each shader language it was compiled for, which the package holds.
     struct ProgramInfo {
         std::string_view program{};
         std::uint64_t key = 0;
         std::uint8_t requirements = 0;
         bool compute = false;
-        std::array<std::optional<Target>, ShaderPackage::kTargetCount + 1> targets{};
+        std::span<const ShaderPackage::Code> codes{};
+
+        // The code of the program in a language, or nothing for a language that the program has no code of.
+        [[nodiscard]] const ShaderPackage::Code* findCode(gpu::Language language) const noexcept;
     };
 
     [[nodiscard]] static bool isEngineBlock(std::string_view block) noexcept;
@@ -204,9 +254,6 @@ struct ShaderResource {
     std::vector<std::string> storageBuffers;
     std::vector<std::string> readUniforms;
     std::vector<Shader::Property> properties;
-    // The bindings of the shader library that the programs declare, once each and in order, which tell the version of the library that the package was compiled with, and those of each reflection, in the order of `layouts`.
-    std::vector<LibraryBinding> library;
-    std::vector<std::vector<LibraryBinding>> layoutLibraries;
     // Hashes the names of programs as views, so the frame thread finds a program by its name without building a string of it.
     struct NameHash {
         using is_transparent = void;
@@ -217,8 +264,7 @@ struct ShaderResource {
     };
 
     std::shared_ptr<const ShaderPackage> package;
-    std::vector<LayoutInfo> layouts;
-    std::vector<InterfaceInfo> interfaces;
+    std::shared_ptr<const Reflections> reflections;
     std::unordered_map<std::string_view, ProgramInfo, NameHash, std::equal_to<>> programs;
     // The bits of the features of "@constant", which the key of a program sets as the values of its specialization constants.
     std::uint64_t constantFeatures = 0;
@@ -278,7 +324,7 @@ struct ShaderResource {
     [[nodiscard]] const LayoutInfo& getLayout(std::string_view program, const gpu::Device& device) const;
 
     // The bindings of the shader library that the reflection of a program on a device declares, by the same choice of code as `getLayout`. Throws `std::invalid_argument` when the package has no such code.
-    [[nodiscard]] const std::vector<LibraryBinding>& getLibrary(std::string_view program, const gpu::Device& device) const;
+    [[nodiscard]] std::vector<LibraryBinding> getLibrary(std::string_view program, const gpu::Device& device) const;
 
     // Starts decoding the code of a program for the language of the device on the queue of preparations, once, and returns the decode. Throws `std::invalid_argument` for a program the package lacks.
     const Decode& request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
@@ -310,6 +356,7 @@ struct ShaderResource {
 
     // Whether the code of the language comes as bytes, such as a SPIR-V module, rather than as source text.
     [[nodiscard]] static bool isBinary(gpu::Language language) noexcept;
+    [[nodiscard]] static bool isGlsl(gpu::Language language) noexcept;
     [[nodiscard]] static gpu::Device::Stage readStage(std::uint8_t value);
     [[nodiscard]] static gpu::Device::Stages readStages(std::uint8_t bits);
     [[nodiscard]] static int readSlot(int value, std::size_t limit);
@@ -320,19 +367,35 @@ struct ShaderResource {
     [[nodiscard]] static gpu::Device::SampleType readSampleType(std::uint8_t value);
     [[nodiscard]] static gpu::Device::SamplerType readSamplerType(std::uint8_t value);
     [[nodiscard]] static Binding findBinding(const std::vector<Binding>& bindings, int slot) noexcept;
-    [[nodiscard]] static Binding readBinding(const std::vector<ShaderPackage::Binding>& entries, int slot, gpu::Language language);
-    [[nodiscard]] static LayoutInfo readLayout(const ShaderPackage::Layout& layout);
-    [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& described, const LayoutInfo& layout, gpu::Language language);
-    [[nodiscard]] ProgramInfo readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places);
-    [[nodiscard]] std::optional<Target> findTarget(const ProgramInfo& program, const gpu::Device& device) const noexcept;
-    [[nodiscard]] Target getTarget(std::string_view program, const gpu::Device& device) const;
-    void readMaterialBlocks(const ShaderPackage::Layout& layout);
-    static void readUsedUniforms(const ShaderPackage::Layout& layout, std::vector<std::string_view>& read);
-    void readMaterialBindings(const LayoutInfo& layout);
-    [[nodiscard]] static std::vector<LibraryBinding> readLibraryBindings(const LayoutInfo& layout);
+    static void addSlot(ListInfo& info, int slot);
+    static void readAttributes(const ShaderPackage::Parts& parts, Reflections& made);
+    void readBlocks(const ShaderPackage::Parts& parts, Reflections& made) const;
+    static void readStorageBuffers(const ShaderPackage::Parts& parts, Reflections& made);
+    static void readImages(const ShaderPackage::Parts& parts, Reflections& made);
+    static void readTextures(const ShaderPackage::Parts& parts, Reflections& made);
+    static void readSamplers(const ShaderPackage::Parts& parts, Reflections& made);
+    static void readPairs(const ShaderPackage::Parts& parts, Reflections& made);
+    static void readFrames(const ShaderPackage::Parts& parts, Reflections& made);
+    [[nodiscard]] static LayoutInfo readLayout(const ShaderPackage::Reflection& reflection, const Reflections& made);
+    [[nodiscard]] static std::vector<Binding> readBindings(const std::vector<ShaderPackage::Binding>& entries, gpu::Language language, std::uint32_t& slots);
+    [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& described, gpu::Language language);
+    static void checkInterface(const InterfaceInfo& info, const LayoutInfo& layout, gpu::Language language);
+    [[nodiscard]] static ProgramInfo readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, Reflections& made);
+    [[nodiscard]] static const ShaderPackage::Code* findCode(const ProgramInfo& program, const gpu::Device& device) noexcept;
+    [[nodiscard]] const ShaderPackage::Code& getCode(std::string_view program, const gpu::Device& device) const;
+    void readMaterialBlocks(const ShaderPackage::Parts& parts);
+    void readUsedUniforms(const ShaderPackage::Parts& parts);
+    void readRendererBuffers(const ShaderPackage::Parts& parts);
+    [[nodiscard]] std::shared_ptr<Reflections> readReflections(const ShaderPackage& read);
+    void readMaterialTextures(const LayoutInfo& layout);
+    static void addLibraryBinding(const Block& block, std::vector<LibraryBinding>& library);
+    static void addLibraryBinding(const StorageInfo& buffer, std::vector<LibraryBinding>& library);
+    static void addLibraryBinding(const TextureInfo& texture, std::vector<LibraryBinding>& library);
+    static void addLibraryBinding(const SamplerInfo& sampler, std::vector<LibraryBinding>& library);
+    template <typename Item> static void addLibraryBindings(std::span<const Item> items, std::vector<LibraryBinding>& library);
 
     // Decodes the sources of the stages of a program, which checks that a SPIR-V module or the code of a port holds whole words.
-    [[nodiscard]] static ProgramCode decode(const ShaderPackage& package, const Target& target, bool compute, gpu::Language language);
+    [[nodiscard]] static ProgramCode decode(const ShaderPackage& package, const ShaderPackage::Code& described, bool compute, gpu::Language language);
     static void wait(const Decode& decode);
     [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage::SourceBytes& bytes, std::string_view entry, std::string_view profile, gpu::Language language);
 

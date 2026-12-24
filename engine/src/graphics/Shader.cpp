@@ -267,7 +267,7 @@ gpu::Device::Pipeline Shader::keepPipeline(std::uint64_t key, GpuObject<gpu::Dev
 
 bool Shader::sharesLibraryWith(Device& device, std::string_view program, std::span<const Shader> others) const {
     for (const ShaderResource::LibraryBinding& binding : getChecked().getLibrary(program, device.getGpu())) {
-        const bool declared = std::ranges::any_of(others, [&binding](const Shader& other) { return std::ranges::binary_search(other.getChecked().library, binding); });
+        const bool declared = std::ranges::any_of(others, [&binding](const Shader& other) { return std::ranges::binary_search(other.getChecked().reflections->library, binding); });
         if (!declared) {
             return false;
         }
@@ -292,11 +292,8 @@ void Shader::replace(const Shader& fresh) {
     target.storageBuffers = source.storageBuffers;
     target.readUniforms = source.readUniforms;
     target.properties = source.properties;
-    target.library = source.library;
-    target.layoutLibraries = source.layoutLibraries;
     target.package = source.package;
-    target.layouts = source.layouts;
-    target.interfaces = source.interfaces;
+    target.reflections = source.reflections;
     target.programs = source.programs;
     target.constantFeatures = source.constantFeatures;
     target.decodes.clear();

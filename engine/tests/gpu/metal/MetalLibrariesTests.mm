@@ -29,23 +29,23 @@ class GpuMetalLibrariesTest : public test::GpuFixture {
     using Stages = std::map<std::pair<std::size_t, std::string_view>, std::string_view>;
 
     // The variants of a program share many of their sources, so each source stands once for each entry point. A render program has a vertex and a fragment stage, and a compute program a compute stage alone.
-    static Stages findStages(const graphics::ShaderResource& resource, std::size_t language) {
+    static Stages findStages(const graphics::ShaderResource& resource, Language language) {
         Stages stages;
         for (const auto& [name, info] : resource.programs) {
-            if (!info.targets[language]) {
+            const graphics::ShaderPackage::Code* code = info.findCode(language);
+            if (code == nullptr) {
                 ADD_FAILURE() << "The program \"" << resource.name << "/" << name << "\" has no Metal code.";
                 continue;
             }
 
-            const graphics::ShaderResource::Target& target = *info.targets[language];
-            const graphics::ShaderResource::InterfaceInfo& interface = resource.interfaces[target.interfaceIndex];
+            const graphics::ShaderResource::InterfaceInfo& interface = resource.reflections->getInterface(*code);
             if (info.compute) {
-                stages.emplace(std::pair(target.compute, std::string_view(interface.computeEntry)), name);
+                stages.emplace(std::pair(code->compute, std::string_view(interface.computeEntry)), name);
                 continue;
             }
 
-            stages.emplace(std::pair(target.vertex, std::string_view(interface.vertexEntry)), name);
-            stages.emplace(std::pair(target.fragment, std::string_view(interface.fragmentEntry)), name);
+            stages.emplace(std::pair(code->vertex, std::string_view(interface.vertexEntry)), name);
+            stages.emplace(std::pair(code->fragment, std::string_view(interface.fragmentEntry)), name);
         }
 
         return stages;
@@ -89,7 +89,7 @@ TEST_P(GpuMetalLibrariesTest, HoldsALibraryForEveryStageOfTheRenderer) {
         packages.push_back(test::TestFiles::read(entry.path()));
     }
 
-    const auto language = static_cast<std::size_t>(device().getLanguage());
+    const Language language = device().getLanguage();
     id<MTLDevice> metal = MTLCreateSystemDefaultDevice();
     ASSERT_NE(metal, nil);
 

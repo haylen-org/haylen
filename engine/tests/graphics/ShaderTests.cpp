@@ -380,9 +380,9 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
     // Every chunk lies inside the file and decodes to the size it declares, and every program names a reflection of the file.
     EXPECT_EQ(readError(std::span(valid).first(valid.size() - 1)), Problem::Code);
 
-    // The dictionary of the first chunk follows the name of the package, the counts of its features and properties, its targets, the count of its dictionaries and chunks and the place of the chunk, and names a dictionary that the package holds or none.
+    // The dictionary of the first chunk follows the name of the package, the counts of its features and properties, the features its variants take, the mark of the list of a graph, its targets, the count of its dictionaries and chunks and the place of the chunk, and names a dictionary that the package holds or none.
     std::vector<std::uint8_t> index = test::ShaderPackages::index(valid);
-    const std::size_t dictionary = 2 + test::ShaderPackages::small().name.size() + 1 + 2 + 3 + 1 + 4 + 12;
+    const std::size_t dictionary = 2 + test::ShaderPackages::small().name.size() + 1 + 2 + 8 + 1 + 3 + 1 + 4 + 12;
     ASSERT_EQ(index.at(dictionary), 0U);
     index[dictionary] = 1;
     EXPECT_EQ(readError(test::ShaderPackages::withIndex(valid, index)), Problem::Code);
@@ -396,6 +396,77 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
     EXPECT_THROW(static_cast<void>(empty.getName()), std::logic_error);
     graphics::Shader target;
     EXPECT_THROW(target.replace(graphics::Shader::parse(test::MaterialShaders::tint())), std::logic_error);
+}
+
+// The reflections of a package share their parts, so a second one that differs from the first only in its outputs adds the row of its numbers alone to the index, and both read with every part.
+TEST_F(ShaderTest, StoresEachPartThatTheReflectionsShareOnce) {
+    constexpr std::size_t kReflectionSize = 39;
+    Contents contents = test::ShaderPackages::small();
+    addStorage(contents);
+    const std::size_t alone = test::ShaderPackages::index(test::ShaderPackages::write(contents)).size();
+    contents.layouts.push_back(layout(contents));
+    contents.layouts[1].outputs = 2;
+    sprite(contents).codes[1].layout = 1;
+    const std::vector<std::uint8_t> written = test::ShaderPackages::write(contents);
+    EXPECT_EQ(test::ShaderPackages::index(written).size(), alone + kReflectionSize);
+
+    const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(written);
+    EXPECT_EQ(package->getParts().blocks.size(), 1U);
+    EXPECT_EQ(package->getParts().storageBuffers.size(), 1U);
+    for (std::size_t reflection = 0; reflection < 2; ++reflection) {
+        const graphics::ShaderPackage::Layout read = package->getLayout(reflection);
+        ASSERT_EQ(read.blocks.size(), 1U) << reflection;
+        EXPECT_EQ(read.blocks[0].members[0].name, "tint") << reflection;
+        ASSERT_EQ(read.storageBuffers.size(), 1U) << reflection;
+        EXPECT_EQ(read.attributes.size(), 1U) << reflection;
+        EXPECT_EQ(read.outputs, static_cast<int>(reflection) + 1);
+    }
+}
+
+// The tables of the parts are hostile like every byte of a package: a count past the bytes that are left and a number past the entries of its table are refused before the reader uses them, and no other word of the index reaches past what it holds.
+TEST_F(ShaderTest, RefusesTablesWhoseCountsAndNumbersPointPastThem) {
+    const std::vector<std::uint8_t> valid = test::ShaderPackages::write(test::ShaderPackages::small());
+    const std::vector<std::uint8_t> index = test::ShaderPackages::index(valid);
+    // clang-format off
+    const auto changeWord = [&valid, &index](std::size_t offset, std::uint8_t value) {
+        std::vector<std::uint8_t> changed = index;
+        std::fill_n(changed.begin() + static_cast<std::ptrdiff_t>(offset), 4, std::uint8_t{0});
+        changed[offset] = value;
+        return readError(test::ShaderPackages::withIndex(valid, changed));
+    };
+    // clang-format on
+
+    // The reflection names the first list of each of its eight kinds, then its one output and no workgroup, after the count of the reflections.
+    std::vector<std::uint8_t> row{1, 0, 0, 0};
+    row.resize(4 + 8 * 4);
+    row.insert(row.end(), {1, 0, 0, 0, 0, 0, 0});
+    const auto reflection = std::ranges::search(index, row);
+    ASSERT_FALSE(reflection.empty());
+    const auto first = static_cast<std::size_t>(reflection.begin() - index.begin()) + 4;
+    for (std::size_t list = 0; list < 8; ++list) {
+        EXPECT_EQ(changeWord(first + 4 * list, 0), std::nullopt) << list;
+        EXPECT_EQ(changeWord(first + 4 * list, 1), Problem::Structure) << list;
+    }
+
+    // The one list of blocks holds the one block, and the one list of storage buffers after it is empty.
+    const std::vector<std::uint8_t> lists{1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0};
+    const auto blocks = std::ranges::search(index, lists);
+    ASSERT_FALSE(blocks.empty());
+    const auto block = static_cast<std::size_t>(blocks.begin() - index.begin()) + 5;
+    EXPECT_EQ(changeWord(block, 0), std::nullopt);
+    EXPECT_EQ(changeWord(block, 1), Problem::Structure);
+
+    // Any word that holds the largest number is refused with the error of a damaged package or changes nothing that the reader relies on.
+    for (std::size_t offset = 0; offset + 4 <= index.size(); ++offset) {
+        std::vector<std::uint8_t> changed = index;
+        std::fill_n(changed.begin() + static_cast<std::ptrdiff_t>(offset), 4, std::uint8_t{0xFF});
+        EXPECT_NO_THROW(static_cast<void>(readError(test::ShaderPackages::withIndex(valid, changed)))) << offset;
+    }
+
+    for (std::size_t size = 0; size < index.size(); ++size) {
+        const std::vector<std::uint8_t> cut(index.begin(), index.begin() + static_cast<std::ptrdiff_t>(size));
+        EXPECT_TRUE(readError(test::ShaderPackages::withIndex(valid, cut)).has_value()) << size;
+    }
 }
 
 TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
@@ -424,6 +495,7 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     // clang-format on
     EXPECT_EQ(changeError(withUnknownLanguage), Problem::UnknownLanguage);
     EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).key = 1; }), Problem::Structure);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.taken = 1; }), Problem::Structure);
     EXPECT_EQ(changeError([](Contents& contents) { contents.programs.push_back(contents.programs.front()); }), Problem::Structure);
 
     // Blocks hold whole vectors, OpenGL finds each block of the program by a name, and every other language binds every slot.
@@ -477,7 +549,7 @@ TEST_F(ShaderTest, ReadsAndKeepsComputePrograms) {
     ASSERT_EQ(read.codes.size(), 1U);
     EXPECT_EQ(read.codes[0].compute, 1U);
     EXPECT_EQ(package->getInterfaces()[read.codes[0].interfaceIndex].compute.entry, "main");
-    const graphics::ShaderPackage::Layout& reflection = package->getLayouts()[read.codes[0].layout];
+    const graphics::ShaderPackage::Layout reflection = package->getLayout(read.codes[0].layout);
     EXPECT_EQ(reflection.workgroupSize, (std::array<std::uint16_t, 3>{8, 8, 1}));
     ASSERT_EQ(reflection.images.size(), 1U);
     EXPECT_EQ(reflection.images[0].format, std::uint8_t{3});
@@ -512,9 +584,15 @@ TEST_F(ShaderTest, EveryProgramOfTheEngineFitsTheSmallestDeviceOfItsTarget) {
     std::size_t programs = 0;
     for (std::vector<std::uint8_t>& bytes : packages) {
         const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(std::move(bytes));
+        std::set<std::size_t> checked;
         for (const graphics::ShaderPackage::Program& program : package->getPrograms()) {
             for (const graphics::ShaderPackage::Code& code : program.codes) {
-                const graphics::ShaderPackage::Layout& layout = package->getLayouts().at(code.layout);
+                // The programs share their reflections, and each one is checked once.
+                if (!checked.insert(code.layout).second) {
+                    continue;
+                }
+
+                const graphics::ShaderPackage::Layout layout = package->getLayout(code.layout);
                 const std::string passed = layout.storageBuffers.empty() ? findPassedGuarantee(layout) : findPassedStoragePromise(package->getName(), layout);
                 EXPECT_TRUE(passed.empty()) << "The program \"" << package->getName() << "/" << program.name << "\" needs more than the smallest device of its target promises: " << passed << ".";
             }
@@ -552,8 +630,8 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     const std::shared_ptr<const graphics::ShaderPackage>& package = resource->package;
     EXPECT_EQ(package->getChunkCount(), 6U);
     EXPECT_EQ(package->getDecodedChunkCount(), 0U);
-    EXPECT_EQ(resource->layouts.size(), 1U);
-    EXPECT_EQ(resource->interfaces.size(), 2U);
+    EXPECT_EQ(resource->reflections->layouts.size(), 1U);
+    EXPECT_EQ(resource->reflections->interfaces.size(), 2U);
     gpu::NullDevice device(gpu::Language::MetalMacos);
     EXPECT_EQ(&resource->getLayout("sprite_39", device), &resource->getLayout("sprite", device));
 
@@ -640,7 +718,7 @@ TEST_F(ShaderTest, ReadsThePropertiesOfAPackageAndRefusesDamagedOnes) {
     EXPECT_EQ(readError(test::ShaderPackages::withIndex(written, index)), Problem::Structure);
 }
 
-// The uniforms that the compiler marks as read reach the shader in the order of their names, without those whose value changes no output, and a mark that is neither 0 nor 1 is refused.
+// A package that keeps its programs keeps the stream frames of their reflections, and a frame that names a texture or a conversion block that its reflection lacks is refused.
 TEST_F(ShaderTest, ReadsAndKeepsTheStreamFramesOfAReflectionAndRefusesFramesOfNoTexture) {
     Contents contents = test::ShaderPackages::small();
     contents.layouts[0].textures.push_back({.name = "video_chroma", .stage = 1, .slot = 2});
@@ -649,8 +727,9 @@ TEST_F(ShaderTest, ReadsAndKeepsTheStreamFramesOfAReflectionAndRefusesFramesOfNo
     const Contents kept = graphics::ShaderPackageWriter::keep(*package, [](const graphics::ShaderPackage::Program& program) { return program.name == "sprite"; });
     const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(graphics::ShaderPackageWriter::write(kept));
 
-    ASSERT_EQ(read->getLayouts()[0].frames.size(), 1U);
-    const graphics::ShaderPackage::Frame& frame = read->getLayouts()[0].frames[0];
+    const graphics::ShaderPackage::Layout layout = read->getLayout(0);
+    ASSERT_EQ(layout.frames.size(), 1U);
+    const graphics::ShaderPackage::Frame& frame = layout.frames[0];
     EXPECT_EQ(frame.name, "mask");
     EXPECT_EQ(frame.texture, 1);
     ASSERT_TRUE(frame.planes.has_value());
@@ -660,6 +739,7 @@ TEST_F(ShaderTest, ReadsAndKeepsTheStreamFramesOfAReflectionAndRefusesFramesOfNo
     EXPECT_EQ(changeError([](Contents& changed) { changed.layouts[0].frames.push_back({.name = "video", .stage = 1, .texture = 7}); }), Problem::Structure);
 }
 
+// The uniforms that the compiler marks as read reach the shader in the order of their names, without those whose value changes no output, and a mark that is neither 0 nor 1 is refused.
 TEST_F(ShaderTest, ReadsTheUniformsThatItsProgramsRead) {
     Contents contents = test::ShaderPackages::small();
     layout(contents).blocks[0].size = 32;
@@ -706,7 +786,6 @@ TEST_F(ShaderTest, TakesThePropertiesOfTheContentsItReloads) {
     EXPECT_TRUE(shader.getProperties()[0].color);
 }
 
-// Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
 // The chunks of a target compress with its dictionary while the target spans more than one chunk and its sources hold ten times the bytes of the dictionary, and a package that keeps some programs keeps the dictionary while their sources still do.
 TEST_F(ShaderTest, CompressesTheChunksOfATargetWithItsDictionaryWhileItsSourcesHoldEnoughBytes) {
     Contents contents = test::ShaderPackages::small();
@@ -753,6 +832,7 @@ TEST_F(ShaderTest, CompressesTheChunksOfATargetWithItsDictionaryWhileItsSourcesH
     EXPECT_TRUE(std::ranges::equal(fewer->getSource(fewer->getSources().size() - 1).code, package->getSource(19).code));
 }
 
+// Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
 TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "mesh3d.shader");
     const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
@@ -782,7 +862,7 @@ TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
 
     const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(written);
     ASSERT_EQ(read->getPrograms().size(), 2U);
-    EXPECT_EQ(read->getLayouts().size(), layouts.size());
+    EXPECT_EQ(read->getReflections().size(), layouts.size());
     for (const graphics::ShaderPackage::Program& program : read->getPrograms()) {
         const auto original = std::ranges::find(full->getPrograms(), program.name, &graphics::ShaderPackage::Program::name);
         ASSERT_NE(original, full->getPrograms().end());
@@ -1060,7 +1140,7 @@ TEST_F(ShaderTest, OpensTheLargestPackageOfTheEngineWithAFewAllocationsForEachIt
     }
 
     const graphics::ShaderPackage& opened = *shader.getResource()->package;
-    const std::size_t items = opened.getLayouts().size() + opened.getInterfaces().size() + opened.getPrograms().size();
+    const std::size_t items = opened.getReflections().size() + opened.getInterfaces().size() + opened.getPrograms().size();
     EXPECT_LE(allocations, kAllocationsPerItem * items);
 }
 

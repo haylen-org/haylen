@@ -1177,10 +1177,10 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_options(haylen-code-store-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-code-store-fuzzer)
 
-  add_executable(haylen-shader-package-fuzzer fuzz/ShaderPackageFuzzer.cpp)
+  add_executable(haylen-shader-package-fuzzer fuzz/ShaderPackageFuzzer.cpp support/ShaderPackages.cpp)
   set_target_properties(haylen-shader-package-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  target_include_directories(haylen-shader-package-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
-  target_link_libraries(haylen-shader-package-fuzzer PRIVATE haylen::engine haylen::gpu)
+  target_include_directories(haylen-shader-package-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-shader-package-fuzzer PRIVATE haylen-content-writer haylen::engine haylen::gpu libzstd_static)
   target_link_options(haylen-shader-package-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-shader-package-fuzzer)
 

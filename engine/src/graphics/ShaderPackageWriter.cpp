@@ -8,6 +8,7 @@
 #include <memory>
 #include <new>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
 
 #include <zstd.h>
@@ -72,6 +73,86 @@ class ShaderPackageWriter::Digest final {
     std::unique_ptr<ZSTD_CDict, decltype(&ZSTD_freeCDict)> digest;
 };
 
+// The distinct entries of a table by their bytes, numbered in the order that they are first placed.
+class ShaderPackageWriter::Table final {
+  public:
+    [[nodiscard]] std::size_t place(Bytes entry) {
+        const std::vector<std::uint8_t>& bytes = entry.get();
+        const auto [found, added] = places.try_emplace(std::string(bytes.begin(), bytes.end()), places.size());
+        if (added) {
+            entries.writeBytes(bytes);
+        }
+
+        return found->second;
+    }
+
+    void write(Bytes& index) {
+        index.writeCount(places.size(), 4);
+        index.writeBytes(entries.get());
+    }
+
+  private:
+    std::unordered_map<std::string, std::size_t> places;
+    Bytes entries;
+};
+
+// The tables of the parts that the reflections share, each distinct part once, before the reflections, which name their parts by their numbers.
+class ShaderPackageWriter::LayoutTables final {
+  public:
+    void add(const ShaderPackage::Layout& layout) {
+        Bytes blockList;
+        blockList.writeCount(layout.blocks.size(), 1);
+        for (const ShaderPackage::Block& block : layout.blocks) {
+            blockList.writeCount(blocks.place(describeBlock(block)), 4);
+        }
+
+        Bytes storageBufferList;
+        storageBufferList.writeCount(layout.storageBuffers.size(), 1);
+        for (const ShaderPackage::StorageBuffer& buffer : layout.storageBuffers) {
+            storageBufferList.writeCount(storageBuffers.place(describeStorageBuffer(buffer)), 4);
+        }
+
+        rows.writeCount(attributeLists.place(describeAttributes(layout.attributes)), 4);
+        rows.writeCount(blockLists.place(std::move(blockList)), 4);
+        rows.writeCount(storageBufferLists.place(std::move(storageBufferList)), 4);
+        rows.writeCount(textureLists.place(describeTextures(layout.textures)), 4);
+        rows.writeCount(samplerLists.place(describeSamplers(layout.samplers)), 4);
+        rows.writeCount(imageLists.place(describeImages(layout.images)), 4);
+        rows.writeCount(frameLists.place(describeFrames(layout.frames)), 4);
+        rows.writeCount(pairLists.place(describePairs(layout.pairs)), 4);
+        rows.writeCount(static_cast<std::size_t>(layout.outputs), 1);
+        for (const std::uint16_t size : layout.workgroupSize) {
+            rows.writeCount(size, 2);
+        }
+
+        ++count;
+    }
+
+    // The parts come before what names them, so a reader checks every number as it reads it.
+    void write(Bytes& index) {
+        for (Table* table : {&blocks, &storageBuffers, &attributeLists, &blockLists, &storageBufferLists, &textureLists, &samplerLists, &imageLists, &frameLists, &pairLists}) {
+            table->write(index);
+        }
+
+        index.writeCount(count, 4);
+        index.writeBytes(rows.get());
+    }
+
+  private:
+    Table blocks;
+    Table storageBuffers;
+    Table attributeLists;
+    Table blockLists;
+    Table storageBufferLists;
+    Table textureLists;
+    Table samplerLists;
+    Table imageLists;
+    Table frameLists;
+    Table pairLists;
+    Bytes rows;
+    std::size_t count = 0;
+};
+
 std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
     Bytes index;
     index.writeString(contents.name);
@@ -101,6 +182,15 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
 
         index.writeString(property.unit);
         index.writeString(property.group);
+    }
+
+    index.writeLong(contents.taken);
+    index.writeByte(contents.graphFeatures ? 1 : 0);
+    if (contents.graphFeatures) {
+        index.writeCount(contents.graphFeatures->size(), 1);
+        for (const std::string_view feature : *contents.graphFeatures) {
+            index.writeString(feature);
+        }
     }
 
     index.writeCount(contents.targets.size(), 1);
@@ -188,10 +278,12 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
         index.writeCount(contents.sources[source].library.size(), 4);
     }
 
-    index.writeCount(contents.layouts.size(), 4);
+    LayoutTables layouts;
     for (const ShaderPackage::Layout& layout : contents.layouts) {
-        writeLayout(index, layout);
+        layouts.add(layout);
     }
+
+    layouts.write(index);
 
     index.writeCount(contents.interfaces.size(), 4);
     for (const ShaderPackage::Interface& interface : contents.interfaces) {
@@ -257,36 +349,44 @@ void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Progra
     }
 }
 
-void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout& layout) {
-    index.writeCount(layout.attributes.size(), 1);
-    for (const ShaderPackage::Attribute& attribute : layout.attributes) {
+ShaderPackageWriter::Bytes ShaderPackageWriter::describeAttributes(const std::vector<ShaderPackage::Attribute>& attributes) {
+    Bytes index;
+    index.writeCount(attributes.size(), 1);
+    for (const ShaderPackage::Attribute& attribute : attributes) {
         index.writeCount(static_cast<std::size_t>(attribute.location), 1);
         index.writeString(attribute.name);
         index.writeString(attribute.type);
     }
 
-    index.writeCount(layout.blocks.size(), 1);
-    for (const ShaderPackage::Block& block : layout.blocks) {
-        index.writeString(block.name);
-        index.writeByte(block.stages);
-        index.writeCount(static_cast<std::size_t>(block.slot), 1);
-        index.writeCount(block.size, 4);
-        writeMembers(index, block.members);
-    }
+    return index;
+}
 
-    index.writeCount(layout.storageBuffers.size(), 1);
-    for (const ShaderPackage::StorageBuffer& buffer : layout.storageBuffers) {
-        index.writeString(buffer.name);
-        index.writeByte(buffer.stage);
-        index.writeCount(static_cast<std::size_t>(buffer.slot), 1);
-        index.writeCount(buffer.size, 4);
-        index.writeCount(buffer.stride, 4);
-        index.writeByte(buffer.access);
-        writeMembers(index, buffer.members);
-    }
+ShaderPackageWriter::Bytes ShaderPackageWriter::describeBlock(const ShaderPackage::Block& block) {
+    Bytes index;
+    index.writeString(block.name);
+    index.writeByte(block.stages);
+    index.writeCount(static_cast<std::size_t>(block.slot), 1);
+    index.writeCount(block.size, 4);
+    writeMembers(index, block.members);
+    return index;
+}
 
-    index.writeCount(layout.textures.size(), 1);
-    for (const ShaderPackage::Texture& texture : layout.textures) {
+ShaderPackageWriter::Bytes ShaderPackageWriter::describeStorageBuffer(const ShaderPackage::StorageBuffer& buffer) {
+    Bytes index;
+    index.writeString(buffer.name);
+    index.writeByte(buffer.stage);
+    index.writeCount(static_cast<std::size_t>(buffer.slot), 1);
+    index.writeCount(buffer.size, 4);
+    index.writeCount(buffer.stride, 4);
+    index.writeByte(buffer.access);
+    writeMembers(index, buffer.members);
+    return index;
+}
+
+ShaderPackageWriter::Bytes ShaderPackageWriter::describeTextures(const std::vector<ShaderPackage::Texture>& textures) {
+    Bytes index;
+    index.writeCount(textures.size(), 1);
+    for (const ShaderPackage::Texture& texture : textures) {
         index.writeString(texture.name);
         index.writeByte(texture.stage);
         index.writeCount(static_cast<std::size_t>(texture.slot), 1);
@@ -294,16 +394,26 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
         index.writeByte(texture.sampleType);
     }
 
-    index.writeCount(layout.samplers.size(), 1);
-    for (const ShaderPackage::Sampler& sampler : layout.samplers) {
+    return index;
+}
+
+ShaderPackageWriter::Bytes ShaderPackageWriter::describeSamplers(const std::vector<ShaderPackage::Sampler>& samplers) {
+    Bytes index;
+    index.writeCount(samplers.size(), 1);
+    for (const ShaderPackage::Sampler& sampler : samplers) {
         index.writeString(sampler.name);
         index.writeByte(sampler.stage);
         index.writeCount(static_cast<std::size_t>(sampler.slot), 1);
         index.writeByte(sampler.type);
     }
 
-    index.writeCount(layout.images.size(), 1);
-    for (const ShaderPackage::Image& image : layout.images) {
+    return index;
+}
+
+ShaderPackageWriter::Bytes ShaderPackageWriter::describeImages(const std::vector<ShaderPackage::Image>& images) {
+    Bytes index;
+    index.writeCount(images.size(), 1);
+    for (const ShaderPackage::Image& image : images) {
         index.writeString(image.name);
         index.writeByte(image.stage);
         index.writeCount(static_cast<std::size_t>(image.slot), 1);
@@ -312,8 +422,13 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
         index.writeByte(image.access);
     }
 
-    index.writeCount(layout.frames.size(), 1);
-    for (const ShaderPackage::Frame& frame : layout.frames) {
+    return index;
+}
+
+ShaderPackageWriter::Bytes ShaderPackageWriter::describeFrames(const std::vector<ShaderPackage::Frame>& frames) {
+    Bytes index;
+    index.writeCount(frames.size(), 1);
+    for (const ShaderPackage::Frame& frame : frames) {
         index.writeString(frame.name);
         index.writeByte(frame.stage);
         index.writeCount(static_cast<std::size_t>(frame.texture), 1);
@@ -324,18 +439,20 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
         }
     }
 
-    index.writeCount(layout.pairs.size(), 1);
-    for (const ShaderPackage::Pair& pair : layout.pairs) {
+    return index;
+}
+
+ShaderPackageWriter::Bytes ShaderPackageWriter::describePairs(const std::vector<ShaderPackage::Pair>& pairs) {
+    Bytes index;
+    index.writeCount(pairs.size(), 1);
+    for (const ShaderPackage::Pair& pair : pairs) {
         index.writeByte(pair.stage);
         index.writeCount(static_cast<std::size_t>(pair.texture), 1);
         index.writeCount(static_cast<std::size_t>(pair.sampler), 1);
         index.writeString(pair.name);
     }
 
-    index.writeCount(static_cast<std::size_t>(layout.outputs), 1);
-    for (const std::uint16_t size : layout.workgroupSize) {
-        index.writeCount(size, 2);
-    }
+    return index;
 }
 
 void ShaderPackageWriter::writeMembers(Bytes& index, const std::vector<ShaderPackage::Member>& members) {
@@ -429,14 +546,14 @@ std::vector<std::size_t> ShaderPackageWriter::renumber(const std::vector<bool>& 
 
 // The kept items keep their order, so the codes of each target stay together, and only the chunks that hold the kept sources decode.
 ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& package, const std::function<bool(const ShaderPackage::Program& program)>& accepts) {
-    Contents kept{.name = std::string(package.getName()), .features = package.getFeatures(), .properties = package.getProperties(), .targets = package.getTargets()};
+    Contents kept{.name = std::string(package.getName()), .features = package.getFeatures(), .properties = package.getProperties(), .taken = package.getTaken(), .graphFeatures = package.getGraphFeatures(), .targets = package.getTargets()};
     std::ranges::copy_if(package.getPrograms(), std::back_inserter(kept.programs), accepts);
     if (kept.programs.empty()) {
         throw std::invalid_argument(std::format("The shader package \"{}\" keeps no program.", kept.name));
     }
 
     std::vector<bool> usedSources(package.getSources().size());
-    std::vector<bool> usedLayouts(package.getLayouts().size());
+    std::vector<bool> usedLayouts(package.getReflections().size());
     std::vector<bool> usedInterfaces(package.getInterfaces().size());
     for (const ShaderPackage::Program& program : kept.programs) {
         for (const ShaderPackage::Code& code : program.codes) {
@@ -486,7 +603,7 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
 
     for (std::size_t index = 0; index < usedLayouts.size(); ++index) {
         if (usedLayouts[index]) {
-            kept.layouts.push_back(package.getLayouts()[index]);
+            kept.layouts.push_back(package.getLayout(index));
         }
     }
 
