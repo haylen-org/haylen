@@ -125,7 +125,7 @@ void Graphics2DPlugin::setTexture(const nodes::Component& component, const graph
 
 void Graphics2DPlugin::setFont(const nodes::Component& component, std::shared_ptr<text::Font> font) const {
     if (!texts || component.getType() != texts) {
-        throw std::invalid_argument("A font of a node needs a component of the type \"text2d\".");
+        throw std::invalid_argument("This call needs a component of the type \"text2d\".");
     }
 
     TextComponent2D::setFont(component, std::move(font));
