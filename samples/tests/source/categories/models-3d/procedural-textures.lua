@@ -12,6 +12,11 @@ local ProceduralTextures = haylen.class('ProceduralTextures', Stage3D)
 
 ProceduralTextures.file = 'models-3d/boards.glb'
 ProceduralTextures.boards = {'Marble', 'Terrazzo', 'Tiles'}
+
+-- How far apart the middles of the boards stand, and half of the size of each one from its foot to its top.
+ProceduralTextures.spacing = 1.45
+ProceduralTextures.half = m.vec3(0.62, 0.68, 0.22)
+
 ProceduralTextures.sizes = {{id = '32', text = '32'}, {id = '128', text = '128'}, {id = '512', text = '512'}, {id = '1024', text = '1024'}, {id = '2048', text = '2048'}}
 ProceduralTextures.size = 512
 ProceduralTextures.yaw = math.rad(18)
@@ -28,10 +33,12 @@ function ProceduralTextures:enter()
     self.results:set('painted', 'waiting', ProceduralTextures.claim, 'The model loads.')
     self.labels = {}
     for index, name in ipairs(ProceduralTextures.boards) do
-        self.labels[index] = self:label({text = name, at = m.vec3(1.45 * (index - 2), 1.36, 0), size = 0.6})
+        local half = ProceduralTextures.half
+        local middle = m.vec3(ProceduralTextures.spacing * (index - 2), half.y, 0)
+        self.labels[index] = self:label({text = name, at = middle + m.vec3(0, half.y, 0), around = m.box3d(middle - half, middle + half), side = 'above'})
     end
 
-    self:look({bounds = m.box3d({-2.07, 0, -0.22}, {2.07, 1.36, 0.22})})
+    self:look({bounds = m.box3d({-2.07, 0, -0.22}, {2.07, 1.6, 0.22})})
     self:ground()
     self:frame({
         hint = 'The file holds no pictures, only the steps that paint them. Pick how many texels each board gets, and the model loads again with sharper or coarser pictures from the same small file.',
