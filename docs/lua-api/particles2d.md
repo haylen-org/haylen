@@ -154,7 +154,7 @@ A name that no plugin added raises `No particle module is named "<name>". Add th
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `trail` | table | `{length = 0}` | A ribbon behind every particle: `length`, the points it keeps, at most 64, `lifetime = 0.25`, the seconds it spans, `widthStart = 6` and `widthEnd = 0`, `colors = {'#FFFFFFFF', '#00FFFFFF'}` from the particle to the end, multiplied by the color of the particle, and `texture`. The trails draw with the draw order of the emitter. A length of 0 draws no trail. |
-| `light` | table | none | A light at the emitter in lit canvases: `type = 'point'`, `offset`, `radius = 160`, `color`, `intensity = 1`, `flicker = {speed, amount}`, which wavers like `lighting2d.flicker`, and `fade`. The `fade` is `'none'`, `'cycle'` to go out when the emitter stops emitting, or `'count'` to scale with the live particles over their peak, so a flash dies with its particles. The value `false` removes it. |
+| `light` | table | none | A light at the emitter in lit canvases while the emitter has particles: `type = 'point'`, `offset`, `radius = 160`, `color`, `intensity = 1`, `flicker = {speed, amount}`, which wavers like `lighting2d.flicker`, and `fade`. The `fade` is `'none'` to keep its strength, `'cycle'` to go out when the emitter stops emitting, or `'count'` to scale with the live particles over their peak, so a flash dies with its particles. The value `false` removes it. |
 | `particleLights` | table | none | `{radius = 24, intensity = 0.5, max = 16}` draws a small light in the color of up to `max` particles, spread over them and scaled by their alpha, in lit canvases. The value `false` removes them. |
 
 Lights draw only in lit canvases, so the same emitter works in every canvas.

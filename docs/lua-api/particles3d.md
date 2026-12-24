@@ -183,7 +183,7 @@ Each action takes keys of its own:
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `trail` | table | `{length = 0}` | A ribbon behind every particle, turned toward the camera: `length`, the points it keeps, at most 64, `lifetime = 0.25`, the seconds it spans, `widthStart = 0.05` and `widthEnd = 0`, `colors = {'#FFFFFFFF', '#00FFFFFF'}` from the particle to the end, multiplied by the color of the particle, and `texture`. A length of 0 draws no trail. |
-| `light` | table | none | A point light at the emitter: `offset`, `radius = 5`, `color`, `intensity = 100` in candela, `flicker = {speed, amount}`, which wavers like a flame, and `fade`, which is `'none'`, `'cycle'` to go out when the emitter stops emitting, or `'count'` to scale with the live particles over their peak. The value `false` removes it. |
+| `light` | table | none | A point light at the emitter while it has particles: `offset`, `radius = 5`, `color`, `intensity = 100` in candela, `flicker = {speed, amount}`, which wavers like a flame, and `fade`, which is `'none'` to keep its strength, `'cycle'` to go out when the emitter stops emitting, or `'count'` to scale with the live particles over their peak. The value `false` removes it. |
 | `particleLights` | table | none | `{radius = 1, intensity = 5, max = 8}` puts a small point light in the color of up to `max` particles, spread over them and scaled by their alpha. The value `false` removes them. |
 
 ### Effect files

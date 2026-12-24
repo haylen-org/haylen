@@ -436,7 +436,7 @@ scene.push({
 
 ## Lights, glow and distortion
 
-Particles can light the scene in a lit canvas of the [lighting guide](lighting.md). The `light` option puts one light at the emitter, which can flicker and fade with the particles. The `particleLights` option puts a small light on some particles in their own colors. Lights draw only in lit canvases, so the same emitter works in every canvas. The `emission` option makes particles glow at night.
+Particles can light the scene in a lit canvas of the [lighting guide](lighting.md). The `light` option puts one light at the emitter while it has particles, which can flicker and fade with them. The `particleLights` option puts a small light on some particles in their own colors. Lights draw only in lit canvases, so the same emitter works in every canvas. The `emission` option makes particles glow at night.
 
 The `distortion` option makes particles bend the image behind them instead of drawing colors, for heat haze and shock rings. It shows only in canvases with lighting or post-processing, as the [distortion section](graphics.md#distortion) explains.
 

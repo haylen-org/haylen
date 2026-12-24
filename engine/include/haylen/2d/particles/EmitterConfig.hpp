@@ -183,7 +183,7 @@ struct EmitterConfig {
         bool inheritColor = false;
     };
 
-    // A light of lit canvases at the emitter, which can waver like a flame and follow the emission cycle or the share of live particles.
+    // A light of lit canvases at the emitter while it has particles, which can waver like a flame and follow the emission cycle or the share of live particles.
     struct Light {
         enum class Fade : std::uint8_t {
             None,

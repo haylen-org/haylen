@@ -1490,15 +1490,14 @@ float Emitter::easeDown(const std::optional<math::EasingCurve>& curve, float lif
     return curve ? 1.0F - curve->apply(life) : 1.0F;
 }
 
-// An emitter on the GPU draws until a read of the GPU shows that no particle lives.
+// An emitter draws while it has particles, and one on the GPU until a read of the GPU shows that none lives.
 void Emitter::draw(graphics2d::Renderer2D& renderer) const {
     if (gpuParticles) {
         if (gpuParticles->mayHaveParticles()) {
             placeOnGpu();
             gpuParticles->draw(renderer, config);
         }
-
-        drawLights(renderer);
+            drawLights(renderer);
     } else if (getCount() > 0) {
         instances.clear();
         const bool newestFirst = config.particleOrder == EmitterConfig::ParticleOrder::NewestFirst;

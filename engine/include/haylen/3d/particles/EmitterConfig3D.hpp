@@ -245,7 +245,7 @@ struct EmitterConfig3D {
         Sound sound{};
     };
 
-    // A point light at the emitter, which can waver like a flame and follow the emission cycle or the share of live particles, with its intensity in candela.
+    // A point light at the emitter while it has particles, which can waver like a flame and follow the emission cycle or the share of live particles, with its intensity in candela.
     struct Light {
         enum class Fade : std::uint8_t {
             None,
