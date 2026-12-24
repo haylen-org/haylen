@@ -980,7 +980,7 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
     for (std::size_t index = begin; index < end; ++index) {
         particles.ages[index] += deltaSeconds;
         if (sticks) {
-            particles.flags[index] &= static_cast<std::uint8_t>(~kHit);
+            particles.flags[index] &= static_cast<std::uint8_t>(~(kHit | kWrapped));
             if ((particles.flags[index] & kStuck) != 0) {
                 continue;
             }
@@ -1057,6 +1057,9 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
                 } else {
                     point.x = area.x + std::fmod(std::fmod(point.x - area.x, area.width) + area.width, area.width);
                     point.y = area.y + std::fmod(std::fmod(point.y - area.y, area.height) + area.height, area.height);
+                    if (sticks) {
+                        particles.flags[index] |= kWrapped;
+                    }
                 }
             }
         }
@@ -1107,7 +1110,7 @@ void Emitter::collideWithWorld(std::size_t begin) {
     for (std::size_t index = begin; index < count; ++index) {
         const math::Vec2 from = origin + previousPositions[index - begin];
         const math::Vec2 move = particles.positions[index] - previousPositions[index - begin];
-        const bool moving = (particles.flags[index] & kStuck) == 0 && !move.isZero();
+        const bool moving = (particles.flags[index] & (kStuck | kWrapped)) == 0 && !move.isZero();
         const float reach = moving ? getContactRadius(index, std::min(particles.ages[index] / particles.lifetimes[index], 1.0F)) : 0.0F;
         rays.setRay(index - begin, math::Ray2D::between(from, moving ? from + move + move.getNormalized() * reach : from));
     }

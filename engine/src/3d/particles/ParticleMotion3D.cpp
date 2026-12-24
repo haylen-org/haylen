@@ -149,7 +149,7 @@ void ParticleMotion3D::move(float deltaSeconds, std::size_t begin, std::size_t e
     for (std::size_t index = begin; index < end; ++index) {
         store.ages[index] += deltaSeconds;
         if (!store.flags.empty()) {
-            store.flags[index] &= static_cast<std::uint8_t>(~ParticleStore3D::kHit);
+            store.flags[index] &= static_cast<std::uint8_t>(~(ParticleStore3D::kHit | ParticleStore3D::kWrapped));
             if ((store.flags[index] & ParticleStore3D::kStuck) != 0) {
                 continue;
             }
@@ -285,7 +285,9 @@ void ParticleMotion3D::keepInBounds(std::size_t index) noexcept {
     };
     // clang-format on
     inside = {wrap(inside.x, low.x, high.x), wrap(inside.y, low.y, high.y), wrap(inside.z, low.z, high.z)};
-    settle(index, place.fromEmitter(inside), store.velocities[index]);
+    if (settle(index, place.fromEmitter(inside), store.velocities[index]) && castsRays()) {
+        store.flags[index] |= ParticleStore3D::kWrapped;
+    }
 }
 
 void ParticleMotion3D::collide(std::size_t index, math::Vec3 contact, math::Vec3 normal) noexcept {
@@ -336,13 +338,13 @@ void ParticleMotion3D::collideWithWorld(std::size_t begin) {
         const math::Vec3 from = place.toWorld(starts[index - begin]);
         const math::Vec3 way = place.toWorld(store.positions[index]) - from;
         const float length = way.getLength();
-        const bool moves = length > 0.0F && (store.flags[index] & ParticleStore3D::kStuck) == 0;
+        const bool moves = length > 0.0F && (store.flags[index] & kNoRay) == 0;
         rays.setRay(index - begin, moves ? math::Ray3D{.origin = from, .direction = way / length, .length = length + getReach(index)} : math::Ray3D{.origin = from, .direction = math::Vec3::up(), .length = 0.0F});
     }
 
     collisionWorld->raycastBatch(rays, {.mask = collisionMask});
     for (std::size_t index = begin; index < count; ++index) {
-        if ((store.flags[index] & ParticleStore3D::kStuck) != 0) {
+        if ((store.flags[index] & kNoRay) != 0) {
             continue;
         }
 

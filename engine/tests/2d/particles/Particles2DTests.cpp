@@ -568,6 +568,17 @@ TEST_F(Particles2DTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
 
     EXPECT_LT(hitting.getPositions().front().x, 90.0F);
     EXPECT_LT(hitting.getParticle(0).velocity.x, 0.0F);
+
+    // A particle that leaves the bounds comes back past the wall between their sides.
+    Emitter wrapping({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {400.0F, 400.0F}, .direction = 3.1415927F, .spread = 0.0F, .collision = {.type = Collision::Type::World}, .bounds = math::Rect2D{-50.0F, -50.0F, 250.0F, 100.0F}, .boundsMode = EmitterConfig::BoundsMode::Wrap});
+    wrapping.setCollisionWorld(world);
+    wrapping.burst(1);
+    for (int step = 0; step < 3; ++step) {
+        wrapping.update(0.05F);
+    }
+
+    EXPECT_NEAR(wrapping.getPositions().front().x, 190.0F, 0.01F);
+    wrapping.setCollisionWorld(nullptr);
     const std::weak_ptr<physics2d::World2D> held = world;
     world.reset();
     EXPECT_FALSE(held.expired());

@@ -25,6 +25,10 @@
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
 #include "haylen/3d/particles/VectorField3D.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
@@ -33,6 +37,8 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "varn/dataview/DataView.h"
@@ -214,6 +220,22 @@ TEST_F(Emitter3DTest, FollowsTheVectorsOfAField) {
         const math::Vec3 seen = emitter.getParticle(0).velocity;
         EXPECT_LT((seen - velocity).getLength(), 0.01F) << name << " moves at " << seen.x << ", " << seen.y << ", " << seen.z;
     }
+}
+
+// A particle that leaves the bounds on one side comes back past the wall between the two sides.
+TEST_F(Emitter3DTest, BringsAParticleBackPastAWallBetweenTheSidesOfItsBounds) {
+    const std::shared_ptr<nodes::World> scene = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
+    physics3d::Physics3DPlugin& physics = fixture.engine().getService<physics3d::Physics3DPlugin>();
+    const std::shared_ptr<physics3d::World> bodies = physics.getWorld(*scene);
+    static_cast<void>(bodies->addBody({.type = physics3d::Body::Type::Static, .shape = physics.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.1F, 4.0F, 4.0F}}}), .position = {-0.25F, 0.0F, 0.0F}}));
+    Emitter3D emitter({.rate = 0.0F, .lifetime = {9.0F, 9.0F}, .speed = {4.0F, 4.0F}, .direction = {1.0F, 0.0F, 0.0F}, .spread = 0.0F, .collision = {.type = EmitterConfig3D::Collision::Type::World}, .bounds = math::Box3D{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap, .startSize = {0.0F, 0.0F}, .endSize = {0.0F, 0.0F}});
+    emitter.setCollisionWorld(bodies);
+    emitter.burst(1);
+    for (int step = 0; step < 12; ++step) {
+        emitter.update(kStep);
+    }
+
+    EXPECT_NEAR(emitter.getParticle(0).position.x, -0.5F, kNear);
 }
 
 TEST_F(Emitter3DTest, ObserversActOnceTheirConditionComesTrue) {

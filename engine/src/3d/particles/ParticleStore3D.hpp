@@ -26,6 +26,9 @@ struct ParticleStore3D {
     static constexpr std::uint8_t kStuck = 1;
     static constexpr std::uint8_t kHit = 2;
 
+    // A particle that left the bounds came back on the other side in this step, so nothing lies on the way between where it was and where it is.
+    static constexpr std::uint8_t kWrapped = 4;
+
     // Makes room for the particles and the features, where a feature that turns on gives the live particles its neutral value.
     void configure(const Features& used, std::size_t capacity);
     void clear() noexcept;

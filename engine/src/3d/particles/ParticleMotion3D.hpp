@@ -77,6 +77,9 @@ class ParticleMotion3D final {
     // How far from the surface a particle rests that a ray stopped, in meters, so the next ray starts outside of it.
     static constexpr float kSkin = 0.001F;
 
+    // The particles that no ray follows in a step, since they did not travel the way from their start.
+    static constexpr std::uint8_t kNoRay = ParticleStore3D::kStuck | ParticleStore3D::kWrapped;
+
     [[nodiscard]] math::Vec3 getAcceleration(std::size_t index) const noexcept;
 
     // The vector of the vector field at the place of a particle, in the space of the particles, or nothing outside of its area.
