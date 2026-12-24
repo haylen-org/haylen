@@ -103,7 +103,7 @@ function Slingshot:build()
             return
         end
         for _, body in ipairs({a, b}) do
-            if body and body.data and body.data.target then
+            if body and body.valid and body.data and body.data.target then
                 self.pops:fire(body.x, body.y)
                 self.popped = self.popped + 1
                 body:destroy()
@@ -154,6 +154,7 @@ function Slingshot:update(dt)
     if self.dragging then
         self:setPull(dx, dy)
         if pointer.released then
+            self.dragging = false
             self:launch()
         end
     end
