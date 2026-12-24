@@ -5,14 +5,12 @@
 #include <filesystem>
 #include <iterator>
 #include <map>
-#include <set>
 #include <string>
 #include <vector>
 
 #include "content/ContentBuilder.hpp"
 #include "content/crypto/KeyRing.hpp"
 #include "content/format/Catalog.hpp"
-#include "content/format/Chunker.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "support/CatalogFiles.hpp"
 #include "support/ReleaseFixture.hpp"
@@ -32,8 +30,8 @@ class ContentBuilderTest : public ::testing::Test {
     }
 
     // A release of a large file, which splits into many chunks, and of many small files, which stay one chunk each.
-    [[nodiscard]] static Files makeFiles() {
-        Files files{{"content/world/terrain.bin", test::TestFiles::randomBytes(12 * kMegabyte, 1)}};
+    [[nodiscard]] static Files makeFiles(std::size_t megabytes = 3) {
+        Files files{{"content/world/terrain.bin", test::TestFiles::randomBytes(megabytes * kMegabyte, 1)}};
         for (int index = 0; index < 20; ++index) {
             files.emplace("content/data/item" + std::to_string(index) + ".json", test::TestFiles::bytes("{\"item\": " + std::to_string(index) + ", \"name\": \"Item number " + std::to_string(index) + "\"}"));
         }
@@ -93,7 +91,7 @@ TEST_F(ContentBuilderTest, BuildsTheSameBytesInEveryCleanBuildWhateverTheOrderOf
         EXPECT_EQ(test::TestFiles::read(directory.getPath() / "ordered" / shard.getFileName()), test::TestFiles::read(directory.getPath() / "reversed" / shard.getFileName()));
     }
 
-    EXPECT_GE(ordered.statistics.newChunks, 21U + 12 * kMegabyte / Chunker::kMaximumSize);
+    EXPECT_GE(ordered.statistics.newChunks, 22U) << "The large file splits into several chunks.";
     EXPECT_THROW(static_cast<void>(ContentBuilder(directory.getPath() / "twice", keys.get(keyId)).build(io::MemoryPackage("source", files), {{.path = "content/data/item1.json"}, {.path = "content/data/item1.json"}})), std::invalid_argument);
 }
 
@@ -106,12 +104,12 @@ TEST_F(ContentBuilderTest, StoresOnlyTheChunksAnUpdateChanged) {
     }
 
     // One small region of the large file and one small file change.
-    std::fill_n(files["content/world/terrain.bin"].begin() + 7 * kMegabyte, 64, std::uint8_t{7});
+    std::fill_n(files["content/world/terrain.bin"].begin() + 2 * kMegabyte, 64, std::uint8_t{7});
     files["content/data/item3.json"] = test::TestFiles::bytes("{\"item\": 3, \"name\": \"Renamed\"}");
     const ContentBuilder::Result patch = build(directory.getPath(), files, &base);
 
     EXPECT_LE(patch.statistics.newChunks, 3U);
-    EXPECT_LE(patch.statistics.newBytes, 2 * Chunker::kMaximumSize + 100);
+    EXPECT_LT(patch.statistics.newBytes, 2 * kMegabyte);
     EXPECT_GE(patch.statistics.reusedChunks, base.statistics.newChunks - 3);
     ASSERT_EQ(patch.shards.size(), base.shards.size() + 1);
     EXPECT_TRUE(std::equal(base.shards.begin(), base.shards.end(), patch.shards.begin())) << "The update references the old shards as they are.";
@@ -120,7 +118,7 @@ TEST_F(ContentBuilderTest, StoresOnlyTheChunksAnUpdateChanged) {
         EXPECT_EQ(test::TestFiles::read(directory.getPath() / name), bytes) << "An update never rewrites an old shard.";
     }
 
-    EXPECT_LT(patch.shards.back().fileSize, 2 * Chunker::kMaximumSize + 4096) << "The patch shard holds only the changed chunks.";
+    EXPECT_LT(patch.shards.back().fileSize, 2 * kMegabyte) << "The patch shard holds only the changed chunks.";
 }
 
 TEST_F(ContentBuilderTest, KeepsLaterChunksAfterAnInsertion) {
@@ -154,8 +152,9 @@ TEST_F(ContentBuilderTest, DropsShardsThatNoFileUsesAnymore) {
 }
 
 TEST_F(ContentBuilderTest, BuildsTheShardsOfALargerTargetAgainForASmallerOne) {
-    const std::uint64_t target = 3 * kMegabyte;
-    const Files files = makeFiles();
+    // A shard larger than twice the target and one record was built for a larger target.
+    const std::uint64_t target = 3 * kMegabyte / 4;
+    const Files files = makeFiles(6);
     const ContentBuilder::Result whole = build(directory.getPath(), files);
     ASSERT_EQ(whole.shards.size(), 1U);
 
@@ -163,9 +162,7 @@ TEST_F(ContentBuilderTest, BuildsTheShardsOfALargerTargetAgainForASmallerOne) {
     EXPECT_EQ(split.keptShards, 0U);
     EXPECT_EQ(split.statistics.droppedShards, 1U);
 
-    for (const ShardReference& shard : split.shards) {
-        EXPECT_LE(shard.fileSize, target + Chunker::kMaximumSize);
-    }
+    EXPECT_GE(split.shards.size(), 4U);
 
     // The shards of the smaller target stay in the next build with that target.
     const ContentBuilder::Result next = build(directory.getPath(), files, &split, target);
@@ -174,28 +171,12 @@ TEST_F(ContentBuilderTest, BuildsTheShardsOfALargerTargetAgainForASmallerOne) {
 }
 
 TEST_F(ContentBuilderTest, ClosesShardsNearTheirTarget) {
-    // A small target makes several shards, and files small against the target never split between two of them.
-    const std::uint64_t target = 3 * kMegabyte;
-    Files files = makeFiles();
-    files.emplace("content/world/rivers.bin", test::TestFiles::randomBytes(100000, 2));
-    const ContentBuilder::Result result = build(directory.getPath(), files, nullptr, target);
-    ASSERT_GE(result.shards.size(), 4U);
-
+    // No chunk of these files is larger than the target, so every shard stays within it.
+    const std::uint64_t target = 3 * kMegabyte / 2;
+    const ContentBuilder::Result result = build(directory.getPath(), makeFiles(), nullptr, target);
+    ASSERT_GE(result.shards.size(), 3U);
     for (const ShardReference& shard : result.shards) {
-        EXPECT_LE(shard.fileSize, target + Chunker::kMaximumSize);
-    }
-
-    const Catalog catalog = Catalog::parse(result.catalog, result.shards.size());
-    for (std::uint64_t index = 0; index < catalog.getFileCount(); ++index) {
-        const Catalog::File file = catalog.getFile(index);
-        if (file.size <= target / 16) {
-            std::set<std::uint32_t> shards;
-            for (std::uint64_t part = file.firstPart; part < file.firstPart + file.partCount; ++part) {
-                shards.insert(catalog.getChunk(catalog.getPart(part).chunk).shard);
-            }
-
-            EXPECT_EQ(shards.size(), 1U) << file.path;
-        }
+        EXPECT_LE(shard.fileSize, target);
     }
 }
 

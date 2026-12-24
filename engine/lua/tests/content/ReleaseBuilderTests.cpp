@@ -98,7 +98,7 @@ class ReleaseBuilderTest : public ::testing::Test {
         text("plugins/ads/plugin.json", R"({"contract": 1, "id": "ads", "version": "1.0.0", "platforms": ["ios"]})");
         text("plugins/ads/source/init.lua", "return {}");
         text("content/data/config.json", R"({"level": 3})");
-        files.emplace("content/world/terrain.bin", test::TestFiles::randomBytes(9 * kMegabyte, 1));
+        files.emplace("content/world/terrain.bin", test::TestFiles::randomBytes(3 * kMegabyte, 1));
         return files;
     }
 
@@ -192,7 +192,7 @@ TEST_F(ReleaseBuilderTest, MarksTheCodeOfTheCompilersOfLanguageRuntimes) {
 // A clean build machine follows the release that shipped, such as the files of the depots of a store, where packs keep their shards in folders of their own, and builds again only the content whose shards the folder lacks.
 TEST_F(ReleaseBuilderTest, FollowsAReleaseThatAStoreLaidOutInFoldersOfItsOwn) {
     const haylen::io::MemoryPackage source("source", makeFiles());
-    const haylen::content::ReleaseBuilder::Result first = build(source, "first", "", nullptr, 2 * kMegabyte);
+    const haylen::content::ReleaseBuilder::Result first = build(source, "first", "", nullptr, 3 * kMegabyte / 2);
     ASSERT_GE(first.content.shards.size(), 3U);
     const std::filesystem::path depot = directory.getPath() / "depot";
     std::filesystem::create_directories(depot / "app");
@@ -207,7 +207,7 @@ TEST_F(ReleaseBuilderTest, FollowsAReleaseThatAStoreLaidOutInFoldersOfItsOwn) {
     std::filesystem::rename(depot / "app" / packed.getFileName(), depot / "packs" / "expansion" / packed.getFileName());
     ASSERT_TRUE(std::filesystem::remove(depot / "app" / lost.getFileName()));
 
-    const haylen::content::ReleaseBuilder::Result second = build(source, "second", "depot", nullptr, 2 * kMegabyte);
+    const haylen::content::ReleaseBuilder::Result second = build(source, "second", "depot", nullptr, 3 * kMegabyte / 2);
     EXPECT_EQ(second.content.statistics.missingShards, 1U);
     EXPECT_EQ(second.content.keptShards, first.content.shards.size() - 1);
     EXPECT_NE(std::ranges::find(second.content.shards, packed), second.content.shards.end()) << "The shard in the folder of its pack stays as it was.";
@@ -275,7 +275,7 @@ TEST_F(ReleaseBuilderTest, KeepsUnchangedShardsByteForByte) {
 
 TEST_F(ReleaseBuilderTest, RepacksShardsThatLostMostOfTheirBytes) {
     Files files = makeFiles();
-    files.emplace("content/world/rivers.bin", test::TestFiles::randomBytes(9 * kMegabyte, 2));
+    files.emplace("content/world/rivers.bin", test::TestFiles::randomBytes(3 * kMegabyte, 2));
     const haylen::content::ReleaseBuilder::Result base = build(haylen::io::MemoryPackage("source", files), "base");
     ASSERT_EQ(base.content.shards.size(), 1U);
 
