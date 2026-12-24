@@ -41,13 +41,22 @@ class AndroidAppCheckTest:
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "android-sdk")}, AndroidAppCheckTest.Dumps(logs).answer)
         return AndroidAppCheck(dataclasses.replace(recorded.context, clock=clock)).follow("emulator-5554", "com.haylen.app.tests")
 
+    @staticmethod
+    def crash(process: str, exception: str) -> list[str]:
+        """The lines that Android logs for a crash of Java in a process."""
+        return ["E/AndroidRuntime: FATAL EXCEPTION: main", f"E/AndroidRuntime: Process: {process}, PID: 4242", f"E/AndroidRuntime: {exception}"]
+
     def test_an_app_that_draws_and_keeps_running_passes_with_its_graphics_api(self, tmp_path, monkeypatch):
         logs = [[AndroidAppCheckTest.STARTS], [AndroidAppCheckTest.STARTS, AndroidAppCheckTest.DRAWS]]
         assert AndroidAppCheckTest.follow(tmp_path, monkeypatch, logs) == "vulkan"
 
+    def test_a_crash_of_another_app_of_the_device_leaves_the_start_alone(self, tmp_path, monkeypatch):
+        other = AndroidAppCheckTest.crash("com.example.weather", "java.lang.NullPointerException")
+        assert AndroidAppCheckTest.follow(tmp_path, monkeypatch, [[AndroidAppCheckTest.STARTS, *other, AndroidAppCheckTest.DRAWS]]) == "vulkan"
+
     def test_a_crash_of_java_an_error_of_the_engine_and_an_ended_process_fail_the_start(self, tmp_path, monkeypatch):
-        crash = ["E/AndroidRuntime: FATAL EXCEPTION: main", "E/AndroidRuntime: java.lang.UnsatisfiedLinkError: No implementation found for void dev.haylen.HaylenActivity.nativeTelevision(boolean)"]
-        with pytest.raises(BuildError, match="logged an error while it started: FATAL EXCEPTION: main") as failed:
+        crash = AndroidAppCheckTest.crash("com.haylen.app.tests", "java.lang.UnsatisfiedLinkError: No implementation found for void dev.haylen.HaylenActivity.nativeTelevision(boolean)")
+        with pytest.raises(BuildError, match=r"logged an error while it started: java\.lang\.UnsatisfiedLinkError") as failed:
             AndroidAppCheckTest.follow(tmp_path / "crash", monkeypatch, [crash])
         assert "nativeTelevision" in failed.value.details
 

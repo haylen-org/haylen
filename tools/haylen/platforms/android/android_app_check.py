@@ -1,6 +1,6 @@
 import re
 from collections.abc import Callable, Mapping
-from typing import ClassVar
+from itertools import pairwise
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -24,8 +24,10 @@ class AndroidAppCheck:
     LINE = re.compile(r"([VDIWEF])/(\S+)\s*: (.*)")
     # The line that the engine logs once its GPU device started, with the name of its graphics API.
     DRAWS_THROUGH = re.compile(r'The app draws through "([^"]+)"\.')
-    # The levels of logcat that fail the check, for the lines of the engine and of the runtime of Java, whose crashes it logs at the level of errors.
-    FAILURES: ClassVar[dict[str, tuple[str, ...]]] = {AndroidLauncher.LOG_TAG: ("E", "F"), AndroidLauncher.CRASH_TAG: ("E", "F")}
+    # The levels of logcat at which a line of the engine fails the check.
+    FAILURES = ("E", "F")
+    # The line of a crash of Java that names the process that crashed, which the exception follows.
+    CRASHED = re.compile(r"Process: (\S+), PID: \d+")
     FILTERS = (f"{AndroidLauncher.LOG_TAG}:V", f"{AndroidLauncher.CRASH_TAG}:E", "*:S")
 
     def __init__(self, context: ToolingContext) -> None:
@@ -66,7 +68,8 @@ class AndroidAppCheck:
             lines = self.context.process.capture(self.bridge.command(serial, "logcat", "-d", "-b", "main", "-b", "crash", "-v", "tag", *AndroidAppCheck.FILTERS)).splitlines()
             details = "\n".join(lines[-WebStartReport.LOG_LINES :])
             entries = [entry.groups() for entry in map(AndroidAppCheck.LINE.fullmatch, lines) if entry is not None]
-            failure = next((message for level, tag, message in entries if level in AndroidAppCheck.FAILURES.get(tag, ())), None)
+            failure = next((message for level, tag, message in entries if tag == AndroidLauncher.LOG_TAG and level in AndroidAppCheck.FAILURES), None)
+            failure = failure or AndroidAppCheck.crash([message for _, tag, message in entries if tag == AndroidLauncher.CRASH_TAG], package)
             if failure is not None:
                 raise BuildError(f'The app "{package}" logged an error while it started: {failure} The last lines of its log follow.', details=details)
             if not self.launcher.pid(serial, package):
@@ -83,3 +86,12 @@ class AndroidAppCheck:
                     f'The app "{package}" did not log the graphics API it draws through within {AndroidAppCheck.START_SECONDS} seconds. The last lines of its log follow.', details=details
                 )
             self.context.clock.sleep(AndroidAppCheck.POLL_SECONDS)
+
+    @staticmethod
+    def crash(lines: list[str], package: str) -> str | None:
+        """The exception of the first crash of Java in a process of the app, or nothing when the log holds only the crashes of other apps of the device."""
+        for line, exception in pairwise(lines):
+            crashed = AndroidAppCheck.CRASHED.fullmatch(line)
+            if crashed is not None and crashed[1].split(":")[0] == package:
+                return exception
+        return None
