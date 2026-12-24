@@ -37,7 +37,12 @@ Path3D::Place Path3D::getPlace(float distance) const {
     }
 
     const PathCurve3D::Place place = requireCurve()->getPlace(distance);
-    const math::Mat4 world = Node3D::from(component.getNode()).getWorldMatrix();
+    const Node3D node = Node3D::from(component.getNode());
+    const math::Mat4 world = node.getWorldMatrix();
+    if (!world.isInvertible()) {
+        return {.position = world.apply(place.position), .rotation = node.getWorldRotation() * math::Quat::lookRotation(place.forward, place.up)};
+    }
+
     return {.position = world.apply(place.position), .rotation = math::Quat::lookRotation(world.applyVector(place.forward), world.applyVector(place.up))};
 }
 

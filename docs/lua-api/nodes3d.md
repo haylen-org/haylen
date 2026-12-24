@@ -561,7 +561,7 @@ More angles than joints raise `The curve of a path has <count> joints, and its "
 
 ### path:place(distance)
 
-Returns the table `{position, rotation}` of what stands `distance` meters from the start, in the world: the `-z` of the rotation looks ahead along the path and its `y` is the up of the path with its tilts. A closed path goes around, and an open one ends at its ends. A path without points raises `The path of "<path>" has no points. Give it "points" first.`, and a distance that is not finite raises `The distance along a path must be a finite number.`.
+Returns the table `{position, rotation}` of what stands `distance` meters from the start, in the world: the `-z` of the rotation looks ahead along the path and its `y` is the up of the path with its tilts. A closed path goes around, and an open one ends at its ends. On a node scaled to nothing, such as one that grows from `0`, the rotation is the one without the scale. A path without points raises `The path of "<path>" has no points. Give it "points" first.`, and a distance that is not finite raises `The distance along a path must be a finite number.`.
 
 ```lua
 local place = path:place(12)
@@ -570,7 +570,7 @@ sign.position, sign.rotation = place.position, place.rotation
 
 ### path:closestDistance(point)
 
-Returns how many meters from the start the point of the path nearest to the `point` of the world lies. A path without points raises the sentence of [`path:place`](#pathplacedistance), and a point that is not finite raises `The point near a path must hold finite numbers.`.
+Returns how many meters from the start the point of the path nearest to the `point` of the world lies. A path without points raises the sentence of [`path:place`](#pathplacedistance), a point that is not finite raises `The point near a path must hold finite numbers.`, and a node scaled to nothing raises the sentence of [`node:toLocal`](#nodetolocalpoint).
 
 ## PathFollower3D
 
@@ -824,7 +824,7 @@ end
 | `A node under a parent scaled to nothing has no local position for a world position.` | Raised by [Properties](#properties), as its section explains. |
 | `A node cannot move under itself or under one of its descendants.` | Raised by `node:reparent`, as its section explains. |
 | `A node cannot keep its place in the world under a parent scaled to nothing.` | Raised by `node:reparent`, as its section explains. |
-| `A node scaled to nothing has no local space to convert a point into.` | Raised by `node:toLocal`, as its section explains. |
+| `A node scaled to nothing has no local space to convert a point into.` | Raised by `node:toLocal` and `path:closestDistance`, as their sections explain. |
 | `A node cannot look at a target at its own place in the world. Give it a target away from the node.` | Raised by `node:lookAt`, as its section explains. |
 | `The node has no event "<event>". Its events are "destroyed", "parentChanged", "childAdded", "childRemoved" and "enabledChanged".` | Raised by `node:on`, as its section explains. |
 | `A path needs a component of the type "path3d".` | Raised by `nodes3d.path` for a component of another type. |

@@ -45,10 +45,10 @@ class Path3D final {
     // The length in meters in the space of the node, which is 0 for a path without points.
     [[nodiscard]] float getLength() const;
 
-    // Returns the place at a distance in meters from the start, which stops at the ends of an open path and goes around a closed one. Throws `std::logic_error` for a path without points and `std::invalid_argument` for a distance that is not finite.
+    // Returns the place at a distance in meters from the start, which stops at the ends of an open path and goes around a closed one. On a node scaled to nothing it turns as it does without the scale. Throws `std::logic_error` for a path without points and `std::invalid_argument` for a distance that is not finite.
     [[nodiscard]] Place getPlace(float distance) const;
 
-    // Returns the distance in meters from the start to the place of the path nearest to a point of the world. Throws `std::logic_error` for a path without points and `std::invalid_argument` for a point that is not finite.
+    // Returns the distance in meters from the start to the place of the path nearest to a point of the world. Throws `std::logic_error` for a path without points and `std::invalid_argument` for a point that is not finite and for a node scaled to nothing.
     [[nodiscard]] float getClosestDistance(math::Vec3 point) const;
 
   private:

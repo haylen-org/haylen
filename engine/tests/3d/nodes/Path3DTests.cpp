@@ -82,6 +82,16 @@ TEST_F(Path3DTest, PlacesWhatStandsOnItWithTheTiltsOfItsPoints) {
     expectTurned(path.getPlace(10.0F).rotation, {1.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 1.0F});
 }
 
+// A sign that takes its place in every frame goes on while the track grows from nothing.
+TEST_F(Path3DTest, TurnsWithANodeScaledToNothing) {
+    const Path3D path = addTrack();
+    track.setRotation(math::Quat::fromAxisAngle(math::Vec3::up(), std::numbers::pi_v<float> / 2.0F));
+    track.setScale({});
+    const Path3D::Place place = path.getPlace(5.0F);
+    expectNear(place.position, {0.0F, 1.0F, 0.0F});
+    expectTurned(place.rotation, {0.0F, 0.0F, -1.0F}, {0.0F, 1.0F, 0.0F});
+}
+
 // A loop that stands on its edge turns the up of an upright path over at the top, while the carried one points at the middle all the way around.
 TEST_F(Path3DTest, CarriesItsUpThroughALoop) {
     const Path3D path(add(tree->add({}), "path3d", {{"orientation", "carried"}}));
