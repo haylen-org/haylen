@@ -66,17 +66,18 @@ void PerceptionBinding::attach(lua_State* L, int perceptionIndex, int worldIndex
 
 // A target is a body of the world of the perception, which its resolver numbers, or a whole number of the app.
 PerceptionBinding::Target PerceptionBinding::readTarget(lua_State* L, int perceptionIndex, int index) {
-    if (lua_isinteger(L, index)) {
-        return {.number = static_cast<std::uint64_t>(lua_tointeger(L, index))};
+    const int value = lua_absindex(L, index);
+    if (lua_isinteger(L, value)) {
+        return {.number = static_cast<std::uint64_t>(lua_tointeger(L, value))};
     }
 
     lua::Userdata::pushField(L, perceptionIndex, "resolve");
-    if (lua_isnil(L, -1) || !lua_isuserdata(L, index)) {
+    if (lua_isnil(L, -1) || !lua_isuserdata(L, value)) {
         lua_pop(L, 1);
         throw std::runtime_error("The target of a stimulus is a whole number, or a body of the physics world whose senses publish into the perception.");
     }
 
-    lua_pushvalue(L, index);
+    lua_pushvalue(L, value);
     lua_call(L, 1, 1);
     const auto target = static_cast<std::uint64_t>(lua::ValueCheck::readInteger(L, -1));
     lua_pop(L, 1);
