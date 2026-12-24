@@ -1,5 +1,6 @@
 import argparse
 import functools
+import http.server
 import json
 import threading
 from unittest import mock
@@ -16,6 +17,12 @@ from tests.development.development_fixture import DevelopmentFixture
 
 
 class AppCaptureTest:
+    class Site(http.server.SimpleHTTPRequestHandler):
+        """Another server of the developer, which answers a request that it does not know with a page."""
+
+        def log_message(self, *_: object) -> None:
+            """Keeps the output of the test free of the requests."""
+
     @staticmethod
     def send(server: object, app: mock.Mock, written: dict, opcode: int, payload: bytes) -> bool:
         """Stands in for the connection of the app, which answers the capture request on a thread of its own."""
@@ -68,6 +75,18 @@ class AppCaptureTest:
             assert not record.exists()
             with pytest.raises(DevelopmentError, match="No run of the app"):
                 command.run(arguments, session)
+        finally:
+            listener.shutdown()
+            listener.server_close()
+
+    def test_a_run_whose_port_another_server_took_has_ended(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        listener = LocalServer(("127.0.0.1", 0), functools.partial(AppCaptureTest.Site, directory=str(tmp_path)))
+        threading.Thread(target=listener.serve_forever, daemon=True).start()
+        DevelopmentRecord.write(fixture.folder, "killed", "127.0.0.1", listener.server_address[1], "token")
+        try:
+            with pytest.raises(DevelopmentError, match="does not answer, so its run has ended"):
+                AppCaptureCommand().run(argparse.Namespace(app=str(fixture.folder), frames=1, port=None), CommandSession(fixture.context, structured=False))
         finally:
             listener.shutdown()
             listener.server_close()

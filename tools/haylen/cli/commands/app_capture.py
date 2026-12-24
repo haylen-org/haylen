@@ -74,18 +74,24 @@ class AppCaptureCommand(Command):
         address = f"{record.address}{DevelopmentServer.GPU_CAPTURE_PATH}?token={record.token}"
         body = json.dumps({"frames": frames}).encode()
         request = urllib.request.Request(address, data=body, headers={"Content-Type": "application/json"}, method="POST")
-        # The server is on this machine, so no proxy of the environment stands between them.
+        try:
+            status, answer = AppCaptureCommand.answer(request)
+            if status == http.client.OK:
+                return answer["results"]
+            refusal = answer["error"]
+        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError) as error:
+            raise DevelopmentError(AppCaptureCommand.ended(record, shown)) from error
+        raise DevelopmentError(AppCaptureCommand.ended(record, shown) if status == http.client.FORBIDDEN else refusal)
+
+    @staticmethod
+    def answer(request: urllib.request.Request) -> tuple[int, dict]:
+        """The status and the JSON of the answer of the server, which is on this machine, so no proxy of the environment stands between them."""
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
             with opener.open(request, timeout=AppCaptureCommand.ANSWER_SECONDS) as response:
-                return json.loads(response.read())["results"]
+                return response.status, json.loads(response.read())
         except urllib.error.HTTPError as error:
-            if error.code == http.client.FORBIDDEN:
-                raise DevelopmentError(AppCaptureCommand.ended(record, shown)) from error
-            answer = json.loads(error.read() or b"{}")
-            raise DevelopmentError(answer.get("error", f"The development server refused the capture with the status {error.code}.")) from error
-        except OSError as error:
-            raise DevelopmentError(AppCaptureCommand.ended(record, shown)) from error
+            return error.code, json.loads(error.read())
 
     @staticmethod
     def ended(record: DevelopmentRecord, shown: str) -> str:
