@@ -5785,7 +5785,7 @@ class HaylenPageXr {
         return { kind: HaylenPageXr.kTargetKinds.texture, color: texture, depth: image.depthStencilTexture, colorFormat: HaylenPageXr.kColorFormats[entry.colorFormat], depthFormat: HaylenPageXr.kDepthFormats.depth32Float, width: texture.width, height: texture.height, layer, layers: texture.depthOrArrayLayers, viewport: area };
     }
 
-    // Makes a composition layer of the binding in the space of the session that the app names over the projection layer and the layers before it, and answers its number, 0 for a session without the binding of layers, -1 for a space that the session did not grant and -2 for a layer that the browser refused, whose sentence `failure` keeps.
+    // Makes a composition layer of the binding in the space of the session that the app names over the projection layer and the layers before it, and answers its number, 0 for a session without the binding of layers or a layer that WebXR does not compose, -1 for a space that the session did not grant and -2 for a layer that the browser refused, whose sentence `failure` keeps.
     addLayer(id, kind, layout, spaceName, values, pixelWidth, pixelHeight) {
         const entry = this.sessions.get(id);
         if (entry === undefined || entry.binding === null) {
@@ -5795,6 +5795,11 @@ class HaylenPageXr {
         const space = entry.spaces.get(spaceName);
         if (!space) {
             return -1;
+        }
+
+        // WebXR lays an equirect and a cube around the room alone, so the engine draws those that follow the head into its views.
+        if (spaceName === "viewer" && (kind === "equirect" || kind === "cube")) {
+            return 0;
         }
 
         const init = { space, layout: HaylenPageXr.kLayouts[layout], viewPixelWidth: layout === "sideBySide" ? pixelWidth / 2 : pixelWidth, viewPixelHeight: layout === "topAndBottom" ? pixelHeight / 2 : pixelHeight };
