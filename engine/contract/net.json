@@ -1,6 +1,6 @@
 {
   "context": "net",
-  "documentation": "The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.",
+  "documentation": "The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets, the TCP connections and the UDP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.",
   "luaModules": [
     "haylen.net"
   ],
@@ -23,6 +23,16 @@
         {"name": "tokenInvalid", "documentation": "The connect token carries another signature or names another server."},
         {"name": "tokenExpired", "documentation": "The connect token expired."},
         {"name": "tokenUsed", "documentation": "A player joined with the connect token before."}
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "KeyPair",
+      "documentation": "A secret key with its public key.",
+      "fields": [
+        {"name": "secretKey", "type": "bytes", "documentation": "The secret key, of 32 bytes, which never leaves its owner."},
+        {"name": "publicKey", "type": "bytes", "documentation": "The public key, of 32 bytes, for whoever checks the owner."}
       ]
     }
   ],
@@ -373,6 +383,308 @@
       ]
     },
     {
+      "name": "WebSocket",
+      "documentation": "One WebSocket that `Sockets` opened: it sends and receives whole messages, answers the pings of the server and connects again by itself when its options ask for it. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
+      "enums": [
+        {
+          "name": "State",
+          "documentation": "Where the WebSocket is.",
+          "values": [
+            {"name": "connecting", "documentation": "It connects for the first time."},
+            {"name": "open", "documentation": "It carries messages."},
+            {"name": "closing", "documentation": "It waits for the server to end the connection."},
+            {"name": "closed", "documentation": "It is done and reports nothing more."},
+            {"name": "reconnecting", "documentation": "It waits between a lost connection or a failed attempt and the next attempt."}
+          ]
+        },
+        {
+          "name": "MessageKind",
+          "documentation": "The kind of a message.",
+          "values": [
+            {"name": "text", "documentation": "A message of text in UTF-8."},
+            {"name": "binary", "documentation": "A message of bytes."}
+          ]
+        },
+        {
+          "name": "EventKind",
+          "documentation": "What happened to the WebSocket.",
+          "values": [
+            {"name": "opened", "documentation": "A connection opened with the subprotocol that the server chose, at the first connection and after each one that it made again."},
+            {"name": "received", "documentation": "A message of the server arrived whole."},
+            {"name": "failed", "documentation": "An attempt or the connection failed, which `reconnecting` or `closed` follows."},
+            {"name": "ponged", "documentation": "The server answered a ping, or sent a pong on its own."},
+            {"name": "disconnected", "documentation": "An open connection ended, before the WebSocket connects again or closes."},
+            {"name": "reconnecting", "documentation": "The WebSocket waits before its next attempt."},
+            {"name": "closed", "documentation": "The WebSocket is done, after which it reports nothing more."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to the WebSocket, with what it carries, which stays valid while the callback runs.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes of a message or the payload of a pong."},
+            {"name": "message", "type": "enum<MessageKind>", "documentation": "Whether a message that arrived is text or binary."},
+            {"name": "failure", "type": "enum<FailureCode>", "documentation": "Why the kind `failed` failed."},
+            {"name": "code", "type": "i32", "documentation": "The status that a connection ended with, such as 1000 for a normal close or 1006 for one that dropped without a status."},
+            {"name": "text", "type": "string", "documentation": "The subprotocol of an opened connection, the reason of one that ended or the sentence of a failure."},
+            {"name": "attempt", "type": "i32", "documentation": "The number of the next attempt, from 1, for the kind `reconnecting`."},
+            {"name": "delay", "type": "f32", "documentation": "The seconds before the next attempt, for the kind `reconnecting`."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getState",
+          "documentation": "Returns where the WebSocket is.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<State>", "documentation": "The state."}
+        },
+        {
+          "name": "send",
+          "documentation": "Sends a message, which fails with the code `notOpen` while the WebSocket is not open.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "data", "type": "bytes", "documentation": "The message."},
+            {"name": "kind", "type": "enum<MessageKind>", "documentation": "Whether the message is text or binary."}
+          ]
+        },
+        {
+          "name": "ping",
+          "documentation": "Sends a ping, which the server answers with a pong of the same payload. It fails with `unsupported` where the platform sends none, such as the page of a browser, with the code `tooLarge` for a payload of more than 125 bytes and with the code `notOpen` while the WebSocket is not open.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "payload", "type": "bytes", "documentation": "The bytes that the pong brings back, which may be empty."}
+          ]
+        },
+        {
+          "name": "getRoundTrip",
+          "documentation": "Returns the seconds between the last ping and its pong.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f64", "documentation": "The seconds, or -1 before a pong answered a ping."}
+        },
+        {
+          "name": "getBufferedAmount",
+          "documentation": "Returns the bytes of the messages that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The bytes."}
+        },
+        {
+          "name": "close",
+          "documentation": "Starts the closing handshake, or ends the wait for the next attempt, and reports `closed` once it is done. It fails with `invalid` for a code that a client may not close with and with the code `tooLarge` for a reason of more than 123 bytes.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "status", "type": "i32", "documentation": "The status, which is 1000 or from 3000 to 4999, or 0 for 1000."},
+            {"name": "reason", "type": "string", "documentation": "The reason that the server reads, which may be empty."}
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Closes the WebSocket without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Socket",
+      "documentation": "One TCP connection that `Sockets` opened, with TLS when its options ask for it, which carries bytes in order both ways. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
+      "enums": [
+        {
+          "name": "State",
+          "documentation": "Where the connection is.",
+          "values": [
+            {"name": "connecting", "documentation": "It connects."},
+            {"name": "open", "documentation": "It carries bytes."},
+            {"name": "closed", "documentation": "It is done and reports nothing more."}
+          ]
+        },
+        {
+          "name": "Security",
+          "documentation": "How the connection protects its bytes.",
+          "values": [
+            {"name": "plain", "documentation": "The connection carries the bytes as they are."},
+            {"name": "tls", "documentation": "The connection encrypts the bytes and checks the certificate and the name of the server."},
+            {"name": "tlsUnverified", "documentation": "The connection encrypts the bytes without checking the server, which only a test against a server of its own uses."}
+          ]
+        },
+        {
+          "name": "EventKind",
+          "documentation": "What happened to the connection.",
+          "values": [
+            {"name": "opened", "documentation": "The connection opened."},
+            {"name": "received", "documentation": "Bytes of the server arrived, as many as one read brought, which is no message of the server."},
+            {"name": "ended", "documentation": "The server ended its sending side, while the connection can still send."},
+            {"name": "failed", "documentation": "The connection failed, which `closed` follows."},
+            {"name": "closed", "documentation": "The connection is done, after which it reports nothing more."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to the connection, with what it carries, which stays valid while the callback runs.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes that arrived."},
+            {"name": "text", "type": "string", "documentation": "The sentence of a failure."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getState",
+          "documentation": "Returns where the connection is.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<State>", "documentation": "The state."}
+        },
+        {
+          "name": "send",
+          "documentation": "Sends bytes, which fails with the code `notOpen` while the connection is not open and once its sending side ended.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "data", "type": "bytes", "documentation": "The bytes."}
+          ]
+        },
+        {
+          "name": "shutdownSend",
+          "documentation": "Ends the sending side once the bytes sent before are written, while the connection goes on receiving until the server ends its side. It fails with the code `notOpen` while the connection is not open.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "getBufferedAmount",
+          "documentation": "Returns the bytes sent that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The bytes."}
+        },
+        {
+          "name": "close",
+          "documentation": "Ends the connection at once, without waiting for the bytes that were not written yet, and reports `closed`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "release",
+          "documentation": "Ends the connection without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "UdpSocket",
+      "documentation": "One UDP socket that `Sockets` opened, which sends datagrams to any host and receives those that reach its port. The one who opened it lets it go once with `release`, which ends the socket without reporting anything more, once the datagrams sent before left, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
+      "enums": [
+        {
+          "name": "State",
+          "documentation": "Where the socket is.",
+          "values": [
+            {"name": "binding", "documentation": "It binds its address and its port."},
+            {"name": "open", "documentation": "It carries datagrams."},
+            {"name": "closed", "documentation": "It is done and reports nothing more."}
+          ]
+        },
+        {
+          "name": "EventKind",
+          "documentation": "What happened to the socket.",
+          "values": [
+            {"name": "opened", "documentation": "The socket bound its port, which `getPort` answers from now on."},
+            {"name": "received", "documentation": "A datagram arrived whole."},
+            {"name": "failed", "documentation": "A datagram could not leave, which leaves the socket open, or the socket could not bind or receive, which `closed` follows."},
+            {"name": "closed", "documentation": "The socket is done, after which it reports nothing more."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to the socket, with what it carries, which stays valid while the callback runs.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes of a datagram that arrived."},
+            {"name": "host", "type": "string", "documentation": "The address of the sender of a datagram."},
+            {"name": "port", "type": "u32", "documentation": "The port of the sender of a datagram."},
+            {"name": "text", "type": "string", "documentation": "The sentence of a failure."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getState",
+          "documentation": "Returns where the socket is.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<State>", "documentation": "The state."}
+        },
+        {
+          "name": "getPort",
+          "documentation": "Returns the port that the socket bound, which the system picked for the port 0.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The port, or 0 until the socket opened."}
+        },
+        {
+          "name": "send",
+          "documentation": "Sends one datagram, which may arrive late, twice or never. It fails with `invalid` for a host or a port that it cannot send to, with the code `notOpen` while the socket is not open and with the code `tooLarge` for more than 65507 bytes.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "host", "type": "string", "documentation": "The host, by address or by name, which the socket looks up first."},
+            {"name": "port", "type": "u32", "documentation": "The port, from 1 to 65535."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes of the datagram."}
+          ]
+        },
+        {
+          "name": "getBufferedAmount",
+          "documentation": "Returns the bytes of the datagrams that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The bytes."}
+        },
+        {
+          "name": "close",
+          "documentation": "Ends the socket once the datagrams sent before left, and reports `closed`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "release",
+          "documentation": "Ends the socket without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "Transport",
       "documentation": "A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks.",
       "lua": {"module": "haylen.net"},
@@ -513,6 +825,90 @@
         {
           "name": "release",
           "documentation": "Leaves the lobby without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "LobbyConnection",
+      "documentation": "The connection of the player to a lobby server, which `Lobbies` opened. While it lasts, its name in `Matchmakers` hosts, joins and finds the lobbies of the server, and the same name in `Transports` opens the peers of a lobby. The one who opened it lets it go once with `release`, which leaves every lobby and ends the connection to the server.",
+      "lua": {"module": "haylen.net"},
+      "enums": [
+        {
+          "name": "State",
+          "documentation": "Where the connection is.",
+          "values": [
+            {"name": "connecting", "documentation": "The server has not answered yet, and what the lobbies ask waits for it."},
+            {"name": "connected", "documentation": "The server takes the requests of the lobbies."},
+            {"name": "closed", "documentation": "The connection ended, and its name is free again."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getState",
+          "documentation": "Returns where the connection is.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<State>", "documentation": "The state."}
+        },
+        {
+          "name": "getMessage",
+          "documentation": "Returns the sentence that says why the connection closed.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The sentence, which stays valid until the next call of the connection, or an empty text while it lasts."}
+        },
+        {
+          "name": "release",
+          "documentation": "Leaves every lobby, whose holders hear that it closed, ends the connection to the server and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "LobbyServer",
+      "documentation": "A lobby server that `Lobbies` opened: the meeting place of the players of a game over the server peers that it is given, such as those of a WebSocket session for pages and of a UDP session for native apps. The network plugin serves it in every frame. The one who opened it lets it go once with `release`, which ends every lobby and the connections of its players.",
+      "lua": {"module": "haylen.net"},
+      "structs": [
+        {
+          "name": "Stats",
+          "documentation": "How busy the server is.",
+          "fields": [
+            {"name": "players", "type": "u32", "documentation": "The players that are connected."},
+            {"name": "lobbies", "type": "u32", "documentation": "The lobbies."},
+            {"name": "members", "type": "u32", "documentation": "The members of all the lobbies."},
+            {"name": "relayedBytes", "type": "u64", "documentation": "The bytes of the messages that the server carried between players since it opened."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "addPeer",
+          "documentation": "Serves the lobbies to the clients of a peer too. It fails with `invalid` for a peer that is not the server of its session or whose messages are smaller than those of the other peers.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "peer", "type": "object<Peer>", "taken": true, "documentation": "The peer of a server, of any transport."}
+          ]
+        },
+        {
+          "name": "getStats",
+          "documentation": "Returns how busy the server is.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Stats>", "documentation": "The figures."}
+        },
+        {
+          "name": "release",
+          "documentation": "Ends every lobby and the connections of its players and lets the object go.",
           "thread": "frame",
           "errors": [],
           "parameters": []
@@ -807,8 +1203,50 @@
     {
       "name": "Sockets",
       "kind": "singleton",
-      "documentation": "The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops.",
+      "documentation": "The sockets of one engine, which plugins open too: WebSockets, TCP connections and UDP sockets, whose events arrive at the start of a frame and which end when the app stops. They connect on the event loop of the engine, or through `haylen.platform.WebSockets` and `haylen.platform.Sockets` where a platform brings its own. The page of a browser has WebSockets alone, so every TCP connection and UDP socket fails there with a sentence that says so and closes. A field of the options that is 0 or empty takes the value that its documentation names.",
       "lua": {"module": "haylen.net"},
+      "structs": [
+        {
+          "name": "Reconnect",
+          "documentation": "Whether and how a WebSocket connects again after its connection dropped or an attempt failed, until the plugin closes it.",
+          "fields": [
+            {"name": "enabled", "type": "bool", "documentation": "Whether it connects again."},
+            {"name": "initialDelay", "type": "f32", "documentation": "The seconds before the first attempt, 0.5 by default."},
+            {"name": "maxDelay", "type": "f32", "documentation": "The most seconds before an attempt, 30 by default."},
+            {"name": "multiplier", "type": "f32", "documentation": "How many times longer each further attempt waits, 1 or more, and 2 by default."},
+            {"name": "jitter", "type": "f32", "documentation": "The share of each wait, up to 1, by which it shortens at random, so many clients never retry in step, 0.5 by default and none for a negative value."},
+            {"name": "maxAttempts", "type": "i32", "documentation": "The attempts in a row after which the WebSocket gives up and closes, or 0 to never give up."}
+          ]
+        },
+        {
+          "name": "WebSocketOptions",
+          "documentation": "How a WebSocket connects.",
+          "fields": [
+            {"name": "protocols", "type": "list<string>", "documentation": "The subprotocols that the WebSocket offers, which may be none."},
+            {"name": "maxMessageSize", "type": "u64", "documentation": "The bytes of the largest message of the server, which the page of a browser bounds itself, 16 MiB by default."},
+            {"name": "connectTimeout", "type": "f32", "documentation": "The seconds within which an attempt opens or fails, at most 3600, and 10 by default."},
+            {"name": "reconnect", "type": "struct<Reconnect>", "documentation": "Whether and how it connects again."}
+          ]
+        },
+        {
+          "name": "SocketOptions",
+          "documentation": "How a TCP connection opens.",
+          "fields": [
+            {"name": "security", "type": "enum<Socket.Security>", "documentation": "How the connection protects its bytes."},
+            {"name": "connectTimeout", "type": "f32", "documentation": "The seconds within which the host is found, the connection opens and TLS is agreed, at most 3600, and 10 by default."},
+            {"name": "noDelay", "type": "bool", "documentation": "Whether the connection sends small writes at once instead of gathering them."}
+          ]
+        },
+        {
+          "name": "UdpSocketOptions",
+          "documentation": "Where a UDP socket receives.",
+          "fields": [
+            {"name": "host", "type": "string", "documentation": "The address to bind, such as `127.0.0.1` for this machine alone, and every network of the machine by default."},
+            {"name": "port", "type": "u32", "documentation": "The port, or 0 for one that the system picks."},
+            {"name": "broadcast", "type": "bool", "documentation": "Whether the socket may send to the broadcast address of a network."}
+          ]
+        }
+      ],
       "events": [
         {
           "name": "WebSocketConnected",
@@ -870,6 +1308,42 @@
         }
       ],
       "functions": [
+        {
+          "name": "connectWebSocket",
+          "documentation": "Opens a WebSocket to a server. It connects in the background, so a server that does not answer is a `failed` event and no failure of the call.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "url", "type": "string", "documentation": "The `ws://` or `wss://` address, where `wss` encrypts the connection and checks the server."},
+            {"name": "options", "type": "struct<WebSocketOptions>", "documentation": "How it connects."},
+            {"name": "events", "type": "callback<WebSocket.Event>", "documentation": "Hears what happens on the frame thread, until the object is released."}
+          ],
+          "returns": {"type": "object<WebSocket>", "documentation": "The WebSocket, which the caller releases."}
+        },
+        {
+          "name": "connectSocket",
+          "documentation": "Opens a TCP connection to a server. It connects in the background, so a server that does not answer is a `failed` event and no failure of the call.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "host", "type": "string", "documentation": "The host, by address or by name."},
+            {"name": "port", "type": "u32", "documentation": "The port, from 1 to 65535."},
+            {"name": "options", "type": "struct<SocketOptions>", "documentation": "How it opens."},
+            {"name": "events", "type": "callback<Socket.Event>", "documentation": "Hears what happens on the frame thread, until the object is released."}
+          ],
+          "returns": {"type": "object<Socket>", "documentation": "The connection, which the caller releases."}
+        },
+        {
+          "name": "openUdpSocket",
+          "documentation": "Opens a UDP socket. It binds in the background, so a port that is taken is a `failed` event and no failure of the call.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "options", "type": "struct<UdpSocketOptions>", "documentation": "Where it receives."},
+            {"name": "events", "type": "callback<UdpSocket.Event>", "documentation": "Hears what happens on the frame thread, until the object is released."}
+          ],
+          "returns": {"type": "object<UdpSocket>", "documentation": "The socket, which the caller releases."}
+        },
         {
           "name": "getOpenSocketCount",
           "documentation": "Counts the WebSockets and the TCP sockets that have not closed yet.",
@@ -1051,6 +1525,14 @@
       ],
       "functions": [
         {
+          "name": "makeKeys",
+          "documentation": "Makes the static key pair of a UDP server from random bytes of the system. The server keeps the secret key as its `secretKey`, and its clients take the public key as their `serverKey`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<KeyPair>", "documentation": "The keys, which stay valid until the next call of the service."}
+        },
+        {
           "name": "openUdp",
           "documentation": "Makes a session over UDP. It fails with `unsupported` on a page of a browser, which opens no UDP socket.",
           "thread": "frame",
@@ -1099,6 +1581,119 @@
             {"name": "options", "type": "struct<WebTransportOptions>", "documentation": "The session."}
           ],
           "returns": {"type": "object<Session>", "documentation": "The session, which the caller releases."}
+        }
+      ]
+    },
+    {
+      "name": "ConnectTokens",
+      "kind": "singleton",
+      "documentation": "The connect tokens of UDP sessions, which the backend of a game signs with its Ed25519 key to let one player join one server for a short time, and which a server with a `tokenKey` asks its clients for. A backend that runs the engine makes them here, and one in any other language writes the same bytes.",
+      "lua": {"module": "haylen.net"},
+      "structs": [
+        {
+          "name": "TokenOptions",
+          "documentation": "What a token says.",
+          "fields": [
+            {"name": "server", "type": "string", "documentation": "The `serverName` of the server that the token lets the player join, of 1 to 255 bytes."},
+            {"name": "expiresIn", "type": "f64", "documentation": "The seconds after the time of the system in which the token expires, above 0 and at most 100 years."},
+            {"name": "data", "type": "bytes", "documentation": "Bytes of the backend that the server reads with `getTokenData`, such as the account of the player, at most 677 of them, which may be empty."}
+          ]
+        },
+        {
+          "name": "Claims",
+          "documentation": "What a token says once its signature is checked.",
+          "fields": [
+            {"name": "server", "type": "string", "documentation": "The name of the server that the token is for."},
+            {"name": "expiresAt", "type": "i64", "documentation": "The Unix time in seconds when the token expires, which the caller compares with its own clock."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes of the backend."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "makeKeys",
+          "documentation": "Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<KeyPair>", "documentation": "The keys, which stay valid until the next call of the service."}
+        },
+        {
+          "name": "sign",
+          "documentation": "Signs a token with a random nonce, which a server takes once.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "options", "type": "struct<TokenOptions>", "documentation": "What the token says."},
+            {"name": "secretKey", "type": "bytes", "documentation": "The secret key of the backend, of 32 bytes."}
+          ],
+          "returns": {"type": "bytes", "documentation": "The token, which stays valid until the next call of the service."}
+        },
+        {
+          "name": "verify",
+          "documentation": "Reads a token whose signature the public key verifies. It fails with the code `tokenInvalid` for bytes that break the form of a token or that another key signed, and with `invalid` for a key of another size. A server checks the tokens of its clients on its own.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "token", "type": "bytes", "documentation": "The token."},
+            {"name": "publicKey", "type": "bytes", "documentation": "The public key of the backend, of 32 bytes."}
+          ],
+          "returns": {"type": "struct<Claims>", "documentation": "What the token says, which stays valid until the next call of the service."}
+        }
+      ]
+    },
+    {
+      "name": "Lobbies",
+      "kind": "singleton",
+      "documentation": "The lobbies that a game serves itself: the connection of a player to the lobby server of the engine, and that server. The lobbies of a connection answer in `Matchmakers` and `Transports` under its name, as those of a store do.",
+      "lua": {"module": "haylen.net"},
+      "structs": [
+        {
+          "name": "ConnectOptions",
+          "documentation": "How a player meets the others of the server.",
+          "fields": [
+            {"name": "playerName", "type": "string", "documentation": "The name of the player that the other members of a lobby see, up to 128 bytes."},
+            {"name": "relayedOnly", "type": "bool", "documentation": "Whether the server carries every message and no player learns the address of another one, instead of the direct connections that the peers of a lobby look for."},
+            {"name": "iceServers", "type": "list<struct<Sessions.IceServer>>", "documentation": "The STUN and TURN servers that help direct connections open."},
+            {"name": "localAddresses", "type": "bool", "documentation": "Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly."}
+          ]
+        },
+        {
+          "name": "ServerOptions",
+          "documentation": "What a server takes. A field of 0 takes the default that it names.",
+          "fields": [
+            {"name": "maxLobbies", "type": "u32", "documentation": "The lobbies at once, 1000 by default."},
+            {"name": "maxMembers", "type": "u32", "documentation": "The members that one lobby may ask for, 64 by default."},
+            {"name": "maxLobbiesPerPlayer", "type": "u32", "documentation": "The lobbies that one player is in at once, 4 by default."},
+            {"name": "maxRequestsPerSecond", "type": "f64", "documentation": "The requests of one player in a second, 10 or more, where a search counts as ten, and 100 by default."},
+            {"name": "maxBytesPerSecond", "type": "f64", "documentation": "The bytes that the server carries for one player in a second, 262144 or more, and 1048576 by default."},
+            {"name": "maxFailedJoinsPerMinute", "type": "f64", "documentation": "The joins of one player that name no lobby, at once and then in each minute, 1 or more, and 10 by default."},
+            {"name": "maxAddressFailedJoinsPerMinute", "type": "f64", "documentation": "The same limit for all the players of one address together, 60 by default."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "connect",
+          "documentation": "Connects the player to a lobby server over a client peer and adds the connection to `Matchmakers` and `Transports` under a name. Both take requests at once, which wait for the server. It fails with `invalid` for a name without an id and a dot, a name that another matchmaker or transport holds, a peer that is not the client of its session and options out of their ranges.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name, which starts with the id of the plugin or of the app and a dot, such as `my-game.Lobbies`."},
+            {"name": "peer", "type": "object<Peer>", "taken": true, "documentation": "The peer of a client that reaches the server, of any transport, which may still connect."},
+            {"name": "options", "type": "struct<ConnectOptions>", "documentation": "How the player meets the others."}
+          ],
+          "returns": {"type": "object<LobbyConnection>", "documentation": "The connection, which the caller releases."}
+        },
+        {
+          "name": "openServer",
+          "documentation": "Opens a lobby server, which serves the peers that `addPeer` gives it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<ServerOptions>", "documentation": "What the server takes."}
+          ],
+          "returns": {"type": "object<LobbyServer>", "documentation": "The server, which the caller releases."}
         }
       ]
     },

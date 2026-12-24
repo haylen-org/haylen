@@ -1,13 +1,19 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6b930de9f46ca2b9bdbe080befd8096d0a04e1e255550d76482abec26b8cbc21`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4e86f3a69c08b7a751d3ef34ffab0462e3c27f07015cb207ef4ba5e5d9e7d4d9`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/net/SocketClient.hpp"
 #include "haylen/net/SocketsClient.hpp"
+#include "haylen/net/UdpSocketClient.hpp"
+#include "haylen/net/WebSocketClient.hpp"
 
 namespace haylen::net {
 
@@ -38,18 +44,48 @@ class SocketsProvider {
         return {};
     }
 
+    [[nodiscard]] virtual WebSocketClient connectWebSocket(std::string_view url, const SocketsClient::WebSocketOptions& options, HaylenCallback events) = 0;
+    [[nodiscard]] virtual SocketClient connectSocket(std::string_view host, std::uint32_t port, const SocketsClient::SocketOptions& options, HaylenCallback events) = 0;
+    [[nodiscard]] virtual UdpSocketClient openUdpSocket(const SocketsClient::UdpSocketOptions& options, HaylenCallback events) = 0;
     [[nodiscard]] virtual std::uint64_t getOpenSocketCount() noexcept = 0;
 
   protected:
     SocketsProvider() = default;
 
   private:
+    static HaylenResult connectWebSocketEntry(void* self, HaylenString url, const HaylenNetSocketsWebSocketOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SocketsClient::kName, "connectWebSocket", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_SOCKETS_WEB_SOCKET_OPTIONS_TYPE, "haylen.net.Sockets.WebSocketOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SocketsProvider*>(self)->getKnownChains(), SocketsClient::kName, "connectWebSocket");
+            *result = static_cast<SocketsProvider*>(self)->connectWebSocket(haylen::core::ContractValues::fromC(url), SocketsClient::WebSocketOptions::fromC(*options), events).getObject();
+        });
+        // clang-format on
+    }
+
+    static HaylenResult connectSocketEntry(void* self, HaylenString host, uint32_t port, const HaylenNetSocketsSocketOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SocketsClient::kName, "connectSocket", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_SOCKETS_SOCKET_OPTIONS_TYPE, "haylen.net.Sockets.SocketOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SocketsProvider*>(self)->getKnownChains(), SocketsClient::kName, "connectSocket");
+            *result = static_cast<SocketsProvider*>(self)->connectSocket(haylen::core::ContractValues::fromC(host), port, SocketsClient::SocketOptions::fromC(*options), events).getObject();
+        });
+        // clang-format on
+    }
+
+    static HaylenResult openUdpSocketEntry(void* self, const HaylenNetSocketsUdpSocketOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SocketsClient::kName, "openUdpSocket", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_SOCKETS_UDP_SOCKET_OPTIONS_TYPE, "haylen.net.Sockets.UdpSocketOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SocketsProvider*>(self)->getKnownChains(), SocketsClient::kName, "openUdpSocket");
+            *result = static_cast<SocketsProvider*>(self)->openUdpSocket(SocketsClient::UdpSocketOptions::fromC(*options), events).getObject();
+        });
+        // clang-format on
+    }
+
     static uint64_t getOpenSocketCountEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SocketsClient::kName, "getOpenSocketCount", {}}, [&]() noexcept { return static_cast<SocketsProvider*>(self)->getOpenSocketCount(); });
     }
 
     [[nodiscard]] static const HaylenNetSocketsTable& getTable() noexcept {
-        static constexpr HaylenNetSocketsTable table{.getOpenSocketCount = &SocketsProvider::getOpenSocketCountEntry};
+        static constexpr HaylenNetSocketsTable table{.connectWebSocket = &SocketsProvider::connectWebSocketEntry, .connectSocket = &SocketsProvider::connectSocketEntry, .openUdpSocket = &SocketsProvider::openUdpSocketEntry, .getOpenSocketCount = &SocketsProvider::getOpenSocketCountEntry};
         return table;
     }
 };

@@ -1,12 +1,10 @@
 #include "net/SessionsService.hpp"
 
 #include <algorithm>
-#include <format>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/net/DirectSession.hpp"
@@ -18,23 +16,10 @@
 #include "haylen/net/WebSocketServer.hpp"
 #include "haylen/net/WebTransportServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
+#include "net/ContractArguments.hpp"
 #include "net/WebSocketProtocol.hpp"
 
 namespace haylen::net {
-
-template <std::invocable Call> auto SessionsService::checked(Call&& call) {
-    try {
-        return std::forward<Call>(call)();
-    } catch (const std::invalid_argument& error) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
-    }
-}
-
-template <typename Option, typename Value> void SessionsService::set(Option& option, Value value) {
-    if (value != Value{}) {
-        option = static_cast<Option>(value);
-    }
-}
 
 template <typename Event> void SessionsService::forward(HaylenSink events, const Event& event) noexcept {
     const std::string_view kind = core::EnumNames<decltype(event.kind)>::name(event.kind);
@@ -144,10 +129,10 @@ class SessionsService::Signalled final : public Held {
     Signalled(SessionsService& owner, std::shared_ptr<SignalledSession> value, Peer::Role place, std::uint32_t local) noexcept : Held(owner), session(std::move(value)), role(place), player(local) {}
 
     void connect(std::uint32_t other) override {
-        checked([&] { session->connect(other); });
+        ContractArguments::checked([&] { session->connect(other); });
     }
     void signal(std::uint32_t other, std::string_view text) override {
-        checked([&] { session->signal(other, text); });
+        ContractArguments::checked([&] { session->signal(other, text); });
     }
     void receive(HaylenSink events) noexcept override {
         session->receive([events](const SignalledSession::Event& event) { forward(events, event); });
@@ -211,7 +196,7 @@ class SessionsService::WebTransportHost final : public Held {
 
 // The tools of the network measure, simulate and record the peer as they do those of the app.
 PeerClient SessionsService::Held::addPeer() {
-    Peer peer = checked([this] { return open(); });
+    Peer peer = ContractArguments::checked([this] { return open(); });
     return service.plugin.getPeerWatch().watch(std::move(peer)).take();
 }
 
@@ -250,82 +235,82 @@ void SessionsService::stop() noexcept {
     sessions.clear();
 }
 
+KeyPair SessionsService::makeKeys() {
+    keys = UdpSession::makeKeyPair();
+    return {.secretKey = std::as_bytes(std::span(keys.secretKey)), .publicKey = std::as_bytes(std::span(keys.publicKey))};
+}
+
 SessionClient SessionsService::openUdp(const SessionsClient::UdpOptions& options) {
     if (!DirectSession::isSupported()) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This platform gives an app no UDP socket, as the page of a browser gives none, so it opens no UDP session. Open a session over WebSockets, WebRTC or WebTransport there.");
     }
 
     checkRole(options.role, false);
-    UdpSession::Options settings{.role = options.role, .host = std::string(options.host), .port = readPort(options.port)};
-    set(settings.maxMessageSize, options.maxMessageSize);
-    set(settings.maxClients, options.maxClients);
-    set(settings.timeout, options.timeout);
-    set(settings.resumeWindow, options.resumeWindow);
+    UdpSession::Options settings{.role = options.role, .host = std::string(options.host), .port = ContractArguments::readPort(options.port)};
+    ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
+    ContractArguments::set(settings.maxClients, options.maxClients);
+    ContractArguments::set(settings.timeout, options.timeout);
+    ContractArguments::set(settings.resumeWindow, options.resumeWindow);
     settings.resumeWindow = std::max(settings.resumeWindow, 0.0);
     settings.secretKey = readKey(options.secretKey, "secretKey");
     settings.serverKey = readKey(options.serverKey, "serverKey");
     settings.tokenKey = readKey(options.tokenKey, "tokenKey");
     settings.serverName = options.serverName;
     settings.token.assign(options.token.begin(), options.token.end());
-    set(settings.maxHandshakesPerSecond, options.maxHandshakesPerSecond);
-    set(settings.maxPacketsPerSecond, options.maxPacketsPerSecond);
+    ContractArguments::set(settings.maxHandshakesPerSecond, options.maxHandshakesPerSecond);
+    ContractArguments::set(settings.maxPacketsPerSecond, options.maxPacketsPerSecond);
     settings.stun = !options.ignoresStun;
-    return hold(checked([&] { return std::make_unique<Udp>(*this, plugin.createUdpSession(std::move(settings))); }));
+    return hold(ContractArguments::checked([&] { return std::make_unique<Udp>(*this, plugin.createUdpSession(std::move(settings))); }));
 }
 
 SessionClient SessionsService::openWebSocket(const SessionsClient::WebSocketOptions& options) {
     checkRole(options.role, false);
     if (options.role == Peer::Role::Client) {
         WebSocket::Options settings;
-        set(settings.maxMessageSize, options.maxMessageSize);
-        set(settings.connectTimeout, options.connectTimeout);
-        return hold(checked([&] { return std::make_unique<WebSocketClient>(*this, std::string(options.url), std::move(settings)); }));
+        ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
+        ContractArguments::set(settings.connectTimeout, options.connectTimeout);
+        return hold(ContractArguments::checked([&] { return std::make_unique<WebSocketClient>(*this, std::string(options.url), std::move(settings)); }));
     }
 
-    WebSocketServer::Options settings{.port = readPort(options.port), .certificateFile = std::string(options.certificateFile), .keyFile = std::string(options.keyFile)};
-    set(settings.host, options.host);
-    set(settings.maxMessageSize, options.maxMessageSize);
-    return hold(checked([&] { return std::make_unique<WebSocketHost>(*this, plugin.createWebSocketServer(settings)); }));
+    WebSocketServer::Options settings{.port = ContractArguments::readPort(options.port), .certificateFile = std::string(options.certificateFile), .keyFile = std::string(options.keyFile)};
+    ContractArguments::set(settings.host, options.host);
+    ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
+    return hold(ContractArguments::checked([&] { return std::make_unique<WebSocketHost>(*this, plugin.createWebSocketServer(settings)); }));
 }
 
 SessionClient SessionsService::openWebRtc(const SessionsClient::WebRtcOptions& options) {
     checkRole(options.role, true);
-    WebRtcSession::Options settings{.localAddresses = options.localAddresses};
-    for (const HaylenNetSessionsIceServer& item : options.iceServers) {
-        const auto server = SessionsClient::IceServer::fromC(item);
-        settings.iceServers.push_back({.urls = readTexts(server.urls), .username = std::string(server.username), .credential = std::string(server.credential)});
-    }
-
-    return hold(checked([&] { return std::make_unique<Signalled>(*this, plugin.createWebRtcSession(settings), options.role, options.player); }));
+    WebRtcSession::Options settings{.iceServers = ContractArguments::readIceServers(options.iceServers), .localAddresses = options.localAddresses};
+    return hold(ContractArguments::checked([&] { return std::make_unique<Signalled>(*this, plugin.createWebRtcSession(settings), options.role, options.player); }));
 }
 
 SessionClient SessionsService::openDirect(const SessionsClient::DirectOptions& options) {
     checkRole(options.role, true);
-    DirectSession::Options settings{.stunServers = readTexts(options.stunServers), .localAddresses = options.localAddresses};
-    set(settings.maxMessageSize, options.maxMessageSize);
-    set(settings.timeout, options.timeout);
-    set(settings.maxPacketsPerSecond, options.maxPacketsPerSecond);
-    return hold(checked([&] { return std::make_unique<Signalled>(*this, plugin.createDirectSession(std::move(settings)), options.role, options.player); }));
+    DirectSession::Options settings{.stunServers = ContractArguments::readTexts(options.stunServers), .localAddresses = options.localAddresses};
+    ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
+    ContractArguments::set(settings.timeout, options.timeout);
+    ContractArguments::set(settings.maxPacketsPerSecond, options.maxPacketsPerSecond);
+    return hold(ContractArguments::checked([&] { return std::make_unique<Signalled>(*this, plugin.createDirectSession(std::move(settings)), options.role, options.player); }));
 }
 
 SessionClient SessionsService::openWebTransport(const SessionsClient::WebTransportOptions& options) {
     checkRole(options.role, false);
     if (options.role == Peer::Role::Client) {
-        WebTransportSession::Options settings{.url = std::string(options.url), .serverCertificateHashes = readTexts(options.serverCertificateHashes), .fallbackUrl = std::string(options.fallbackUrl)};
-        set(settings.serverPlayer, options.serverPlayer);
-        set(settings.keepAlive, options.keepAlive);
+        WebTransportSession::Options settings{.url = std::string(options.url), .serverCertificateHashes = ContractArguments::readTexts(options.serverCertificateHashes), .fallbackUrl = std::string(options.fallbackUrl)};
+        ContractArguments::set(settings.serverPlayer, options.serverPlayer);
+        ContractArguments::set(settings.keepAlive, options.keepAlive);
         settings.keepAlive = std::max(settings.keepAlive, 0.0F);
-        return hold(checked([&] { return std::make_unique<WebTransportClient>(*this, plugin.createWebTransportSession(std::move(settings)), options.player); }));
+        return hold(ContractArguments::checked([&] { return std::make_unique<WebTransportClient>(*this, plugin.createWebTransportSession(std::move(settings)), options.player); }));
     }
 
-    WebTransportServer::Options settings{.port = readPort(options.port), .certificateFile = std::string(options.certificateFile), .keyFile = std::string(options.keyFile)};
-    set(settings.host, options.host);
-    set(settings.maxMessageSize, options.maxMessageSize);
-    set(settings.maxConnections, options.maxConnections);
+    WebTransportServer::Options settings{.port = ContractArguments::readPort(options.port), .certificateFile = std::string(options.certificateFile), .keyFile = std::string(options.keyFile)};
+    ContractArguments::set(settings.host, options.host);
+    ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
+    ContractArguments::set(settings.maxConnections, options.maxConnections);
     settings.certificate = options.developmentCertificate ? WebTransportServer::Certificate::Development : WebTransportServer::Certificate::Files;
-    set(settings.keepAlive, options.keepAlive);
+    ContractArguments::set(settings.keepAlive, options.keepAlive);
     settings.keepAlive = std::max(settings.keepAlive, 0.0F);
-    return hold(checked([&] { return std::make_unique<WebTransportHost>(*this, plugin.createWebTransportServer(std::move(settings))); }));
+    return hold(ContractArguments::checked([&] { return std::make_unique<WebTransportHost>(*this, plugin.createWebTransportServer(std::move(settings))); }));
 }
 
 void SessionsService::write(HaylenSink events, const SessionClient::Event& event) noexcept {
@@ -341,36 +326,12 @@ void SessionsService::checkRole(PeerClient::Role role, bool members) {
     }
 }
 
-int SessionsService::readPort(std::uint32_t port) {
-    if (port > kMaxPort) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A session takes a port from 0 to {}, and {} is not one.", kMaxPort, port));
-    }
-
-    return static_cast<int>(port);
-}
-
 std::optional<UdpSession::Key> SessionsService::readKey(std::span<const std::byte> bytes, std::string_view name) {
     if (bytes.empty()) {
         return std::nullopt;
     }
 
-    if (bytes.size() != kKeySize) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The key \"{}\" of a UDP session has {} bytes, and {} bytes are none.", name, kKeySize, bytes.size()));
-    }
-
-    UdpSession::Key key{};
-    std::ranges::transform(bytes, key.begin(), [](std::byte value) { return std::to_integer<std::uint8_t>(value); });
-    return key;
-}
-
-std::vector<std::string> SessionsService::readTexts(std::span<const HaylenString> texts) {
-    std::vector<std::string> read;
-    read.reserve(texts.size());
-    for (const HaylenString& text : texts) {
-        read.emplace_back(core::ContractValues::fromC(text));
-    }
-
-    return read;
+    return ContractArguments::readKey(bytes, name);
 }
 
 SessionClient SessionsService::hold(std::unique_ptr<Held> session) {

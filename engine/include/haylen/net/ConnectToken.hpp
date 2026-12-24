@@ -44,8 +44,15 @@ class ConnectToken final {
     // Signs a token for the server named `server` that expires at `expiresAt` with a nonce of random bytes. Throws `std::invalid_argument` for an empty server name or one longer than 255 bytes, and for data larger than `kMaxDataSize` bytes.
     [[nodiscard]] static std::vector<std::byte> sign(std::string_view server, std::int64_t expiresAt, std::span<const std::byte> data, const Key& secretKey);
 
+    // Signs a token as `sign` does, which expires the seconds after the time of the system. Throws `std::invalid_argument` for a time that is not above 0 and at most 100 years too.
+    [[nodiscard]] static std::vector<std::byte> signFor(std::string_view server, double expiresIn, std::span<const std::byte> data, const Key& secretKey);
+
     // Answers the claims of a token whose signature the public key verifies, and nothing for a token that breaks the form or that another key signed. The expiry and the server are left to the caller.
     [[nodiscard]] static std::optional<Claims> verify(std::span<const std::byte> token, const Key& publicKey);
+
+  private:
+    // The seconds of 100 years.
+    static constexpr double kLongestLife = 3155760000.0;
 };
 
 } // namespace haylen::net

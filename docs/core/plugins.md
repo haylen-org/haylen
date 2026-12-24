@@ -533,12 +533,14 @@ The built-in plugins provide these services to the plugins of the engine:
 | `haylen.navigation3d.Backends3D` | `haylen.navigation3d` | Adds the backends of 3D navigation of plugins by name under an owner, which the key `navigation3d.backend` of `haylen.json` picks for new meshes, finds a backend by its name, the built-in `recast` among them, and removes a backend, whose meshes keep working, as [backends](../3d/navigation.md#backends) describes. |
 | `haylen.navigation3d.NavMeshes3D` | `haylen.navigation3d` | Finds the mesh, the crowd and the origin that a world of nodes holds under a name, gives a world a mesh, shares the meshes and the crowds of 3D that somebody hands a plugin as objects of the registered types `NavMesh3D` and `Crowd3D`, such as the asset of a `.navmesh` file, and hands out the ones that the plugin made as such objects, as [meshes and agents of the app from plugins](../3d/navigation.md#meshes-and-agents-of-the-app-from-plugins) shows. |
 | `haylen.net.Authenticators` | `haylen.net` | Adds the ways to sign the player in by name under an owner, finds one by its name and removes them by their handles, as [authenticators of plugins](../network/architecture.md#authenticators-of-plugins) describes. |
+| `haylen.net.ConnectTokens` | `haylen.net` | Makes the keys of a backend and signs and verifies the tokens that let a player join a UDP server, as [connect tokens](../network/architecture.md#connect-tokens) describes. |
 | `haylen.net.Http` | `haylen.net` | Sends HTTP requests on the event loop with a callback that hears the answer, changes or answers a request from an interceptor and cancels one, as [networking](../network/networking.md) describes. |
 | `haylen.net.HttpInterceptors` | `haylen.net` | Adds the interceptors of every HTTP request of the engine by name under an owner, finds one by its name and removes them by their handles, as [interceptors](../network/networking.md#interceptors) describes. |
+| `haylen.net.Lobbies` | `haylen.net` | Connects a player to the lobby server of a game under a name and opens such a server, as [the lobby server](../network/architecture.md#the-lobby-server) describes. |
 | `haylen.net.Matchmakers` | `haylen.net` | Adds the places where players meet before a match by name under an owner, finds one by its name and removes them by their handles, as [matchmakers of plugins](../network/architecture.md#matchmakers-of-plugins) describes. |
 | `haylen.net.Peers` | `haylen.net` | Shares the peers of the app and of its plugins by name under an owner, finds one by its name and removes them by their handles, as [shared peers](../network/architecture.md#shared-peers) describes. |
 | `haylen.net.Sessions` | `haylen.net` | Opens the sessions of players of the engine over UDP, WebSockets, WebRTC, WebTransport and direct connections, as a server, a client or a member, as [sessions of plugins](../network/architecture.md#sessions-of-plugins) describes. |
-| `haylen.net.Sockets` | `haylen.net` | Tells how many sockets of the engine are open. |
+| `haylen.net.Sockets` | `haylen.net` | Opens WebSockets, TCP connections and UDP sockets, publishes the connections of every WebSocket and tells how many sockets of the engine are open, as [sockets of plugins](../network/networking.md#sockets-of-plugins) describes. |
 | `haylen.net.Transports` | `haylen.net` | Adds the transports that carry the messages of matches by name under an owner, finds one by its name and removes them by their handles, as [transports of plugins](../network/architecture.md#transports-of-plugins) describes. |
 | `haylen.nodes.ComponentTypes` | `haylen.nodes` | Adds component types of nodes of both dimensions by name under an owner, whose objects make the values of each component, run the components of each tree once for each phase with their nodes as objects of the registered types `Node2D` and `Node3D`, and tell whether one moves by itself, removes them by their handles, tells the events of their components and lists the events of every type, as [component types of plugins](../2d/nodes.md#component-types-of-plugins) describes. |
 | `haylen.nodes.Origins3D` | `haylen.nodes` | Reads and moves the origin of a tree of 3D nodes in 64 bits, moves it with a node that it follows and publishes `OriginShifted` with every move, as [worlds of many kilometers](../3d/world-cells.md#worlds-of-many-kilometers) describes. |
@@ -713,29 +715,33 @@ An app replaces a part of the engine with a plugin of its own that provides or w
 - **A door for code of any language.** The other services hand plugins the objects that scripts and C++ reach through their own modules and classes, such as `haylen.graphics2d.DrawLists2D`, `haylen.nodes.Trees`, `haylen.input.ActionMaps`, `haylen.ui.Guis` and `haylen.core.Log`. The engine draws, moves and asks those objects many times in a frame, so its own code never goes through the contract, and a wrapper hears the calls of plugins alone. A plugin that changes these parts for the whole app adds to the registry of the subsystem, which [every extension point](extending.md#every-extension-point) lists, such as a kind of component, a filter of the input, a sink of the log or an asset type in the place of one of the engine. A plugin that changes what scripts see gives them its own module with the function `replace` of [`haylen.lua.Modules`](lua.md#a-module-of-a-plugin-of-any-language).
 
 ```cpp
-// The sockets of the app, which count the sockets of a network of its own.
-class StudioSockets final : public haylen::core::Plugin, public haylen::net::SocketsProvider {
+// The resume store of the app, which keeps the state of the scenes in the storage of the studio.
+class StudioResume final : public haylen::core::Plugin, public haylen::storage::ResumeStoreProvider {
   public:
     void define(haylen::core::PluginDefinition& definition) override {
-        definition.setId("my-studio.sockets");
-        definition.provide(haylen::net::SocketsClient::kName, SocketsProvider::getObject());
+        definition.setId("my-studio.resume");
+        definition.provide(haylen::storage::ResumeStoreClient::kName, ResumeStoreProvider::getObject());
     }
 
-    std::uint64_t getOpenSocketCount() noexcept override {
-        return studioNetwork.getOpenCount();
+    void keep(std::string_view section, std::string_view value) override {
+        studioStorage.write(section, value);
+    }
+
+    [[nodiscard]] haylen::storage::ResumeStoreClient::Restored getRestored(std::string_view section) override {
+        return {.value = studioStorage.read(section), .age = studioStorage.getAge(section)};
     }
 
   private:
-    StudioNetwork studioNetwork;
+    StudioStorage studioStorage;
 };
 
 void App::configurePlugins(haylen::core::PluginSet& set) {
-    set.add(std::make_unique<StudioSockets>());
-    set.choose(haylen::net::SocketsClient::kName, "my-studio.sockets");
+    set.add(std::make_unique<StudioResume>());
+    set.choose(haylen::storage::ResumeStoreClient::kName, "my-studio.resume");
 }
 ```
 
-Without the `choose`, the set holds two providers of `haylen.net.Sockets` and the engine refuses it with the problem `TwoProviders` and both ids. A plugin that changes one detail of a service wraps it instead, as [wrapping a service](#wrapping-a-service) shows, and needs no choice. An app that leaves a part of the engine out removes its plugin by id, such as `set.remove("haylen.video")`, or names it in `engine.remove` of `haylen.json`.
+Without the `choose`, the set holds two providers of `haylen.storage.ResumeStore` and the engine refuses it with the problem `TwoProviders` and both ids. A plugin that changes one detail of a service wraps it instead, as [wrapping a service](#wrapping-a-service) shows, and needs no choice. An app that leaves a part of the engine out removes its plugin by id, such as `set.remove("haylen.video")`, or names it in `engine.remove` of `haylen.json`.
 
 A Lua app replaces a service of the contract without C++: the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives the service from a table when `parts.lua.provides` of its `plugin.json` declares it, and `engine.choose` of `haylen.json` picks it over the provider of the engine.
 

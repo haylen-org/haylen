@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `92bc85917e0f57dad020ac0cc5527ebd40a1d350b0b2ea7333d43fedc291e8a2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `212c2ec0ae4adf4e67bc90945def1fd301faa95523d16a6806ed8caa445f8935`.
 #pragma once
 
 #include <array>
@@ -62,8 +62,10 @@
 #include "haylen/lua/localization/ScriptedFormatterProvider.hpp"
 #include "haylen/lua/localization/ScriptedPluralRulesProvider.hpp"
 #include "haylen/lua/net/ScriptedAuthenticatorsProvider.hpp"
+#include "haylen/lua/net/ScriptedConnectTokensProvider.hpp"
 #include "haylen/lua/net/ScriptedHttpInterceptorsProvider.hpp"
 #include "haylen/lua/net/ScriptedHttpProvider.hpp"
+#include "haylen/lua/net/ScriptedLobbiesProvider.hpp"
 #include "haylen/lua/net/ScriptedMatchmakersProvider.hpp"
 #include "haylen/lua/net/ScriptedPeersProvider.hpp"
 #include "haylen/lua/net/ScriptedSessionsProvider.hpp"
@@ -288,6 +290,12 @@ class ScriptedProviders final {
         }
         if (service == "haylen.net.Sessions") {
             return std::make_unique<haylen::lua::net::ScriptedSessionsProvider>();
+        }
+        if (service == "haylen.net.ConnectTokens") {
+            return std::make_unique<haylen::lua::net::ScriptedConnectTokensProvider>();
+        }
+        if (service == "haylen.net.Lobbies") {
+            return std::make_unique<haylen::lua::net::ScriptedLobbiesProvider>();
         }
         if (service == "haylen.net.Peers") {
             return std::make_unique<haylen::lua::net::ScriptedPeersProvider>();

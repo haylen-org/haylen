@@ -37,7 +37,7 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/SocketsClient.hpp"
-#include "haylen/net/SocketsProvider.hpp"
+#include "haylen/test/FakeNetSockets.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "runtime/Player.hpp"
 #include "support/DefinedPlugin.hpp"
@@ -58,18 +58,21 @@ class EnginePluginsTest : public ::testing::Test {
     };
 
     // The sockets of an app, which provide `haylen.net.Sockets` in place of the network of the engine.
-    class Sockets final : public Plugin, public net::SocketsProvider {
+    class Sockets final : public Plugin {
       public:
-        void define(PluginDefinition& definition) override {
-            definition.setId("test.sockets");
-            definition.provide(net::SocketsClient::kName, SocketsProvider::getObject());
+        Sockets() {
+            sockets.answers.getOpenSocketCount = [] { return kOpenSockets; };
         }
 
-        std::uint64_t getOpenSocketCount() noexcept override {
-            return kOpenSockets;
+        void define(PluginDefinition& definition) override {
+            definition.setId("test.sockets");
+            definition.provide(net::SocketsClient::kName, sockets.getObject());
         }
 
         static constexpr std::uint64_t kOpenSockets = 7;
+
+      private:
+        test::FakeNetSockets sockets;
     };
 
     // The table of the service `test.Adder`, which plugins provide and wrap through the layer of C.

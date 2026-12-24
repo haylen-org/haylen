@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0e890d4a15915c5fe29200de2f1c2b27d34dfefd80f48998ac2567c3eaee741b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `04e7eba6eba82d5be5875671a59f439a6496ca45061a34f65e04ef475c26f9da`.
 #pragma once
 
 #include <array>
@@ -103,19 +103,26 @@
 #include "haylen/lua/localization/PluralRulesClientBinding.hpp"
 #include "haylen/lua/net/AuthenticatorClientBinding.hpp"
 #include "haylen/lua/net/AuthenticatorsClientBinding.hpp"
+#include "haylen/lua/net/ConnectTokensClientBinding.hpp"
 #include "haylen/lua/net/HttpClientBinding.hpp"
 #include "haylen/lua/net/HttpInterceptorClientBinding.hpp"
 #include "haylen/lua/net/HttpInterceptorsClientBinding.hpp"
+#include "haylen/lua/net/LobbiesClientBinding.hpp"
 #include "haylen/lua/net/LobbyClientBinding.hpp"
+#include "haylen/lua/net/LobbyConnectionClientBinding.hpp"
+#include "haylen/lua/net/LobbyServerClientBinding.hpp"
 #include "haylen/lua/net/MatchmakerClientBinding.hpp"
 #include "haylen/lua/net/MatchmakersClientBinding.hpp"
 #include "haylen/lua/net/PeerClientBinding.hpp"
 #include "haylen/lua/net/PeersClientBinding.hpp"
 #include "haylen/lua/net/SessionClientBinding.hpp"
 #include "haylen/lua/net/SessionsClientBinding.hpp"
+#include "haylen/lua/net/SocketClientBinding.hpp"
 #include "haylen/lua/net/SocketsClientBinding.hpp"
 #include "haylen/lua/net/TransportClientBinding.hpp"
 #include "haylen/lua/net/TransportsClientBinding.hpp"
+#include "haylen/lua/net/UdpSocketClientBinding.hpp"
+#include "haylen/lua/net/WebSocketClientBinding.hpp"
 #include "haylen/lua/nodes/ComponentTypesClientBinding.hpp"
 #include "haylen/lua/platform/AccessibilityClientBinding.hpp"
 #include "haylen/lua/platform/AppOutputsClientBinding.hpp"
@@ -331,6 +338,8 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::net::SocketsClientBinding::kMetatable, haylen::lua::net::SocketsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::TransportsClientBinding::kMetatable, haylen::lua::net::TransportsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::SessionsClientBinding::kMetatable, haylen::lua::net::SessionsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::ConnectTokensClientBinding::kMetatable, haylen::lua::net::ConnectTokensClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::LobbiesClientBinding::kMetatable, haylen::lua::net::LobbiesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::PeersClientBinding::kMetatable, haylen::lua::net::PeersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::MatchmakersClientBinding::kMetatable, haylen::lua::net::MatchmakersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::AuthenticatorsClientBinding::kMetatable, haylen::lua::net::AuthenticatorsClientBinding::getMethods());
@@ -338,8 +347,13 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::net::HttpInterceptorsClientBinding::kMetatable, haylen::lua::net::HttpInterceptorsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::PeerClientBinding::kMetatable, haylen::lua::net::PeerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::SessionClientBinding::kMetatable, haylen::lua::net::SessionClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::WebSocketClientBinding::kMetatable, haylen::lua::net::WebSocketClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::SocketClientBinding::kMetatable, haylen::lua::net::SocketClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::UdpSocketClientBinding::kMetatable, haylen::lua::net::UdpSocketClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::TransportClientBinding::kMetatable, haylen::lua::net::TransportClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::LobbyClientBinding::kMetatable, haylen::lua::net::LobbyClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::LobbyConnectionClientBinding::kMetatable, haylen::lua::net::LobbyConnectionClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::LobbyServerClientBinding::kMetatable, haylen::lua::net::LobbyServerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::MatchmakerClientBinding::kMetatable, haylen::lua::net::MatchmakerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::AuthenticatorClientBinding::kMetatable, haylen::lua::net::AuthenticatorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::HttpInterceptorClientBinding::kMetatable, haylen::lua::net::HttpInterceptorClientBinding::getMethods());

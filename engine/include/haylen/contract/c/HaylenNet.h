@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `15f86424be8b8807777d7d6ef88de41ec94f0c1dd361af646fcff89c7df9b269`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7e1ddae63aaa3647804a471a54aa65173f2d7dfd86b7fddb1c22df8445095ad6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,10 +8,20 @@
 extern "C" {
 #endif
 
-// The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
+// The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets, the TCP connections and the UDP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
 
 // Why a call, a connection or a session of the network failed. The errors of the calls of a peer carry the same names as their code.
 enum HaylenNetFailureCode { HAYLEN_NET_FAILURE_CODE_FAILED = 0, HAYLEN_NET_FAILURE_CODE_TIMEOUT = 1, HAYLEN_NET_FAILURE_CODE_NOT_OPEN = 2, HAYLEN_NET_FAILURE_CODE_TOO_LARGE = 3, HAYLEN_NET_FAILURE_CODE_BUSY = 4, HAYLEN_NET_FAILURE_CODE_BAD_DATA = 5, HAYLEN_NET_FAILURE_CODE_SERVER_FULL = 6, HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH = 7, HAYLEN_NET_FAILURE_CODE_SESSION_EXPIRED = 8, HAYLEN_NET_FAILURE_CODE_SERVER_MISMATCH = 9, HAYLEN_NET_FAILURE_CODE_TOKEN_REQUIRED = 10, HAYLEN_NET_FAILURE_CODE_TOKEN_INVALID = 11, HAYLEN_NET_FAILURE_CODE_TOKEN_EXPIRED = 12, HAYLEN_NET_FAILURE_CODE_TOKEN_USED = 13 };
+
+// A secret key with its public key.
+typedef struct HaylenNetKeyPair {
+    HaylenStruct header;
+    HaylenBytes secretKey;
+    HaylenBytes publicKey;
+} HaylenNetKeyPair;
+
+// The id of the type of `HaylenNetKeyPair`, the hash of `haylen.net.KeyPair`.
+static const uint64_t HAYLEN_NET_KEY_PAIR_TYPE = 0xF8ACC12AA01522DCULL;
 
 // The place of a peer in its session.
 enum HaylenNetPeerRole { HAYLEN_NET_PEER_ROLE_SERVER = 0, HAYLEN_NET_PEER_ROLE_CLIENT = 1, HAYLEN_NET_PEER_ROLE_MEMBER = 2 };
@@ -63,6 +73,70 @@ typedef struct HaylenNetSessionEvent {
 // The id of the type of `HaylenNetSessionEvent`, the hash of `haylen.net.Session.Event`.
 static const uint64_t HAYLEN_NET_SESSION_EVENT_TYPE = 0x21D66176C28A8275ULL;
 
+// Where the WebSocket is.
+enum HaylenNetWebSocketState { HAYLEN_NET_WEB_SOCKET_STATE_CONNECTING = 0, HAYLEN_NET_WEB_SOCKET_STATE_OPEN = 1, HAYLEN_NET_WEB_SOCKET_STATE_CLOSING = 2, HAYLEN_NET_WEB_SOCKET_STATE_CLOSED = 3, HAYLEN_NET_WEB_SOCKET_STATE_RECONNECTING = 4 };
+
+// The kind of a message.
+enum HaylenNetWebSocketMessageKind { HAYLEN_NET_WEB_SOCKET_MESSAGE_KIND_TEXT = 0, HAYLEN_NET_WEB_SOCKET_MESSAGE_KIND_BINARY = 1 };
+
+// What happened to the WebSocket.
+enum HaylenNetWebSocketEventKind { HAYLEN_NET_WEB_SOCKET_EVENT_KIND_OPENED = 0, HAYLEN_NET_WEB_SOCKET_EVENT_KIND_RECEIVED = 1, HAYLEN_NET_WEB_SOCKET_EVENT_KIND_FAILED = 2, HAYLEN_NET_WEB_SOCKET_EVENT_KIND_PONGED = 3, HAYLEN_NET_WEB_SOCKET_EVENT_KIND_DISCONNECTED = 4, HAYLEN_NET_WEB_SOCKET_EVENT_KIND_RECONNECTING = 5, HAYLEN_NET_WEB_SOCKET_EVENT_KIND_CLOSED = 6 };
+
+// What happened to the WebSocket, with what it carries, which stays valid while the callback runs.
+typedef struct HaylenNetWebSocketEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenBytes data;
+    uint32_t message;
+    uint32_t failure;
+    int32_t code;
+    HaylenString text;
+    int32_t attempt;
+    float delay;
+} HaylenNetWebSocketEvent;
+
+// The id of the type of `HaylenNetWebSocketEvent`, the hash of `haylen.net.WebSocket.Event`.
+static const uint64_t HAYLEN_NET_WEB_SOCKET_EVENT_TYPE = 0x1AD05EBBF74BC532ULL;
+
+// Where the connection is.
+enum HaylenNetSocketState { HAYLEN_NET_SOCKET_STATE_CONNECTING = 0, HAYLEN_NET_SOCKET_STATE_OPEN = 1, HAYLEN_NET_SOCKET_STATE_CLOSED = 2 };
+
+// How the connection protects its bytes.
+enum HaylenNetSocketSecurity { HAYLEN_NET_SOCKET_SECURITY_PLAIN = 0, HAYLEN_NET_SOCKET_SECURITY_TLS = 1, HAYLEN_NET_SOCKET_SECURITY_TLS_UNVERIFIED = 2 };
+
+// What happened to the connection.
+enum HaylenNetSocketEventKind { HAYLEN_NET_SOCKET_EVENT_KIND_OPENED = 0, HAYLEN_NET_SOCKET_EVENT_KIND_RECEIVED = 1, HAYLEN_NET_SOCKET_EVENT_KIND_ENDED = 2, HAYLEN_NET_SOCKET_EVENT_KIND_FAILED = 3, HAYLEN_NET_SOCKET_EVENT_KIND_CLOSED = 4 };
+
+// What happened to the connection, with what it carries, which stays valid while the callback runs.
+typedef struct HaylenNetSocketEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenBytes data;
+    HaylenString text;
+} HaylenNetSocketEvent;
+
+// The id of the type of `HaylenNetSocketEvent`, the hash of `haylen.net.Socket.Event`.
+static const uint64_t HAYLEN_NET_SOCKET_EVENT_TYPE = 0x2AA998FAF6C95146ULL;
+
+// Where the socket is.
+enum HaylenNetUdpSocketState { HAYLEN_NET_UDP_SOCKET_STATE_BINDING = 0, HAYLEN_NET_UDP_SOCKET_STATE_OPEN = 1, HAYLEN_NET_UDP_SOCKET_STATE_CLOSED = 2 };
+
+// What happened to the socket.
+enum HaylenNetUdpSocketEventKind { HAYLEN_NET_UDP_SOCKET_EVENT_KIND_OPENED = 0, HAYLEN_NET_UDP_SOCKET_EVENT_KIND_RECEIVED = 1, HAYLEN_NET_UDP_SOCKET_EVENT_KIND_FAILED = 2, HAYLEN_NET_UDP_SOCKET_EVENT_KIND_CLOSED = 3 };
+
+// What happened to the socket, with what it carries, which stays valid while the callback runs.
+typedef struct HaylenNetUdpSocketEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenBytes data;
+    HaylenString host;
+    uint32_t port;
+    HaylenString text;
+} HaylenNetUdpSocketEvent;
+
+// The id of the type of `HaylenNetUdpSocketEvent`, the hash of `haylen.net.UdpSocket.Event`.
+static const uint64_t HAYLEN_NET_UDP_SOCKET_EVENT_TYPE = 0x49E366D00342B327ULL;
+
 // What happened to the lobby.
 enum HaylenNetLobbyEventKind { HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED = 0, HAYLEN_NET_LOBBY_EVENT_KIND_FAILED = 1, HAYLEN_NET_LOBBY_EVENT_KIND_JOINED = 2, HAYLEN_NET_LOBBY_EVENT_KIND_LEFT = 3, HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED = 4, HAYLEN_NET_LOBBY_EVENT_KIND_OWNER_CHANGED = 5, HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED = 6 };
 
@@ -81,6 +155,21 @@ typedef struct HaylenNetLobbyEvent {
 
 // The id of the type of `HaylenNetLobbyEvent`, the hash of `haylen.net.Lobby.Event`.
 static const uint64_t HAYLEN_NET_LOBBY_EVENT_TYPE = 0x0FB8A3EB091AF069ULL;
+
+// Where the connection is.
+enum HaylenNetLobbyConnectionState { HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTING = 0, HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTED = 1, HAYLEN_NET_LOBBY_CONNECTION_STATE_CLOSED = 2 };
+
+// How busy the server is.
+typedef struct HaylenNetLobbyServerStats {
+    HaylenStruct header;
+    uint32_t players;
+    uint32_t lobbies;
+    uint32_t members;
+    uint64_t relayedBytes;
+} HaylenNetLobbyServerStats;
+
+// The id of the type of `HaylenNetLobbyServerStats`, the hash of `haylen.net.LobbyServer.Stats`.
+static const uint64_t HAYLEN_NET_LOBBY_SERVER_STATS_TYPE = 0x5FCDAAF324F7D1DDULL;
 
 // Who finds a lobby.
 enum HaylenNetMatchmakerVisibility { HAYLEN_NET_MATCHMAKER_VISIBILITY_PUBLIC = 0, HAYLEN_NET_MATCHMAKER_VISIBILITY_FRIENDS = 1, HAYLEN_NET_MATCHMAKER_VISIBILITY_PRIVATE = 2 };
@@ -134,6 +223,55 @@ typedef struct HaylenNetAuthenticatorSignIn {
 
 // The id of the type of `HaylenNetAuthenticatorSignIn`, the hash of `haylen.net.Authenticator.SignIn`.
 static const uint64_t HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE = 0x7FE7EF4F09905C48ULL;
+
+// Whether and how a WebSocket connects again after its connection dropped or an attempt failed, until the plugin closes it.
+typedef struct HaylenNetSocketsReconnect {
+    HaylenStruct header;
+    bool enabled;
+    float initialDelay;
+    float maxDelay;
+    float multiplier;
+    float jitter;
+    int32_t maxAttempts;
+} HaylenNetSocketsReconnect;
+
+// The id of the type of `HaylenNetSocketsReconnect`, the hash of `haylen.net.Sockets.Reconnect`.
+static const uint64_t HAYLEN_NET_SOCKETS_RECONNECT_TYPE = 0x6A6C3C1215452726ULL;
+
+// How a WebSocket connects.
+typedef struct HaylenNetSocketsWebSocketOptions {
+    HaylenStruct header;
+    const HaylenString* protocols;
+    size_t protocolsCount;
+    uint64_t maxMessageSize;
+    float connectTimeout;
+    HaylenNetSocketsReconnect reconnect;
+} HaylenNetSocketsWebSocketOptions;
+
+// The id of the type of `HaylenNetSocketsWebSocketOptions`, the hash of `haylen.net.Sockets.WebSocketOptions`.
+static const uint64_t HAYLEN_NET_SOCKETS_WEB_SOCKET_OPTIONS_TYPE = 0x77E2FF991A488C4EULL;
+
+// How a TCP connection opens.
+typedef struct HaylenNetSocketsSocketOptions {
+    HaylenStruct header;
+    uint32_t security;
+    float connectTimeout;
+    bool noDelay;
+} HaylenNetSocketsSocketOptions;
+
+// The id of the type of `HaylenNetSocketsSocketOptions`, the hash of `haylen.net.Sockets.SocketOptions`.
+static const uint64_t HAYLEN_NET_SOCKETS_SOCKET_OPTIONS_TYPE = 0xEB3FE30599752012ULL;
+
+// Where a UDP socket receives.
+typedef struct HaylenNetSocketsUdpSocketOptions {
+    HaylenStruct header;
+    HaylenString host;
+    uint32_t port;
+    bool broadcast;
+} HaylenNetSocketsUdpSocketOptions;
+
+// The id of the type of `HaylenNetSocketsUdpSocketOptions`, the hash of `haylen.net.Sockets.UdpSocketOptions`.
+static const uint64_t HAYLEN_NET_SOCKETS_UDP_SOCKET_OPTIONS_TYPE = 0xED2E6A6A9104B555ULL;
 
 // A WebSocket connected, at its first connection or after it reconnected.
 typedef struct HaylenNetSocketsWebSocketConnected {
@@ -279,6 +417,56 @@ typedef struct HaylenNetSessionsWebTransportOptions {
 // The id of the type of `HaylenNetSessionsWebTransportOptions`, the hash of `haylen.net.Sessions.WebTransportOptions`.
 static const uint64_t HAYLEN_NET_SESSIONS_WEB_TRANSPORT_OPTIONS_TYPE = 0xDD5B1AB9AFF43121ULL;
 
+// What a token says.
+typedef struct HaylenNetConnectTokensTokenOptions {
+    HaylenStruct header;
+    HaylenString server;
+    double expiresIn;
+    HaylenBytes data;
+} HaylenNetConnectTokensTokenOptions;
+
+// The id of the type of `HaylenNetConnectTokensTokenOptions`, the hash of `haylen.net.ConnectTokens.TokenOptions`.
+static const uint64_t HAYLEN_NET_CONNECT_TOKENS_TOKEN_OPTIONS_TYPE = 0x537AE9749D2B1BB2ULL;
+
+// What a token says once its signature is checked.
+typedef struct HaylenNetConnectTokensClaims {
+    HaylenStruct header;
+    HaylenString server;
+    int64_t expiresAt;
+    HaylenBytes data;
+} HaylenNetConnectTokensClaims;
+
+// The id of the type of `HaylenNetConnectTokensClaims`, the hash of `haylen.net.ConnectTokens.Claims`.
+static const uint64_t HAYLEN_NET_CONNECT_TOKENS_CLAIMS_TYPE = 0x9DBDFCC267408E4EULL;
+
+// How a player meets the others of the server.
+typedef struct HaylenNetLobbiesConnectOptions {
+    HaylenStruct header;
+    HaylenString playerName;
+    bool relayedOnly;
+    const HaylenNetSessionsIceServer* iceServers;
+    size_t iceServersCount;
+    bool localAddresses;
+} HaylenNetLobbiesConnectOptions;
+
+// The id of the type of `HaylenNetLobbiesConnectOptions`, the hash of `haylen.net.Lobbies.ConnectOptions`.
+static const uint64_t HAYLEN_NET_LOBBIES_CONNECT_OPTIONS_TYPE = 0xC16904959D7F3A93ULL;
+
+// What a server takes. A field of 0 takes the default that it names.
+typedef struct HaylenNetLobbiesServerOptions {
+    HaylenStruct header;
+    uint32_t maxLobbies;
+    uint32_t maxMembers;
+    uint32_t maxLobbiesPerPlayer;
+    double maxRequestsPerSecond;
+    double maxBytesPerSecond;
+    double maxFailedJoinsPerMinute;
+    double maxAddressFailedJoinsPerMinute;
+} HaylenNetLobbiesServerOptions;
+
+// The id of the type of `HaylenNetLobbiesServerOptions`, the hash of `haylen.net.Lobbies.ServerOptions`.
+static const uint64_t HAYLEN_NET_LOBBIES_SERVER_OPTIONS_TYPE = 0xCDB99C61D5D3848EULL;
+
 // Why a request ended without its whole response.
 enum HaylenNetHttpFailure { HAYLEN_NET_HTTP_FAILURE_NONE = 0, HAYLEN_NET_HTTP_FAILURE_INVALID = 1, HAYLEN_NET_HTTP_FAILURE_UNAVAILABLE = 2, HAYLEN_NET_HTTP_FAILURE_OFFLINE = 3, HAYLEN_NET_HTTP_FAILURE_INTERRUPTED = 4, HAYLEN_NET_HTTP_FAILURE_TLS = 5, HAYLEN_NET_HTTP_FAILURE_TIMEOUT = 6, HAYLEN_NET_HTTP_FAILURE_CANCELLED = 7, HAYLEN_NET_HTTP_FAILURE_TOO_LARGE = 8, HAYLEN_NET_HTTP_FAILURE_REDIRECT = 9, HAYLEN_NET_HTTP_FAILURE_CALLBACK = 10 };
 
@@ -360,6 +548,56 @@ typedef struct HaylenNetSessionTable {
     void (*release)(void* self);
 } HaylenNetSessionTable;
 
+// One WebSocket that `Sockets` opened: it sends and receives whole messages, answers the pings of the server and connects again by itself when its options ask for it. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.
+typedef struct HaylenNetWebSocketTable {
+    // Returns where the WebSocket is.
+    uint32_t (*getState)(void* self);
+    // Sends a message, which fails with the code `notOpen` while the WebSocket is not open.
+    HaylenResult (*send)(void* self, HaylenBytes data, uint32_t kind, HaylenError* error);
+    // Sends a ping, which the server answers with a pong of the same payload. It fails with `unsupported` where the platform sends none, such as the page of a browser, with the code `tooLarge` for a payload of more than 125 bytes and with the code `notOpen` while the WebSocket is not open.
+    HaylenResult (*ping)(void* self, HaylenBytes payload, HaylenError* error);
+    // Returns the seconds between the last ping and its pong.
+    double (*getRoundTrip)(void* self);
+    // Returns the bytes of the messages that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries.
+    uint64_t (*getBufferedAmount)(void* self);
+    // Starts the closing handshake, or ends the wait for the next attempt, and reports `closed` once it is done. It fails with `invalid` for a code that a client may not close with and with the code `tooLarge` for a reason of more than 123 bytes.
+    HaylenResult (*close)(void* self, int32_t status, HaylenString reason, HaylenError* error);
+    // Closes the WebSocket without reporting anything more and lets the object go.
+    void (*release)(void* self);
+} HaylenNetWebSocketTable;
+
+// One TCP connection that `Sockets` opened, with TLS when its options ask for it, which carries bytes in order both ways. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.
+typedef struct HaylenNetSocketTable {
+    // Returns where the connection is.
+    uint32_t (*getState)(void* self);
+    // Sends bytes, which fails with the code `notOpen` while the connection is not open and once its sending side ended.
+    HaylenResult (*send)(void* self, HaylenBytes data, HaylenError* error);
+    // Ends the sending side once the bytes sent before are written, while the connection goes on receiving until the server ends its side. It fails with the code `notOpen` while the connection is not open.
+    HaylenResult (*shutdownSend)(void* self, HaylenError* error);
+    // Returns the bytes sent that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries.
+    uint64_t (*getBufferedAmount)(void* self);
+    // Ends the connection at once, without waiting for the bytes that were not written yet, and reports `closed`.
+    void (*close)(void* self);
+    // Ends the connection without reporting anything more and lets the object go.
+    void (*release)(void* self);
+} HaylenNetSocketTable;
+
+// One UDP socket that `Sockets` opened, which sends datagrams to any host and receives those that reach its port. The one who opened it lets it go once with `release`, which ends the socket without reporting anything more, once the datagrams sent before left, and no call reaches it after that.
+typedef struct HaylenNetUdpSocketTable {
+    // Returns where the socket is.
+    uint32_t (*getState)(void* self);
+    // Returns the port that the socket bound, which the system picked for the port 0.
+    uint32_t (*getPort)(void* self);
+    // Sends one datagram, which may arrive late, twice or never. It fails with `invalid` for a host or a port that it cannot send to, with the code `notOpen` while the socket is not open and with the code `tooLarge` for more than 65507 bytes.
+    HaylenResult (*send)(void* self, HaylenString host, uint32_t port, HaylenBytes data, HaylenError* error);
+    // Returns the bytes of the datagrams that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries.
+    uint64_t (*getBufferedAmount)(void* self);
+    // Ends the socket once the datagrams sent before left, and reports `closed`.
+    void (*close)(void* self);
+    // Ends the socket without reporting anything more and lets the object go.
+    void (*release)(void* self);
+} HaylenNetUdpSocketTable;
+
 // A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks.
 typedef struct HaylenNetTransportTable {
     // Opens a peer with a role and the options of the transport and answers it at once. The peer then reports the players it reaches through `receive`, such as a client that hears its server join once it connected, or leave when it could not. It fails with `unsupported` for a role that the transport does not serve and with `invalid` for options that it does not take.
@@ -373,6 +611,26 @@ typedef struct HaylenNetLobbyTable {
     // Leaves the lobby without reporting anything more and lets the object go.
     void (*release)(void* self);
 } HaylenNetLobbyTable;
+
+// The connection of the player to a lobby server, which `Lobbies` opened. While it lasts, its name in `Matchmakers` hosts, joins and finds the lobbies of the server, and the same name in `Transports` opens the peers of a lobby. The one who opened it lets it go once with `release`, which leaves every lobby and ends the connection to the server.
+typedef struct HaylenNetLobbyConnectionTable {
+    // Returns where the connection is.
+    uint32_t (*getState)(void* self);
+    // Returns the sentence that says why the connection closed.
+    HaylenString (*getMessage)(void* self);
+    // Leaves every lobby, whose holders hear that it closed, ends the connection to the server and lets the object go.
+    void (*release)(void* self);
+} HaylenNetLobbyConnectionTable;
+
+// A lobby server that `Lobbies` opened: the meeting place of the players of a game over the server peers that it is given, such as those of a WebSocket session for pages and of a UDP session for native apps. The network plugin serves it in every frame. The one who opened it lets it go once with `release`, which ends every lobby and the connections of its players.
+typedef struct HaylenNetLobbyServerTable {
+    // Serves the lobbies to the clients of a peer too. It fails with `invalid` for a peer that is not the server of its session or whose messages are smaller than those of the other peers.
+    HaylenResult (*addPeer)(void* self, HaylenObject peer, HaylenError* error);
+    // Returns how busy the server is.
+    void (*getStats)(void* self, HaylenNetLobbyServerStats* result);
+    // Ends every lobby and the connections of its players and lets the object go.
+    void (*release)(void* self);
+} HaylenNetLobbyServerTable;
 
 // A service where players meet before a match, which a plugin adds to `Matchmakers` under a name, such as the lobbies of a store or of a cloud service. A player hosts a lobby, finds lobbies or joins one by its ID or its invite code, and the members of a lobby then reach each other through a transport.
 typedef struct HaylenNetMatchmakerTable {
@@ -403,8 +661,14 @@ typedef struct HaylenNetHttpInterceptorTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetSocketsTable`.
 static const char HAYLEN_NET_SOCKETS_SERVICE[] = "haylen.net.Sockets";
 
-// The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops.
+// The sockets of one engine, which plugins open too: WebSockets, TCP connections and UDP sockets, whose events arrive at the start of a frame and which end when the app stops. They connect on the event loop of the engine, or through `haylen.platform.WebSockets` and `haylen.platform.Sockets` where a platform brings its own. The page of a browser has WebSockets alone, so every TCP connection and UDP socket fails there with a sentence that says so and closes. A field of the options that is 0 or empty takes the value that its documentation names.
 typedef struct HaylenNetSocketsTable {
+    // Opens a WebSocket to a server. It connects in the background, so a server that does not answer is a `failed` event and no failure of the call.
+    HaylenResult (*connectWebSocket)(void* self, HaylenString url, const HaylenNetSocketsWebSocketOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error);
+    // Opens a TCP connection to a server. It connects in the background, so a server that does not answer is a `failed` event and no failure of the call.
+    HaylenResult (*connectSocket)(void* self, HaylenString host, uint32_t port, const HaylenNetSocketsSocketOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error);
+    // Opens a UDP socket. It binds in the background, so a port that is taken is a `failed` event and no failure of the call.
+    HaylenResult (*openUdpSocket)(void* self, const HaylenNetSocketsUdpSocketOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error);
     // Counts the WebSockets and the TCP sockets that have not closed yet.
     uint64_t (*getOpenSocketCount)(void* self);
 } HaylenNetSocketsTable;
@@ -427,6 +691,8 @@ static const char HAYLEN_NET_SESSIONS_SERVICE[] = "haylen.net.Sessions";
 
 // The sessions of players of the engine, which plugins open as a server, a client or a member. The network plugin reads and writes them in every frame, and the tools of the network measure their peers as those of the app. A field of the options that is 0 or empty takes the value that its documentation names, and each function fails with `invalid` for options out of their ranges and with `unsupported` where the platform lacks what the session needs.
 typedef struct HaylenNetSessionsTable {
+    // Makes the static key pair of a UDP server from random bytes of the system. The server keeps the secret key as its `secretKey`, and its clients take the public key as their `serverKey`.
+    HaylenResult (*makeKeys)(void* self, HaylenNetKeyPair* result, HaylenError* error);
     // Makes a session over UDP. It fails with `unsupported` on a page of a browser, which opens no UDP socket.
     HaylenResult (*openUdp)(void* self, const HaylenNetSessionsUdpOptions* options, HaylenObject* result, HaylenError* error);
     // Makes a session over WebSockets. The `addPeer` of a server fails with `unsupported` on a page of a browser.
@@ -438,6 +704,30 @@ typedef struct HaylenNetSessionsTable {
     // Makes a session over WebTransport. A client fails with `unsupported` on a platform without a WebTransport client where the options name no fallback address, and so does the `addPeer` of a server on a page of a browser.
     HaylenResult (*openWebTransport)(void* self, const HaylenNetSessionsWebTransportOptions* options, HaylenObject* result, HaylenError* error);
 } HaylenNetSessionsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNetConnectTokensTable`.
+static const char HAYLEN_NET_CONNECT_TOKENS_SERVICE[] = "haylen.net.ConnectTokens";
+
+// The connect tokens of UDP sessions, which the backend of a game signs with its Ed25519 key to let one player join one server for a short time, and which a server with a `tokenKey` asks its clients for. A backend that runs the engine makes them here, and one in any other language writes the same bytes.
+typedef struct HaylenNetConnectTokensTable {
+    // Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`.
+    HaylenResult (*makeKeys)(void* self, HaylenNetKeyPair* result, HaylenError* error);
+    // Signs a token with a random nonce, which a server takes once.
+    HaylenResult (*sign)(void* self, const HaylenNetConnectTokensTokenOptions* options, HaylenBytes secretKey, HaylenBytes* result, HaylenError* error);
+    // Reads a token whose signature the public key verifies. It fails with the code `tokenInvalid` for bytes that break the form of a token or that another key signed, and with `invalid` for a key of another size. A server checks the tokens of its clients on its own.
+    HaylenResult (*verify)(void* self, HaylenBytes token, HaylenBytes publicKey, HaylenNetConnectTokensClaims* result, HaylenError* error);
+} HaylenNetConnectTokensTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNetLobbiesTable`.
+static const char HAYLEN_NET_LOBBIES_SERVICE[] = "haylen.net.Lobbies";
+
+// The lobbies that a game serves itself: the connection of a player to the lobby server of the engine, and that server. The lobbies of a connection answer in `Matchmakers` and `Transports` under its name, as those of a store do.
+typedef struct HaylenNetLobbiesTable {
+    // Connects the player to a lobby server over a client peer and adds the connection to `Matchmakers` and `Transports` under a name. Both take requests at once, which wait for the server. It fails with `invalid` for a name without an id and a dot, a name that another matchmaker or transport holds, a peer that is not the client of its session and options out of their ranges.
+    HaylenResult (*connect)(void* self, HaylenString name, HaylenObject peer, const HaylenNetLobbiesConnectOptions* options, HaylenObject* result, HaylenError* error);
+    // Opens a lobby server, which serves the peers that `addPeer` gives it.
+    HaylenResult (*openServer)(void* self, const HaylenNetLobbiesServerOptions* options, HaylenObject* result, HaylenError* error);
+} HaylenNetLobbiesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetPeersTable`.
 static const char HAYLEN_NET_PEERS_SERVICE[] = "haylen.net.Peers";

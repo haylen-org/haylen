@@ -4,8 +4,6 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
-#include <cmath>
 #include <format>
 #include <stdexcept>
 #include <string>
@@ -63,14 +61,9 @@ int ConnectTokenBinding::connectToken(lua_State* L) {
     fields.read("server", server);
     fields.read("expiresIn", expiresIn);
     fields.read("data", data);
-    if (!std::isfinite(expiresIn) || expiresIn <= 0.0 || expiresIn > kLongestLife) {
-        throw std::invalid_argument("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds and at most 100 years.");
-    }
 
     const Key secretKey = toKey(lua::Stack::read<std::string_view>(L, 2), "secretKey");
-    const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    const auto expiresAt = now + static_cast<std::int64_t>(std::ceil(expiresIn));
-    const std::vector<std::byte> token = haylen::net::ConnectToken::sign(server, expiresAt, std::as_bytes(std::span(data)), secretKey);
+    const std::vector<std::byte> token = haylen::net::ConnectToken::signFor(server, expiresIn, std::as_bytes(std::span(data)), secretKey);
     lua::Stack::push(L, std::string_view(reinterpret_cast<const char*>(token.data()), token.size()));
     return 1;
 }

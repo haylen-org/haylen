@@ -17,19 +17,25 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/net/AuthenticatorsClient.hpp"
+#include "haylen/net/ConnectTokensClient.hpp"
 #include "haylen/net/HttpClient.hpp"
 #include "haylen/net/HttpInterceptorsClient.hpp"
+#include "haylen/net/LobbiesClient.hpp"
 #include "haylen/net/MatchmakersClient.hpp"
 #include "haylen/net/PeersClient.hpp"
 #include "haylen/net/SessionsClient.hpp"
+#include "haylen/net/SocketsClient.hpp"
 #include "haylen/net/TransportsClient.hpp"
+#include "net/ConnectTokensService.hpp"
 #include "net/HttpService.hpp"
+#include "net/LobbiesService.hpp"
 #include "net/SessionsService.hpp"
 #include "net/SharedPeers.hpp"
+#include "net/SocketsService.hpp"
 
 namespace haylen::net {
 
-NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)), httpInterceptors(std::make_unique<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>>("HTTP interceptor", "game-services.SignIn", HttpInterceptorsClient::kName)), httpService(std::make_unique<HttpService>()), sessionsService(std::make_unique<SessionsService>(*this)), sharedPeers(std::make_unique<SharedPeers>()), watch(PeerWatch::create()) {}
+NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)), httpInterceptors(std::make_unique<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>>("HTTP interceptor", "game-services.SignIn", HttpInterceptorsClient::kName)), httpService(std::make_unique<HttpService>()), sessionsService(std::make_unique<SessionsService>(*this)), socketsService(std::make_unique<SocketsService>(*this)), lobbiesService(std::make_unique<LobbiesService>(*this)), connectTokensService(std::make_unique<ConnectTokensService>()), sharedPeers(std::make_unique<SharedPeers>()), watch(PeerWatch::create()) {}
 
 NetPlugin::~NetPlugin() = default;
 
@@ -37,9 +43,11 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.net");
     definition.setName("Network");
     definition.provide(*this);
-    definition.provide(SocketsClient::kName, getObject());
+    definition.provide(SocketsClient::kName, socketsService->getObject());
     definition.provide(TransportsClient::kName, transports->getObject());
     definition.provide(SessionsClient::kName, sessionsService->getObject());
+    definition.provide(LobbiesClient::kName, lobbiesService->getObject());
+    definition.provide(ConnectTokensClient::kName, connectTokensService->getObject());
     definition.provide(PeersClient::kName, sharedPeers->getObject());
     definition.provide(MatchmakersClient::kName, matchmakers->getObject());
     definition.provide(AuthenticatorsClient::kName, authenticators->getObject());
@@ -384,6 +392,8 @@ void NetPlugin::stop(core::Engine&) {
 
     failures.attempt([this] { sharedPeers->stop(); });
     sessionsService->stop();
+    socketsService->stop();
+    lobbiesService->stop();
     transports->stop();
     matchmakers->stop();
     authenticators->stop();

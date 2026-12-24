@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d7cbd338047fa0cd23e5a7752f32d2360c4faed1eba0aff0bda028847ec6d543`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `112974616069d13fb4ca0c24f560ccb0dfac1d698c492fe4f3e10ed7dd9668de`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/net/KeyPair.hpp"
 #include "haylen/net/PeerClient.hpp"
 #include "haylen/net/SessionsClient.hpp"
 
@@ -22,7 +23,8 @@ class SessionsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 6> methods{{
+        static constexpr std::array<luaL_Reg, 7> methods{{
+            {"makeKeys", &makeKeys},
             {"openUdp", &openUdp},
             {"openWebSocket", &openWebSocket},
             {"openWebRtc", &openWebRtc},
@@ -34,6 +36,17 @@ class SessionsClientBinding final {
     }
 
   private:
+    static int makeKeys(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::net::SessionsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.makeKeys();
+            pushNetKeyPair(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
     static int openUdp(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -97,6 +110,14 @@ class SessionsClientBinding final {
             return 1;
         });
         // clang-format on
+    }
+
+    static void pushNetKeyPair(lua_State* L, const haylen::net::KeyPair& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::ContractValues::pushBytes(L, value.secretKey);
+        lua_setfield(L, -2, "secretKey");
+        haylen::lua::ContractValues::pushBytes(L, value.publicKey);
+        lua_setfield(L, -2, "publicKey");
     }
 
     [[nodiscard]] static haylen::net::SessionsClient::DirectOptions readNetSessionsDirectOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

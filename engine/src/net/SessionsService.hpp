@@ -1,6 +1,5 @@
 #pragma once
 
-#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -11,6 +10,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/net/KeyPair.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/PeerClient.hpp"
 #include "haylen/net/SessionClient.hpp"
@@ -32,6 +32,7 @@ class SessionsService final : public SessionsProvider {
     // Lets go of the sessions that a plugin never released, which the stop of the network plugin needs.
     void stop() noexcept;
 
+    [[nodiscard]] KeyPair makeKeys() override;
     [[nodiscard]] SessionClient openUdp(const SessionsClient::UdpOptions& options) override;
     [[nodiscard]] SessionClient openWebSocket(const SessionsClient::WebSocketOptions& options) override;
     [[nodiscard]] SessionClient openWebRtc(const SessionsClient::WebRtcOptions& options) override;
@@ -66,29 +67,23 @@ class SessionsService final : public SessionsProvider {
     class WebTransportClient;
     class WebTransportHost;
 
-    static constexpr std::size_t kKeySize = 32;
-    static constexpr std::uint32_t kMaxPort = 65535;
-
-    // Runs the call and turns what the classes of the engine throw for options out of their ranges into the result of the contract.
-    template <std::invocable Call> static auto checked(Call&& call);
-
-    // Sets the option unless the value is the 0 that stands for the default of the engine.
-    template <typename Option, typename Value> static void set(Option& option, Value value);
-
     static void write(HaylenSink events, const SessionClient::Event& event) noexcept;
 
     // Writes an event of a session of the engine, whose kind has the same name in the contract.
     template <typename Event> static void forward(HaylenSink events, const Event& event) noexcept;
     static void checkRole(PeerClient::Role role, bool members);
-    [[nodiscard]] static int readPort(std::uint32_t port);
+
+    // Returns none for an empty key, which leaves the option out.
     [[nodiscard]] static std::optional<UdpSession::Key> readKey(std::span<const std::byte> bytes, std::string_view name);
-    [[nodiscard]] static std::vector<std::string> readTexts(std::span<const HaylenString> texts);
 
     [[nodiscard]] SessionClient hold(std::unique_ptr<Held> session);
     void release(const Held& session) noexcept;
 
     NetPlugin& plugin;
     std::vector<std::unique_ptr<Held>> sessions;
+
+    // The keys that `makeKeys` answered last.
+    UdpSession::KeyPair keys;
 };
 
 } // namespace haylen::net

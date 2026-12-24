@@ -1,6 +1,8 @@
 #include "haylen/net/ConnectToken.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <format>
 #include <stdexcept>
 
@@ -45,6 +47,15 @@ std::vector<std::byte> ConnectToken::sign(std::string_view server, std::int64_t 
     writer.writeBytes(std::as_bytes(std::span(signature)));
     const std::span<const std::byte> bytes = writer.getBytes();
     return {bytes.begin(), bytes.end()};
+}
+
+std::vector<std::byte> ConnectToken::signFor(std::string_view server, double expiresIn, std::span<const std::byte> data, const Key& secretKey) {
+    if (!std::isfinite(expiresIn) || expiresIn <= 0.0 || expiresIn > kLongestLife) {
+        throw std::invalid_argument("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds and at most 100 years.");
+    }
+
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    return sign(server, now + static_cast<std::int64_t>(std::ceil(expiresIn)), data, secretKey);
 }
 
 // The sizes must add up to the whole token before the signature is checked, so no byte of the token is left out of what the signature covers.

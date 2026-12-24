@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5a0dff5423c0d891d776bbebc6848237ba54f54e09393d358581bc7baeb1b3d1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `225ef0fb303acbef38b4345a8ab6a3ba93227d4c284af3dcea781afe19d3774d`.
 #pragma once
 
 #include <cstddef>
@@ -13,6 +13,7 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/net/ScriptedSessionProvider.hpp"
+#include "haylen/net/KeyPair.hpp"
 #include "haylen/net/SessionClient.hpp"
 #include "haylen/net/SessionsClient.hpp"
 #include "haylen/net/SessionsProvider.hpp"
@@ -28,6 +29,18 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] haylen::net::KeyPair makeKeys() override {
+        results.clear();
+        haylen::net::KeyPair result{};
+        // clang-format off
+        runMethod("makeKeys", [&](lua_State* L) {
+            callMethod(L, 0, 1);
+            result = readNetKeyPair(L, -1, results);
+        });
+        // clang-format on
+        return result;
     }
 
     [[nodiscard]] haylen::net::SessionClient openUdp(const haylen::net::SessionsClient::UdpOptions& options) override {
@@ -243,6 +256,15 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
         }
     }
 
+    [[nodiscard]] static haylen::net::KeyPair readNetKeyPair(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::net::KeyPair result;
+        haylen::lua::ContractValues::readField(L, table, "secretKey", [&] { result.secretKey = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "publicKey", [&] { result.publicKey = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        return result;
+    }
+
     [[nodiscard]] static haylen::net::SessionClient readNetSessionObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         HaylenObject object{};
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.net.Session", object)) {
@@ -259,6 +281,7 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
         return haylen::net::SessionClient();
     }
 
+    haylen::lua::ContractValues::Storage results;
     haylen::lua::ContractValues::Storage objects;
 };
 

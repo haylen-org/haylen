@@ -838,6 +838,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/BitWriter.cpp
   src/net/CommandHistory.cpp
   src/net/ConnectToken.cpp
+  src/net/ConnectTokensService.cpp
+  src/net/ContractArguments.cpp
   src/net/ContractSocket.cpp
   src/net/ContractWebSocket.cpp
   src/net/DelayLine.cpp
@@ -849,6 +851,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/HostLimits.cpp
   src/net/Http.cpp
   src/net/HttpService.cpp
+  src/net/LobbiesService.cpp
   src/net/Lobby.cpp
   src/net/LobbyConnection.cpp
   src/net/LobbyMatchmaker.cpp
@@ -886,6 +889,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/SocketTransport.cpp
+  src/net/SocketsService.cpp
   src/net/StateArrivals.cpp
   src/net/StateField.cpp
   src/net/StateLayout.cpp

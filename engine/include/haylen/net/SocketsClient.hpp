@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `955311d6f9864c7d9b5936fc08265365adbc0b1a6f93c36cce3e82e93d6fea97`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b7748e97ce2ec5e67d3cd17e830224b8e50cb84e7bda44a9fc297c969bd22ef5`.
 #pragma once
 
 #include <array>
@@ -17,12 +17,132 @@
 #include "haylen/core/TypeAccessorsProvider.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/net/SocketClient.hpp"
+#include "haylen/net/UdpSocketClient.hpp"
+#include "haylen/net/WebSocketClient.hpp"
 
 namespace haylen::net {
 
-// The client of the service `haylen.net.Sockets`, which calls the table of its provider. The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops.
+// The client of the service `haylen.net.Sockets`, which calls the table of its provider. The sockets of one engine, which plugins open too: WebSockets, TCP connections and UDP sockets, whose events arrive at the start of a frame and which end when the app stops. They connect on the event loop of the engine, or through `haylen.platform.WebSockets` and `haylen.platform.Sockets` where a platform brings its own. The page of a browser has WebSockets alone, so every TCP connection and UDP socket fails there with a sentence that says so and closes. A field of the options that is 0 or empty takes the value that its documentation names.
 class SocketsClient final {
   public:
+    // Whether and how a WebSocket connects again after its connection dropped or an attempt failed, until the plugin closes it.
+    struct Reconnect {
+        bool enabled{};
+        float initialDelay{};
+        float maxDelay{};
+        float multiplier{};
+        float jitter{};
+        std::int32_t maxAttempts{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetSocketsReconnect toC(const Reconnect& value) noexcept {
+            HaylenNetSocketsReconnect result{};
+            result.header.type = HAYLEN_NET_SOCKETS_RECONNECT_TYPE;
+            result.header.next = value.next;
+            result.enabled = value.enabled;
+            result.initialDelay = value.initialDelay;
+            result.maxDelay = value.maxDelay;
+            result.multiplier = value.multiplier;
+            result.jitter = value.jitter;
+            result.maxAttempts = value.maxAttempts;
+            return result;
+        }
+        [[nodiscard]] static Reconnect fromC(const HaylenNetSocketsReconnect& value) noexcept {
+            Reconnect result;
+            result.enabled = value.enabled;
+            result.initialDelay = value.initialDelay;
+            result.maxDelay = value.maxDelay;
+            result.multiplier = value.multiplier;
+            result.jitter = value.jitter;
+            result.maxAttempts = value.maxAttempts;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a WebSocket connects.
+    struct WebSocketOptions {
+        std::span<const HaylenString> protocols{};
+        std::uint64_t maxMessageSize{};
+        float connectTimeout{};
+        SocketsClient::Reconnect reconnect{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetSocketsWebSocketOptions toC(const WebSocketOptions& value) noexcept {
+            HaylenNetSocketsWebSocketOptions result{};
+            result.header.type = HAYLEN_NET_SOCKETS_WEB_SOCKET_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.protocols = value.protocols.data();
+            result.protocolsCount = value.protocols.size();
+            result.maxMessageSize = value.maxMessageSize;
+            result.connectTimeout = value.connectTimeout;
+            result.reconnect = SocketsClient::Reconnect::toC(value.reconnect);
+            return result;
+        }
+        [[nodiscard]] static WebSocketOptions fromC(const HaylenNetSocketsWebSocketOptions& value) noexcept {
+            WebSocketOptions result;
+            result.protocols = value.protocolsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.protocols, value.protocolsCount);
+            result.maxMessageSize = value.maxMessageSize;
+            result.connectTimeout = value.connectTimeout;
+            result.reconnect = SocketsClient::Reconnect::fromC(value.reconnect);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a TCP connection opens.
+    struct SocketOptions {
+        SocketClient::Security security{};
+        float connectTimeout{};
+        bool noDelay{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetSocketsSocketOptions toC(const SocketOptions& value) noexcept {
+            HaylenNetSocketsSocketOptions result{};
+            result.header.type = HAYLEN_NET_SOCKETS_SOCKET_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.security = static_cast<std::uint32_t>(value.security);
+            result.connectTimeout = value.connectTimeout;
+            result.noDelay = value.noDelay;
+            return result;
+        }
+        [[nodiscard]] static SocketOptions fromC(const HaylenNetSocketsSocketOptions& value) noexcept {
+            SocketOptions result;
+            result.security = static_cast<SocketClient::Security>(value.security);
+            result.connectTimeout = value.connectTimeout;
+            result.noDelay = value.noDelay;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // Where a UDP socket receives.
+    struct UdpSocketOptions {
+        std::string_view host{};
+        std::uint32_t port{};
+        bool broadcast{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetSocketsUdpSocketOptions toC(const UdpSocketOptions& value) noexcept {
+            HaylenNetSocketsUdpSocketOptions result{};
+            result.header.type = HAYLEN_NET_SOCKETS_UDP_SOCKET_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.host = haylen::core::ContractValues::toC(value.host);
+            result.port = value.port;
+            result.broadcast = value.broadcast;
+            return result;
+        }
+        [[nodiscard]] static UdpSocketOptions fromC(const HaylenNetSocketsUdpSocketOptions& value) noexcept {
+            UdpSocketOptions result;
+            result.host = haylen::core::ContractValues::fromC(value.host);
+            result.port = value.port;
+            result.broadcast = value.broadcast;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // A WebSocket connected, at its first connection or after it reconnected.
     struct WebSocketConnected {
         std::string_view url{};
@@ -266,6 +386,36 @@ class SocketsClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] WebSocketClient connectWebSocket(std::string_view url, const SocketsClient::WebSocketOptions& options, HaylenCallback events) const {
+        const HaylenNetSocketsWebSocketOptions optionsValue = SocketsClient::WebSocketOptions::toC(options);
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->connectWebSocket(self, haylen::core::ContractValues::toC(url), &optionsValue, events, &result, failure.getError());
+        failure.check(code, kName, "connectWebSocket");
+        failure.require(result, kName, "connectWebSocket");
+        return WebSocketClient(result);
+    }
+
+    [[nodiscard]] SocketClient connectSocket(std::string_view host, std::uint32_t port, const SocketsClient::SocketOptions& options, HaylenCallback events) const {
+        const HaylenNetSocketsSocketOptions optionsValue = SocketsClient::SocketOptions::toC(options);
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->connectSocket(self, haylen::core::ContractValues::toC(host), port, &optionsValue, events, &result, failure.getError());
+        failure.check(code, kName, "connectSocket");
+        failure.require(result, kName, "connectSocket");
+        return SocketClient(result);
+    }
+
+    [[nodiscard]] UdpSocketClient openUdpSocket(const SocketsClient::UdpSocketOptions& options, HaylenCallback events) const {
+        const HaylenNetSocketsUdpSocketOptions optionsValue = SocketsClient::UdpSocketOptions::toC(options);
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->openUdpSocket(self, &optionsValue, events, &result, failure.getError());
+        failure.check(code, kName, "openUdpSocket");
+        failure.require(result, kName, "openUdpSocket");
+        return UdpSocketClient(result);
     }
 
     [[nodiscard]] std::uint64_t getOpenSocketCount() const noexcept {

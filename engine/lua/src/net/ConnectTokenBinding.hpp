@@ -25,8 +25,6 @@ class ConnectTokenBinding final {
 
   private:
     static constexpr std::array<std::string_view, 3> kTokenOptions{"server", "expiresIn", "data"};
-    // The most seconds that a token lasts, 100 years.
-    static constexpr double kLongestLife = 3155760000.0;
 
     static int tokenKeys(lua_State* L);
     static int connectToken(lua_State* L);

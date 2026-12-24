@@ -215,7 +215,7 @@ A backend in another language writes the same bytes, every integer in little-end
 | 0 to 677 | The data. |
 | 64 | The Ed25519 signature of every byte before it. |
 
-A whole token has at most 1024 bytes. The C++ API `net::ConnectToken` signs and verifies the same tokens, and `net::UdpSession::Options` takes the keys and the token as arrays and bytes.
+A whole token has at most 1024 bytes. The C++ API `net::ConnectToken` signs and verifies the same tokens, and `net::UdpSession::Options` takes the keys and the token as arrays and bytes. A plugin of any language, such as the backend of a game in a language runtime, makes the keys, signs a token and reads one through the service `haylen.net.ConnectTokens` of the [plugin contract](../reference/contract.md#haylennetconnecttokens), and hands the token to `openUdp` of [`haylen.net.Sessions`](#sessions-of-plugins).
 
 ## Direct sessions
 
@@ -870,7 +870,9 @@ Every function answers a `haylen.net.Session`. Its `addPeer` starts the session 
 - `getPort` answers the port of a server, such as the one that the system picked for the port `0`. A UDP server binds in the background, so ask for its port in each frame until it is above `0`.
 - `receive` hands over the news of the session: `failed` with a code and a sentence, `closed`, `signal` and `fallback`.
 - `connect` and `signal` connect the players of WebRTC and of direct sessions. The plugin carries each `signal` to the session of the other player, such as through its server.
-- `getTokenData` answers the data of the [connect token](#connect-tokens) of a client, and `getCertificateHash` the hash of the certificate of a WebTransport server.
+- `getTokenData` answers the data of the [connect token](#connect-tokens) of a client, whose keys and tokens `haylen.net.ConnectTokens` makes, and `getCertificateHash` the hash of the certificate of a WebTransport server.
+
+The function `makeKeys` of the service makes the static keys of a UDP server, as `net.sessionKeys` does in Lua: the server keeps the `secretKey`, and its clients take the public key as their `serverKey`.
 
 The engine reads and writes the sessions of plugins in every frame, and its tools [measure and record](#tools-and-recordings) their peers as those of the app. A session that the platform cannot run fails with `unsupported` and a sentence that says why, such as a UDP session or a server on a page of a browser. [What each platform carries](#what-each-platform-carries) lists every case.
 
@@ -1084,7 +1086,17 @@ const std::shared_ptr<haylen::net::LobbyConnection> connection = net.connectLobb
 const std::shared_ptr<haylen::net::Lobby> lobby = net.hostLobby("my-game.Lobbies", {.maxMembers = 4});
 ```
 
-The tests `LobbyConnectionTest` run the suites `PeerContractTest` and `PeerMembersContractTest` on the peers of a lobby, through the server and with direct connections, cut the direct connections in the middle of a stream and send the server broken messages, and the fuzzer `haylen-lobby-message-fuzzer` hands the server and a player hostile bytes.
+A plugin of any language does both through the service `haylen.net.Lobbies` of the [plugin contract](../reference/contract.md#haylennetlobbies). Its `connect` takes a name, the peer of a client and how the player meets the others, and its `openServer` answers a server, whose `addPeer` takes the peers of a server. The lobbies then go by their name in `haylen.net.Matchmakers` and `haylen.net.Transports`, as those of a store do. Both functions take the peer over, also when they fail, and the plugin releases the connection and the server that it opened:
+
+```cpp
+const auto sessions = engine.getClient<haylen::net::SessionsClient>();
+const auto lobbies = engine.getClient<haylen::net::LobbiesClient>();
+const haylen::net::SessionClient session = sessions.openWebSocket({.role = haylen::net::PeerClient::Role::Client, .url = "wss://play.example.com"});
+const haylen::net::LobbyConnectionClient connection = lobbies.connect("my-game.Lobbies", session.addPeer(), {.playerName = "Ana"});
+const haylen::net::MatchmakerClient matchmaker = engine.getClient<haylen::net::MatchmakersClient>().find("my-game.Lobbies");
+```
+
+The tests `LobbiesServiceTest` host a lobby this way. The tests `LobbyConnectionTest` run the suites `PeerContractTest` and `PeerMembersContractTest` on the peers of a lobby, through the server and with direct connections, cut the direct connections in the middle of a stream and send the server broken messages, and the fuzzer `haylen-lobby-message-fuzzer` hands the server and a player hostile bytes.
 
 ## Authenticators of plugins
 

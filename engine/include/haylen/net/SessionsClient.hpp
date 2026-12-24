@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `348cf12768f0a32fb1fc525bbfa02a65f8bc3468c0eb8f51ff00075672173c82`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0d033dec2748253ac6255a702a3c07a3c55c40a4f7a9dc1de91817625b114f04`.
 #pragma once
 
 #include <cstddef>
@@ -10,6 +10,7 @@
 #include "haylen/contract/c/HaylenNet.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/net/KeyPair.hpp"
 #include "haylen/net/PeerClient.hpp"
 #include "haylen/net/SessionClient.hpp"
 
@@ -287,6 +288,14 @@ class SessionsClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] KeyPair makeKeys() const {
+        HaylenNetKeyPair result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeKeys(self, &result, failure.getError());
+        failure.check(code, kName, "makeKeys");
+        return KeyPair::fromC(result);
     }
 
     [[nodiscard]] SessionClient openUdp(const SessionsClient::UdpOptions& options) const {

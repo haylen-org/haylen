@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 399 of the contract.
+The engine follows version 400 of the contract.
 
 ## The context ai
 
@@ -9649,7 +9649,7 @@ What an agent does.
 
 ## The context net
 
-The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
+The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets, the TCP connections and the UDP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.net`.
 
@@ -9673,6 +9673,15 @@ Why a call, a connection or a session of the network failed. The errors of the c
 | `tokenInvalid` | The connect token carries another signature or names another server. |
 | `tokenExpired` | The connect token expired. |
 | `tokenUsed` | A player joined with the connect token before. |
+
+#### The struct `KeyPair` of net
+
+A secret key with its public key.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `secretKey` | `bytes` | The secret key, of 32 bytes, which never leaves its owner. |
+| `publicKey` | `bytes` | The public key, of 32 bytes, for whoever checks the owner. |
 
 ### `haylen.net.Peer`
 
@@ -9784,6 +9793,177 @@ What happened to the session, which stays valid while the sink runs.
 | `code` | `enum<FailureCode>` | Why the kind `failed` failed. |
 | `text` | `string` | The signal, or the sentence that says what happened. |
 
+### `haylen.net.WebSocket`
+
+An interface. One WebSocket that `Sockets` opened: it sends and receives whole messages, answers the pings of the server and connects again by itself when its options ask for it. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that. The C++ layer calls it through `net::WebSocketClient` and implements it through `net::WebSocketProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getState()` | `enum<State>` | `frame` | None | Returns where the WebSocket is. |
+| `send(data: bytes, kind: enum<MessageKind>)` | Nothing | `frame` | `failed` | Sends a message, which fails with the code `notOpen` while the WebSocket is not open. |
+| `ping(payload: bytes)` | Nothing | `frame` | `failed`, `unsupported` | Sends a ping, which the server answers with a pong of the same payload. It fails with `unsupported` where the platform sends none, such as the page of a browser, with the code `tooLarge` for a payload of more than 125 bytes and with the code `notOpen` while the WebSocket is not open. |
+| `getRoundTrip()` | `f64` | `frame` | None | Returns the seconds between the last ping and its pong. |
+| `getBufferedAmount()` | `u64` | `frame` | None | Returns the bytes of the messages that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries. |
+| `close(status: i32, reason: string)` | Nothing | `frame` | `invalid`, `failed` | Starts the closing handshake, or ends the wait for the next attempt, and reports `closed` once it is done. It fails with `invalid` for a code that a client may not close with and with the code `tooLarge` for a reason of more than 123 bytes. |
+| `release()` | Nothing | `frame` | None | Closes the WebSocket without reporting anything more and lets the object go. |
+
+#### The enum `WebSocket.State` of net
+
+Where the WebSocket is.
+
+| Value | Description |
+| --- | --- |
+| `connecting` | It connects for the first time. |
+| `open` | It carries messages. |
+| `closing` | It waits for the server to end the connection. |
+| `closed` | It is done and reports nothing more. |
+| `reconnecting` | It waits between a lost connection or a failed attempt and the next attempt. |
+
+#### The enum `WebSocket.MessageKind` of net
+
+The kind of a message.
+
+| Value | Description |
+| --- | --- |
+| `text` | A message of text in UTF-8. |
+| `binary` | A message of bytes. |
+
+#### The enum `WebSocket.EventKind` of net
+
+What happened to the WebSocket.
+
+| Value | Description |
+| --- | --- |
+| `opened` | A connection opened with the subprotocol that the server chose, at the first connection and after each one that it made again. |
+| `received` | A message of the server arrived whole. |
+| `failed` | An attempt or the connection failed, which `reconnecting` or `closed` follows. |
+| `ponged` | The server answered a ping, or sent a pong on its own. |
+| `disconnected` | An open connection ended, before the WebSocket connects again or closes. |
+| `reconnecting` | The WebSocket waits before its next attempt. |
+| `closed` | The WebSocket is done, after which it reports nothing more. |
+
+#### The struct `WebSocket.Event` of net
+
+What happened to the WebSocket, with what it carries, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `data` | `bytes` | The bytes of a message or the payload of a pong. |
+| `message` | `enum<MessageKind>` | Whether a message that arrived is text or binary. |
+| `failure` | `enum<FailureCode>` | Why the kind `failed` failed. |
+| `code` | `i32` | The status that a connection ended with, such as 1000 for a normal close or 1006 for one that dropped without a status. |
+| `text` | `string` | The subprotocol of an opened connection, the reason of one that ended or the sentence of a failure. |
+| `attempt` | `i32` | The number of the next attempt, from 1, for the kind `reconnecting`. |
+| `delay` | `f32` | The seconds before the next attempt, for the kind `reconnecting`. |
+
+### `haylen.net.Socket`
+
+An interface. One TCP connection that `Sockets` opened, with TLS when its options ask for it, which carries bytes in order both ways. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that. The C++ layer calls it through `net::SocketClient` and implements it through `net::SocketProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getState()` | `enum<State>` | `frame` | None | Returns where the connection is. |
+| `send(data: bytes)` | Nothing | `frame` | `failed` | Sends bytes, which fails with the code `notOpen` while the connection is not open and once its sending side ended. |
+| `shutdownSend()` | Nothing | `frame` | `failed` | Ends the sending side once the bytes sent before are written, while the connection goes on receiving until the server ends its side. It fails with the code `notOpen` while the connection is not open. |
+| `getBufferedAmount()` | `u64` | `frame` | None | Returns the bytes sent that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries. |
+| `close()` | Nothing | `frame` | None | Ends the connection at once, without waiting for the bytes that were not written yet, and reports `closed`. |
+| `release()` | Nothing | `frame` | None | Ends the connection without reporting anything more and lets the object go. |
+
+#### The enum `Socket.State` of net
+
+Where the connection is.
+
+| Value | Description |
+| --- | --- |
+| `connecting` | It connects. |
+| `open` | It carries bytes. |
+| `closed` | It is done and reports nothing more. |
+
+#### The enum `Socket.Security` of net
+
+How the connection protects its bytes.
+
+| Value | Description |
+| --- | --- |
+| `plain` | The connection carries the bytes as they are. |
+| `tls` | The connection encrypts the bytes and checks the certificate and the name of the server. |
+| `tlsUnverified` | The connection encrypts the bytes without checking the server, which only a test against a server of its own uses. |
+
+#### The enum `Socket.EventKind` of net
+
+What happened to the connection.
+
+| Value | Description |
+| --- | --- |
+| `opened` | The connection opened. |
+| `received` | Bytes of the server arrived, as many as one read brought, which is no message of the server. |
+| `ended` | The server ended its sending side, while the connection can still send. |
+| `failed` | The connection failed, which `closed` follows. |
+| `closed` | The connection is done, after which it reports nothing more. |
+
+#### The struct `Socket.Event` of net
+
+What happened to the connection, with what it carries, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `data` | `bytes` | The bytes that arrived. |
+| `text` | `string` | The sentence of a failure. |
+
+### `haylen.net.UdpSocket`
+
+An interface. One UDP socket that `Sockets` opened, which sends datagrams to any host and receives those that reach its port. The one who opened it lets it go once with `release`, which ends the socket without reporting anything more, once the datagrams sent before left, and no call reaches it after that. The C++ layer calls it through `net::UdpSocketClient` and implements it through `net::UdpSocketProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getState()` | `enum<State>` | `frame` | None | Returns where the socket is. |
+| `getPort()` | `u32` | `frame` | None | Returns the port that the socket bound, which the system picked for the port 0. |
+| `send(host: string, port: u32, data: bytes)` | Nothing | `frame` | `invalid`, `failed` | Sends one datagram, which may arrive late, twice or never. It fails with `invalid` for a host or a port that it cannot send to, with the code `notOpen` while the socket is not open and with the code `tooLarge` for more than 65507 bytes. |
+| `getBufferedAmount()` | `u64` | `frame` | None | Returns the bytes of the datagrams that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries. |
+| `close()` | Nothing | `frame` | None | Ends the socket once the datagrams sent before left, and reports `closed`. |
+| `release()` | Nothing | `frame` | None | Ends the socket without reporting anything more and lets the object go. |
+
+#### The enum `UdpSocket.State` of net
+
+Where the socket is.
+
+| Value | Description |
+| --- | --- |
+| `binding` | It binds its address and its port. |
+| `open` | It carries datagrams. |
+| `closed` | It is done and reports nothing more. |
+
+#### The enum `UdpSocket.EventKind` of net
+
+What happened to the socket.
+
+| Value | Description |
+| --- | --- |
+| `opened` | The socket bound its port, which `getPort` answers from now on. |
+| `received` | A datagram arrived whole. |
+| `failed` | A datagram could not leave, which leaves the socket open, or the socket could not bind or receive, which `closed` follows. |
+| `closed` | The socket is done, after which it reports nothing more. |
+
+#### The struct `UdpSocket.Event` of net
+
+What happened to the socket, with what it carries, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `data` | `bytes` | The bytes of a datagram that arrived. |
+| `host` | `string` | The address of the sender of a datagram. |
+| `port` | `u32` | The port of the sender of a datagram. |
+| `text` | `string` | The sentence of a failure. |
+
 ### `haylen.net.Transport`
 
 An interface. A way to open the peers of sessions of players that a plugin adds to `Transports` under a name, such as the network of a store or the relay of a cloud service, so the code of a game opens its peer by the name of a transport and runs on whichever one the app picks. The C++ layer calls it through `net::TransportClient` and implements it through `net::TransportProvider`.
@@ -9833,6 +10013,51 @@ What happened to the lobby, with what it carries, which stays valid while the ca
 | `maxMembers` | `u32` | The most members of the lobby, which `entered` carries. |
 | `data` | `variant` | The data of the lobby, a map of texts, numbers and booleans, which `entered` and `dataChanged` carry. |
 | `message` | `string` | The sentence of `failed` and the reason of `closed`. |
+
+### `haylen.net.LobbyConnection`
+
+An interface. The connection of the player to a lobby server, which `Lobbies` opened. While it lasts, its name in `Matchmakers` hosts, joins and finds the lobbies of the server, and the same name in `Transports` opens the peers of a lobby. The one who opened it lets it go once with `release`, which leaves every lobby and ends the connection to the server. The C++ layer calls it through `net::LobbyConnectionClient` and implements it through `net::LobbyConnectionProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getState()` | `enum<State>` | `frame` | None | Returns where the connection is. |
+| `getMessage()` | `string` | `frame` | None | Returns the sentence that says why the connection closed. |
+| `release()` | Nothing | `frame` | None | Leaves every lobby, whose holders hear that it closed, ends the connection to the server and lets the object go. |
+
+#### The enum `LobbyConnection.State` of net
+
+Where the connection is.
+
+| Value | Description |
+| --- | --- |
+| `connecting` | The server has not answered yet, and what the lobbies ask waits for it. |
+| `connected` | The server takes the requests of the lobbies. |
+| `closed` | The connection ended, and its name is free again. |
+
+### `haylen.net.LobbyServer`
+
+An interface. A lobby server that `Lobbies` opened: the meeting place of the players of a game over the server peers that it is given, such as those of a WebSocket session for pages and of a UDP session for native apps. The network plugin serves it in every frame. The one who opened it lets it go once with `release`, which ends every lobby and the connections of its players. The C++ layer calls it through `net::LobbyServerClient` and implements it through `net::LobbyServerProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `addPeer(peer: taken object<Peer>)` | Nothing | `frame` | `invalid`, `failed` | Serves the lobbies to the clients of a peer too. It fails with `invalid` for a peer that is not the server of its session or whose messages are smaller than those of the other peers. |
+| `getStats()` | `struct<Stats>` | `frame` | None | Returns how busy the server is. |
+| `release()` | Nothing | `frame` | None | Ends every lobby and the connections of its players and lets the object go. |
+
+#### The struct `LobbyServer.Stats` of net
+
+How busy the server is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `players` | `u32` | The players that are connected. |
+| `lobbies` | `u32` | The lobbies. |
+| `members` | `u32` | The members of all the lobbies. |
+| `relayedBytes` | `u64` | The bytes of the messages that the server carried between players since it opened. |
 
 ### `haylen.net.Matchmaker`
 
@@ -9932,13 +10157,60 @@ In Lua: the module `haylen.net` reaches it.
 
 ### `haylen.net.Sockets`
 
-A singleton service. The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops. The C++ layer calls it through `net::SocketsClient` and implements it through `net::SocketsProvider`.
+A singleton service. The sockets of one engine, which plugins open too: WebSockets, TCP connections and UDP sockets, whose events arrive at the start of a frame and which end when the app stops. They connect on the event loop of the engine, or through `haylen.platform.WebSockets` and `haylen.platform.Sockets` where a platform brings its own. The page of a browser has WebSockets alone, so every TCP connection and UDP socket fails there with a sentence that says so and closes. A field of the options that is 0 or empty takes the value that its documentation names. The C++ layer calls it through `net::SocketsClient` and implements it through `net::SocketsProvider`.
 
 In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `connectWebSocket(url: string, options: struct<WebSocketOptions>, events: callback<WebSocket.Event>)` | `object<WebSocket>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a WebSocket to a server. It connects in the background, so a server that does not answer is a `failed` event and no failure of the call. |
+| `connectSocket(host: string, port: u32, options: struct<SocketOptions>, events: callback<Socket.Event>)` | `object<Socket>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a TCP connection to a server. It connects in the background, so a server that does not answer is a `failed` event and no failure of the call. |
+| `openUdpSocket(options: struct<UdpSocketOptions>, events: callback<UdpSocket.Event>)` | `object<UdpSocket>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a UDP socket. It binds in the background, so a port that is taken is a `failed` event and no failure of the call. |
 | `getOpenSocketCount()` | `u64` | `frame` | None | Counts the WebSockets and the TCP sockets that have not closed yet. |
+
+#### The struct `Sockets.Reconnect` of net
+
+Whether and how a WebSocket connects again after its connection dropped or an attempt failed, until the plugin closes it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `enabled` | `bool` | Whether it connects again. |
+| `initialDelay` | `f32` | The seconds before the first attempt, 0.5 by default. |
+| `maxDelay` | `f32` | The most seconds before an attempt, 30 by default. |
+| `multiplier` | `f32` | How many times longer each further attempt waits, 1 or more, and 2 by default. |
+| `jitter` | `f32` | The share of each wait, up to 1, by which it shortens at random, so many clients never retry in step, 0.5 by default and none for a negative value. |
+| `maxAttempts` | `i32` | The attempts in a row after which the WebSocket gives up and closes, or 0 to never give up. |
+
+#### The struct `Sockets.WebSocketOptions` of net
+
+How a WebSocket connects.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `protocols` | `list<string>` | The subprotocols that the WebSocket offers, which may be none. |
+| `maxMessageSize` | `u64` | The bytes of the largest message of the server, which the page of a browser bounds itself, 16 MiB by default. |
+| `connectTimeout` | `f32` | The seconds within which an attempt opens or fails, at most 3600, and 10 by default. |
+| `reconnect` | `struct<Reconnect>` | Whether and how it connects again. |
+
+#### The struct `Sockets.SocketOptions` of net
+
+How a TCP connection opens.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `security` | `enum<Socket.Security>` | How the connection protects its bytes. |
+| `connectTimeout` | `f32` | The seconds within which the host is found, the connection opens and TLS is agreed, at most 3600, and 10 by default. |
+| `noDelay` | `bool` | Whether the connection sends small writes at once instead of gathering them. |
+
+#### The struct `Sockets.UdpSocketOptions` of net
+
+Where a UDP socket receives.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `host` | `string` | The address to bind, such as `127.0.0.1` for this machine alone, and every network of the machine by default. |
+| `port` | `u32` | The port, or 0 for one that the system picks. |
+| `broadcast` | `bool` | Whether the socket may send to the broadcast address of a network. |
 
 #### The event `Sockets.WebSocketConnected` of net
 
@@ -9989,6 +10261,7 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `makeKeys()` | `struct<KeyPair>` | `frame` | `failed` | Makes the static key pair of a UDP server from random bytes of the system. The server keeps the secret key as its `secretKey`, and its clients take the public key as their `serverKey`. |
 | `openUdp(options: struct<UdpOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over UDP. It fails with `unsupported` on a page of a browser, which opens no UDP socket. |
 | `openWebSocket(options: struct<WebSocketOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over WebSockets. The `addPeer` of a server fails with `unsupported` on a page of a browser. |
 | `openWebRtc(options: struct<WebRtcOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over WebRTC. It fails with `unsupported` where neither the platform nor a plugin of the app connects over WebRTC. |
@@ -10087,6 +10360,74 @@ A session over WebTransport, whose clients also run on a page of a browser with 
 | `keyFile` | `string` | The PEM file of the key of the certificate, or none. |
 | `developmentCertificate` | `bool` | Whether a server makes a certificate for development itself, which a client trusts through its hash alone. |
 | `keepAlive` | `f32` | The seconds of silence after which one side asks the other for a sign of life, 10 for 0. A value below 0 never asks. |
+
+### `haylen.net.ConnectTokens`
+
+A singleton service. The connect tokens of UDP sessions, which the backend of a game signs with its Ed25519 key to let one player join one server for a short time, and which a server with a `tokenKey` asks its clients for. A backend that runs the engine makes them here, and one in any other language writes the same bytes. The C++ layer calls it through `net::ConnectTokensClient` and implements it through `net::ConnectTokensProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `makeKeys()` | `struct<KeyPair>` | `frame` | `failed` | Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`. |
+| `sign(options: struct<TokenOptions>, secretKey: bytes)` | `bytes` | `frame` | `invalid`, `unsupported`, `failed` | Signs a token with a random nonce, which a server takes once. |
+| `verify(token: bytes, publicKey: bytes)` | `struct<Claims>` | `frame` | `invalid`, `failed` | Reads a token whose signature the public key verifies. It fails with the code `tokenInvalid` for bytes that break the form of a token or that another key signed, and with `invalid` for a key of another size. A server checks the tokens of its clients on its own. |
+
+#### The struct `ConnectTokens.TokenOptions` of net
+
+What a token says.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `server` | `string` | The `serverName` of the server that the token lets the player join, of 1 to 255 bytes. |
+| `expiresIn` | `f64` | The seconds after the time of the system in which the token expires, above 0 and at most 100 years. |
+| `data` | `bytes` | Bytes of the backend that the server reads with `getTokenData`, such as the account of the player, at most 677 of them, which may be empty. |
+
+#### The struct `ConnectTokens.Claims` of net
+
+What a token says once its signature is checked.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `server` | `string` | The name of the server that the token is for. |
+| `expiresAt` | `i64` | The Unix time in seconds when the token expires, which the caller compares with its own clock. |
+| `data` | `bytes` | The bytes of the backend. |
+
+### `haylen.net.Lobbies`
+
+A singleton service. The lobbies that a game serves itself: the connection of a player to the lobby server of the engine, and that server. The lobbies of a connection answer in `Matchmakers` and `Transports` under its name, as those of a store do. The C++ layer calls it through `net::LobbiesClient` and implements it through `net::LobbiesProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `connect(name: string, peer: taken object<Peer>, options: struct<ConnectOptions>)` | `object<LobbyConnection>` | `frame` | `invalid`, `unsupported`, `failed` | Connects the player to a lobby server over a client peer and adds the connection to `Matchmakers` and `Transports` under a name. Both take requests at once, which wait for the server. It fails with `invalid` for a name without an id and a dot, a name that another matchmaker or transport holds, a peer that is not the client of its session and options out of their ranges. |
+| `openServer(options: struct<ServerOptions>)` | `object<LobbyServer>` | `frame` | `invalid`, `unsupported` | Opens a lobby server, which serves the peers that `addPeer` gives it. |
+
+#### The struct `Lobbies.ConnectOptions` of net
+
+How a player meets the others of the server.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `playerName` | `string` | The name of the player that the other members of a lobby see, up to 128 bytes. |
+| `relayedOnly` | `bool` | Whether the server carries every message and no player learns the address of another one, instead of the direct connections that the peers of a lobby look for. |
+| `iceServers` | `list<struct<Sessions.IceServer>>` | The STUN and TURN servers that help direct connections open. |
+| `localAddresses` | `bool` | Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly. |
+
+#### The struct `Lobbies.ServerOptions` of net
+
+What a server takes. A field of 0 takes the default that it names.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxLobbies` | `u32` | The lobbies at once, 1000 by default. |
+| `maxMembers` | `u32` | The members that one lobby may ask for, 64 by default. |
+| `maxLobbiesPerPlayer` | `u32` | The lobbies that one player is in at once, 4 by default. |
+| `maxRequestsPerSecond` | `f64` | The requests of one player in a second, 10 or more, where a search counts as ten, and 100 by default. |
+| `maxBytesPerSecond` | `f64` | The bytes that the server carries for one player in a second, 262144 or more, and 1048576 by default. |
+| `maxFailedJoinsPerMinute` | `f64` | The joins of one player that name no lobby, at once and then in each minute, 1 or more, and 10 by default. |
+| `maxAddressFailedJoinsPerMinute` | `f64` | The same limit for all the players of one address together, 60 by default. |
 
 ### `haylen.net.Peers`
 

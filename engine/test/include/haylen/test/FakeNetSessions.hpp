@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `221b77a558c7e3a71c28ad77fbf1ee959138b25e05f8ea85199fee4db11dcc92`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ab13abb13f5861018503099ca7643d62f877029da635c2bb3a7d59c71c73d292`.
 #pragma once
 
 #include <functional>
@@ -13,6 +13,7 @@ namespace haylen::test {
 class FakeNetSessions final : public haylen::net::SessionsProvider {
   public:
     struct Answers {
+        std::function<haylen::net::KeyPair()> makeKeys;
         std::function<haylen::net::SessionClient(const haylen::net::SessionsClient::UdpOptions& options)> openUdp;
         std::function<haylen::net::SessionClient(const haylen::net::SessionsClient::WebSocketOptions& options)> openWebSocket;
         std::function<haylen::net::SessionClient(const haylen::net::SessionsClient::WebRtcOptions& options)> openWebRtc;
@@ -22,6 +23,14 @@ class FakeNetSessions final : public haylen::net::SessionsProvider {
 
     Answers answers;
     std::vector<std::string_view> calls;
+
+    [[nodiscard]] haylen::net::KeyPair makeKeys() override {
+        calls.emplace_back("makeKeys");
+        if (answers.makeKeys) {
+            return answers.makeKeys();
+        }
+        return {};
+    }
 
     [[nodiscard]] haylen::net::SessionClient openUdp(const haylen::net::SessionsClient::UdpOptions& options) override {
         calls.emplace_back("openUdp");

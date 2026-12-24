@@ -421,7 +421,7 @@ end)
 
 ### Events of the event bus
 
-Every socket also publishes `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` on [`haylen.events`](../lua-api/events.md#engine-events), so one listener can follow every connection of the app, such as a status icon in the corner of the screen. Plugins of every language hear the same events through the service `haylen.net.Sockets` of the plugin contract, which the [contract reference](../reference/contract.md#haylennetsockets) lists with their fields and with `getOpenSocketCount`, the count of the sockets that have not closed yet. In C++ they are the types `SocketsClient::WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `haylen/net/SocketsClient.hpp`.
+Every socket also publishes `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` on [`haylen.events`](../lua-api/events.md#engine-events), so one listener can follow every connection of the app, such as a status icon in the corner of the screen. Plugins of every language hear the same events through the service `haylen.net.Sockets` of the plugin contract, which also [opens sockets](#sockets-of-plugins) for them and which the [contract reference](../reference/contract.md#haylennetsockets) lists with the fields of the events and with `getOpenSocketCount`, the count of the sockets that have not closed yet. In C++ they are the types `SocketsClient::WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `haylen/net/SocketsClient.hpp`.
 
 ## WebTransport
 
@@ -618,6 +618,73 @@ class LanBeacon final {
 A listener, a server or a UDP socket binds its port alone. A second one on a busy port fails with a message such as `The address 127.0.0.1:41000 is already in use.` instead of sharing the port. Port `0` asks the system for a free port, which the listener reports in `listener.port`, the server in `server.port` and a UDP socket in `udp.port`. So an app that serves something for itself, such as the servers of the test project, never collides with another program.
 
 Host names resolve on the I/O pool, a set of worker threads for slow input and output. A connect, a listen, a bind or a datagram never waits for the resolver on the frame thread. The function `socket.resolve(host)` lists the addresses of a name.
+
+## Sockets of plugins
+
+A plugin of any language opens connections through the service `haylen.net.Sockets` of the [plugin contract](../reference/contract.md#haylennetsockets), such as a chat or the client of a service, so it brings no network library of its own. The sockets are those of the engine, with the same options, limits and sentences on every platform.
+
+| Function | Connection | Where it runs |
+| --- | --- | --- |
+| `connectWebSocket` | A [WebSocket](#websockets), with the encryption of `wss://`, pings and [reconnection](#reconnecting). | Every platform. |
+| `connectSocket` | A [TCP connection](#tcp-from-c), plain or with TLS. | Every platform but the page of a browser. |
+| `openUdpSocket` | A [UDP socket](#udp-from-c), which sends and receives datagrams. | Every platform but the page of a browser. |
+
+Each function takes a struct of options, whose fields of `0` or empty take the defaults of the engine, and a callback, and answers an object. What the plugin asks wrongly, such as an address that is no address, fails at once with `invalid`. Everything else is news of the connection, which reaches the callback on the frame thread at the start of a frame:
+
+- `opened` comes once the connection carries bytes. A `send` before it fails with the code `notOpen`.
+- `received` brings a whole message of a WebSocket, a whole datagram with its sender, or the bytes that TCP had, which cut the messages of a protocol anywhere.
+- `failed` brings the sentence of the failure, and a WebSocket its code too. In a page, a TCP connection and a UDP socket fail this way, with a sentence that says that browsers open none.
+- `closed` comes last. A WebSocket that reconnects reports `disconnected` and `reconnecting` before, and `opened` again.
+
+The plugin lets the object go once with `release`, which ends the connection and reports nothing more, also from inside the callback. The engine releases the callback with it, once a call that runs returned. The connections that a plugin still holds end when the app stops.
+
+A socket asks the person for nothing. Addresses of the local network need a [permission](#permission-to-reach-the-local-network) on some platforms, and the plugin that owns it asks for it before the connection opens, while the failure of a blocked connection says what is missing.
+
+This plugin of C sends a line to a server and reads what comes back. Its definition requires `HAYLEN_NET_SOCKETS_SERVICE` into `sockets`, and `scoresRead` is the function of the plugin that puts the pieces of its protocol together:
+
+```c
+#include <string.h>
+
+#include "haylen/contract/c/HaylenNet.h"
+
+typedef struct Scores {
+    HaylenObject sockets;
+    HaylenObject socket;
+} Scores;
+
+static HaylenResult scoresHear(void* user, const HaylenStruct* arguments, HaylenError* error) {
+    Scores* scores = (Scores*)user;
+    const HaylenNetSocketEvent* event = (const HaylenNetSocketEvent*)arguments;
+    const HaylenNetSocketTable* socket = (const HaylenNetSocketTable*)scores->socket.table;
+    static const char hello[] = "HELLO\n";
+    const HaylenBytes line = {hello, sizeof hello - 1};
+    switch (event->kind) {
+    case HAYLEN_NET_SOCKET_EVENT_KIND_OPENED:
+        return socket->send(scores->socket.self, line, error);
+    case HAYLEN_NET_SOCKET_EVENT_KIND_RECEIVED:
+        return scoresRead(scores, event->data);
+    default:
+        return HAYLEN_RESULT_OK;
+    }
+}
+
+static HaylenResult scoresConnect(Scores* scores, HaylenError* error) {
+    const HaylenNetSocketsTable* sockets = (const HaylenNetSocketsTable*)scores->sockets.table;
+    const HaylenString host = {"scores.example.com", 18};
+    const HaylenCallback events = {.invoke = scoresHear, .user = scores, .release = NULL};
+    HaylenNetSocketsSocketOptions options;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_NET_SOCKETS_SOCKET_OPTIONS_TYPE;
+    options.security = HAYLEN_NET_SOCKET_SECURITY_TLS;
+    return sockets->connectSocket(scores->sockets.self, host, 7000, &options, events, &scores->socket, error);
+}
+
+static void scoresLeave(Scores* scores) {
+    ((const HaylenNetSocketTable*)scores->socket.table)->release(scores->socket.self);
+}
+```
+
+The tests `SocketsServiceTest` pass bytes over TCP from a plugin of C to a server of one machine, and messages and datagrams through the C++ client.
 
 ## Servers inside the app
 
