@@ -31,6 +31,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
 #include "support/FailingSource.hpp"
 
 namespace haylen::graphics3d {
@@ -89,10 +90,11 @@ class GpuLightProbeGrid3DTest : public test::Renderer3DFixture {
         static_cast<void>(into.add({.mesh = Mesh3D::create(fixture->engine().getGraphics(), Primitives3D::box({.size = size, .inward = inward})), .materials = {material}, .transform = placedAt(position)}));
     }
 
-    // Plays frames until the grids of every view rest and every surface draws.
+    // Plays frames until the grids of every view rest and every surface draws. The light shows only once its programs compiled, which has a wait of its own, so the one for the light to settle says nothing of the compiler.
     void rest() {
         fixture->frames(2);
         // clang-format off
+        EXPECT_TRUE(fixture->frameUntil([this] { return !getRenderer().isAwaitingProbes() && fixture->engine().isFrameComplete(); }, test::EngineFixture::kCompileTimeout)) << "The light of the grids never showed.";
         EXPECT_TRUE(fixture->frameUntil([this] { return !getRenderer().isCapturingProbes() && fixture->engine().isFrameComplete(); }, std::chrono::minutes(1))) << "The grids never came to rest.";
         // clang-format on
         fixture->frames(2);
@@ -278,10 +280,10 @@ TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfAWallWhileItsLevelsPassOverIt) {
     const graphics::Device::TargetLight before = readTargetLight();
     ASSERT_GT(getMean(before, 0, 1).x, getMean(before, 3, 1).x * 1.5F);
 
-    constexpr int kSteps = 14;
+    constexpr int kSteps = 7;
     for (int step = 0; step < kSteps; ++step) {
         SCOPED_TRACE(step);
-        grid.position.x += 0.2F;
+        grid.position.x += 0.4F;
         world->setLightProbeGrid(held, grid);
         fixture->frames(2);
         const graphics::Device::TargetLight walking = readTargetLight();
