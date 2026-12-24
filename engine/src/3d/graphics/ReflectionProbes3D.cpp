@@ -319,7 +319,7 @@ std::size_t ReflectionProbes3D::countReduced() const noexcept {
     // clang-format off
     return static_cast<std::size_t>(std::ranges::count_if(entries, [this](const Entry& entry) {
         const int resolution = entry.probe.environment ? entry.probe.environment->getOptions().resolution : entry.captured.value_or(entry.subject).resolution;
-        return entry.seenFrame == frame && entry.ready && entry.tile->height < 2 * resolution;
+        return entry.seenFrame == frame && entry.ready && entry.tile->height < 2 * std::min(resolution, lighting3d::ReflectionProbe3D::kMaxResolution);
     }));
     // clang-format on
 }
