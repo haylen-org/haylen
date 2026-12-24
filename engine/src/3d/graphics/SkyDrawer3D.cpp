@@ -591,15 +591,16 @@ void SkyDrawer3D::applyGroundMotion(const ViewState3D& view, const std::array<fl
     gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&block, 1)));
 }
 
-// The way back turns a direction of the world to where the sky stood in the frame before and looks at it through the camera of that frame, with the jitter of this one, as the surfaces do. A sky on a ground hands over the point of its picture that the ray meets, which the eye of the frame before saw from its own place.
+// The way back turns a direction of the world to where the sky stood in the frame before and looks at it through the camera of that frame, with the jitter of this one, as the surfaces do. A sky on a ground hands over the point of its picture that the ray meets, which the eye of the frame before saw from its own place. A view that measured no motion in the frame before knows no place where the sky stood then, so its sky stays.
 SkyDrawer3D::SkyMotion SkyDrawer3D::findSkyMotion(ViewState3D& view) const {
     const math::Quat rotation = ViewState3D::getSkyRotation(view).value_or(math::Quat::identity());
     const lighting3d::Environment3D::Ground* ground = ViewState3D::findSkyGround(view);
     const math::Vec3 eye = ground != nullptr ? ViewState3D::getGroundEye(view, *ground) : math::Vec3{};
     const math::Quat rotationBefore = std::exchange(view.skyRotation, rotation);
     const math::Vec3 eyeBefore = std::exchange(view.groundEye, eye);
-    const bool turned = view.continues && rotationBefore != rotation;
-    const bool walked = view.continues && eyeBefore != eye;
+    const bool follows = std::exchange(view.skyMotionFrame, shared.frame) + 1 == shared.frame && view.continues;
+    const bool turned = follows && rotationBefore != rotation;
+    const bool walked = follows && eyeBefore != eye;
     const bool looked = view.steadyProjection != view.previousSteadyProjection || ViewState3D::getTurn(view.viewMatrix) != ViewState3D::getTurn(view.previousViewMatrix);
 
     const math::Quat back = turned ? (rotationBefore * rotation.getInverse()).getNormalized() : math::Quat::identity();
@@ -611,7 +612,7 @@ SkyDrawer3D::SkyMotion SkyDrawer3D::findSkyMotion(ViewState3D& view) const {
         return {.toPrevious = toPrevious, .cloudsToPrevious = toPrevious, .moved = turned || walked || looked};
     }
 
-    const CloudLayers3D::Places cloudsBefore = view.continues ? view.skyClouds.value_or(view.sight.clouds) : view.sight.clouds;
+    const CloudLayers3D::Places cloudsBefore = follows ? view.skyClouds.value_or(view.sight.clouds) : view.sight.clouds;
     view.skyClouds = view.sight.clouds;
     const CloudLayers3D::WayBack clouds = CloudLayers3D::getWayBack(ViewState3D::getEnvironment(view)->getOptions(), view.sight.clouds, cloudsBefore);
     const bool drifted = clouds.turn != math::Mat4::identity();
