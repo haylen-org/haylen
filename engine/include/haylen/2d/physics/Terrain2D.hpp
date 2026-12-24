@@ -69,7 +69,7 @@ class Terrain2D final {
     void carve(const math::Circle2D& circle);
     void carve(std::span<const math::Vec2> polygon);
 
-    // Carves the crater and applies the blast to the bodies around it.
+    // Carves the crater and applies the blast to the bodies around it. A blast that `Explosion2D::validate` refuses carves nothing.
     std::vector<Explosion2D::Hit> explode(const math::Circle2D& crater, const Explosion2D::Options& blast);
 
     // Rebuilds the collision of the chunks changed since the last update and returns how many it rebuilt.

@@ -40,7 +40,10 @@ class Explosion2D final {
         math::Vec2 impulse{};
     };
 
-    // Returns the bodies it pushed with the impulses they took. Throws `std::invalid_argument` when the radius is not positive.
+    // Throws `std::invalid_argument` for a radius that is not positive, a number that is not finite or a center out of the reach of the queries of the world.
+    static void validate(const World2D& world, const Options& options);
+
+    // Returns the bodies it pushed with the impulses they took. Throws as `validate` does.
     static std::vector<Hit> apply(World2D& world, const Options& options);
 
   private:

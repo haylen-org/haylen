@@ -159,6 +159,11 @@ TEST_F(Destruction2DTest, TerrainExplosionsCarveAndPush) {
     EXPECT_FALSE(terrain.isSolid({180.0F, 150.0F}));
     EXPECT_GT(near.getLinearVelocity().x, 0.0F);
     EXPECT_LT(near.getLinearVelocity().y, 0.0F);
+
+    // A blast that is refused leaves the ground whole.
+    EXPECT_THROW(terrain.explode({{400.0F, 200.0F}, 30.0F}, {.center = {400.0F, 200.0F}, .radius = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(terrain.explode({{400.0F, 200.0F}, 30.0F}, {.center = {std::nanf(""), 200.0F}, .radius = 60.0F}), std::invalid_argument);
+    EXPECT_TRUE(terrain.isSolid({400.0F, 200.0F}));
 }
 
 TEST_F(Destruction2DTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {

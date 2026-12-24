@@ -3641,7 +3641,7 @@ terrain:update()
 
 ### terrain:explode(circle, blast)
 
-Carves a crater of the circle `circle` and applies a blast, then returns the hits of the blast, like [`world:explode`](#worldexplodeoptions). The optional table `blast` takes the options of `world:explode`. Its center defaults to the center of the crater, and its radius to twice the radius of the crater.
+Carves a crater of the circle `circle` and applies a blast, then returns the hits of the blast, like [`world:explode`](#worldexplodeoptions). The optional table `blast` takes the options of `world:explode`. Its center defaults to the center of the crater, and its radius to twice the radius of the crater. A blast that is refused raises its error before anything is carved.
 
 ```lua
 local nodes = require('haylen.nodes')

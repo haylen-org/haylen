@@ -157,6 +157,7 @@ void Terrain2D::carve(std::span<const math::Vec2> polygon) {
 }
 
 std::vector<Explosion2D::Hit> Terrain2D::explode(const math::Circle2D& crater, const Explosion2D::Options& blast) {
+    Explosion2D::validate(world, blast);
     carve(crater);
     return Explosion2D::apply(world, blast);
 }
