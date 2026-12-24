@@ -784,6 +784,24 @@ TEST_P(GpuMaterial3DTest, BlendsAProjectedTextureByTheFacingOfItsPlanes) {
     }
 }
 
+// A normal texture on the planes of a projection leans along its own coordinates, which its transform turned, so half a turn leans it to the other side.
+TEST_P(GpuMaterial3DTest, TurnsTheNormalsOfAProjectedTextureWithItsTransform) {
+    constexpr std::array<std::uint8_t, 4> kLean{191, 128, 238, 255};
+    const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(kLean))};
+    const graphics::Texture lean = fixture->engine().getGraphics().createTexture({.width = 1, .height = 1, .levels = levels}, {.colorSpace = graphics::Texture::ColorSpace::Linear});
+    for (const float turn : {0.0F, math::Math::kPi}) {
+        const float side = turn > 0.0F ? -1.0F : 1.0F;
+        for (const float from : {1.0F, -1.0F}) {
+            coverView({.roughness = 1.0F, .normalTexture = lean, .normalTransform = {.rotation = turn}, .projection = graphics3d::Material3D::Projection::World, .specular = 0.0F});
+            addSun({from * std::sin(math::Math::kPi / 3.0F), 0.0F, 0.5F});
+            const graphics::Device::TargetLight light = readLight(3);
+
+            // The normal leans by 30 degrees, so the sun at 60 degrees meets it at 30 on the side that it leans to and at a right angle on the other one.
+            expectLight(getLight(light, kSize / 2, kSize / 2), makeGray(from == side ? std::cos(math::Math::kPi / 6.0F) : 0.0F), 0.02F, kSize / 2, kSize / 2, "The leaning wall");
+        }
+    }
+}
+
 // A projection in the space of the mesh moves with it, while one in the space of the world stays as the mesh moves through it.
 TEST_P(GpuMaterial3DTest, MovesAProjectedTextureWithItsMeshOnlyInItsOwnSpace) {
     using Projection = graphics3d::Material3D::Projection;

@@ -390,7 +390,7 @@ vec2 untilt_direction(vec4 first, vec4 second, vec2 along) {
 }
 
 #if defined(HAYLEN_MAPS) || (defined(HAYLEN_PROJECTED) && defined(HAYLEN_LIT))
-// The normal of the normal texture in the world from its reads. The tangents of the surface run along the texture coordinates that the texture reads, so a turned or mirrored texture turns its normals back into them, keeping their tilt. On the planes of a projection each plane tilts the normal in the frame that its own coordinates span on the surface in the world, which holds for a projection in the space of the mesh too, and the planes blend by their weights. A texture of normals in the space of the mesh turns them into the world by the instance and the skin of the mesh.
+// The normal of the normal texture in the world from its reads. The tangents of the surface run along the texture coordinates that the texture reads, so a turned or mirrored texture turns its normals back into them, keeping their tilt. On the planes of a projection each plane tilts the normal in the frame that its own coordinates, which the transform already turned, span on the surface in the world, which holds for a projection in the space of the mesh too, and the planes blend by their weights. A texture of normals in the space of the mesh turns them into the world by the instance and the skin of the mesh.
 vec3 read_normal(HaylenFragment f, TextureReads reads) {
     vec4 first = texture_rows[kTextureNormal * 2];
     vec4 second = texture_rows[kTextureNormal * 2 + 1];
@@ -398,7 +398,7 @@ vec3 read_normal(HaylenFragment f, TextureReads reads) {
     if (reads.plane_count == 3) {
         vec3 result = vec3(0.0);
         for (int plane = 0; plane < 3; ++plane) {
-            vec3 tangent_normal = untilt_normal(first, second, plane_sample(reads, plane).rgb * 2.0 - 1.0, surface.z);
+            vec3 tangent_normal = (plane_sample(reads, plane).rgb * 2.0 - 1.0) * vec3(surface.z, surface.z, 1.0);
             result += haylen_coordinate_frame(f, f.face_normal, reads.coordinates[plane]) * tangent_normal * reads.planes.weights[plane];
         }
         return normalize(result);
