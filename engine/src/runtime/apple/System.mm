@@ -24,6 +24,9 @@ SystemInfo System::getInfo() {
 #if TARGET_OS_TV
     info.os = SystemInfo::Os::TvOs;
     info.deviceKind = SystemInfo::DeviceKind::Tv;
+#elif TARGET_OS_VISION
+    info.os = SystemInfo::Os::VisionOs;
+    info.deviceKind = SystemInfo::DeviceKind::Headset;
 #else
     const bool tablet = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad;
     info.os = tablet ? SystemInfo::Os::IpadOs : SystemInfo::Os::Ios;

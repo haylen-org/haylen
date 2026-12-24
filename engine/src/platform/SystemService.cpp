@@ -47,6 +47,9 @@ SystemClient::Info SystemService::toContract(const SystemInfo& value) noexcept {
     case SystemInfo::Os::TvOs:
         os = Os::TvOs;
         break;
+    case SystemInfo::Os::VisionOs:
+        os = Os::VisionOs;
+        break;
     case SystemInfo::Os::Android:
         os = Os::Android;
         break;
@@ -75,6 +78,9 @@ SystemClient::Info SystemService::toContract(const SystemInfo& value) noexcept {
         break;
     case SystemInfo::DeviceKind::Car:
         kind = DeviceKind::Car;
+        break;
+    case SystemInfo::DeviceKind::Headset:
+        kind = DeviceKind::Headset;
         break;
     case SystemInfo::DeviceKind::Browser:
         kind = DeviceKind::Browser;
@@ -107,6 +113,9 @@ SystemInfo SystemService::fromContract(const SystemClient::Info& value) {
     case Os::TvOs:
         result.os = SystemInfo::Os::TvOs;
         break;
+    case Os::VisionOs:
+        result.os = SystemInfo::Os::VisionOs;
+        break;
     case Os::Android:
         result.os = SystemInfo::Os::Android;
         break;
@@ -136,6 +145,9 @@ SystemInfo SystemService::fromContract(const SystemClient::Info& value) {
         break;
     case DeviceKind::Car:
         result.deviceKind = SystemInfo::DeviceKind::Car;
+        break;
+    case DeviceKind::Headset:
+        result.deviceKind = SystemInfo::DeviceKind::Headset;
         break;
     case DeviceKind::Browser:
         result.deviceKind = SystemInfo::DeviceKind::Browser;

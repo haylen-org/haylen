@@ -134,9 +134,9 @@ The conditions are:
 - The width class of the area of the GUI, `compact` below 600 points and `regular` otherwise, and its orientation, `portrait` or `landscape`.
 - The colors of the system, `dark` or `light`, and its settings `highContrast`, `reducedMotion`, `reducedTransparency`, `screenReader` and `forcedColors`.
 - The direction of the node, `rtl`.
-- The pointer of the device: `finePointer` and `hoverCapable` on desktops and browsers, and `coarsePointer` on phones, tablets, watches and cars.
-- The platform: `ios`, `ipados`, `tvos`, `macos`, `android`, `androidTv`, `web`, `windows` and `linux`.
-- The device: `watch` on a watch of Wear OS and `car` in a car with Android Automotive OS, beside `android`, whose blocks apply after the ones of the platform.
+- The pointer of the device: `finePointer` and `hoverCapable` on desktops and browsers, and `coarsePointer` on phones, tablets, watches, cars and headsets.
+- The platform: `ios`, `ipados`, `tvos`, `visionos`, `macos`, `android`, `androidTv`, `web`, `windows` and `linux`.
+- The device: `watch` on a watch of Wear OS, `car` in a car with Android Automotive OS and `headset` on Apple Vision Pro and on a headset with Android. They hold beside the platform, `android` or `visionos`, and their blocks apply after its blocks.
 
 Blocks apply in a fixed order, whatever the order of the table: blocks of fewer names before blocks of more names, conditions before states, and states in the order of their names above, so a press shows over a hover. A block with `disabled` applies last.
 

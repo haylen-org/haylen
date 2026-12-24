@@ -138,7 +138,7 @@ std::string ErrorScreen::buildReport() const {
 bool ErrorScreen::isTouchDevice() const {
     using Kind = platform::SystemInfo::DeviceKind;
     const Kind kind = engine.getSystem().getInfo().deviceKind;
-    const bool touched = kind == Kind::Phone || kind == Kind::Tablet || kind == Kind::Watch || kind == Kind::Car;
+    const bool touched = kind == Kind::Phone || kind == Kind::Tablet || kind == Kind::Watch || kind == Kind::Car || kind == Kind::Headset;
     return touched || engine.getService<input::Input>().getLastDevice() == input::InputDevice::Touch;
 }
 

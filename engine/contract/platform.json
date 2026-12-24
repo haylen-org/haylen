@@ -1823,9 +1823,10 @@
             {"name": "macOs", "documentation": "The system of Macs."},
             {"name": "windows", "documentation": "The system of Windows computers."},
             {"name": "linux", "documentation": "A Linux system."},
-            {"name": "ios", "documentation": "The system of iPhones, which the apps of iPhones and iPads also report on Macs and on visionOS."},
+            {"name": "ios", "documentation": "The system of iPhones. An app built for iPhones and iPads answers `ios` or `ipadOs` also where a Mac or a device of visionOS runs it as it is."},
             {"name": "ipadOs", "documentation": "The system of iPads."},
             {"name": "tvOs", "documentation": "The system of Apple TVs."},
+            {"name": "visionOs", "documentation": "The system of Apple Vision Pro."},
             {"name": "android", "documentation": "The system of Android devices."},
             {"name": "web", "documentation": "A web browser."},
             {"name": "port", "documentation": "The system of a port of the engine."}
@@ -1841,6 +1842,7 @@
             {"name": "tv", "documentation": "A TV or a console on a TV."},
             {"name": "watch", "documentation": "A watch."},
             {"name": "car", "documentation": "A car that runs the app itself."},
+            {"name": "headset", "documentation": "A device that a person wears over the eyes, such as Apple Vision Pro or a headset with Android."},
             {"name": "browser", "documentation": "A web browser, whose device the page does not know."}
           ]
         }

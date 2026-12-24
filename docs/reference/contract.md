@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 478 of the contract.
+The engine follows version 479 of the contract.
 
 ## The context ai
 
@@ -17109,9 +17109,10 @@ The operating system, where `port` is the system of the platform of a port of th
 | `macOs` | The system of Macs. |
 | `windows` | The system of Windows computers. |
 | `linux` | A Linux system. |
-| `ios` | The system of iPhones, which the apps of iPhones and iPads also report on Macs and on visionOS. |
+| `ios` | The system of iPhones. An app built for iPhones and iPads answers `ios` or `ipadOs` also where a Mac or a device of visionOS runs it as it is. |
 | `ipadOs` | The system of iPads. |
 | `tvOs` | The system of Apple TVs. |
+| `visionOs` | The system of Apple Vision Pro. |
 | `android` | The system of Android devices. |
 | `web` | A web browser. |
 | `port` | The system of a port of the engine. |
@@ -17128,6 +17129,7 @@ What kind of device runs the app.
 | `tv` | A TV or a console on a TV. |
 | `watch` | A watch. |
 | `car` | A car that runs the app itself. |
+| `headset` | A device that a person wears over the eyes, such as Apple Vision Pro or a headset with Android. |
 | `browser` | A web browser, whose device the page does not know. |
 
 #### The struct `System.Info` of platform

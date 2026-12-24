@@ -159,7 +159,7 @@ ScrollPhysics Context::getScrollPhysics(std::optional<ScrollPhysics> value, bool
 
     using Condition = StyleKey::Condition;
     const StyleKey conditions = getConditions();
-    if (conditions.has(Condition::Ios) || conditions.has(Condition::Ipados) || conditions.has(Condition::Tvos) || conditions.has(Condition::Macos)) {
+    if (conditions.has(Condition::Ios) || conditions.has(Condition::Ipados) || conditions.has(Condition::Tvos) || conditions.has(Condition::Visionos) || conditions.has(Condition::Macos)) {
         return ScrollPhysics::Bounce;
     }
 

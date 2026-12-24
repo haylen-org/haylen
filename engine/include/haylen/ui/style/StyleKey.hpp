@@ -36,6 +36,7 @@ class StyleKey final {
         Ios,
         Ipados,
         Tvos,
+        Visionos,
         Macos,
         Android,
         AndroidTv,
@@ -44,9 +45,10 @@ class StyleKey final {
         Linux,
         Watch,
         Car,
+        Headset,
     };
 
-    static constexpr std::size_t kConditionCount = 26;
+    static constexpr std::size_t kConditionCount = 28;
 
     // The states in the order their blocks apply, from the states of what a node holds to those of what the person does to it, so a press shows over a hover and `disabled` over everything.
     static constexpr std::array<InteractionState::State, InteractionState::kStateCount> kStateOrder{{
@@ -141,8 +143,8 @@ class StyleKey final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::ui::StyleKey::Condition> : EnumTable<haylen::ui::StyleKey::Condition> {
-    static constexpr std::array<Entry, 26> kNames{{
-        {"compact", Value::Compact}, {"regular", Value::Regular}, {"portrait", Value::Portrait}, {"landscape", Value::Landscape}, {"dark", Value::Dark}, {"light", Value::Light}, {"highContrast", Value::HighContrast}, {"forcedColors", Value::ForcedColors}, {"reducedMotion", Value::ReducedMotion}, {"reducedTransparency", Value::ReducedTransparency}, {"rtl", Value::Rtl}, {"coarsePointer", Value::CoarsePointer}, {"finePointer", Value::FinePointer}, {"hoverCapable", Value::HoverCapable}, {"screenReader", Value::ScreenReader}, {"ios", Value::Ios}, {"ipados", Value::Ipados}, {"tvos", Value::Tvos}, {"macos", Value::Macos}, {"android", Value::Android}, {"androidTv", Value::AndroidTv}, {"web", Value::Web}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"watch", Value::Watch}, {"car", Value::Car},
+    static constexpr std::array<Entry, 28> kNames{{
+        {"compact", Value::Compact}, {"regular", Value::Regular}, {"portrait", Value::Portrait}, {"landscape", Value::Landscape}, {"dark", Value::Dark}, {"light", Value::Light}, {"highContrast", Value::HighContrast}, {"forcedColors", Value::ForcedColors}, {"reducedMotion", Value::ReducedMotion}, {"reducedTransparency", Value::ReducedTransparency}, {"rtl", Value::Rtl}, {"coarsePointer", Value::CoarsePointer}, {"finePointer", Value::FinePointer}, {"hoverCapable", Value::HoverCapable}, {"screenReader", Value::ScreenReader}, {"ios", Value::Ios}, {"ipados", Value::Ipados}, {"tvos", Value::Tvos}, {"visionos", Value::Visionos}, {"macos", Value::Macos}, {"android", Value::Android}, {"androidTv", Value::AndroidTv}, {"web", Value::Web}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"watch", Value::Watch}, {"car", Value::Car}, {"headset", Value::Headset},
     }};
 };
 

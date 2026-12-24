@@ -21,6 +21,7 @@ struct SystemInfo {
         Ios,
         IpadOs,
         TvOs,
+        VisionOs,
         Android,
         Web,
         Port,
@@ -33,6 +34,7 @@ struct SystemInfo {
         Tv,
         Watch,
         Car,
+        Headset,
         Browser,
     };
 
@@ -92,11 +94,11 @@ struct SystemInfo {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::SystemInfo::Os> : EnumTable<haylen::platform::SystemInfo::Os> {
-    static constexpr std::array<Entry, 9> kNames{{{"macOs", Value::MacOs}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"ios", Value::Ios}, {"ipadOs", Value::IpadOs}, {"tvOs", Value::TvOs}, {"android", Value::Android}, {"web", Value::Web}, {"port", Value::Port}}};
+    static constexpr std::array<Entry, 10> kNames{{{"macOs", Value::MacOs}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"ios", Value::Ios}, {"ipadOs", Value::IpadOs}, {"tvOs", Value::TvOs}, {"visionOs", Value::VisionOs}, {"android", Value::Android}, {"web", Value::Web}, {"port", Value::Port}}};
 };
 
 template <> struct EnumNames<haylen::platform::SystemInfo::DeviceKind> : EnumTable<haylen::platform::SystemInfo::DeviceKind> {
-    static constexpr std::array<Entry, 7> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"watch", Value::Watch}, {"car", Value::Car}, {"browser", Value::Browser}}};
+    static constexpr std::array<Entry, 8> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"watch", Value::Watch}, {"car", Value::Car}, {"headset", Value::Headset}, {"browser", Value::Browser}}};
 };
 
 template <> struct EnumNames<haylen::platform::SystemInfo::Architecture> : EnumTable<haylen::platform::SystemInfo::Architecture> {

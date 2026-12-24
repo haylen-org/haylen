@@ -68,6 +68,7 @@ EditingKeys::Convention EditingKeys::getConvention(platform::SystemInfo::Os os) 
     case platform::SystemInfo::Os::Ios:
     case platform::SystemInfo::Os::IpadOs:
     case platform::SystemInfo::Os::TvOs:
+    case platform::SystemInfo::Os::VisionOs:
         return Convention::Apple;
     case platform::SystemInfo::Os::Web:
         return Convention::Browser;

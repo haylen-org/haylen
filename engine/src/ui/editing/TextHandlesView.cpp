@@ -29,7 +29,7 @@ TextHandlesView::TextHandlesView(Context& drawingContext, GuiLayer& pointerLayer
 
 TextHandles::Style TextHandlesView::findStyle(platform::SystemInfo::Os system) noexcept {
     using Os = platform::SystemInfo::Os;
-    const bool apple = system == Os::Ios || system == Os::IpadOs || system == Os::TvOs || system == Os::MacOs;
+    const bool apple = system == Os::Ios || system == Os::IpadOs || system == Os::TvOs || system == Os::VisionOs || system == Os::MacOs;
     return apple ? TextHandles::Style::Apple : TextHandles::Style::Standard;
 }
 

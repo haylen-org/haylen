@@ -1121,7 +1121,7 @@ ui::StyleKey Ui::getPlatformConditions(const platform::SystemInfo& info) {
     using Condition = ui::StyleKey::Condition;
     using Kind = platform::SystemInfo::DeviceKind;
 
-    // A desktop and a browser point with a mouse or a trackpad that hovers, a phone, a tablet, a watch and a car with a finger, and a TV moves the focus with its remote.
+    // A desktop and a browser point with a mouse or a trackpad that hovers, a phone, a tablet, a watch and a car with a finger, a headset with a pinch or a ray that acts as one, and a TV moves the focus with its remote.
     ui::StyleKey conditions;
     if (info.deviceKind == Kind::Desktop || info.deviceKind == Kind::Browser) {
         conditions = ui::StyleKey::of(Condition::FinePointer) | ui::StyleKey::of(Condition::HoverCapable);
@@ -1133,6 +1133,8 @@ ui::StyleKey Ui::getPlatformConditions(const platform::SystemInfo& info) {
         conditions |= ui::StyleKey::of(Condition::Watch);
     } else if (info.deviceKind == Kind::Car) {
         conditions |= ui::StyleKey::of(Condition::Car);
+    } else if (info.deviceKind == Kind::Headset) {
+        conditions |= ui::StyleKey::of(Condition::Headset);
     }
 
     switch (info.os) {
@@ -1148,6 +1150,8 @@ ui::StyleKey Ui::getPlatformConditions(const platform::SystemInfo& info) {
         return conditions | ui::StyleKey::of(Condition::Ipados);
     case platform::SystemInfo::Os::TvOs:
         return conditions | ui::StyleKey::of(Condition::Tvos);
+    case platform::SystemInfo::Os::VisionOs:
+        return conditions | ui::StyleKey::of(Condition::Visionos);
     case platform::SystemInfo::Os::Android:
         return conditions | ui::StyleKey::of(info.deviceKind == Kind::Tv ? Condition::AndroidTv : Condition::Android);
     case platform::SystemInfo::Os::Web:

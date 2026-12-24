@@ -96,6 +96,16 @@ TEST_F(SystemTest, CarriesWhatThePlatformReportsThroughTheContract) {
     EXPECT_TRUE(system.hasKeyRepeats());
 }
 
+TEST_F(SystemTest, CarriesEverySystemAndKindOfDeviceThroughTheContract) {
+    for (const auto& [name, os] : core::EnumNames<SystemInfo::Os>::kNames) {
+        EXPECT_EQ(SystemService::fromContract(SystemService::toContract({.os = os})).os, os) << name;
+    }
+
+    for (const auto& [name, kind] : core::EnumNames<SystemInfo::DeviceKind>::kNames) {
+        EXPECT_EQ(SystemService::fromContract(SystemService::toContract({.deviceKind = kind})).deviceKind, kind) << name;
+    }
+}
+
 TEST_F(SystemTest, WritesOnlyWhatThePlatformReportsAsJson) {
     // The architecture and the width of pointers are those of the build that runs, which every platform reports without asking the system.
     const std::string_view architecture = SystemInfo::architectureName(SystemInfo::processArchitecture());

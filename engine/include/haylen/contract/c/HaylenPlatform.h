@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `149adf84af721db3fc3d5d971104ad3051ecc1e00ef628d3e89632a273d8d03d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `363687624c777bcb553bd366b015069b9be7e7696a8e4f87ab746404b9d57086`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -568,10 +568,10 @@ typedef struct HaylenPlatformSystemFontsFace {
 static const uint64_t HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE = 0xC5AFCC93430EFFE1ULL;
 
 // The operating system, where `port` is the system of the platform of a port of the engine, which the name of the platform tells apart.
-enum HaylenPlatformSystemOs { HAYLEN_PLATFORM_SYSTEM_OS_MAC_OS = 0, HAYLEN_PLATFORM_SYSTEM_OS_WINDOWS = 1, HAYLEN_PLATFORM_SYSTEM_OS_LINUX = 2, HAYLEN_PLATFORM_SYSTEM_OS_IOS = 3, HAYLEN_PLATFORM_SYSTEM_OS_IPAD_OS = 4, HAYLEN_PLATFORM_SYSTEM_OS_TV_OS = 5, HAYLEN_PLATFORM_SYSTEM_OS_ANDROID = 6, HAYLEN_PLATFORM_SYSTEM_OS_WEB = 7, HAYLEN_PLATFORM_SYSTEM_OS_PORT = 8 };
+enum HaylenPlatformSystemOs { HAYLEN_PLATFORM_SYSTEM_OS_MAC_OS = 0, HAYLEN_PLATFORM_SYSTEM_OS_WINDOWS = 1, HAYLEN_PLATFORM_SYSTEM_OS_LINUX = 2, HAYLEN_PLATFORM_SYSTEM_OS_IOS = 3, HAYLEN_PLATFORM_SYSTEM_OS_IPAD_OS = 4, HAYLEN_PLATFORM_SYSTEM_OS_TV_OS = 5, HAYLEN_PLATFORM_SYSTEM_OS_VISION_OS = 6, HAYLEN_PLATFORM_SYSTEM_OS_ANDROID = 7, HAYLEN_PLATFORM_SYSTEM_OS_WEB = 8, HAYLEN_PLATFORM_SYSTEM_OS_PORT = 9 };
 
 // What kind of device runs the app.
-enum HaylenPlatformSystemDeviceKind { HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_DESKTOP = 0, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_PHONE = 1, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_TABLET = 2, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_TV = 3, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_WATCH = 4, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_CAR = 5, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_BROWSER = 6 };
+enum HaylenPlatformSystemDeviceKind { HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_DESKTOP = 0, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_PHONE = 1, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_TABLET = 2, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_TV = 3, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_WATCH = 4, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_CAR = 5, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_HEADSET = 6, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_BROWSER = 7 };
 
 // What the device and its operating system are. A text that the platform does not know stays empty and a number stays 0, so nothing is guessed.
 typedef struct HaylenPlatformSystemInfo {

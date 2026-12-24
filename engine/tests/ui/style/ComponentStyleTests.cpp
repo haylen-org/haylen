@@ -14,11 +14,14 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Invalidation.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/StyleKey.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
@@ -225,6 +228,19 @@ TEST_F(ComponentStyleTest, ReportsTheProblemsOfAStyle) {
             EXPECT_EQ(std::string(error.what()), message);
         }
     }
+}
+
+// Apple Vision Pro is no iPhone, so a style of phones leaves it alone, while a pinch there still points as a finger does.
+TEST_F(ComponentStyleTest, TellsAHeadsetFromAPhone) {
+    getFixture().device().setSystemInfo({.os = platform::SystemInfo::Os::VisionOs, .deviceKind = platform::SystemInfo::DeviceKind::Headset});
+    getFixture().restart();
+    frames(1);
+
+    const StyleKey conditions = getUi().getContext().getConditions();
+    EXPECT_TRUE(conditions.has(StyleKey::Condition::Visionos));
+    EXPECT_TRUE(conditions.has(StyleKey::Condition::Headset));
+    EXPECT_TRUE(conditions.has(StyleKey::Condition::CoarsePointer));
+    EXPECT_FALSE(conditions.has(StyleKey::Condition::Ios));
 }
 
 } // namespace haylen::ui

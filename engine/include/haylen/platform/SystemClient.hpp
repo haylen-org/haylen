@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7fb5b536b0aca69a2ae41e0463e35fd380be7280bb48c76872f2463c775f8f33`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `39cbe22c05e8ec27897273b67219c895c63bfc116eec6d82910026a7bf87d61d`.
 #pragma once
 
 #include <array>
@@ -24,6 +24,7 @@ class SystemClient final {
         Ios,
         IpadOs,
         TvOs,
+        VisionOs,
         Android,
         Web,
         Port,
@@ -37,6 +38,7 @@ class SystemClient final {
         Tv,
         Watch,
         Car,
+        Headset,
         Browser,
     };
 
@@ -123,11 +125,11 @@ class SystemClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::SystemClient::Os> : EnumTable<haylen::platform::SystemClient::Os> {
-    static constexpr std::array<Entry, 9> kNames{{{"macOs", Value::MacOs}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"ios", Value::Ios}, {"ipadOs", Value::IpadOs}, {"tvOs", Value::TvOs}, {"android", Value::Android}, {"web", Value::Web}, {"port", Value::Port}}};
+    static constexpr std::array<Entry, 10> kNames{{{"macOs", Value::MacOs}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"ios", Value::Ios}, {"ipadOs", Value::IpadOs}, {"tvOs", Value::TvOs}, {"visionOs", Value::VisionOs}, {"android", Value::Android}, {"web", Value::Web}, {"port", Value::Port}}};
 };
 
 template <> struct EnumNames<haylen::platform::SystemClient::DeviceKind> : EnumTable<haylen::platform::SystemClient::DeviceKind> {
-    static constexpr std::array<Entry, 7> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"watch", Value::Watch}, {"car", Value::Car}, {"browser", Value::Browser}}};
+    static constexpr std::array<Entry, 8> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"watch", Value::Watch}, {"car", Value::Car}, {"headset", Value::Headset}, {"browser", Value::Browser}}};
 };
 
 } // namespace haylen::core

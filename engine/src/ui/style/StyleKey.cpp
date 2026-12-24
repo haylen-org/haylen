@@ -69,6 +69,9 @@ std::string StyleKey::getName() const {
 }
 
 std::uint64_t StyleKey::getRanks() const noexcept {
+    static_assert(kConditionCount == core::EnumNames<Condition>::kNames.size(), "Every condition has its name and its place below the states in the ranks of a key.");
+    static_assert(kConditionCount <= 32 && InteractionState::kStateCount <= 32, "The conditions and the states of a key are bits of masks of 32 bits, and its ranks hold both in 64 bits.");
+
     std::uint64_t ranks = conditions;
     for (std::size_t rank = 0; rank < kStateOrder.size(); ++rank) {
         if (has(kStateOrder[rank])) {
