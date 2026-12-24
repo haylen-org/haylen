@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -23,6 +24,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
+#include "io/Address.hpp"
 #include "platform/ClipboardService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/GamepadsService.hpp"
@@ -115,7 +117,7 @@ EM_JS(char*, haylen_js_user_data_root, (), {
 });
 
 EM_JS(char*, haylen_js_app_refusal, (), {
-    return stringToNewUTF8(Module.haylenRuntime.appRefusal);
+    return stringToNewUTF8(JSON.stringify(Module.haylenRuntime.appRefusal));
 });
 
 EM_JS(char*, haylen_js_package_address, (), {
@@ -321,13 +323,23 @@ void Services::endProcess() {
     haylen_js_shutdown();
 }
 
+std::string Services::describeRefusal(const core::Json& refusal) {
+    if (refusal.contains("message")) {
+        return refusal.at("message").get<std::string>();
+    }
+
+    const std::string address = io::Address::describe(refusal.at("address").get<std::string>());
+    const std::string what = refusal.contains("plugin") ? std::format("The file \"{}\" of the plugin \"{}\"", address, refusal.at("plugin").get<std::string>()) : std::format("The package at \"{}\"", address);
+    return std::format("{} did not download: {}.", what, refusal.at("reason").get<std::string>());
+}
+
 // A page that hands over a zipped package plays it instead of the one that ships with the runtime, and one whose package or engine parts of plugins did not download shows the reason. A page holds the manifests and the app domain of its release, and the shards of its content stay next to the page, where downloads read them, while the web app of a CMake project preloads its package there. A page with none of them, such as a page of the web editor before its first project, plays the empty package of the editor, which shows no app until the editor runs one.
 std::shared_ptr<io::Package> Services::openBundledPackage() {
     char* text = haylen_js_app_refusal();
-    const std::string refusal(text);
+    const core::Json refusal = core::Json::parse(text);
     std::free(text);
-    if (!refusal.empty()) {
-        throw std::runtime_error(refusal);
+    if (!refusal.is_null()) {
+        throw std::runtime_error(describeRefusal(refusal));
     }
 
     std::error_code error;

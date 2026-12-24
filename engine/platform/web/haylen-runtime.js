@@ -583,7 +583,7 @@ class HaylenPluginLibraries {
         try {
             bytes = new Uint8Array(await (await HaylenDownloads.request(library.url)).arrayBuffer());
         } catch (error) {
-            this.runtime.refuseApp("The file \"" + library.url + "\" of the plugin \"" + library.id + "\" did not download: " + error.message + ".");
+            this.runtime.refuseDownload(library.url, error.message, library.id);
             return [];
         }
 
@@ -591,7 +591,7 @@ class HaylenPluginLibraries {
         try {
             path = await HaylenPluginLibraries.compile(HaylenPluginLibraries.kFolder, library.id, bytes);
         } catch (error) {
-            this.runtime.refuseApp(error.message);
+            this.runtime.refuseApp({ message: error.message });
             return [];
         }
 
@@ -1226,9 +1226,15 @@ class HaylenDownloads {
         return new Response(body, { headers: response.headers });
     }
 
-    // Asks for a file and fails with the status of a response that is not right.
+    // Asks for a file and fails with the status of a response that is not right. The failure of a request without a response never carries the text of the browser, which may hold the whole address.
     static async request(url) {
-        const response = await fetch(url);
+        let response;
+        try {
+            response = await fetch(url);
+        } catch {
+            throw new Error("The server did not answer, or it does not let this page read the file");
+        }
+
         if (!response.ok) {
             throw new Error(("The server answered " + response.status + " " + response.statusText).trim());
         }
@@ -1283,7 +1289,7 @@ class HaylenDownloads {
                     if (error === undefined) {
                         FS.writeFile(HaylenRuntime.kPackage, new Uint8Array(buffer), { canOwn: true });
                     } else {
-                        this.runtime.refuseApp("The package at \"" + url + "\" did not download: " + error.message + ".");
+                        this.runtime.refuseDownload(url, error.message);
                     }
                 })
                 .finally(() => this.runtime.releaseStart("haylen-package", "the package"));
@@ -2586,8 +2592,8 @@ class HaylenRuntime {
         this.userData = new HaylenUserData(this, options.storageNamespace, options.appGroups);
         this.editor = new HaylenEditorHost(this);
         this.pluginLibraries = new HaylenPluginLibraries(this);
-        // Why the first app cannot load, such as a package that did not download, which the engine shows on the screen of that app, or an empty text.
-        this.appRefusal = "";
+        // Why the first app cannot load, which the engine shows on the screen of that app, or null: the `message` that says it, or the `address` of the package or of the side module of the `plugin` that did not download, with the `reason`.
+        this.appRefusal = null;
         this.sockets = new HaylenSockets();
         this.webTransports = new HaylenWebTransports();
         this.contentStore = new HaylenContentStoreLink(this);
@@ -2687,8 +2693,22 @@ class HaylenRuntime {
     }
 
     // The app that starts with the page does not load for this reason, while the runtime starts, so an editor still runs another project. The first reason stays.
-    refuseApp(message) {
-        this.appRefusal ||= message;
+    refuseApp(refusal) {
+        this.appRefusal ??= refusal;
+    }
+
+    // The engine writes the sentence, which leaves out what an address keeps secret, such as the token of a signed download.
+    refuseDownload(url, reason, plugin) {
+        this.refuseApp({ address: HaylenRuntime.absoluteAddress(url), plugin, reason });
+    }
+
+    // The whole address of a file that the page names, which a relative one takes from the page. A text that is no address stays as the page wrote it.
+    static absoluteAddress(url) {
+        try {
+            return new URL(url, self.document?.baseURI ?? self.location.href).href;
+        } catch {
+            return url;
+        }
     }
 
     // The address that the package of `packageUrl` came from, which names an app whose `haylen.json` names no identifier, or an empty text for the other packages of a page. The storage namespace of a page names its project whatever package plays, and the address of an object that the page made holds for one visit alone.
@@ -2698,8 +2718,8 @@ class HaylenRuntime {
             return "";
         }
 
-        const address = new URL(packageUrl, self.document?.baseURI ?? self.location.href);
-        return address.protocol === "https:" || address.protocol === "http:" ? address.href : "";
+        const address = HaylenRuntime.absoluteAddress(packageUrl);
+        return address.startsWith("https:") || address.startsWith("http:") ? address : "";
     }
 
     started() {
