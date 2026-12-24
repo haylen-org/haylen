@@ -1,5 +1,6 @@
 import hashlib
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from haylen.core.errors.build_error import BuildError
@@ -66,28 +67,35 @@ class ToolAssets:
         record_file = processed.parent / ToolAssets.RECORD
         record = ToolAssets.read_record(record_file)
         digests = {extension.name: self.extension_digest(extension) for extension, _ in self.extensions}
+        sources = layout.sources()
         kept: dict[str, dict[str, object]] = {}
+        waiting = dict(record)
         ran = []
-        for path, source in layout.sources().items():
-            taken = self.taker(path)
-            if taken is None:
-                continue
-            extension, kind = taken
-            saved = FileStamps.digest({path: source})
-            inputs = hashlib.sha256(f"{digests[extension.name]}:{ToolAssets.file_digest(source)}".encode()).hexdigest()
-            entry = record.get(path)
-            if entry is not None and entry["inputs"] == inputs and all((processed / output).is_file() for output in entry["outputs"]):
+        try:
+            for path, source in sources.items():
+                waiting.pop(path, None)
+                taken = self.taker(path)
+                if taken is None:
+                    continue
+                extension, kind = taken
+                saved = FileStamps.digest({path: source})
+                inputs = hashlib.sha256(f"{digests[extension.name]}:{ToolAssets.file_digest(source)}".encode()).hexdigest()
+                entry = record.get(path)
+                if entry is None or entry["inputs"] != inputs or not all((processed / output).is_file() for output in entry["outputs"]):
+                    outputs = self.convert(extension, kind, path, source, processed)
+                    # A file that was saved while the extension read it may not be the one that the results hold, so it runs again.
+                    unchanged = FileStamps.digest({path: source}) == saved
+                    entry = {"inputs": inputs if unchanged else ToolAssets.UNKNOWN, "outputs": outputs}
+                    ran.append(path)
+                ToolAssets.check_outputs(path, entry["outputs"], sources, kept)
                 kept[path] = entry
-                continue
-            outputs = self.convert(extension, kind, path, source, processed)
-            # A file that was saved while the extension read it may not be the one that the results hold, so it runs again.
-            unchanged = FileStamps.digest({path: source}) == saved
-            kept[path] = {"inputs": inputs if unchanged else ToolAssets.UNKNOWN, "outputs": outputs}
-            ran.append(path)
+        except BaseException:
+            # The files that ran before the one that failed hold their new results, which their entries of the record must not call the old ones.
+            ToolAssets.save_record(record_file, record, waiting | kept)
+            raise
 
         Folders.keep_only(processed, {output for entry in kept.values() for output in entry["outputs"]})
-        if kept != record:
-            StagedFiles.write(record_file, json.dumps(kept, indent=2, sort_keys=True) + "\n")
+        ToolAssets.save_record(record_file, record, kept)
         return ran
 
     def convert(self, extension: ToolExtension, kind: str, path: str, source: Path, processed: Path) -> list[str]:
@@ -108,6 +116,24 @@ class ToolAssets:
                 StagedFiles.place(staged / name, processed / name)
         self.context.terminal.success(f'Converted `{Repository.shown(source)}` with the {kind} "{extension.name}".')
         return written
+
+    @staticmethod
+    def check_outputs(path: str, outputs: Sequence[str], sources: Mapping[str, Path], kept: dict[str, dict[str, object]]) -> None:
+        """Fails when what a file converts into takes the place of another file of the package, a file of the app or a plugin or a result of another file, whose entry then leaves `kept`, so it runs again once one of them has another name."""
+        for output in outputs:
+            other = next((name for name, entry in kept.items() if output in entry["outputs"]), None)
+            if other is not None:
+                del kept[other]
+                raise BuildError(f"The files `{other}` and `{path}` both convert into `{output}`, and the package holds one file of that path. Rename one of them.")
+            if output in sources and output != path:
+                raise BuildError(
+                    f"The file `{path}` converts into `{output}`, which the app or a plugin holds as a file of its own. Rename one of them, or remove the file that the conversion writes."
+                )
+
+    @staticmethod
+    def save_record(record_file: Path, record: Mapping[str, object], entries: Mapping[str, object]) -> None:
+        if entries != record:
+            StagedFiles.write(record_file, json.dumps(entries, indent=2, sort_keys=True) + "\n")
 
     @staticmethod
     def file_digest(path: Path) -> str:

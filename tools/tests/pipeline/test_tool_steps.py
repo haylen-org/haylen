@@ -2,6 +2,7 @@ import re
 
 import pytest
 
+from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.host import Host
 from haylen.model.package_request import PackageRequest
@@ -24,6 +25,8 @@ if kind == "packageStep":
     (pathlib.Path(request["product"]) / "catalog.json").write_text(request["format"])
 elif kind == "packageFormat":
     (pathlib.Path(request["output"]) / "app.pak").write_text("package")
+    if (pathlib.Path(request["product"]) / "damaged").exists():
+        sys.exit(3)
     result = {"files": ["app.pak"]}
 elif kind == "signer":
     with open(request["file"], "a") as file:
@@ -56,6 +59,19 @@ print(json.dumps({"message": "result", "result": result}), flush=True)
         assert (product / "catalog.json").read_text(encoding="utf-8") == "pak"
         assert steps.package(product, PackageRequest("installer", output, {})) is None
         assert steps.reports() == [{"title": "Sizes", "rows": [{"name": "maps", "value": "12 KB"}]}]
+
+    def test_a_format_that_fails_leaves_the_package_of_the_last_run(self, tmp_path):
+        steps = self.steps(tmp_path)
+        product = tmp_path / "product"
+        product.mkdir()
+        (product / "damaged").touch()
+        output = tmp_path / "dist"
+        output.mkdir()
+        (output / "app.pak").write_text("last", encoding="utf-8")
+        with pytest.raises(BuildError, match=re.escape("ended with exit code 3 before it wrote a result or a failure.")):
+            steps.package(product, PackageRequest("pak", output, {}))
+        assert [path.name for path in output.iterdir()] == ["app.pak"]
+        assert (output / "app.pak").read_text(encoding="utf-8") == "last"
 
     def test_a_format_that_a_plugin_does_not_work_in_stops_with_both_names(self, tmp_path):
         steps = self.steps(tmp_path, ["pak", "installer"])

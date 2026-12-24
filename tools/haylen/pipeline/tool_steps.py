@@ -3,8 +3,8 @@ from pathlib import Path
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
-from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
+from haylen.core.staged_files import StagedFiles
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.tool_extension import ToolExtension
 from haylen.extensions.tool_tasks import ToolTasks
@@ -63,15 +63,22 @@ class ToolSteps:
                 self.run(extension, "packageStep", {"product": str(product), "format": request.format})
         for extension in self.extensions("packageFormat"):
             if request.format in extension.formats:
-                result = self.run(extension, "packageFormat", {"product": str(product), "format": request.format, "output": str(request.output)})
-                files = tuple(request.output / name for name in result["files"])
-                missing = [Repository.shown(file) for file in files if not file.is_file() or not file.resolve().is_relative_to(request.output.resolve())]
-                if missing:
-                    raise BuildError(
-                        f"{extension.title} names the packages {', '.join(f'`{file}`' for file in missing)}, which are no files of `{Repository.shown(request.output)}`. Fix the extension."
-                    )
-                return tuple(str(file) for file in files)
+                return self.package_format(extension, product, request)
         return None
+
+    def package_format(self, extension: ToolExtension, product: Path, request: PackageRequest) -> tuple[str, ...]:
+        """Packages the product in a format of a plugin, whose extension writes into a folder of its own, so a package reaches the output whole and an extension that fails leaves the packages of the last run there."""
+        with StagedFiles.folder(request.output / request.format) as staged:
+            result = self.run(extension, "packageFormat", {"product": str(product), "format": request.format, "output": str(staged)})
+            names = tuple(result["files"])
+            missing = [name for name in names if not (staged / name).is_file() or not (staged / name).resolve().is_relative_to(staged.resolve())]
+            if missing:
+                raise BuildError(
+                    f"{extension.title} names the packages {SchemaValidator.choices(missing, 'and')}, which are no files of the folder that it was asked to write into. Fix the extension."
+                )
+            for name in names:
+                StagedFiles.place(staged / name, request.output / name)
+        return tuple(str(request.output / name) for name in names)
 
     def sign(self, files: tuple[str, ...], format_name: str) -> None:
         for extension in self.extensions("signer"):
