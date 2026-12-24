@@ -41,6 +41,9 @@ Environment3D Environment3D::create(const Options& options) {
 
 void Environment3D::setOptions(const Options& value) {
     check(value);
+    if (state->options == value) {
+        return;
+    }
 
     // The values that the environment holds stay by their names when the shader takes new contents, so only new ones have to fit it.
     const bool valuesChanged = value.shader != state->options.shader || value.values != state->options.values;

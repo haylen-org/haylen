@@ -24,6 +24,10 @@ TEST_F(Environment3DTest, SharesItsOptionsBetweenCopiesAndCountsItsChanges) {
     copy.setOptions(options);
     EXPECT_EQ(environment.getOptions().intensity, 2.0F);
     EXPECT_EQ(environment.getVersion(), version + 1);
+
+    // An app that writes the same value in every frame lets a still view hold still.
+    copy.setOptions(options);
+    EXPECT_EQ(environment.getVersion(), version + 1);
 }
 
 TEST_F(Environment3DTest, RefusesOptionsOutOfTheirRanges) {
