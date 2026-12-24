@@ -69,6 +69,7 @@
 #include "3d/graphics/ReflectionProbes3D.hpp"
 #include "3d/graphics/Registration3D.hpp"
 #include "3d/graphics/RenderState3D.hpp"
+#include "3d/graphics/RendererExtensions3D.hpp"
 #include "3d/graphics/RendererState3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -406,11 +407,6 @@ struct Renderer3D::State {
         }
         void draw(debug::DebugDrawClient target) override;
     };
-
-    using EffectEntry = Registration3D<std::shared_ptr<ViewEffect3D>>;
-    using ToneEntry = Registration3D<graphics::Shader>;
-    using AntialiasingEntry = Registration3D<std::shared_ptr<Antialiasing3D>>;
-    using PostEffectEntry = Registration3D<std::shared_ptr<PostEffect3D>>;
     using PickSourceEntry = Registration3D<std::shared_ptr<const PickSource>>;
 
     // Moves the selected instance of the pick through the source that placed it in this frame, or in its world where none did.
@@ -435,7 +431,6 @@ struct Renderer3D::State {
         std::weak_ptr<PickSourceEntry> source;
         bool placed = false;
     };
-    using PassEntry = Registration3D<PassOptions>;
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, the row that gives the depth of a point along its camera, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
     struct TransmissionBlock {
@@ -996,9 +991,6 @@ struct Renderer3D::State {
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
-    // The tone mappings of the engine by their names, whose packages are the shader packages of 3D `tone3d-<name>`.
-    static constexpr std::array<std::string_view, 6> kBuiltInToneMappings{"agx", "aces", "reinhard", "cineon", "neutral", "none"};
-
     // The vertex inputs of the surface program, by the attributes of meshes they read, and its inputs of the records of the instances, one row of four floats each and then the one float of the directory of a deformed instance.
     static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 6> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Tangent, "tangent"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Uv1, "uv1"}, {MeshData3D::Semantic::Color, "color"}}};
     static constexpr std::array<std::string_view, 8> kInstanceInputs{"haylen_instance_row0", "haylen_instance_row1", "haylen_instance_row2", "haylen_instance_tint", "haylen_previous_row0", "haylen_previous_row1", "haylen_previous_row2", "haylen_instance_custom_data"};
@@ -1124,8 +1116,6 @@ struct Renderer3D::State {
     [[nodiscard]] bool waitsForCaster(gpu::Device::Pipeline pipeline, std::uint32_t casterBits);
     void loadShaders();
     void loadSurfaces();
-    void addBuiltInToneMappings();
-    void loadToneMappings();
     void collectSubstitutes();
     void loadLtcTable();
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
@@ -1307,7 +1297,6 @@ struct Renderer3D::State {
     void listParts(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
     void listSurface(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const DrawItem3D::CopyRange> ranges) const;
     void listPrepared(ViewState3D& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
-    void takePasses(ViewState3D& view) const;
     void listDraw(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, std::span<const DrawItem3D::CopyRange> ranges) const;
     static void listContour(ViewState3D& view, const DrawItem3D& draw, std::span<const DrawItem3D::CopyRange> ranges);
     void listWireframe(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, DrawItem3D::Queue queue, const Listed& listed) const;
@@ -1633,6 +1622,7 @@ struct Renderer3D::State {
 
     RendererState3D shared;
     WorldRecords3D worldRecords;
+    RendererExtensions3D extensions;
 
     // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
     bool computesClusters = false;
@@ -1793,14 +1783,9 @@ struct Renderer3D::State {
     std::vector<std::pair<DebugView3D, std::string>> notedShaders;
     bool waitedForShaders = false;
     SessionViews3D sessions{shared.device, shared.composer};
-    EffectEntry::Registry effects;
-    ToneEntry::Registry toneMappings;
-    AntialiasingEntry::Registry antialiasings;
-    PostEffectEntry::Registry postEffects;
     PickSourceEntry::Registry pickSources;
     std::vector<std::shared_ptr<PickSourceEntry>> pickSnapshot;
     PickMover pickMover;
-    PassEntry::Registry passes;
     debug::Picking* picking = nullptr;
 
     // The captures in the order they were asked for, the number of the last tile that drew, the skies in the order they were asked for, the preparations in the order they were asked for, the picks that wait for their frame or their read, with the depth that their passes draw through, an empty depth of a view for the shaders that declare one and the target of a texel that their entries join, and the owner of the reads, which ends with the renderer.
@@ -1844,7 +1829,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), worldRecords(shared), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), worldRecords(shared), extensions(shared), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -2965,7 +2950,7 @@ void Renderer3D::State::loadShaders() {
     }
 
     exposureShader = shared.shaders.get("exposure3d");
-    loadToneMappings();
+    extensions.loadToneMappings();
     exposureShader->prepare(shared.device);
     if (shared.device.getGpu().getCapabilities().multisampledTextures) {
         resolveShader = shared.shaders.get("resolve3d");
@@ -3392,8 +3377,8 @@ void Renderer3D::State::releaseSteps(ViewState3D& view) {
 // Every effect that the camera names must be connected.
 void Renderer3D::State::checkEffects(const Camera3D& camera) const {
     for (const std::string& name : camera.effects) {
-        const auto found = effects.find(name);
-        if (found == effects.end() || !found->second->isConnected()) {
+        const auto found = extensions.getEffects().find(name);
+        if (found == extensions.getEffects().end() || !found->second->isConnected()) {
             throw std::invalid_argument(std::format("No effect of 3D views has the name \"{}\". Add the effect with \"addEffect\" before a camera names it.", name));
         }
     }
@@ -3401,8 +3386,8 @@ void Renderer3D::State::checkEffects(const Camera3D& camera) const {
 
 // The tone mapping that the camera names must be connected and not blocked, since a view has no other way to show its light.
 void Renderer3D::State::checkToneMapping(const Camera3D& camera) const {
-    const auto found = toneMappings.find(camera.post.toneMapping);
-    if (found == toneMappings.end() || !found->second->isConnected()) {
+    const auto found = extensions.getToneMappings().find(camera.post.toneMapping);
+    if (found == extensions.getToneMappings().end() || !found->second->isConnected()) {
         throw std::invalid_argument(std::format("No tone mapping of 3D views has the name \"{}\". Add the tone mapping with \"addToneMapping\" before a camera names it.", camera.post.toneMapping));
     }
 
@@ -3482,7 +3467,7 @@ void Renderer3D::State::findEffects(ViewState3D& view) {
     view.outputs = {};
     const gpu::Device::Capabilities& capabilities = shared.device.getGpu().getCapabilities();
     for (const std::string& name : view.camera.effects) {
-        const EffectEntry& entry = *effects.find(name)->second;
+        const RendererExtensions3D::EffectEntry& entry = *extensions.getEffects().find(name)->second;
         if (entry.blocked) {
             continue;
         }
@@ -3537,8 +3522,8 @@ void Renderer3D::State::checkAntialiasing(const Camera3D& camera) const {
         return;
     }
 
-    const auto found = antialiasings.find(camera.antialiasing);
-    if (found == antialiasings.end() || !found->second->isConnected()) {
+    const auto found = extensions.getAntialiasings().find(camera.antialiasing);
+    if (found == extensions.getAntialiasings().end() || !found->second->isConnected()) {
         throw std::invalid_argument(std::format("No antialiasing of 3D views has the name \"{}\". Add the antialiasing with \"addAntialiasing\" before a camera names it.", camera.antialiasing));
     }
 
@@ -3554,7 +3539,7 @@ bool Renderer3D::State::gathersSamples(const Camera3D& camera) const {
         return false;
     }
 
-    const AntialiasingEntry& entry = *antialiasings.find(camera.antialiasing)->second;
+    const RendererExtensions3D::AntialiasingEntry& entry = *extensions.getAntialiasings().find(camera.antialiasing)->second;
     return !entry.blocked && entry.value->getNeeds(shared.deviceSupport.getTier(), shared.device.getGpu().getCapabilities()).jitter;
 }
 
@@ -3566,7 +3551,7 @@ void Renderer3D::State::findAntialiasing(ViewState3D& view, const Camera3D& came
         return;
     }
 
-    const AntialiasingEntry& entry = *antialiasings.find(camera.antialiasing)->second;
+    const RendererExtensions3D::AntialiasingEntry& entry = *extensions.getAntialiasings().find(camera.antialiasing)->second;
     if (entry.blocked) {
         return;
     }
@@ -3587,8 +3572,8 @@ void Renderer3D::State::findAntialiasing(ViewState3D& view, const Camera3D& came
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
 void Renderer3D::State::checkPostEffects(const Camera3D& camera) const {
     for (const Camera3D::PostEffect& effect : camera.post.effects) {
-        const auto found = postEffects.find(effect.name);
-        if (found == postEffects.end() || !found->second->isConnected()) {
+        const auto found = extensions.getPostEffects().find(effect.name);
+        if (found == extensions.getPostEffects().end() || !found->second->isConnected()) {
             throw std::invalid_argument(std::format("No effect of the lens of 3D views has the name \"{}\". Add the effect with \"addPostEffect\" before a camera names it.", effect.name));
         }
 
@@ -3623,7 +3608,7 @@ void Renderer3D::State::findPostEffects(ViewState3D& view, const RenderWorld3D::
     }
 
     for (const Camera3D::PostEffect& effect : view.camera.post.effects) {
-        const PostEffectEntry& entry = *postEffects.find(effect.name)->second;
+        const RendererExtensions3D::PostEffectEntry& entry = *extensions.getPostEffects().find(effect.name)->second;
         if (!entry.blocked) {
             takePostEffect(view, effect, entry.value);
         }
@@ -4071,20 +4056,6 @@ void Renderer3D::State::antialias(ViewState3D& view) {
     view.settling = view.settling || result.settling;
 }
 
-void Renderer3D::State::addBuiltInToneMappings() {
-    for (const std::string_view name : kBuiltInToneMappings) {
-        static_cast<void>(ToneEntry::connect(toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
-    }
-}
-
-void Renderer3D::State::loadToneMappings() {
-    for (const std::string_view name : kBuiltInToneMappings) {
-        graphics::Shader& tone = toneMappings.find(name)->second->value;
-        tone = shared.shaders.get(std::format("tone3d-{}", name));
-        tone.prepare(shared.device);
-    }
-}
-
 void Renderer3D::State::loadSurfaces() {
     meshShader = shared.shaders.get("mesh3d");
     librarySurfaces.push_back(*meshShader);
@@ -4108,16 +4079,6 @@ void Renderer3D::State::loadSurfaces() {
 
 void Renderer3D::State::collectSubstitutes() {
     substitutes.collect(shared.frame);
-}
-
-// A view takes the passes whose connections are not blocked, in the order of their names, and keeps their materials for its frame.
-void Renderer3D::State::takePasses(ViewState3D& view) const {
-    view.passes.clear();
-    for (const auto& [name, entry] : passes) {
-        if (entry->isConnected() && !entry->isBlocked()) {
-            view.passes.push_back({.material = entry->value.material, .layers = entry->value.layers, .tags = entry->value.tags, .overlay = entry->value.point == PassOptions::Point::Overlay});
-        }
-    }
 }
 
 // The ranges of the draws of a whole instance: one for its copies that draw mirrored and one for the others, each where it has some.
@@ -4370,7 +4331,7 @@ void Renderer3D::State::cull(ViewState3D& view) const {
     view.occlusionCulled = 0;
     view.lodDraws = 0;
     beginLevels(view);
-    takePasses(view);
+    extensions.takePasses(view);
     view.weightedDraws = 0;
     view.blendedDraws = 0;
     view.untonedDraws = 0;
@@ -11924,7 +11885,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.anchorCamera = measures ? &given : nullptr;
     view.sceneDepth.reset();
     view.weighs = camera.transparency == Camera3D::Transparency::Weighted && shared.deviceSupport.weighsTransparency(samples);
-    view.tone = toneMappings.find(camera.post.toneMapping)->second;
+    view.tone = extensions.getToneMappings().find(camera.post.toneMapping)->second;
     if (sight.picks) {
         return shared.viewCount++;
     }
@@ -12307,7 +12268,7 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addDebugDrawer("lights3d", [](DebugDraw3D& draw) { State::drawLights(draw); }));
     static_cast<void>(addDebugDrawer("bounds3d", [](DebugDraw3D& draw) { State::drawBounds(draw); }));
     static_cast<void>(addDebugDrawer("shadows3d", [this](DebugDraw3D& draw) { state->markShadows(draw); }));
-    state->addBuiltInToneMappings();
+    state->extensions.addBuiltInToneMappings();
 }
 
 void Renderer3D::stop() noexcept {
@@ -12389,15 +12350,15 @@ std::vector<std::string> Renderer3D::State::describeCapture(const CaptureJob& jo
     }
 
     for (const std::string& name : camera.effects) {
-        std::ranges::move(effects.find(name)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
+        std::ranges::move(extensions.getEffects().find(name)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
     }
 
     if (!camera.antialiasing.empty()) {
-        std::ranges::move(antialiasings.find(camera.antialiasing)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
+        std::ranges::move(extensions.getAntialiasings().find(camera.antialiasing)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
     }
 
     for (const Camera3D::PostEffect& effect : camera.post.effects) {
-        std::ranges::move(postEffects.find(effect.name)->second->value->getTileChanges(job.reach, effect.settings), std::back_inserter(changes));
+        std::ranges::move(extensions.getPostEffects().find(effect.name)->second->value->getTileChanges(job.reach, effect.settings), std::back_inserter(changes));
     }
 
     return changes;
@@ -13970,7 +13931,7 @@ bool Renderer3D::State::foldSurroundings(std::uint64_t& digest, const RenderWorl
     digest = ViewState3D::fold(digest, world.getFogVolumesVersion());
     moves = moves || std::ranges::any_of(world.getFogVolumes(), [](const RenderWorld3D::FogVolume& held) { return held.volume.visible && held.volume.isMoving(); });
 
-    for (const auto& [name, entry] : passes) {
+    for (const auto& [name, entry] : extensions.getPasses()) {
         if (entry->isConnected() && !entry->isBlocked()) {
             digest = ViewState3D::fold(ViewState3D::fold(digest, entry->value.material.getId()), entry->value.material.getVersion());
         }
@@ -14230,74 +14191,26 @@ void Renderer3D::renderSession(std::shared_ptr<RenderWorld3D> world, const xr::S
 
 core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner) {
     requireRunning();
-    if (name.empty()) {
-        throw std::invalid_argument("An effect of 3D views needs a name.");
-    }
-
-    if (!effect) {
-        throw std::invalid_argument(std::format("The effect of 3D views \"{}\" needs an effect to run.", name));
-    }
-
-    return State::EffectEntry::connect(state->effects, std::move(name), std::move(effect), std::move(owner), "effect");
+    return state->extensions.addEffect(std::move(name), std::move(effect), std::move(owner));
 }
 
 core::Connection Renderer3D::addAntialiasing(std::string name, std::shared_ptr<Antialiasing3D> antialiasing, core::Lifetime owner) {
     requireRunning();
-    if (name.empty()) {
-        throw std::invalid_argument("An antialiasing of 3D views needs a name.");
-    }
-
-    if (!antialiasing) {
-        throw std::invalid_argument(std::format("The antialiasing of 3D views \"{}\" needs a method to run.", name));
-    }
-
-    return State::AntialiasingEntry::connect(state->antialiasings, std::move(name), std::move(antialiasing), std::move(owner), "antialiasing");
+    return state->extensions.addAntialiasing(std::move(name), std::move(antialiasing), std::move(owner));
 }
 
 core::Connection Renderer3D::addPostEffect(std::string name, std::shared_ptr<PostEffect3D> effect, core::Lifetime owner) {
     requireRunning();
-    if (name.empty()) {
-        throw std::invalid_argument("An effect of the lens of 3D views needs a name.");
-    }
-
-    if (!effect) {
-        throw std::invalid_argument(std::format("The effect of the lens of 3D views \"{}\" needs an effect to run.", name));
-    }
-
-    return State::PostEffectEntry::connect(state->postEffects, std::move(name), std::move(effect), std::move(owner), "effect of the lens");
+    return state->extensions.addPostEffect(std::move(name), std::move(effect), std::move(owner));
 }
 
 std::shared_ptr<PostEffect3D> Renderer3D::findPostEffect(std::string_view name) const {
-    const auto found = state->postEffects.find(name);
-    if (found == state->postEffects.end() || !found->second->isConnected()) {
-        return nullptr;
-    }
-
-    return found->second->value;
+    return state->extensions.findPostEffect(name);
 }
 
-// A tone mapping holds the thirty-two programs of the output of a view, which every source of `haylen/3d/output3d.glsl` compiles into, and an app that leaves out `stereoViews` carries only the sixteen of them that show no layer of a pair of eyes.
 core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner) {
     requireRunning();
-    if (name.empty()) {
-        throw std::invalid_argument("A tone mapping of 3D views needs a name.");
-    }
-
-    const std::vector<std::string> programs = shader.isValid() ? shader.getSourcePrograms() : std::vector<std::string>();
-    const bool stereo = state->shared.shaders.getFeatures().has("stereoViews");
-    std::array<std::string_view, ToneVariants3D::kOutputFeatures.size()> features{};
-    for (unsigned variant = 0; variant < ToneVariants3D::kOutputVariants; ++variant) {
-        if (!stereo && (variant & ToneVariants3D::kLayerOutput) != 0) {
-            continue;
-        }
-
-        if (programs.size() != 1 || !shader.findVariant(programs.front(), ToneVariants3D::getOutputFeatures(variant, features))) {
-            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure, added light, a layer of a pair of eyes and the light of surfaces without tone mapping. Compile a source that includes \"haylen/3d/output3d.glsl\", which makes the thirty-two variants of a tone mapping.", name));
-        }
-    }
-
-    shader.prepare(state->shared.device);
-    return State::ToneEntry::connect(state->toneMappings, std::move(name), std::move(shader), std::move(owner), "tone mapping");
+    return state->extensions.addToneMapping(std::move(name), std::move(shader), std::move(owner));
 }
 
 const DepthConvention3D& Renderer3D::getDepthConvention() const noexcept {
@@ -14324,19 +14237,19 @@ Capabilities3D Renderer3D::getCapabilities() const {
         capabilities.features.push_back({.kind = kind, .support = state->shared.deviceSupport.getSupport(kind)});
     }
 
-    for (const auto& [name, entry] : state->effects) {
+    for (const auto& [name, entry] : state->extensions.getEffects()) {
         if (entry->isConnected()) {
             capabilities.effects.push_back({.name = name, .support = state->measureEffect(*entry->value)});
         }
     }
 
-    for (const auto& [name, entry] : state->postEffects) {
+    for (const auto& [name, entry] : state->extensions.getPostEffects()) {
         if (entry->isConnected()) {
             capabilities.postEffects.push_back({.name = name, .support = state->measurePostEffect(*entry->value)});
         }
     }
 
-    for (const auto& [name, entry] : state->antialiasings) {
+    for (const auto& [name, entry] : state->extensions.getAntialiasings()) {
         if (entry->isConnected()) {
             capabilities.antialiasings.push_back({.name = name, .support = state->measureAntialiasing(*entry->value)});
         }
@@ -14371,23 +14284,7 @@ MeshInstance3D Renderer3D::getPickInstance(const debug::Picking::Tag& tag) noexc
 
 core::Connection Renderer3D::addPass(std::string name, PassOptions options, core::Lifetime owner) {
     requireRunning();
-    if (name.empty()) {
-        throw std::invalid_argument("A pass of 3D views needs a name.");
-    }
-
-    if (!options.material.isValid()) {
-        throw std::invalid_argument(std::format("The pass of 3D views \"{}\" needs a material to draw with.", name));
-    }
-
-    if (options.layers == 0) {
-        throw std::invalid_argument(std::format("The pass of 3D views \"{}\" needs at least one layer of the mesh instances it draws.", name));
-    }
-
-    if (std::ranges::any_of(options.tags, [](const std::string& tag) { return tag.empty(); })) {
-        throw std::invalid_argument(std::format("A tag of the pass of 3D views \"{}\" must hold a name, such as \"water\".", name));
-    }
-
-    return State::PassEntry::connect(state->passes, std::move(name), std::move(options), std::move(owner), "pass");
+    return state->extensions.addPass(std::move(name), std::move(options), std::move(owner));
 }
 
 core::Connection Renderer3D::addPickSource(std::string name, std::shared_ptr<const PickSource> source, core::Lifetime owner) {
