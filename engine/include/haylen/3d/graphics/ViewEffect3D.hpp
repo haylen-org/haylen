@@ -87,8 +87,9 @@ class ViewEffect3D {
     struct Voxels {
         static constexpr std::size_t kLevels = 4;
         static constexpr int kBlockSlot = 2;
-        static constexpr std::size_t kSmallerSlot = 4;
-        static constexpr std::size_t kLightSlot = 8;
+        static constexpr std::size_t kLightSlot = 4;
+        static constexpr std::size_t kSurfacesSlot = 8;
+        static constexpr std::size_t kNormalsSlot = 12;
         static constexpr std::size_t kSamplerSlot = 4;
 
         struct Block {
@@ -99,14 +100,16 @@ class ViewEffect3D {
         };
 
         std::array<gpu::Device::Image, kLevels> light{};
-        std::array<gpu::Device::Image, kLevels> smaller{};
+        std::array<gpu::Device::Image, kLevels> surfaces{};
+        std::array<gpu::Device::Image, kLevels> normals{};
         gpu::Device::Sampler sampler{};
         Block block{};
 
         // Puts the images and the sampler into the slots that the block of the shader library names.
-        void bind(gpu::Device::Bindings& bindings) const noexcept {
-            std::ranges::copy(smaller, bindings.textures.begin() + kSmallerSlot);
+        template <typename Bindings> void bind(Bindings& bindings) const noexcept {
             std::ranges::copy(light, bindings.textures.begin() + kLightSlot);
+            std::ranges::copy(surfaces, bindings.textures.begin() + kSurfacesSlot);
+            std::ranges::copy(normals, bindings.textures.begin() + kNormalsSlot);
             bindings.samplers[kSamplerSlot] = sampler;
         }
     };

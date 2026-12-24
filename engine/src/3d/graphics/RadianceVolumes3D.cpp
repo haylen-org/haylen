@@ -155,6 +155,7 @@ void RadianceVolumes3D::add(std::vector<Run>& runs, const Entry& entry, const Li
     }
 
     settings.corner[3] = static_cast<float>(held.getVoxelSize(level));
+    settings.start[3] = level;
     settings.counts[3] = static_cast<std::int32_t>(world.scene->getRoot());
     if (world.sky) {
         settings.skyTurn = world.sky->turn;
@@ -190,7 +191,7 @@ gpu::Device::BufferRange RadianceVolumes3D::getSettings(const Run& run) const no
     return {.buffer = params.getGpuBuffer(), .offset = run.slot * kSlotBytes};
 }
 
-// The blocks take their surfaces first, then every level its light, which reads the smaller levels that the frame before left, and the smaller levels follow at the end, so no level reads what another one wrote in the same frame.
+// The blocks take their surfaces first, then every level its light, which reads the copy of the light that the frame before left, and the copy follows at the end, so no level reads what another one wrote in the same frame.
 void RadianceVolumes3D::render() {
     if (lights.empty()) {
         return;
@@ -222,17 +223,18 @@ void RadianceVolumes3D::render() {
     gpu.applyComputePipeline(programs->light.getPipeline(device));
     for (const Run& run : lights) {
         const RadianceVolume3D::Images& images = run.entry->volume->getImages(run.level);
-        const ViewEffect3D::Voxels voxels = run.entry->volume->getVoxels(run.scene->getOrigin());
+        ViewEffect3D::Voxels voxels = run.entry->volume->getVoxels(run.scene->getOrigin());
+        for (std::size_t level = 0; level < voxels.light.size(); ++level) {
+            voxels.light[level] = run.entry->volume->getImages(static_cast<int>(level)).half.get();
+        }
+
         gpu::Device::ComputeBindings bindings;
         run.scene->bind(bindings);
+        voxels.bind(bindings);
         bindings.uniformBuffers[0] = getSettings(run);
         bindings.uniformBuffers[ViewEffect3D::Voxels::kBlockSlot] = {.buffer = params.getGpuBuffer(), .offset = run.slot * kSlotBytes + kVolumeOffset};
         bindings.textures[0] = run.sky.isValid() ? run.sky : white;
         bindings.samplers[0] = linear;
-        bindings.textures[kSurfacesSlot] = images.surfaces.get();
-        bindings.textures[kNormalsSlot] = images.normals.get();
-        std::ranges::copy(voxels.smaller, bindings.textures.begin() + ViewEffect3D::Voxels::kSmallerSlot);
-        bindings.samplers[ViewEffect3D::Voxels::kSamplerSlot] = voxels.sampler;
         bindings.storageImages[0] = {.image = images.light.get()};
         gpu.applyComputeBindings(bindings);
         gpu.dispatch(run.blocks * kGroupsOfBlock, 1, 1);
@@ -245,10 +247,7 @@ void RadianceVolumes3D::render() {
         bindings.uniformBuffers[0] = getSettings(run);
         bindings.textures[0] = images.light.get();
         bindings.samplers[0] = linear;
-        for (int mipLevel = 0; mipLevel < RadianceVolume3D::kSmallerLevels; ++mipLevel) {
-            bindings.storageImages[static_cast<std::size_t>(mipLevel)] = {.image = images.smaller.get(), .mipLevel = mipLevel};
-        }
-
+        bindings.storageImages[0] = {.image = images.half.get()};
         gpu.applyComputeBindings(bindings);
         gpu.dispatch(run.blocks, 1, 1);
     }

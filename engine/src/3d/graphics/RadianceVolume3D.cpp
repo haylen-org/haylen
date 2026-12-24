@@ -14,15 +14,15 @@ RadianceVolume3D::RadianceVolume3D(graphics::Device& graphics, float voxelSize, 
     using Format = gpu::Device::PixelFormat;
     const std::array<int, 3>& counts = blocks.getCounts();
     // clang-format off
-    const auto make = [&](int side, int mipLevels, Format format, std::string_view label) {
-        return device.makeImage({.type = gpu::Device::TextureType::Volume, .width = counts[0] * side, .height = counts[1] * side, .layers = counts[2] * side, .mipLevels = mipLevels, .format = format, .kind = gpu::Device::ImageKind::Storage, .label = label});
+    const auto make = [&](int side, Format format, std::string_view label) {
+        return device.makeImage({.type = gpu::Device::TextureType::Volume, .width = counts[0] * side, .height = counts[1] * side, .layers = counts[2] * side, .format = format, .kind = gpu::Device::ImageKind::Storage, .label = label});
     };
     // clang-format on
     for (Images& level : images) {
-        level.surfaces = make(VoxelBlocks3D::kSide, 1, Format::Rgba8, "haylen-voxels3d-surfaces");
-        level.normals = make(VoxelBlocks3D::kSide, 1, Format::Rgba8, "haylen-voxels3d-normals");
-        level.light = make(VoxelBlocks3D::kSide, 1, Format::Rgba16Float, "haylen-voxels3d-light");
-        level.smaller = make(VoxelBlocks3D::kSide / 2, kSmallerLevels, Format::Rgba16Float, "haylen-voxels3d-smaller");
+        level.surfaces = make(VoxelBlocks3D::kSide, Format::Rgba8, "haylen-voxels3d-surfaces");
+        level.normals = make(VoxelBlocks3D::kSide, Format::Rgba8, "haylen-voxels3d-normals");
+        level.light = make(VoxelBlocks3D::kSide, Format::Rgba16Float, "haylen-voxels3d-light");
+        level.half = make(VoxelBlocks3D::kSide / 2, Format::Rgba16Float, "haylen-voxels3d-half");
     }
 }
 
@@ -51,10 +51,11 @@ bool RadianceVolume3D::holds(const math::DVec3& middle, const math::Vec3& size) 
 ViewEffect3D::Voxels RadianceVolume3D::getVoxels(const math::DVec3& origin) const {
     constexpr auto kRepeat = graphics::Texture::Wrap::Repeat;
     constexpr auto kLinear = graphics::Texture::Filter::Linear;
-    ViewEffect3D::Voxels voxels{.sampler = device.getSampler({.filter = kLinear, .mipFilter = kLinear, .wrapU = kRepeat, .wrapV = kRepeat, .wrapW = kRepeat, .mipmaps = true}), .block = makeBlock(origin)};
+    ViewEffect3D::Voxels voxels{.sampler = device.getSampler({.filter = kLinear, .wrapU = kRepeat, .wrapV = kRepeat, .wrapW = kRepeat}), .block = makeBlock(origin)};
     for (std::size_t level = 0; level < images.size(); ++level) {
         voxels.light[level] = images[level].light.get();
-        voxels.smaller[level] = images[level].smaller.get();
+        voxels.surfaces[level] = images[level].surfaces.get();
+        voxels.normals[level] = images[level].normals.get();
     }
 
     return voxels;

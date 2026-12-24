@@ -1,4 +1,4 @@
-// The programs of the volume of voxels that `haylen/3d/voxels3d.glsl` reads. `voxels3d_fill` finds the closest surface of every voxel of the blocks that changed, in the trees of the scene that rays meet, with its color, its normal and the light that it sends out itself. `voxels3d_light` gives the surfaces in the voxels the light of the lamps, of the sky and of the volume itself, so the light goes around one more corner in every round. `voxels3d_shrink` brings the light into its smaller levels.
+// The programs of the volume of voxels that `haylen/3d/voxels3d.glsl` reads. `voxels3d_fill` finds the closest surface of every voxel of the blocks that changed, in the trees of the scene that rays meet, with its color, its normal and the light that it sends out itself. `voxels3d_light` gives the surfaces in the voxels the light of the lamps, of the sky and of the volume itself, so the light goes around one more corner in every round. `voxels3d_shrink` keeps a copy of the light at half its size, which the next round reads while it writes the light.
 @include haylen/screen.glsl
 @include haylen/tone.glsl
 @include haylen/3d/brdf3d.glsl
@@ -10,7 +10,7 @@
 @include haylen/3d/voxels3d.glsl
 
 @block voxels3d_params
-// The sky and the lights of the paths of `haylen/3d/pathlight3d.glsl`, the lowest corner of the level in the world with the size of a voxel, the voxels of the level along each axis with the root of the tree of the world, the voxel of the images that the lowest corner of the level lies in, and the blocks of the dispatch, four to a vector, each the place of a block in the level with 8 bits for each axis.
+// The sky and the lights of the paths of `haylen/3d/pathlight3d.glsl`, the lowest corner of the level in the world with the size of a voxel, the voxels of the level along each axis with the root of the tree of the world, the voxel of the images that the lowest corner of the level lies in with the number of the level, and the blocks of the dispatch, four to a vector, each the place of a block in the level with 8 bits for each axis.
 layout(binding=0) uniform voxels3d_params {
     vec4 path_sky_turn;
     vec4 path_sky;
@@ -21,9 +21,8 @@ layout(binding=0) uniform voxels3d_params {
     ivec4 voxel_blocks[64];
 };
 
-// The voxels along each side of a block, and the distance to a surface that a voxel tells at most, in voxels.
+// The voxels along each side of a block.
 const int kVoxelBlock = 8;
-const float kVoxelReach = 4.0;
 
 ivec3 voxel_block(int index) {
     int packed = voxel_blocks[index / 4][index % 4];
@@ -78,8 +77,9 @@ vec3 voxel_center(ivec3 voxel) {
 layout(local_size_x=4, local_size_y=4, local_size_z=4) in;
 @include_block voxels3d_scene
 @include_block haylen_path_matter3d
+@include_block haylen_voxel_reach3d
 
-// The square root of the color with the distance to the surface over `kVoxelReach` voxels in 7 bits, whose highest bit marks a voxel behind it, and the folded normal with the light that the surface sends out itself, 4 bits for each color and 4 for the power of 2 that they share.
+// The square root of the color with the distance to the surface over `kHaylenVoxelReach` voxels in 7 bits, whose highest bit marks a voxel behind it, and the folded normal with the light that the surface sends out itself, 4 bits for each color and 4 for the power of 2 that they share.
 layout(binding=0, rgba8) uniform writeonly image3D voxel_surfaces;
 layout(binding=1, rgba8) uniform writeonly image3D voxel_normals;
 
@@ -317,7 +317,7 @@ void main() {
     HaylenTraceHit hit;
     vec4 surface = vec4(0.0, 0.0, 0.0, 127.0 / 255.0);
     vec4 facing = vec4(0.0);
-    if (voxel_find(center, kVoxelReach * size, hit)) {
+    if (voxel_find(center, kHaylenVoxelReach * size, hit)) {
         // The way from the voxel to the surface tells the side of the surface that the voxel lies on.
         vec3 corner;
         vec3 across;
@@ -326,7 +326,7 @@ void main() {
         vec3 way = corner + across * hit.corners.x + along * hit.corners.y - center;
         PathPoint point = path_find_point(hit, center, way, 0.5);
         bool behind = !point.front && (path_records[point.material + kPathKind].x & kPathDoubleSided) == 0u;
-        surface.a = (floor(clamp(hit.distance / (kVoxelReach * size), 0.0, 1.0) * 127.0 + 0.5) + (behind ? 128.0 : 0.0)) / 255.0;
+        surface.a = (floor(clamp(hit.distance / (kHaylenVoxelReach * size), 0.0, 1.0) * 127.0 + 0.5) + (behind ? 128.0 : 0.0)) / 255.0;
         if (hit.distance < size) {
             vec3 color;
             vec3 light;
@@ -349,22 +349,18 @@ layout(local_size_x=4, local_size_y=4, local_size_z=4) in;
 @include_block voxels3d_scene
 @include_block haylen_path_sky3d
 @include_block haylen_path_lights3d
-#define HAYLEN_VOXELS_SMALLER
 @include_block haylen_voxels3d
 
 uint path_seen_layers() {
     return 0xFFFFFFFFu;
 }
 
-layout(binding=2) uniform texture3D voxel_held_surfaces;
-layout(binding=3) uniform texture3D voxel_held_normals;
 layout(binding=0, rgba16f) uniform writeonly image3D voxel_light;
 
 // The places of an area of light that a voxel looks for, whose shares of the light add up.
 const int kVoxelAims = 4;
 
-// The slope and the farthest reach of the cones that gather the light around a voxel, in voxels of its level.
-const float kVoxelSlope = 1.1547;
+// The farthest reach of the rays that gather the light around a voxel, in voxels of its level.
 const float kVoxelFarthest = 256.0;
 
 // The light that a surface takes from the lamps and the areas of light, each through the shadows of the scene.
@@ -404,16 +400,24 @@ vec3 voxel_sky(vec3 direction) {
     return sky;
 }
 
-// The light that comes back from everything around a surface: six cones cover its hemisphere, and the sky shines through the share of each one that no surface covers.
-vec3 voxel_gather(vec3 position, vec3 normal) {
+// The turn of the rays of a voxel around its normal, in radians, which hashes the place of the voxel in the images, so voxels side by side look between the rays of each other.
+float voxel_turn(ivec3 texel) {
+    uint mixed = uint(texel.x) * 73856093u ^ uint(texel.y) * 19349663u ^ uint(texel.z) * 83492791u;
+    mixed = (mixed ^ (mixed >> 13)) * 1274126177u;
+    return float((mixed >> 8) & 0xFFFFu) / 65536.0 * 1.256637;
+}
+
+// The light that comes back from everything around a surface: six rays stand for the parts of its hemisphere, and the sky shines along each one that meets no surface.
+vec3 voxel_gather(vec3 position, vec3 normal, float turn) {
     float size = voxel_corner.w;
     mat3 axes = path_axes(normal);
     vec3 sum = vec3(0.0);
-    for (int cone = 0; cone < 6; ++cone) {
-        float angle = float(cone - 1) * 1.256637;
-        vec3 direction = cone == 0 ? normal : axes * vec3(cos(angle) * 0.866025, sin(angle) * 0.866025, 0.5);
-        vec4 found = haylen_voxel_cone(position + normal * size, direction, kVoxelSlope, size * 2.0, size * kVoxelFarthest);
-        sum += (found.rgb + voxel_sky(direction) * max(1.0 - found.a, 0.0)) * (cone == 0 ? 0.25 : 0.15);
+    for (int ray = 0; ray < 6; ++ray) {
+        float angle = float(ray - 1) * 1.256637 + turn;
+        vec3 direction = ray == 0 ? normal : axes * vec3(cos(angle) * 0.866025, sin(angle) * 0.866025, 0.5);
+        float travelled;
+        vec4 found = haylen_voxel_trace(position + normal * size, direction, size * kVoxelFarthest, travelled);
+        sum += (found.a > 0.0 ? found.rgb : voxel_sky(direction)) * (ray == 0 ? 0.25 : 0.15);
     }
     return sum * kPathPi;
 }
@@ -428,17 +432,15 @@ vec3 voxel_unpack_light(vec2 packed) {
 void main() {
     ivec3 voxel = voxel_place();
     ivec3 texel = voxel_texel(voxel);
-    vec4 surface = texelFetch(sampler3D(voxel_held_surfaces, haylen_voxel_sampler), texel, 0);
-    float held = floor(surface.a * 255.0 + 0.5);
-    bool behind = held > 127.5;
-    float reach = (held - (behind ? 128.0 : 0.0)) / 127.0 * kVoxelReach;
-    float covered = clamp(2.0 - 2.0 * reach, 0.0, 1.0);
+    vec4 surface = haylen_voxel_read_surface(voxel_start.w, texel);
+    float height = haylen_voxel_height(surface);
+    float covered = clamp(2.0 - 2.0 * abs(height), 0.0, 1.0);
     vec4 light = vec4(0.0);
     if (covered > 0.0) {
-        vec4 facing = texelFetch(sampler3D(voxel_held_normals, haylen_voxel_sampler), texel, 0);
+        vec4 facing = haylen_voxel_read_normal(voxel_start.w, texel);
         vec3 normal = haylen_unfold_normal(facing.rg);
-        vec3 position = voxel_center(voxel) + normal * (voxel_corner.w * ((behind ? reach : -reach) + 0.1));
-        vec3 taken = voxel_add_lamps(position, normal) + voxel_gather(position, normal);
+        vec3 position = voxel_center(voxel) + normal * (voxel_corner.w * (0.1 - height));
+        vec3 taken = voxel_add_lamps(position, normal) + voxel_gather(position, normal, voxel_turn(texel));
         vec3 sent = voxel_unpack_light(facing.ba) + surface.rgb * surface.rgb * taken / kPathPi;
 
         // A number past the range of floats would go around in the light of the volume for good.
@@ -459,16 +461,8 @@ layout(local_size_x=4, local_size_y=4, local_size_z=4) in;
 layout(binding=0) uniform texture3D voxel_lit;
 layout(binding=0) uniform sampler voxel_lit_sampler;
 layout(binding=0, rgba16f) uniform writeonly image3D voxel_half;
-layout(binding=1, rgba16f) uniform writeonly image3D voxel_quarter;
-layout(binding=2, rgba16f) uniform writeonly image3D voxel_eighth;
 
-shared vec4 voxel_cells[64];
-
-int voxel_cell(ivec3 place) {
-    return (place.z * 4 + place.y) * 4 + place.x;
-}
-
-// Each group shrinks one block, whose smaller levels hold the light of no other block, and the last two levels take their means from the memory of the group.
+// Each group shrinks one block, whose cells hold the light of no other block.
 void main() {
     ivec3 corner = voxel_texel(voxel_block(int(gl_WorkGroupID.x)));
     ivec3 place = ivec3(gl_LocalInvocationID);
@@ -476,24 +470,7 @@ void main() {
     for (int part = 0; part < 8; ++part) {
         sum += texelFetch(sampler3D(voxel_lit, voxel_lit_sampler), corner + place * 2 + ivec3(part & 1, (part >> 1) & 1, part >> 2), 0);
     }
-    voxel_cells[voxel_cell(place)] = sum * 0.125;
     imageStore(voxel_half, corner / 2 + place, sum * 0.125);
-    barrier();
-
-    if (all(lessThan(place, ivec3(2)))) {
-        vec4 cells = vec4(0.0);
-        for (int part = 0; part < 8; ++part) {
-            cells += voxel_cells[voxel_cell(place * 2 + ivec3(part & 1, (part >> 1) & 1, part >> 2))];
-        }
-        imageStore(voxel_quarter, corner / 4 + place, cells * 0.125);
-    }
-    if (all(equal(place, ivec3(0)))) {
-        vec4 whole = vec4(0.0);
-        for (int cell = 0; cell < 64; ++cell) {
-            whole += voxel_cells[cell];
-        }
-        imageStore(voxel_eighth, corner / 8, whole / 64.0);
-    }
 }
 @end
 

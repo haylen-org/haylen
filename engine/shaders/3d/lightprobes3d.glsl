@@ -330,7 +330,6 @@ void main() {
 @include_block lightprobes3d_ray
 @include_block haylen_path_sky3d
 @include_block haylen_view3d
-#define HAYLEN_VOXELS_SMALLER
 @include_block haylen_voxels3d
 layout(local_size_x=64) in;
 
@@ -338,106 +337,14 @@ layout(binding=7) buffer lightprobes3d_rays {
     vec4 probe_rays[];
 };
 
-// The surface closest to each voxel of the levels of the volume and its normal, as `voxels3d.glsl` packs them.
-layout(binding=8) uniform texture3D probe_surfaces0;
-layout(binding=9) uniform texture3D probe_surfaces1;
-layout(binding=10) uniform texture3D probe_surfaces2;
-layout(binding=11) uniform texture3D probe_surfaces3;
-layout(binding=12) uniform texture3D probe_normals0;
-layout(binding=13) uniform texture3D probe_normals1;
-layout(binding=14) uniform texture3D probe_normals2;
-layout(binding=15) uniform texture3D probe_normals3;
-
-// The most steps of a ray, its length over the size of the voxels that it reads at most, and the shortest step and the height above a surface at which it meets it, in voxels.
-const int kMarchSteps = 128;
-const float kMarchDetail = 32.0;
-const float kMarchStep = 0.25;
-
-// The distance to a surface that a voxel tells at most, in voxels, and half of the diagonal of a voxel.
-const float kMarchReach = 4.0;
-const float kMarchCorner = 0.8661;
-
-float probe_read_surface(int level, ivec3 texel) {
-    if (level == 0) {
-        return texelFetch(sampler3D(probe_surfaces0, haylen_voxel_sampler), texel, 0).a;
-    }
-    if (level == 1) {
-        return texelFetch(sampler3D(probe_surfaces1, haylen_voxel_sampler), texel, 0).a;
-    }
-    if (level == 2) {
-        return texelFetch(sampler3D(probe_surfaces2, haylen_voxel_sampler), texel, 0).a;
-    }
-    return texelFetch(sampler3D(probe_surfaces3, haylen_voxel_sampler), texel, 0).a;
-}
-
-vec2 probe_read_normal(int level, ivec3 texel) {
-    if (level == 0) {
-        return texelFetch(sampler3D(probe_normals0, haylen_voxel_sampler), texel, 0).rg;
-    }
-    if (level == 1) {
-        return texelFetch(sampler3D(probe_normals1, haylen_voxel_sampler), texel, 0).rg;
-    }
-    if (level == 2) {
-        return texelFetch(sampler3D(probe_normals2, haylen_voxel_sampler), texel, 0).rg;
-    }
-    return texelFetch(sampler3D(probe_normals3, haylen_voxel_sampler), texel, 0).rg;
-}
-
-// The smallest level that holds a point and whose voxels are not too small for the way that the ray came, or the count of the levels where none does.
-int probe_find_level(vec3 position, float travelled) {
-    int count = int(haylen_voxel_counts.w);
-    for (int level = 0; level < count; ++level) {
-        float size = haylen_voxel_lowest[level].w;
-        if ((size * kMarchDetail >= travelled || level + 1 == count) && haylen_voxel_holds(level, position, size) > 0.0) {
-            return level;
-        }
-    }
-    return count;
-}
-
-// The light that comes back along a ray, with the distance to the first surface, below 0 for the back of one. A step never goes farther than the closest surface, and near one the ray follows the plane that the voxel holds of it.
+// The light that comes back along a ray, with the distance to the first surface, below 0 for the back of one. A ray that meets none sees the sky.
 vec4 probe_march(vec3 origin, vec3 direction) {
-    float travelled = 0.0;
-    bool left = false;
-    for (int count = 0; count < kMarchSteps && travelled < grid_clear.w; ++count) {
-        vec3 position = origin + direction * travelled;
-        int level = probe_find_level(position, travelled);
-        left = level >= int(haylen_voxel_counts.w);
-        if (left) {
-            break;
-        }
-
-        float size = haylen_voxel_lowest[level].w;
-        vec3 place = position * haylen_voxel_places[level].w + haylen_voxel_places[level].xyz;
-        vec3 voxel = floor(place);
-        ivec3 texel = ivec3(voxel - haylen_voxel_counts.xyz * floor(voxel / haylen_voxel_counts.xyz));
-        float held = floor(probe_read_surface(level, texel) * 255.0 + 0.5);
-        bool behind = held > 127.5;
-        float reach = (held - (behind ? 128.0 : 0.0)) / 127.0 * kMarchReach;
-        if (reach >= 1.0) {
-            travelled += max(reach - kMarchCorner, kMarchStep) * size;
-            continue;
-        }
-
-        vec3 normal = haylen_unfold_normal(probe_read_normal(level, texel));
-        float height = dot(normal, place - voxel - 0.5) + (behind ? -reach : reach);
-        float along = dot(normal, direction);
-        if (along < 0.0 && height <= kMarchStep && height > -2.0 * kMarchStep) {
-            vec4 light = haylen_voxel_read(level, position + normal * size, 1.0);
-            return vec4(light.a > 0.001 ? light.rgb / light.a : vec3(0.0), travelled + clamp(height / -along, 0.0, 1.0) * size);
-        }
-        if (along > 0.0 && height < 0.0 && height >= -kMarchStep) {
-            return vec4(0.0, 0.0, 0.0, -max(travelled, 0.001));
-        }
-        travelled += max(abs(height) * 0.5, kMarchStep) * size;
+    float travelled;
+    vec4 found = haylen_voxel_trace(origin, direction, grid_clear.w, travelled);
+    if (found.a > 0.0) {
+        return vec4(found.rgb, travelled);
     }
-
-    // A ray that creeps along a surface until its last step sees nothing, and one that leaves the volume sees the sky.
-    if (!left && travelled < grid_clear.w) {
-        return vec4(0.0, 0.0, 0.0, travelled);
-    }
-    vec3 beyond = path_sky.w > 0.5 ? path_environment(direction, path_sky.z) * path_sky.x : grid_clear.rgb;
-    return vec4(beyond, grid_clear.w);
+    return vec4(path_sky.w > 0.5 ? path_environment(direction, path_sky.z) * path_sky.x : grid_clear.rgb, grid_clear.w);
 }
 
 void main() {

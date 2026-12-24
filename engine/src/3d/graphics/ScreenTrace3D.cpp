@@ -115,7 +115,7 @@ ScreenTrace3D::StereoBlock ScreenTrace3D::makeStereoBlock(const Block& block, st
     return stereo;
 }
 
-// The rays turn every frame while the denoiser gathers them over the frames, and the light of the frame before reaches the rays through the turn of their points from the space of the camera of this frame into the clip space of the frame before. Settings that changed start the gathering of a still view over, and the rays of a view whose denoiser keeps its result trace nothing. The cones through the voxels turn and gather the same way. A view of two eyes draws every pass as a pass of two views, each eye in its layer through its own numbers, camera and frame before.
+// The rays turn every frame while the denoiser gathers them over the frames, and the light of the frame before reaches the rays through the turn of their points from the space of the camera of this frame into the clip space of the frame before. Settings that changed start the gathering of a still view over, and the rays of a view whose denoiser keeps its result trace nothing. The rays through the voxels turn and gather the same way. A view of two eyes draws every pass as a pass of two views, each eye in its layer through its own numbers, camera and frame before.
 bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Settings& settings, gpu::Device::Image destination) {
     const int views = static_cast<int>(surfaces.eyes.size());
     const bool covers = indirect ? surfaces.written.indirect : surfaces.written.reflections;

@@ -7709,9 +7709,9 @@ A global illumination of the voxels with options of its own, the indirect light 
 | --- | --- | --- | --- |
 | `voxelSize` | number | `0.25` | The size of the smallest voxels in meters, from 0.05 to 4. |
 | `centerDistance` | number | `0` | The distance in meters in front of the camera where the volume has its middle, 0 or more. |
-| `distance` | number | `50` | The farthest a cone travels in meters, above 0. |
+| `distance` | number | `50` | The farthest a ray travels in meters, above 0. |
 | `roughnessFade` | number | `0.2` | The roughness from 0 to 1 below which the reflections of the voxels fade, where 0 keeps them on every surface. |
-| `history` | number | `0.95` | The share of the history of the cones that each frame keeps, from 0 to 0.98. |
+| `history` | number | `0.95` | The share of the history of the rays that each frame keeps, from 0 to 0.98. |
 
 A value that a check refuses raises its sentence:
 

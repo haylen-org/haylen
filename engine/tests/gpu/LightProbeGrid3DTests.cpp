@@ -339,7 +339,7 @@ TEST_P(GpuLightProbeGrid3DTest, LightsWorldsOfTheirOwnWhereverTheirOriginsAndGri
     }
 }
 
-// A panel glows in one room, and a wall of the next room that no straight line joins to it takes its light around the corner through the volume of voxels: in one view through the cones of the effect, and in another one that names no effect through the wide level of a grid, whose rays go through the same volume. Both views show about the same light, and none of it stays once the panel left.
+// A panel glows in one room, and a wall of the next room that no straight line joins to it takes its light around the corner through the volume of voxels: in one view through the rays of the effect, and in another one that names no effect through the wide level of a grid, whose rays go through the same volume. Both views show about the same light, and none of it stays once the panel left.
 TEST_P(GpuLightProbeGrid3DTest, BringsTheLightOfAPanelAroundACornerThroughTheVoxels) {
     constexpr int kSettledFrames = 128;
     addBox(*world, {8.0F, 4.0F, 4.0F}, {}, makeMatte({0.7F, 0.7F, 0.7F, 1.0F}), true);
@@ -358,17 +358,40 @@ TEST_P(GpuLightProbeGrid3DTest, BringsTheLightOfAPanelAroundACornerThroughTheVox
     fixture->frames(kSettledFrames);
     const float probes = getMean(readTargetLight()).x;
     target = first;
-    const float cones = getMean(readTargetLight()).x;
-    EXPECT_GT(cones, 0.02F);
-    EXPECT_GT(probes, cones * 0.5F);
-    EXPECT_LT(probes, cones * 2.0F);
+    const float effect = getMean(readTargetLight()).x;
+    EXPECT_GT(effect, 0.02F);
+    EXPECT_GT(probes, effect * 0.5F);
+    EXPECT_LT(probes, effect * 2.0F);
 
     world->remove(panel);
     rest();
     fixture->frames(kSettledFrames);
-    EXPECT_LT(getMean(readTargetLight()).x, cones * 0.02F);
+    EXPECT_LT(getMean(readTargetLight()).x, effect * 0.02F);
     target = second;
     EXPECT_LT(getMean(readTargetLight()).x, probes * 0.02F);
+}
+
+// A closed wall thinner than a voxel parts a room with a panel that glows from a room without a light, and the volume of voxels keeps the second one dark.
+TEST_P(GpuLightProbeGrid3DTest, KeepsTheRoomBehindAThinWallDarkInTheVoxels) {
+    const Material3D matte = makeMatte({0.7F, 0.7F, 0.7F, 1.0F});
+    addBox(*world, {8.0F, 4.0F, 4.0F}, {}, matte, true);
+    addBox(*world, {0.05F, 4.0F, 4.0F}, {}, matte);
+    addBox(*world, {0.1F, 3.0F, 3.0F}, {-3.85F, 0.0F, 0.0F}, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {8.0F, 8.0F, 8.0F, 1.0F}));
+
+    camera.effects = {"voxelGlobalIllumination"};
+    camera.position = {-2.4F, 0.0F, 0.5F};
+    const graphics::RenderTarget lit = target;
+    views = {{.world = world, .camera = camera, .target = lit}};
+    useLight();
+    camera.position = {2.4F, 0.0F, 0.5F};
+    views.push_back({.world = world, .camera = camera, .target = target});
+    rest();
+    fixture->frames(128);
+    const float dark = getMean(readTargetLight()).x;
+    target = lit;
+    const float bright = getMean(readTargetLight()).x;
+    EXPECT_GT(bright, 0.2F);
+    EXPECT_LT(dark, bright * 0.02F);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuLightProbeGrid3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

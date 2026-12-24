@@ -16,18 +16,15 @@ class Device;
 
 namespace haylen::graphics3d {
 
-// The images of a volume of voxels with the blocks that change in them. Each level holds the surface closest to each voxel, its normal with its own light, the light that it sends out, and that light in cells of 2, 4 and 8 voxels.
+// The images of a volume of voxels with the blocks that change in them. Each level holds the surface closest to each voxel, its normal with its own light, the light that it sends out, and a copy of that light at half its size, which the lamps of the next round read.
 class RadianceVolume3D final {
   public:
     struct Images {
         graphics::GpuObject<gpu::Device::Image> surfaces;
         graphics::GpuObject<gpu::Device::Image> normals;
         graphics::GpuObject<gpu::Device::Image> light;
-        graphics::GpuObject<gpu::Device::Image> smaller;
+        graphics::GpuObject<gpu::Device::Image> half;
     };
-
-    // The smaller images of the light, one for each of their mip levels.
-    static constexpr int kSmallerLevels = 3;
 
     RadianceVolume3D(graphics::Device& graphics, float voxelSize, int resolution);
 

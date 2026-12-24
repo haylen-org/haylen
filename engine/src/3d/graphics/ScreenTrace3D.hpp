@@ -17,7 +17,7 @@
 
 namespace haylen::graphics3d {
 
-// Gathers the reflections or the indirect light of a view at half its size, denoises that and brings it to the size of the view into an image of the light of the screen. The light comes from rays through the depth of the view, which take what it drew in the frame before where they meet a surface, or from cones through the volume of voxels around the camera.
+// Gathers the reflections or the indirect light of a view at half its size, denoises that and brings it to the size of the view into an image of the light of the screen. The light comes from rays through the depth of the view, which take what it drew in the frame before where they meet a surface, or from rays through the volume of voxels around the camera.
 class ScreenTrace3D final {
   public:
     // Where the light comes from: the frame before of the view, or its volume of voxels.
@@ -26,7 +26,7 @@ class ScreenTrace3D final {
         Voxels,
     };
 
-    // The farthest a ray or a cone travels, in meters. The rays through the depth of the view also take the thickness of a surface behind what the view sees, in meters, and as `roughness` the one past which a surface reflects only the sky, and the cones take there the one from which a surface shows their whole reflection, or 0 for every surface.
+    // The farthest a ray travels, in meters. The rays through the depth of the view also take the thickness of a surface behind what the view sees, in meters, and as `roughness` the one past which a surface reflects only the sky, and the rays through the voxels take there the one from which a surface shows their whole reflection, or 0 for every surface.
     struct Settings {
         float distance = 1.0F;
         float thickness = 0.3F;

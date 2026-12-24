@@ -1,4 +1,4 @@
-// The reflections and the indirect light of the screen of 3D views, which read the thin G-buffer of a view and the light it drew in the frame before. At half the size of the view, the program `reflection3d` marches a ray from each surface along its reflection, spread by its roughness, through the depth that the view sees, and takes the light of the frame before where the ray meets a surface that faces it, `reflection3d_indirect`, compiled with `HAYLEN_INDIRECT`, marches a ray spread over the hemisphere above each surface by the cosine and takes the light that the surface it meets sends back, `reflection3d_voxels` and `reflection3d_indirect_voxels`, compiled with `HAYLEN_VOXELS`, take the light of the surfaces of the world from the volume of voxels around the camera through cones in place of rays, and `reflection3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings the result to the size of the view across surfaces of one depth only. Each image keeps in its alpha the share that its light replaces of the light of the sky, and its light premultiplied by that share. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers, turn and matrix of the frame before, and the rays of each eye stay inside the layer of their eye. Every lookup stays inside its image.
+// The reflections and the indirect light of the screen of 3D views, which read the thin G-buffer of a view and the light it drew in the frame before. At half the size of the view, the program `reflection3d` marches a ray from each surface along its reflection, spread by its roughness, through the depth that the view sees, and takes the light of the frame before where the ray meets a surface that faces it, `reflection3d_indirect`, compiled with `HAYLEN_INDIRECT`, marches a ray spread over the hemisphere above each surface by the cosine and takes the light that the surface it meets sends back, `reflection3d_voxels` and `reflection3d_indirect_voxels`, compiled with `HAYLEN_VOXELS`, send the same rays through the volume of voxels around the camera and take the light of the surfaces of the world, and `reflection3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings the result to the size of the view across surfaces of one depth only. Each image keeps in its alpha the share that its light replaces of the light of the sky, and its light premultiplied by that share. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers, turn and matrix of the frame before, and the rays of each eye stay inside the layer of their eye. Every lookup stays inside its image.
 @feature indirect HAYLEN_INDIRECT
 @feature upsample HAYLEN_UPSAMPLE
 @feature voxels HAYLEN_VOXELS
@@ -137,13 +137,23 @@ vec3 around_normal(vec3 n, vec3 local) {
     return t * local.x + b * local.y + n * local.z;
 }
 
-#ifdef HAYLEN_VOXELS
-// The cones that gather the hemisphere above a surface.
-const int kCones = 3;
+#ifndef HAYLEN_INDIRECT
+// The direction of a reflection by a normal of the microfacets drawn from the distribution of GGX by the roughness, whose mirror spreads the reflection as the surface does.
+vec3 reflected_direction(vec3 n, vec3 v, float roughness, vec2 random) {
+    float alpha = max(roughness * roughness, 0.002);
+    float alpha2 = alpha * alpha;
+    float cosine = sqrt((1.0 - random.x) / (1.0 + (alpha2 - 1.0) * random.x));
+    float sine = sqrt(1.0 - cosine * cosine);
+    float angle = 2.0 * kPi * random.y;
+    vec3 facet = around_normal(n, vec3(cos(angle) * sine, sin(angle) * sine, cosine));
+    vec3 direction = reflect(-v, facet);
+    return dot(direction, n) > 0.0 ? direction : reflect(-v, n);
+}
+#endif
 
-// The width of those cones over their length, and the least one of the cone of a reflection.
-const float kSpread = 1.0;
-const float kLeastSpread = 0.1;
+#ifdef HAYLEN_VOXELS
+// The rays that gather the hemisphere above a surface.
+const int kRays = 3;
 
 // The point of the world at a point of the space of the camera, and the direction of the world of one of that space.
 vec3 world_direction(vec3 direction) {
@@ -154,9 +164,10 @@ vec3 world_position(vec3 position) {
     return world_direction(position - vec3(view_x.w, view_y.w, view_z.w));
 }
 
-// The light along a cone from a point of the world whose voxels take a size, which starts within the first voxel by the noise, so the steps of the cones never show as bands.
-vec4 gather(vec3 origin, vec3 direction, float slope, float size, float start) {
-    return haylen_voxel_cone(origin, direction, slope, size * (0.5 + 0.5 * start), settings.x);
+// The light of the first surface along a ray from a point of the world.
+vec4 gather(vec3 origin, vec3 direction) {
+    float travelled;
+    return haylen_voxel_trace(origin, direction, settings.x, travelled);
 }
 #else
 // The steps of a ray and the halvings that find where it meets a surface between two steps.
@@ -288,9 +299,8 @@ void main() {
 
     vec2 place = gl_FragCoord.xy + noise.yz;
     vec2 random = vec2(pixel_noise(place, noise.x), pixel_noise(place.yx + 31.0, noise.x));
-    float start = pixel_noise(place + 57.0, noise.x);
 #ifdef HAYLEN_VOXELS
-    // The cones start past the voxels that the surface itself lies in, so it never lights itself.
+    // The rays start past the voxels that the surface itself lies in, so it never lights itself.
     vec3 origin = world_position(p);
     float size = haylen_voxel_size(origin);
     if (size <= 0.0) {
@@ -302,23 +312,23 @@ void main() {
 #ifdef HAYLEN_INDIRECT
     // The directions spread by the cosine over the hemisphere, each in a part of its own of equal weight, and their mean light times pi is what the hemisphere gives the surface.
     vec4 sum = vec4(0.0);
-    for (int cone = 0; cone < kCones; ++cone) {
-        float share = (float(cone) + random.x) / float(kCones);
+    for (int ray = 0; ray < kRays; ++ray) {
+        float share = (float(ray) + random.x) / float(kRays);
         float across = sqrt(share);
-        float angle = 2.0 * kPi * (random.y + float(cone) / float(kCones));
+        float angle = 2.0 * kPi * (random.y + float(ray) / float(kRays));
         vec3 direction = around_normal(normal, vec3(cos(angle) * across, sin(angle) * across, sqrt(1.0 - share)));
-        sum += gather(origin, direction, kSpread, size, start);
+        sum += gather(origin, direction);
     }
-    frag_color = vec4(min(sum.rgb * (kPi / float(kCones)), vec3(65504.0)), sum.a / float(kCones));
+    frag_color = vec4(min(sum.rgb * (kPi / float(kRays)), vec3(65504.0)), sum.a / float(kRays));
 #else
-    // One cone along the mirror direction, as wide as the roughness spreads the reflection. The voxels hold no mirror image, so a surface smoother than the fade takes less of them the smoother it is.
+    // The voxels hold no mirror image, so a surface smoother than the fade takes less of them the smoother it is.
     float roughness = surface.b;
     float fade = settings.z > 0.0 ? clamp(roughness / settings.z, 0.0, 1.0) : 1.0;
-    vec3 direction = world_direction(reflect(-v, n));
-    frag_color = gather(origin, direction, max(1.2 * roughness * roughness, kLeastSpread), size, start) * fade;
+    frag_color = gather(origin, world_direction(reflected_direction(n, v, roughness, random))) * fade;
 #endif
 #else
     vec3 origin = p + n * (0.002 * -p.z);
+    float start = pixel_noise(place + 57.0, noise.x);
 #ifdef HAYLEN_INDIRECT
     // A direction spread by the cosine over the hemisphere, whose light times pi is what the hemisphere gives the surface.
     float across = sqrt(random.x);
@@ -333,20 +343,8 @@ void main() {
         return;
     }
 
-    // A normal of the microfacets drawn from the distribution of GGX by the roughness, whose mirror spreads the reflection as the surface does.
-    float alpha = max(roughness * roughness, 0.002);
-    float alpha2 = alpha * alpha;
-    float cosine = sqrt((1.0 - random.x) / (1.0 + (alpha2 - 1.0) * random.x));
-    float sine = sqrt(1.0 - cosine * cosine);
-    float angle = 2.0 * kPi * random.y;
-    vec3 facet = around_normal(n, vec3(cos(angle) * sine, sin(angle) * sine, cosine));
-    vec3 direction = reflect(-v, facet);
-    if (dot(direction, n) <= 0.0) {
-        direction = reflect(-v, n);
-    }
-
     float fade = clamp((settings.z - roughness) / (0.2 * settings.z), 0.0, 1.0);
-    frag_color = trace(origin, direction, start) * fade;
+    frag_color = trace(origin, reflected_direction(n, v, roughness, random), start) * fade;
 #endif
 #endif
 }

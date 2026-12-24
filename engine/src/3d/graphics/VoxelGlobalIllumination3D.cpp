@@ -14,7 +14,7 @@
 
 namespace haylen::graphics3d {
 
-// The cones of the reflections and of the indirect light, made the first time a view runs the effect, and the options.
+// The rays of the reflections and of the indirect light, made the first time a view runs the effect, and the options.
 struct VoxelGlobalIllumination3D::State {
     State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
 
@@ -96,7 +96,7 @@ ViewEffect3D::Outputs VoxelGlobalIllumination3D::getOutputs(Tier3D tier, const g
     return {.reflections = gathers, .indirect = gathers};
 }
 
-// The cones go through the volume and never through the depth of the view, so a tile gathers what the whole view would.
+// The rays go through the volume and never through the depth of the view, so a tile gathers what the whole view would.
 std::vector<std::string> VoxelGlobalIllumination3D::getTileChanges(int) const {
     return {};
 }

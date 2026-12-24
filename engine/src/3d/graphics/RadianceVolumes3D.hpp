@@ -136,8 +136,6 @@ class RadianceVolumes3D final {
     static_assert(sizeof(Settings) <= kVolumeOffset && kVolumeOffset + sizeof(ViewEffect3D::Voxels::Block) <= kSlotBytes, "The numbers of a run and of its volume fit their slot.");
 
     static constexpr int kGroupsOfBlock = 8;
-    static constexpr std::size_t kSurfacesSlot = 2;
-    static constexpr std::size_t kNormalsSlot = 3;
 
     [[nodiscard]] static std::uint64_t getLightKey(const LiveProbes3D::World& world) noexcept;
     void add(std::vector<Run>& runs, const Entry& entry, const LiveProbes3D::World& world, const ViewEffect3D::Voxels::Block& numbers, int level, std::span<const std::int32_t> blocks);

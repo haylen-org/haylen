@@ -1,6 +1,5 @@
 #include "3d/graphics/ProbeRays3D.hpp"
 
-#include <algorithm>
 #include <cstring>
 
 #include "3d/graphics/LightLayers3D.hpp"
@@ -66,15 +65,8 @@ void ProbeRays3D::bindScene(const Run& run, gpu::Device::ComputeBindings& bindin
 }
 
 void ProbeRays3D::bindVolume(const Run& run, gpu::Device::ComputeBindings& bindings) const {
-    const ViewEffect3D::Voxels voxels = run.volume->getVoxels(run.scene->getOrigin());
+    run.volume->getVoxels(run.scene->getOrigin()).bind(bindings);
     bindings.uniformBuffers[ViewEffect3D::Voxels::kBlockSlot] = {.buffer = params.getGpuBuffer(), .offset = run.volumeSlot * kSlotBytes};
-    bindings.samplers[ViewEffect3D::Voxels::kSamplerSlot] = voxels.sampler;
-    std::ranges::copy(voxels.smaller, bindings.textures.begin() + ViewEffect3D::Voxels::kSmallerSlot);
-    for (std::size_t level = 0; level < ViewEffect3D::Voxels::kLevels; ++level) {
-        const RadianceVolume3D::Images& images = run.volume->getImages(static_cast<int>(level));
-        bindings.textures[kSurfacesSlot + level] = images.surfaces.get();
-        bindings.textures[kNormalsSlot + level] = images.normals.get();
-    }
 }
 
 void ProbeRays3D::trace(graphics::FrameComposer& composer) {

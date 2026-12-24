@@ -161,8 +161,6 @@ class ProbeRays3D final {
     static constexpr int kMoveGroup = 16;
     static constexpr std::size_t kHeldSlot = 6;
     static constexpr std::size_t kRaysSlot = 7;
-    static constexpr std::size_t kSurfacesSlot = 8;
-    static constexpr std::size_t kNormalsSlot = 12;
 
     // Writes a block into the next slot of the frame and returns the slot.
     std::size_t takeSlot(std::span<const std::byte> block);
