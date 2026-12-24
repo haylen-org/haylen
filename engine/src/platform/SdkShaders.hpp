@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 
+#include "haylen/gpu/Api.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace haylen::platform {
@@ -13,6 +14,9 @@ class SdkShaders final {
   public:
     SdkShaders() = delete;
 
+    // The packages that the SDK keeps for the player that runs, for the graphics API that it draws through: those that a page downloads, as `PageShaders` tells, or those of the folder that `find` tells, or null for a player that sits in no SDK that keeps them.
+    [[nodiscard]] static std::shared_ptr<const io::Package> open(gpu::Api api);
+
     // The folder that holds `haylen-shaders` for the player that runs, or nothing when the player sits in no SDK that keeps them.
     [[nodiscard]] static std::optional<std::filesystem::path> find();
 
@@ -21,6 +25,9 @@ class SdkShaders final {
 
     // The package as it is when it holds the folder `haylen-shaders` or no SDK folder is given, and otherwise the package with the packages of the folder under `haylen-shaders`, keeping the folder and the location of the package.
     [[nodiscard]] static std::shared_ptr<io::Package> mount(std::shared_ptr<io::Package> package, const std::optional<std::filesystem::path>& sdk);
+
+    // The package with the packages that `open` returned, or as it is for null.
+    [[nodiscard]] static std::shared_ptr<io::Package> mount(std::shared_ptr<io::Package> package, std::shared_ptr<const io::Package> sdk);
 };
 
 } // namespace haylen::platform

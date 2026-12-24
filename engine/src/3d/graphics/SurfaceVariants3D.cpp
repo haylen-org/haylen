@@ -434,7 +434,7 @@ void SurfaceVariants3D::loadSurfaces() {
 
     for (const auto& [name, package] : Shaders3D::kSurfaces) {
         if (!shared.shaders.getFeatures().findMissingPackage(package)) {
-            librarySurfaces.push_back(shared.shaders.get(package));
+            librarySurfaces.push_back(shared.shaders.getDeclared(package));
         }
     }
 }

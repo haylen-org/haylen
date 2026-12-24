@@ -317,7 +317,7 @@ void EmbeddedRuntime::start() {
     current.launches.setNativeAccess(current.options.nativeAccess);
     current.exitStatus = 0;
     current.launches.setShaders(AppShaders(current.host.getOfferedShaders()));
-    open(current.launches.mountShaders(current.options.package));
+    open(current.launches.mountShaders(current.options.package, current.host.getGraphics().getGpu().getApi()));
     report();
 }
 
@@ -966,7 +966,7 @@ void EmbeddedRuntime::launch(const core::Engine::Launch& request) {
     }
 
     try {
-        reopen(current.launches.mountShaders(io::Package::open(request.package, request.address)));
+        reopen(current.launches.mountShaders(io::Package::open(request.package, request.address), current.host.getGraphics().getGpu().getApi()));
     } catch (const std::exception& error) {
         current.failures.push_back({.error = core::AppError(core::ExceptionText::describe(error)), .phase = "startup"});
         reopen(current.launches.pop().package);
