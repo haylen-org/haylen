@@ -61,7 +61,7 @@ void Models::read(XrSpace space, XrTime time) {
     for (Entry& entry : entries) {
         XrSpaceLocation located{.type = XR_TYPE_SPACE_LOCATION, .next = nullptr, .locationFlags = 0, .pose = Conversions::kIdentity};
         gpu::openxr::Results::check(xrLocateSpace(entry.space.get(), space, time, &located), "locate a model of a controller");
-        entry.location = Conversions::toLocation(located.locationFlags, located.pose);
+        entry.location = Conversions::toLocation(located.locationFlags, located.pose, entry.location.pose);
 
         const XrRenderModelStateGetInfoEXT info{.type = XR_TYPE_RENDER_MODEL_STATE_GET_INFO_EXT, .next = nullptr, .displayTime = time};
         XrRenderModelStateEXT state{.type = XR_TYPE_RENDER_MODEL_STATE_EXT, .next = nullptr, .nodeStateCount = static_cast<std::uint32_t>(entry.states.size()), .nodeStates = entry.states.data()};

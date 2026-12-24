@@ -164,7 +164,7 @@ void Actions::read(XrSession session, XrSpace space, XrTime time, bool focused) 
     readAppActions(session);
 
     for (std::size_t index = 0; index < hands.size(); ++index) {
-        const Hand& hand = hands[index];
+        Hand& hand = hands[index];
         if (hand.profile.empty()) {
             continue;
         }
@@ -173,8 +173,10 @@ void Actions::read(XrSession session, XrSpace space, XrTime time, bool focused) 
         source.id = index + 1;
         source.handedness = Profiles::kHandedness[index];
         source.targetRayMode = haylen::xr::SessionClient::TargetRayMode::TrackedPointer;
-        source.aim = locate(hand.aim.get(), space, time);
-        source.grip = locate(hand.grip.get(), space, time);
+        source.aim = locate(hand.aim.get(), space, time, hand.aimPose);
+        source.grip = locate(hand.grip.get(), space, time, hand.gripPose);
+        hand.aimPose = source.aim.pose;
+        hand.gripPose = source.grip.pose;
         source.hasGrip = source.grip.tracked;
         source.trigger = readFloat(session, Profiles::kTrigger, hand.path);
         source.squeeze = readFloat(session, Profiles::kSqueeze, hand.path);
@@ -281,10 +283,10 @@ XrVector2f Actions::readVector(XrSession session, std::string_view name, XrPath 
     return state.isActive == XR_TRUE ? state.currentState : XrVector2f{};
 }
 
-haylen::xr::SessionClient::Location Actions::locate(XrSpace target, XrSpace space, XrTime time) {
+haylen::xr::SessionClient::Location Actions::locate(XrSpace target, XrSpace space, XrTime time, const haylen::xr::SessionClient::Pose& last) {
     XrSpaceLocation location{.type = XR_TYPE_SPACE_LOCATION, .next = nullptr, .locationFlags = 0, .pose = Conversions::kIdentity};
     gpu::openxr::Results::check(xrLocateSpace(target, space, time, &location), "locate a controller");
-    return Conversions::toLocation(location.locationFlags, location.pose);
+    return Conversions::toLocation(location.locationFlags, location.pose, last);
 }
 
 } // namespace haylen::platform::openxr

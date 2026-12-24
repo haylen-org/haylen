@@ -25,11 +25,11 @@ math::Vec4 Conversions::toFov(const XrFovf& fov) noexcept {
     return {fov.angleLeft, fov.angleRight, fov.angleUp, fov.angleDown};
 }
 
-haylen::xr::SessionClient::Location Conversions::toLocation(XrSpaceLocationFlags flags, const XrPosef& pose) noexcept {
+haylen::xr::SessionClient::Location Conversions::toLocation(XrSpaceLocationFlags flags, const XrPosef& pose, const haylen::xr::SessionClient::Pose& last) noexcept {
     constexpr XrSpaceLocationFlags kValid = XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
     constexpr XrSpaceLocationFlags kTracked = XR_SPACE_LOCATION_POSITION_TRACKED_BIT | XR_SPACE_LOCATION_ORIENTATION_TRACKED_BIT;
     if ((flags & kValid) != kValid) {
-        return {.tracked = false, .pose = {}};
+        return {.tracked = false, .pose = last};
     }
 
     return {.tracked = (flags & kTracked) == kTracked, .pose = toPose(pose)};

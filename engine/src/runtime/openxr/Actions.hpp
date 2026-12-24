@@ -60,6 +60,10 @@ class Actions final {
         Handle<XrSpace, &xrDestroySpace> grip;
         Handle<XrSpace, &xrDestroySpace> aim;
         std::string profile;
+
+        // Where the runtime saw the grip and the aim last.
+        haylen::xr::SessionClient::Pose gripPose;
+        haylen::xr::SessionClient::Pose aimPose;
     };
 
     // An action of the app, which reads both hands as one.
@@ -87,7 +91,7 @@ class Actions final {
     [[nodiscard]] float readFloat(XrSession session, std::string_view name, XrPath hand) const;
     [[nodiscard]] bool readBoolean(XrSession session, std::string_view name, XrPath hand) const;
     [[nodiscard]] XrVector2f readVector(XrSession session, std::string_view name, XrPath hand) const;
-    [[nodiscard]] static haylen::xr::SessionClient::Location locate(XrSpace target, XrSpace space, XrTime time);
+    [[nodiscard]] static haylen::xr::SessionClient::Location locate(XrSpace target, XrSpace space, XrTime time, const haylen::xr::SessionClient::Pose& last);
 
     // A trigger and a squeeze are down past half their travel, as the standard mapping of XR controllers presses them.
     static constexpr float kPressed = 0.5F;

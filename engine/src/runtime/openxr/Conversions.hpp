@@ -26,8 +26,8 @@ class Conversions final {
     // The field of view as the angles of its left, right, top and bottom edges in radians, as the views of the contract hold it.
     [[nodiscard]] static math::Vec4 toFov(const XrFovf& fov) noexcept;
 
-    // A pose is tracked when the runtime tracks both its position and its orientation, and a pose that the runtime does not know is the origin.
-    [[nodiscard]] static haylen::xr::SessionClient::Location toLocation(XrSpaceLocationFlags flags, const XrPosef& pose) noexcept;
+    // A pose is tracked when the runtime tracks both its position and its orientation, and a pose that the runtime does not know keeps the place that it had last, the origin for one that had none.
+    [[nodiscard]] static haylen::xr::SessionClient::Location toLocation(XrSpaceLocationFlags flags, const XrPosef& pose, const haylen::xr::SessionClient::Pose& last = {}) noexcept;
 
     [[nodiscard]] static double toSeconds(XrTime time) noexcept;
 

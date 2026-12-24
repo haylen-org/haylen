@@ -26,6 +26,11 @@ TEST(OpenXrConversionsTest, KeepsThePoseOfASpaceThatTheRuntimeKnowsAndTellsWheth
     EXPECT_FALSE(unknown.tracked);
     EXPECT_FLOAT_EQ(unknown.pose.position.x, 0.0F);
     EXPECT_FLOAT_EQ(unknown.pose.orientation.w, 1.0F);
+
+    // A controller that sleeps stays where it was seen last.
+    const haylen::xr::SessionClient::Location lost = Conversions::toLocation(0, Conversions::kIdentity, seen.pose);
+    EXPECT_FALSE(lost.tracked);
+    EXPECT_FLOAT_EQ(lost.pose.position.y, 1.6F);
 }
 
 TEST(OpenXrConversionsTest, NamesEverySpaceOfTheEngineByAReferenceSpaceOfOpenXr) {

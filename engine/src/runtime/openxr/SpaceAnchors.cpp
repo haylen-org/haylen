@@ -54,12 +54,10 @@ void SpaceAnchors::remove(std::uint64_t anchor) {
 
 // An anchor that the runtime does not know where it is keeps the pose that it had last.
 void SpaceAnchors::publish(const haylen::xr::TrackingClient& tracking, XrSpace base, XrTime time) {
-    constexpr XrSpaceLocationFlags kKnown = XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
     for (Entry& entry : entries) {
         XrSpaceLocation located{.type = XR_TYPE_SPACE_LOCATION, .next = nullptr, .locationFlags = 0, .pose = Conversions::kIdentity};
         gpu::openxr::Results::check(xrLocateSpace(entry.space.get(), base, time, &located), "locate an anchor");
-        const bool known = (located.locationFlags & kKnown) == kKnown;
-        entry.location = known ? Conversions::toLocation(located.locationFlags, located.pose) : haylen::xr::SessionClient::Location{.tracked = false, .pose = entry.location.pose};
+        entry.location = Conversions::toLocation(located.locationFlags, located.pose, entry.location.pose);
         tracking.setAnchor({.id = entry.id, .location = entry.location});
     }
 }
