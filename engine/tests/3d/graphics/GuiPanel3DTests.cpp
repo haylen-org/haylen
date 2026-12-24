@@ -375,7 +375,7 @@ TEST_F(GuiPanel3DTest, FollowsItsNodeAsAComponent) {
     EXPECT_EQ(world->size(), 1U);
 }
 
-// A session whose runtime composes layers shows the panel as a layer, whose instance stays in the world for the rays, and the panel is back in the world without the layer, under a runtime that composes none and once the session ended.
+// A session whose runtime composes layers shows the panel as a layer, whose instance stands in the world for the rays even before the panel drew there, and the panel is back in the world without the layer, under a runtime that composes none and once the session ended.
 TEST_F(GuiPanel3DTest, ShowsAsALayerOfASessionThatComposesThem) {
     core::Engine& engine = getEngine();
     runtime.grant(xr::Session::Mode::ImmersiveVr);
@@ -408,6 +408,13 @@ TEST_F(GuiPanel3DTest, ShowsAsALayerOfASessionThatComposesThem) {
     panel->setOptions(curved);
     EXPECT_TRUE(panel->updateLayer(*session, camera));
     EXPECT_EQ(provided->getLayers().size(), 1U);
+
+    const std::shared_ptr<GuiPanel3D> late = add({.size = {2.0F, 1.0F}, .transform = math::Mat4::compose({0.0F, 3.0F, -4.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    EXPECT_TRUE(late->updateLayer(*session, camera));
+    const std::shared_ptr<ui::Gui> lateGui = mountButtons(*late);
+    EXPECT_EQ(world->size(), 2U);
+    EXPECT_TRUE(world->point({.id = 8, .kind = Kind::Down, .device = ui::PointerEvent::Device::Pen}, getRay(*late, *lateGui, "two"), {}));
+    late->removeLayer();
 
     curved.curveRadius = -1.5F;
     panel->setOptions(curved);

@@ -409,8 +409,10 @@ void GuiPanel3D::prepare(RenderWorld3D& world) {
         const bool opaque = options.clearColor.a >= 1.0F && options.color.a >= 1.0F;
         current.material = kit.getSpriteMaterial({.billboard = billboard, .alphaMode = opaque ? Material3D::AlphaMode::Opaque : Material3D::AlphaMode::Blend}, picture);
         current.texture = picture.getId();
-    } else if (current.layer && current.material) {
-        current.material = kit.getSpriteMaterial({.billboard = billboard, .alphaMode = Material3D::AlphaMode::Mask, .alphaCutoff = 1.0F}, current.material->getTexture("sprite3d_texture"));
+    } else if (current.layer) {
+        // The instance of a layer only takes the rays, so its clear tint cuts every pixel, whatever texture it holds.
+        const graphics::Texture& white = current.panels->getEngine().getGraphics().getWhiteTexture();
+        current.material = kit.getSpriteMaterial({.billboard = billboard, .alphaMode = Material3D::AlphaMode::Mask, .alphaCutoff = 1.0F}, white);
         current.texture = 0;
     }
 
