@@ -103,7 +103,7 @@ end
 
 ## Tabs that keep their stacks
 
-Tabs give every tab a stack of its own in one area. Only the stack of the selected tab shows. The other stacks keep their screens, with their scroll, their focus and their fields, until their tab shows again. Each tab names a function that makes its root screen, which runs the first time the tab shows.
+Tabs give every tab a stack of its own in one area. Only the stack of the selected tab shows. The other stacks keep their screens, with their scroll, their focus and their fields, until their tab shows again. Each tab names a function that makes its root screen, which runs the first time the tab shows. The frame of this example holds a button for each tab, with the ids `tab-home`, `tab-search` and `tab-messages`, beside its column `middle`.
 
 ```lua
 local tabs = ui.newNavigationTabs{gui = frame, id = 'middle', selected = 'home',
@@ -125,7 +125,7 @@ The tab bar is part of the frame, so the app changes only the look of its button
 
 ## A list and its detail
 
-A split shows a list and its detail, such as the conversations and the open chat. It has two areas: `primary` for the list and `detail` for the detail. On a wide screen, the split is expanded. The list and the detail show side by side, and a placeholder shows in the detail area while nothing is picked. On a narrow screen, the split is collapsed. The detail screens move on top of the list, in the area of the list, so they work as one stack with a slide and the system back. When the window grows again and the split expands, the detail screens move back to the detail area with their GUIs and their state.
+A split shows a list and its detail, such as the conversations and the open chat. It has two areas: `primary` for the list and `detail` for the detail. On a wide screen, the split is expanded. The list and the detail show side by side, and a placeholder shows in the detail area while nothing is picked. On a narrow screen, the split is collapsed. The detail screens move on top of the list, in the area of the list, so they work as one stack with a slide and the system back. When the window grows again and the split expands, the detail screens move back to the detail area with their GUIs and their state. The frame of this example holds two columns with the ids `list` and `detail`.
 
 ```lua
 local split = ui.newNavigationSplit{

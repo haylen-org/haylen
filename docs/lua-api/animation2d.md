@@ -929,6 +929,7 @@ Adds a [skeleton modifier](#skeletonmodifier2d) of the name after the modifiers 
 | `target` | Node2D, Vec2, table or nil | nil | Where the modifier reaches, looks or copies from, as the `target` of [`SkeletonModifier2D`](#skeletonmodifier2d) takes it. |
 
 ```lua
+-- The example of `animation2d.addModifierKind` adds the kind "sway".
 local tail = animator:addModifier('tail', {kind = 'sway', bones = {'tailRoot', 'tailTip'}}, {weight = 0.8})
 print(tail.moving)
 ```
