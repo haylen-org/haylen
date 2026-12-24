@@ -1,26 +1,45 @@
 {
-    "variables": {"gold": 30, "metSmith": false, "swords": 0},
+    "variables": {"gold": 30, "metSmith": false, "swords": 0, "lit": false, "price": 10},
     "nodes": {
         "greeting": {
             "steps": [
                 {"speaker": "Smith", "text": "Welcome to the forge, traveler. You carry {gold} coins.", "if": "not metSmith"},
-                {"speaker": "Smith", "text": ["Back again? You carry {gold} coins.", "Still here? {gold} coins left.", "The fire is hot today. {gold} coins on you."], "if": "metSmith"},
+                {"speaker": "Smith", "text": ["Back again? You carry {gold} coins.", "Still here? {gold} coins left.", "What will it be? {gold} coins on you."], "if": "metSmith"},
                 {"command": "wave", "arguments": {"hand": "left"}},
                 {"set": {"metSmith": true}}
             ],
+            "next": "offer"
+        },
+        "offer": {
             "choices": [
-                {"text": "Buy a sword for 10 coins.", "if": "gold >= 10", "next": "buy"},
+                {"text": "Buy a sword for {price} coins.", "if": "gold >= price", "next": "buy"},
+                {"text": "Here is coal for the fire.", "if": "bag.count('coal') > 0 and not lit", "next": "fire"},
+                {"text": "Let the fire go out.", "if": "lit", "next": "ashes"},
                 {"text": "Any news from the road?", "next": "rumor", "once": true},
                 {"text": "Goodbye."}
             ]
         },
         "buy": {
             "steps": [
-                {"set": {"gold": "gold - 10", "swords": "swords + 1"}},
+                {"set": {"gold": "gold - price", "swords": "swords + 1"}},
                 {"command": "giveItem", "arguments": {"item": "sword"}},
                 {"speaker": "Smith", "text": "A fine blade. That makes {swords} so far."}
             ],
             "next": "greeting"
+        },
+        "fire": {
+            "steps": [
+                {"forge.light": true},
+                {"speaker": "Smith", "text": "Look at it burn! While it does, a sword costs you {price} coins."}
+            ],
+            "next": "offer"
+        },
+        "ashes": {
+            "steps": [
+                {"forge.light": false},
+                {"speaker": "Smith", "text": "Cold iron is hard work. A sword costs {price} coins again."}
+            ],
+            "next": "offer"
         },
         "rumor": {
             "steps": [{"speaker": "Smith", "text": ["They say the old mine is open again.", "Wolves were seen on the north road.", "A storm is coming from the sea."]}],

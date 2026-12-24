@@ -762,7 +762,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-025` | Influence maps | Two armies spread their threat over a map and read it to advance or retreat. |  |
 | `ALG-026` | Ray casts without physics | Rays against segments, rectangles, circles, polygons, chains, grids and spatial trees, with bounces and fans. |  |
 | `ALG-027` | Overlap boxes | Fighters of two teams on a belt of depth rows whose punch boxes reach the other team within a depth band, with rests after every hit, without physics. |  |
-| `ALG-028` | Conversation | A smith who greets once and then in variants, sells swords while the gold lasts, tells a rumor once, hands commands to the test and saves the walk to resume it. |  |
+| `ALG-028` | Conversation | A smith who greets once and then in variants, sells swords while the gold lasts, tells a rumor once, hands commands to the test and saves the walk to resume it, with a choice that a function of the app allows while there is coal in the bag and a step of the app that lights the forge. |  |
 | `ALG-029` | Colors of a picture | The palette of a picture by median cut, the swatches an interface takes from it, its placeholder text decoded into a blurred image, and text that reads best on each swatch with its contrast. |  |
 | `ALG-030` | Smoothing a noisy signal | A wave measured with noise and spikes, and the lines of the low-pass, moving average, median, Hampel and Kalman filters through it, side by side. |  |
 | `ALG-031` | Placement | A set count of houses, trees and rocks placed on a worker thread by the rectangles, trunk circles and rock outlines they occupy, away from a lake and a road, with how many of each kind found no room. |  |
