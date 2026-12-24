@@ -45,8 +45,8 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     Tween(const Tween&) = delete;
     Tween& operator=(const Tween&) = delete;
 
-    void setDelay(float seconds);
-    [[nodiscard]] float getDelay() const noexcept {
+    void setDelay(double seconds);
+    [[nodiscard]] double getDelay() const noexcept {
         return delay;
     }
 
@@ -187,8 +187,8 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Returns the length of one loop, which a speed-based tween only knows once it starts.
     [[nodiscard]] virtual float getDuration() const noexcept = 0;
 
-    // Returns the length of all loops with the pauses between them, which is infinite for a tween that repeats forever.
-    [[nodiscard]] float getTotalDuration() const noexcept;
+    // Returns the length of all loops with the pauses between them, in the precision of the playhead, so the end of the tween is the exact end of its last loop. It is infinite for a tween that repeats forever.
+    [[nodiscard]] double getTotalDuration() const noexcept;
 
     [[nodiscard]] Connection getConnection() {
         return Connection(std::weak_ptr<Connection::Link>(shared_from_this()));
@@ -265,7 +265,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     void render(double totalTime, bool silent);
 
     // Advances a root tween by the elapsed time, spending the delay first.
-    void advance(float seconds);
+    void advance(double seconds);
 
     void end(bool justCompleted);
 
@@ -277,8 +277,8 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     TweenManager* manager = nullptr;
     Timeline* parent = nullptr;
     std::size_t group = 0;
-    float delay = 0.0F;
-    float delayLeft = 0.0F;
+    double delay = 0.0;
+    double delayLeft = 0.0;
     float repeatDelay = 0.0F;
     float timeScale = 1.0F;
 

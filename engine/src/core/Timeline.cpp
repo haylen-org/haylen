@@ -21,7 +21,7 @@ Timeline::WalkGuard::~WalkGuard() {
 }
 
 float Timeline::getExtent(const Tween& tween) noexcept {
-    const float total = tween.getTotalDuration();
+    const auto total = static_cast<float>(tween.getTotalDuration());
     return tween.getTimeScale() > 0.0F ? total / tween.getTimeScale() : std::numeric_limits<float>::infinity();
 }
 
@@ -74,7 +74,7 @@ void Timeline::place(std::shared_ptr<Tween> tween, float at, int step) {
 
     tween->parent = this;
     children.push_back({.tween = std::move(tween), .start = std::max(at, 0.0F), .step = step});
-    children.back().start += children.back().tween->getDelay();
+    children.back().start += static_cast<float>(children.back().tween->getDelay());
     updateDuration();
     compact();
 }
@@ -223,17 +223,17 @@ void Timeline::updateDuration() {
     float end = 0.0F;
     std::fill(stepEnds.begin(), stepEnds.end(), 0.0F);
 
-    for (const Child& child : children) {
+    for (Child& child : children) {
         if (child.removed) {
             continue;
         }
 
-        const float childEnd = child.start + (child.tween ? getExtent(*child.tween) : 0.0F);
-        end = std::max(end, childEnd);
+        child.end = child.start + (child.tween ? getExtent(*child.tween) : 0.0F);
+        end = std::max(end, child.end);
 
         if (child.step >= 0) {
             float& stepEnd = stepEnds[static_cast<std::size_t>(child.step)];
-            stepEnd = std::max(stepEnd, childEnd);
+            stepEnd = std::max(stepEnd, child.end);
         }
     }
 
@@ -299,7 +299,10 @@ void Timeline::renderLoop(float loopTime, float previous, int, bool silent) {
             continue;
         }
 
-        const float local = std::clamp((loopTime - child.start) * tween.getTimeScale(), 0.0F, tween.getTotalDuration());
+        // The place of a tween in the timeline is rounded, so the playhead that reached its end hands it its whole length instead of the time since its start, which may fall short of it.
+        const double total = tween.getTotalDuration();
+        const double since = (static_cast<double>(loopTime) - static_cast<double>(child.start)) * static_cast<double>(tween.getTimeScale());
+        const double local = loopTime >= child.end ? total : std::clamp(since, 0.0, total);
         if (!tween.hasRendered() || local != tween.time) {
             tween.render(local, silent);
         }

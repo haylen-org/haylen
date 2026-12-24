@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `e6b87cd5ab7daf3cdc178bda5213a0055b6b1ecec5d2db3e9fb61f27fbf0ff3b`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `aff845a9d27d4b50cb6ee1ca8870a2c980d1ce5f28308ab57a0b504a2c891510`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -56,7 +56,7 @@ typedef struct HaylenTweensTweensOptions {
     HaylenVariant from;
     HaylenVariant to;
     float duration;
-    float delay;
+    double delay;
     HaylenString ease;
     HaylenString interpolator;
     HaylenString motion;

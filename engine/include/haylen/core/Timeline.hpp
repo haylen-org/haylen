@@ -66,6 +66,9 @@ class Timeline final : public Tween {
         std::shared_ptr<Tween> tween{};
         std::function<void()> call{};
         float start = 0.0F;
+
+        // The time at which the item is over, which the timeline measures again when a duration changes.
+        float end = 0.0F;
         int step = -1;
         bool removed = false;
     };

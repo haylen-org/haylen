@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `d1f75fee5f9ca30c9393e70cc71450cf4e1efa41f47c4fa498f86e0f66757501`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `f81e4f73f15caa82ffa920ddf1e4a9763b049f94c318443a41382ffd708895a6`.
 #pragma once
 
 #include <cstdint>
@@ -104,7 +104,7 @@ class TweensClient final {
         haylen::core::Variant from{};
         haylen::core::Variant to{};
         float duration{};
-        float delay{};
+        double delay{};
         std::string_view ease{};
         std::string_view interpolator{};
         std::string_view motion{};

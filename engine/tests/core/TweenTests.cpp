@@ -261,7 +261,7 @@ TEST(TweenManagerTest, PlaysEasedProgressWithDelayAndCallbacks) {
     TweenRig::Box box;
     std::vector<std::string> log;
     auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
-    tween->setDelay(0.5F);
+    tween->setDelay(0.5);
     tween->setEase(math::EasingCurve(math::Easing::Type::QuadIn));
     tween->setCallbacks({
         .start = [&] { log.emplace_back("start"); },
@@ -347,7 +347,7 @@ TEST(TweenManagerTest, RepeatsWithEveryLoopMode) {
     third->setRepeatCount(-1);
     third->setLoopMode(tweens::LoopMode::Incremental);
     EXPECT_TRUE(std::isinf(third->getTotalDuration()));
-    EXPECT_FLOAT_EQ(first->getTotalDuration(), 4.0F);
+    EXPECT_DOUBLE_EQ(first->getTotalDuration(), 4.0);
 
     rig.step(1.25);
     EXPECT_DOUBLE_EQ(restart.x, 10.0);
@@ -407,6 +407,43 @@ TEST(TweenManagerTest, SeeksToAPlaceOfALoopMonthsAhead) {
     EXPECT_EQ(tween->getTime(), 8'388'608.25);
 }
 
+// The length of many loops is more than 32 bits hold, and the last loop still ends on the value of the tween.
+TEST(TweenManagerTest, EndsOnItsValueAfterManyLoops) {
+    TweenRig rig;
+    TweenRig::Box box;
+    auto tween = rig.tweenX(box, 0.1F, TweenProperty::to(Variant::fromNumber(100.0)));
+    tween->setRepeatCount(99'999);
+    tween->complete();
+    EXPECT_EQ(box.x, 100.0);
+}
+
+// A delay of a day at the frames of a display of 60 hertz: the frames before the last minute count as one, and the tween starts in the frame that ends the day.
+TEST(TweenManagerTest, WaitsADelayOfADayToTheFrame) {
+    TweenManager tweens;
+    FrameClock clock{TweenRig::kFixedStep, 86'400.0, FrameClock::kMaxFixedSteps};
+    TweenRig::Box box;
+    auto tween = std::make_shared<PropertyTween>(1.0F);
+    tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(Variant::fromNumber(60.0))));
+    tween->setDelay(86'400.0);
+    tween->setTimeSource(Tween::TimeSource::Unscaled);
+    tweens.add(tween);
+    // clang-format off
+    const auto step = [&](double seconds) {
+        clock.advance(seconds);
+        tweens.update(clock);
+    };
+    // clang-format on
+
+    for (int frame = 0; frame < 3600; ++frame) {
+        step(TweenRig::kFixedStep);
+    }
+
+    step(86'400.0 - 60.0 - TweenRig::kFixedStep / 2.0);
+    EXPECT_EQ(box.x, 0.0);
+    step(TweenRig::kFixedStep);
+    EXPECT_NEAR(box.x, 0.5, 0.01);
+}
+
 // A tween that repeats as often as an int holds reports its last loop, the largest int, and ends where the last loop of a ping-pong ends.
 TEST(TweenManagerTest, RepeatsAsOftenAsAnIntHolds) {
     TweenRig rig;
@@ -416,7 +453,7 @@ TEST(TweenManagerTest, RepeatsAsOftenAsAnIntHolds) {
     tween->setLoopMode(tweens::LoopMode::PingPong);
     std::vector<int> loops;
     tween->getCallbacks().loop = [&loops](int loop) { loops.push_back(loop); };
-    EXPECT_FLOAT_EQ(tween->getTotalDuration(), 2147483648.0F);
+    EXPECT_EQ(tween->getTotalDuration(), 2147483648.0);
 
     tween->complete();
     ASSERT_EQ(loops.size(), 256U);
@@ -909,6 +946,24 @@ TEST(TimelineTest, PlacesStepsJoinsInsertsAndLabels) {
 }
 
 // A frame that passes several items plays them by their times and not in the order the app placed them.
+// The places of tweens of these lengths round so the last one starts a little late for its length, and it still ends where it should and says so.
+TEST(TimelineTest, EndsItsLastTweenExactlyWhateverTheLengthsRoundTo) {
+    TweenRig rig;
+    TweenRig::Box box;
+    auto timeline = std::make_shared<Timeline>();
+    timeline->appendInterval(0.05F);
+    timeline->appendInterval(0.2F);
+    auto last = rig.tweenX(box, 0.1F, TweenProperty::to(Variant::fromNumber(100.0)), false);
+    int completions = 0;
+    last->getCallbacks().complete = [&completions] { ++completions; };
+    timeline->append(last);
+    rig.tweens.add(timeline);
+
+    rig.step(1.0);
+    EXPECT_EQ(completions, 1);
+    EXPECT_EQ(box.x, 100.0);
+}
+
 TEST(TimelineTest, PlaysItemsPlacedOutOfOrderByTheirTimes) {
     TweenRig rig;
     TweenRig::Box box;

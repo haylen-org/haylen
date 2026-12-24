@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -140,7 +139,7 @@ void TweenBinding::configure(lua_State* L, const std::optional<lua::Options>& fi
         return;
     }
 
-    float delay = tween.getDelay();
+    double delay = tween.getDelay();
     int repeatCount = tween.getRepeatCount();
     haylen::tweens::LoopMode loop = tween.getLoopMode();
     float repeatDelay = tween.getRepeatDelay();
@@ -1407,8 +1406,7 @@ int TweenBinding::handleDuration(lua_State* L) {
 }
 
 int TweenBinding::handleTotalDuration(lua_State* L) {
-    const float total = check(L, 1)->getTotalDuration();
-    lua_pushnumber(L, std::isinf(total) ? HUGE_VAL : static_cast<lua_Number>(total));
+    lua::Stack::push(L, check(L, 1)->getTotalDuration());
     return 1;
 }
 

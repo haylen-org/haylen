@@ -16,8 +16,8 @@ namespace haylen::core {
 
 debug::ObjectCounter& Tween::counter = *new debug::ObjectCounter("Tween", debug::ObjectCounter::Kind::Native);
 
-void Tween::setDelay(float seconds) {
-    if (!(seconds >= 0.0F)) {
+void Tween::setDelay(double seconds) {
+    if (!(seconds >= 0.0)) {
         throw std::invalid_argument("A tween delay cannot be negative.");
     }
 
@@ -68,13 +68,13 @@ ProcessMode Tween::resolveProcessMode() const {
     return processMode == ProcessMode::Inherit && parentMode ? parentMode() : processMode;
 }
 
-float Tween::getTotalDuration() const noexcept {
+double Tween::getTotalDuration() const noexcept {
     if (repeatCount < 0) {
-        return std::numeric_limits<float>::infinity();
+        return std::numeric_limits<double>::infinity();
     }
 
-    const float loops = static_cast<float>(repeatCount) + 1.0F;
-    return getDuration() * loops + repeatDelay * (loops - 1.0F);
+    const double repeats = repeatCount;
+    return static_cast<double>(getDuration()) * (repeats + 1.0) + static_cast<double>(repeatDelay) * repeats;
 }
 
 Tween::Position Tween::locate(double totalTime) const noexcept {
@@ -105,13 +105,13 @@ float Tween::getLoopEnd(int loop) const noexcept {
 }
 
 float Tween::getProgress() const noexcept {
-    const float total = getTotalDuration();
+    const double total = getTotalDuration();
     if (std::isinf(total)) {
         const float loopLength = getDuration();
         return loopLength > 0.0F ? locate(time).time / loopLength : 1.0F;
     }
 
-    return total > 0.0F ? static_cast<float>(time / static_cast<double>(total)) : 1.0F;
+    return total > 0.0 ? static_cast<float>(time / total) : 1.0F;
 }
 
 float Tween::getRenderedProgress() const noexcept {
@@ -153,7 +153,7 @@ void Tween::render(double totalTime, bool silent) {
         }
     }
 
-    const auto total = static_cast<double>(getTotalDuration());
+    const double total = getTotalDuration();
     const double target = std::clamp(totalTime, 0.0, total);
     const double previous = time;
     const bool forward = target >= previous;
@@ -255,16 +255,16 @@ void Tween::render(double totalTime, bool silent) {
     }
 }
 
-void Tween::advance(float seconds) {
-    float step = seconds * timeScale;
-    if (!reversed && delayLeft > 0.0F) {
+void Tween::advance(double seconds) {
+    double step = seconds * static_cast<double>(timeScale);
+    if (!reversed && delayLeft > 0.0) {
         delayLeft -= step;
-        if (delayLeft > 0.0F) {
+        if (delayLeft > 0.0) {
             return;
         }
 
         step = -delayLeft;
-        delayLeft = 0.0F;
+        delayLeft = 0.0;
     }
 
     render(time + (reversed ? -step : step), false);
@@ -273,7 +273,7 @@ void Tween::advance(float seconds) {
 void Tween::play() {
     reversed = false;
     paused = false;
-    completed = !std::isinf(getTotalDuration()) && time >= static_cast<double>(getTotalDuration()) && rendered;
+    completed = !std::isinf(getTotalDuration()) && time >= getTotalDuration() && rendered;
 }
 
 void Tween::pause() noexcept {
@@ -294,13 +294,13 @@ void Tween::restart() {
     completed = false;
     reversed = false;
     paused = false;
-    render(0.0F, true);
+    render(0.0, true);
 }
 
 void Tween::reverse() {
     reversed = true;
     paused = false;
-    delayLeft = 0.0F;
+    delayLeft = 0.0;
     completed = time <= 0.0;
 }
 
@@ -313,7 +313,7 @@ void Tween::seek(double seconds) {
         return;
     }
 
-    delayLeft = 0.0F;
+    delayLeft = 0.0;
     double target = std::max(seconds, 0.0);
     if (std::isinf(getTotalDuration()) && !std::isinf(getDuration())) {
         const double period = static_cast<double>(getDuration()) + static_cast<double>(repeatDelay);
@@ -325,8 +325,8 @@ void Tween::seek(double seconds) {
 
 void Tween::setProgress(float value) {
     const float clamped = std::clamp(value, 0.0F, 1.0F);
-    const float total = std::isinf(getTotalDuration()) ? getDuration() : getTotalDuration();
-    seek(std::isinf(total) ? 0.0F : clamped * total);
+    const double total = std::isinf(getTotalDuration()) ? static_cast<double>(getDuration()) : getTotalDuration();
+    seek(std::isinf(total) ? 0.0 : static_cast<double>(clamped) * total);
 }
 
 void Tween::complete(bool withCallbacks) {
@@ -334,8 +334,8 @@ void Tween::complete(bool withCallbacks) {
         return;
     }
 
-    delayLeft = 0.0F;
-    render(reversed ? 0.0F : getTotalDuration(), !withCallbacks);
+    delayLeft = 0.0;
+    render(reversed ? 0.0 : getTotalDuration(), !withCallbacks);
 }
 
 void Tween::cancel() {

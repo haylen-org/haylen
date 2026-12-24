@@ -83,7 +83,7 @@ void TweenManager::advanceAll(const FrameClock& clock, bool fixed) {
             }
 
             const double delta = fixed ? clock.getFixedStep() : (tween.getTimeSource() == Tween::TimeSource::Unscaled ? clock.getUnscaledDelta() : clock.getDelta());
-            float step = static_cast<float>(delta) * groups[tween.group].timeScale;
+            double step = delta * static_cast<double>(groups[tween.group].timeScale);
 
             // A tween that skips under reduced motion completes at once, and one that never ends holds still.
             if (reducedMotion && tween.getMotionReduction() == MotionReduction::Skip) {
@@ -92,7 +92,7 @@ void TweenManager::advanceAll(const FrameClock& clock, bool fixed) {
             }
 
             if (reducedMotion && tween.getMotionReduction() == MotionReduction::Shorten) {
-                step *= kShortenedSpeed;
+                step *= static_cast<double>(kShortenedSpeed);
             }
 
             tween.advance(step);
