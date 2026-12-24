@@ -102,12 +102,14 @@ jobs:
         with:
           platform: web
 
-  # The engine tests and the GPU tests on every device that a hosted runner starts, with the validation of each API on: Mesa lavapipe and llvmpipe on Linux, the paravirtual GPU of macOS and WARP on Windows. Windows runners have no Vulkan driver and only the OpenGL 1.1 of the system.
+  # The engine tests and the GPU tests on every device that a hosted runner starts, with the validation of each API on: Mesa lavapipe and llvmpipe on Linux, the paravirtual GPU of macOS and WARP on Windows. Windows runners have no Vulkan driver and only the OpenGL 1.1 of the system. On Linux the job of the engine tests builds the program of the GPU tests first and hands it to the jobs `linux-gpu`, so a failed engine test never keeps them from running.
   linux-tests:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all'
     name: Linux Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 280
+    outputs:
+      gpu-program: ${{ steps.gpu-program.outcome }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -129,24 +131,57 @@ jobs:
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
+      - name: Program of the GPU tests
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-gpu-tests
+      # The program finds the references of its images in the checkout and the rest through its paths file, whose paths are those of every hosted runner.
+      - name: Hand over the program
+        id: gpu-program
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-gpu-program
+          folder: |
+            build/engine/linux-debug/bin/haylen-gpu-tests
+            build/engine/linux-debug/bin/haylen-gpu-tests-paths.json
+            build/engine/linux-debug/share/haylen/shaders
+          upload: "true"
       - name: Engine tests
+        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: Dependencies of cached objects
         if: env.SCCACHE_ENDPOINT != ''
         run: uv run --locked pytest -m compiler_cache tools/tests/repository/test_compiler_cache_trees.py tools/tests/repository/test_contract_header_dependencies.py --verbose
-      - name: Program of the GPU tests
-        id: gpu-program
-        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-gpu-tests
-      - name: GPU tests on Vulkan
-        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api vulkan
-      - name: GPU tests on OpenGL
-        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api openGl
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The GPU tests of Linux, one job for each graphics API, which build nothing. They run once the job of the engine tests ended, whether its tests passed or not, as long as it handed over their program.
+  linux-gpu:
+    if: ${{ !cancelled() && needs.linux-tests.outputs.gpu-program == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all') }}
+    name: Linux GPU Tests
+    needs: linux-tests
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [vulkan, openGl]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      # The program loads the libraries of the windows and of the graphics APIs from the packages that the engine builds with.
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          packages: ${{ env.MESA_PACKAGES }}
+      - name: Take the program
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-gpu-program
+      - name: GPU tests
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose engine test --gpu --run-only --graphics-api ${{ matrix.api }}
       - name: Save the caches
         uses: ./.github/actions/caches
 

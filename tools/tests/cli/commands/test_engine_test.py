@@ -7,6 +7,7 @@ from haylen.cli.application import Application
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.engine_test import EngineTestCommand
 from haylen.cmake.engine_tree import EngineTree
+from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
@@ -49,7 +50,10 @@ class EngineTestCommandTest:
             (["--build-only", *words], 'The option "--build-only" builds the GPU tests of an Apple simulator')
             for words in (["--gpu"], ["--target", "catalyst"], ["--gpu", "--target", "catalyst", "--graphics-api", "metal"], ["--gpu", "--target", "web", "--shard", "1/2"])
         ]
-        refusals += [(["--run-only", *words], 'The option "--run-only" runs the GPU tests of the web') for words in (["--gpu"], ["--target", "web"], ["--gpu", "--target", "catalyst"])]
+        refusals += [
+            (["--run-only", *words], 'The option "--run-only" runs the GPU tests of this machine or of the web')
+            for words in ([], ["--target", "web"], ["--gpu", "--target", "catalyst"], ["--gpu", "--sanitizer", "address"])
+        ]
         for words, reason in refusals:
             with pytest.raises(UnsupportedTargetError, match=reason):
                 EngineTestCommandTest.run(tmp_path, *words)
@@ -123,6 +127,19 @@ class EngineTestCommandTest:
         assert called == ["build"]
         EngineTestCommandTest.run(tmp_path, "--gpu", "--target", "web", "--run-only", "--graphics-api", "webGpu", "--shard", "2/4")
         assert called == ["build", ("webGpu", SuiteShard(2, 4))]
+
+    def test_the_gpu_tests_of_this_machine_run_from_the_program_that_another_machine_built(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path)
+        words = ("--gpu", "--run-only", "--graphics-api", "vulkan")
+        with pytest.raises(BuildError, match='Build them with "haylen engine build --cmake-target haylen-gpu-tests"'):
+            EngineTestCommandTest.run(tmp_path, *words)
+
+        program = tmp_path / EngineTree.host_name("Debug") / "bin" / Host.executable("haylen-gpu-tests")
+        program.parent.mkdir(parents=True)
+        program.touch()
+        recorded = EngineTestCommandTest.run(tmp_path, *words)
+        assert recorded.commands == [[str(program)]]
+        assert recorded.options[0]["env"]["HAYLEN_TEST_GRAPHICS_API"] == "vulkan"
 
     def test_a_shard_names_a_part_that_exists_of_the_engine_tests_alone(self, tmp_path):
         for text, problem in (("0/4", "names no part"), ("5/4", "names no part"), ("2", "is not a part"), ("two/four", "is not a part")):

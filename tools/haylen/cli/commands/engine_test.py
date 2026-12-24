@@ -69,7 +69,7 @@ class EngineTestCommand(Command):
         parser.add_argument(
             "--run-only",
             action="store_true",
-            help='Run the GPU tests of the web that "--build-only" built, here or on a machine that handed over the folder "bin" of its tree, and build nothing. It takes "--gpu" with "--target web", "--config", "--graphics-api" and "--shard".',
+            help='Run the GPU tests of this machine or of the web that are built already, here or on a machine that handed them over, and build nothing. It takes "--gpu" with "--config" and "--graphics-api", and with "--target web" also "--shard".',
         )
         parser.add_argument(
             "--graphics-api",
@@ -138,10 +138,12 @@ class EngineTestCommand(Command):
             return {"tree": str(tree.folder), "target": target}
         if arguments.run_only:
             others = arguments.device or arguments.sanitizer or arguments.port or arguments.gltf or arguments.libraries or arguments.dynamic_runtime or arguments.browser != "chrome"
-            if target != "web" or not arguments.gpu or others:
+            if target not in ("web", Host.system()) or not arguments.gpu or others:
                 raise UnsupportedTargetError(
-                    'The option "--run-only" runs the GPU tests of the web that "--build-only" built, so it takes "--gpu" with "--target web", "--config", "--graphics-api" and "--shard", and no other option.'
+                    'The option "--run-only" runs the GPU tests of this machine or of the web that are built already, so it takes "--gpu" with "--config" and "--graphics-api", with "--target web" also "--shard", and no other option.'
                 )
+            if target != "web":
+                return DesktopGpuTests(context).run_built(arguments.config, arguments.graphics_api)
             return WebGpuTests(context).run_built(arguments.config, arguments.graphics_api, arguments.shard)
         if arguments.libraries:
             others = gpu or arguments.port or arguments.sanitizer

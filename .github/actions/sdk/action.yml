@@ -6,7 +6,7 @@ inputs:
     description: The name of the artifact, or a pattern of names that a job takes, such as "apple-slice-*".
     required: true
   folder:
-    description: The folder of the SDK that the job hands over.
+    description: The folder of the SDK that the job hands over, or the files and folders of a program, one on each line.
     default: ""
   upload:
     description: Whether the job hands over the SDK it built instead of taking SDKs.
@@ -19,7 +19,9 @@ runs:
     - name: Pack the SDK
       if: inputs.upload == 'true'
       shell: bash
-      run: tar -cf "${{ inputs.name }}.tar" "${{ inputs.folder }}"
+      env:
+        PATHS: ${{ inputs.folder }}
+      run: printf '%s' "$PATHS" | tar -cf "${{ inputs.name }}.tar" -T -
 
     - name: Hand the SDK to the other jobs
       if: inputs.upload == 'true'

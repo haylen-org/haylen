@@ -1,4 +1,5 @@
 from haylen.cmake.engine_tree import EngineTree
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 
@@ -17,7 +18,19 @@ class DesktopGpuTests:
         tree = EngineTree(self.context, EngineTree.host_name(configuration, sanitizer))
         tree.ensure(tree.command(configuration, *EngineTree.host_options(sanitizer)))
         tree.build([DesktopGpuTests.TARGET], configuration)
+        return self.run_program(tree, api)
 
+    def run_built(self, configuration: str, api: str | None) -> dict[str, object]:
+        """Runs the program that a build left in the tree, or that another machine built and handed over with its paths file and the shader packages of the tree."""
+        tree = EngineTree(self.context, EngineTree.host_name(configuration))
+        program = tree.binary(DesktopGpuTests.TARGET)
+        if not program.is_file():
+            raise BuildError(
+                f'The GPU tests are not in `{Repository.shown(program.parent)}`. Build them with "haylen engine build --cmake-target {DesktopGpuTests.TARGET}", or take them from the machine that built them.'
+            )
+        return self.run_program(tree, api)
+
+    def run_program(self, tree: EngineTree, api: str | None) -> dict[str, object]:
         env = dict(self.context.environment)
         if api:
             env[DesktopGpuTests.API_VARIABLE] = api
