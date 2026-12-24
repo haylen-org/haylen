@@ -610,6 +610,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/gpu/DeviceRequests.cpp
   src/gpu/DeviceRequestsService.cpp
   src/gpu/EmbeddedDevice.cpp
+  src/gpu/ImageRules.cpp
   src/gpu/LentCalls.cpp
   src/gpu/LentDevice.cpp
   src/gpu/LentGlContext.cpp

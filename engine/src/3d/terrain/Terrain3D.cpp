@@ -195,10 +195,7 @@ float Terrain3D::getSample(int column, int row) const {
 
 void Terrain3D::setSample(int column, int row, float meters) {
     const std::size_t index = getIndex(column, row);
-    if (!std::isfinite(meters) || std::fabs(meters) > kMaxHeight) {
-        throw std::invalid_argument("Every height of a terrain must be a finite number of meters within a million meters of its position.");
-    }
-
+    checkHeight(meters);
     heights[index] = meters;
     changed(column, row, column, row);
 }
@@ -447,6 +444,50 @@ float Terrain3D::getFalloff(const Brush& brush, float distance) const noexcept {
 
     const float t = (brush.radius - distance) / (brush.radius - inner);
     return t * t * (3.0F - 2.0F * t);
+}
+
+void Terrain3D::checkHeight(float meters) {
+    if (!std::isfinite(meters) || std::fabs(meters) > kMaxHeight) {
+        throw std::invalid_argument("Every height of a terrain must be a finite number of meters within a million meters of its position.");
+    }
+}
+
+void Terrain3D::checkRegion(const Block& region) const {
+    const bool within = region.column >= 0 && region.row >= 0 && region.columns > 0 && region.rows > 0 && region.columns <= options.resolution - region.column && region.rows <= options.resolution - region.row;
+    if (!within) {
+        throw std::invalid_argument(std::format("A region of a terrain holds one sample at least and lies within its {} samples on a side.", options.resolution));
+    }
+}
+
+Terrain3D::Edit Terrain3D::readRegion(const Block& region) const {
+    Edit edit;
+    readRegion(region, edit);
+    return edit;
+}
+
+void Terrain3D::readRegion(const Block& region, Edit& edit) const {
+    checkRegion(region);
+    const auto layers = static_cast<std::size_t>(options.layers);
+    const auto maps = static_cast<std::size_t>(options.densityMaps);
+    const auto columns = static_cast<std::size_t>(region.columns);
+    const std::size_t count = columns * static_cast<std::size_t>(region.rows);
+    edit.column = region.column;
+    edit.row = region.row;
+    edit.columns = region.columns;
+    edit.rows = region.rows;
+    edit.heights.resize(count);
+    edit.holes.resize(count);
+    edit.weights.resize(count * layers);
+    edit.density.resize(count * maps);
+
+    for (std::size_t row = 0; row < static_cast<std::size_t>(region.rows); ++row) {
+        const std::size_t sample = (static_cast<std::size_t>(region.row) + row) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(region.column);
+        const std::size_t item = row * columns;
+        std::ranges::copy(std::span(heights).subspan(sample, columns), std::span(edit.heights).subspan(item).begin());
+        std::ranges::copy(std::span(holes).subspan(sample, columns), std::span(edit.holes).subspan(item).begin());
+        std::ranges::copy(std::span(weights).subspan(sample * layers, columns * layers), std::span(edit.weights).subspan(item * layers).begin());
+        std::ranges::copy(std::span(density).subspan(sample * maps, columns * maps), std::span(edit.density).subspan(item * maps).begin());
+    }
 }
 
 void Terrain3D::writeRegion(const Edit& region, Edit* before) {
