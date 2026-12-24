@@ -292,13 +292,9 @@ TEST_F(RedrawTest, AlwaysDrawsAgainOnceTheAppAsksForIt) {
     EXPECT_EQ(drawn(*fixture, 20), 20U);
 
     fixture->runLua("require('haylen.window').setRedraw('onChange')");
+    EXPECT_NE(fixture->lua("require('haylen.window').setRedraw('sometimes')").find("unknown value 'sometimes'"), std::string::npos);
     EXPECT_EQ(fixture->lua("return require('haylen.window').redraw()"), "onChange");
     EXPECT_EQ(drawn(*fixture, 20), 1U + kSettle);
-}
-
-TEST_F(RedrawTest, RefusesAnUnknownRedraw) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    EXPECT_NE(fixture->lua("require('haylen.window').setRedraw('sometimes')").find("error:"), std::string::npos);
 }
 
 } // namespace haylen::lua::core

@@ -1,7 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "haylen/math/Noise3D.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::math {
@@ -16,21 +21,56 @@ class Noise3DTest : public ::testing::Test {
         return fixture.lua(source);
     }
 
+    float number(const std::string& expression) {
+        return std::stof(lua("return " + expression));
+    }
+
     test::LuaFixture fixture;
 };
 
 TEST_F(Noise3DTest, SamplesEveryNoiseInThreeAndFourDimensions) {
     EXPECT_EQ(lua("return noise:perlin(4, -2, 9) .. ' ' .. noise:perlin(4, -2, 9, 1)"), "0.0 0.0");
-    EXPECT_EQ(lua("local a, b = noise:simplex(1.3, 2.7, -0.4), m.noise3d(7):simplex(1.3, 2.7, -0.4) return tostring(a == b and a >= -1 and a <= 1)"), "true");
-    EXPECT_EQ(lua("local v = noise:value(0.5, 0.5, 0.5, 0.5) return tostring(v >= -1 and v <= 1)"), "true");
-    EXPECT_EQ(lua("local nearest, second, cell = noise:cellular(0.2, 3.1, 5.5) return tostring(nearest <= second and cell >= 0 and cell < 1)"), "true");
-    EXPECT_EQ(lua("local near4 = noise:cellular(0.2, 3.1, 5.5, 2) return tostring(near4 >= 0)"), "true");
+
+    const haylen::math::Noise3D noise(7);
+    const haylen::math::Vec3 place{1.3F, 2.7F, -0.4F};
+    const haylen::math::Vec4 later{1.3F, 2.7F, -0.4F, 0.6F};
+    EXPECT_FLOAT_EQ(number("noise:perlin(1.3, 2.7, -0.4)"), noise.perlin(place));
+    EXPECT_FLOAT_EQ(number("noise:perlin(1.3, 2.7, -0.4, 0.6)"), noise.perlin(later));
+    EXPECT_FLOAT_EQ(number("noise:simplex(1.3, 2.7, -0.4)"), noise.simplex(place));
+    EXPECT_FLOAT_EQ(number("noise:simplex(1.3, 2.7, -0.4, 0.6)"), noise.simplex(later));
+    EXPECT_FLOAT_EQ(number("noise:value(1.3, 2.7, -0.4)"), noise.value(place));
+    EXPECT_FLOAT_EQ(number("noise:value(1.3, 2.7, -0.4, 0.6)"), noise.value(later));
+
+    const haylen::math::Noise3D::Cellular cells = noise.cellular(place);
+    EXPECT_FLOAT_EQ(number("(noise:cellular(1.3, 2.7, -0.4))"), cells.nearest);
+    EXPECT_FLOAT_EQ(number("select(2, noise:cellular(1.3, 2.7, -0.4))"), cells.second);
+    EXPECT_FLOAT_EQ(number("select(3, noise:cellular(1.3, 2.7, -0.4))"), cells.cell);
+    EXPECT_FLOAT_EQ(number("(noise:cellular(1.3, 2.7, -0.4, 0.6))"), noise.cellular(later).nearest);
 }
 
 TEST_F(Noise3DTest, SumsFractalsAndWarpsPoints) {
     EXPECT_EQ(lua("return tostring(noise:fractal(1.3, 2.7, -0.4, {octaves = 1}) == noise:simplex(1.3, 2.7, -0.4))"), "true");
-    EXPECT_EQ(lua("local f = noise:fractal(1, 2, 3, 4, {basis = 'perlin', fractal = 'ridged', octaves = 5, gain = 0.6}) return tostring(f >= -1 and f <= 1)"), "true");
-    EXPECT_EQ(lua("local x, y, z = noise:warp(1, 2, 3, 0) return x .. ' ' .. y .. ' ' .. z"), "1.0 2.0 3.0");
+
+    // Every option reaches the noise, so each one changes the value that the defaults give.
+    const haylen::math::Noise3D noise(7);
+    using Options = haylen::math::Noise3D::FractalOptions;
+    const haylen::math::Vec3 place{1.3F, 2.7F, -0.4F};
+    const float plain = noise.fractal(place, {});
+    EXPECT_FLOAT_EQ(number("noise:fractal(1.3, 2.7, -0.4)"), plain);
+    for (const auto& [text, options] : std::vector<std::pair<std::string, Options>>{{"basis = 'perlin'", {.basis = haylen::math::Noise3D::Basis::Perlin}}, {"fractal = 'ridged'", {.fractal = haylen::math::Noise3D::Fractal::Ridged}}, {"octaves = 2", {.octaves = 2}}, {"lacunarity = 1.7", {.lacunarity = 1.7F}}, {"gain = 0.8", {.gain = 0.8F}}, {"fractal = 'pingPong', pingPongStrength = 3", {.fractal = haylen::math::Noise3D::Fractal::PingPong, .pingPongStrength = 3.0F}}}) {
+        const float value = number("noise:fractal(1.3, 2.7, -0.4, {" + text + "})");
+        EXPECT_FLOAT_EQ(value, noise.fractal(place, options)) << text;
+        EXPECT_NE(value, plain) << text;
+    }
+
+    EXPECT_FLOAT_EQ(number("noise:fractal(1.3, 2.7, -0.4, 0.6, {octaves = 2})"), noise.fractal(haylen::math::Vec4{1.3F, 2.7F, -0.4F, 0.6F}, {.octaves = 2}));
+
+    EXPECT_EQ(lua("local x, y, z = noise:warp(1.3, 2.7, -0.4, 0) return tostring(m.vec3(x, y, z) == m.vec3(1.3, 2.7, -0.4))"), "true");
+    const haylen::math::Vec3 warped = noise.warp(place, 2.0F, 0.5F, 2);
+    EXPECT_FLOAT_EQ(number("(noise:warp(1.3, 2.7, -0.4, 2, 0.5, 2))"), warped.x);
+    EXPECT_FLOAT_EQ(number("select(2, noise:warp(1.3, 2.7, -0.4, 2, 0.5, 2))"), warped.y);
+    EXPECT_FLOAT_EQ(number("select(3, noise:warp(1.3, 2.7, -0.4, 2, 0.5, 2))"), warped.z);
+    EXPECT_GT((warped - place).getLength(), 0.01F);
     EXPECT_NE(lua("return noise:fractal(1, 2, 3, {octaves = 40})").find("The octaves must be a whole number from 1 to 16."), std::string::npos);
     EXPECT_NE(lua("return noise:fractal(1, 2, 3, {fractal = 'wavy'})").find("wavy"), std::string::npos);
     EXPECT_NE(lua("return noise:fractal(1, 2, 3, {bend = 1})").find("Unknown option \"bend\"."), std::string::npos);

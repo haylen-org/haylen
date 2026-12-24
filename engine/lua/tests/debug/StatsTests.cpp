@@ -45,6 +45,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
 #include "haylen/ui/Collection.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -648,7 +649,7 @@ class StatsWindowTest : public ::testing::Test {
     }
 };
 
-// The overlay lists the scenes, the log at every level, the content, the objects with their memory and the events with their listeners once their sections open.
+// The overlay lists the scenes, the log, the objects and the events with their listeners once their sections open.
 TEST_F(StatsWindowTest, DrawsEverySectionOfTheOverlay) {
     std::vector<std::string> entries;
     test::LuaFixture fixture;
@@ -656,7 +657,7 @@ TEST_F(StatsWindowTest, DrawsEverySectionOfTheOverlay) {
     fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::RecordingScene>("first", entries));
     fixture.runLua("require('haylen.events').on('tick', function() end) require('haylen.signal').newSignal('named')");
 
-    for (const haylen::core::Log::Level level : {haylen::core::Log::Level::Debug, haylen::core::Log::Level::Info, haylen::core::Log::Level::Warning, haylen::core::Log::Level::Error}) {
+    for (const haylen::core::Log::Level level : {haylen::core::Log::Level::Info, haylen::core::Log::Level::Warning, haylen::core::Log::Level::Error}) {
         haylen::core::Log::write(level, "A line of the overlay log.");
     }
 
@@ -671,6 +672,10 @@ TEST_F(StatsWindowTest, DrawsEverySectionOfTheOverlay) {
     EXPECT_EQ(gui->getCollection("scenes").getCount(), 1U);
     EXPECT_GT(gui->getCollection("events").getCount(), 0U);
     EXPECT_GT(gui->getCollection("objects").getCount(), 0U);
+
+    const haylen::ui::Component* lines = gui->find("log");
+    ASSERT_NE(lines, nullptr);
+    EXPECT_EQ(std::ranges::count_if(lines->getChildren(), [](const std::unique_ptr<haylen::ui::Component>& line) { return line->getProperties().value("text", std::string()) == "A line of the overlay log."; }), 3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
 }

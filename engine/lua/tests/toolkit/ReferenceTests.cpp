@@ -2,6 +2,7 @@
 #include <lua.hpp>
 
 #include <cctype>
+#include <cstddef>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -189,6 +190,7 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOn
     std::set<std::string> undocumented;
     std::set<std::string> misnamed;
     std::set<std::string> twice;
+    std::size_t types = 0;
     lua_pushnil(L);
     while (lua_next(L, LUA_REGISTRYINDEX) != 0) {
         const bool named = lua_type(L, -2) == LUA_TSTRING && Stack::read<std::string_view>(L, -2).starts_with("haylen.");
@@ -208,6 +210,7 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOn
             continue;
         }
 
+        ++types;
         collectNames(L, -1, properties);
         lua_pop(L, 1);
 
@@ -244,6 +247,7 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOn
         lua_pop(L, 1);
     }
 
+    EXPECT_GT(types, 0U) << "No bound type was read.";
     EXPECT_TRUE(misnamed.empty()) << "These members of bound types are not in camelCase: " << testing::PrintToString(misnamed);
     EXPECT_TRUE(undocumented.empty()) << "The reference in \"docs/lua-api\" leaves out these members of bound types: " << testing::PrintToString(undocumented);
     EXPECT_TRUE(twice.empty()) << "These types set a property both as a property and with a method: " << testing::PrintToString(twice);

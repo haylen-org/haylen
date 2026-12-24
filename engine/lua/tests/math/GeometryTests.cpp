@@ -144,6 +144,7 @@ TEST_F(GeometryTest, DealsFromBagsAndWeightedChoices) {
 TEST_F(GeometryTest, WorleyWarpAndVaryingPoisson) {
     fixture.runLua("noise = m.noise2d(3) nearest, second, cell = noise:worley(1.5, 2.5) wx, wy = noise:warp(10, 20, 4, 0.1)");
     EXPECT_EQ(lua("return tostring(nearest <= second) .. ' ' .. tostring(cell >= 0 and cell < 1) .. ' ' .. tostring(math.abs(wx - 10) <= 4 and math.abs(wy - 20) <= 4)"), "true true true");
+    EXPECT_EQ(lua("return tostring(math.abs(wx - 10) > 0.01 and math.abs(wy - 20) > 0.01)"), "true");
 
     // clang-format off
     fixture.runLua(R"(

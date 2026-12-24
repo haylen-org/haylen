@@ -505,8 +505,8 @@ TEST_F(InputTest, ReadsSingleTouchesAndDeviceSettings) {
     EXPECT_EQ(lua("return input.scrollSpeed()"), "1.0");
     lua("input.setScrollSpeed(0.5)");
     engine.handleEvent({.type = haylen::platform::Event::Type::MouseScroll, .scroll = {0.0F, -80.0F}, .preciseScroll = true});
-    engine.handleEvent({.type = haylen::platform::Event::Type::MouseScroll, .scroll = {0.0F, 2.0F}});
-    EXPECT_EQ(lua("local x, y = input.mouseScroll() return x .. ',' .. y .. ' ' .. input.scrollSpeed()"), "0.0,0.0 0.5");
+    engine.handleEvent({.type = haylen::platform::Event::Type::MouseScroll, .scroll = {0.0F, 4.0F}});
+    EXPECT_EQ(lua("local x, y = input.mouseScroll() return x .. ',' .. y .. ' ' .. input.scrollSpeed()"), "0.0,1.0 0.5");
     EXPECT_NE(lua("input.setScrollSpeed(0)").find("The scroll speed must be a positive number."), std::string::npos);
 
     EXPECT_EQ(lua("local s = input.gestureSettings() return s.longPressDuration .. ' ' .. s.swipeMinDistance .. ' ' .. tostring(s.mouse)"), "0.5 90.0 true");

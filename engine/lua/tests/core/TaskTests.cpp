@@ -81,10 +81,21 @@ TEST(TaskTest, StopsATaskThatRaisesACancellationWithoutTheErrorScreen) {
 
 TEST(TaskTest, ReportsTheErrorOfATaskAndRejectsItsPromise) {
     test::LuaFixture fixture;
-    fixture.runLua("haylen = require('haylen') task = haylen.spawn(function() error('The task broke.') end)");
+    // clang-format off
+    fixture.runLua(R"(
+        haylen = require('haylen')
+        async = require('async')
+        task = haylen.spawn(function() error('The task broke.', 0) end)
+        async.spawn(function()
+            local value, message = task.promise:await()
+            settled = tostring(value) .. ' ' .. tostring(message)
+        end)
+    )");
+    // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("The task broke."), std::string::npos);
-    EXPECT_EQ(fixture.lua("return tostring(task.active) .. ' ' .. tostring(task.promise:isDone())"), "false true");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return settled ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return tostring(task.active) .. ' ' .. settled"), "false nil The task broke.");
 }
 
 } // namespace haylen::lua::core
