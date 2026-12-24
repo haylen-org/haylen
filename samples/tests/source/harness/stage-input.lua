@@ -65,6 +65,7 @@ function StageInput:init(test)
     self.actTime = nil
     self.aim = nil
     self.aimTime = 0
+    self.aimShown = true
     self.moves = true
     self.acts = false
     self.tour = nil
@@ -256,14 +257,10 @@ end
 -- Places the marker of every handle where the handle stands, at the size that keeps its radius on the screen, and hides a marker that lies behind its camera.
 function StageInput:followMarkers()
     for _, handle in ipairs(self.handles) do
-        local eye = self.test:eye(handle.pane)
         local at = handle.get()
-        local x, y, depth = eye:project(at)
-        local ux, uy, upDepth = eye:project(at + eye.up)
-        local perMeter = math.sqrt((ux - x) ^ 2 + (uy - y) ^ 2)
-        local shows = depth > 0 and upDepth > 0 and perMeter > 1.0e-6
-        handle.marker.visible = shows
-        if shows then
+        local _, perMeter = StageInput.screenScale(self.test:eye(handle.pane), at)
+        handle.marker.visible = perMeter ~= nil
+        if perMeter then
             local radius = StageInput.handleRadius / perMeter
             handle.marker.transform = m.compose(at, nil, m.vec3(radius, radius, radius))
         end
@@ -349,6 +346,7 @@ end
 -- Moves the aim cursor by the directions over the seconds of the frame, faster the longer the move goes on.
 function StageInput:moveAim(x, y, dt)
     self.aimTime = self.aimTime + dt
+    self.aimShown = true
     local speed = m.lerp(StageInput.aimSpeed, StageInput.aimTopSpeed, math.min(self.aimTime, 1)) * self:aimArea().height * dt
     self.aim = self:aimPoint() + m.vec2(x, y) * speed
 end
@@ -579,10 +577,19 @@ function StageInput:release()
     return released
 end
 
+-- Whether the person points with the mouse or a finger in this frame, which needs no aim cursor.
+function StageInput.isPointing()
+    local dx, dy = input.mouseDelta()
+    return dx ~= 0 or dy ~= 0 or input.mousePressed('left') or input.lastDevice() == 'touch'
+end
+
 -- Follows the taps, the stick, the keys and the action button, after the orbit view followed the play area.
 function StageInput:update(dt)
     local test = self.test
     local orbit = test.orbit
+    if StageInput.isPointing() then
+        self.aimShown = false
+    end
     if orbit.tapped and self.selected then
         self:show(self:restingItem())
     elseif orbit.tapped and self.acts then
@@ -626,6 +633,7 @@ function StageInput:followAction(dt)
     local test = self.test
     if input.pressed('stageAct') then
         self.actTime = 0
+        self.aimShown = true
     end
     if input.down('stageAct') and self.actTime then
         self.actTime = self.actTime + dt
@@ -954,7 +962,7 @@ function StageInput:followLabels()
     end
 end
 
--- Each handle above the ground shows a line from its marker down to the level of the ground under it, while its name is a label of the stage. The aim cursor shows as a ring while a key, a stick or a remote moves it, and hides while the person points with the mouse or a finger.
+-- Each handle above the ground shows a line from its marker down to the level of the ground under it, while its name is a label of the stage. The aim cursor shows as a ring that hides once the person points with the mouse or a finger, until a key, a stick or a remote moves it or acts at it again.
 function StageInput:draw()
     local test = self.test
     for _, handle in ipairs(self.handles) do
@@ -973,8 +981,7 @@ function StageInput:draw()
             end
         end
     end
-    local device = input.lastDevice()
-    if self.acts and device ~= 'mouse' and device ~= 'touch' then
+    if self.acts and self.aimShown then
         local at = self:aimPoint()
         local color = self.held and Test.warm or '#E6FFFFFF'
         graphics2d.drawRing(at.x, at.y, StageInput.aimRadius, 3, color, {layer = 60})
