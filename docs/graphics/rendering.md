@@ -343,7 +343,11 @@ local graphics = require('haylen.graphics')
 local http = require('http')
 
 async.spawn(function()
-    local response = http.client.get('https://example.com/avatar.png'):await()
+    local response, reason = http.client.get('https://example.com/avatar.png'):await()
+    if not response then
+        print(reason)
+        return
+    end
     local avatar, failure = graphics.decodeImageAsync(response.body, {maxSize = 512}):await()
     print(avatar and avatar.width or failure)
 end)
@@ -509,7 +513,7 @@ Some images stay out of the profiles:
 - An image of Display P3, since a texture of blocks keeps no wider colors than sRGB.
 - The logo of the splash screen, which the tooling leaves out by itself, since the platforms show it before the engine starts.
 
-A texture brings the mip levels of its profile alone. A PNG image that loads with the filter `linear` gets its mip levels as it decodes, so give the profile of such images `mipmaps`. A load with the option `mipmaps` of a texture of blocks that holds one level fails, since a GPU makes no levels of blocks.
+A texture brings the mip levels of its profile alone. A PNG image that loads with the filter `linear` gets its mip levels as it decodes, so give the profile of such images `mipmaps`. A texture of blocks that holds one level draws with that level alone, whatever the option `mipmaps` of its load says, since a GPU makes no levels of blocks.
 
 The formats of a profile are lists by the name of the platform. The build takes the first format of the list that holds the image, and a platform that the profile does not name takes `uastc`, then `none`:
 
@@ -742,7 +746,7 @@ Creating an object in a full pool throws. In Lua this raises an error, which sho
 | `The graphics device has no room for another pipeline. At most 2048 pipelines can exist at once.` | The pipeline pool is full. |
 | `Texture dimensions must be positive.` and `Texture dimensions exceed the device limit.` | A texture or render target size outside the limits of the device, which `graphics.maxTextureSize()` and `Device::getMaxTextureSize()` report. |
 
-An object that the driver of the GPU refuses raises an error of the graphics API, which names the object and gives the reason, such as `The GPU has no memory for the image "<name>" of <width>x<height> pixels.` or `The fragment stage of the program "<name>" did not compile: <reason>` on OpenGL. The name of a program of a custom shader is the name of the shader and the program, such as `ripple/sprite_lit`.
+An object that the driver of the GPU refuses raises an error of the graphics API, which names the object and gives the reason, such as `The GPU has no memory for the image "<name>" of <width>x<height> pixels.` or `The fragment stage of the program "<name>" did not compile: <reason>` on OpenGL. The name of a program of a custom shader is the name of the shader and the program, such as `ripple/ripple_lit`.
 
 A slot is freed when the last handle to its object goes away. The object is destroyed at the end of that frame, once no queued draw can use it. Lua handles go away when the garbage collector finalizes them. Assets loaded through a preload group stay alive until `assets.unloadGroup` releases the group, as the [assets reference](../lua-api/assets.md) explains.
 

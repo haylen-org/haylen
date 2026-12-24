@@ -277,9 +277,17 @@ The font library gives families names that every part of the app shares. It alwa
 ```lua
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
 
-graphics.addFontFamily('story', story, {owner = self})
-graphics2d.drawRichText('[font=story]Once upon a time[/font] the [font=monospace]console[/font] woke up', 40, 40, {size = 28})
+scene.push({
+    enter = function(self)
+        graphics.addFontFamily('story', story, {owner = self})
+    end,
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRichText('[font=story]Once upon a time[/font] the [font=monospace]console[/font] woke up', 40, 40, {size = 28})
+    end,
+})
 ```
 
 ## Fonts of the system
@@ -601,7 +609,8 @@ local family = graphics.newFontFamily({
 local rows = 'Total 42\nខ្ញុំស្រឡាញ់\nที่นี่ 7'
 
 scene.push({
-    render = function(self)
+    ui = function(self)
+        graphics2d.beginScreen()
         graphics2d.drawText(family, rows, 40, 40, {size = 28})
         graphics2d.drawText(family, rows, 400, 40, {size = 28, lineHeight = 'uniform'})
     end,
@@ -928,7 +937,38 @@ end
 
 ### Search
 
-The method `document:find` finds the next match of a text from an offset, or the previous one, and wraps around the end, and `document:findAll` lists every match of a range, which never overlap. Without `matchCase`, letters compare by the case folding of Unicode in every script that has case, and `wholeWord` takes only matches that stand between characters that are no letters, digits or underscores. A search reads the chunks of the document once, so its time grows with the text and not with the length of what it looks for.
+The method `document:find` finds the next match of a text from an offset, or the previous one, and wraps around the end, and `document:findAll` lists every match of a range, which never overlap. Without `matchCase`, letters compare by the case folding of Unicode in every script that has case, and `wholeWord` takes only matches that stand between characters that are no letters, digits or underscores. A search of a plain text reads the chunks of the document once, so its time grows with the text and not with the length of what it looks for.
+
+With `regex`, the search takes a regular expression in the syntax of Perl, whose `\w` and `\b` know the letters of every script. Each match runs within a bound of work, so a pattern that a person types and that never ends raises an error instead of holding the app. The method `document:expand` writes the text that replaces a match, with `$1` for its first group, which is what a replace command puts into the buffer. The [reference](../lua-api/text.md#documentfindquery-options) lists the options.
+
+```lua
+local text = require('haylen.text')
+
+local buffer = text.newBuffer('width = 10\nheight = 20\n')
+local query, options = '(\\w+) = (\\d+)', {regex = true}
+local matches = buffer.document:findAll(query, options)
+
+-- The last match changes first, so the offsets of the others stay right.
+for index = #matches, 1, -1 do
+    local from, to = matches[index].from, matches[index].to
+    buffer:replace(from, to, buffer.document:expand(query, from, to, '$1: $2', options))
+end
+print(buffer.text)
+```
+
+### Comparing two texts
+
+The method `document:compareLines` finds the lines that differ between two documents, such as a file on disk and the text of an editor. It returns the hunks that turn the first document into the second, the fewest lines removed and added, so an editor marks the changed lines beside their numbers. The [`ui.codeEditor`](../lua-api/ui.md#uicodeeditorproperties) shows a comparison this way.
+
+```lua
+local text = require('haylen.text')
+
+local saved = text.newDocument('speed = 4\ncolor = red\n')
+local edited = text.newDocument('speed = 6\ncolor = red\n')
+for _, hunk in ipairs(saved:compareLines(edited)) do
+    print('Line ' .. hunk.afterFirst .. ', ' .. hunk.beforeCount .. ' lines removed and ' .. hunk.afterCount .. ' added')
+end
+```
 
 ### Line heights of a view
 
@@ -1010,5 +1050,5 @@ engine.getService<haylen::graphics2d::Renderer2D>().drawText(world, "مرحبا 
 - Color glyphs come from the `COLR` table alone. The engine builds HarfBuzz without the readers of the bitmap tables `CBDT` and `sbix` and of the `SVG` table, so a font that holds its emoji only as bitmaps or SVG documents, such as the bitmap build of Noto Color Emoji, draws them from their outlines, and the emoji of such fonts have none, so they draw nothing. Bitmaps blur when they scale and take far more room than the curves of `COLR`, which suit text drawn at any size, so use the `COLR` build of such a font.
 - Vertical text and the ruby annotations of Japanese are not laid out.
 - Text has no tab stops, so a tab takes no room, and columns of text belong in a `[table]` or in separate draws.
-- Search compares plain text, without regular expressions.
+- A regular expression of a search matches inside one line and never across a line feed.
 - A highlighter reads its rules line by line, so a token never spans two lines unless a region with an `end` holds it.

@@ -4,7 +4,7 @@ This guide explains the Metal device, the device of the [render hardware interfa
 
 ## Where it runs
 
-The Metal device is the only device of Apple platforms. A build for macOS, iOS, iPadOS, Mac Catalyst or tvOS compiles it alone, so the default order of those platforms is just `metal`. The device lives in `engine/src/gpu/metal/`, in Objective-C++ with automatic reference counting.
+The Metal device is the only device of Apple platforms. A build for macOS, iOS, iPadOS, Mac Catalyst, tvOS or visionOS compiles it alone, so the default order of those platforms is just `metal`. The device lives in `engine/src/gpu/metal/`, in Objective-C++ with automatic reference counting.
 
 ```lua
 local haylen = require('haylen')

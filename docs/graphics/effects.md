@@ -29,6 +29,8 @@ A glass goes through these steps when the frame is submitted:
 4. It grows the blurred region back size by size into an image with the size of its destination.
 5. It goes on drawing in a new pass that keeps what the destination holds. Its shape reads that image at its own pixels, moved outward near the edge by the refraction, then grades, tints and lights it.
 
+A glass takes any form of a shape: a box with rounded corners, a circle, an arc, or a [`PolygonShape2D`](../2d/graphics.md#rounded-polygons-and-morphs) in the option `polygon`, such as a soft star or a pill that morphs into a circle. A glass with a polygon takes no material.
+
 The region is the area of the shape, the refraction around it and a margin that the blur needs. Every step writes only that region and lets the GPU discard the rest of its image, which a tile GPU then never loads, so a glass costs the same few passes whatever its radius, and a wider blur adds one more small pass each time it doubles. A blur never loops over its radius in a pixel.
 
 The screen is the one destination that cannot be read back. A frame whose screen canvases hold glass draws them into an image with the size of the window instead, and that image reaches the swapchain in one copy at the end of the frame. A frame without glass on the screen draws as before and pays nothing. Render target canvases, captures and canvases with post-processing already draw into images, so their glass reads them directly. A glass inside a group reads only what the group drew before it, since the group draws into an image of its own.
@@ -184,6 +186,7 @@ layout(binding=1) uniform mosaic_params {
 };
 
 void main() {
+#ifdef HAYLEN_SHAPE
     vec2 point = haylen_output_point;
     vec2 middle = (floor(point / cell) + 0.5) * cell;
     vec4 behind = haylen_backdrop(middle - point);
@@ -191,6 +194,9 @@ void main() {
     float line = smoothstep(1.0 - lines, 1.0, max(inside.x, inside.y));
     vec3 shaded = mix(behind.rgb / max(behind.a, 0.0001), vec3(1.0), line * 0.35);
     haylen_output(vec4(shaded, 1.0) * color);
+#else
+    haylen_output(haylen_base(uv));
+#endif
 }
 @end
 
@@ -213,7 +219,7 @@ scene.push({
 })
 ```
 
-The same shader shades only glass, since `haylen_backdrop` exists only in the `shape` program. A material that should also shade other draws checks `#ifdef HAYLEN_SHAPE` and reads `haylen_base` elsewhere.
+The compiler makes a [program of the shader for each kind of draw](shaders.md#compiling), and the text and the batches of sprites have no `haylen_backdrop`. So the source reads it inside `#ifdef HAYLEN_SHAPE` and gives the other draws the look that they have without the material, or an effect of their own.
 
 ## Cost and budget
 

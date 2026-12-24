@@ -75,7 +75,7 @@ device.retain(texture);
 
 ## Objects
 
-A device makes five kinds of objects. Each `make` method returns a small handle, a struct with a 64-bit `id`, and `id` 0 names nothing. Every device keeps its objects in a `gpu::HandleTable`, whose ids hold the slot of an object in 24 bits and the generation of the slot in 40 bits, so the handle of a destroyed object never finds the object that takes its place later, however often the slot is taken again.
+A device makes the five kinds of objects of this table, besides the [bundles](#bundles) that it records and the [sets of occlusion queries](#occlusion-queries). Each `make` method returns a small handle, a struct with a 64-bit `id`, and `id` 0 names nothing. Every device keeps its objects in a `gpu::HandleTable`, whose ids hold the slot of an object in 24 bits and the generation of the slot in 40 bits, so the handle of a destroyed object never finds the object that takes its place later, however often the slot is taken again.
 
 | Object | Made with | What it is |
 | --- | --- | --- |
@@ -922,7 +922,7 @@ device.endComputePass();
 device.commit();
 
 for (const gpu::NullDevice::BarrierRecord& barrier : device.getLastFrame().barriers) {
-    std::println("{} waits for {} before {}.", barrier.resource, barrier.before.bits, barrier.after.bits);
+    core::Log::info("{} waits for {} before {}.", barrier.resource, barrier.before.bits, barrier.after.bits);
 }
 ```
 
@@ -940,7 +940,7 @@ try {
     device.applyBindings(bindings);
 } catch (const gpu::ContractError& error) {
     if (error.getHazard() == gpu::ContractError::Hazard::SampledAttachment) {
-        std::println("The pass {} samples {}, which it draws into.", error.getPass(), error.getResource());
+        core::Log::info("The pass {} samples {}, which it draws into.", error.getPass(), error.getResource());
     }
 }
 ```
@@ -1109,7 +1109,7 @@ The device also measures each pass of a frame, where `Capabilities::passTiming` 
 device.setPassTiming(true);
 
 for (const gpu::Device::PassTime& pass : device.getPassTimes()) {
-    haylen::core::Log::info("{} took {:.2f} ms.", pass.label, pass.seconds * 1000.0);
+    core::Log::info("{} took {:.2f} ms.", pass.label, pass.seconds * 1000.0);
 }
 ```
 
@@ -1171,7 +1171,7 @@ The [testing guide](../tools/testing.md#the-headless-platform) lists every check
 | Device | Folder | Graphics API | Shader language | Platforms |
 | --- | --- | --- | --- | --- |
 | [Metal](metal.md) | `engine/src/gpu/metal/` | Metal | MSL for macOS, iOS and the iOS simulator | macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS |
-| [Direct3D 12](direct3d.md) | `engine/src/gpu/d3d12/` | Direct3D 12 | HLSL for shader model 5.0 | Windows |
+| [Direct3D 12](direct3d.md) | `engine/src/gpu/d3d12/` | Direct3D 12 | DXIL of shader model 6.1, or HLSL for shader model 5.0 on an older driver | Windows |
 | [Direct3D 11](direct3d.md) | `engine/src/gpu/d3d11/` | Direct3D 11.4, with a driver of WDDM 2.0 or later | HLSL for shader model 5.0 | Windows |
 | [Vulkan](vulkan.md) | `engine/src/gpu/vulkan/` | Vulkan 1.1 | SPIR-V | Windows, Linux and Android |
 | [OpenGL](opengl.md) | `engine/src/gpu/opengl/` | OpenGL 4.3 core | GLSL 4.30 | Windows and Linux |
@@ -1240,7 +1240,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Frame capture | The frame capture of Metal in the Debug runs of `haylen app run` | PIX or RenderDoc on Direct3D 12, RenderDoc on Direct3D 11, when one launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | No | No |
 | Vertical sync off | On macOS and Mac Catalyst | Yes, with tearing where the display allows it | Mailbox or immediate where the surface offers them | Swap interval 0 | Swap interval 0 | The swap interval that SDL hands the page | No, the browser paces the canvas |
 
-The device pages explain each value: [Metal](metal.md#capabilities), [Direct3D](direct3d.md#capabilities), [Vulkan](vulkan.md#capabilities), [OpenGL](opengl.md#capabilities) and [WebGPU](webgpu.md#capabilities).
+The device pages explain how each graphics API reaches these values: [Metal](metal.md#capabilities), [Direct3D](direct3d.md#capabilities), [Vulkan](vulkan.md#capabilities), [OpenGL](opengl.md#capabilities) and [WebGPU](webgpu.md#capabilities).
 
 ### 3D on each graphics API
 
@@ -1410,7 +1410,7 @@ The [context loss check of the web](../tools/testing.md#the-context-loss-check-o
 
 ## Writing a device
 
-A new graphics API of the repository gets a folder in `engine/src/gpu/<api>/` with a `device.cmake`, which adds its sources to `haylen-gpu` and defines `HAYLEN_GPU_<API>`, a value in `gpu::Api` with its name in `core::EnumNames<gpu::Api>`, its shader language in `gpu::Language`, a case in `gpu::BuiltInDevices` of `engine/src/gpu/BuiltInDevices.cpp`, which hands its factory to `gpu::Devices`, a place in the default order of its platforms and its shader languages in `haylen_shader_languages_<api>` of `engine/cmake/haylen-gpu.cmake`, and its name in `TestCommand.GRAPHICS_APIS` of `tools/haylen/cli/commands/test.py`. The GPU tests then run the whole conformance suite and the reference images on it. A graphics API that the repository cannot hold, such as the API of a game console, comes through a [port](../platform/ports.md) instead.
+A new graphics API of the repository gets a folder in `engine/src/gpu/<api>/` with a `device.cmake`, which adds its sources to `haylen-gpu` and defines `HAYLEN_GPU_<API>`, a value in `gpu::Api` with its name in `core::EnumNames<gpu::Api>`, its shader language in `gpu::Language`, a case in `gpu::BuiltInDevices` of `engine/src/gpu/BuiltInDevices.cpp`, which hands its factory to `gpu::Devices`, a place in the default order of its platforms and its shader languages in `haylen_shader_languages_<api>` of `engine/cmake/haylen-gpu.cmake`, and its name in `GraphicsApi.NAMES` of `tools/haylen/model/graphics_api.py`. The GPU tests then run the whole conformance suite and the reference images on it. A graphics API that the repository cannot hold, such as the API of a game console, comes through a [port](../platform/ports.md) instead.
 
 The class `gpu::Devices` of `engine/include/haylen/gpu/Devices.hpp` is a registry of providers of devices, a `gpu::Devices::Provider` for each graphics API with its `prepare` and `create`. The devices that the build compiled are its first providers, which last for the whole process. The call `gpu::Devices::add(api, provider, owner)` adds a provider of a plugin over them until its owner, a `core::Lifetime`, ends, and the provider added last answers for its API, so a plugin adds a device of an API that the build lacks, replaces the device of an API, or wraps it. A wrapper reaches the provider under it with `gpu::Devices::prepareUnder` and `createUnder`, such as a provider that records every call of the device it wraps, and the provider under it answers again once the owner of the wrapper ends. An API joins `getApis` in the default order while it has a provider. The tests use providers to start devices of APIs that the machine lacks, and to start devices that refuse to start.
 

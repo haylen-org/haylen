@@ -156,6 +156,7 @@ A renderer draws the variant `foggy_fog` by its name, as it draws a variant of d
 A compute program runs one stage on the GPU, the compute stage, which draws nothing. It works on data instead: it reads and writes storage buffers and storage images, such as the particles of a simulation, a height map or the counts of a histogram, which later dispatches and the draws of the frame read. A stage starts at `@cs <name>` and ends at `@end`, and the line `@program <name> <compute stage>` makes a program of it, which names one stage instead of two. A compute stage runs in workgroups, groups of invocations that the GPU runs together, as many along each axis as its line `layout(local_size_x=X, local_size_y=Y, local_size_z=Z) in;` says, where a missing axis counts 1. A dispatch runs a number of workgroups along each axis, so a dispatch of 32 by 32 workgroups of 8 by 8 invocations runs once for each pixel of an image of 256 by 256. Each invocation finds its place in `gl_GlobalInvocationID`.
 
 ```glsl
+// The file `content/shaders/ripple-heights.glsl`.
 @cs ripple_cs
 layout(local_size_x=8, local_size_y=8) in;
 layout(binding=0) uniform ripple_params {
@@ -200,7 +201,7 @@ local scene = require("haylen.scene")
 local Ripple = {}
 
 function Ripple.load(self)
-    self.program = graphics.newComputeProgram(assets.shader("shaders/ripple.shader"), "ripple")
+    self.program = graphics.newComputeProgram(assets.shader("shaders/ripple-heights.shader"), "ripple")
     self.image = graphics.newStorageTexture(256, 256, {format = "rgba16Float", filter = "linear"})
     self.params = graphics.newBuffer(16, {usage = {"uniform"}, update = "dynamic"})
     self.results = graphics.newBuffer(4 + 4 * 256 * 256, {usage = {"storage"}, update = "dynamic"})
@@ -267,7 +268,7 @@ A driver compiles a compute program before it runs it for the first time, which 
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 
-local Water = {program = graphics.newComputeProgram(assets.shader('shaders/ripple.shader'), 'ripple')}
+local Water = {program = graphics.newComputeProgram(assets.shader('shaders/ripple-heights.shader'), 'ripple')}
 
 -- The water stays flat in the frames before its program is ready, and no frame waits for the compiler.
 function Water:update(options)
@@ -1058,7 +1059,7 @@ A shader costs time in three steps:
 2. Compiling the program for the shader language of the GPU device.
 3. Making a pipeline for each blend mode and kind of target it draws with.
 
-Reading a file of the shader samples took about 2 ms in a Release build, 7 ms for the first one, on a worker thread when the shader loads asynchronously. On Metal, the debug log names every program with the milliseconds it took, such as `The Metal device made the program "ripple/sprite" in 0.10 ms.`, once `log.setLevel('debug')` shows debug lines. These are the costs measured with the seven materials of the shader samples on an Apple M5 Pro:
+Reading a file of the shader samples took about 2 ms in a Release build, 7 ms for the first one, on a worker thread when the shader loads asynchronously. On Metal, the debug log names every program with the milliseconds it took, such as `The Metal device made the program "ripple/ripple" in 0.10 ms.`, once `log.setLevel('debug')` shows debug lines. These are the costs measured with the seven materials of the shader samples on an Apple M5 Pro:
 
 | Graphics API | Compiling a program the first time | Compiling it again | Making a pipeline |
 | --- | --- | --- | --- |
@@ -1103,7 +1104,7 @@ return level
 
 ## C++
 
-In C++, `assets::Manager::shader(path)` loads a `graphics::Shader` (`engine/include/haylen/graphics/Shader.hpp`). A `graphics2d::Material` (`engine/include/haylen/2d/graphics/Material.hpp`) sets its values and goes into the `material` of a `graphics2d::DrawOrder` or the `materials` of a `graphics2d::PostProcess`:
+In C++, `assets::Manager::load<graphics::Shader>("shader", path)` loads a `graphics::Shader` (`engine/include/haylen/graphics/Shader.hpp`). A `graphics2d::Material` (`engine/include/haylen/2d/graphics/Material.hpp`) sets its values and goes into the `material` of a `graphics2d::DrawOrder` or the `materials` of a `graphics2d::PostProcess`:
 
 ```cpp
 #include "haylen/2d/graphics/Material.hpp"
