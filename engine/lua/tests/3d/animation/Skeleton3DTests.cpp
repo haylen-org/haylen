@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <string>
 
+#include "3d/animation/Clip3DBinding.hpp"
+#include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -71,6 +75,17 @@ TEST_F(Skeleton3DTest, PosesTakeLayersOfClips) {
     EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {weight = 2})").find("The weight of the layer of the clip \"flight\" must be from 0 to 1, while it was given 2."), std::string::npos);
     EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {mask = {Wing = 1}})").find("The skeleton has no bone \"Wing\"."), std::string::npos);
     EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {blend = 1})").find("Unknown option \"blend\"."), std::string::npos);
+}
+
+// A pose that samples clips made for one sample each lets go of those that the app dropped.
+TEST_F(Skeleton3DTest, PosesLetGoOfTheClipsThatNothingElseHolds) {
+    fixture.runLua("once = wave:trimmed(0, 0.5) pose:sample(once, 0.25)");
+    lua_State* L = fixture.lua();
+    lua_getglobal(L, "once");
+    const std::weak_ptr<haylen::animation3d::Clip3D> clip = lua::Userdata::checkShared<haylen::animation3d::Clip3D>(L, -1);
+    lua_pop(L, 1);
+    fixture.runLua("once = nil collectgarbage() collectgarbage() pose:sample(wave, 0.5)");
+    EXPECT_TRUE(clip.expired());
 }
 
 // Skin weights pack the joints and weights of a primitive and bend its positions on the CPU with matrices or dual quaternions.

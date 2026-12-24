@@ -179,13 +179,14 @@ std::span<float> Skeleton3DBinding::readBuffer(lua_State* L, int index) {
     return values.subspan(static_cast<std::size_t>(first - 1));
 }
 
-// A pose binds each clip it samples once, so sampling clips frame after frame allocates nothing.
+// A pose binds each clip it samples once, so sampling clips frame after frame allocates nothing, and a clip that only its sampler still holds leaves once another one comes, so a pose never gathers the clips that an app made for one sample.
 ScriptedPose3D::Bound& Skeleton3DBinding::bind(ScriptedPose3D& self, const std::shared_ptr<haylen::animation3d::Clip3D>& clip) {
     const auto found = std::ranges::find_if(self.bound, [&clip](const ScriptedPose3D::Bound& bound) { return bound.sampler->getClipPointer() == clip; });
     if (found != self.bound.end()) {
         return *found;
     }
 
+    std::erase_if(self.bound, [](const ScriptedPose3D::Bound& bound) { return bound.sampler->getClipPointer().use_count() == 1; });
     auto sampler = std::make_shared<const PoseSampler3D>(clip, self.pose.getSkeletonPointer());
     std::vector<std::size_t> cursors(sampler->getBoundTrackCount(), 0);
     self.bound.push_back({.sampler = std::move(sampler), .cursors = std::move(cursors)});

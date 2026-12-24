@@ -9,7 +9,7 @@
 
 namespace haylen::lua::animation3d {
 
-// A pose that Lua holds, with the sampler of the clip it sampled last and of the additive clip it added last, each with its cursors, so sampling a base and an additive layer frame after frame binds each clip once, and the weights of the last mask, which the next mask reuses.
+// A pose that Lua holds, with the sampler of each clip it sampled and its cursors, so sampling the same clips frame after frame binds each one once, until nothing else holds the clip, and the weights of the last mask, which the next mask reuses.
 struct ScriptedPose3D {
     // A clip that the pose samples, bound to its skeleton once, with the cursors of its tracks.
     struct Bound {
