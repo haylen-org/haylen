@@ -133,6 +133,10 @@ TEST_F(SkeletonModifier2DTest, RunsInOrderOverThePoseOfTheClips) {
     expectNear(placeOf(animator, "body").position, {rest.x, rest.y - 5.0F});
     EXPECT_FLOAT_EQ(animator.getModifierWeight("raise"), 0.5F);
 
+    // A copy of the character takes no modifiers along, so it stands as the clips pose it.
+    const nodes2d::Node2D twin = tree->find("Hero").clone();
+    expectNear(placeOf(Animator2D(twin.findComponent(app.engine().getService<Animation2DPlugin>().getAnimatorType())), "body").position, rest);
+
     animator.removeModifier("raise");
     expectNear(placeOf(animator, "body").position, rest);
 }

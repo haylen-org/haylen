@@ -280,6 +280,11 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     entry->blendParameter = source.blendParameter;
     if (source.pose) {
         entry->pose = std::make_shared<Pose2D>(*source.pose);
+
+        // The modifiers stay with the original, so the copy starts from the pose that the clips wrote before them.
+        if (source.modifiers) {
+            source.modifiers->copyClipped(*entry->pose);
+        }
     }
 
     entries.push_back(std::move(entry));

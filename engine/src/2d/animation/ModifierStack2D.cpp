@@ -50,7 +50,10 @@ void ModifierStack2D::remove(std::string_view name) {
     found->modifier->holder.reset();
     entries.erase(found);
     if (entries.empty()) {
-        restoreClipped();
+        if (pose) {
+            copyClipped(*pose);
+        }
+
         clipped.clear();
         moving = false;
     }
@@ -140,6 +143,7 @@ void ModifierStack2D::run() {
     if (written || clipped.empty()) {
         const std::span<const Pose2D::BonePose> bones = animated->getBonePoses();
         clipped.assign(bones.begin(), bones.end());
+        written = false;
     }
 
     std::ranges::copy(clipped, moved->getBonePoses().begin());
@@ -157,7 +161,10 @@ void ModifierStack2D::run() {
             return;
         }
     } catch (const std::exception&) {
-        restoreClipped();
+        if (pose) {
+            copyClipped(*pose);
+        }
+
         throw;
     }
 
@@ -190,10 +197,10 @@ bool ModifierStack2D::applyAll(const std::shared_ptr<Pose2D>& animated) {
 }
 
 // The bones that the clips wrote belong to the skeleton of the pose, since another pose of the animator clears them.
-void ModifierStack2D::restoreClipped() const {
-    if (pose && !clipped.empty()) {
-        std::ranges::copy(clipped, pose->getBonePoses().begin());
-        pose->composeWorldTransforms();
+void ModifierStack2D::copyClipped(Pose2D& copy) const {
+    if (!written && !clipped.empty()) {
+        std::ranges::copy(clipped, copy.getBonePoses().begin());
+        copy.composeWorldTransforms();
     }
 }
 
