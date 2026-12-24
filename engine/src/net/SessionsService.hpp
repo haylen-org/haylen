@@ -40,7 +40,7 @@ class SessionsService final : public SessionsProvider {
     [[nodiscard]] SessionClient openWebTransport(const SessionsClient::WebTransportOptions& options) override;
 
   private:
-    // What every session of the contract shares: the peer that the watch of the plugin follows and the answers of a session without a port, a certificate, tokens or signals.
+    // What every session of the contract shares: the peer that the watch of the plugin follows and the answers of a session without a port, a certificate, tokens or signals. A plugin may release a session as it reads its events, such as one that failed, so each `receive` holds what it reads.
     class Held : public SessionProvider {
       public:
         explicit Held(SessionsService& owner) noexcept : service(owner) {}

@@ -43,7 +43,8 @@ class SessionsService::Udp final : public Held {
         return session->getTokenData(player);
     }
     void receive(HaylenSink events) noexcept override {
-        session->receive([events](const UdpSession::Event& event) { forward(events, event); });
+        const auto held = session;
+        held->receive([events](const UdpSession::Event& event) { forward(events, event); });
     }
 
   protected:
@@ -63,9 +64,8 @@ class SessionsService::WebSocketClient final : public Held {
     }
 
     void receive(HaylenSink events) noexcept override {
-        reading.clear();
-        std::swap(notices, reading);
-        for (const Notice& notice : reading) {
+        const std::vector<Notice> heard = std::exchange(notices, {});
+        for (const Notice& notice : heard) {
             write(events, {.kind = notice.kind, .code = notice.code, .text = notice.text});
         }
     }
@@ -101,7 +101,6 @@ class SessionsService::WebSocketClient final : public Held {
     WebSocket::Options options;
     std::shared_ptr<WebSocket> socket;
     std::vector<Notice> notices;
-    std::vector<Notice> reading;
     core::LifetimeSource listening;
 };
 
@@ -135,7 +134,8 @@ class SessionsService::Signalled final : public Held {
         ContractArguments::checked([&] { session->signal(other, text); });
     }
     void receive(HaylenSink events) noexcept override {
-        session->receive([events](const SignalledSession::Event& event) { forward(events, event); });
+        const auto held = session;
+        held->receive([events](const SignalledSession::Event& event) { forward(events, event); });
     }
 
   protected:
@@ -154,7 +154,8 @@ class SessionsService::WebTransportClient final : public Held {
     WebTransportClient(SessionsService& owner, std::shared_ptr<WebTransportSession> value, std::uint32_t local) noexcept : Held(owner), session(std::move(value)), player(local) {}
 
     void receive(HaylenSink events) noexcept override {
-        session->receive([events](const WebTransportSession::Event& event) { forward(events, event); });
+        const auto held = session;
+        held->receive([events](const WebTransportSession::Event& event) { forward(events, event); });
     }
 
   protected:
@@ -179,7 +180,8 @@ class SessionsService::WebTransportHost final : public Held {
         return hash;
     }
     void receive(HaylenSink events) noexcept override {
-        server->receive([events](const WebTransportServer::Event& event) { forward(events, event); });
+        const auto held = server;
+        held->receive([events](const WebTransportServer::Event& event) { forward(events, event); });
     }
 
   protected:

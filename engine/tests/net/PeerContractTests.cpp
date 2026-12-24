@@ -151,6 +151,27 @@ TEST_P(PeerContractTest, TellsTheOthersThatAReleasedPeerLeft) {
     EXPECT_EQ(server[0].player, client);
 }
 
+// An app that leaves the match as it hears an event lets go of its peer right there, which then hands it nothing more.
+TEST_P(PeerContractTest, HandsNothingMoreOnceTheAppLetsGoOfThePeerAsItHearsAnEvent) {
+    std::vector<Peer> peers = harness->startSession(1);
+    for (int index = 0; index < 5; ++index) {
+        peers[0].send(peers[1].getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf(std::to_string(index)));
+    }
+
+    for (int index = 0; index < PeerHarness::kSettleSteps; ++index) {
+        harness->step();
+    }
+
+    int heard = 0;
+    // clang-format off
+    peers[1].receive([&](const Peer::Event&) {
+        ++heard;
+        peers[1] = Peer(PeerClient());
+    });
+    // clang-format on
+    EXPECT_EQ(heard, 1);
+}
+
 TEST_P(PeerContractTest, CountsTheBytesOfEachConnection) {
     const std::vector<Peer> peers = harness->startSession(1);
     const std::uint32_t server = peers[0].getLocalPlayer();

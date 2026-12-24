@@ -23,6 +23,7 @@
 
 namespace haylen::net {
 
+class PeerEvents;
 class WebSocket;
 class WebTransportPeer;
 
@@ -81,9 +82,7 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     void receive(core::FunctionRef<void(const Event&)> visitor);
 
     // Whether events of the session or of its peer wait for their reader.
-    [[nodiscard]] bool hasEvents() const noexcept {
-        return !notices.waiting.empty() || !arrivals.waiting.empty();
-    }
+    [[nodiscard]] bool hasEvents() const noexcept;
 
     // Lets go of the connection at once, which the owner of the service does before the service ends, such as an engine that stops. The peer reaches no player after.
     void detach() noexcept;
@@ -91,12 +90,10 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
   private:
     friend class WebTransportPeer;
 
-    // An event of the session or of the peer, whose bytes sit in the arena of its list.
+    // An event of the session, whose bytes sit in the arena of its list.
     struct Entry {
-        Peer::EventKind kind = Peer::EventKind::Received;
-        EventKind notice = EventKind::Failed;
+        EventKind kind = EventKind::Failed;
         Failure::Code code = Failure::Code::Failed;
-        Peer::Channel channel = Peer::Channel::ReliableOrdered;
         std::size_t offset = 0;
         std::size_t size = 0;
     };
@@ -110,6 +107,9 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
 
         void add(Entry entry, std::span<const std::byte> data);
         void swap();
+
+        // Drops the events that wait, while a reading goes on with its own.
+        void clear() noexcept;
         [[nodiscard]] std::span<const std::byte> getData(const Entry& entry) const noexcept;
     };
 
@@ -131,7 +131,7 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     void checkJoined(std::uint32_t player) const;
 
     void send(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
-    void receivePeer(core::FunctionRef<void(const Peer::Event&)> visitor);
+    void receivePeer(HaylenSink sink);
     [[nodiscard]] Peer::Stats getStats(std::uint32_t player) const;
     void disconnect(std::uint32_t player);
     void remove();
@@ -155,7 +155,7 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     MessageFraming::StreamReader unorderedReader{kMaxReliableSize};
     std::vector<std::byte> outgoing;
     Entries notices;
-    Entries arrivals;
+    std::unique_ptr<PeerEvents> events;
     std::shared_ptr<WebSocket> fallback;
     std::optional<Peer> fallbackPeer;
     core::LifetimeSource lifetime;

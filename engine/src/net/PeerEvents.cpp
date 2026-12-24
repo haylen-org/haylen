@@ -5,8 +5,8 @@
 namespace haylen::net {
 
 void PeerEvents::add(Peer::EventKind kind, std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data) {
-    waiting.push_back(Entry{.kind = kind, .player = player, .channel = channel, .offset = waitingBytes.size(), .size = data.size()});
-    waitingBytes.insert(waitingBytes.end(), data.begin(), data.end());
+    waiting.entries.push_back(Entry{.kind = kind, .player = player, .channel = channel, .offset = waiting.bytes.size(), .size = data.size()});
+    waiting.bytes.insert(waiting.bytes.end(), data.begin(), data.end());
 }
 
 // The bytes of a join are its address, since it carries no message.
@@ -16,13 +16,27 @@ void PeerEvents::addJoin(std::uint32_t player, std::string_view address) {
 
 // The lists swap, so each one keeps its memory for the call after the next.
 void PeerEvents::read(HaylenSink sink) {
-    reading.clear();
-    readingBytes.clear();
-    std::swap(waiting, reading);
-    std::swap(waitingBytes, readingBytes);
+    // A sink that reads again hears what came meanwhile with the next call.
+    if (reading.use_count() > 1) {
+        return;
+    }
 
-    for (const Entry& entry : reading) {
-        const std::span<const std::byte> bytes(readingBytes.data() + entry.offset, entry.size);
+    if (!reading) {
+        reading = std::make_shared<Batch>();
+    }
+
+    const std::shared_ptr<Batch> batch = reading;
+    batch->entries.clear();
+    batch->bytes.clear();
+    std::swap(waiting, *batch);
+
+    for (const Entry& entry : batch->entries) {
+        // The events hold the batch until the peer goes or clears them.
+        if (batch.use_count() == 1) {
+            return;
+        }
+
+        const std::span<const std::byte> bytes(batch->bytes.data() + entry.offset, entry.size);
         Peer::Event event{.kind = entry.kind, .player = entry.player, .channel = entry.channel};
         if (entry.kind == Peer::EventKind::Joined) {
             event.address = {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
@@ -36,8 +50,9 @@ void PeerEvents::read(HaylenSink sink) {
 }
 
 void PeerEvents::clear() noexcept {
-    waiting.clear();
-    waitingBytes.clear();
+    waiting.entries.clear();
+    waiting.bytes.clear();
+    reading.reset();
 }
 
 } // namespace haylen::net

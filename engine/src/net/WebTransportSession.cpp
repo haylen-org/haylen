@@ -11,6 +11,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/WebSocket.hpp"
+#include "net/PeerEvents.hpp"
 #include "net/WebTransportPeer.hpp"
 
 namespace haylen::net {
@@ -43,9 +44,13 @@ std::shared_ptr<WebTransportSession> WebTransportSession::create(platform::WebTr
     return session;
 }
 
-WebTransportSession::WebTransportSession(platform::WebTransportsClient value, Options settings) : service(value), options(std::move(settings)) {}
+WebTransportSession::WebTransportSession(platform::WebTransportsClient value, Options settings) : service(value), options(std::move(settings)), events(std::make_unique<PeerEvents>()) {}
 
 WebTransportSession::~WebTransportSession() = default;
+
+bool WebTransportSession::hasEvents() const noexcept {
+    return !notices.waiting.empty() || !events->empty();
+}
 
 Peer WebTransportSession::addPeer(std::uint32_t player) {
     if (player == 0 || player == options.serverPlayer) {
@@ -76,7 +81,7 @@ void WebTransportSession::receive(core::FunctionRef<void(const Event&)> visitor)
     notices.swap();
     for (const Entry& entry : notices.reading) {
         const std::span<const std::byte> data = notices.getData(entry);
-        visitor(Event{.kind = entry.notice, .text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), .code = entry.code});
+        visitor(Event{.kind = entry.kind, .text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), .code = entry.code});
     }
 }
 
@@ -92,6 +97,11 @@ void WebTransportSession::Entries::swap() {
     readingBytes.clear();
     std::swap(waiting, reading);
     std::swap(waitingBytes, readingBytes);
+}
+
+void WebTransportSession::Entries::clear() noexcept {
+    waiting.clear();
+    waitingBytes.clear();
 }
 
 std::span<const std::byte> WebTransportSession::Entries::getData(const Entry& entry) const noexcept {
@@ -157,14 +167,14 @@ void WebTransportSession::fallBack(const ConnectFallback& connectFallback) {
     fallback = connectFallback(options.fallbackUrl);
     fallbackPeer.emplace(fallback->addPeer());
     const std::string sentence = std::format("This platform has no WebTransport client, so the session reaches \"{}\" over a WebSocket, whose unreliable channel delivers every message once and in order.", options.fallbackUrl);
-    notices.add({.notice = EventKind::Fallback}, std::as_bytes(std::span(sentence.data(), sentence.size())));
+    notices.add({.kind = EventKind::Fallback}, std::as_bytes(std::span(sentence.data(), sentence.size())));
 
     // clang-format off
     fallback->failed.connect([this](const Failure& failure) {
-        notices.add({.notice = EventKind::Failed, .code = failure.code}, std::as_bytes(std::span(failure.message.data(), failure.message.size())));
+        notices.add({.kind = EventKind::Failed, .code = failure.code}, std::as_bytes(std::span(failure.message.data(), failure.message.size())));
     }, {.owner = lifetime.getLifetime()});
     fallback->closed.connect([this](int, std::string_view reason) {
-        notices.add({.notice = EventKind::Closed}, std::as_bytes(std::span(reason.data(), reason.size())));
+        notices.add({.kind = EventKind::Closed}, std::as_bytes(std::span(reason.data(), reason.size())));
     }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }
@@ -183,7 +193,7 @@ void WebTransportSession::hear(const platform::WebTransportsClient::Event& event
 
         joined = true;
         datagramSize = event.maxDatagramSize;
-        arrivals.add({.kind = Peer::EventKind::Joined}, {});
+        events->add(Peer::EventKind::Joined, options.serverPlayer, Peer::Channel::ReliableOrdered, {});
         return;
     case platform::WebTransportsClient::EventKind::StreamOpened:
         connection.resetStream(event.stream, 0);
@@ -204,10 +214,10 @@ void WebTransportSession::hear(const platform::WebTransportsClient::Event& event
         roundTrip = event.roundTrip;
         return;
     case platform::WebTransportsClient::EventKind::Failed:
-        notices.add({.notice = EventKind::Failed}, std::as_bytes(std::span(event.text.data(), event.text.size())));
+        notices.add({.kind = EventKind::Failed}, std::as_bytes(std::span(event.text.data(), event.text.size())));
         return;
     case platform::WebTransportsClient::EventKind::Closed:
-        end({.notice = EventKind::Closed}, event.text);
+        end({.kind = EventKind::Closed}, event.text);
         return;
     }
 }
@@ -216,7 +226,7 @@ void WebTransportSession::readDatagram(std::span<const std::byte> data) {
     receivedBytes += data.size();
     try {
         const MessageFraming::Message message = MessageFraming::readPacket(data, kMaxDatagramSize);
-        arrivals.add({.kind = Peer::EventKind::Received, .channel = message.channel}, message.data);
+        events->add(Peer::EventKind::Received, options.serverPlayer, message.channel, message.data);
     } catch (const MessageFraming::Error& error) {
         fail(Failure::Code::BadData, error.what());
     }
@@ -228,7 +238,7 @@ void WebTransportSession::read(MessageFraming::StreamReader& reader, std::span<c
     MessageFraming::Message message;
     try {
         while (reader.next(message)) {
-            arrivals.add({.kind = Peer::EventKind::Received, .channel = message.channel}, message.data);
+            events->add(Peer::EventKind::Received, options.serverPlayer, message.channel, message.data);
         }
     } catch (const MessageFraming::Error& error) {
         fail(Failure::Code::BadData, error.what());
@@ -236,7 +246,7 @@ void WebTransportSession::read(MessageFraming::StreamReader& reader, std::span<c
 }
 
 void WebTransportSession::fail(Failure::Code code, std::string_view text) {
-    end({.notice = EventKind::Failed, .code = code}, text);
+    end({.kind = EventKind::Failed, .code = code}, text);
 }
 
 // The connection ended from inside its own call, so the session lets it go at its next call.
@@ -245,7 +255,7 @@ void WebTransportSession::end(const Entry& notice, std::string_view text) {
     notices.add(notice, std::as_bytes(std::span(text.data(), text.size())));
     if (joined) {
         joined = false;
-        arrivals.add({.kind = Peer::EventKind::Left}, {});
+        events->add(Peer::EventKind::Left, options.serverPlayer, Peer::Channel::ReliableOrdered, {});
     }
 }
 
@@ -285,12 +295,9 @@ void WebTransportSession::send(std::uint32_t player, Peer::Channel channel, std:
     sentBytes += data.size();
 }
 
-void WebTransportSession::receivePeer(core::FunctionRef<void(const Peer::Event&)> visitor) {
+void WebTransportSession::receivePeer(HaylenSink sink) {
     releaseClosed();
-    arrivals.swap();
-    for (const Entry& entry : arrivals.reading) {
-        visitor(Peer::Event{.kind = entry.kind, .player = options.serverPlayer, .channel = entry.channel, .data = arrivals.getData(entry)});
-    }
+    events->read(sink);
 }
 
 // WebTransport tells no loss of datagrams, since a datagram that is lost leaves no trace, so the loss stays 0.
@@ -307,14 +314,14 @@ void WebTransportSession::disconnect(std::uint32_t player) {
     joined = false;
     connection.release();
     connected = false;
-    arrivals.add({.kind = Peer::EventKind::Left}, {});
+    events->add(Peer::EventKind::Left, options.serverPlayer, Peer::Channel::ReliableOrdered, {});
 }
 
 // The server hears the session close, and destroying the provider ends the peer, which makes no call after that.
 void WebTransportSession::remove() {
     detach();
-    arrivals = {};
-    notices = {};
+    events->clear();
+    notices.clear();
     provider.reset();
 }
 

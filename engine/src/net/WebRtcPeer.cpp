@@ -23,12 +23,7 @@ void WebRtcPeer::send(std::uint32_t player, PeerClient::Channel channel, std::sp
 }
 
 void WebRtcPeer::receive(HaylenSink events) noexcept {
-    // clang-format off
-    session->receivePeer([&events](const Peer::Event& event) {
-        const HaylenNetPeerEvent item = PeerClient::Event::toC(event);
-        events.write(events.user, &item);
-    });
-    // clang-format on
+    session->receivePeer(events);
 }
 
 PeerClient::Stats WebRtcPeer::getStats(std::uint32_t player) {

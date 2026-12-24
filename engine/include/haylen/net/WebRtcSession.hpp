@@ -17,6 +17,7 @@
 
 namespace haylen::net {
 
+class PeerEvents;
 class WebRtcPeer;
 
 // The connections of one player to the other players of a session over the data channels of WebRTC, which reach a page of a browser as well as an app, through the service `haylen.platform.PeerConnections` of the platform. The session holds the peer of its player, whose players are the IDs that the app gives them, such as the numbers that its server picked. A player joins the peer once every channel of its connection opened. The peer keeps the session alive.
@@ -50,9 +51,7 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
     void receive(core::FunctionRef<void(const Event&)> visitor) override;
     [[nodiscard]] bool reaches(std::uint32_t player) const noexcept override;
 
-    [[nodiscard]] bool hasEvents() const noexcept override {
-        return !notices.waiting.empty() || !arrivals.waiting.empty();
-    }
+    [[nodiscard]] bool hasEvents() const noexcept override;
 
     // Lets go of every connection at once, which the owner of the service does before the service ends, such as an engine that stops. The peer reaches no player after.
     void detach() noexcept;
@@ -62,10 +61,8 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
 
     // An event of the session or of the peer, whose bytes sit in the arena of its list.
     struct Entry {
-        Peer::EventKind kind = Peer::EventKind::Received;
-        EventKind notice = EventKind::Signal;
+        EventKind kind = EventKind::Signal;
         std::uint32_t player = 0;
-        Peer::Channel channel = Peer::Channel::ReliableOrdered;
         std::size_t offset = 0;
         std::size_t size = 0;
     };
@@ -79,6 +76,9 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
 
         void add(Entry entry, std::span<const std::byte> data);
         void swap();
+
+        // Drops the events that wait, while a reading goes on with its own.
+        void clear() noexcept;
         [[nodiscard]] std::span<const std::byte> getData(const Entry& entry) const noexcept;
     };
 
@@ -105,7 +105,7 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
     void releaseClosed();
 
     void send(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
-    void receivePeer(core::FunctionRef<void(const Peer::Event&)> visitor);
+    void receivePeer(HaylenSink sink);
     [[nodiscard]] Peer::Stats getStats(std::uint32_t player);
     void disconnect(std::uint32_t player);
     void remove();
@@ -119,7 +119,7 @@ class WebRtcSession final : public SignalledSession, public std::enable_shared_f
     std::unique_ptr<WebRtcPeer> provider;
     std::map<std::uint32_t, Link> links;
     Entries notices;
-    Entries arrivals;
+    std::unique_ptr<PeerEvents> events;
 };
 
 } // namespace haylen::net

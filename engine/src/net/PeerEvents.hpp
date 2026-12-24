@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -19,11 +20,11 @@ class PeerEvents final {
     // Adds the join of a player with the numeric address that the transport of a server sees it at.
     void addJoin(std::uint32_t player, std::string_view address);
 
-    // Writes every event added before the call to the sink in its order, while the events that the sink causes wait for the next call.
+    // Writes every event added before the call to the sink in its order, while the events that the sink causes wait for the next call. A sink that lets go of the peer, such as one of an app that leaves the match as it hears the server leave, hears nothing after that.
     void read(HaylenSink sink);
 
     [[nodiscard]] bool empty() const noexcept {
-        return waiting.empty();
+        return waiting.entries.empty();
     }
 
     void clear() noexcept;
@@ -37,10 +38,16 @@ class PeerEvents final {
         std::size_t size = 0;
     };
 
-    std::vector<Entry> waiting;
-    std::vector<std::byte> waitingBytes;
-    std::vector<Entry> reading;
-    std::vector<std::byte> readingBytes;
+    // The events of one reading and their bytes.
+    struct Batch {
+        std::vector<Entry> entries;
+        std::vector<std::byte> bytes;
+    };
+
+    Batch waiting;
+
+    // The events that the last call read, whose memory the next one takes. A reading holds them too, so they outlive the peer that its sink lets go of.
+    std::shared_ptr<Batch> reading;
 };
 
 } // namespace haylen::net

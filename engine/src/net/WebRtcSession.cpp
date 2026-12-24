@@ -13,6 +13,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/net/Failure.hpp"
+#include "net/PeerEvents.hpp"
 #include "net/WebRtcPeer.hpp"
 #include "net/WebRtcSignal.hpp"
 
@@ -26,9 +27,13 @@ std::shared_ptr<WebRtcSession> WebRtcSession::create(platform::PeerConnectionsCl
     return std::shared_ptr<WebRtcSession>(new WebRtcSession(service, writeConfiguration(options), options.localAddresses));
 }
 
-WebRtcSession::WebRtcSession(platform::PeerConnectionsClient value, std::string json, bool namesLocalAddresses) : service(value), configuration(std::move(json)), localAddresses(namesLocalAddresses) {}
+WebRtcSession::WebRtcSession(platform::PeerConnectionsClient value, std::string json, bool namesLocalAddresses) : service(value), configuration(std::move(json)), localAddresses(namesLocalAddresses), events(std::make_unique<PeerEvents>()) {}
 
 WebRtcSession::~WebRtcSession() = default;
+
+bool WebRtcSession::hasEvents() const noexcept {
+    return !notices.waiting.empty() || !events->empty();
+}
 
 // The configuration is the `RTCConfiguration` of the browser, which every platform reads the same way.
 std::string WebRtcSession::writeConfiguration(const Options& options) {
@@ -113,7 +118,7 @@ void WebRtcSession::receive(core::FunctionRef<void(const Event&)> visitor) {
     notices.swap();
     for (const Entry& entry : notices.reading) {
         const std::span<const std::byte> data = notices.getData(entry);
-        visitor(Event{.kind = entry.notice, .player = entry.player, .text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size())});
+        visitor(Event{.kind = entry.kind, .player = entry.player, .text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size())});
     }
 }
 
@@ -129,6 +134,11 @@ void WebRtcSession::Entries::swap() {
     readingBytes.clear();
     std::swap(waiting, reading);
     std::swap(waitingBytes, readingBytes);
+}
+
+void WebRtcSession::Entries::clear() noexcept {
+    waiting.clear();
+    waitingBytes.clear();
 }
 
 std::span<const std::byte> WebRtcSession::Entries::getData(const Entry& entry) const noexcept {
@@ -210,28 +220,28 @@ void WebRtcSession::hear(std::uint32_t player, const platform::PeerConnectionsCl
     switch (event.kind) {
     case platform::PeerConnectionsClient::EventKind::Signal:
         if (const std::optional<std::string> told = localAddresses ? std::string(event.text) : WebRtcSignal::hideOwnAddresses(event.text)) {
-            notices.add({.notice = EventKind::Signal, .player = player}, std::as_bytes(std::span(*told)));
+            notices.add({.kind = EventKind::Signal, .player = player}, std::as_bytes(std::span(*told)));
         }
 
         return;
     case platform::PeerConnectionsClient::EventKind::Opened:
         link.joined = true;
-        arrivals.add({.kind = Peer::EventKind::Joined, .player = player}, {});
+        events->add(Peer::EventKind::Joined, player, Peer::Channel::ReliableOrdered, {});
         return;
     case platform::PeerConnectionsClient::EventKind::Received:
         link.receivedBytes += event.data.size();
-        arrivals.add({.kind = Peer::EventKind::Received, .player = player, .channel = toPeer(event.channel)}, event.data);
+        events->add(Peer::EventKind::Received, player, toPeer(event.channel), event.data);
         return;
     case platform::PeerConnectionsClient::EventKind::Measured:
         link.roundTrip = event.roundTrip;
         return;
     case platform::PeerConnectionsClient::EventKind::Failed:
-        notices.add({.notice = EventKind::Failed, .player = player}, text);
+        notices.add({.kind = EventKind::Failed, .player = player}, text);
         return;
     case platform::PeerConnectionsClient::EventKind::Closed:
         link.closed = true;
         if (link.joined) {
-            arrivals.add({.kind = Peer::EventKind::Left, .player = player}, {});
+            events->add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
         }
 
         return;
@@ -263,12 +273,9 @@ void WebRtcSession::send(std::uint32_t player, Peer::Channel channel, std::span<
     link.sentBytes += data.size();
 }
 
-void WebRtcSession::receivePeer(core::FunctionRef<void(const Peer::Event&)> visitor) {
+void WebRtcSession::receivePeer(HaylenSink sink) {
     releaseClosed();
-    arrivals.swap();
-    for (const Entry& entry : arrivals.reading) {
-        visitor(Peer::Event{.kind = entry.kind, .player = entry.player, .channel = entry.channel, .data = arrivals.getData(entry)});
-    }
+    events->read(sink);
 }
 
 // The data channels tell no loss, since an unreliable channel drops a message without a word, so the loss stays 0.
@@ -282,14 +289,14 @@ void WebRtcSession::disconnect(std::uint32_t player) {
     Link& link = getJoinedLink(player);
     link.connection.release();
     links.erase(player);
-    arrivals.add({.kind = Peer::EventKind::Left, .player = player}, {});
+    events->add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
 }
 
 // Every player that the peer reaches hears its connection close, and destroying the provider ends the peer, which makes no call after that.
 void WebRtcSession::remove() {
     detach();
-    arrivals = {};
-    notices = {};
+    events->clear();
+    notices.clear();
     provider.reset();
 }
 
