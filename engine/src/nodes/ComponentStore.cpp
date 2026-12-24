@@ -33,25 +33,25 @@ void ComponentStore::add(const Node& node, const std::shared_ptr<const Component
         }
     }
 
-    Pool* pool = findPool(*type);
-    if (pool == nullptr) {
+    if (findPool(*type) == nullptr) {
         pools.push_back({.type = type, .components = type->createPool(tree)});
-        pool = &pools.back();
     }
 
-    if (indexOf(*pool, node) != kAbsent) {
+    if (indexOf(*findPool(*type), node) != kAbsent) {
         throw std::invalid_argument("The node \"" + node.getPath() + "\" holds a \"" + std::string(type->getName()) + "\" component already.");
     }
 
     // The store tracks the component before it takes its options, since the setters of a plugin may add and remove components of the same type meanwhile, and options that fail take it off again.
-    pool->components->add(node);
-    track(*pool, node);
+    if (!join(node, type, [&node](ComponentPool& made) { made.add(node); })) {
+        throw std::invalid_argument("The \"" + std::string(type->getName()) + "\" component joined no node, since the plugin that makes it took away its type or its node, or gave the node one already, while it made it.");
+    }
+
     try {
         writeOptions(node, *type, options);
         const Place made = locateNew(node, *type);
         made.pool.apply(made.index);
     } catch (...) {
-        pool = findPool(*type);
+        Pool* pool = findPool(*type);
         const std::uint32_t index = pool != nullptr && node.isValid() ? indexOf(*pool, node) : kAbsent;
         if (index != kAbsent) {
             removeAt(*pool, index);
@@ -194,11 +194,18 @@ void ComponentStore::set(const Node& node, const ComponentType& type, std::strin
     void* object = pool.components->getValues(index);
     const core::Variant previous = values.read(object, *found);
     values.write(object, *found, accepted);
+
+    // The setter of a plugin may take the component away or move its place.
+    const std::optional<Place> changed = findPlace(node, type);
+    if (!changed) {
+        return;
+    }
+
     try {
-        pool.components->apply(index);
+        changed->pool.apply(changed->index);
     } catch (...) {
-        values.write(object, *found, previous);
-        pool.components->apply(index);
+        values.write(changed->pool.getValues(changed->index), *found, previous);
+        changed->pool.apply(changed->index);
         throw;
     }
 }
@@ -431,14 +438,43 @@ void ComponentStore::removeAt(Pool& pool, std::size_t index) {
     pool.active.pop_back();
 }
 
-ComponentStore::Place ComponentStore::locateNew(const Node& node, const ComponentType& type) {
+template <typename Make> bool ComponentStore::join(const Node& node, const std::shared_ptr<const ComponentType>& type, Make&& make) {
+    const std::shared_ptr<const ComponentType> held = type;
+    const std::shared_ptr<ComponentPool> components = findPool(*held)->components;
+    make(*components);
+
+    Pool* pool = findPool(*held);
+    if (pool == nullptr || pool->components != components) {
+        return false;
+    }
+
+    if (!node.isValid() || indexOf(*pool, node) != kAbsent) {
+        components->remove(pool->nodes.size());
+        runEndings();
+        return false;
+    }
+
+    track(*pool, node);
+    return true;
+}
+
+std::optional<ComponentStore::Place> ComponentStore::findPlace(const Node& node, const ComponentType& type) {
     const Pool* pool = findPool(type);
     const std::uint32_t index = pool != nullptr && node.isValid() ? indexOf(*pool, node) : kAbsent;
     if (index == kAbsent) {
+        return std::nullopt;
+    }
+
+    return Place{.pool = *pool->components, .index = index};
+}
+
+ComponentStore::Place ComponentStore::locateNew(const Node& node, const ComponentType& type) {
+    const std::optional<Place> made = findPlace(node, type);
+    if (!made) {
         throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component left its node while it took its options, since a setter of its type removed it.");
     }
 
-    return {.pool = *pool->components, .index = index};
+    return *made;
 }
 
 void ComponentStore::writeOptions(const Node& node, const ComponentType& type, const core::Json& options) {
@@ -513,7 +549,7 @@ void ComponentStore::restoreState(const State& state) {
     std::size_t firstValue = 0;
     for (std::size_t place = 0; place < state.pools.size(); ++place) {
         const State::Pool& saved = state.pools[place];
-        restorePool(pools[place], members.subspan(firstMember, saved.membersEnd - firstMember), values.subspan(firstValue, saved.valuesEnd - firstValue));
+        restorePool(place, members.subspan(firstMember, saved.membersEnd - firstMember), values.subspan(firstValue, saved.valuesEnd - firstValue));
         firstMember = saved.membersEnd;
         firstValue = saved.valuesEnd;
     }
@@ -526,26 +562,28 @@ void ComponentStore::restoreState(const State& state) {
 }
 
 // The components that match the step from the start of the pool stay, and the pool adds the others again in the order of the step, each from the defaults of its type. A component takes its values again only where they differ, and takes them through `apply` then.
-void ComponentStore::restorePool(Pool& pool, std::span<const std::uint32_t> members, std::span<const core::Variant> saved) {
+void ComponentStore::restorePool(std::size_t place, std::span<const std::uint32_t> members, std::span<const core::Variant> saved) {
+    const std::shared_ptr<const ComponentType> type = pools[place].type;
+    Pool& held = pools[place];
     std::size_t kept = 0;
-    while (kept < pool.nodes.size() && kept < members.size() && pool.nodes[kept].getIndex() == members[kept]) {
+    while (kept < held.nodes.size() && kept < members.size() && held.nodes[kept].getIndex() == members[kept]) {
         ++kept;
     }
 
-    while (pool.nodes.size() > kept) {
-        removeAt(pool, pool.nodes.size() - 1);
+    while (held.nodes.size() > kept) {
+        removeAt(held, held.nodes.size() - 1);
     }
 
     for (std::size_t member = kept; member < members.size(); ++member) {
         const Node node = tree.handle(static_cast<std::int32_t>(members[member]));
-        pool.components->add(node);
-        track(pool, node);
+        static_cast<void>(join(node, type, [&node](ComponentPool& made) { made.add(node); }));
+        static_cast<void>(requireRestored(place, *type, member + 1));
     }
 
-    const core::TypeDescriptor& values = pool.type->getValues();
+    const core::TypeDescriptor& values = type->getValues();
     std::size_t next = 0;
     for (std::size_t member = 0; member < members.size(); ++member) {
-        void* object = pool.components->getValues(member);
+        void* object = requireRestored(place, *type, members.size()).components->getValues(member);
         bool changed = member >= kept;
         // clang-format off
         visitOptions(values, [&](const core::TypeDescriptor::Property& property) {
@@ -553,15 +591,24 @@ void ComponentStore::restorePool(Pool& pool, std::span<const std::uint32_t> memb
             ++next;
             if (values.read(object, property) != value) {
                 values.write(object, property, value);
+                static_cast<void>(requireRestored(place, *type, members.size()));
                 changed = true;
             }
         });
         // clang-format on
 
         if (changed) {
-            pool.components->apply(member);
+            pools[place].components->apply(member);
         }
     }
+}
+
+ComponentStore::Pool& ComponentStore::requireRestored(std::size_t place, const ComponentType& type, std::size_t count) {
+    if (place >= pools.size() || pools[place].type.get() != &type || pools[place].nodes.size() != count) {
+        throw std::logic_error("The \"" + std::string(type.getName()) + "\" components of a tree could not go back to a step, since the plugin that makes them added or took away components while it made or changed one.");
+    }
+
+    return pools[place];
 }
 
 bool ComponentStore::isWhole(const State& state) {
@@ -612,14 +659,19 @@ void ComponentStore::removeNode(const Node& node) {
 }
 
 void ComponentStore::copyNode(const Node& source, const Node& copy) {
-    const std::size_t count = pools.size();
-    for (std::size_t index = 0; index < count; ++index) {
-        Pool& pool = pools[index];
-        const std::uint32_t found = indexOf(pool, source);
+    std::size_t count = pools.size();
+    std::size_t index = 0;
+    while (index < count && source.isValid() && copy.isValid()) {
+        const std::shared_ptr<const ComponentType> type = pools[index].type;
+        const std::uint32_t found = indexOf(pools[index], source);
         if (found != kAbsent) {
-            pool.components->copy(found, copy);
-            track(pool, copy);
+            // A component whose type the plugin takes away while it makes the copy leaves the clone without it.
+            static_cast<void>(join(copy, type, [found, &copy](ComponentPool& made) { made.copy(found, copy); }));
         }
+
+        const bool stays = index < pools.size() && pools[index].type == type;
+        index += stays ? 1 : 0;
+        count = std::min(count - (stays ? 0 : 1), pools.size());
     }
 }
 

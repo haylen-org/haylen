@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `99ed5abe74a07f996606bbae5f20945fc99ff92e971b57c2b7c5b585f85fbf23`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d8a7d1b4b408bc99985448fbc9bce39750e75528c92b7173c3d8dd762e3d0cea`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -213,7 +213,7 @@ static const uint64_t HAYLEN_NODES_PREFABS_BUILT_TYPE = 0x11CF4EEF0F029B84ULL;
 
 // A component type that a plugin adds, such as a spinner or a health bar, whose components each hold an object of the registered type of its values, which the type makes and destroys and whose properties the engine reads and writes through the accessors of that type. The object of the type stays usable until it destroyed the last component it made, which a tree outside a world keeps until the tree goes.
 typedef struct HaylenNodesComponentTypeTable {
-    // Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into. The setters of the type may add, change and remove other components of the tree meanwhile, those of the same type among them.
+    // Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into. The setters of the type may add, change and remove other components of the tree meanwhile, those of the same type among them. When this call takes away the type or the node, or gives the node a component of the type, the new component joins no node and its values end with `destroy`.
     HaylenResult (*create)(void* self, const HaylenNodesComponentTypeComponent* options, HaylenInstance* result, HaylenError* error);
     // Destroys the values of a component that left its node. The tree finished the removal by then, so the call may add, remove and change nodes and components, the parent of the node and components of the same type among them.
     void (*destroy)(void* self, HaylenInstance component);

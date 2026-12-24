@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 458 of the contract.
+The engine follows version 459 of the contract.
 
 ## The context ai
 
@@ -11813,7 +11813,7 @@ In Lua: The values of a component of this interface are objects of a type that a
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(options: struct<Component>)` | `instance` | `frame` | `failed`, `unsupported` | Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into. The setters of the type may add, change and remove other components of the tree meanwhile, those of the same type among them. |
+| `create(options: struct<Component>)` | `instance` | `frame` | `failed`, `unsupported` | Makes the values of a new component with the default values of the type, which the engine then writes the options of the component into. The setters of the type may add, change and remove other components of the tree meanwhile, those of the same type among them. When this call takes away the type or the node, or gives the node a component of the type, the new component joins no node and its values end with `destroy`. |
 | `destroy(component: instance)` | Nothing | `frame` | None | Destroys the values of a component that left its node. The tree finished the removal by then, so the call may add, remove and change nodes and components, the parent of the node and components of the same type among them. |
 | `run(phase: enum<Phase>, batch: struct<Batch>)` | Nothing | `frame` | `failed`, `unsupported` | Runs the components of one tree in a phase that the type names, once for every tree, so a type never runs once for each node. The call changes no component of the tree, while it moves the nodes through their properties. |
 | `isAnimating(components: list<instance>)` | `bool` | `frame` | None | Tells whether a component whose node is on moves by itself, such as an animator that plays, so an app that redraws on change keeps drawing while it moves. |

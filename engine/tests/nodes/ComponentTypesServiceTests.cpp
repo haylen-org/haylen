@@ -321,6 +321,46 @@ TEST_F(ComponentTypesServiceTest, ASetterAddsAComponentOfItsTypeWhileANewOneTake
     EXPECT_EQ(tree->getComponents().size(), 5U);
 }
 
+// A plugin that takes away its type or a node, or fills the node, while it makes a component leaves a tree that holds only whole components, and every value it made ends.
+TEST_F(ComponentTypesServiceTest, AMakerTakesItsTypeOrItsNodeAwayWhileItMakesAComponent) {
+    Spinner spinner(types, addSpinType());
+    const HaylenOwner owner = lifetimes.create({});
+    static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), owner));
+
+    NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
+    const std::shared_ptr<World> world = plugin.createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<const ComponentType> type = plugin.getComponentTypes().find("spinner2d");
+    nodes2d::Node2D gear = tree->add({});
+    nodes2d::Node2D mill = tree->add({});
+    ComponentStore& components = tree->getComponents();
+
+    // clang-format off
+    const auto makeOnce = [&spinner](std::function<void()> step) {
+        spinner.making = [&spinner, step = std::move(step)] {
+            const std::function<void()> once = step;
+            spinner.making = nullptr;
+            once();
+        };
+    };
+    // clang-format on
+    makeOnce([&] { static_cast<void>(mill.addComponent(type, {{"speed", 2.0}})); });
+    EXPECT_THROW(static_cast<void>(mill.addComponent(type, {{"speed", 3.0}})), std::invalid_argument);
+    EXPECT_EQ(components.count(*type), 1U);
+    EXPECT_DOUBLE_EQ(components.get(mill, *type, "speed").getNumber(), 2.0);
+
+    makeOnce([&] { gear.destroy(); });
+    EXPECT_THROW(static_cast<void>(gear.addComponent(type)), std::invalid_argument);
+    EXPECT_EQ(components.count(*type), 1U);
+
+    // A clone of a component whose type goes meanwhile holds none.
+    makeOnce([&] { lifetimes.end(owner); });
+    const nodes2d::Node2D twin = mill.clone();
+    EXPECT_TRUE(twin.isValid());
+    EXPECT_EQ(components.size(), 0U);
+    EXPECT_EQ(spinner.destroyed, static_cast<int>(spinner.spins.size()));
+}
+
 // A 3D component type of a plugin moves the nodes of a 3D tree through their registered type, as the built-in components of 3D do, and leaves with its owner.
 TEST_F(ComponentTypesServiceTest, AddsA3DComponentTypeThatLiftsItsNodes) {
     Lifter lifter(types, addSpinType());

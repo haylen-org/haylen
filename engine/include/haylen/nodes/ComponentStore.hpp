@@ -5,6 +5,7 @@
 #include <deque>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -156,7 +157,9 @@ class ComponentStore final {
     // The components of one type: the pool with their state, and the node of each component, whether that node is on, and the index of the component of each node by the index of the node in the tree.
     struct Pool {
         std::shared_ptr<const ComponentType> type{};
-        std::unique_ptr<ComponentPool> components{};
+
+        // The call that makes a component shares the pool, since the code of a plugin may take the type away meanwhile.
+        std::shared_ptr<ComponentPool> components{};
         std::vector<Node> nodes{};
         std::vector<std::uint8_t> active{};
         std::vector<std::uint32_t> indices{};
@@ -172,10 +175,16 @@ class ComponentStore final {
     [[nodiscard]] const Pool& requirePool(const Node& node, const ComponentType& type) const;
     static void run(Pool& pool, Phase phase, float deltaSeconds);
     void track(Pool& pool, const Node& node);
+
+    // Makes a component of the node at the end of the pool of its type with the function and tracks it, and returns whether the node took it. The code of a plugin that makes it may take away the type or the node or give the node a component of the type, and the one it made then ends.
+    template <typename Make> [[nodiscard]] bool join(const Node& node, const std::shared_ptr<const ComponentType>& type, Make&& make);
     void removeAt(Pool& pool, std::size_t index);
 
     // Runs what `endLater` kept, the newest first, which may remove more components and nodes.
     void runEndings() noexcept;
+
+    // Finds the component of the type that a node holds now, or nothing for a node that went or holds none.
+    [[nodiscard]] std::optional<Place> findPlace(const Node& node, const ComponentType& type);
 
     // Finds the component that a node takes now, whose place the setters of its type may change, and throws when one of them removed it.
     [[nodiscard]] Place locateNew(const Node& node, const ComponentType& type);
@@ -202,8 +211,11 @@ class ComponentStore final {
     // Whether the pools of a state end in order within its lists, each with the values of every property marked `serialize` of its type for each of its components.
     [[nodiscard]] static bool isWhole(const State& state);
 
-    // Gives the pool the components of the nodes of the step in their order, and the values of the step where they differ.
-    void restorePool(Pool& pool, std::span<const std::uint32_t> members, std::span<const core::Variant> saved);
+    // Gives the pool at the place the components of the nodes of the step in their order, and the values of the step where they differ. Throws `std::logic_error` when the code of a plugin that makes or changes a component takes components of the pool away or adds some meanwhile.
+    void restorePool(std::size_t place, std::span<const std::uint32_t> members, std::span<const core::Variant> saved);
+
+    // Returns the pool at the place that a restore fills, and throws unless it still holds the type and that many components.
+    [[nodiscard]] Pool& requireRestored(std::size_t place, const ComponentType& type, std::size_t count);
 
     // Tells the component of the type that it leaves the node, or does nothing for a node that went or holds none.
     void leave(const Node& node, const ComponentType& type);

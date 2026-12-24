@@ -878,7 +878,8 @@ void NodeTree::restore(const State& state) {
         }
     }
 
-    components.restoreState(state.components);
+    // The order of the nodes goes back too when a plugin keeps its components from it.
+    failures.attempt([this, &state] { components.restoreState(state.components); });
     restoreTree(state);
     components.runEndings();
     failures.raise();
