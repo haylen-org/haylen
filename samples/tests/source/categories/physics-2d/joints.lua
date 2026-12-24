@@ -208,7 +208,8 @@ end
 function Joints:reverse()
     self.direction = -self.direction
     self.windmill.motor = {state = 'velocity', targetVelocity = 1.5 * self.direction, maxTorque = 1e8}
-    self:driveCart(self.direction)
+    self.piston.motor = {state = 'velocity', targetVelocity = -self.piston.motor.targetVelocity, maxForce = 1e6}
+    self:driveCart(-self.cartDirection)
 end
 
 function Joints:driveCart(direction)
