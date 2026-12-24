@@ -82,12 +82,12 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     World2D& world = *body.getWorld();
     const Simulation2D& simulation = world.getSimulation();
 
-    // The polygons of the body, in its local frame, whose pieces take the material and filter of the body.
+    // The polygons of the body, in its local frame, whose pieces take the material and filter of the body. The sensor parts of a solid body are no matter that breaks.
     std::vector<Simulation2D::Part> polygons;
     simulation.readParts(body.getId(), Simulation2D::Space::Body, polygons);
     std::vector<std::vector<math::Vec2>> outlines;
     for (const Simulation2D::Part& part : polygons) {
-        if (part.kind == Simulation2D::Part::Kind::Polygon) {
+        if (part.kind == Simulation2D::Part::Kind::Polygon && part.sensor == body.isSensor()) {
             outlines.emplace_back(part.points.begin(), part.points.begin() + static_cast<std::ptrdiff_t>(part.pointCount));
         }
     }
@@ -105,7 +105,8 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     const math::Vec2 velocity = body.getLinearVelocity();
     const float spin = body.getAngularVelocity();
     const math::Vec2 center = body.getWorldCenter();
-    const Body2D::Options settings{.type = body.getType(), .material = body.getMaterial(), .filter = body.getFilter(), .position = position, .rotation = rotation, .angularVelocity = spin, .linearDamping = body.getLinearDamping(), .angularDamping = body.getAngularDamping(), .gravityScale = body.getGravityScale(), .bullet = body.isBullet()};
+    const Body2D::Options settings{.type = body.getType(), .material = body.getMaterial(), .filter = body.getFilter(), .sensor = body.isSensor(), .events = body.getEvents(), .position = position, .rotation = rotation, .angularVelocity = spin, .linearDamping = body.getLinearDamping(), .angularDamping = body.getAngularDamping(), .gravityScale = body.getGravityScale(), .locks = body.getMotionLocks(), .bullet = body.isBullet(), .continuousThreshold = body.getContinuousThreshold(), .fastRotation = simulation.hasFastRotation(body.getId()), .sleepEnabled = body.isSleepEnabled(), .sleepVelocity = body.getSleepVelocity()};
+    const bool enabled = body.isEnabled();
 
     // Cells that meet near the impact point leave slivers thinner than the simulation of the world holds, which add nothing to the collision and are left out. A failure halfway, such as a triangulation that fails, leaves the body whole.
     std::vector<Body2D> fragments;
@@ -128,6 +129,7 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
             placed.shape = CollisionShape2D::make(std::move(compound));
             placed.linearVelocity = velocity + math::Vec2{-spin * offset.y, spin * offset.x};
             fragments.push_back(world.addBody(placed));
+            fragments.back().setEnabled(enabled);
         }
     } catch (...) {
         for (Body2D& fragment : fragments) {

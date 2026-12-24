@@ -156,7 +156,7 @@ world.debugRays = false
 
 #### physics2d.fracture(body, options)
 
-Replaces a body with one body per piece of the polygons and boxes of its shape, and returns the pieces. They keep the type, material, filter and motion of the body. The pieces are the Voronoi cells of random points inside the body, which gather around the impact point when there is one.
+Replaces a body with one body per piece of the polygons and boxes of its shape, and returns the pieces. They keep the type, material, filter, motion, locks, events and flags of the body, so the pieces of a sensor are sensors and those of a body that is off are off. The sensor parts of a solid body do not break and go with it. The pieces are the Voronoi cells of random points inside the body, which gather around the impact point when there is one.
 
 Cells that meet near the impact point can leave slivers thinner than the simulation of the world holds, about 0.02 meters with the backend `box2d`. They add nothing to the collision, so they are left out, and a fracture into many pieces never fails on them. A body without polygons or boxes in its shape, or whose pieces would all be slivers, stays as it is, and the function returns an empty list. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 

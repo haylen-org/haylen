@@ -283,6 +283,33 @@ TEST_F(Destruction2DTest, ShatteringReplacesABodyWithMovingPieces) {
     EXPECT_EQ(world.getBodyCount(), bodies);
 }
 
+TEST_F(Destruction2DTest, PiecesStayOutOfTheSimulationOrPassableAsTheirBodyWas) {
+    // The pieces of a body that is off stay off, those of a sensor stay sensors, and what a sensor part covers breaks into nothing.
+    const std::shared_ptr<const CollisionShape2D> box = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 40.0F}});
+    Body2D off = world.addBody({.shape = box});
+    off.setEnabled(false);
+    Body2D ghost = world.addBody({.type = Body2D::Type::Kinematic, .shape = box, .sensor = true, .events = {.sensor = true}, .locks = {.rotation = true}, .sleepEnabled = false});
+    Body2D watcher = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Compound{.children = {{.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}})}, {.shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 200.0F}}), .sensor = true}}})});
+    const std::vector<Body2D> resting = Fracture2D::shatter(off, {.pieces = 4});
+    ASSERT_FALSE(resting.empty());
+    EXPECT_TRUE(std::ranges::none_of(resting, &Body2D::isEnabled));
+
+    const std::vector<Body2D> passable = Fracture2D::shatter(ghost, {.pieces = 4});
+    ASSERT_FALSE(passable.empty());
+    for (const Body2D& piece : passable) {
+        EXPECT_TRUE(piece.isSensor());
+        EXPECT_TRUE(piece.getEvents().sensor);
+        EXPECT_TRUE(piece.getMotionLocks().rotation);
+        EXPECT_FALSE(piece.isSleepEnabled());
+    }
+
+    const std::vector<Body2D> solid = Fracture2D::shatter(watcher, {.pieces = 4});
+    ASSERT_FALSE(solid.empty());
+    for (const Body2D& piece : solid) {
+        EXPECT_LT(piece.getBounds().width, 30.0F);
+    }
+}
+
 TEST_F(Destruction2DTest, ShatteringIntoManyPiecesLeavesOutOnlySlivers) {
     // Thirty cells gathered around the impact meet in slivers thinner than the simulation of the world holds, which the fracture leaves out instead of failing, and the pieces keep nearly all the mass, short of slivers and of dust below the minimum area.
     const std::shared_ptr<const CollisionShape2D> box = CollisionShape2D::make(CollisionShape2D::Box{{80.0F, 80.0F}});
