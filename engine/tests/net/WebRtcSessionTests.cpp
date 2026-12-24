@@ -111,6 +111,22 @@ TEST_F(WebRtcSessionTest, HandsTheAppTheFailureOfAConnectionAndConnectsAgainAfte
     EXPECT_NO_THROW(session->connect(1));
 }
 
+// A friend who closes the laptop in the middle of a match leaves it once, so an app that connects again after a failure and after a player left does it once.
+TEST_F(WebRtcSessionTest, TellsTheEndOfAnOpenConnectionOnlyAsThePlayerWhoLeaves) {
+    const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {});
+    const Peer peer = session->addPeer(Peer::Role::Member, 1);
+    session->connect(2);
+    report(platform::PeerConnectionsClient::EventKind::Opened);
+    report(platform::PeerConnectionsClient::EventKind::Failed, "The other player is silent.");
+    report(platform::PeerConnectionsClient::EventKind::Closed);
+
+    EXPECT_TRUE(readEvents(*session).empty());
+    std::vector<Peer::EventKind> kinds;
+    peer.receive([&kinds](const Peer::Event& event) { kinds.push_back(event.kind); });
+    EXPECT_EQ(kinds, (std::vector<Peer::EventKind>{Peer::EventKind::Joined, Peer::EventKind::Left}));
+    EXPECT_NO_THROW(session->connect(2));
+}
+
 // A player who closed the game never answers, and an app that hears of it may try again or give up.
 TEST_F(WebRtcSessionTest, FailsAConnectionThatNobodyAnswersOnce) {
     const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {.signalTimeout = 2.0});

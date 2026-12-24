@@ -85,6 +85,7 @@ class WebRtcWire final : public std::enable_shared_from_this<WebRtcWire> {
     void hearChannelOpened();
     void hearSignal(std::string text);
     void hearState(rtc::PeerConnection::State state);
+    [[nodiscard]] bool hasOpened();
 
     // Reports the end of the connection once, with the sentence of its failure when it failed.
     void end(std::string failure = {});

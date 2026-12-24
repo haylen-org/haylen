@@ -17,6 +17,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Crypto.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/net/Failure.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/WebRtcPeer.hpp"
@@ -202,8 +203,15 @@ void WebRtcSession::drop(std::uint32_t player) {
     links.erase(found);
 }
 
+// The app hears of the end of a connection that opened as the player who leaves, and only the log says why.
 void WebRtcSession::giveUp(std::uint32_t player, Failure::Code code, const std::string& reason) {
+    const bool opened = reaches(player);
     drop(player);
+    if (opened) {
+        core::Log::info("The connection to the player {} ended. {}", player, reason);
+        return;
+    }
+
     notices.add({.kind = EventKind::Failed, .player = player, .code = code}, std::as_bytes(std::span(reason)));
 }
 
@@ -333,6 +341,11 @@ void WebRtcSession::hear(std::uint32_t player, const platform::PeerConnectionsCl
         return;
     case platform::PeerConnectionsClient::EventKind::Failed:
         link.failed = true;
+        if (link.joined) {
+            core::Log::info("The connection to the player {} ended. {}", player, event.text);
+            return;
+        }
+
         notices.add({.kind = EventKind::Failed, .player = player}, text);
         return;
     case platform::PeerConnectionsClient::EventKind::Closed:

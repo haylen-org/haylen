@@ -225,6 +225,8 @@ Makes a session of direct connections over UDP between the player of this native
 | `signalTimeout` | number | `15` | The seconds that a connection waits for the signal of the other player, above `0`, before it [fails](#sessionreceive) with the code `timeout`. |
 | `maxPacketsPerSecond` | number | `2000` | The packets that a connection takes from the other player in a second, above `0`, with a burst of one second. It drops the rest. |
 
+The two waits cover the two halves of a connection. `signalTimeout` counts before the players reach each other, and a friend who never opened the game ends it with `failed`. `timeout` counts once they play, and a friend who closed the laptop leaves the [peer](#peer) after it, with the event `left`.
+
 ```lua
 local net = require('haylen.net')
 
@@ -309,6 +311,8 @@ Makes a session of WebRTC connections between the player of this app and other p
 | `iceServers` | table | `{}` | The STUN and TURN servers that find the way between the networks of the players, each a table with `urls`, a list of addresses, and for a TURN server `username` and `credential`. A native app reaches a TURN server over UDP alone. |
 | `localAddresses` | boolean | `false` | Whether the signals also name the addresses of the player inside its own network, and whether the session connects to such addresses of another player, so two players of one network reach each other. Whoever receives the signals learns them. The page of a browser hides its own behind random names. |
 | `signalTimeout` | number | `15` | The seconds that a connection waits for the signal of the other player, above `0`, before it [fails](#sessionreceive) with the code `timeout`. |
+
+The option `signalTimeout` counts only before the players reach each other, and a friend who never opened the game ends it with `failed`. WebRTC itself watches an open connection and has no option for its wait. A friend who closed the laptop in the middle of a match leaves the [peer](#peer) with the event `left`, after at most about 30 seconds of silence.
 
 ```lua
 local net = require('haylen.net')
@@ -1446,7 +1450,7 @@ Returns the list of what the session asks of the app since the last call, in ord
 | `timeout` | The other player answered no signal within `signalTimeout` seconds. |
 | `badData` | A signal of the other player is broken. |
 
-Each connection that does not open tells one failure. The [network architecture guide](../network/architecture.md#a-connection-that-does-not-open) shows how an app tries again or gives up.
+Each connection that does not open tells one failure. The end of a connection that opened is no failure here: the peer hears that the player [left](#peer), and the log says why. The [network architecture guide](../network/architecture.md#a-connection-that-does-not-open) shows how an app tries again or gives up.
 
 ```lua
 for _, item in ipairs(session:receive()) do

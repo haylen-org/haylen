@@ -10,6 +10,7 @@
 #include "haylen/core/Hex.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Log.hpp"
 
 namespace haylen::net {
 
@@ -520,8 +521,15 @@ void DirectExchange::leave(std::uint32_t player) {
     links.erase(player);
 }
 
+// The app hears of the end of a connection that opened as the player who leaves, and only the log says why.
 void DirectExchange::giveUp(std::uint32_t player, Failure::Code code, std::string reason) {
+    const bool opened = reaches(player);
     leave(player);
+    if (opened) {
+        core::Log::info("The connection to the player {} ended. {}", player, reason);
+        return;
+    }
+
     notices.push_back({.kind = SignalledSession::EventKind::Failed, .player = player, .text = std::move(reason), .code = code});
 }
 

@@ -352,7 +352,7 @@ local function readSession(session, socket)
 end
 ```
 
-A player who joined and then left tries again the same way, with `connect` once the peer told that the player left.
+A connection that opened never ends with `failed`. When it breaks, such as when a friend closes the laptop in the middle of a match, the peer hears that the player left, and the app tries again the same way, with `connect`. A direct session notices the silence after its `timeout`, 5 seconds by default, and WebRTC after at most about 30 seconds, which no option changes. A game that must know sooner sends a small message a few times in a second and counts the time since the last one it got.
 
 ### The connections of each platform
 

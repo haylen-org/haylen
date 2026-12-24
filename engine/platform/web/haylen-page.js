@@ -4433,7 +4433,8 @@ class HaylenPeerConnections {
         };
         connection.onconnectionstatechange = () => {
             if (connection.connectionState === "failed") {
-                this.fail(id, "The WebRTC connection found no way to the other player, such as through a TURN server.");
+                const opened = entry.open === entry.channels.length;
+                this.fail(id, opened ? "The WebRTC connection heard nothing of the other player any more, such as after a loss of the network." : "The WebRTC connection found no way to the other player, such as through a TURN server.");
             }
         };
         entry.channels = HaylenPeerConnections.kChannels.map((options, channel) => {

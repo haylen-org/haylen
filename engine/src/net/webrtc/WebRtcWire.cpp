@@ -218,6 +218,11 @@ void WebRtcWire::hearChannelOpened() {
     }
 }
 
+bool WebRtcWire::hasOpened() {
+    const std::scoped_lock lock(reporting);
+    return openChannels == channels.size();
+}
+
 void WebRtcWire::hearSignal(std::string text) {
     const std::scoped_lock lock(reporting);
     waiting.add(EventKind::Signal, text);
@@ -225,6 +230,11 @@ void WebRtcWire::hearSignal(std::string text) {
 
 void WebRtcWire::hearState(rtc::PeerConnection::State state) {
     if (state == rtc::PeerConnection::State::Failed) {
+        if (hasOpened()) {
+            end("The WebRTC connection heard nothing of the other player any more, such as after a loss of the network.");
+            return;
+        }
+
         const std::string sentence = "The WebRTC connection found no way to the other player, such as through a TURN server.";
         end(failureHint.empty() ? sentence : sentence + " " + failureHint);
         return;
