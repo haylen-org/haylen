@@ -26,8 +26,6 @@ class ContractBackend2D final : public Backend2D {
     }
 
   private:
-    // Throws `std::runtime_error` for an answer of the plugin without a mesh.
-
     Backend2DClient client;
     std::string name;
 };

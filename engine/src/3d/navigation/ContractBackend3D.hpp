@@ -26,8 +26,6 @@ class ContractBackend3D final : public Backend3D {
     }
 
   private:
-    // Throws `std::runtime_error` for an answer of the plugin without a mesh.
-
     Backend3DClient client;
     std::string name;
 };
