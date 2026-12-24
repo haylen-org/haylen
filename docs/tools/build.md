@@ -988,6 +988,10 @@ A gradient of SVG lays itself out in the bounding box of its shape, unless it se
 
 NanoSVG reads a style, such as the attribute `style` or the rules of a `<style>` element, one declaration at a time between semicolons, and trims the spaces at its ends. A declaration that holds nothing but spaces, such as the rule `.empty { }`, ends one byte past its text, so NanoSVG reads memory after the end of the style, as the fuzzer of the vector images shows. The patch trims each declaration and each name inside its own bytes.
 
+#### harfbuzz-shared-pool.patch
+
+A list of HarfBuzz that cannot grow hands back an item of a pool of memory that the whole process shares, and `Crap` clears that item each time code asks for it. The function `push_or_fail` asks for it after every push only to compare its address, so the rasterizer of HarfBuzz writes to the shared pool for every edge of a glyph. The engine rasterizes glyphs on several workers at once, so those writes race, as ThreadSanitizer reports. The patch compares the address of the pool without writing to it.
+
 #### jolt-x86-instructions.patch
 
 Jolt picks the x86 instructions it compiles with from the generator and the machine that builds, not from the target. It gives them to MSVC only under the Visual Studio generator, so a Windows build with Ninja compiles Jolt with SSE2 alone, and an x86_64 slice of an Apple platform built on an Apple silicon Mac takes no x86 flags at all. The patch picks the flags of MSVC by the architecture of its compiler and takes an x86_64 slice of an Apple platform as x86, so every build of one target compiles Jolt with the same instructions.

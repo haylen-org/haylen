@@ -347,10 +347,16 @@ CPMAddPackage(
 haylen_license(msdfgen NAME "msdfgen" SPDX MIT FILES "${msdfgen_SOURCE_DIR}/LICENSE.txt" TARGETS haylen-msdfgen PACKAGES msdfgen)
 
 # HarfBuzz shapes text with the OpenType tables of its font: ligatures, contextual forms, mark positioning and kerning.
+# HarfBuzz writes to memory that every thread shares whenever its rasterizer adds an edge, while the engine rasterizes glyphs on several workers, so a patch compares the address of that memory without writing to it.
+set(harfbuzz_patches "${CMAKE_CURRENT_LIST_DIR}/patches/harfbuzz-shared-pool.patch")
+set(harfbuzz_hash 968536e9abd782f07f7954044c0c4020199fcdd39b41d221ec42d2a3be4a44df)
+haylen_patched_package_key(harfbuzz_cache_key ${harfbuzz_hash} ${harfbuzz_patches})
 CPMAddPackage(
   NAME harfbuzz
   URL "https://github.com/harfbuzz/harfbuzz/releases/download/15.0.0/harfbuzz-15.0.0.tar.xz"
-  URL_HASH SHA256=968536e9abd782f07f7954044c0c4020199fcdd39b41d221ec42d2a3be4a44df
+  URL_HASH SHA256=${harfbuzz_hash}
+  PATCHES ${harfbuzz_patches}
+  CUSTOM_CACHE_KEY ${harfbuzz_cache_key}
   DOWNLOAD_ONLY YES
 )
 haylen_license(harfbuzz NAME "HarfBuzz" SPDX MIT-Modern-Variant FILES "${harfbuzz_SOURCE_DIR}/COPYING" TARGETS haylen-harfbuzz PACKAGES harfbuzz)

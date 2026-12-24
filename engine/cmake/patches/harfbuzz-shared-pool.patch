@@ -1,0 +1,12 @@
+--- a/src/hb-vector.hh
++++ b/src/hb-vector.hh
+@@ -350,7 +350,8 @@
+   HB_ALWAYS_INLINE_VECTOR_ALLOCS
+   bool push_or_fail (Args&&... args)
+   {
+-    return push (std::forward<Args> (args)...) != std::addressof (Crap (Type));
++    /* The address of the pool alone tells a push that failed, since "Crap" writes to the pool that every thread shares. */
++    return push (std::forward<Args> (args)...) != reinterpret_cast<Type *> (_hb_CrapPool);
+   }
+   template <typename... Args>
+   HB_ALWAYS_INLINE_VECTOR_ALLOCS
