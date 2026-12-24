@@ -156,12 +156,17 @@ The struct `EngineFixture::Options` has these options:
 - `developmentServer` names the WebSocket address of a development server that the session connects to, as the player does with `--dev-server`. The package then plays under an `io::OverlayPackage` that takes the files the server sends, as the runtime of the web plays it.
 - `folder` names the folder of an app that the command line of the player names, which the player plays instead of the package of the fixture and watches in development.
 - `arguments` gives the launch arguments of the app, which the command line of the player gives after `--`.
+- `link` gives the link that opens the app, which the system gives the process that it launches for the link.
 - `haltable` set to `false` keeps the debugger from halting the frames, the way a web page plays.
 - `audioOutput` gives the mixer a device that opens through the `audio::OutputClient` of an output of the test.
+- `audioRoute` gives the mixer the route of the output, a `platform::AudioRouteClient` of the test.
+- `nativeViews` and `nativeHandles` give the platform the native views and the handles of a window of the test, which a fixture without them leaves out.
 - `gpuDevice` makes the GPU device that draws the engine instead of the null device, which [the GPU tests](#the-gpu-tests) use for the reference scenes.
 - `nativeParts` set to `false` plays the apps without native parts of plugins, through `removeNativeParts()` of the device.
 - `wrapPackage` wraps the package that the engine plays, such as in a package that records where the engine reads its files.
 - `processPlugins` adds the plugins of the process of the fixture, which start with every launch phase before the first engine.
+- `appPlugins` and `nativeLibraries` add the plugins of the contract and the native libraries that the executable of an app links in.
+- `appVariant` names the product of the app that the process runs, the app itself by default.
 
 | Member | Purpose |
 | --- | --- |
@@ -172,7 +177,10 @@ The struct `EngineFixture::Options` has these options:
 | `frames(count, seconds)` | Plays `count` frames of `seconds` each through the player, one sixtieth of a second by default. The player acts on a restart or a launch that a frame asks for once the frame ends, so a test that reads such a request plays the frames of the engine itself, with `engine().frame(seconds)` or `frameEngineUntil`. |
 | `frameUntil(condition, timeout)` | Plays frames until `condition` returns `true` or the timeout passes, ten seconds by default. It lets worker threads run between frames. It returns whether the condition was met. |
 | `frameEngineUntil(condition, timeout)` | Plays frames on the engine itself until `condition` returns `true` or the timeout passes, so a restart or a launch that a frame asks for stays for the test to read. It returns whether the condition was met. |
-| `readShaders3D()` | Starts reading the shader packages of 3D, as the first view of an app does, and plays frames until they are read, so the views of the next frame draw. It returns whether they were read within the bound of `frameUntil`. |
+| `developmentSession()` | The `platform::DevelopmentSession` of the player, which throws for a fixture that runs outside development. |
+| `handleEvent(event)` | Sends the engine an event of the platform at the moment of the fixture, so the speeds that the UI measures follow the frames that the test plays and not the time of the machine. |
+| `readPackages3D()` | Starts reading the shader packages of 3D, as the first view of an app does, and plays frames until they are read, so the views of the next frame draw. It returns whether they were read within the bound of `frameUntil`. |
+| `readShaders3D()` | Does the same and plays on until the compute programs that views run compiled too, so every view draws through them from its first frame. It returns whether both ended within their bounds. |
 
 The class `haylen::test::LuaFixture` of `engine/lua/tests/support/` is the engine fixture of the tests that run Lua. It adds an empty `source/main.lua` unless the map has one, runs a `lua::Application` unless the test gives another application, at the start and at every restart, and adds these members:
 
@@ -181,7 +189,6 @@ The class `haylen::test::LuaFixture` of `engine/lua/tests/support/` is the engin
 | `lua()` | The `lua_State*` of the app. |
 | `lua(source)` | Runs a chunk named `test` and returns its first result converted with `tostring`, or `error: ` followed by the message when it fails. |
 | `runLua(source)` | Runs a chunk and throws `std::runtime_error` when it fails, for setup code. |
-| `developmentSession()` | The `platform::DevelopmentSession` of the player, which throws for a fixture that runs outside development. |
 
 The folder `support/` holds the other shared helpers.
 
