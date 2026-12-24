@@ -762,7 +762,6 @@ void Player::cleanup() {
 void Player::launch() {
     App app = std::exchange(pending, {});
     playing = app.playing;
-    static_cast<void>(reported.setPaused(false));
 
     if (DevelopmentSession* session = launches.getDevelopmentSession()) {
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(app.package));
@@ -828,6 +827,7 @@ void Player::launchWhenReady() {
             return;
         }
     } catch (const std::exception& error) {
+        waiting = false;
         fail(core::ExceptionText::describe(error));
         return;
     }
@@ -922,9 +922,10 @@ void Player::hand(const Event& event) {
     }
 }
 
-// The package of the last playing app stays around, so a restart after a stop brings that app back.
+// The package of the last playing app stays around, so a restart after a stop brings that app back. The pause of a page ends with the app that it paused, so the frames go on while the next app waits for its GPU device.
 void Player::replace(App app) {
     close();
+    static_cast<void>(reported.setPaused(false));
 
     if (app.playing) {
         package = app.package;

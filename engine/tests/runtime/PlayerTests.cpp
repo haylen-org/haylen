@@ -55,6 +55,7 @@
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
+#include "runtime/GraphicsStartup.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
@@ -113,6 +114,7 @@ class PlayerTest : public ::testing::Test {
         SurfaceNotFollowed = 15,
         AppPluginsMissed = 16,
         PipelinesMisplaced = 17,
+        NextAppMissed = 18,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -612,6 +614,54 @@ class PlayerTest : public ::testing::Test {
         return replaced && ended ? Outcome::Clean : Outcome::DeviceNotReplaced;
     }
 
+    // Starts an app again while the page that plays it pauses it and the platform has no GPU device ready yet, and tells whether it plays once the device is ready, and whether an app after it that no graphics API starts for ends with one failure in the log.
+    [[nodiscard]] static Outcome restartPaused(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Paused App"})");
+        bool broken = false;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        // clang-format off
+        create(arguments, [&broken](const gpu::DeviceOptions&) {
+            if (broken) {
+                throw std::runtime_error("The GPU of the test makes no more devices.");
+            }
+
+            return std::make_unique<gpu::NullDevice>();
+        });
+        // clang-format on
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        Player::setPaused(true);
+        devicesReady = false;
+        Player::restart();
+        Player::frame(1.0 / 60.0);
+        const bool waited = startedEngines.size() == 1 && Player::getEngine() == nullptr;
+        devicesReady = true;
+        Player::frame(1.0 / 60.0);
+        const bool started = startedEngines.size() == 2 && Player::isPlaying() && !Player::isPaused();
+
+        broken = true;
+        int failures = 0;
+        // clang-format off
+        const test::LogListener listener([&failures](core::Log::Level, std::string_view line) {
+            failures += line.find(GraphicsStartup::kFailure) != std::string_view::npos ? 1 : 0;
+        });
+        // clang-format on
+        Player::restart();
+        Player::frame(1.0 / 60.0);
+        Player::frame(1.0 / 60.0);
+        const bool ended = Player::getEngine() == nullptr && failures == 1;
+        Player::cleanup();
+        return waited && started && ended ? Outcome::Clean : Outcome::NextAppMissed;
+    }
+
     // Plays an app, and tells whether its GPU device keeps its pipelines in the cache folder of the app, under the version of the app.
     [[nodiscard]] static Outcome placePipelines(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -815,6 +865,12 @@ TEST_F(PlayerTest, PlaysAnAppThatTheEmbedderDrivesThroughTheContract) {
 TEST_F(PlayerTest, GoesOnWithTheAppOnTheReplacementOfALostDevice) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(loseDevices))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// A page pauses the app that plays, not the one that takes its place, which starts as soon as the platform has its GPU device, and an app that no graphics API starts for fails once.
+TEST_F(PlayerTest, StartsTheNextAppAfterAPausedOneAndFailsOnceWithoutAGraphicsApi) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(restartPaused))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // The pipelines that a device compiled are data of the app that the system may delete, and an app that was updated never reads those of its earlier build.
