@@ -89,7 +89,7 @@ Session::Location Session::locateStage() const {
 }
 
 // The point lies on the floor of the space `stage`, where the bounds are, and a point inside them takes the distance to their nearest edge as it is.
-float Session::measureBounds(const Pose& stage, math::Vec3 point) const noexcept {
+float Session::measureBounds(const Pose& stage, math::Vec3 point) const {
     const math::Vec3 local = stage.orientation.getInverse().rotate(point - stage.position);
     const math::Vec2 floor{local.x, local.z};
     float nearest = std::numeric_limits<float>::infinity();

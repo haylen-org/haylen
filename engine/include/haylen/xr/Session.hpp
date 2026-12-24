@@ -461,7 +461,7 @@ class Session final {
     void readBounds();
     void followBounds();
     [[nodiscard]] Location locateStage() const;
-    [[nodiscard]] float measureBounds(const Pose& stage, math::Vec3 point) const noexcept;
+    [[nodiscard]] float measureBounds(const Pose& stage, math::Vec3 point) const;
 
     // Whether the head of the person left or entered the bounds in the frame that began last, which the XR plugin publishes, and takes it.
     [[nodiscard]] std::optional<bool> takeBoundsCrossing() noexcept {
