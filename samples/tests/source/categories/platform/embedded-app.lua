@@ -31,7 +31,10 @@ App.gui = ui.mount(ui.column{align = 'center', gap = 20,
     ui.label{id = 'heard', text = 'Press here, then press a key'},
 })
 input.on('mouseDown', function(event) App.heard('press', {x = event.x, y = event.y}, string.format('Heard a press at %d, %d', event.x, event.y)) end)
-input.on('touchBegan', function(event) App.heard('press', {x = event.x, y = event.y}, string.format('Heard a finger at %d, %d', event.x, event.y)) end)
+input.on('touchBegan', function(event)
+    local finger = event.touches[1]
+    App.heard('press', {x = finger.x, y = finger.y}, string.format('Heard a finger at %d, %d', finger.x, finger.y))
+end)
 input.on('keyDown', function(event) App.heard('key', {key = event.key}, 'Heard the key ' .. event.key) end)
 embedded.send('ready', {})
 ]]
