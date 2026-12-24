@@ -268,8 +268,17 @@ TEST_P(GpuComputeTest, EndsTheCompileOfAProgramThatDoesNotCompile) {
 
     core::JobSystem compiles([](const std::string& error) { ADD_FAILURE() << error; });
     core::SerialQueue queue(compiles, core::JobSystem::Pool::Task);
-    const std::string_view profile = device().getLanguage() == Language::Dxil ? "cs_6_0" : "cs_5_0";
-    const Device::ProgramDesc broken{.compute = {.source = "This text is no program.", .entry = "main", .profile = profile}, .label = "haylen-test-broken"};
+
+    // A device whose programs are DXIL takes them as bytes, and every other one here as text.
+    constexpr std::string_view kText = "This text is no program.";
+    Device::StageCode stage{.entry = "main", .profile = "cs_5_0"};
+    if (device().getLanguage() == Language::Dxil) {
+        stage.bytecode = std::as_bytes(std::span(kText));
+    } else {
+        stage.source = kText;
+    }
+
+    const Device::ProgramDesc broken{.compute = stage, .label = "haylen-test-broken"};
     const Device::Preparation preparation = device().prepareProgram(broken, getPreparations());
     const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
     while (!preparation.isDone() && std::chrono::steady_clock::now() < deadline) {
