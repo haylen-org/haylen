@@ -2691,6 +2691,17 @@ class HaylenRuntime {
         this.appRefusal ||= message;
     }
 
+    // The address that the package of `packageUrl` came from, which names an app whose `haylen.json` names no identifier, or an empty text for the other packages of a page. The storage namespace of a page names its project whatever package plays, and the address of an object that the page made holds for one visit alone.
+    packageAddress() {
+        const { packageData, packageUrl } = this.options;
+        if (packageData || !packageUrl || this.userData.storageNamespace !== undefined) {
+            return "";
+        }
+
+        const address = new URL(packageUrl, self.document?.baseURI ?? self.location.href);
+        return address.protocol === "https:" || address.protocol === "http:" ? address.href : "";
+    }
+
     started() {
         console.debug("The runtime started the engine, which opens the graphics device of the app.");
         this.ready = true;

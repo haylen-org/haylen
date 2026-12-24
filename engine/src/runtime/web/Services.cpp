@@ -119,6 +119,10 @@ EM_JS(char*, haylen_js_app_refusal, (), {
     return stringToNewUTF8(Module.haylenRuntime.appRefusal);
 });
 
+EM_JS(char*, haylen_js_package_address, (), {
+    return stringToNewUTF8(Module.haylenRuntime.packageAddress());
+});
+
 EM_JS(char*, haylen_js_user_data_refusal, (), {
     return stringToNewUTF8(Module.haylenRuntime.userData.refusal);
 });
@@ -330,7 +334,10 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     std::error_code error;
     if (std::filesystem::exists(std::filesystem::path(kPagePackage), error)) {
         if (content::Bootstrap::find() == nullptr) {
-            return SdkShaders::mount(io::Package::open(kPagePackage), SdkShaders::find());
+            char* location = haylen_js_package_address();
+            std::string address(location);
+            std::free(location);
+            return SdkShaders::mount(io::Package::open(kPagePackage, address.empty() ? Editor::editorLocation() : std::move(address)), SdkShaders::find());
         }
 
         core::Log::warning("The release build of the app ignores the package that the page hands over, since it plays only its own release.");
