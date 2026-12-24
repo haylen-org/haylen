@@ -10,6 +10,8 @@
 #include "2d/physics/Backends2DService.hpp"
 #include "2d/physics/Bodies2DService.hpp"
 #include "2d/physics/BodyComponent2D.hpp"
+#include "2d/physics/Characters2DService.hpp"
+#include "2d/physics/Joints2DService.hpp"
 #include "2d/physics/Shapes2DService.hpp"
 #include "2d/physics/TreeWorlds2D.hpp"
 #include "2d/physics/WorldPart2D.hpp"
@@ -19,6 +21,9 @@
 #include "haylen/2d/physics/Backends2DClient.hpp"
 #include "haylen/2d/physics/Bodies2DClient.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/Characters2DClient.hpp"
+#include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/Joints2DClient.hpp"
 #include "haylen/2d/physics/Shapes2DClient.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
@@ -40,7 +45,7 @@
 
 namespace haylen::physics2d {
 
-Physics2DPlugin::Physics2DPlugin() : shapes(std::make_unique<Shapes2DService>()), worldsService(std::make_unique<Worlds2DService>(*this, *shapes)), bodiesService(std::make_unique<Bodies2DService>(*this, *worldsService)), backendsService(std::make_unique<Backends2DService>(backends, *worldsService, *shapes)), treeWorlds(std::make_shared<TreeWorlds2D>()) {}
+Physics2DPlugin::Physics2DPlugin() : shapes(std::make_unique<Shapes2DService>()), worldsService(std::make_unique<Worlds2DService>(*this, *shapes)), bodiesService(std::make_unique<Bodies2DService>(*this, *worldsService)), jointsService(std::make_unique<Joints2DService>(*worldsService, *bodiesService)), charactersService(std::make_unique<Characters2DService>(*worldsService)), backendsService(std::make_unique<Backends2DService>(backends, *worldsService, *shapes)), treeWorlds(std::make_shared<TreeWorlds2D>()) {}
 
 Physics2DPlugin::~Physics2DPlugin() = default;
 
@@ -50,6 +55,8 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(Backends2DClient::kName, backendsService->getObject());
     definition.provide(Bodies2DClient::kName, bodiesService->getObject());
+    definition.provide(Characters2DClient::kName, charactersService->getObject());
+    definition.provide(Joints2DClient::kName, jointsService->getObject());
     definition.provide(Shapes2DClient::kName, shapes->getObject());
     definition.provide(Worlds2DClient::kName, worldsService->getObject());
     definition.readSection(kSection);
@@ -65,6 +72,8 @@ void Physics2DPlugin::start(core::Engine& engine) {
     shapes->start(engine.getKernel().getLifetimes());
     worldsService->start(engine, lifetimes);
     bodiesService->start(engine);
+    jointsService->start(engine);
+    charactersService->start(engine);
     backendsService->start(lifetimes, *jobs);
     defaults.threads = std::min(static_cast<int>(jobs->getWorkerCount()), kDefaultThreads);
     const core::AppConfig& config = engine.getConfig();
@@ -83,6 +92,7 @@ void Physics2DPlugin::start(core::Engine& engine) {
     }
 
     engine.getTypes().add<Body2D>();
+    engine.getTypes().add<Joint2D>();
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     body = std::make_shared<BodyComponent2D>(engine.getTypes(), treeWorlds, categories);
@@ -103,6 +113,8 @@ void Physics2DPlugin::stop(core::Engine&) {
     }
 
     backendsService->stop();
+    charactersService->stop();
+    jointsService->stop();
     bodiesService->stop();
     worldsService->stop();
     shapes->stop();

@@ -1,15 +1,21 @@
 #include "2d/physics/JointBinding.hpp"
 
+#include <memory>
 #include <optional>
 #include <stdexcept>
 
+#include "2d/physics/BodyComponent2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua::physics2d {
 
@@ -315,8 +321,23 @@ int JointBinding::setAngularOffset(lua_State* L) {
     return 0;
 }
 
+// The object that C++ reaches by its properties is the joint, which keeps its world with it.
+lua::RegisteredObjects::Object JointBinding::findObject(lua_State* L, int index) {
+    const auto scripted = std::make_shared<ScriptedHandle<haylen::physics2d::Joint2D>>(lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, index));
+    return {.type = &lua::Runtime::getEngine(L).getTypes().get<haylen::physics2d::Joint2D>(), .pointer = std::shared_ptr<void>(scripted, &scripted->handle)};
+}
+
+HaylenInstance JointBinding::readObject(lua_State* L, int index) {
+    return {.type = lua::Runtime::getEngine(L).getTypes().get<haylen::physics2d::Joint2D>().getId(), .pointer = &lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, index).handle};
+}
+
+void JointBinding::pushObject(lua_State* L, const void* object) {
+    BodyComponent2DBinding::pushHandle(L, *static_cast<const haylen::physics2d::Joint2D*>(object));
+}
+
 void JointBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Joint2D>>(L).function("setLimits", &lua::Binding::native<&setLimits>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("type", &lua::Binding::native<&getType>).property("first", &lua::Binding::native<&getFirst>).property("second", &lua::Binding::native<&getSecond>).property("point", &lua::Binding::native<&getPoint>).property("secondPoint", &lua::Binding::native<&getSecondPoint>).property("force", &lua::Binding::native<&getForce>).property("torque", &lua::Binding::native<&getTorque>).property("linearSeparation", &lua::Binding::native<&getLinearSeparation>).property("angularSeparation", &lua::Binding::native<&getAngularSeparation>).property("constraintSpring", &lua::Binding::native<&getConstraintSpring>, &lua::Binding::native<&setConstraintSpring>).property("breakForce", &lua::Binding::native<&getBreakForce>, &lua::Binding::native<&setBreakForce>).property("breakTorque", &lua::Binding::native<&getBreakTorque>, &lua::Binding::native<&setBreakTorque>).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("angle", &lua::Binding::native<&getAngle>).property("position", &lua::Binding::native<&getPosition>).property("length", &lua::Binding::native<&getLength>).property("lower", &lua::Binding::native<&getLower>).property("upper", &lua::Binding::native<&getUpper>).property("motor", &lua::Binding::native<&getMotor>, &lua::Binding::native<&setMotor>).property("motorForce", &lua::Binding::native<&getMotorForce>).property("motorTorque", &lua::Binding::native<&getMotorTorque>).property("spring", &lua::Binding::native<&getSpring>, &lua::Binding::native<&setSpring>).property("restLength", &lua::Binding::native<&getRestLength>, &lua::Binding::native<&setRestLength>).property("linearOffset", &lua::Binding::native<&getLinearOffset>, &lua::Binding::native<&setLinearOffset>).property("angularOffset", &lua::Binding::native<&getAngularOffset>, &lua::Binding::native<&setAngularOffset>).meta("__eq", &lua::Binding::native<&equal>).install();
+    lua::RegisteredObjects::add<ScriptedHandle<haylen::physics2d::Joint2D>, haylen::physics2d::Joint2D>(L, kAccess);
 }
 
 } // namespace haylen::lua::physics2d

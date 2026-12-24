@@ -31,6 +31,9 @@ template <typename Types> class StepLog final {
             addBodies(Kind::BodyWake, world.getWokenBodies());
             addBodies(Kind::BodySleep, world.getSleepingBodies());
         }
+        if constexpr (requires { Kind::JointBreak; }) {
+            addBreaks(world.getJointBreaks());
+        }
     }
 
     [[nodiscard]] bool isEmpty() const noexcept {
@@ -89,6 +92,12 @@ template <typename Types> class StepLog final {
     template <typename Body> void addBodies(Kind kind, const std::vector<Body>& bodies) {
         for (const Body& body : bodies) {
             events.push_back(Event::toC({.kind = kind, .first = body.getId()}));
+        }
+    }
+
+    template <typename Break> void addBreaks(const std::vector<Break>& breaks) {
+        for (const Break& broken : breaks) {
+            events.push_back(Event::toC({.kind = Kind::JointBreak, .first = broken.first.getId(), .second = broken.second ? broken.second->getId() : 0, .joint = broken.joint.getId(), .load = Types::Convert::toContract(broken.load)}));
         }
     }
 

@@ -43,9 +43,9 @@ void BodyEvents2DBinding::pushEvent(lua_State* L, const BodyEvents2D::Event& eve
         Physics2DBinding::pushContact(L, event.contact);
     }
 
-    BodyComponent2DBinding::pushBody(L, event.contact.first);
+    BodyComponent2DBinding::pushHandle(L, event.contact.first);
     lua_setfield(L, -2, "body");
-    BodyComponent2DBinding::pushBody(L, event.contact.second);
+    BodyComponent2DBinding::pushHandle(L, event.contact.second);
     lua_setfield(L, -2, "other");
     if (event.node.isValid()) {
         lua::nodes::NodeBinding::pushNode(L, event.node);

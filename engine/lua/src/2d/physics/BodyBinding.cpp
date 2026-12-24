@@ -657,7 +657,7 @@ HaylenInstance BodyBinding::readObject(lua_State* L, int index) {
 }
 
 void BodyBinding::pushObject(lua_State* L, const void* object) {
-    BodyComponent2DBinding::pushBody(L, *static_cast<const haylen::physics2d::Body2D*>(object));
+    BodyComponent2DBinding::pushHandle(L, *static_cast<const haylen::physics2d::Body2D*>(object));
 }
 
 void BodyBinding::install(lua_State* L) {

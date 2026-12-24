@@ -4,6 +4,8 @@
 #include <string_view>
 
 #include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/lua/RegisteredObjects.hpp"
 
 struct lua_State;
 
@@ -17,6 +19,11 @@ class JointBinding final {
     [[nodiscard]] static haylen::physics2d::Joint2D::Options readOptions(lua_State* L, int index);
 
   private:
+    [[nodiscard]] static lua::RegisteredObjects::Object findObject(lua_State* L, int index);
+    [[nodiscard]] static HaylenInstance readObject(lua_State* L, int index);
+    static void pushObject(lua_State* L, const void* object);
+
+    static constexpr lua::RegisteredObjects::Access kAccess{.find = &findObject, .read = &readObject, .push = &pushObject};
     static constexpr std::array<std::string_view, 11> kOptionFields{"point", "secondPoint", "axis", "lower", "upper", "motor", "spring", "restLength", "collideConnected", "breakForce", "breakTorque"};
     static constexpr std::array<std::string_view, 2> kSpringFields{"frequency", "damping"};
     static constexpr std::array<std::string_view, 6> kMotorFields{"state", "targetVelocity", "targetPosition", "maxForce", "maxTorque", "spring"};

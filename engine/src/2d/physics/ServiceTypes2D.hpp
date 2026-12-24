@@ -13,6 +13,9 @@
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/ContactFilter2DClient.hpp"
 #include "haylen/2d/physics/ContactPoint2D.hpp"
+#include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/Joints2DClient.hpp"
+#include "haylen/2d/physics/Joints2DProvider.hpp"
 #include "haylen/2d/physics/QueryFilter2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/RaycastHit2D.hpp"
@@ -27,15 +30,19 @@
 
 namespace haylen::physics2d {
 
-// The types of 2D that the providers of the worlds and the bodies take, with the conversions that differ between the dimensions.
+// The types of 2D that the providers of the worlds, the bodies, the joints and the characters take, with the conversions that differ between the dimensions.
 struct ServiceTypes2D {
     using Provider = Worlds2DProvider;
     using Client = Worlds2DClient;
     using BodiesProvider = Bodies2DProvider;
     using BodiesClient = Bodies2DClient;
+    using JointsProvider = Joints2DProvider;
+    using JointsClient = Joints2DClient;
+    using Simulation = Simulation2DClient;
     using Convert = ContractTypes2D;
     using World = World2D;
     using Body = Body2D;
+    using Joint = Joint2D;
     using Node = nodes2d::Node2D;
     using Shape = CollisionShape2D;
     using RayBatch = RayBatch2D;
@@ -55,6 +62,10 @@ struct ServiceTypes2D {
 
     [[nodiscard]] static Body2D toBody(World2D& world, HaylenHandle body) noexcept {
         return {&world, body};
+    }
+
+    [[nodiscard]] static Joint2D toJoint(World2D& world, HaylenHandle joint) noexcept {
+        return {&world, joint};
     }
 
     [[nodiscard]] static std::int32_t toShapeIndex(std::optional<std::uint32_t> shape) noexcept {

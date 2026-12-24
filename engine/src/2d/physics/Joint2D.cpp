@@ -10,10 +10,37 @@
 #include "2d/physics/WorldSlots2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 
 namespace haylen::physics2d {
 
 Joint2D::Joint2D(World2D* owner, std::uint64_t handle) noexcept : world(owner), worldKey(owner != nullptr ? owner->key : 0), id(handle) {}
+
+void Joint2D::describe(core::TypeBuilder<Joint2D>& type) {
+    const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
+    const core::TypeDescriptor::Flags animated{.serialize = true, .animate = true};
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    type.name("Joint2D");
+    type.validity<&Joint2D::isValid>();
+    type.property<&Joint2D::getType>("type", {.flags = shown});
+    type.property<&Joint2D::getPoint>("point", {.flags = shown});
+    type.property<&Joint2D::getSecondPoint>("secondPoint", {.flags = shown});
+    type.property<&Joint2D::getLinearSeparation>("linearSeparation", {.flags = shown});
+    type.property<&Joint2D::getAngularSeparation>("angularSeparation", {.flags = shown, .unit = "radians"});
+    type.property<&Joint2D::getBreakForce, &Joint2D::setBreakForce>("breakForce", {.flags = kept});
+    type.property<&Joint2D::getBreakTorque, &Joint2D::setBreakTorque>("breakTorque", {.flags = kept});
+    type.property<&Joint2D::getTarget, &Joint2D::setTarget>("target", {.flags = animated});
+    type.property<&Joint2D::getAngle>("angle", {.unit = "radians"});
+    type.property<&Joint2D::getPosition>("position");
+    type.property<&Joint2D::getLength>("length");
+    type.property<&Joint2D::getLower>("lower");
+    type.property<&Joint2D::getUpper>("upper");
+    type.property<&Joint2D::getMotorForce>("motorForce");
+    type.property<&Joint2D::getMotorTorque>("motorTorque");
+    type.property<&Joint2D::getRestLength, &Joint2D::setRestLength>("restLength", {.flags = animated});
+    type.property<&Joint2D::getLinearOffset, &Joint2D::setLinearOffset>("linearOffset", {.flags = animated});
+    type.property<&Joint2D::getAngularOffset, &Joint2D::setAngularOffset>("angularOffset", {.flags = animated, .unit = "radians"});
+}
 
 World2D& Joint2D::checkedWorld() const {
     if (world != nullptr && !WorldSlots2D::isLive(worldKey)) {

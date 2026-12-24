@@ -1,10 +1,8 @@
 #pragma once
 
-struct lua_State;
+#include <lua.hpp>
 
-namespace haylen::physics2d {
-class Body2D;
-}
+#include "2d/physics/Physics2DBinding.hpp"
 
 namespace haylen::lua::physics2d {
 
@@ -19,8 +17,21 @@ class BodyComponent2DBinding final {
     // Keeps the physics world object at the index for the bodies of the components that build in its world.
     static void addWorld(lua_State* L, int index);
 
-    // Pushes the body, or nil once it is gone or while Lua holds no object of its physics world.
-    static void pushBody(lua_State* L, const haylen::physics2d::Body2D& body);
+    // Pushes a body or a joint, or nil once it is gone or while Lua holds no object of its physics world.
+    template <typename Handle> static void pushHandle(lua_State* L, const Handle& handle) {
+        if (!handle.isValid()) {
+            lua_pushnil(L);
+            return;
+        }
+
+        lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
+        if (lua_rawgetp(L, -1, handle.getWorld()) != LUA_TNIL) {
+            Physics2DBinding::push(L, -1, handle);
+            lua_replace(L, -2);
+        }
+
+        lua_replace(L, -2);
+    }
 
   private:
     // The physics world objects of the state, by the address of their world, held weakly, so a component hands out its body with the world object of its tree.

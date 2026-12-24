@@ -1,0 +1,117 @@
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `33e0144241a2e94d6686422c8a09242a7e539879359f1c2bb661330ad74ca5bb`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/2d/physics/CharacterMotion2DClient.hpp"
+#include "haylen/2d/physics/Characters2DClient.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::physics2d {
+
+// The base of an implementation of `haylen.physics2d.Characters2D`, whose object fills the table of the contract with the functions of the class.
+class Characters2DProvider {
+  public:
+    virtual ~Characters2DProvider() = default;
+
+    Characters2DProvider(const Characters2DProvider&) = delete;
+    Characters2DProvider& operator=(const Characters2DProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] Characters2DClient getClient() noexcept {
+        return Characters2DClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static Characters2DProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<Characters2DProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) = 0;
+    virtual void release(HaylenHandle character) = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 move(HaylenHandle character, haylen::math::Vec2 delta) = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 clip(HaylenHandle character, haylen::math::Vec2 velocity) = 0;
+    virtual void dropThrough(HaylenHandle character, float seconds) = 0;
+    virtual void setPosition(HaylenHandle character, haylen::math::Vec2 position) = 0;
+    [[nodiscard]] virtual CharacterMotion2DClient::State getState(HaylenHandle character) = 0;
+    [[nodiscard]] virtual CharacterMotion2DClient::Ground getGround(HaylenHandle character) = 0;
+    [[nodiscard]] virtual HaylenHandle getBody(HaylenHandle character) = 0;
+    virtual void configure(HaylenHandle character, const CharacterMotion2DClient::Options& options) = 0;
+
+  protected:
+    Characters2DProvider() = default;
+
+  private:
+    static HaylenResult createEntry(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DSimulation2DCharacterOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS2D_SIMULATION2D_CHARACTER_OPTIONS_TYPE, "haylen.physics2d.Simulation2D.CharacterOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Characters2DProvider*>(self)->getKnownChains(), Characters2DClient::kName, "create");
+            *result = static_cast<Characters2DProvider*>(self)->create(world, owner, Simulation2DClient::CharacterOptions::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult releaseEntry(void* self, HaylenHandle character, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "release", {}}, [&] { static_cast<Characters2DProvider*>(self)->release(character); });
+    }
+
+    static HaylenResult moveEntry(void* self, HaylenHandle character, HaylenVec2 delta, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "move", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<Characters2DProvider*>(self)->move(character, haylen::core::ContractValues::fromC(delta))); });
+    }
+
+    static HaylenResult clipEntry(void* self, HaylenHandle character, HaylenVec2 velocity, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "clip", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<Characters2DProvider*>(self)->clip(character, haylen::core::ContractValues::fromC(velocity))); });
+    }
+
+    static HaylenResult dropThroughEntry(void* self, HaylenHandle character, float seconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "dropThrough", {}}, [&] { static_cast<Characters2DProvider*>(self)->dropThrough(character, seconds); });
+    }
+
+    static HaylenResult setPositionEntry(void* self, HaylenHandle character, HaylenVec2 position, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "setPosition", {}}, [&] { static_cast<Characters2DProvider*>(self)->setPosition(character, haylen::core::ContractValues::fromC(position)); });
+    }
+
+    static HaylenResult getStateEntry(void* self, HaylenHandle character, HaylenPhysics2DCharacterMotion2DState* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "getState", {}}, [&] { *result = CharacterMotion2DClient::State::toC(static_cast<Characters2DProvider*>(self)->getState(character)); });
+    }
+
+    static HaylenResult getGroundEntry(void* self, HaylenHandle character, HaylenPhysics2DCharacterMotion2DGround* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "getGround", {}}, [&] { *result = CharacterMotion2DClient::Ground::toC(static_cast<Characters2DProvider*>(self)->getGround(character)); });
+    }
+
+    static HaylenResult getBodyEntry(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "getBody", {}}, [&] { *result = static_cast<Characters2DProvider*>(self)->getBody(character); });
+    }
+
+    static HaylenResult configureEntry(void* self, HaylenHandle character, const HaylenPhysics2DCharacterMotion2DOptions* options, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "configure", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_OPTIONS_TYPE, "haylen.physics2d.CharacterMotion2D.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Characters2DProvider*>(self)->getKnownChains(), Characters2DClient::kName, "configure");
+            static_cast<Characters2DProvider*>(self)->configure(character, CharacterMotion2DClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] static const HaylenPhysics2DCharacters2DTable& getTable() noexcept {
+        static constexpr HaylenPhysics2DCharacters2DTable table{.create = &Characters2DProvider::createEntry, .release = &Characters2DProvider::releaseEntry, .move = &Characters2DProvider::moveEntry, .clip = &Characters2DProvider::clipEntry, .dropThrough = &Characters2DProvider::dropThroughEntry, .setPosition = &Characters2DProvider::setPositionEntry, .getState = &Characters2DProvider::getStateEntry, .getGround = &Characters2DProvider::getGroundEntry, .getBody = &Characters2DProvider::getBodyEntry, .configure = &Characters2DProvider::configureEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::physics2d

@@ -1582,12 +1582,13 @@ endif()
 haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEADER haylen/2d/physics/Physics2DPlugin.hpp SOURCES
     src/2d/physics/BackendRegistry2D.cpp
     src/2d/physics/Backends2DService.cpp
-  src/2d/physics/Bodies2DService.cpp
+    src/2d/physics/Bodies2DService.cpp
     src/2d/physics/Body2D.cpp
     src/2d/physics/BodyComponent2D.cpp
     src/2d/physics/BodyEvents2D.cpp
     src/2d/physics/BodyOccluders2D.cpp
     src/2d/physics/Character2D.cpp
+    src/2d/physics/Characters2DService.cpp
     src/2d/physics/CollisionCategories2D.cpp
     src/2d/physics/CollisionShape2D.cpp
     src/2d/physics/ContactListener2D.cpp
@@ -1605,6 +1606,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/Grabber2D.cpp
     src/2d/physics/Hearing2D.cpp
     src/2d/physics/Joint2D.cpp
+    src/2d/physics/Joints2DService.cpp
     src/2d/physics/JointValidator2D.cpp
     src/2d/physics/LentBackend2D.cpp
     src/2d/physics/LentCharacterMotion2D.cpp

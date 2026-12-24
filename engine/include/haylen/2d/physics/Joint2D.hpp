@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -67,6 +68,9 @@ class Joint2D final {
     Joint2D() = default;
     // A handle remembers the key of its world, so it turns invalid once that world is destroyed, even after a new world takes its slot.
     Joint2D(World2D* owner, std::uint64_t handle) noexcept;
+
+    // Registers the properties of a joint, which plugins reach through `haylen.core.Types`. A property that the type of a joint lacks throws as its getter does, and the inspector shows those that every joint has.
+    static void describe(core::TypeBuilder<Joint2D>& type);
 
     [[nodiscard]] bool isValid() const noexcept;
 

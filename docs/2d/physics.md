@@ -1298,7 +1298,7 @@ The function `getOfTree` returns the physics world that the 2D nodes of a scene 
 | Find what lies on a line | `raycast`, `raycastAny`, `raycastAll`, and `raycastBatch` for many rays in one call over views of floats |
 | Find what a moving shape meets | `castShape`, `castShapeAny` and `castShapeAll`, with a shape of `haylen.physics2d.Shapes2D.create` |
 | Find what an area holds | `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` |
-| Hear the contacts, hits and sensors | `listen`, which hands over every event of a step in one list |
+| Hear the contacts, hits, sensors and broken joints | `listen`, which hands over every event of a step in one list |
 | Act before or after each step | `addStepHook` with an object of the interface `haylen.physics2d.StepHook2D` |
 | Move and push a body | `setTransform`, `moveTo`, `setLinearVelocity`, `setAngularVelocity`, `applyForce`, `applyImpulse`, `applyTorque` and `applyAngularImpulse` of `Bodies2D` |
 | Reach every other property of a body | `Bodies2D.getInstance`, whose object `haylen.core.Types` reads and writes by the names of [`Body2D`](../lua-api/physics2d.md#body2d) |
@@ -1342,11 +1342,48 @@ static HaylenResult windBlow(WindState* state, uint64_t tree, uint64_t node, Hay
 }
 ```
 
-A step hook and a listener run inside a step on the frame thread, and both may call every function of the two services: they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
+A step hook and a listener run inside a step on the frame thread, and both may call every function of these services and of [`Joints2D` and `Characters2D`](#joints-and-characters-from-plugins): they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
 
-The 2D physics plugin registers `Body2D` in the [type registry](../core/types.md) of the engine, by the property names that Lua gives a body. So the object of a body travels between plugins and scripts, a tool reads and writes a body by the names of its properties, and the inspector lists a body that C++ watches.
+The 2D physics plugin registers `Body2D` and `Joint2D` in the [type registry](../core/types.md) of the engine, by the property names that Lua gives a body. So the object of a body or a joint travels between plugins and scripts, a tool reads and writes a body by the names of its properties, and the inspector lists a body that C++ watches.
 
 A world that a script makes again with `physics2d.world(world, options)` ends the one before it, with the handles, the hooks and the listeners that a plugin had there. The plugin then asks `getOfTree` again.
+
+### Joints and characters from plugins
+
+The service `haylen.physics2d.Joints2D` joins the bodies of the app. The function `add` takes a world, an owner and the options of the [joint](#what-a-world-holds): its type, the first body, the second body or 0 for the world, and the point in the world where it holds them. Every other option may stay zero and then takes its default, such as no limits, no motor and no break force. The owner removes its joints as it ends, and the owner 0 leaves a joint until `remove`.
+
+| What a plugin wants | Functions of `Joints2D` |
+| --- | --- |
+| Add and remove a joint | `add` and `remove` |
+| Find the joints of a body, whoever added them | `listJoints` |
+| Read what a joint does | `getType`, `getBodies`, `getLoad`, `getValue` and `getVector`, such as the angle of a hinge or the two ends of a rope |
+| Drive a joint | `setMotor`, `setLimits`, `setSpring`, and `setVector` for the target of a target joint |
+| Hand a joint to a script and take one from it | `getInstance` and `fromInstance`, with the registered type `Joint2D` |
+
+A joint that breaks reaches `Worlds2D.listen` as an event of the kind `jointBreak`, with its handle, its bodies and the load that it held. A number that the type of a joint lacks, such as the length of a hinge, fails with `invalid` and a sentence that names the types that have it.
+
+This function of a plugin in C hangs a lamp from the ceiling on a rope that a hard pull breaks:
+
+```c
+static HaylenResult lampHang(LampState* state, HaylenHandle world, HaylenHandle lamp, HaylenVec2 hook, HaylenVec2 top, HaylenError* error) {
+    const HaylenPhysics2DJoints2DTable* joints = (const HaylenPhysics2DJoints2DTable*)state->joints.table;
+    HaylenPhysics2DJoints2DOptions options;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_PHYSICS2D_JOINTS2D_OPTIONS_TYPE;
+    options.motor.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_MOTOR_TYPE;
+    options.motor.spring.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_SPRING_TYPE;
+    options.spring.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_SPRING_TYPE;
+    options.type = HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_TYPE_DISTANCE;
+    options.first = lamp;
+    options.point = hook;
+    options.secondPoint = top;
+    options.hasSecondPoint = true;
+    options.breakForce = 5000.0F;
+    return joints->add(state->joints.self, world, state->owner, &options, &state->rope, error);
+}
+```
+
+The service `haylen.physics2d.Characters2D` makes [characters](#characters-on-slopes-and-steps) that walk. A plugin asks for a character with `create` and moves it once in each step with `move`, normally from a step hook. The function `clip` then takes the speed into the ground, the walls and the ceilings out of the velocity, `getState` tells where the character stands and what it touches, and `dropThrough` lets it fall through a one-way platform. The options of a character count as they are, so its radius, its height and its filter need values, and a filter of zeros lets it pass through everything. A character goes with `release`, with its owner or with its world, and its state joins the saved states of the world, so it rolls back with it.
 
 ### One-way rules
 

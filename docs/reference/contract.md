@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 371 of the contract.
+The engine follows version 372 of the contract.
 
 ## The context ai
 
@@ -10235,7 +10235,7 @@ In Lua: the module `haylen.particles3d` reaches it.
 
 ## The context physics2d
 
-The 2D physics of the engine, which the built-in plugin `haylen.physics2d` provides: the backends that simulate the worlds of an app, which plugins add and the app chooses by name, the simulation of one world with its bodies, joints and parts as handles, the shapes of bodies as handles, and the step hooks and helpers that plugins add to the worlds.
+The 2D physics of the engine, which the built-in plugin `haylen.physics2d` provides: the backends that simulate the worlds of an app, which plugins add and the app chooses by name, the simulation of one world with its bodies, joints and parts as handles, the worlds of the app with their bodies, joints and characters, the shapes of bodies as handles, and the step hooks and helpers that plugins add to the worlds.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.physics2d`.
 
@@ -11020,7 +11020,7 @@ In Lua: A backend simulates on the threads of the steps and the queries of its w
 
 ### `haylen.physics2d.StepHook2D`
 
-An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D` and `Bodies2D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics2d::StepHook2DClient` and implements it through `physics2d::StepHook2DProvider`.
+An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D`, `Bodies2D`, `Joints2D` and `Characters2D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics2d::StepHook2DClient` and implements it through `physics2d::StepHook2DProvider`.
 
 In Lua: Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics2d`, which takes a function.
 
@@ -11120,6 +11120,86 @@ How a force or an impulse acts, whose zero value pushes the center of mass and w
 | `point` | `vec2` | The point in the world. |
 | `keepsAsleep` | `bool` | Whether a force leaves a body that sleeps asleep, so it acts only on a body that is awake. An impulse always wakes the body. |
 
+### `haylen.physics2d.Characters2D`
+
+A singleton service. Characters that walk through the 2D worlds: upright capsules that move by the displacements that a plugin asks for and slide along what they hit. A character stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. Its state joins the saved states and the state hash of its world. The C++ layer calls it through `physics2d::Characters2DClient` and implements it through `physics2d::Characters2DProvider`.
+
+In Lua: Scripts make their characters with `world:addCharacter`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(world: handle<Worlds2D.World>, owner: owner, options: struct<Simulation2D.CharacterOptions>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a character in a world. Every option counts as it is, so a filter of zeros lets the character pass through everything, and the radius and the height need a value. The errors of the values are those of the characters of scripts. |
+| `release(character: handle<Character>)` | Nothing | `frame` | `invalid`, `stale` | Takes a character and its body out of the world. |
+| `move(character: handle<Character>, delta: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Moves a character by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move. |
+| `clip(character: handle<Character>, velocity: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Takes out of a velocity what pushes into the ground, the walls and the ceilings of the last move, which stops a fall on landing and a jump at a ceiling. |
+| `dropThrough(character: handle<Character>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Lets a character fall through every one-way platform for a time, and through a platform that it is still inside after that until it leaves it. |
+| `setPosition(character: handle<Character>, position: vec2)` | Nothing | `frame` | `invalid`, `stale` | Places a character and its body at once. |
+| `getState(character: handle<Character>)` | `struct<CharacterMotion2D.State>` | `frame` | `invalid`, `stale` | Returns where a character stands and what it touches since its last move. |
+| `getGround(character: handle<Character>)` | `struct<CharacterMotion2D.Ground>` | `frame` | `invalid`, `stale` | Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps. |
+| `getBody(character: handle<Character>)` | `handle<Simulation2D.Body>` | `frame` | `invalid`, `stale` | Returns the kinematic body that follows a character, which the queries that look around the character ignore. |
+| `configure(character: handle<Character>, options: struct<CharacterMotion2D.Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the steepest slope that a character walks up and how far below its feet it sticks to the floor. |
+
+### `haylen.physics2d.Joints2D`
+
+A singleton service. The joints of the 2D worlds, which plugins add between bodies, such as those that the `body2d` components of nodes built, read and drive. A joint is known by its world and its handle, and one that was removed, that broke or whose body is gone fails with `stale`. A number, a vector or a motor that the type of the joint lacks fails with `invalid` and a sentence that names the types that have it. The C++ layer calls it through `physics2d::Joints2DClient` and implements it through `physics2d::Joints2DProvider`.
+
+In Lua: Scripts add joints with `world:addJoint` and reach them through the `Joint2D` objects of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(world: handle<Worlds2D.World>, owner: owner, options: struct<Options>)` | `handle<Simulation2D.Joint>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a joint between two bodies, or between a body and the world. The errors of its values are those of the joints of scripts, such as a lower limit above the upper one. |
+| `remove(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | Nothing | `frame` | `invalid`, `stale` | Removes a joint, also one that a script added, and wakes its bodies. |
+| `listJoints(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, joints: sink<Simulation2D.JointEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes the joints of a body into the sink, whoever added them. |
+| `getType(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `enum<Simulation2D.JointType>` | `frame` | `invalid`, `stale` | Returns what a joint keeps. |
+| `getBodies(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.JointBodies>` | `frame` | `invalid`, `stale` | Returns the bodies of a joint. |
+| `getLoad(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.Load>` | `frame` | `invalid`, `stale` | Returns the force and the torque that a joint held its bodies with in the last step. |
+| `getValue(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointValue>)` | `f32` | `frame` | `invalid`, `stale`, `unsupported` | Returns a number of a joint, such as the angle of a hinge. |
+| `setValue(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointValue>, value: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a number of a joint and wakes its bodies: a break limit, where infinity takes the limit away, the rest length of a distance joint or the angular offset of a motor joint. The other numbers only read. |
+| `getVector(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointVector>)` | `vec2` | `frame` | `invalid`, `stale`, `unsupported` | Returns a point or a vector of a joint, such as the two points that a rope is drawn between. |
+| `setVector(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, which: enum<Simulation2D.JointVector>, value: vec2)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the target of a target joint or the linear offset of a motor joint and wakes the bodies. The points only read. |
+| `setLimits(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, lower: f32, upper: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes both limits of a hinge, a slider, a wheel or a distance joint, turns them on and wakes the bodies. |
+| `getMotor(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.Motor>` | `frame` | `invalid`, `stale` | Returns the motor of a joint. |
+| `setMotor(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, motor: struct<Simulation2D.Motor>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the motor of a joint and wakes its bodies, such as the wheels of a car that the player drives. |
+| `getSpring(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.Spring>` | `frame` | `invalid`, `stale` | Returns the spring of a joint. |
+| `setSpring(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, spring: struct<Simulation2D.Spring>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the spring of a joint and wakes its bodies. |
+| `getConstraintSpring(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.Spring>` | `frame` | `invalid`, `stale` | Returns the spring that holds a joint together, which every type has. |
+| `setConstraintSpring(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, spring: struct<Simulation2D.Spring>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the spring that holds a joint together, where a softer one lets the joint give, and wakes its bodies. |
+| `getInstance(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `instance` | `frame` | `invalid`, `stale` | Returns a joint as an object of the registered type `Joint2D`, which `haylen.core.Types` reads and writes and which reaches a script as a [`Joint2D`](../lua-api/physics2d.md#joint2d). The object is valid until the next call of this function. A script receives the joint once it holds its world, which `physics2d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `struct<JointOfWorld>` | `frame` | `invalid`, `stale` | Returns the joint that a script or another plugin hands over as an object of the registered type `Joint2D`. |
+
+#### The struct `Joints2D.Options` of physics2d
+
+A new joint, in which every field but the type and the first body may stay zero. The points and the axis are in world space as the bodies stand when the joint is made, and its angles and positions count from there.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<Simulation2D.JointType>` | What the joint keeps. |
+| `first` | `handle<Simulation2D.Body>` | The first body. |
+| `second` | `handle<Simulation2D.Body>` | The second body, or 0 for a joint that holds the first body to the world. |
+| `point` | `vec2` | Where the joint holds the first body. |
+| `secondPoint` | `vec2` | Where the joint holds the second body or the world, which `hasSecondPoint` turns on, and which is `point` without it. |
+| `hasSecondPoint` | `bool` | Whether the joint has a second point of its own. |
+| `axis` | `vec2` | The axis of a slider and of the suspension of a wheel, which need one that is not zero. |
+| `hasLimits` | `bool` | Whether `lower` and `upper` bound the joint. A joint without limits moves freely, and a distance joint keeps its rest length. |
+| `lower` | `f32` | The lower limit of a hinge in radians, or of a slider, a wheel or a distance joint in world units. |
+| `upper` | `f32` | The upper limit. |
+| `hasMotor` | `bool` | Whether the joint takes `motor`. A joint without it drives nothing, and a target or a motor joint pulls with as much force as it needs. |
+| `motor` | `struct<Simulation2D.Motor>` | The motor, whose most force and torque count as they are, so a motor of zeros has no strength. |
+| `spring` | `struct<Simulation2D.Spring>` | The spring of the joint, whose zeros keep a fixed joint rigid and give a target and a motor joint their own spring. |
+| `restLength` | `f32` | The length that a distance joint keeps, or 0 for the distance between its points. |
+| `collideConnected` | `bool` | Whether the bodies of the joint still touch each other. |
+| `breakForce` | `f32` | The force that breaks the joint, or 0 for a joint that no force breaks. |
+| `breakTorque` | `f32` | The torque that breaks the joint, or 0 for a joint that no torque breaks. |
+
+#### The struct `Joints2D.JointOfWorld` of physics2d
+
+A joint with its world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<Worlds2D.World>` | The world. |
+| `joint` | `handle<Simulation2D.Joint>` | The joint. |
+
 ### `haylen.physics2d.Shapes2D`
 
 A singleton service. The collision shapes of 2D physics as handles. Plugins make them for the shape casts and overlaps of `Worlds2D`, and a backend of a plugin reads the geometry of the shapes of bodies and queries. A shape never changes. The handle of a shape that a plugin made stays valid until `release`, and one that the engine hands a backend while a body or a query holds the shape. The C++ layer calls it through `physics2d::Shapes2DClient` and implements it through `physics2d::Shapes2DProvider`.
@@ -11215,7 +11295,7 @@ A new shape, of which its kind reads the fields that it has.
 
 ### `haylen.physics2d.Worlds2D`
 
-A singleton service. The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics2d::Worlds2DClient` and implements it through `physics2d::Worlds2DProvider`.
+A singleton service. The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies2D`, of `Joints2D` and of `Characters2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics2d::Worlds2DClient` and implements it through `physics2d::Worlds2DProvider`.
 
 In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with `world:addStepHook` and keep their states through `haylen.snapshots`.
 
@@ -11263,6 +11343,7 @@ What happened in a step.
 | `hit` | Two bodies hit each other faster than the threshold of hits of the world. |
 | `sensorBegin` | A body entered a sensor, which comes first. |
 | `sensorEnd` | A body left a sensor, which comes first. |
+| `jointBreak` | A force or a torque beyond its limit broke a joint, which is gone by then. |
 
 #### The struct `Worlds2D.World` of physics2d
 
@@ -11289,18 +11370,20 @@ Where a ray or a moving shape met the surface of a body.
 
 #### The struct `Worlds2D.Event` of physics2d
 
-What two bodies did in a step.
+What two bodies, or a joint, did in a step.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
 | `first` | `handle<Simulation2D.Body>` | The first body, which is the sensor of an event of a sensor. |
-| `second` | `handle<Simulation2D.Body>` | The second body, which is the visitor of a sensor. |
+| `second` | `handle<Simulation2D.Body>` | The second body, which is the visitor of a sensor, or 0 for a broken joint to the world. |
 | `firstShape` | `i32` | The child of the compound of the first body that met, or -1 for a body of another shape. |
 | `secondShape` | `i32` | The child of the compound of the second body that met, or -1. |
 | `normal` | `vec2` | The normal of the contact, which points from the first body toward the second, and zero for an event without a contact. |
 | `speed` | `f32` | How fast the bodies closed in along the normal. |
 | `points` | `list<struct<ContactFilter2D.ContactPoint>>` | The points where the bodies touch. |
+| `joint` | `handle<Simulation2D.Joint>` | The joint that broke, whose handle names no joint any more, or 0 for another event. |
+| `load` | `struct<Simulation2D.Load>` | The force and the torque that the joint held at the end of the step in which it broke, or zeros. |
 
 #### The struct `Worlds2D.StepEvents` of physics2d
 

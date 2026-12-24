@@ -1,6 +1,6 @@
 {
   "context": "physics2d",
-  "documentation": "The 2D physics of the engine, which the built-in plugin `haylen.physics2d` provides: the backends that simulate the worlds of an app, which plugins add and the app chooses by name, the simulation of one world with its bodies, joints and parts as handles, the shapes of bodies as handles, and the step hooks and helpers that plugins add to the worlds.",
+  "documentation": "The 2D physics of the engine, which the built-in plugin `haylen.physics2d` provides: the backends that simulate the worlds of an app, which plugins add and the app chooses by name, the simulation of one world with its bodies, joints and parts as handles, the worlds of the app with their bodies, joints and characters, the shapes of bodies as handles, and the step hooks and helpers that plugins add to the worlds.",
   "luaModules": [
     "haylen.physics2d"
   ],
@@ -3507,7 +3507,7 @@
     },
     {
       "name": "StepHook2D",
-      "documentation": "Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D` and `Bodies2D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.",
+      "documentation": "Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D`, `Bodies2D`, `Joints2D` and `Characters2D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.",
       "lua": {
         "reason": "Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics2d`, which takes a function."
       },
@@ -4293,6 +4293,867 @@
       ]
     },
     {
+      "name": "Characters2D",
+      "kind": "singleton",
+      "documentation": "Characters that walk through the 2D worlds: upright capsules that move by the displacements that a plugin asks for and slide along what they hit. A character stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. Its state joins the saved states and the state hash of its world.",
+      "lua": {
+        "reason": "Scripts make their characters with `world:addCharacter`."
+      },
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a character in a world. Every option counts as it is, so a filter of zeros lets the character pass through everything, and the radius and the height need a value. The errors of the values are those of the characters of scripts.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the character, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Simulation2D.CharacterOptions>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "handle<Character>",
+            "documentation": "The character."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Takes a character and its body out of the world.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ]
+        },
+        {
+          "name": "move",
+          "documentation": "Moves a character by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "delta",
+              "type": "vec2",
+              "documentation": "The displacement in world units."
+            }
+          ],
+          "returns": {
+            "type": "vec2",
+            "documentation": "How far the character went."
+          }
+        },
+        {
+          "name": "clip",
+          "documentation": "Takes out of a velocity what pushes into the ground, the walls and the ceilings of the last move, which stops a fall on landing and a jump at a ceiling.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "velocity",
+              "type": "vec2",
+              "documentation": "The velocity."
+            }
+          ],
+          "returns": {
+            "type": "vec2",
+            "documentation": "What is left of it."
+          }
+        },
+        {
+          "name": "dropThrough",
+          "documentation": "Lets a character fall through every one-way platform for a time, and through a platform that it is still inside after that until it leaves it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The time."
+            }
+          ]
+        },
+        {
+          "name": "setPosition",
+          "documentation": "Places a character and its body at once.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "The center of the character."
+            }
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns where a character stands and what it touches since its last move.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "struct<CharacterMotion2D.State>",
+            "documentation": "The state."
+          }
+        },
+        {
+          "name": "getGround",
+          "documentation": "Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "struct<CharacterMotion2D.Ground>",
+            "documentation": "The ground."
+          }
+        },
+        {
+          "name": "getBody",
+          "documentation": "Returns the kinematic body that follows a character, which the queries that look around the character ignore.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "handle<Simulation2D.Body>",
+            "documentation": "The body."
+          }
+        },
+        {
+          "name": "configure",
+          "documentation": "Changes the steepest slope that a character walks up and how far below its feet it sticks to the floor.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            },
+            {
+              "name": "options",
+              "type": "struct<CharacterMotion2D.Options>",
+              "documentation": "Both settings."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Joints2D",
+      "kind": "singleton",
+      "documentation": "The joints of the 2D worlds, which plugins add between bodies, such as those that the `body2d` components of nodes built, read and drive. A joint is known by its world and its handle, and one that was removed, that broke or whose body is gone fails with `stale`. A number, a vector or a motor that the type of the joint lacks fails with `invalid` and a sentence that names the types that have it.",
+      "lua": {
+        "reason": "Scripts add joints with `world:addJoint` and reach them through the `Joint2D` objects of `haylen.physics2d`."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "A new joint, in which every field but the type and the first body may stay zero. The points and the axis are in world space as the bodies stand when the joint is made, and its angles and positions count from there.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "enum<Simulation2D.JointType>",
+              "documentation": "What the joint keeps."
+            },
+            {
+              "name": "first",
+              "type": "handle<Simulation2D.Body>",
+              "documentation": "The first body."
+            },
+            {
+              "name": "second",
+              "type": "handle<Simulation2D.Body>",
+              "documentation": "The second body, or 0 for a joint that holds the first body to the world."
+            },
+            {
+              "name": "point",
+              "type": "vec2",
+              "documentation": "Where the joint holds the first body."
+            },
+            {
+              "name": "secondPoint",
+              "type": "vec2",
+              "documentation": "Where the joint holds the second body or the world, which `hasSecondPoint` turns on, and which is `point` without it."
+            },
+            {
+              "name": "hasSecondPoint",
+              "type": "bool",
+              "documentation": "Whether the joint has a second point of its own."
+            },
+            {
+              "name": "axis",
+              "type": "vec2",
+              "documentation": "The axis of a slider and of the suspension of a wheel, which need one that is not zero."
+            },
+            {
+              "name": "hasLimits",
+              "type": "bool",
+              "documentation": "Whether `lower` and `upper` bound the joint. A joint without limits moves freely, and a distance joint keeps its rest length."
+            },
+            {
+              "name": "lower",
+              "type": "f32",
+              "documentation": "The lower limit of a hinge in radians, or of a slider, a wheel or a distance joint in world units."
+            },
+            {
+              "name": "upper",
+              "type": "f32",
+              "documentation": "The upper limit."
+            },
+            {
+              "name": "hasMotor",
+              "type": "bool",
+              "documentation": "Whether the joint takes `motor`. A joint without it drives nothing, and a target or a motor joint pulls with as much force as it needs."
+            },
+            {
+              "name": "motor",
+              "type": "struct<Simulation2D.Motor>",
+              "documentation": "The motor, whose most force and torque count as they are, so a motor of zeros has no strength."
+            },
+            {
+              "name": "spring",
+              "type": "struct<Simulation2D.Spring>",
+              "documentation": "The spring of the joint, whose zeros keep a fixed joint rigid and give a target and a motor joint their own spring."
+            },
+            {
+              "name": "restLength",
+              "type": "f32",
+              "documentation": "The length that a distance joint keeps, or 0 for the distance between its points."
+            },
+            {
+              "name": "collideConnected",
+              "type": "bool",
+              "documentation": "Whether the bodies of the joint still touch each other."
+            },
+            {
+              "name": "breakForce",
+              "type": "f32",
+              "documentation": "The force that breaks the joint, or 0 for a joint that no force breaks."
+            },
+            {
+              "name": "breakTorque",
+              "type": "f32",
+              "documentation": "The torque that breaks the joint, or 0 for a joint that no torque breaks."
+            }
+          ]
+        },
+        {
+          "name": "JointOfWorld",
+          "documentation": "A joint with its world.",
+          "fields": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a joint between two bodies, or between a body and the world. The errors of its values are those of the joints of scripts, such as a lower limit above the upper one.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the joint, or 0 for one that stays until `remove`, until it breaks or until a body of it goes."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "handle<Simulation2D.Joint>",
+            "documentation": "The joint."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a joint, also one that a script added, and wakes its bodies.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ]
+        },
+        {
+          "name": "listJoints",
+          "documentation": "Writes the joints of a body into the sink, whoever added them.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "body",
+              "type": "handle<Simulation2D.Body>",
+              "documentation": "The body."
+            },
+            {
+              "name": "joints",
+              "type": "sink<Simulation2D.JointEntry>",
+              "documentation": "The sink of the joints."
+            }
+          ]
+        },
+        {
+          "name": "getType",
+          "documentation": "Returns what a joint keeps.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "enum<Simulation2D.JointType>",
+            "documentation": "The type."
+          }
+        },
+        {
+          "name": "getBodies",
+          "documentation": "Returns the bodies of a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation2D.JointBodies>",
+            "documentation": "The bodies."
+          }
+        },
+        {
+          "name": "getLoad",
+          "documentation": "Returns the force and the torque that a joint held its bodies with in the last step.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation2D.Load>",
+            "documentation": "The load."
+          }
+        },
+        {
+          "name": "getValue",
+          "documentation": "Returns a number of a joint, such as the angle of a hinge.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "which",
+              "type": "enum<Simulation2D.JointValue>",
+              "documentation": "The number."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The number."
+          }
+        },
+        {
+          "name": "setValue",
+          "documentation": "Changes a number of a joint and wakes its bodies: a break limit, where infinity takes the limit away, the rest length of a distance joint or the angular offset of a motor joint. The other numbers only read.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "which",
+              "type": "enum<Simulation2D.JointValue>",
+              "documentation": "The number."
+            },
+            {
+              "name": "value",
+              "type": "f32",
+              "documentation": "The number."
+            }
+          ]
+        },
+        {
+          "name": "getVector",
+          "documentation": "Returns a point or a vector of a joint, such as the two points that a rope is drawn between.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "which",
+              "type": "enum<Simulation2D.JointVector>",
+              "documentation": "The vector."
+            }
+          ],
+          "returns": {
+            "type": "vec2",
+            "documentation": "The vector."
+          }
+        },
+        {
+          "name": "setVector",
+          "documentation": "Changes the target of a target joint or the linear offset of a motor joint and wakes the bodies. The points only read.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "which",
+              "type": "enum<Simulation2D.JointVector>",
+              "documentation": "The vector."
+            },
+            {
+              "name": "value",
+              "type": "vec2",
+              "documentation": "The vector."
+            }
+          ]
+        },
+        {
+          "name": "setLimits",
+          "documentation": "Changes both limits of a hinge, a slider, a wheel or a distance joint, turns them on and wakes the bodies.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "lower",
+              "type": "f32",
+              "documentation": "The lower limit."
+            },
+            {
+              "name": "upper",
+              "type": "f32",
+              "documentation": "The upper limit."
+            }
+          ]
+        },
+        {
+          "name": "getMotor",
+          "documentation": "Returns the motor of a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation2D.Motor>",
+            "documentation": "The motor."
+          }
+        },
+        {
+          "name": "setMotor",
+          "documentation": "Changes the motor of a joint and wakes its bodies, such as the wheels of a car that the player drives.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "motor",
+              "type": "struct<Simulation2D.Motor>",
+              "documentation": "The motor."
+            }
+          ]
+        },
+        {
+          "name": "getSpring",
+          "documentation": "Returns the spring of a joint.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation2D.Spring>",
+            "documentation": "The spring."
+          }
+        },
+        {
+          "name": "setSpring",
+          "documentation": "Changes the spring of a joint and wakes its bodies.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "spring",
+              "type": "struct<Simulation2D.Spring>",
+              "documentation": "The spring."
+            }
+          ]
+        },
+        {
+          "name": "getConstraintSpring",
+          "documentation": "Returns the spring that holds a joint together, which every type has.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "struct<Simulation2D.Spring>",
+            "documentation": "The spring."
+          }
+        },
+        {
+          "name": "setConstraintSpring",
+          "documentation": "Changes the spring that holds a joint together, where a softer one lets the joint give, and wakes its bodies.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            },
+            {
+              "name": "spring",
+              "type": "struct<Simulation2D.Spring>",
+              "documentation": "The spring."
+            }
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a joint as an object of the registered type `Joint2D`, which `haylen.core.Types` reads and writes and which reaches a script as a [`Joint2D`](../lua-api/physics2d.md#joint2d). The object is valid until the next call of this function. A script receives the joint once it holds its world, which `physics2d.world` returns, and `nil` before that.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns the joint that a script or another plugin hands over as an object of the registered type `Joint2D`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object, which is valid during the call that hands it over."
+            }
+          ],
+          "returns": {
+            "type": "struct<JointOfWorld>",
+            "documentation": "The joint with its world."
+          }
+        }
+      ]
+    },
+    {
       "name": "Shapes2D",
       "kind": "singleton",
       "documentation": "The collision shapes of 2D physics as handles. Plugins make them for the shape casts and overlaps of `Worlds2D`, and a backend of a plugin reads the geometry of the shapes of bodies and queries. A shape never changes. The handle of a shape that a plugin made stays valid until `release`, and one that the engine hands a backend while a body or a query holds the shape.",
@@ -4647,7 +5508,7 @@
     {
       "name": "Worlds2D",
       "kind": "singleton",
-      "documentation": "The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.",
+      "documentation": "The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies2D`, of `Joints2D` and of `Characters2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.",
       "lua": {
         "reason": "Scripts reach the worlds through `physics2d.world`, add their hooks with `world:addStepHook` and keep their states through `haylen.snapshots`."
       },
@@ -4689,6 +5550,10 @@
             {
               "name": "sensorEnd",
               "documentation": "A body left a sensor, which comes first."
+            },
+            {
+              "name": "jointBreak",
+              "documentation": "A force or a torque beyond its limit broke a joint, which is gone by then."
             }
           ]
         }
@@ -4753,7 +5618,7 @@
         },
         {
           "name": "Event",
-          "documentation": "What two bodies did in a step.",
+          "documentation": "What two bodies, or a joint, did in a step.",
           "fields": [
             {
               "name": "kind",
@@ -4768,7 +5633,7 @@
             {
               "name": "second",
               "type": "handle<Simulation2D.Body>",
-              "documentation": "The second body, which is the visitor of a sensor."
+              "documentation": "The second body, which is the visitor of a sensor, or 0 for a broken joint to the world."
             },
             {
               "name": "firstShape",
@@ -4794,6 +5659,16 @@
               "name": "points",
               "type": "list<struct<ContactFilter2D.ContactPoint>>",
               "documentation": "The points where the bodies touch."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint that broke, whose handle names no joint any more, or 0 for another event."
+            },
+            {
+              "name": "load",
+              "type": "struct<Simulation2D.Load>",
+              "documentation": "The force and the torque that the joint held at the end of the step in which it broke, or zeros."
             }
           ]
         },
