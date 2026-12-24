@@ -173,6 +173,7 @@ TEST_F(AtlasBuilder2DTest, RejectsWhatCannotPack) {
     builder.add("big", sprite(300, 20, {0, 0, 300, 20}, math::Color::white()));
     EXPECT_THROW(builder.add("big", sprite(2, 2, {0, 0, 2, 2}, math::Color::white())), std::invalid_argument);
     EXPECT_THROW(builder.add("outside", sprite(4, 4, {0, 0, 4, 4}, math::Color::white()), graphics::Image::Area{2, 2, 4, 4}), std::invalid_argument);
+    EXPECT_THROW(builder.add("far", sprite(4, 4, {0, 0, 4, 4}, math::Color::white()), graphics::Image::Area{2147483520, 0, 200, 4}), std::invalid_argument);
     EXPECT_THROW(builder.add("empty", nullptr), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(builder.pack({.padding = 2, .extrude = 2})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(builder.pack({.maxSize = 256})), std::runtime_error);

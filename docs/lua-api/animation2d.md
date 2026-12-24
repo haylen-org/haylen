@@ -1226,14 +1226,14 @@ Packs the frames into a `SpriteAtlas2D` on the frame thread and returns it. The 
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `padding` | integer | `2` | Pixels between frames and around the edges. |
+| `padding` | integer | `2` | Pixels between frames, with half of them around the edges. |
 | `extrude` | integer | `1` | Pixels each frame repeats its edges outward, at most half the padding. |
 | `maxSize` | integer | `4096` | The largest width and height, at most `graphics.maxTextureSize()`. |
 | `trim` | boolean | `true` | Leaves out the transparent borders of every frame. |
 | `outlineCorners` | integer | `0` | The most corners, from 3 to 8, of the outline that each frame traces from its alpha, or `0` for none. A sprite of a frame with an outline draws that polygon instead of its rectangle, which saves the fill of large frames with transparent corners. A frame whose outline would cover more than 85 percent of its rectangle keeps the rectangle, which batches with more sprites. |
 | `filter`, `wrap`, `mipmaps` | | | The options of the texture, as `graphics.newTexture` takes them. |
 
-No frames raise `An atlas needs at least one image.`. A negative padding or an extrusion over half the padding raises `An atlas needs a padding of zero or more, an extrusion of at most half the padding and a positive largest size.`, and frames that need more room raise `The images of the atlas need more room than a texture of <n> pixels.`, and a count of outline corners outside its range raises `The outlines of the frames of an atlas have from 3 to 8 corners, or 0 for none, while it was given <n>.`
+No frames raise `An atlas needs at least one image.`. A padding below zero or over `maxSize`, or an extrusion over half the padding, raises `An atlas needs a padding from zero to its largest size, an extrusion of at most half the padding and a positive largest size.`, and frames that need more room raise `The images of the atlas need more room than a texture of <n> pixels.`, and a count of outline corners outside its range raises `The outlines of the frames of an atlas have from 3 to 8 corners, or 0 for none, while it was given <n>.`
 
 ### builder:buildAsync(options)
 
@@ -1602,7 +1602,7 @@ scene.push({
 | `The area of the frame "<name>" of an atlas is not inside its image.` | Raised by `builder:add`, as its section explains. |
 | `The image of an atlas added to an atlas builder has the size of the texture of the atlas.` | Raised by `builder:addAtlas`, as its section explains. |
 | `An atlas needs at least one image.` | Raised by `builder:build`, as its section explains. |
-| `An atlas needs a padding of zero or more, an extrusion of at most half the padding and a positive largest size.` | Raised by `builder:build`, as its section explains. |
+| `An atlas needs a padding from zero to its largest size, an extrusion of at most half the padding and a positive largest size.` | Raised by `builder:build`, as its section explains. |
 | `The images of the atlas need more room than a texture of <n> pixels.` | Raised by `builder:build`, as its section explains. |
 | `The outlines of the frames of an atlas have from 3 to 8 corners, or 0 for none, while it was given <n>.` | Raised by `builder:build`, as its section explains. |
 | `The frame "<name>" does not exist in this atlas.` | Raised by `atlas:frame`, as its section explains. |

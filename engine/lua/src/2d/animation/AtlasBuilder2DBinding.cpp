@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -32,7 +33,9 @@ int AtlasBuilder2DBinding::create(lua_State* L) {
 
 haylen::animation2d::AtlasBuilder2D::Options AtlasBuilder2DBinding::readOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::animation2d::AtlasBuilder2D::Options options;
+    const int largest = lua::Runtime::getEngine(L).getGraphics().getMaxTextureSize();
     if (lua_isnoneornil(L, index)) {
+        options.maxSize = std::min(options.maxSize, largest);
         return options;
     }
 
@@ -43,7 +46,7 @@ haylen::animation2d::AtlasBuilder2D::Options AtlasBuilder2DBinding::readOptions(
     fields.read("maxSize", options.maxSize);
     fields.read("trim", options.trim);
     fields.read("outlineCorners", options.outlineCorners);
-    options.maxSize = std::min(options.maxSize, lua::Runtime::getEngine(L).getGraphics().getMaxTextureSize());
+    options.maxSize = std::min(options.maxSize, largest);
     return options;
 }
 

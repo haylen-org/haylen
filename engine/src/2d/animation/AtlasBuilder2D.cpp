@@ -17,7 +17,7 @@ void AtlasBuilder2D::add(std::string name, std::shared_ptr<const graphics::Image
     }
 
     const graphics::Image::Area region = area.value_or(image->getArea());
-    if (region.x < 0 || region.y < 0 || region.width < 1 || region.height < 1 || region.x + region.width > image->getWidth() || region.y + region.height > image->getHeight()) {
+    if (region.x < 0 || region.y < 0 || region.width < 1 || region.height < 1 || region.width > image->getWidth() - region.x || region.height > image->getHeight() - region.y) {
         throw std::invalid_argument("The area of the frame \"" + name + "\" of an atlas is not inside its image.");
     }
 
@@ -144,8 +144,8 @@ std::optional<int> AtlasBuilder2D::skyline(const std::vector<graphics::Image::Ar
 }
 
 AtlasBuilder2D::Packed AtlasBuilder2D::pack(const Options& options) const {
-    if (options.padding < 0 || options.extrude < 0 || options.extrude > options.padding / 2 || options.maxSize < 1) {
-        throw std::invalid_argument("An atlas needs a padding of zero or more, an extrusion of at most half the padding and a positive largest size.");
+    if (options.padding < 0 || options.extrude < 0 || options.extrude > options.padding / 2 || options.maxSize < 1 || options.padding > options.maxSize) {
+        throw std::invalid_argument("An atlas needs a padding from zero to its largest size, an extrusion of at most half the padding and a positive largest size.");
     }
 
     if (options.outlineCorners != 0 && (options.outlineCorners < graphics::ImageOutline::kMinCorners || options.outlineCorners > graphics::ImageOutline::kMaxCorners)) {
