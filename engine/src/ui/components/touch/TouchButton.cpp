@@ -8,6 +8,7 @@
 
 #include "haylen/input/Input.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -126,6 +127,18 @@ void TouchButton::paintLabel(Painter& painter, Context& context, const math::Rec
     const float height = lineHeight * scale;
     const math::Rect2D line{circle.x, std::floor(circle.getCenter().y - height * 0.5F), circle.width, height};
     Typography::drawParagraph(painter, context, Theme::Font::Button, line, context.getColor(Theme::Color::OnAccent), fitted, Alignment::Center, {}, scale);
+}
+
+// A finger that the button before this one already reported holds this one down without a second report, and one that lifted since then releases it.
+void TouchButton::pressKept(const PointerState::Press& press) {
+    tracker.resume(press);
+    down = !press.began;
+}
+
+void TouchButton::pressLost(EventQueue& found) {
+    if (std::exchange(down, false)) {
+        found.push(getId(), Released{});
+    }
 }
 
 void TouchButton::drawingStopped(Context& context) {

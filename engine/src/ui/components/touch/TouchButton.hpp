@@ -57,6 +57,8 @@ class TouchButton final : public Component {
     void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context& context) override;
+    void pressKept(const PointerState::Press& press) override;
+    void pressLost(EventQueue& found) override;
     [[nodiscard]] bool reportsPresses() const noexcept override {
         return true;
     }

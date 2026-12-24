@@ -70,6 +70,7 @@ namespace haylen::ui {
 class ComponentRegistry;
 template <typename Kind> class KindBuilder;
 class Context;
+class EventQueue;
 class GuiInspector;
 class InputContext;
 class LayoutContext;
@@ -892,6 +893,12 @@ class Component {
     // Keeps what the person did to the node that its properties do not say, such as the place of its scroll, for the node that takes its place when its GUI builds it again, and takes such a state over from the node it replaces.
     virtual void saveKeptState(NodeStateStore::State&) const {}
     virtual void restoreKeptState(const NodeStateStore::State&) {}
+
+    // Runs when the node takes over a press of the node it replaces, which may have ended since that node drew, for a kind that follows the pointer itself, such as a touch button that a finger holds.
+    virtual void pressKept(const PointerState::Press&) {}
+
+    // Runs when the node left a GUI that lives on and no other node took its press over, for a kind that told the app of a press and now tells it of the end.
+    virtual void pressLost(EventQueue&) {}
 
     // A floating component places itself while it renders and reports that place as the rectangle it was drawn in, with the rectangle it takes without the keyboard lift.
     void setBounds(const math::Rect2D& value, const math::Rect2D& unlifted) noexcept {

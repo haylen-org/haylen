@@ -30,6 +30,18 @@ void PointerTracker::follow(const PointerEvent& event) noexcept {
     }
 }
 
+void PointerTracker::resume(const PointerState::Press& press) noexcept {
+    if (!press.isHeld()) {
+        reset();
+        return;
+    }
+
+    position = press.position;
+    startPosition = press.start;
+    device = press.device;
+    pointer = press.id;
+}
+
 void PointerTracker::reset() noexcept {
     position.reset();
 }

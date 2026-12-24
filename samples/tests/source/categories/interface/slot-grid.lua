@@ -38,16 +38,26 @@ end
 function SlotGrid:chestItems()
     local items = {}
     for index, item in ipairs(self.chest) do
-        items[index] = {id = 'chest-' .. index, text = item.icon:sub(1, 1):upper() .. item.icon:sub(2), caption = 'Count ' .. (item.count or 1), image = layout.icon(item.icon), iconColor = false}
+        items[index] = {id = 'chest-' .. item.icon, text = item.icon:sub(1, 1):upper() .. item.icon:sub(2), caption = 'Count ' .. (item.count or 1), image = layout.icon(item.icon), iconColor = false}
     end
     return items
+end
+
+-- The row of the chest that holds an item, by the id that names the item wherever its row moves.
+function SlotGrid:chestRow(id)
+    for index, item in ipairs(self.chest) do
+        if 'chest-' .. item.icon == id then
+            return index
+        end
+    end
+    return nil
 end
 
 -- Takes the item out of a slot or a chest row and returns it with where it was.
 function SlotGrid:take(source, place)
     if source == 'chest' then
-        local index = tonumber(place:match('%d+'))
-        return table.remove(self.chest, index), index
+        local index = self:chestRow(place)
+        return index and table.remove(self.chest, index), index
     end
     local item = self[source][place]
     self[source][place] = nil
@@ -59,14 +69,14 @@ function SlotGrid:drop(event)
     if source == target and event.sourceItem == event.item then
         return
     end
+    local row = target == 'chest' and self:chestRow(event.item) or nil
     local item, chestIndex = self:take(source, event.sourceItem)
     if item == nil then
         return
     end
     if target == 'chest' then
         -- A drop without a row lands at the end of the chest.
-        local index = event.item and tonumber(event.item:match('%d+')) or #self.chest + 1
-        table.insert(self.chest, math.min(index, #self.chest + 1), item)
+        table.insert(self.chest, math.min(row or #self.chest + 1, #self.chest + 1), item)
     else
         local displaced = self[target][event.item]
         self[target][event.item] = item

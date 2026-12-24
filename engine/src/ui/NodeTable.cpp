@@ -24,14 +24,34 @@ NodeHandle NodeTable::add(Component& node) {
 }
 
 void NodeTable::remove(NodeHandle handle) {
+    reserve(handle);
+    free(handle);
+}
+
+void NodeTable::reserve(NodeHandle handle) {
     if (!contains(handle)) {
         throw std::logic_error("A node left its GUI twice, or a GUI removed a node it does not hold.");
     }
 
-    Slot& slot = slots[handle.index];
-    slot.node = nullptr;
+    slots[handle.index].node = nullptr;
     --count;
-    if (slot.generation != std::numeric_limits<std::uint32_t>::max()) {
+}
+
+void NodeTable::requireReserved(NodeHandle handle) const {
+    if (handle.isNull() || handle.index >= slots.size() || slots[handle.index].generation != handle.generation || slots[handle.index].node != nullptr) {
+        throw std::logic_error("A GUI handed out the place of a node that it did not keep.");
+    }
+}
+
+void NodeTable::give(NodeHandle handle, Component& node) {
+    requireReserved(handle);
+    slots[handle.index].node = &node;
+    ++count;
+}
+
+void NodeTable::free(NodeHandle handle) {
+    requireReserved(handle);
+    if (slots[handle.index].generation != std::numeric_limits<std::uint32_t>::max()) {
         freeSlots.push_back(handle.index);
     }
 }

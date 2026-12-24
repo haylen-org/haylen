@@ -42,6 +42,20 @@ TEST_F(NodeTableTest, ReusesSlotsAndRefusesStaleHandles) {
     EXPECT_THROW(table.remove(gone), std::logic_error);
 }
 
+// The handle of a node that left finds the node that takes its place once the GUI hands the place over, and nothing until then.
+TEST_F(NodeTableTest, HandsThePlaceOfANodeToTheNodeAfterIt) {
+    NodeTable table;
+    const NodeHandle kept = table.add(*labels[0]);
+    table.reserve(kept);
+    EXPECT_EQ(table.find(kept), nullptr);
+    EXPECT_NE(table.add(*labels[1]).index, kept.index);
+
+    table.give(kept, *labels[2]);
+    EXPECT_EQ(table.find(kept), labels[2].get());
+    EXPECT_EQ(table.size(), 2U);
+    EXPECT_THROW(table.give(kept, *labels[0]), std::logic_error);
+}
+
 TEST_F(NodeTableTest, NamesNodesByIdOrByTheirPlace) {
     const NodeKey root = NodeKey::forPlace(NodeKey(), "column", 0);
     EXPECT_EQ(NodeKey::forPlace(root, "label", 1), NodeKey::forPlace(root, "label", 1));

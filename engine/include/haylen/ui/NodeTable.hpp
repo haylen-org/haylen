@@ -17,6 +17,11 @@ class NodeTable final {
     [[nodiscard]] NodeHandle add(Component& node);
     void remove(NodeHandle handle);
 
+    // Takes the node of the handle out and keeps the handle for the node that takes its place, which `give` hands it to, or which nobody takes once `free` lets the slot go.
+    void reserve(NodeHandle handle);
+    void give(NodeHandle handle, Component& node);
+    void free(NodeHandle handle);
+
     // The node of the handle, or nothing for a handle of a node that left, of another GUI's slot that this table never handed out, or the null handle.
     [[nodiscard]] Component* find(NodeHandle handle) const noexcept;
     [[nodiscard]] bool contains(NodeHandle handle) const noexcept {
@@ -43,6 +48,8 @@ class NodeTable final {
     }
 
   private:
+    void requireReserved(NodeHandle handle) const;
+
     struct Slot {
         Component* node = nullptr;
         std::uint32_t generation = 0;

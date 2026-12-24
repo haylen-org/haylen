@@ -232,6 +232,9 @@ class Timeline final : public Component {
     std::optional<Target> pressed;
     std::optional<Drag> drag;
     bool scrubbing = false;
+
+    // Whether the timeline knows what the press of the pointer landed on.
+    bool following = false;
     float paintedOffset = 0.0F;
 
     // Where the ruler and the lanes drew last, which tells the gestures of a press before the frame draws.

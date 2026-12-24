@@ -48,7 +48,7 @@ function Activity:showTrips()
     for _, trip in ipairs(Rides.past) do
         if trip.month ~= month then
             month = trip.month
-            items[#items + 1] = {id = 'month-' .. #items, type = 'month', title = month}
+            items[#items + 1] = {id = 'month-' .. month:lower(), type = 'month', title = month}
         end
         items[#items + 1] = trip
     end

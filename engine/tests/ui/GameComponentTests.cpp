@@ -916,6 +916,114 @@ TEST_F(GameComponentTest, LetsGoOfThePopupAndOfTheKeysOfADisabledControl) {
     }
 }
 
+// A press goes on with the node that takes the place of the one it landed on, so a screen that builds its controls again for every change, as a screen with a clock does, still hears the click, the drag and the finger that holds a touch button.
+TEST_F(GameComponentTest, KeepsAPressWhileItsControlIsBuiltAgain) {
+    // clang-format off
+    const core::Json controls = core::Json::parse(R"([
+        {"kind": "button", "id": "play", "text": "Play"},
+        {"kind": "slider", "id": "volume", "value": 0.5, "width": 400},
+        {"kind": "touchButton", "id": "jump", "action": "jump"}
+    ])");
+    // clang-format on
+    auto gui = mount(R"({"kind": "column", "id": "page", "padding": 20})");
+    gui->replaceChildren("page", controls);
+    frames(2);
+    const math::Vec2 play = getBounds(*gui, "play").getCenter();
+    pointer(platform::Event::Type::MouseMove, play);
+    frames(2);
+    pointer(platform::Event::Type::MouseDown, play);
+    frames(2);
+    gui->replaceChildren("page", controls);
+    frames(2);
+    pointer(platform::Event::Type::MouseUp, play);
+    frames(2);
+    EXPECT_EQ(findLastEvent("click").id, "play");
+
+    const math::Rect2D volume = getBounds(*gui, "volume");
+    pointer(platform::Event::Type::MouseMove, volume.getCenter());
+    frames(2);
+    pointer(platform::Event::Type::MouseDown, volume.getCenter());
+    frames(2);
+    gui->replaceChildren("page", controls);
+    pointer(platform::Event::Type::MouseMove, {volume.x + volume.width * 0.8F, volume.getCenter().y});
+    frames(2);
+    EXPECT_NEAR(findLastEvent("change").value.at("value").get<double>(), 0.8, 0.05);
+    pointer(platform::Event::Type::MouseUp, volume.getCenter());
+    frames(2);
+
+    touch(platform::Event::Type::TouchBegan, 1, getBounds(*gui, "jump").getCenter());
+    frames(2);
+    gui->replaceChildren("page", controls);
+    frames(2);
+    const std::vector<std::string> held = getEventNames();
+    EXPECT_EQ(std::ranges::count(held, "jump:press"), 1);
+    EXPECT_EQ(std::ranges::count(held, "jump:release"), 0);
+
+    touch(platform::Event::Type::TouchEnded, 1, getBounds(*gui, "jump").getCenter());
+    frames(2);
+    EXPECT_EQ(std::ranges::count(getEventNames(), "jump:release"), 1);
+
+    // A touch button that leaves for good under the finger tells its release, so nothing of the app stays held.
+    touch(platform::Event::Type::TouchBegan, 1, getBounds(*gui, "jump").getCenter());
+    frames(2);
+    gui->replaceChildren("page", core::Json::array());
+    frames(2);
+    EXPECT_EQ(std::ranges::count(getEventNames(), "jump:release"), 2);
+}
+
+// A press belongs to the control that it landed on. The control that comes to lie under the pointer, one without a name that takes the place, one that comes back disabled or hidden and a page that lost the control all leave the release without a click, and the pointer presses again as ever.
+TEST_F(GameComponentTest, EndsAPressWhoseControlDoesNotComeBack) {
+    // clang-format off
+    const std::vector<std::string> pages{
+        R"([{"kind": "button", "id": "next", "text": "Next"}])",
+        R"([{"kind": "button", "id": "next", "text": "Next"}, {"kind": "button", "id": "play", "text": "Play"}])",
+        R"([{"kind": "button", "id": "play", "text": "Play", "enabled": false}])",
+        R"([{"kind": "column", "enabled": false, "children": [{"kind": "button", "id": "play", "text": "Play"}]}])",
+        R"([{"kind": "button", "id": "play", "text": "Play", "visible": false}])",
+        R"([{"kind": "label", "id": "play", "text": "Play"}])",
+        R"([])"
+    };
+    // clang-format on
+    auto gui = mount(R"({"kind": "column", "id": "page", "padding": 20})");
+    for (const std::string& page : pages) {
+        gui->replaceChildren("page", core::Json::parse(R"([{"kind": "button", "id": "play", "text": "Play"}])"));
+        frames(2);
+        const math::Vec2 play = getBounds(*gui, "play").getCenter();
+        const std::vector<std::string> before = getEventNames();
+        pointer(platform::Event::Type::MouseMove, play);
+        frames(2);
+        pointer(platform::Event::Type::MouseDown, play);
+        frames(2);
+        gui->replaceChildren("page", core::Json::parse(page));
+        frames(2);
+        pointer(platform::Event::Type::MouseUp, play);
+        frames(2);
+        EXPECT_EQ(getEventNames(), before) << page;
+
+        gui->replaceChildren("page", core::Json::parse(R"([{"kind": "button", "id": "play", "text": "Play"}])"));
+        frames(2);
+        EXPECT_EQ(getEventNames(), before) << page;
+        click(play);
+        EXPECT_EQ(getEventNames().size(), before.size() + 1) << page;
+    }
+
+    // The button of the second row takes the place of the button of the first one, which had no name either.
+    const core::Json rows = core::Json::parse(R"([{"kind": "checkbox", "text": "Delete"}, {"kind": "checkbox", "text": "Delete"}])");
+    gui->replaceChildren("page", rows);
+    frames(2);
+    const math::Rect2D first = gui->getRoot().getChildren().front()->getBounds();
+    pointer(platform::Event::Type::MouseMove, first.getCenter());
+    frames(2);
+    pointer(platform::Event::Type::MouseDown, first.getCenter());
+    frames(2);
+    gui->replaceChildren("page", core::Json::array({rows[1]}));
+    frames(2);
+    const std::size_t heard = getEventNames().size();
+    pointer(platform::Event::Type::MouseUp, first.getCenter());
+    frames(2);
+    EXPECT_EQ(getEventNames().size(), heard);
+}
+
 // A radio group whose selected option is disabled gives the focus to the first option that can be picked.
 TEST_F(GameComponentTest, FocusesARadioOptionThatCanBePicked) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "radioGroup", "id": "speed", "items": [{"id": "slow", "text": "Slow", "enabled": false}, {"id": "fast", "text": "Fast"}], "selected": "slow"}]})");

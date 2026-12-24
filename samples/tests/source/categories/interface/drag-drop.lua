@@ -28,7 +28,7 @@ end
 function DragDrop:items(name)
     local items = {}
     for index, icon in ipairs(self.lists[name]) do
-        items[index] = {id = name .. '-' .. index, text = DragDrop.names[icon], image = layout.icon(icon), iconColor = false}
+        items[index] = {id = name .. '-' .. icon, text = DragDrop.names[icon], image = layout.icon(icon), iconColor = false}
     end
     return items
 end
@@ -43,6 +43,16 @@ function DragDrop:slots()
     return slots
 end
 
+-- The row of a list that holds an item, by the id that names the item wherever its row moves.
+function DragDrop:row(name, id)
+    for index, icon in ipairs(self.lists[name]) do
+        if name .. '-' .. icon == id then
+            return index
+        end
+    end
+    return nil
+end
+
 -- Takes the item out of the row or the slot it left and returns it.
 function DragDrop:take(source, entry)
     if source == 'crate' then
@@ -50,14 +60,15 @@ function DragDrop:take(source, entry)
         self.crate[entry] = nil
         return icon
     end
-    local index = tonumber(entry:match('%d+'))
-    return table.remove(self.lists[source], index)
+    local index = self:row(source, entry)
+    return index and table.remove(self.lists[source], index)
 end
 
 function DragDrop:move(event)
     if event.source == event.id and event.sourceItem == event.item then
         return
     end
+    local row = event.id ~= 'crate' and self:row(event.id, event.item) or nil
     local icon = self:take(event.source, event.sourceItem)
     if icon == nil then
         return
@@ -71,8 +82,7 @@ function DragDrop:move(event)
     else
         -- A drop without a row lands at the end of the list.
         local list = self.lists[event.id]
-        local index = event.item and tonumber(event.item:match('%d+')) or #list + 1
-        table.insert(list, math.min(index, #list + 1), icon)
+        table.insert(list, math.min(row or #list + 1, #list + 1), icon)
     end
     self:refresh()
     self:status('Moved the ' .. DragDrop.names[icon]:lower() .. ' to the ' .. event.id .. '.')

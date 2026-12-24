@@ -1045,6 +1045,11 @@ void Component::draw(Context& context) {
         context.beginDisabled(true);
     }
 
+    // A node that the app disables lets the pointer that presses it go, itself or through a node around it.
+    if (context.isDisabled()) {
+        pointerState.cancelPresses();
+    }
+
     // The node enters the display list of its GUI before what it draws, so the nodes inside it lie in it and over it. A node that the pointer drags leaves the pointer to the targets under it.
     DisplayList* displayList = context.getDisplayList();
     const bool ignoresPointer = common.pointer == Pointer::None || lifted.has_value();

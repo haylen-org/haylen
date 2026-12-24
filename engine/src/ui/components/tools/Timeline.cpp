@@ -490,7 +490,7 @@ void Timeline::followPan(Context& context, const math::Rect2D& lanes, const math
 // The ruler scrubs while it is held, a clip or a key that the drag of the press won follows the pointer, and a tap picks what it lands on or moves the playhead to an empty place of the lanes.
 void Timeline::followPress(Context& context, const math::Rect2D& ruler, const math::Rect2D& lanes) {
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
-    if (press && press->began) {
+    if (press && !std::exchange(following, true)) {
         scrubbing = ruler.contains(press->start);
         pressed = findTarget(context, lanes, press->start);
     }
@@ -525,6 +525,7 @@ void Timeline::followPress(Context& context, const math::Rect2D& ruler, const ma
         }
     }
 
+    following = false;
     scrubbing = false;
     pressed.reset();
 }

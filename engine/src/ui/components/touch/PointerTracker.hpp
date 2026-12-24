@@ -5,6 +5,7 @@
 
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/PointerState.hpp"
 
 namespace haylen::ui {
 
@@ -12,6 +13,9 @@ namespace haylen::ui {
 class PointerTracker final {
   public:
     void follow(const PointerEvent& event) noexcept;
+
+    // Goes on with the press that held the control this one takes the place of.
+    void resume(const PointerState::Press& press) noexcept;
 
     // Where the pointer is in UI units while it holds the control, and where it went down on it.
     [[nodiscard]] std::optional<math::Vec2> getPosition() const noexcept {

@@ -23,11 +23,13 @@
 #include "haylen/ui/GuiHandover.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/NodeHandle.hpp"
+#include "haylen/ui/NodeKey.hpp"
 #include "haylen/ui/NodeStateStore.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Placement.hpp"
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/accessibility/DrawnElements.hpp"
+#include "haylen/ui/input/PointerState.hpp"
 
 namespace haylen::ui {
 
@@ -273,12 +275,32 @@ class Gui final {
         int styled = 0;
     };
 
+    // A node that left under a pointer, with what it knew of the pointer.
+    struct Pointed {
+        Component* component = nullptr;
+        NodeKey key;
+        const KindDescriptor* kind = nullptr;
+        NodeHandle handle;
+        PointerState state;
+        bool hovered = false;
+    };
+
+    // Keeps the handle of a node that leaves under a pointer. A press belongs to a node that the app names, so a node that only takes the place among its siblings, such as the next row of a list, never takes a press that landed on another one, while a hover goes on with any node of the same kind.
+    void keepPointed(Component& component);
+
+    // Hands the handle and the pointer of the node it replaces to a new one, and returns whether there was one.
+    bool takePointed(Component& component);
+
+    // A node that took a pointer over and does not draw lets it go.
+    void letUndrawnGo(Context& context);
+
     // Lays the GUI out in the area before it draws: the whole tree when the area, the screen or the layout environment changed, and otherwise only the subtrees of the relayout roots that its nodes listed as they changed.
     void layout(Context& context, const math::Rect2D& area);
     void placeRoot(LayoutContext& layout, const math::Rect2D& area);
     void relayout(LayoutContext& layout, Component& node);
     void forgetRelayoutRoots() noexcept;
 
+    static void collectLostPresses(Component& component, EventQueue& found);
     static void collectUnmounts(Component& component, EventQueue& found);
     static void collectShared(Component& component, std::vector<Component*>& found);
 
@@ -319,6 +341,10 @@ class Gui final {
     std::size_t nodeCount = 0;
     DisplayList displayList;
     NodeStateStore states;
+
+    // The nodes that left under a pointer, until the nodes that take their places take the handles by which the pointers find them, and the nodes that took one since the GUI last drew.
+    std::vector<Pointed> pointed;
+    std::vector<NodeHandle> pointing;
     std::vector<NodeHandle> changedNodes;
     std::vector<NodeHandle> remaking;
 

@@ -150,6 +150,10 @@ math::Vec2 TouchStick::placeCenter(const math::Rect2D& bounds, math::Vec2 pointe
     return center;
 }
 
+void TouchStick::pressKept(const PointerState::Press& press) {
+    tracker.resume(press);
+}
+
 void TouchStick::drawingStopped(Context&) {
     tracker.reset();
     held.reset();

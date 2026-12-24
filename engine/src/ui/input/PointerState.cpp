@@ -93,6 +93,15 @@ void PointerState::settle() noexcept {
     }
 }
 
+void PointerState::cancelPresses() noexcept {
+    for (std::optional<Press>* held : {&press, &partner}) {
+        if (*held && (*held)->down) {
+            (*held)->down = false;
+            (*held)->cancelled = true;
+        }
+    }
+}
+
 void PointerState::clear() noexcept {
     press.reset();
     partner.reset();

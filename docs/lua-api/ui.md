@@ -2713,7 +2713,7 @@ Touch controls are on-screen controls that drive the virtual buttons and sticks 
 - A finger that lands on a control belongs to it until it lifts, wherever it slides. The control claims the finger in its [gesture arena](../ui/pointer.md#the-gesture-arena) at once, so the finger never scrolls the area around it and never counts as a second finger that cancels the press of another finger on a button. Nothing else receives it: not the app, whose `input.touches`, gestures and mouse of `input.setTouchAsMouse` never show it, and not another control, not even a `touchButton` with `slideIn`. The fingers list in [`input.controlTouches`](input.md#inputcontroltouches) instead. The mouse that presses a control stays with it the same way. Until the finger lifts, `ui.usingPointer(id)` is `true` for it, and `ui.usingPointer()` is `true` for the mouse until it is released.
 - They keep the pointer from reaching the app behind them.
 - A control that stops drawing lets go of the virtual button or stick it held, in that same frame. That happens when it, a container around it or its GUI is hidden or removed. A touch button that was pressed then reports `release`, unless its GUI was unmounted.
-- A control that shows again under a finger that is still down waits for a new press.
+- A control that shows again under a finger that is still down waits for a new press, while one that its GUI [builds again](../ui/ui.md#screens-that-change) with the same `id` keeps the finger that holds it.
 - A control with `enabled = false` lets go the same way and ignores fingers and the mouse. Once enabled again, it waits for a new press.
 
 #### ui.touchStick(properties)
@@ -6681,8 +6681,8 @@ local shop = ui.mount(ui.column{id = 'items'})
 
 local function showItems(names)
     local rows = {}
-    for index, name in ipairs(names) do
-        rows[#rows + 1] = ui.button{id = 'buy-' .. index, text = name, onClick = function()
+    for _, name in ipairs(names) do
+        rows[#rows + 1] = ui.button{id = 'buy-' .. name:lower(), text = name, onClick = function()
             print('Bought ' .. name .. '.')
         end}
     end

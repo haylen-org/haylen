@@ -185,11 +185,14 @@ bool RangeSlider::follow(Context& context, const math::Rect2D& bounds, const mat
     }
 
     holding = true;
-    if (press->began) {
+
+    // A press moves the nearer knob, also a press that this slider took over from the one it takes the place of.
+    if (press->began || !held) {
+        const float at = press->began ? press->start.x : press->position.x;
         const float highX = toPosition(context, high, track);
-        const float toLow = std::fabs(press->start.x - toPosition(context, low, track));
-        const float toHigh = std::fabs(press->start.x - highX);
-        highActive = toHigh < toLow || (toHigh == toLow && (context.isRightToLeft() ? press->start.x < highX : press->start.x > highX));
+        const float toLow = std::fabs(at - toPosition(context, low, track));
+        const float toHigh = std::fabs(at - highX);
+        highActive = toHigh < toLow || (toHigh == toLow && (context.isRightToLeft() ? at < highX : at > highX));
     }
 
     const float pointer = press->position.x;

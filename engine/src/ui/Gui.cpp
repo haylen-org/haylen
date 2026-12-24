@@ -141,19 +141,62 @@ void Gui::failEnded() {
     throw std::logic_error("The UI has ended, so this GUI holds no nodes anymore.");
 }
 
-// A node joins the table of the GUI and takes over the state that a node of its key left.
+void Gui::keepPointed(Component& component) {
+    const PointerState& state = component.pointerState;
+    const bool kept = state.getPress() ? !component.id.empty() : state.isHovered();
+    if (!kept) {
+        nodes.remove(component.handle);
+        return;
+    }
+
+    nodes.reserve(component.handle);
+    pointed.push_back({.component = &component, .key = component.key, .kind = &component.getKindDescriptor(), .handle = component.handle, .state = state, .hovered = component.hovered});
+}
+
+bool Gui::takePointed(Component& component) {
+    const auto found = std::ranges::find_if(pointed, [&component](const Pointed& entry) { return entry.key == component.key && entry.kind == &component.getKindDescriptor(); });
+    if (found == pointed.end()) {
+        return false;
+    }
+
+    component.handle = found->handle;
+    component.pointerState = found->state;
+    component.hovered = found->hovered;
+    found->component->pointerState.clear();
+    nodes.give(component.handle, component);
+    pointing.push_back(component.handle);
+    pointed.erase(found);
+    return true;
+}
+
+void Gui::letUndrawnGo(Context& context) {
+    for (const NodeHandle handle : pointing) {
+        Component* component = nodes.find(handle);
+        if (component != nullptr && !component->drawsNow) {
+            component->stopDrawing(context);
+        }
+    }
+
+    pointing.clear();
+}
+
+// A node joins the table of the GUI and takes over the state that a node of its key left, and the pointer over it.
 void Gui::adopt(Component& component) {
-    component.handle = nodes.add(component);
+    if (takePointed(component)) {
+        if (const std::optional<PointerState::Press>& press = component.pointerState.getPress()) {
+            component.pressKept(*press);
+        }
+    } else {
+        component.handle = nodes.add(component);
+    }
+
     component.nodeTable = &nodes;
     component.motions = motions.get();
     component.changedNodes = &changedNodes;
     component.relayoutRoots = &relayoutRoots;
     component.relayoutListed = false;
     component.guiModel = &model;
-    if (!component.common.bindings.empty()) {
-        bound.push_back({.handle = component.handle});
-    }
-
+    listBound(component);
     if (states.size() > 0) {
         if (const std::optional<NodeStateStore::State> state = states.take(component.key)) {
             component.restoreKeptState(*state);
@@ -173,7 +216,7 @@ void Gui::release(Component& component) {
         states.save(component.key, std::move(state));
     }
 
-    nodes.remove(component.handle);
+    keepPointed(component);
     component.handle = {};
     component.nodeTable = nullptr;
     component.changedNodes = nullptr;
@@ -642,6 +685,11 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
         adopt(*child);
     }
 
+    for (const Pointed& gone : pointed) {
+        nodes.free(gone.handle);
+    }
+
+    pointed.clear();
     states.clear();
     component.invalidate(Invalidation::kStructure | Invalidation::kAccessibility);
     ids = std::move(remainingIds);
@@ -652,6 +700,7 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
     EventQueue unmounts(registry.getTypes());
     if (delivery) {
         for (const auto& child : leaving) {
+            collectLostPresses(*child, unmounts);
             collectUnmounts(*child, unmounts);
         }
     }
@@ -718,6 +767,17 @@ EventQueue Gui::detach(Context& context) {
     delivery = nullptr;
     arrived = false;
     return unmounts;
+}
+
+// A press that another node took over left the state of the node that it landed on.
+void Gui::collectLostPresses(Component& component, EventQueue& found) {
+    if (component.pointerState.getPress()) {
+        component.pressLost(found);
+    }
+
+    for (const auto& child : component.getChildren()) {
+        collectLostPresses(*child, found);
+    }
 }
 
 // A node reports its unmount only after it reported that it joined, and it reports joining again if its GUI mounts again.
@@ -805,6 +865,7 @@ void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose
     inspector.drawLayoutBounds(context, firstRecorded);
 
     root->noticeStoppedDrawing(context);
+    letUndrawnGo(context);
     context.setAreaConditions(outerArea);
 }
 
@@ -951,6 +1012,7 @@ void Gui::skip(Context& context) {
     const EventScope scope(context, events);
     displayList.clear();
     root->noticeStoppedDrawing(context);
+    letUndrawnGo(context);
 }
 
 std::size_t Gui::getMotionCount() const {

@@ -89,6 +89,9 @@ class PointerState final {
     // Ends the frame of the owner once it drew: the presses no longer count as new, a press that ended or was cancelled leaves, and the partner of a first finger that lifted becomes the press.
     void settle() noexcept;
 
+    // Cancels the presses and leaves the hover, such as once the app disables the owner.
+    void cancelPresses() noexcept;
+
     // Forgets every pointer, such as when the owner stops drawing.
     void clear() noexcept;
 

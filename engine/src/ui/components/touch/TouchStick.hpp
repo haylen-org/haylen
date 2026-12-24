@@ -47,6 +47,7 @@ class TouchStick final : public Component {
     void render(Context& context, const math::Rect2D& bounds) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context&) override;
+    void pressKept(const PointerState::Press& press) override;
 
   private:
     // The ring and the knob as the stick shows them, in the coordinates of its layout.
