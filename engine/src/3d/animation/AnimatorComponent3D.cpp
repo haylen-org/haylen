@@ -379,6 +379,13 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     animator->speedRate = source.speedRate;
     animator->skeleton = source.skeleton;
     animator->pose = source.pose;
+
+    // The modifiers stay with the original, so the copy starts from the pose that the clips wrote before them.
+    if (source.modifiers && source.pose && source.modifiers->clipped.size() == source.pose->getLocalTransforms().size()) {
+        std::ranges::copy(source.modifiers->clipped, animator->pose->getLocalTransforms().begin());
+        animator->pose->computeModelMatrices();
+    }
+
     animators.push_back(std::move(animator));
     Animator& made = *animators.back();
     if (source.player) {
