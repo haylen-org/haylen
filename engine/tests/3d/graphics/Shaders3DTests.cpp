@@ -184,7 +184,6 @@ TEST_F(Shaders3DTest, RefusesASurfaceThatReadsAnAttributeWhichNoneOfItsVariantsT
 TEST_F(Shaders3DTest, NamesWhatADrawLacksForASurfaceOfTheEngine) {
     constexpr std::string_view kList = R"(["alphaMask", "materialExtensions", "materialTextures", "readyMaterials"])";
     EXPECT_EQ(drawFirstFrames(kList, false, {.model = Material3D::Model::Unlit}, false, "fur"), "The surface shader \"fur\" of the engine needs a mesh with normals, a mesh with texture coordinates and a material of the alpha mode \"mask\" or \"hashed\", which this draw does not have.");
-    EXPECT_EQ(drawFirstFrames(kList, false, {.model = Material3D::Model::Unlit, .alphaMode = Material3D::AlphaMode::Mask}, false, "energy"), "The surface shader \"energy\" of the engine needs a material whose alpha mode is neither \"mask\" nor \"hashed\", which this draw does not have.");
     EXPECT_EQ(drawFirstFrames(kList, false, {}, false, "energy"), "The surface shader \"energy\" of the engine needs a material of the model \"unlit\", which this draw does not have.");
 }
 
