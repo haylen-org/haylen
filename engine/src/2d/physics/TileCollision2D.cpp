@@ -114,7 +114,7 @@ std::vector<Body2D> TileCollision2D::getBodies() const {
     std::vector<Body2D> bodies;
     // clang-format off
     forEachLayer([&](const tiled::Layer& layer, math::Vec2) {
-        if (const auto found = entries.find(layer.id); found != entries.end()) {
+        if (const auto found = entries.find(layer.id); found != entries.end() && found->second.body.isValid()) {
             bodies.push_back(found->second.body);
         }
     });
@@ -158,7 +158,18 @@ void TileCollision2D::build(const tiled::Layer& layer, math::Vec2 origin) {
 }
 
 void TileCollision2D::buildAll() {
-    forEachLayer([this](const tiled::Layer& layer, math::Vec2 origin) { build(layer, origin); });
+    // clang-format off
+    forEachLayer([this](const tiled::Layer& layer, math::Vec2 origin) {
+        if (!isTakenAway(layer.id)) {
+            build(layer, origin);
+        }
+    });
+    // clang-format on
+}
+
+bool TileCollision2D::isTakenAway(std::uint32_t id) const {
+    const auto found = entries.find(id);
+    return found != entries.end() && !found->second.body.isValid();
 }
 
 void TileCollision2D::destroyLayer(std::uint32_t id) {
@@ -180,6 +191,10 @@ void TileCollision2D::destroyAll() {
 }
 
 void TileCollision2D::rebuildLayer(std::uint32_t id) {
+    if (isTakenAway(id)) {
+        return;
+    }
+
     destroyLayer(id);
     // clang-format off
     forEachLayer([&](const tiled::Layer& layer, math::Vec2 origin) {
@@ -193,7 +208,7 @@ void TileCollision2D::rebuildLayer(std::uint32_t id) {
 void TileCollision2D::traceCells(const tiled::Map2D::Change& change) {
     const auto found = entries.find(change.layer);
     const tiled::Layer* layer = map->findLayerById(change.layer);
-    if (found == entries.end() || found->second.tiles == nullptr || layer == nullptr) {
+    if (found == entries.end() || found->second.tiles == nullptr || !found->second.body.isValid() || layer == nullptr) {
         return;
     }
 
@@ -216,7 +231,13 @@ void TileCollision2D::update() {
     const std::optional<std::span<const tiled::Map2D::Change>> changes = map->getChangesSince(revision);
     revision = map->getRevision();
     if (!changes) {
-        destroyAll();
+        // clang-format off
+        std::erase_if(entries, [](auto& item) {
+            const bool followed = item.second.body.isValid();
+            item.second.body.destroy();
+            return followed;
+        });
+        // clang-format on
         buildAll();
         return;
     }

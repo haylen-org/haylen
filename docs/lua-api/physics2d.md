@@ -4520,7 +4520,7 @@ scene.push({
 
 ### collision:bodies()
 
-Returns the bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without children, so an edit of the map keeps the same bodies.
+Returns the bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without children, so an edit of the map keeps the same bodies. A body that the app destroys leaves the list and takes the collision of its layer along, which no later edit of the map brings back.
 
 ```lua
 local assets = require('haylen.assets')

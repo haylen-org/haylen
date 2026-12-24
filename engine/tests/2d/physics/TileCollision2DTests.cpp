@@ -154,6 +154,29 @@ TEST_F(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 
+TEST_F(TileCollision2DTest, LeavesALayerWhoseBodyTheAppDestroyedWithoutCollision) {
+    const auto map = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader()));
+    World2D world({.gravity = {}}, backend);
+    TileCollision2D collision(world, map);
+    const math::Ray2D down = math::Ray2D::between({24.0F, -10.0F}, {24.0F, 15.0F});
+    ASSERT_TRUE(world.raycast(down).has_value());
+    Body2D ground = collision.getBodies().front();
+    ground.destroy();
+    ASSERT_EQ(collision.getBodies().size(), 4U);
+
+    // Neither the edit of a cell nor more edits than the map keeps bring it back, and the other layers go on following the map.
+    map->setTile("ground", 1, 2, 5);
+    world.step(1.0F / 60.0F);
+    for (std::size_t edit = 0; edit <= tiled::Map2D::kMaxChanges; ++edit) {
+        map->setTile("ground", 1, 0, 5);
+    }
+
+    world.step(1.0F / 60.0F);
+    EXPECT_FALSE(world.raycast(down).has_value());
+    EXPECT_EQ(collision.getBodies().size(), 4U);
+    EXPECT_EQ(world.getStats().bodies, 4);
+}
+
 TEST_F(TileCollision2DTest, BuildsObliqueAndCapsuleCollision) {
     const auto map = std::make_shared<tiled::Map2D>(tiled::Map2D::parse(test::TiledMaps::obliqueMap(), "maps/oblique.tmj", test::TiledMaps::reader()));
     World2D world({.gravity = {}}, backend);
