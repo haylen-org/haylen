@@ -68,7 +68,7 @@ class ReleaseTool:
         record = ReleaseTool.signer_file(app, name)
         if record.is_file() and json.loads(record.read_text(encoding="utf-8")) == signer:
             return folder
-        self.context.terminal.note(f'The last release in `{Repository.shown(folder)}` was not signed by the keys of "{signer["identifier"]}", so this release reuses none of its shards.')
+        self.context.terminal.note(f'The last release in `{Repository.shown(folder)}` was not signed by the keys of "{signer["identifier"]}", so it counts as no earlier release of this app.')
         return None
 
     def build(self, source: ReleasePackage, profile: str, previous: Path | None = None) -> ProtectedRelease:
@@ -178,14 +178,16 @@ class ReleaseTool:
         return self.tool.capture(["diff", earlier.resolve(), later.resolve(), "--keys", self.keys(app)])
 
     def publish(self, source: ReleasePackage, profile: str, channel: str, tree: Path) -> str:
-        """Publishes the content of a package as the next generation of a channel of a publication tree. The first generation of a channel keeps the shards of the last release that ships with the app, so installed apps download only what changed, and every generation puts the shards of that release on the server."""
+        """Publishes the content of a package as the next generation of a channel of a publication tree. The first generation of a channel keeps the shards of the last release that ships with the app, so installed apps download only what changed, and every generation puts the shards of that release on the server. A last release that another identifier or other keys signed stays out, since no app that it ships with reads this channel."""
         app = source.app
         PackageAssets(self.context, self.tool, self.model_tool).update(source.package)
         root = ReleaseTool.root(app)
         package = source.package.stage(root / f"{profile}.package")
-        release = ReleaseTool.folder(app, profile)
-        shipped = ["--release", release] if (release / ProtectedRelease.MANIFESTS[1]).is_file() else []
-        command: list[object] = ["publish", package, "--keys", self.keys(app), "--profile", profile, "--build", app.build, "--channel", channel, "--output", tree.resolve()]
+        key_folder = self.key_folder(app)
+        keys = key_folder.ensure(self.tool)
+        release = self.last_of_these_keys(app, profile, key_folder.signer())
+        shipped = ["--release", release] if release is not None and (release / ProtectedRelease.MANIFESTS[1]).is_file() else []
+        command: list[object] = ["publish", package, "--keys", keys, "--profile", profile, "--build", app.build, "--channel", channel, "--output", tree.resolve()]
         self.context.terminal.step(f'Publishing the content of `{Repository.shown(app.folder)}` to the channel "{channel}" of `{Repository.shown(tree)}`')
         return self.tool.capture([*command, "--cache", root.parent / "content-cache", *shipped])
 

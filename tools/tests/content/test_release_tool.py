@@ -28,7 +28,7 @@ class ReleaseToolTest:
         assert first.shipped == first.folder
         assert not (first.folder.parent / "fake.new").exists()
 
-    def test_a_release_follows_only_the_release_of_the_build_folder_that_the_same_identifier_and_keys_signed(self, tmp_path, monkeypatch):
+    def test_a_release_and_a_publication_follow_only_the_release_of_the_build_folder_that_the_same_identifier_and_keys_signed(self, tmp_path, monkeypatch):
         fixture = ContentFixture(tmp_path, monkeypatch)
         source = fixture.source()
         first = fixture.releases.build(source, "fake")
@@ -37,10 +37,12 @@ class ReleaseToolTest:
         keys["signingKey"] = "1" * 64
         index.write_text(json.dumps(keys), encoding="utf-8")
 
+        fixture.releases.publish(source, "fake", "beta", tmp_path / "tree")
         fixture.releases.build(source, "fake")
         fixture.releases.build(source, "fake")
 
         builds = fixture.commands("build")
+        assert "--release" not in fixture.commands("publish")[0]
         assert "--previous" not in builds[1]
         assert builds[2][builds[2].index("--previous") + 1] == str(first.folder)
         assert "was not signed by the keys of" in fixture.output
