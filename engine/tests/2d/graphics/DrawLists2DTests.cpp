@@ -111,7 +111,8 @@ TEST_F(DrawLists2DTest, DrawsWithTheMaterialsOfPlugins) {
     const HaylenHandle list = lists.create(0, {.capacity = 3});
     lists.addShape(list, {.bounds = kArea, .sweep = 6.283F, .color = math::Color::white()});
     lists.addShape(list, {.bounds = kArea, .sweep = 6.283F, .color = math::Color::white(), .material = material});
-    lists.addMesh(list, 0, {.points = kTriangle, .tint = math::Color::white(), .material = material});
+    const std::array<std::uint32_t, 3> indices{0, 1, 2};
+    lists.addMesh(list, 0, {.points = kTriangle, .indices = indices, .tint = math::Color::white(), .material = material});
     materials.release(material);
     EXPECT_THROW(lists.addShape(list, {.bounds = kArea, .sweep = 6.283F, .material = material}), core::ContractError);
 
@@ -126,9 +127,8 @@ TEST_F(DrawLists2DTest, DrawsWithTheMaterialsOfPlugins) {
     Material tint(graphics::Shader::parse(test::MaterialShaders::tint()));
     tint.set("strength", 0.5F);
     // clang-format off
-    test::FrameRenderer::renderOnce(fixture, [&tint](core::Engine& engine) {
+    test::FrameRenderer::renderOnce(fixture, [&tint, &indices](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<Renderer2D>();
-        const std::array<std::uint32_t, 3> indices{0, 1, 2};
         std::array<MeshVertex, 3> vertices{};
         for (std::size_t index = 0; index < vertices.size(); ++index) {
             vertices[index] = {.position = {kTriangle[index].x, kTriangle[index].y}, .color = math::Color::white()};
