@@ -4516,6 +4516,53 @@ TEST_F(Renderer3DTest, DrawsTheShadowsTheSkyAndTheCaptureAgainAfterTheGpuIsLost)
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A view of another world may take the images of a view that left, and its first frame still takes its exposure at once, so a dark scene after a bright one never fades in from black.
+TEST_F(Renderer3DTest, TakesTheExposureOfANewWorldAtOnce) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    const auto next = std::make_shared<RenderWorld3D>();
+    static_cast<void>(next->add({.mesh = mesh, .materials = {Material3D::create()}}));
+    camera.autoExposure = Camera3D::AutoExposure{};
+    std::shared_ptr<RenderWorld3D> shown = world;
+    // clang-format off
+    drawEachFrame([this, &shown](core::Engine&) {
+        if (shown) {
+            getRenderer().render(shown, camera);
+        }
+    });
+
+    // The block of the step that adapts the exposure holds the middle gray as its fifth float, and as its sixth whether the exposure starts there.
+    const auto readFresh = [this] {
+        std::vector<float> starts;
+        for (const gpu::NullDevice::DrawRecord& draw : getGpu().getLastDraws()) {
+            for (const auto& [slot, bytes] : draw.uniforms) {
+                std::array<float, 8> block{};
+                if (slot != 0 || bytes.size() != sizeof(block)) {
+                    continue;
+                }
+
+                std::memcpy(block.data(), bytes.data(), sizeof(block));
+                if (block[4] == std::log2(0.18F)) {
+                    starts.push_back(block[5]);
+                }
+            }
+        }
+
+        return starts;
+    };
+    // clang-format on
+    getGpu().setRecordingDraws(true);
+    fixture.frames(1);
+    ASSERT_EQ(readFresh(), std::vector<float>{1.0F});
+    fixture.frames(1);
+    ASSERT_EQ(readFresh(), std::vector<float>{0.0F});
+
+    shown.reset();
+    fixture.frames(5);
+    shown = next;
+    fixture.frames(1);
+    EXPECT_EQ(readFresh(), std::vector<float>{1.0F});
+}
+
 // The image of a path traced view gathers its samples over the frames, stays as it is once it has them all, and starts over when the camera or the world moves.
 TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     MeshData3D data;
