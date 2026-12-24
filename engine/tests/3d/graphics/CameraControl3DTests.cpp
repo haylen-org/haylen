@@ -326,6 +326,18 @@ TEST_F(CameraControl3DTest, RailAdvancesAlongItsCurve) {
     EXPECT_LT(camera.position.z, 0.0F);
 }
 
+TEST_F(CameraControl3DTest, RailGoesOnFromWhereItsTargetLeftIt) {
+    Camera3D camera;
+    const math::Spline3D rail{{{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -5.0F}, {0.0F, 0.0F, -10.0F}}};
+    RailControl3D control{rail, {.target = math::Vec3{2.0F, 0.0F, -7.0F}, .smoothing = 0.0F}};
+    control.update(camera, {}, kFrame);
+    EXPECT_NEAR(control.getDistance(), 7.0F, 1e-2F);
+
+    control.setTarget(std::nullopt);
+    control.update(camera, {}, kFrame);
+    EXPECT_NEAR(camera.position.z, -7.0F, 1e-2F);
+}
+
 TEST_F(CameraControl3DTest, TransitionEndsAtTheCameraItEases) {
     Camera3D from = facingOrigin();
     CameraTransition3D transition{from, {.duration = 0.5F}};

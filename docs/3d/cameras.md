@@ -586,7 +586,7 @@ end})
 
 ### Rail
 
-The function `graphics3d.newRailControl` moves the camera along a [`Spline3D`](../lua-api/math.md#spline3d), as the dolly of a film or the camera of a ride does. With a target, the camera stays at the point of the rail closest to the target and looks at it, such as a camera on a track beside a runner. Without one, the keys and the sticks drive the camera along the rail, it looks along the rail, and `distance` places it a number of meters along it. A closed rail wraps around, and an open rail stops at its ends.
+The function `graphics3d.newRailControl` moves the camera along a [`Spline3D`](../lua-api/math.md#spline3d), as the dolly of a film or the camera of a ride does. With a target, the camera stays at the point of the rail closest to the target and looks at it, such as a camera on a track beside a runner, and once the target leaves, it goes on from there. Without one, the keys and the sticks drive the camera along the rail, it looks along the rail, and `distance` places it a number of meters along it. A closed rail wraps around, and an open rail stops at its ends.
 
 ```lua
 local m = require('haylen.math')

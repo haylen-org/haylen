@@ -49,7 +49,9 @@ void RailControl3D::attach(const Camera3D& camera) {
 void RailControl3D::update(Camera3D& camera, const Input& input, float deltaTime) {
     math::Vec3 goal{};
     if (options.target) {
-        goal = rail.getClosestPoint(*options.target).point;
+        const math::Spline3D::ClosestPoint closest = rail.getClosestPoint(*options.target);
+        goal = closest.point;
+        options.distance = rail.getDistanceAtParameter(closest.t);
     } else {
         setDistance(options.distance - input.move.z * options.speed * deltaTime);
         goal = rail.getPointAtDistance(options.distance);
