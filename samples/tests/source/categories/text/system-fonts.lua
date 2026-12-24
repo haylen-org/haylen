@@ -1,4 +1,4 @@
--- Fonts of the system: the default family of the engine holds Latin letters alone, so it draws Chinese, Japanese, Korean, Thai and Hindi, and what a person types into the field, with the fonts of the system, which the engine finds through the API of each platform and loads once each. A family made with "systemFonts = false" keeps the missing glyph box beside it. A web page has no fonts of the system, so the test does not run there.
+-- Fonts of the system: the default family of the engine holds Latin, Greek and Cyrillic letters, so it draws Chinese, Japanese, Korean, Thai and Hindi, and what a person types into the field, with the fonts of the system, which the engine finds through the API of each platform and loads once each. A family made with "systemFonts = false" keeps the missing glyph box beside it. A web page has no fonts of the system, so the test does not run there.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')

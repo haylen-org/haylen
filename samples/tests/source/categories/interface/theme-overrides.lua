@@ -1,4 +1,4 @@
--- One node in another look: a style that replaces colors, metrics, fonts and surfaces for a subtree, styles that nest, subtrees drawn with other registered themes in every state, and the mouse cursor of each node.
+-- One node in another look: a style that replaces colors, metrics, fonts and surfaces for a subtree, styles that nest, subtrees drawn with other themes in every state, and the mouse cursor of each node.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 

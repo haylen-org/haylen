@@ -49,7 +49,7 @@ function RichText:init(entry)
     self.line = 1
 end
 
--- The fantasy theme registers the font that the markup names, and the icons that `[icon=name]` shows are registered for the whole app.
+-- The fantasy theme adds the font that the markup names, and the icons that `[icon=name]` shows are added for the whole app.
 function RichText:enter()
     ui.loadTheme('interface/themes/fantasy/theme.json', 'dark')
     graphics2d.addTextIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png'), {owner = self})

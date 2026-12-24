@@ -1,4 +1,4 @@
--- Crowds: a plaza of characters of one skin that a pose batch poses on the job system in one call per frame, each looping a clip at its own time and speed. The render world knows no skins, so each character draws as the rigid pieces of its mesh, every piece following its joint by the palette of the batch, which shows the matrices that a skinned draw would read. The person sets the count, the clip, how much the speeds spread, and steps the whole crowd in time or scatters it.
+-- Crowds: a plaza of characters of one skin that a pose batch poses on the job system in one call per frame, each looping a clip at its own time and speed. Each character draws as the rigid pieces of its mesh, every piece following its joint by the palette of the batch, so the test shows the matrices that a skinned draw reads. The person sets the count, the clip, how much the speeds spread, and steps the whole crowd in time or scatters it.
 local animation3d = require('haylen.animation3d')
 local collections = require('haylen.collections')
 local graphics3d = require('haylen.graphics3d')

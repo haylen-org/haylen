@@ -18,7 +18,7 @@ local cancellation = haylen.newCancellation()
 platformHandlers.slow({cancel = cancellation})
 cancellation:cancel()  -- The handler hears it and stops.]]
 
--- How the native part of the plugin `platform-handlers` registers its handlers on each platform.
+-- How the native part of the plugin `platform-handlers` adds its handlers on each platform.
 PlatformHandlers.registrations = {
     android = 'The Android module of the plugin adds its handlers with "HaylenCoroutines.addHandler" and a handler that throws.',
     ios = 'The Apple class of the plugin adds its async Swift handlers with "addHandler" of its context.',

@@ -1,4 +1,4 @@
--- The skinned character of `content/animation-3d/buddy.glb`, which the tool `tools/animation-3d/write-buddy.py` writes: its skeleton, skin, skin weights and clips read from the glTF file, and copies of its mesh that bend on the CPU. The render world draws meshes and knows no skins, so each copy is a dynamic mesh whose positions and normals `bend` writes from a pose in every frame.
+-- The skinned character of `content/animation-3d/buddy.glb`, which the tool `tools/animation-3d/write-buddy.py` writes: its skeleton, skin, skin weights and clips read from the glTF file, with its mesh in two forms: a skinned one that the GPU bends, and copies that bend on the CPU, each a dynamic mesh whose positions and normals `bend` writes from a pose in every frame.
 local animation3d = require('haylen.animation3d')
 local collections = require('haylen.collections')
 local gltf = require('haylen.gltf')
