@@ -816,8 +816,17 @@ A C++ project can add Lua modules of its own, backed by a plugin of its own, whi
 | `ObjectEvents.hpp` | `ObjectEvents`, the events of a bound object, which its method `on(event, listener, options)` connects to with `ObjectEvents::connect`, with the owner of each listener and the one sentence for an event the object lacks, and which its binding calls with `ObjectEvents::dispatch`. |
 | `Promise.hpp` | `Promise`, a result that a Lua task awaits and that native code settles later, from any thread, with `Promise::isSettled`, and `Promise::isPromise`, which recognizes any Varn promise on the stack. |
 | `AsyncJob.hpp` | `AsyncJob::run`, the body of an asynchronous function whose work is one job: it runs the work on the task pool, pushes the promise of its result and ties the promise to the `owner` and the `cancel` of the options. |
-| `TypeConverter.hpp` | The bindings of the engine types that know no dimension, such as `math::Vec2`, `math::Rect2D`, `math::Color` and `graphics::Texture`, so bindings take and return them, with the readers of text styles and texture options and `TypeConverter::NameTable`, `fromTable` and `toName`, which give an enum the names of a table. |
+| `TypeConverter.hpp` | The bindings of the engine types that know no dimension, such as `math::Vec2`, `math::Rect2D`, `math::Color` and `graphics::Texture`, so bindings take and return them, with the readers of text styles, gradients and texture options. |
 | `2d/TypeConverter2D.hpp` | The bindings of the types of 2D, such as `graphics2d::Sprite`, `graphics2d::Camera` and `animation2d::SpriteAnimator2D`, with `TypeConverter2D::readDrawOrder`, `readSpriteInstance` and the option fields that the draws of 2D share. |
+| `VariantConverter.hpp` | `VariantConverter`, which moves the values of the [type registry](types.md) between C++ and Lua. |
+| `TypeObjects.hpp`, `RegisteredObjects.hpp` | `TypeObjects::push`, which shows an object of a registered type to scripts without a binding of its own, and `RegisteredObjects`, which finds the object of a registered type behind any userdata. |
+| `NativeProperty.hpp` | `NativeProperty`, a field of a bound type that tweens animate without running Lua, which `ClassBuilder` records for every number, vector, rotation and color field. |
+| `CodedError.hpp` | `CodedError`, which a binding throws for a failure with a code, so Lua gets the table `{code, message, data}`. |
+| `Cancellation.hpp` | `Cancellation::check` and `Cancellation::tie`, which take the `owner` and the `cancel` of an asynchronous call. |
+| `Bytes.hpp` | `Bytes`, a Lua string that crosses the bridge as a byte buffer. |
+| `SnapshotSubjects.hpp` | `SnapshotSubjects`, where a binding adds the objects that `snapshots.add` takes. |
+| `3d/PostEffects3D.hpp`, `3d/RenderParts3D.hpp` | `PostEffects3D::add` and `RenderParts3D::add`, which let `addPostEffect` and `world:add` take an effect or a part of a plugin. |
+| `ModulesClient.hpp`, `SearchersClient.hpp`, `AutoloadsClient.hpp`, `ServicesClient.hpp` | The clients of the services of the Lua layer, through which plugins of any language add [modules](#a-module-of-a-plugin-of-any-language), [searchers](#searchers-of-modules), [autoloads](#autoloads-of-plugins) and [services](#services-for-scripts) for scripts. |
 | `AppModules.hpp` | `AppModules`, whose `getEntries` the program of an app defines with the Lua modules of the optional built-in plugins that it links. |
 | `Application.hpp` | `Application`, the application that runs `source/main.lua`. |
 | `Module.hpp` | `Module`, the interface of a Lua module, which installs its `haylen.<module>` modules into the Lua state. |

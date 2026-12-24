@@ -129,12 +129,14 @@ Functions and kinds of steps let the writing ask the game and act on it in its o
 ```lua
 local conversation = require('haylen.conversation')
 
+local items = {lamp = 1}
+
 conversation.addFunction('inventory.count', function(item)
-    return #player.items[item]
-end, {owner = self})
+    return items[item] or 0
+end)
 conversation.addStepType('inventory.give', function(arguments)
-    player.give(arguments.item)
-end, {owner = self})
+    items[arguments.item] = (items[arguments.item] or 0) + 1
+end)
 ```
 
 ## Texts and translation

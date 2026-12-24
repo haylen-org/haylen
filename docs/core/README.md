@@ -26,7 +26,7 @@ The core runs an app: the engine and its plugins, the frame, the threads, the Lu
 | Name | Description | Link |
 | --- | --- | --- |
 | `haylen` | Engine version, platform, graphics API, every field of `haylen.json` with its default, the app clock, time scale, the game pause, app states with the cover of native UI, lifecycle options, autoloads, classes, quitting with an exit status and fatal errors. | [`lua-api/haylen.md`](../lua-api/haylen.md) |
-| `haylen.ai` | Finite state machines, behavior trees, utility selectors and influence maps. | [`lua-api/ai.md`](../lua-api/ai.md) |
+| `haylen.ai` | Finite state machines, behavior trees, utility selectors, influence maps and what a character senses and remembers. | [`lua-api/ai.md`](../lua-api/ai.md) |
 | `haylen.animation` | State graphs with parameters, blend spaces and transitions that play on the animators of both dimensions, and the loop modes, interpolations and event tables that every animation object shares. | [`lua-api/animation.md`](../lua-api/animation.md) |
 | `haylen.collections` | Object pools that recycle Lua values, ring buffers of the newest values, float buffers shared with C++ and byte writers and readers of binary messages. | [`lua-api/collections.md`](../lua-api/collections.md) |
 | `haylen.conversation` | Branching conversations with lines, choices, conditions, variables, commands, variants and saves. | [`lua-api/conversation.md`](../lua-api/conversation.md) |

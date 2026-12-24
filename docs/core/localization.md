@@ -31,10 +31,21 @@ And here is how the code shows those texts, in a GUI and on the screen:
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local localization = require('haylen.localization')
+local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
-ui.button{text = {key = 'menu.play'}}
-graphics2d.drawText(nil, localization.text('hud.wood', {count = 3}), 20, 20)
+local Hud = {}
+
+function Hud:enter()
+    self.gui = ui.mount(ui.button{text = {key = 'menu.play'}}, {owner = self})
+end
+
+function Hud:render()
+    graphics2d.beginScreen()
+    graphics2d.drawText(nil, localization.text('hud.wood', {count = 3}), 20, 20)
+end
+
+scene.push(Hud)
 ```
 
 A GUI resolves a text written as `{key = ...}` each time it draws, so it never needs to be built again for another language. Text drawn by the code itself is asked for again on the next frame, so it follows the language too.
@@ -333,4 +344,4 @@ The function `localization.setPseudo(true)` turns every text of the catalog into
 
 ## From C++
 
-The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getService<haylen::localization::Catalog>()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format`, `setPseudo` `getRevision`, `addPluralRule`, which takes a `Catalog::PluralRule` with the functions `select` and `selectOrdinal` and returns a `core::Connection`, an empty `selectOrdinal` ranking every count as `other`, `selectPlural` and `selectOrdinal`. The arguments of `getText` and `format` are a `haylen::core::Variant` map of their names, or a null variant for none, where a text shows as it is, a whole number without a fraction and any other value as JSON writes it. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `haylen::localization::LocalizationPlugin` of `haylen/localization/LocalizationPlugin.hpp` offers `loadFolder`, `loadFolderAsync`, which answers on the frame thread with the languages or the `assets::LoadError` of the first file that failed, and `getAssetPath`, and the assets of the type `catalog` hand out a `std::shared_ptr<haylen::localization::LanguageFile>` of `haylen/localization/LanguageFile.hpp` with the `language` and the `texts` of the file, and plugins of every language reach the catalog through `haylen.localization.Catalogs` add sources of texts through `haylen.localization.CatalogSources` and plural rules through `haylen.localization.PluralRules`, as [texts from plugins](#texts-from-plugins) describes. The client `haylen::localization::FormatterClient` of `haylen/localization/FormatterClient.hpp`, which `engine.findClient<haylen::localization::FormatterClient>()` returns, writes numbers, dates and lists and tells the calendar of a language, and fails with `core::ContractError` with the messages of Lua. The class `haylen::localization::Calendar` of `haylen/localization/Calendar.hpp` holds the arithmetic of the Gregorian calendar that the pickers lay out by: `getDaysInMonth`, `getWeekday`, `isLeapYear`, and `toFields` and `toLocalFields`, which split a moment into its fields at an offset or in the zone of the device.
+The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getService<haylen::localization::Catalog>()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format`, `setPseudo`, `getRevision`, `addPluralRule`, which takes a `Catalog::PluralRule` with the functions `select` and `selectOrdinal` and returns a `core::Connection`, an empty `selectOrdinal` ranking every count as `other`, `selectPlural` and `selectOrdinal`. The arguments of `getText` and `format` are a `haylen::core::Variant` map of their names, or a null variant for none, where a text shows as it is, a whole number without a fraction and any other value as JSON writes it. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `haylen::localization::LocalizationPlugin` of `haylen/localization/LocalizationPlugin.hpp` offers `loadFolder`, `loadFolderAsync`, which answers on the frame thread with the languages or the `assets::LoadError` of the first file that failed, and `getAssetPath`, and the assets of the type `catalog` hand out a `std::shared_ptr<haylen::localization::LanguageFile>` of `haylen/localization/LanguageFile.hpp` with the `language` and the `texts` of the file. Plugins of every language reach the catalog through `haylen.localization.Catalogs`, add sources of texts through `haylen.localization.CatalogSources` and add plural rules through `haylen.localization.PluralRules`, as [texts from plugins](#texts-from-plugins) describes. The client `haylen::localization::FormatterClient` of `haylen/localization/FormatterClient.hpp`, which `engine.findClient<haylen::localization::FormatterClient>()` returns, writes numbers, dates and lists and tells the calendar of a language, and fails with `core::ContractError` with the messages of Lua. The class `haylen::localization::Calendar` of `haylen/localization/Calendar.hpp` holds the arithmetic of the Gregorian calendar that the pickers lay out by: `getDaysInMonth`, `getWeekday`, `isLeapYear`, and `toFields` and `toLocalFields`, which split a moment into its fields at an offset or in the zone of the device.

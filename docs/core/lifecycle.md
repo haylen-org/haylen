@@ -1099,16 +1099,26 @@ class Transfer final {
 };
 ```
 
-What finishes once takes an owner the same way and never calls back after it ended: the asynchronous loads and reads of `assets::Manager`, `loadAsync`, `textureAsync`, `bytesAsync` and `acquireAsync`, the reads and the captures of `graphics::Device`, the completions of the scene changes and preloads of `SceneManager`, and the tasks and completions of `JobSystem`. `Lifetime::guard` wraps any other callback so that it runs only while the lifetime lasts. The registries that return a `core::Connection` take an owner as well, and an entry whose owner ended reads as absent and leaves the next time its registry uses it: the sources of packs of `ContentManager::addPackSource`, the commands of `debug::Console::addCommand`, the handlers of `platform::Bridge::registerHandler`, the drawers and monitors of `DebugPlugin` and the text effects of `text::RichTextRegistry::addEffect`.
+What finishes once takes an owner the same way and never calls back after it ended: the asynchronous loads and reads of `assets::Manager`, `loadAsync`, `decodeAsync`, `bytesAsync`, `readAsync` and `acquireAsync`, the reads and the captures of `graphics::Device`, the completions of the scene changes and preloads of `SceneManager`, and the tasks and completions of `JobSystem`. `Lifetime::guard` wraps any other callback so that it runs only while the lifetime lasts. The registries that return a `core::Connection` take an owner as well, and an entry whose owner ended reads as absent and leaves the next time its registry uses it: the sources of packs of `ContentManager::addPackSource`, the commands of `debug::Console::addCommand`, the handlers of `platform::Bridge::registerHandler`, the drawers and monitors of `DebugPlugin` and the text effects of `text::RichTextRegistry::addEffect`.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+
+// An event of the app, which it registers with "engine.getTypes().add<CoinCollected>()" before anything uses it.
+struct CoinCollected {
+    int value = 1;
+
+    static void describe(haylen::core::TypeBuilder<CoinCollected>& type) {
+        type.name("CoinCollected").category(haylen::core::TypeDescriptor::Category::Event).field<&CoinCollected::value>("value");
+    }
+};
 
 class Hud final {
   public:
     explicit Hud(haylen::core::Engine& engine) {
-        engine.getEvents().on("coinCollected", [this](haylen::core::EventBus::Event&) { ++coins; }, {.owner = lifetime.getLifetime()});
+        engine.getEvents().on<CoinCollected>([this](const CoinCollected& coin, haylen::core::EventBus::Event&) { coins += coin.value; }, {.owner = lifetime.getLifetime()});
     }
 
   private:
@@ -1127,7 +1137,7 @@ Its `load(engine, context)` receives a `core::SceneLoad`:
 - A deferral destroyed before it completed fails the load with `The scene load was dropped before it finished.`. So a load never waits for work that was dropped. A hook that throws while it holds a deferral fails the load with its own error instead.
 - `context.preload(group)` holds the load until an asset group loaded.
 
-`SceneManager::push` and `replace` take `SceneManager::Options` with the transition, the `parameters` as a `core::Variant`, a `core::LoadingView`, the loading delay, minimum time and fade-out, `unloadBeforeLoad`, the completion, which receives a `Result` with the outcome and the error, and the `owner` of the completion, a `core::Lifetime`. The completion of an owner that ended never runs, whether the change ends on its own, fails or is dropped by a clear or the stop of the engine, and `pop`, `popTo`, `popToRoot` and `preload` take the owner after their completion. The Lua binding gives `scene.preloadAsync` the owner of its options, or the default owner. A listener that consumes `SceneManager::SceneLoadFailed` takes the failure of the change. `SceneManager::preload`, `isPreloaded` and `cancelPreload` preload scenes, and the events of the transition phases carry a `SceneManager::Transfer`.
+`SceneManager::push` and `replace` take `SceneManager::Options` with the transition, the `parameters` as a `core::Variant`, a `core::LoadingView`, the loading delay, minimum time and fade-out, `unloadBeforeLoad`, the completion, which receives a `Result` with the outcome and the error, and the `owner` of the completion, a `core::Lifetime`. The completion of an owner that ended never runs, whether the change ends on its own, fails or is dropped by a clear or the stop of the engine, and `pop`, `popTo`, `popToRoot` and `preload` take the owner after their completion. The Lua binding gives `scene.preloadAsync` the owner of its options, or the default owner. A listener that consumes `SceneManager::SceneLoadFailed` takes the failure of the change. `SceneManager::preload`, `isPreloaded` and `cancelPreload` preload scenes, and the events of the transition phases, such as `SceneManager::TransitionOutStarted`, carry the scene on top before the change in `from` and the one after it in `to`.
 
 ```cpp
 #include <cstdint>
