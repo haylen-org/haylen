@@ -213,6 +213,7 @@ A scene that C++ code pushed arrives as `false` in the fields `scene`, `from` an
 | `paused`, `unpaused` | The function [`haylen.setPaused`](haylen.md#haylensetpausedpaused) changed the pause of the game. | None. |
 | `pluginStarted`, `pluginStopped` | A plugin of the engine started or stopped, with its id. The built-in plugins start before any script runs. | `{id}` |
 | `autoloadStarted`, `autoloadStopped` | An autoload started or stopped. | `{name}` |
+| `resimulationChanged` | The function [`snapshots.setResimulating`](snapshots.md#snapshotssetresimulatingvalue) changed whether the steps that run now play again after a restore. | `{resimulating}` |
 
 ```lua
 local events = require('haylen.events')
@@ -279,6 +280,7 @@ end, {owner = self})
 
 | Event | When | Value |
 | --- | --- | --- |
+| `windowAttached`, `windowDetached` | The app got a window while it ran, or lost it while a plugin holds the engine, as [`window.attached()`](window.md#windowattached) tells and [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) explains. | None. |
 | `windowResized` | The framebuffer changed size. A window without area, such as a canvas that its page hides, publishes nothing until it has an area again, while the app draws nothing and lays nothing out. | `{width, height}` in pixels. |
 | `windowFocusGained`, `windowFocusLost` | The window gained or lost the keyboard focus. | None. |
 | `windowFullscreenChanged` | The window entered or left fullscreen. | `{fullscreen}` |
@@ -319,6 +321,7 @@ end)
 | `userDeviceLost`, `userDeviceRegained` | The gamepad of a [user](input.md#users) was removed, or a gamepad was plugged in again at its index. | `{user, gamepad}`, where `user` is the `id` of the user and `gamepad` counts from 1. |
 | `audioInterrupted`, `audioResumed` | The system took the audio, such as for a phone call, and every voice paused. Or the system gave the audio back while the app is active, and the voices resumed. The [audio reference](audio.md#events) explains both. | None. |
 | `audioRouteChanged` | The audio output moved to another device, such as when headphones were unplugged. | None. |
+| `audioSessionChanged` | The session that the requests of the app and its plugins combine into changed, as the [audio reference](audio.md#events) describes. | `{active, category, record, voice, mixWithOthers, yield}` |
 | `audioUnlocked` | A browser let the audio play after the first interaction with the page. | None. |
 | `audioBuffering` | A voice of a sound of the network waits for its bytes, or plays again, as [`audio.openStreamAsync`](audio.md#audioopenstreamasyncaddress-options) describes. | `{voice, buffering}`, the `id` of the voice and whether it waits. |
 | `audioServicesReset` | The audio services of iOS, tvOS or Mac Catalyst restarted, and the engine opened the audio device again. | None. |
@@ -343,6 +346,18 @@ end)
 
 events.on('systemThemeChanged', function(change)
     print('The system now uses ' .. change.theme .. ' colors.')
+end)
+```
+
+#### XR
+
+The sessions of [`haylen.xr`](xr.md) publish `xrSessionStateChanged` and the events of the bounds, the hands, the body, the face, the planes, the meshes of the world and the anchors, whose names all start with `xr`. The [reference of XR](xr.md#events) lists each one with its data.
+
+```lua
+local events = require('haylen.events')
+
+events.on('xrSessionStateChanged', function(session)
+    print('The ' .. session.mode .. ' session is now ' .. session.state .. '.')
 end)
 ```
 
