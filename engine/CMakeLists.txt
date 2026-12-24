@@ -2342,6 +2342,7 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
     src/3d/physics/jolt/Layers.cpp
     src/3d/physics/jolt/Library.cpp
     src/3d/physics/jolt/Materials.cpp
+    src/3d/physics/jolt/MotorAim3D.cpp
     src/3d/physics/jolt/Queries3D.cpp
     src/3d/physics/jolt/QueryFilter.cpp
     src/3d/physics/jolt/RayListCollector3D.cpp

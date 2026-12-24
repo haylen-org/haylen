@@ -128,6 +128,81 @@ TEST_F(Joint3DTest, DrivesHingesAndSlidersWithTheirMotors) {
     EXPECT_FLOAT_EQ(rail.getUpper(), 0.5F);
 }
 
+// A motor that drove into its limit for half a minute turns around with the first step, as the gate of a garage does.
+TEST_F(Joint3DTest, StopsAMotorOfAnyStrengthAtTheLimitAndLeavesItAtOnce) {
+    World world({.gravity = {}}, backend);
+    const Joint::Motor strong{.state = Joint::MotorState::Velocity, .targetVelocity = 20.0F};
+    const Joint::Motor back{.state = Joint::MotorState::Velocity, .targetVelocity = -1.0F};
+    const Joint::Options limited{.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -1.0F, .upper = 1.0F, .halfConeAngle = 0.5F, .planeHalfConeAngle = 0.5F, .motor = strong, .targetAngularVelocity = {20.0F, 0.0F, 0.0F}};
+    Body gate = world.addBody({.shape = crate});
+    Joint slider = world.addJoint(Joint::Type::Slider, gate, std::nullopt, limited);
+    Body door = world.addBody({.shape = crate, .position = {5.0F, 0.0F, 0.0F}});
+    Joint::Options hung = limited;
+    hung.point = {5.0F, 0.0F, 0.0F};
+    Joint hinge = world.addJoint(Joint::Type::Hinge, door, std::nullopt, hung);
+    Body arm = world.addBody({.shape = crate, .position = {10.0F, 0.0F, 0.0F}});
+    hung.point = {10.0F, 0.0F, 0.0F};
+    Joint shoulder = world.addJoint(Joint::Type::SwingTwist, arm, std::nullopt, hung);
+    Body crane = world.addBody({.shape = crate, .position = {15.0F, 0.0F, 0.0F}});
+    Joint::Options lifted{.point = {15.0F, 0.0F, 0.0F}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}};
+    for (Joint::AxisSettings& axis : lifted.axes) {
+        axis.mode = Joint::AxisMode::Fixed;
+    }
+
+    lifted.axes[static_cast<std::size_t>(Joint::Axis::X)] = {.mode = Joint::AxisMode::Limited, .lower = -1.0F, .upper = 1.0F, .motor = strong};
+    lifted.axes[static_cast<std::size_t>(Joint::Axis::RotationY)] = {.mode = Joint::AxisMode::Limited, .lower = -1.0F, .upper = 1.0F, .motor = strong};
+    Joint six = world.addJoint(Joint::Type::SixDof, crane, std::nullopt, lifted);
+    const math::Vec3 up = math::Vec3::up();
+    const math::Vec3 side = math::Vec3::right();
+    run(world, 1800);
+    EXPECT_NEAR(slider.getPosition(), 1.0F, 0.005F);
+    EXPECT_NEAR(hinge.getAngle(), 1.0F, 0.005F);
+    EXPECT_NEAR(arm.getRotation().getTwistAngle(up), 1.0F, 0.005F);
+    EXPECT_NEAR(crane.getPosition().y, 1.0F, 0.005F);
+    EXPECT_NEAR(crane.getRotation().getTwistAngle(side), 1.0F, 0.005F);
+
+    slider.setMotor(back);
+    hinge.setMotor(back);
+    shoulder.setTargetAngularVelocity({-1.0F, 0.0F, 0.0F});
+    six.setMotor(back, Joint::MotorSlot::X);
+    six.setMotor(back, Joint::MotorSlot::RotationY);
+    run(world, 30);
+    EXPECT_NEAR(slider.getPosition(), 0.5F, 0.02F);
+    EXPECT_NEAR(hinge.getAngle(), 0.5F, 0.02F);
+    EXPECT_NEAR(arm.getRotation().getTwistAngle(up), 0.5F, 0.02F);
+    EXPECT_NEAR(crane.getPosition().y, 0.5F, 0.02F);
+    EXPECT_NEAR(crane.getRotation().getTwistAngle(side), 0.5F, 0.02F);
+}
+
+TEST_F(Joint3DTest, RestsOnTheLimitBeforeItsTargetAndGoesOnOnceTheLimitsReachIt) {
+    World world({.gravity = {}}, backend);
+    Body lift = world.addBody({.shape = crate});
+    Joint rail = world.addJoint(Joint::Type::Slider, lift, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -1.0F, .upper = 1.0F, .motor = {.state = Joint::MotorState::Position, .targetPosition = 3.0F}});
+    run(world, 300);
+    EXPECT_NEAR(rail.getPosition(), 1.0F, 0.01F);
+    EXPECT_EQ(rail.getMotor().targetPosition, 3.0F);
+
+    rail.setLimits(-1.0F, 4.0F);
+    run(world, 300);
+    EXPECT_NEAR(rail.getPosition(), 3.0F, 0.01F);
+}
+
+// The short way from one end of a wide hinge to the other leads through its limits, so the motor goes the long way between them.
+TEST_F(Joint3DTest, TurnsAHingeTheWayThatLiesBetweenItsLimits) {
+    World world({.gravity = {}}, backend);
+    Body barrier = world.addBody({.shape = crate});
+    const Joint::Motor motor{.state = Joint::MotorState::Position, .targetPosition = 2.9F};
+    Joint hinge = world.addJoint(Joint::Type::Hinge, barrier, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -3.0F, .upper = 3.0F, .motor = motor});
+    run(world, 300);
+    EXPECT_NEAR(hinge.getAngle(), 2.9F, 0.01F);
+
+    Joint::Motor across = motor;
+    across.targetPosition = -2.9F;
+    hinge.setMotor(across);
+    run(world, 300);
+    EXPECT_NEAR(hinge.getAngle(), -2.9F, 0.01F);
+}
+
 TEST_F(Joint3DTest, KeepsDistancesPointsAndPulleysAsTheyWereMade) {
     World world({}, backend);
     const Body anchor = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, 5.0F, 0.0F}});

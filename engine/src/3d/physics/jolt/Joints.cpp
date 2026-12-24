@@ -22,6 +22,7 @@
 #include <limits>
 
 #include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/MotorAim3D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -632,9 +633,14 @@ void Joints::setValue(JointId id, Joint::Value which, float value) {
         return;
     }
 
+    if (which != Joint::Value::Friction) {
+        applyMotor(record, Joint::MotorSlot::Main);
+    }
+
     wake(record);
 }
 
+// Jolt keeps the target of a motor within the limits that the joint has when the target comes, so new limits set it again.
 void Joints::setLimits(JointId id, float lower, float upper) {
     Record& record = getRecord(id);
     JPH::TwoBodyConstraint& constraint = *record.constraint;
@@ -659,6 +665,7 @@ void Joints::setLimits(JointId id, float lower, float upper) {
         break;
     }
 
+    applyMotor(record, Joint::MotorSlot::Main);
     wake(record);
 }
 
@@ -706,7 +713,7 @@ void Joints::markSolved(JointId id, const Simulation::Forces& load) {
 }
 
 // A joint that holds nothing in the step forgets the impulses of the last one, so it has no load and starts from none once it holds its bodies again.
-void Joints::beginStep() {
+void Joints::beginStep(float seconds) {
     for (Record& record : records) {
         if (record.constraint == nullptr) {
             continue;
@@ -725,6 +732,8 @@ void Joints::beginStep() {
         record.leftOut = record.constraint->GetEnabled() && (record.solvedNext || !holding);
         if (record.leftOut) {
             record.constraint->SetEnabled(false);
+        } else if (seconds > 0.0F) {
+            aimMotors(record, seconds);
         }
     }
 }
@@ -736,6 +745,93 @@ void Joints::endStep() {
             record.leftOut = false;
             record.solvedNext = false;
         }
+    }
+}
+
+void Joints::saveMotors(JPH::StreamOut& stream) const {
+    for (const Record& record : records) {
+        if (record.constraint == nullptr) {
+            continue;
+        }
+
+        write(stream, record.main);
+        write(stream, record.swing);
+        for (const Joint::AxisSettings& axis : record.axes) {
+            write(stream, axis.motor);
+        }
+
+        stream.Write(Converter::toJolt(record.targetRotation));
+        stream.Write(Converter::toJolt(record.targetAngularVelocity));
+    }
+}
+
+// Jolt restored the states and targets that the constraints drove at, and holds no force and no spring of a motor in its state.
+void Joints::restoreMotors(JPH::StreamIn& stream) {
+    for (Record& record : records) {
+        if (record.constraint == nullptr) {
+            continue;
+        }
+
+        read(stream, record.main);
+        read(stream, record.swing);
+        for (Joint::AxisSettings& axis : record.axes) {
+            read(stream, axis.motor);
+        }
+
+        JPH::Quat rotation = JPH::Quat::sIdentity();
+        JPH::Vec3 velocity = JPH::Vec3::sZero();
+        stream.Read(rotation);
+        stream.Read(velocity);
+        record.targetRotation = Converter::fromJolt(rotation);
+        record.targetAngularVelocity = Converter::fromJolt(velocity);
+        tuneMotors(record);
+    }
+}
+
+void Joints::write(JPH::StreamOut& stream, const Joint::Motor& motor) {
+    stream.Write(motor.state);
+    stream.Write(motor.spring.mode);
+    for (const float value : {motor.targetVelocity, motor.targetPosition, motor.maxForce, motor.maxTorque, motor.spring.frequency, motor.spring.stiffness, motor.spring.damping}) {
+        stream.Write(value);
+    }
+}
+
+void Joints::read(JPH::StreamIn& stream, Joint::Motor& motor) {
+    stream.Read(motor.state);
+    stream.Read(motor.spring.mode);
+    for (float* value : {&motor.targetVelocity, &motor.targetPosition, &motor.maxForce, &motor.maxTorque, &motor.spring.frequency, &motor.spring.stiffness, &motor.spring.damping}) {
+        stream.Read(*value);
+    }
+}
+
+void Joints::tuneMotors(const Record& record) {
+    JPH::TwoBodyConstraint& constraint = *record.constraint;
+    switch (record.type) {
+    case Joint::Type::Hinge:
+        dynamic_cast<JPH::HingeConstraint&>(constraint).GetMotorSettings() = toJolt(record.main);
+        return;
+    case Joint::Type::Slider:
+        dynamic_cast<JPH::SliderConstraint&>(constraint).GetMotorSettings() = toJolt(record.main);
+        return;
+    case Joint::Type::Path:
+        dynamic_cast<JPH::PathConstraint&>(constraint).GetPositionMotorSettings() = toJolt(record.main);
+        return;
+    case Joint::Type::SwingTwist: {
+        auto& swing = dynamic_cast<JPH::SwingTwistConstraint&>(constraint);
+        swing.GetTwistMotorSettings() = toJolt(record.main);
+        swing.GetSwingMotorSettings() = toJolt(record.swing);
+        return;
+    }
+    case Joint::Type::SixDof: {
+        auto& six = dynamic_cast<JPH::SixDOFConstraint&>(constraint);
+        for (std::size_t index = 0; index < record.axes.size(); ++index) {
+            six.GetMotorSettings(static_cast<JPH::SixDOFConstraintSettings::EAxis>(index)) = toJolt(record.axes[index].motor);
+        }
+
+        return;
+    }
+    default:
+        return;
     }
 }
 
@@ -812,6 +908,141 @@ void Joints::addMotorRow(JointRows3D& reader, const JointRows3D::Part& first, co
     }
 }
 
+// A free move and a fixed one are limits too, the widest ones and the ones of a single place.
+MotorAim3D::Limits Joints::limitsOf(const Joint::AxisSettings& settings) noexcept {
+    switch (settings.mode) {
+    case Joint::AxisMode::Fixed:
+        return {};
+    case Joint::AxisMode::Limited:
+        return {.lower = settings.lower, .upper = settings.upper, .soft = !isRigid(settings.limitSpring)};
+    case Joint::AxisMode::Free:
+        break;
+    }
+
+    return {.lower = -FLT_MAX, .upper = FLT_MAX};
+}
+
+MotorAim3D::Limits Joints::limitsOf(const Record& record) {
+    return {.lower = getLimit(record, true), .upper = getLimit(record, false), .soft = !isRigid(record.limitSpring)};
+}
+
+// The solver works on a motor and on the limits of its joint one after the other and adds up what they push over the steps, so every motor aims within the limits before the step.
+void Joints::aimMotors(const Record& record, float seconds) {
+    switch (record.type) {
+    case Joint::Type::Hinge:
+        aimHinge(record, seconds);
+        return;
+    case Joint::Type::Slider:
+        aimSlider(record, seconds);
+        return;
+    case Joint::Type::SwingTwist:
+        aimSwingTwist(record, seconds);
+        return;
+    case Joint::Type::SixDof:
+        aimSixDof(record, seconds);
+        return;
+    case Joint::Type::Path:
+        aimPath(record);
+        return;
+    default:
+        return;
+    }
+}
+
+void Joints::aimHinge(const Record& record, float seconds) {
+    auto& hinge = dynamic_cast<JPH::HingeConstraint&>(*record.constraint);
+    if (!hinge.HasLimits() || record.main.state == Joint::MotorState::Off) {
+        return;
+    }
+
+    const MotorAim3D::Limits limits = limitsOf(record);
+    const float angle = hinge.GetCurrentAngle();
+    const std::optional<float> speed = MotorAim3D::boundSpeed(record.main.targetVelocity, angle, limits, seconds);
+    hinge.SetTargetAngularVelocity(speed.value_or(0.0F));
+    hinge.SetTargetAngle(MotorAim3D::boundAngle(record.main.targetPosition, angle, limits));
+    hinge.SetMotorState(aimedState(record.main, speed));
+}
+
+void Joints::aimSlider(const Record& record, float seconds) {
+    auto& slider = dynamic_cast<JPH::SliderConstraint&>(*record.constraint);
+    if (!slider.HasLimits() || record.main.state == Joint::MotorState::Off) {
+        return;
+    }
+
+    const std::optional<float> speed = MotorAim3D::boundSpeed(record.main.targetVelocity, slider.GetCurrentPosition(), limitsOf(record), seconds);
+    slider.SetTargetVelocity(speed.value_or(0.0F));
+    slider.SetMotorState(aimedState(record.main, speed));
+}
+
+// The end of a path that does not loop stops its body as a limit does, and the path knows where the body stood as the last step began.
+void Joints::aimPath(const Record& record) {
+    auto& path = dynamic_cast<JPH::PathConstraint&>(*record.constraint);
+    if (path.GetPath()->IsLooping() || record.main.state == Joint::MotorState::Off) {
+        return;
+    }
+
+    const float speed = record.main.targetVelocity;
+    const bool ended = speed < 0.0F ? path.GetPathFraction() <= 0.0F : path.GetPathFraction() >= path.GetPath()->GetPathMaxFraction();
+    path.SetTargetVelocity(ended ? 0.0F : speed);
+}
+
+void Joints::aimSwingTwist(const Record& record, float seconds) {
+    if (record.main.state == Joint::MotorState::Off && record.swing.state == Joint::MotorState::Off) {
+        return;
+    }
+
+    auto& swing = dynamic_cast<JPH::SwingTwistConstraint&>(*record.constraint);
+    const math::Quat relative = frameBetween(*record.constraint).rotation;
+    const MotorAim3D::Limits twist = limitsOf(record);
+    math::Vec3 spin = Converter::fromJolt(toSwingTwistSpace(record.targetAngularVelocity));
+    spin.x = MotorAim3D::boundSpeed(spin.x, relative.getTwistAngle(math::Vec3::right()), twist, seconds).value_or(0.0F);
+    spin = MotorAim3D::boundSwing(spin, relative, swing.GetPlaneHalfConeAngle(), swing.GetNormalHalfConeAngle(), seconds);
+    swing.SetTargetAngularVelocityCS(Converter::toJolt(spin));
+    swing.SetTargetOrientationCS(Converter::toJolt(MotorAim3D::boundTwist(Converter::fromJolt(toSwingTwistSpace(record.targetRotation)), relative, twist)));
+}
+
+void Joints::aimSixDof(const Record& record, float seconds) {
+    const auto isOff = [](const Joint::AxisSettings& settings) { return settings.motor.state == Joint::MotorState::Off; };
+    if (std::ranges::all_of(record.axes, isOff)) {
+        return;
+    }
+
+    auto& six = dynamic_cast<JPH::SixDOFConstraint&>(*record.constraint);
+    const Frame frame = frameBetween(*record.constraint);
+    const std::array<float, 3> moves{frame.move.x, frame.move.y, frame.move.z};
+    std::array<float, 3> speeds{};
+    std::array<float, 3> targets{};
+    for (std::size_t index = 0; index < moves.size(); ++index) {
+        const Joint::AxisSettings& settings = record.axes[index];
+        const MotorAim3D::Limits limits = limitsOf(settings);
+        const std::optional<float> speed = MotorAim3D::boundSpeed(settings.motor.targetVelocity, moves[index], limits, seconds);
+        speeds[index] = speed.value_or(0.0F);
+        targets[index] = MotorAim3D::boundTarget(settings.motor.targetPosition, limits);
+        six.SetMotorState(static_cast<JPH::SixDOFConstraintSettings::EAxis>(index), aimedState(settings.motor, speed));
+    }
+
+    const MotorAim3D::Limits twist = limitsOf(record.axes[3]);
+    math::Vec3 spin = Converter::fromJolt(gatherTargets(record, 3, true));
+    spin.x = twist.soft ? spin.x : MotorAim3D::boundSpeed(spin.x, frame.rotation.getTwistAngle(math::Vec3::right()), twist, seconds).value_or(0.0F);
+    spin = MotorAim3D::boundSwing(spin, frame.rotation, swingOf(record.axes[4]), swingOf(record.axes[5]), seconds);
+    six.SetTargetVelocityCS(JPH::Vec3(speeds[0], speeds[1], speeds[2]));
+    six.SetTargetPositionCS(JPH::Vec3(targets[0], targets[1], targets[2]));
+    six.SetTargetAngularVelocityCS(Converter::toJolt(spin));
+    six.SetTargetOrientationCS(Converter::toJolt(MotorAim3D::boundTwist(record.targetRotation, frame.rotation, twist)));
+}
+
+JPH::EMotorState Joints::aimedState(const Joint::Motor& motor, const std::optional<float>& speed) noexcept {
+    return motor.state == Joint::MotorState::Velocity && !speed ? JPH::EMotorState::Off : toJolt(motor.state);
+}
+
+Joints::Frame Joints::frameBetween(const JPH::TwoBodyConstraint& constraint) {
+    const JPH::RMat44 first = constraint.GetBody1()->GetCenterOfMassTransform() * constraint.GetConstraintToBody1Matrix();
+    const JPH::RMat44 second = constraint.GetBody2()->GetCenterOfMassTransform() * constraint.GetConstraintToBody2Matrix();
+    const JPH::Quat turn = first.GetQuaternion();
+    const JPH::Vec3 between(second.GetTranslation() - first.GetTranslation());
+    return {.rotation = Converter::fromJolt((turn.Conjugated() * second.GetQuaternion()).Normalized()), .move = Converter::fromJolt(turn.Conjugated() * between)};
+}
+
 // The turn left to the target is twice the vector part of the rotation that takes the frame there, which keeps its sign however far the frame stands from the target.
 std::array<float, 3> Joints::turnsTo(const math::Quat& relative, const math::Quat& target, unsigned axes) {
     const JPH::Quat current = Converter::toJolt(relative);
@@ -850,40 +1081,34 @@ void Joints::addHingeRows(const Record& record, JointRows3D& reader) {
     const auto& hinge = dynamic_cast<const JPH::HingeConstraint&>(*record.constraint);
     const math::Vec3 axis = reader.getAxis(0);
     const float angle = hinge.GetCurrentAngle();
+    const float target = hinge.HasLimits() ? MotorAim3D::boundAngle(record.main.targetPosition, angle, limitsOf(record)) : angle + std::remainder(record.main.targetPosition - angle, 2.0F * JPH::JPH_PI);
+    addMotorRow(reader, reader.getFirstPart(true, axis), reader.getSecondPart(true, axis), record.main, record.main.targetVelocity, target - angle, hinge.GetMaxFrictionTorque());
     reader.lockPoint();
     reader.lockHinge();
     if (hinge.HasLimits()) {
         reader.limitTurn(axis, angle, hinge.GetLimitsMin(), hinge.GetLimitsMax(), softOf(record.limitSpring));
     }
-
-    const float depth = -JPH::CenterAngleAroundZero(angle - record.main.targetPosition);
-    addMotorRow(reader, reader.getFirstPart(true, axis), reader.getSecondPart(true, axis), record.main, record.main.targetVelocity, depth, hinge.GetMaxFrictionTorque());
 }
 
 void Joints::addSliderRows(const Record& record, JointRows3D& reader) {
     const auto& slider = dynamic_cast<const JPH::SliderConstraint&>(*record.constraint);
     const math::Vec3 axis = reader.getAxis(0);
     const float position = reader.getMove(axis);
+    const float target = MotorAim3D::boundTarget(record.main.targetPosition, limitsOf(record));
+    addMotorRow(reader, reader.getFirstPart(false, axis), reader.getSecondPart(false, axis), record.main, record.main.targetVelocity, target - position, slider.GetMaxFrictionForce());
     reader.lockMove(reader.getAxis(1));
     reader.lockMove(reader.getAxis(2));
     reader.lockTurn();
     if (slider.HasLimits()) {
         reader.limitMove(axis, position, slider.GetLimitsMin(), slider.GetLimitsMax(), softOf(record.limitSpring));
     }
-
-    addMotorRow(reader, reader.getFirstPart(false, axis), reader.getSecondPart(false, axis), record.main, record.main.targetVelocity, record.main.targetPosition - position, slider.GetMaxFrictionForce());
 }
 
 // A twist that may turn all the way around has no limit. The motors drive the turns around the axes of the frame of the second body, the twist around its `x` and the swing around its `y` and `z`, toward the target rotation and at the target angular velocity in the frame of the joint.
 void Joints::addSwingTwistRows(const Record& record, JointRows3D& reader) {
     const auto& swing = dynamic_cast<const JPH::SwingTwistConstraint&>(*record.constraint);
-    reader.lockPoint();
-    if (swing.GetTwistMinAngle() > -JPH::JPH_PI || swing.GetTwistMaxAngle() < JPH::JPH_PI) {
-        reader.limitTurn(reader.getAxis(0), reader.getTwist(), swing.GetTwistMinAngle(), swing.GetTwistMaxAngle());
-    }
-
-    reader.limitSwing(swing.GetPlaneHalfConeAngle(), swing.GetNormalHalfConeAngle());
-    const std::array<float, 3> turns = turnsTo(reader.getRelative(), Converter::fromJolt(swing.GetTargetOrientationCS()), 0b111U);
+    const math::Quat target = MotorAim3D::boundTwist(Converter::fromJolt(swing.GetTargetOrientationCS()), reader.getRelative(), limitsOf(record));
+    const std::array<float, 3> turns = turnsTo(reader.getRelative(), target, 0b111U);
     const math::Vec3 velocity = Converter::fromJolt(swing.GetTargetAngularVelocityCS());
     const std::array<float, 3> velocities{velocity.x, velocity.y, velocity.z};
     const float friction = swing.GetMaxFrictionTorque();
@@ -893,6 +1118,13 @@ void Joints::addSwingTwistRows(const Record& record, JointRows3D& reader) {
         const math::Vec3 axis = reader.getSecondAxis(index);
         addMotorRow(reader, reader.getFirstPart(true, axis), reader.getSecondPart(true, axis), motor, velocities[each], turns[each], friction);
     }
+
+    reader.lockPoint();
+    if (swing.GetTwistMinAngle() > -JPH::JPH_PI || swing.GetTwistMaxAngle() < JPH::JPH_PI) {
+        reader.limitTurn(reader.getAxis(0), reader.getTwist(), swing.GetTwistMinAngle(), swing.GetTwistMaxAngle());
+    }
+
+    reader.limitSwing(swing.GetPlaneHalfConeAngle(), swing.GetNormalHalfConeAngle());
 }
 
 // The half angle that a turn of a six degrees of freedom joint swings within: none for a fixed turn, its upper limit for a rigid limit, which the world keeps even on both sides, and half a turn otherwise, which bounds nothing.
@@ -910,7 +1142,7 @@ float Joints::swingOf(const Joint::AxisSettings& settings) noexcept {
 
 // The moves of a six degrees of freedom joint lock or stay within their limits along the axes of its frame, and its turns lock together, or twist around its axis and swing within the ellipse of their limits as a swing twist joint does.
 void Joints::addSixDofRows(const Record& record, JointRows3D& reader) {
-    const auto& six = dynamic_cast<const JPH::SixDOFConstraint&>(*record.constraint);
+    addSixDofMotorRows(record, dynamic_cast<const JPH::SixDOFConstraint&>(*record.constraint), reader);
     for (int index = 0; index < 3; ++index) {
         const Joint::AxisSettings& settings = record.axes[static_cast<std::size_t>(index)];
         const math::Vec3 axis = reader.getAxis(index);
@@ -934,21 +1166,16 @@ void Joints::addSixDofRows(const Record& record, JointRows3D& reader) {
 
         reader.limitSwing(swingOf(record.axes[4]), swingOf(record.axes[5]));
     }
-
-    addSixDofMotorRows(record, six, reader);
 }
 
 // The motors of the moves drive along the axes of the frame of the first body, those of the turns around the axes of the frame of the second, and a fixed axis takes no motor and no friction. The turns that a motor of position drives close only their own part of the turn to the target rotation.
 void Joints::addSixDofMotorRows(const Record& record, const JPH::SixDOFConstraint& six, JointRows3D& reader) {
-    const math::Vec3 velocity = Converter::fromJolt(six.GetTargetVelocityCS());
-    const math::Vec3 position = Converter::fromJolt(six.GetTargetPositionCS());
-    const std::array<float, 3> velocities{velocity.x, velocity.y, velocity.z};
-    const std::array<float, 3> positions{position.x, position.y, position.z};
     for (std::size_t index = 0; index < 3; ++index) {
         const Joint::AxisSettings& settings = record.axes[index];
         const math::Vec3 axis = reader.getAxis(static_cast<int>(index));
         if (settings.mode != Joint::AxisMode::Fixed) {
-            addMotorRow(reader, reader.getFirstPart(false, axis), reader.getSecondPart(false, axis), settings.motor, velocities[index], positions[index] - reader.getMove(axis), settings.friction);
+            const float target = MotorAim3D::boundTarget(settings.motor.targetPosition, limitsOf(settings));
+            addMotorRow(reader, reader.getFirstPart(false, axis), reader.getSecondPart(false, axis), settings.motor, settings.motor.targetVelocity, target - reader.getMove(axis), settings.friction);
         }
     }
 
@@ -959,19 +1186,18 @@ void Joints::addSixDofMotorRows(const Record& record, const JPH::SixDOFConstrain
         }
     }
 
-    const std::array<float, 3> turns = turnsTo(reader.getRelative(), Converter::fromJolt(six.GetTargetOrientationCS()), driven);
-    const math::Vec3 angular = Converter::fromJolt(six.GetTargetAngularVelocityCS());
-    const std::array<float, 3> spins{angular.x, angular.y, angular.z};
+    const math::Quat target = MotorAim3D::boundTwist(Converter::fromJolt(six.GetTargetOrientationCS()), reader.getRelative(), limitsOf(record.axes[3]));
+    const std::array<float, 3> turns = turnsTo(reader.getRelative(), target, driven);
     for (std::size_t index = 0; index < 3; ++index) {
         const Joint::AxisSettings& settings = record.axes[index + 3];
         if (settings.mode != Joint::AxisMode::Fixed) {
             const math::Vec3 axis = reader.getSecondAxis(static_cast<int>(index));
-            addMotorRow(reader, reader.getFirstPart(true, axis), reader.getSecondPart(true, axis), settings.motor, spins[index], turns[index], settings.friction);
+            addMotorRow(reader, reader.getFirstPart(true, axis), reader.getSecondPart(true, axis), settings.motor, settings.motor.targetVelocity, turns[index], settings.friction);
         }
     }
 }
 
-// The point of the second body stays on the path where the path comes closest to it, as the world finds it: two rows across the path hold it there, with the point of the first body under it, the ends of a path that does not loop stop it, its turn follows the rotation of the joint, and the motor drives it along the tangent toward its share of the path, whose distance the world measures in that share.
+// The motor drives the second body along the tangent toward its share of the path, whose distance the world measures in that share. The point of the body stays on the path where the path comes closest to it, as the world finds it: two rows across the path hold it there, with the point of the first body under it, the ends of a path that does not loop stop it, and its turn follows the rotation of the joint.
 void Joints::addPathRows(const Record& record, JointRows3D& reader) {
     const auto& constraint = dynamic_cast<const JPH::PathConstraint&>(*record.constraint);
     const JPH::PathConstraintPath& path = *constraint.GetPath();
@@ -989,14 +1215,26 @@ void Joints::addPathRows(const Record& record, JointRows3D& reader) {
     const math::Vec3 up = rotation.rotate(Converter::fromJolt(normal));
     const math::Vec3 side = rotation.rotate(Converter::fromJolt(binormal));
     const math::Vec3 away = point - (reader.getFirstPoint() + rotation.rotate(Converter::fromJolt(onPath)));
+    const float last = path.GetPathMaxFraction();
+    const JointRows3D::Part forward{.direction = along, .point = point};
+    float error = fraction - constraint.GetTargetPathFraction();
+    if (path.IsLooping()) {
+        const float half = 0.5F * last;
+        error = std::fmod(error, last);
+        if (error > half) {
+            error -= last;
+        } else if (error < -half) {
+            error += last;
+        }
+    }
+
+    addMotorRow(reader, forward, forward, record.main, record.main.targetVelocity, -error, constraint.GetMaxFrictionForce());
     const float infinite = std::numeric_limits<float>::infinity();
     for (const math::Vec3 across : {up, side}) {
         const JointRows3D::Part part{.direction = across, .point = point};
         reader.add(part, part, -math::Vec3::dot(away, across), 0.0F, -infinite, infinite);
     }
 
-    const float last = path.GetPathMaxFraction();
-    const JointRows3D::Part forward{.direction = along, .point = point};
     const JointRows3D::Part backward{.direction = -along, .point = point};
     if (!path.IsLooping() && fraction <= 0.0F) {
         reader.add(forward, forward, -math::Vec3::dot(away, along), 0.0F, 0.0F, infinite);
@@ -1029,19 +1267,6 @@ void Joints::addPathRows(const Record& record, JointRows3D& reader) {
         break;
     }
     }
-
-    float error = fraction - constraint.GetTargetPathFraction();
-    if (path.IsLooping()) {
-        const float half = 0.5F * last;
-        error = std::fmod(error, last);
-        if (error > half) {
-            error -= last;
-        } else if (error < -half) {
-            error += last;
-        }
-    }
-
-    addMotorRow(reader, forward, forward, record.main, record.main.targetVelocity, -error, constraint.GetMaxFrictionForce());
 }
 
 // The frame of a path at a point has its `x` along the tangent, its `y` along the binormal and its `z` along the normal, as the world lays it.
@@ -1143,6 +1368,7 @@ void Joints::setMotor(JointId id, Joint::MotorSlot slot, const Joint::Motor& val
 
 // A motor of position on a path drives toward its share of the path, and the targets of six degrees of freedom gather the targets of the motors of its axes.
 void Joints::applyMotor(Record& record, Joint::MotorSlot slot) {
+    tuneMotors(record);
     JPH::TwoBodyConstraint& constraint = *record.constraint;
     switch (record.type) {
     case Joint::Type::Hinge: {
@@ -1151,9 +1377,8 @@ void Joints::applyMotor(Record& record, Joint::MotorSlot slot) {
         }
 
         auto& hinge = dynamic_cast<JPH::HingeConstraint&>(constraint);
-        hinge.GetMotorSettings() = toJolt(record.main);
         hinge.SetTargetAngularVelocity(record.main.targetVelocity);
-        hinge.SetTargetAngle(record.main.targetPosition);
+        hinge.SetTargetAngle(hinge.HasLimits() ? record.main.targetPosition : std::remainder(record.main.targetPosition, 2.0F * JPH::JPH_PI));
         hinge.SetMotorState(toJolt(record.main.state));
         return;
     }
@@ -1163,7 +1388,6 @@ void Joints::applyMotor(Record& record, Joint::MotorSlot slot) {
         }
 
         auto& slider = dynamic_cast<JPH::SliderConstraint&>(constraint);
-        slider.GetMotorSettings() = toJolt(record.main);
         slider.SetTargetVelocity(record.main.targetVelocity);
         slider.SetTargetPosition(record.main.targetPosition);
         slider.SetMotorState(toJolt(record.main.state));
@@ -1175,7 +1399,6 @@ void Joints::applyMotor(Record& record, Joint::MotorSlot slot) {
         }
 
         auto& path = dynamic_cast<JPH::PathConstraint&>(constraint);
-        path.GetPositionMotorSettings() = toJolt(record.main);
         path.SetTargetVelocity(record.main.targetVelocity);
         path.SetTargetPathFraction(record.main.targetPosition * path.GetPath()->GetPathMaxFraction());
         path.SetPositionMotorState(toJolt(record.main.state));
@@ -1183,8 +1406,6 @@ void Joints::applyMotor(Record& record, Joint::MotorSlot slot) {
     }
     case Joint::Type::SwingTwist: {
         auto& swing = dynamic_cast<JPH::SwingTwistConstraint&>(constraint);
-        swing.GetTwistMotorSettings() = toJolt(record.main);
-        swing.GetSwingMotorSettings() = toJolt(record.swing);
         swing.SetTargetOrientationCS(toSwingTwistSpace(record.targetRotation));
         swing.SetTargetAngularVelocityCS(toSwingTwistSpace(record.targetAngularVelocity));
         swing.SetTwistMotorState(toJolt(record.main.state));
@@ -1199,7 +1420,6 @@ void Joints::applyMotor(Record& record, Joint::MotorSlot slot) {
         auto& six = dynamic_cast<JPH::SixDOFConstraint&>(constraint);
         const std::size_t index = static_cast<std::size_t>(slot) - static_cast<std::size_t>(Joint::MotorSlot::X);
         const auto axis = static_cast<JPH::SixDOFConstraintSettings::EAxis>(index);
-        six.GetMotorSettings(axis) = toJolt(record.axes[index].motor);
         six.SetTargetVelocityCS(gatherTargets(record, 0, true));
         six.SetTargetPositionCS(gatherTargets(record, 0, false));
         six.SetTargetAngularVelocityCS(gatherTargets(record, 3, true));

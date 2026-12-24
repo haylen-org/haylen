@@ -80,7 +80,7 @@ Simulation::StepReport Simulation::step(float deltaSeconds) {
     subStep = deltaSeconds / static_cast<float>(collisionSteps);
     const auto start = std::chrono::steady_clock::now();
     recorder.beginStep();
-    joints.beginStep();
+    joints.beginStep(deltaSeconds);
     const JPH::EPhysicsUpdateError errors = system.Update(deltaSeconds, collisionSteps, &allocator, jobs.get());
     joints.endStep();
     recorder.endStep(system);
@@ -136,6 +136,8 @@ void Simulation::saveState(std::vector<std::byte>& bytes) const {
     for (const VirtualCharacter3D* character : virtualCharacters) {
         character->saveState(writer);
     }
+
+    joints.saveMotors(writer);
 }
 
 // The bytes are those that a world of the same layout saved, so a part that Jolt, the recorder or a character cannot read, or bytes left after the last part, mean a defect of the engine.
@@ -155,6 +157,7 @@ bool Simulation::restoreState(std::span<const std::byte> bytes) {
         character->restoreState(reader);
     }
 
+    joints.restoreMotors(reader);
     return !reader.IsFailed() && reader.IsEOF();
 }
 

@@ -84,6 +84,29 @@ TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
     EXPECT_EQ(scene.character->getTransform().position.x, walker.x);
 }
 
+// A player who reverses a motor after the save finds it driving as it drove once the world goes back, in what the joint tells and in where it takes the body.
+TEST_F(PhysicsWorldState3DTest, TakesTheMotorsOfJointsBack) {
+    World world({.gravity = {}}, backend);
+    const Body lift = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{}})});
+    const Joint::Motor up{.state = Joint::MotorState::Velocity, .targetVelocity = 1.0F, .maxForce = 1.0e6F};
+    Joint rail = world.addJoint(Joint::Type::Slider, lift, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -5.0F, .upper = 5.0F, .motor = up});
+    world.step(kStep);
+    WorldState3D state;
+    world.save(state);
+    const std::uint64_t saved = world.computeStateHash();
+
+    rail.setMotor({.state = Joint::MotorState::Velocity, .targetVelocity = -1.0F, .maxForce = 0.5F});
+    world.step(kStep);
+    world.restore(state);
+    EXPECT_EQ(world.computeStateHash(), saved);
+    EXPECT_EQ(rail.getMotor().targetVelocity, 1.0F);
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_NEAR(rail.getPosition(), 1.0F, 0.05F);
+}
+
 // The players of a match compare hashes to find where their worlds part, also when only a character went another way, and a rigid character that jumped since the save stands again after the restore, so it can jump at once.
 TEST_F(PhysicsWorldState3DTest, KnowsTheCharactersOfTheWorld) {
     Scene scene(backend);

@@ -2,6 +2,8 @@
 
 #include <Jolt/Jolt.h>
 
+#include <Jolt/Core/StreamIn.h>
+#include <Jolt/Core/StreamOut.h>
 #include <Jolt/Physics/Constraints/MotorSettings.h>
 #include <Jolt/Physics/Constraints/PathConstraint.h>
 #include <Jolt/Physics/Constraints/SixDOFConstraint.h>
@@ -18,6 +20,7 @@
 
 #include "3d/physics/jolt/ContactFilter.hpp"
 #include "3d/physics/jolt/JointRows3D.hpp"
+#include "3d/physics/jolt/MotorAim3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
 
@@ -77,11 +80,15 @@ class Joints final {
     // Takes the load that the solve of an articulation held the joint with in this step, as `Simulation::markJointSolved` describes.
     void markSolved(JointId id, const Simulation::Forces& load);
 
-    // Leaves the joints that the articulations solved and those of a body that is not enabled out of the step that comes, and forgets the loads of those they no longer solve, before the step.
-    void beginStep();
+    // Leaves the joints that the articulations solved and those of a body that is not enabled out of the step that comes, and forgets the loads of those they no longer solve, before the step. Aims every motor within the limits of its joint for the `seconds` of the step.
+    void beginStep(float seconds);
 
     // Gives the step after the joints that the step that ended went without.
     void endStep();
+
+    // Writes the motors and targets of every joint, which the app sets while a world runs, and takes them back, so a restored world drives them as it did after the save.
+    void saveMotors(JPH::StreamOut& stream) const;
+    void restoreMotors(JPH::StreamIn& stream);
 
   private:
     // A joint in its slot: the constraint, the bodies it holds, the motors, springs, targets and axes as the app set them, which the constraint follows, the hinges, or the hinge and the slider, that a gear or a rack and pinion follows, how a body on a path turns and the share of the path where it started, as Jolt measures it, the load that the solve of articulations held the joint with, which the world leaves out of the step that comes while `solvedNext` holds, and whether the step that runs goes without it.
@@ -105,6 +112,12 @@ class Joints final {
         std::optional<Simulation::Forces> solvedLoad{};
         bool solvedNext = false;
         bool leftOut = false;
+    };
+
+    // How the second frame of a constraint stands in the first: its rotation, and its place along the axes of the first.
+    struct Frame {
+        math::Quat rotation = math::Quat::identity();
+        math::Vec3 move{};
     };
 
     static constexpr JointId kIndexBits = 32;
@@ -147,6 +160,21 @@ class Joints final {
     // The spring that softens a limit, or none for a rigid limit.
     [[nodiscard]] static std::optional<Joint::Spring> softOf(const Joint::Spring& spring) noexcept;
 
+    [[nodiscard]] static MotorAim3D::Limits limitsOf(const Joint::AxisSettings& settings) noexcept;
+    [[nodiscard]] static MotorAim3D::Limits limitsOf(const Record& record);
+    [[nodiscard]] static Frame frameBetween(const JPH::TwoBodyConstraint& constraint);
+
+    // Gives the motors of the constraint, by its type, what they drive at in the step that comes within the limits of the joint, from what the app set.
+    static void aimMotors(const Record& record, float seconds);
+    static void aimHinge(const Record& record, float seconds);
+    static void aimSlider(const Record& record, float seconds);
+    static void aimPath(const Record& record);
+    static void aimSwingTwist(const Record& record, float seconds);
+    static void aimSixDof(const Record& record, float seconds);
+
+    // The state of a motor that drives at the speed, which is off while the motor lets go of a joint past a soft limit.
+    [[nodiscard]] static JPH::EMotorState aimedState(const Joint::Motor& motor, const std::optional<float>& speed) noexcept;
+
     // Writes the rows of the joint, by its type.
     static void addRows(const Record& record, JointRows3D& reader);
     static void addHingeRows(const Record& record, JointRows3D& reader);
@@ -173,8 +201,14 @@ class Joints final {
     [[nodiscard]] JointId idOf(std::size_t index) const noexcept;
     [[nodiscard]] static std::size_t indexOf(JointId id) noexcept;
 
-    // Gives the constraint the state and targets of the motor in the slot.
-    void applyMotor(Record& record, Joint::MotorSlot slot);
+    // Gives the constraint the settings, the state and the targets of the motor in the slot.
+    static void applyMotor(Record& record, Joint::MotorSlot slot);
+
+    // Gives the constraint the forces and springs of every motor of the joint.
+    static void tuneMotors(const Record& record);
+
+    static void write(JPH::StreamOut& stream, const Joint::Motor& motor);
+    static void read(JPH::StreamIn& stream, Joint::Motor& motor);
 
     JPH::PhysicsSystem& system;
     ContactFilter& contacts;
