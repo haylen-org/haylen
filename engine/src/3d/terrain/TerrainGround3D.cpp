@@ -126,18 +126,16 @@ void TerrainGround3D::place(Slab& slab, bool enabled) {
 
 void TerrainGround3D::wake(const Slab& slab) const {
     const Terrain3D& terrain = *slab.terrain;
-    const int side = terrain.getChunksPerSide(0);
-    const float across = static_cast<float>(terrain.getOptions().chunkCells) * terrain.getSpacing();
-    const math::Vec3 reach{0.0F, Terrain3D::kMaxHeight, 0.0F};
+    const int level = std::max(terrain.getLevelCount() - kWakeLevels, 0);
+    const int side = terrain.getChunksPerSide(level);
     std::vector<physics3d::Body> bodies;
     for (int row = 0; row < side; ++row) {
         for (int column = 0; column < side; ++column) {
-            if (terrain.getRange(0, column, row).revision <= slab.held) {
+            if (terrain.getRange(level, column, row).revision <= slab.held) {
                 continue;
             }
 
-            const math::Vec3 corner = slab.position + math::Vec3{static_cast<float>(column) * across, 0.0F, static_cast<float>(row) * across};
-            attached->queryBox({corner - reach, corner + math::Vec3{across, 0.0F, across} + reach}, bodies);
+            attached->queryBox(findChange(slab, level, column, row), bodies);
             for (physics3d::Body& body : bodies) {
                 if (body.getType() == physics3d::Body::Type::Dynamic) {
                     body.setAwake(true);
@@ -145,6 +143,30 @@ void TerrainGround3D::wake(const Slab& slab) const {
             }
         }
     }
+}
+
+math::Box3D TerrainGround3D::findChange(const Slab& slab, int level, int column, int row) {
+    const Terrain3D& terrain = *slab.terrain;
+    const int inside = 1 << level;
+    int firstColumn = (column + 1) * inside;
+    int firstRow = (row + 1) * inside;
+    int lastColumn = column * inside;
+    int lastRow = row * inside;
+    for (int r = row * inside; r < (row + 1) * inside; ++r) {
+        for (int c = column * inside; c < (column + 1) * inside; ++c) {
+            if (terrain.getRange(0, c, r).revision > slab.held) {
+                firstColumn = std::min(firstColumn, c);
+                firstRow = std::min(firstRow, r);
+                lastColumn = std::max(lastColumn, c + 1);
+                lastRow = std::max(lastRow, r + 1);
+            }
+        }
+    }
+
+    const float across = static_cast<float>(terrain.getOptions().chunkCells) * terrain.getSpacing();
+    const math::Vec3 lowest{static_cast<float>(firstColumn) * across, -Terrain3D::kMaxHeight, static_cast<float>(firstRow) * across};
+    const math::Vec3 highest{static_cast<float>(lastColumn) * across, Terrain3D::kMaxHeight, static_cast<float>(lastRow) * across};
+    return {slab.position + lowest, slab.position + highest};
 }
 
 // One shape of a tile builds at a time, and an edit that comes while it builds starts the next one once it is there.

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -17,6 +18,8 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/World.hpp"
@@ -100,6 +103,16 @@ class TerrainComponent3DTest : public ::testing::Test {
     [[nodiscard]] std::optional<float> dropRay(float x, float z) const {
         const std::optional<physics3d::RaycastHit3D> hit = physics->raycast(math::Ray3D{{x, 100.0F, z}, {0.0F, -1.0F, 0.0F}});
         return hit ? std::optional<float>(hit->hit.point.y) : std::nullopt;
+    }
+
+    // Steps the physics world and plays a frame, as an app does, until the condition holds or ten seconds of the world passed.
+    [[nodiscard]] bool stepUntil(const std::function<bool()>& condition) {
+        for (int step = 0; step < 600 && !condition(); ++step) {
+            physics->step(static_cast<float>(kStep));
+            app.frames(1, kStep);
+        }
+
+        return condition();
     }
 
     [[nodiscard]] static std::string toBytes(std::span<const std::uint16_t> values) {
@@ -221,6 +234,26 @@ TEST_F(TerrainComponent3DTest, CollidesWithTheGroundThatTheAppEdits) {
     app.frames(1, kStep);
     EXPECT_NEAR(dropRay(-980.0F, 10.0F).value_or(-1.0F), 7.0F, 0.01F);
     EXPECT_FALSE(dropRay(20.0F, 10.0F).has_value());
+}
+
+// A crate that sleeps on the ground falls into the pit that the app digs under it, and one on the ground that holds still sleeps on.
+TEST_F(TerrainComponent3DTest, WakesWhatRestsOnTheGroundThatChanges) {
+    const std::shared_ptr<Terrain3D> terrain = makeFlat(3.0F);
+    terrains().setTerrain(add({}, {{"collider", true}}), terrain);
+    const std::shared_ptr<const physics3d::CollisionShape3D> shape = physics->getBackend().createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
+    app.frames(1, kStep);
+    const physics3d::Body crate = physics->addBody({.shape = shape, .position = {20.5F, 3.3F, 20.5F}});
+    const physics3d::Body other = physics->addBody({.shape = shape, .position = {55.5F, 3.3F, 55.5F}});
+    ASSERT_TRUE(stepUntil([&] { return !crate.isAwake() && !other.isAwake(); }));
+
+    for (int row = 17; row <= 24; ++row) {
+        for (int column = 17; column <= 24; ++column) {
+            terrain->setSample(column, row, 0.0F);
+        }
+    }
+
+    EXPECT_TRUE(stepUntil([&crate] { return crate.getPosition().y < 1.0F; }));
+    EXPECT_FALSE(other.isAwake());
 }
 
 // The tiles that the app places draw and collide, and the ones that it lets go of leave both worlds.

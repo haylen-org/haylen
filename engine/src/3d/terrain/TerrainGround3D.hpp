@@ -48,11 +48,17 @@ class TerrainGround3D final {
         std::shared_ptr<const physics3d::CollisionShape3D> built{};
     };
 
+    // The coarsest levels of a terrain, whose finest one splits the ground into the 16 squares at most that the bodies wake in.
+    static constexpr int kWakeLevels = 3;
+
     [[nodiscard]] static physics3d::CollisionShape3D::Settings makeSettings(const Terrain3D& terrain);
     void place(Slab& slab, bool enabled);
 
     // Wakes the bodies over the chunks of the ground that changed since the shape that the body holds, which would otherwise hang where the ground was.
     void wake(const Slab& slab) const;
+
+    // The box in the world around the chunks that changed inside one chunk of a level.
+    [[nodiscard]] static math::Box3D findChange(const Slab& slab, int level, int column, int row);
     void build(const std::shared_ptr<Slab>& slab) const;
 
     const physics3d::Physics3DPlugin& physics;
