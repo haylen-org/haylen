@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -27,7 +28,7 @@ template <typename T> class TypeBuilder;
 namespace haylen::particles2d {
 
 // A particle effect file holds the options of `particles2d.newEmitter` as JSON, with the files it names relative to the effect file, or a composite of several emitters under `emitters`, each its own options or another effect file. Colors use `#AARRGGBB` and ranges take a number or `[min, max]`. The `modules` of an emitter name the modules of plugins, which `resolveModules` finds once the file is read.
-struct Effect : std::enable_shared_from_this<Effect> {
+struct Effect : assets::SharedAsset<Effect> {
     // The files an emitter of the effect names, which the loader turns into textures, in the shape of its sub-emitters.
     struct Files {
         std::string texture;

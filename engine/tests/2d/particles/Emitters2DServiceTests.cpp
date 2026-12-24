@@ -12,6 +12,8 @@
 #include "haylen/2d/particles/Emitters2DClient.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/particles/System.hpp"
+#include "haylen/assets/AssetsClient.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -46,7 +48,7 @@ class Emitters2DServiceTest : public ::testing::Test {
         return {png.begin(), png.end()};
     }
 
-    test::EngineFixture app{{{"content/effects/spark.png", getImage()}}, nullptr, {.appPlugins = {{.id = "c-sparks", .entry = &haylen_plugin_c_sparks}}}};
+    test::EngineFixture app{{{"content/effects/spark.png", getImage()}, {"content/effects/rain.particles", R"({"texture": "spark.png"})"}}, nullptr, {.appPlugins = {{.id = "c-sparks", .entry = &haylen_plugin_c_sparks}}}};
     std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     nodes2d::Node2D node = tree->add({.name = "Anvil", .position = {100.0F, 50.0F}});
@@ -78,6 +80,20 @@ TEST_F(Emitters2DServiceTest, APluginPlaysAnEffectOfItsOwnAndSteersItsEmitters) 
     emitters.restart(tree->getKey(), node.getKey(), "");
     EXPECT_EQ(system->getCount(), 0U);
     EXPECT_TRUE(flash->emitting);
+}
+
+// Hot reload reaches the effect and the next load finds it for as long as the node plays it, whatever the plugin released.
+TEST_F(Emitters2DServiceTest, TheEffectOfAFileStaysLoadedWhileANodePlaysIt) {
+    static_cast<void>(addParticles());
+    const auto assets = app.engine().getClient<assets::AssetsClient>();
+    const HaylenHandle rain = assets.load("particles2d", "effects/rain.particles", {}, 0);
+    app.engine().getClient<Emitters2DClient>().setEffect(tree->getKey(), node.getKey(), assets.getValue(rain));
+    assets.release(rain);
+    EXPECT_TRUE(app.engine().getAssets().isLoaded("particles2d", "effects/rain.particles"));
+
+    node.destroy();
+    app.frames(1);
+    EXPECT_FALSE(app.engine().getAssets().isLoaded("particles2d", "effects/rain.particles"));
 }
 
 TEST_F(Emitters2DServiceTest, TellsWhatANodeLacks) {

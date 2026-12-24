@@ -12,6 +12,8 @@
 #include "haylen/3d/particles/Emitters3DClient.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/System3D.hpp"
+#include "haylen/assets/AssetsClient.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -46,7 +48,7 @@ class Emitters3DServiceTest : public ::testing::Test {
         return {png.begin(), png.end()};
     }
 
-    test::EngineFixture app{{{"content/effects/spark.png", getImage()}}, nullptr, {.appPlugins = {{.id = "c-sparks", .entry = &haylen_plugin_c_sparks}}}};
+    test::EngineFixture app{{{"content/effects/spark.png", getImage()}, {"content/effects/rain.particles3d", R"({"texture": "spark.png"})"}}, nullptr, {.appPlugins = {{.id = "c-sparks", .entry = &haylen_plugin_c_sparks}}}};
     std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<nodes3d::NodeTree3D> tree = world->getTree<nodes3d::NodeTree3D>();
     nodes3d::Node3D node = tree->add({.name = "Anvil", .position = {3.0F, 1.0F, -2.0F}});
@@ -78,6 +80,20 @@ TEST_F(Emitters3DServiceTest, APluginPlaysAnEffectOfItsOwnAndSteersItsEmitters) 
     emitters.restart(tree->getKey(), node.getKey(), "");
     EXPECT_EQ(system->getCount(), 0U);
     EXPECT_TRUE(flash->isEmitting());
+}
+
+// Hot reload reaches the effect and the next load finds it for as long as the node plays it, whatever the plugin released.
+TEST_F(Emitters3DServiceTest, TheEffectOfAFileStaysLoadedWhileANodePlaysIt) {
+    static_cast<void>(addParticles());
+    const auto assets = app.engine().getClient<assets::AssetsClient>();
+    const HaylenHandle rain = assets.load("particles3d", "effects/rain.particles3d", {}, 0);
+    app.engine().getClient<Emitters3DClient>().setEffect(tree->getKey(), node.getKey(), assets.getValue(rain));
+    assets.release(rain);
+    EXPECT_TRUE(app.engine().getAssets().isLoaded("particles3d", "effects/rain.particles3d"));
+
+    node.destroy();
+    app.frames(1);
+    EXPECT_FALSE(app.engine().getAssets().isLoaded("particles3d", "effects/rain.particles3d"));
 }
 
 TEST_F(Emitters3DServiceTest, TellsWhatANodeLacks) {

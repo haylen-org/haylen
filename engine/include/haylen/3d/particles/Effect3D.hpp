@@ -13,6 +13,7 @@
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -26,7 +27,7 @@ template <typename T> class TypeBuilder;
 namespace haylen::particles3d {
 
 // A particle effect file of 3D holds the options of `particles3d.newEmitter` as JSON, with the files it names relative to the effect file, or a composite of several emitters under `emitters`, each its own options or another effect file. Colors use `#AARRGGBB`, ranges take a number or `[min, max]`, a rotation takes `[x, y, z, w]` and a box `{"min", "max"}`. The `modules` of an emitter name the modules of plugins, which `resolveModules` finds once the file is read, and `applyAssets` gives the emitters what their files name.
-struct Effect3D : std::enable_shared_from_this<Effect3D> {
+struct Effect3D : assets::SharedAsset<Effect3D> {
     // A mesh of a glTF file by its place among the meshes of the file, counted from 0.
     struct MeshFile {
         std::string path;
