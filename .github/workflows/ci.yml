@@ -1,6 +1,6 @@
 name: CI
 
-# The workflow builds and tests the engine on Linux, Windows, macOS and the web, and only tests: it publishes nothing, and tags and releases start no run. A push to "main" or a pull request runs the engine tests, the GPU tests and the SDK of each of the four platforms. A run started by hand takes the input "platform", one of the four or "all", and a run of "linux" or "all" also runs the sanitizers, the check of GCC, the fuzzers, the ports and the proof of glTF. The static checks of the code run in the workflow "Code Checks", and the tests of each family of devices, such as "Apple Devices", "Android Devices" or "CarPlay", in a workflow of their own that runs only by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+# The workflow builds and tests the engine on Linux, Windows, macOS and the web, and only tests: it publishes nothing, and tags and releases start no run. A push to "main" or a pull request runs the engine tests, the GPU tests and the SDK of each of the four platforms. A run started by hand takes the input "platform", one of the four or "all", and a run of "linux" or "all" also runs the sanitizers, the check of GCC, the rules of the code, the fuzzers, the ports and the proof of glTF. The static checks of the code run in the workflow "Code Checks", and the tests of each family of devices, such as "Apple Devices", "Android Devices" or "CarPlay", in a workflow of their own that runs only by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
 on:
   # A push to any other branch runs nothing, since each line of work checks its fixes on its own machines before the coordinator of the lines joins them onto "main".
   push:
@@ -130,7 +130,7 @@ jobs:
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: Dependencies of cached objects
-        if: env.SCCACHE_ENDPOINT != '' && runner.os != 'Windows'
+        if: env.SCCACHE_ENDPOINT != ''
         run: uv run --locked pytest -m compiler_cache tools/tests/repository/test_compiler_cache_trees.py tools/tests/repository/test_contract_header_dependencies.py --verbose
       - name: Program of the GPU tests
         id: gpu-program
@@ -179,7 +179,7 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api metal
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
-        if: failure() && runner.os == 'macOS'
+        if: failure()
         timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache

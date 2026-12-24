@@ -314,7 +314,7 @@ jobs:
           "$player" --native "$native" --plugins "$plugins" "$package" --graphics-api metal -- --run-all --section graphics-2d --section graphics-3d --section gameplay-3d --section 2d-and-3d
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
-        if: failure() && runner.os == 'macOS'
+        if: failure()
         timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
@@ -368,7 +368,7 @@ jobs:
           if-no-files-found: ignore
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
-        if: failure() && runner.os == 'macOS'
+        if: failure()
         timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
