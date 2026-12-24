@@ -21,8 +21,8 @@ TEST(AudioStreamTest, PushesWholeFramesOfABufferOrADataViewAndDropsWhatDoesNotFi
     EXPECT_EQ(fixture.lua("return synth:push(block.view) .. ' ' .. synth.buffered"), "2 4");
     EXPECT_EQ(fixture.lua("return synth:push(block) .. ' ' .. synth.buffered"), "0 4");
 
-    // The newest samples come back oldest first, whatever the voice has read.
-    EXPECT_EQ(fixture.lua("latest = collections.newFloatBuffer(8) return synth:read(latest) .. string.format(' %.1f %.1f', latest[1], latest[8])"), "8 0.1 -0.2");
+    // The samples that arrived last come back oldest first, also those that the full ring dropped.
+    EXPECT_EQ(fixture.lua("latest = collections.newFloatBuffer(8) return synth:read(latest) .. string.format(' %.1f %.1f', latest[1], latest[8])"), "8 0.3 -0.3");
     EXPECT_EQ(fixture.lua("voice = synth:play({bus = 'sfx', volume = 0.5, position = {1, 0, 0}}) return tostring(voice.active)"), "true");
 
     const auto defaults = fixture.lua("plain = audio.newStream() return plain.sampleRate .. ' ' .. plain.channels .. ' ' .. plain.capacity");
