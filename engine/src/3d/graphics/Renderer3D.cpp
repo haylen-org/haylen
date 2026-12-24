@@ -95,6 +95,7 @@
 #include "3d/graphics/ViewOutput3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "3d/graphics/ViewState3D.hpp"
+#include "3d/graphics/ViewStillness3D.hpp"
 #include "3d/graphics/WorldBuffer3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "3d/graphics/WorldRecords3D.hpp"
@@ -582,11 +583,7 @@ struct Renderer3D::State {
 
     // What a cell shows of an instance, beside what its surfaces are made of, folded into its digest.
     [[nodiscard]] bool foldInstance(std::uint64_t& digest, const RenderWorld3D::Instances& instances, std::uint32_t place) const;
-    [[nodiscard]] bool foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const;
-    [[nodiscard]] bool foldMaterial(std::uint64_t& digest, const Material3D& material) const;
     void gatherCasters(ViewState3D& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<DrawItem3D>& casters) const;
-    void foldCamera(ViewState3D& view) const;
-    void foldCaustics(std::uint64_t& digest, const RenderWorld3D& world) const;
 
     // Folds what every surface of a world shows besides the lights: the light of its environment, as an eye at a place sees the sky, its fog and the passes over its surfaces. Returns whether one of them moves by itself.
     [[nodiscard]] bool foldSurroundings(std::uint64_t& digest, const RenderWorld3D& world, math::Vec3 eye);
@@ -868,10 +865,6 @@ struct Renderer3D::State {
     void drawSurfaces(ViewState3D& view);
     void drawDepthSurfaces(const ViewState3D& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly = false);
     void drawDepthSurface(const ViewState3D& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied);
-
-    // Notes that a view follows the motion of the mesh of the draw, and returns the bit of the variant that shows the motion of its vertices, or 0 for a mesh whose vertices stand still, for copies that a compute program writes, whose records name no weights, for a surface shader without the feature `morph` and while the pipeline of the variant compiles.
-    [[nodiscard]] std::uint64_t followMotion(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits);
-    void endMotion() noexcept;
     void drawSurface(const ViewState3D& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied);
     void drawSurface(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied);
     void drawCaps(const ViewState3D& view, AppliedState3D& applied);
@@ -979,6 +972,7 @@ struct Renderer3D::State {
     CloudDrawer3D cloudDrawer;
     MaskDrawer3D maskDrawer;
     CasterDrawer3D casterDrawer;
+    ViewStillness3D stillness;
 
     // The programs that list the lights of the clusters of the views on a device whose `DeviceSupport3D::listsLights` says so.
     std::optional<graphics::Shader> clustersShader;
@@ -1059,10 +1053,6 @@ struct Renderer3D::State {
 
     // Whether the app showed its first complete frame.
     bool appShown = false;
-
-    // The meshes whose motion a view followed in this frame and in the frame before.
-    std::vector<Mesh3D> followedMeshes;
-    std::vector<Mesh3D> followedBefore;
     std::vector<std::uint64_t> cellDigests;
     std::vector<std::uint8_t> cellMoves;
 
@@ -1107,7 +1097,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1320,91 +1310,6 @@ void Renderer3D::State::writeCaps(ViewState3D& view, const WorldBuffer3D& buffer
     shared.device.writeBuffer(stream.buffer, 0, written);
     shared.stats.uploadedBytes += written.size_bytes();
     stream.writtenRecords.assign(stream.records.begin(), stream.records.end());
-}
-
-// A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads, and tells whether one of them streams.
-bool Renderer3D::State::foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const {
-    digest = ViewState3D::fold(ViewState3D::fold(digest, mesh.getId()), mesh.getVersion());
-    return foldMaterial(digest, material);
-}
-
-bool Renderer3D::State::foldMaterial(std::uint64_t& digest, const Material3D& material) const {
-    digest = ViewState3D::fold(ViewState3D::fold(digest, material.getId()), material.getVersion());
-    const Material3D::Options& options = material.getOptions();
-    if (options.shader.isValid()) {
-        digest = shared.parameters.digestScene(options.shader, ViewState3D::fold(digest, options.shader.getVersion()));
-        bool streams = false;
-        for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
-            streams = shared.foldTexture(digest, material.getTexture(slot.name)) || streams;
-        }
-
-        return streams;
-    }
-
-    bool streams = false;
-    for (const graphics::Texture* texture : {&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture, &options.matcapTexture, &options.mapTexture}) {
-        streams = shared.foldTexture(digest, *texture) || streams;
-    }
-
-    return streams;
-}
-
-// The background image, the environment and the effects belong to the camera of each view, so the views of a group fold their own.
-void Renderer3D::State::foldCamera(ViewState3D& view) const {
-    shared.foldTexture(view.digest, view.camera.background.image);
-    shared.device.requestLevels(view.camera.background.image);
-    shared.device.requestLevels(view.camera.background.depth);
-    view.digest = ViewState3D::fold(view.digest, view.environment ? view.environment->revision : 0U);
-    if (view.camera.clear == Camera3D::Clear::Environment && view.environment) {
-        view.digest = ViewState3D::fold(view.digest, ViewState3D::getEnvironment(view)->getVersion());
-    }
-
-    // Clouds in the wind move behind a camera that holds still, and so does their shadow, but not in a capture, whose sky stays at its moment.
-    if (view.environment && !view.sight.captured && CloudLayers3D::isMoving(ViewState3D::getEnvironment(view)->getOptions())) {
-        view.readsTime = true;
-    }
-
-    // A sky that a shader moves by the time moves behind a camera that holds still too, and so does its light where the environment asks for it.
-    if (view.environment && ViewState3D::getEnvironment(view)->getOptions().sky == lighting3d::Environment3D::Sky::Shader) {
-        const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
-        const bool showsTime = ViewState3D::showsSkyShader(view) && !skyLights.holdsSkyTime(view);
-        view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, options.shader.getVersion()), view.sharpSky ? 1U : 0U);
-        view.readsTime = view.readsTime || (SkyShader3D::readsTime(options.shader) && (showsTime || (options.lightInterval > 0.0F && !view.sight.captured)));
-    }
-
-    if (const std::optional<math::Quat> rotation = ViewState3D::getSkyRotation(view)) {
-        for (const float value : {rotation->x, rotation->y, rotation->z, rotation->w}) {
-            view.digest = ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(value));
-        }
-    }
-
-    const Camera3D& sight = ViewState3D::getSightCamera(view);
-    view.digest = ViewState3D::fold(view.digest, static_cast<std::uint64_t>(sight.clipMode));
-    for (const math::Plane3D& plane : sight.clipPlanes) {
-        for (const float value : {plane.normal.x, plane.normal.y, plane.normal.z, plane.distance}) {
-            view.digest = ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(value));
-        }
-    }
-
-    for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
-        view.digest = ViewState3D::fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
-    }
-
-    for (const RenderWorld3D::Part::Effect& effect : view.partEffects) {
-        view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, std::hash<const PostEffect3D*>{}(effect.value.get())), effect.revision);
-    }
-}
-
-void Renderer3D::State::foldCaustics(std::uint64_t& digest, const RenderWorld3D& world) const {
-    const std::optional<RenderWorld3D::Caustics>& caustics = world.getCaustics();
-    if (!caustics) {
-        return;
-    }
-
-    shared.foldTexture(digest, caustics->picture);
-    for (const float value : {caustics->scale, caustics->area, caustics->offset.x, caustics->offset.y, caustics->level, caustics->start, caustics->focus}) {
-        digest = ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(value));
-    }
 }
 
 // A spot light gives the cosine of its outer angle and the scale that takes the cosines of its cone from 0 at the outer angle to 1 at the inner one, which grows without bound as the angles meet, so the cone ends at a hard edge. A hemisphere light gives its ground color times its intensity, and a directional light half of the angle between the middle and the edge of its source, by which the source widens a highlight.
@@ -2488,7 +2393,7 @@ void Renderer3D::State::listDraw(ViewState3D& view, const DrawItem3D& draw, cons
     view.digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips != 0 ? 256U : 0U));
     view.digest = ViewState3D::fold(view.digest, draw.clips != 0 ? instances.clips->getVersion(instances.clipGroups[draw.place]) : 0U);
     const Mesh3D& mesh = instances.meshes[draw.place];
-    if (foldSurface(view.digest, mesh, material)) {
+    if (stillness.foldSurface(view.digest, mesh, material)) {
         detailLevels.askLevels(view, {.sphere = instances.bounds[draw.place], .scale = ViewState3D::getLargestScale(instances, draw.place), .mesh = &mesh, .slot = mesh.getSubmeshes(draw.level)[draw.submesh].material}, material);
     }
 
@@ -2645,8 +2550,8 @@ void Renderer3D::State::cull(ViewState3D& view) const {
     const ShadowPlanner3D::Shares shares = shared.getShadowShares(view);
     view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(shares.sun)), std::bit_cast<std::uint32_t>(shares.local));
     view.digest = ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(shared.getViewPixelsPerPoint(view)));
-    foldCamera(view);
-    foldCaustics(view.digest, *view.world);
+    stillness.foldCamera(view);
+    stillness.foldCaustics(view.digest, *view.world);
     for (const CloudLayers3D::Shadow& shadow : view.cloudShadows) {
         if (shadow.strength > 0.0F) {
             shared.foldTexture(view.digest, shadow.picture);
@@ -3168,7 +3073,7 @@ void Renderer3D::State::listCaps(ViewState3D& view, const RenderWorld3D::Instanc
 
     view.stencilDraws += added;
     view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, place), added);
-    if (foldSurface(view.digest, mesh, material)) {
+    if (stillness.foldSurface(view.digest, mesh, material)) {
         detailLevels.askLevels(view, {.sphere = bounds}, material);
     }
 
@@ -3437,7 +3342,7 @@ void Renderer3D::State::gatherCasters(ViewState3D& view, std::size_t tile, std::
         const Mesh3D& mesh = instances.meshes[caster.place];
         const Material3D& material = DrawItem3D::getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
         view.digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(view.digest, tile), caster.place), caster.submesh), caster.level);
-        if (foldSurface(view.digest, mesh, material)) {
+        if (stillness.foldSurface(view.digest, mesh, material)) {
             detailLevels.askCutoutLevels(material);
         }
     }
@@ -3501,7 +3406,7 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
     // The view draws what its leader draws, with the background and the effects of its own camera.
     view.previousDigest = view.digest;
     view.digest = leader.digest;
-    foldCamera(view);
+    stillness.foldCamera(view);
 
     view.stream.clear();
     for (std::vector<DrawItem3D>& casters : view.casters) {
@@ -5343,7 +5248,7 @@ void Renderer3D::State::drawDepthSurface(const ViewState3D& view, const DrawItem
 
     std::uint64_t bits = SurfaceVariants3D::getSurfaceBits(mesh, material, SurfaceVariants3D::getPipelineBits(mesh, material, false, false)) | DrawItem3D::getDrawBits(draw, mesh) | DrawItem3D::getCutBits(draw) | passBits;
     if ((passBits & SurfaceBits3D::kMotionBit) != 0 && mesh.getDeformation().keepsMotion) {
-        bits |= followMotion(view, draw, mesh, material, bits);
+        bits |= stillness.followMotion(view, draw, mesh, material, bits);
     }
 
     if (view.debugView != DebugView3D::None && !variants.hasVariant(variants.getSurfaceShader(material), bits & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), SurfaceVariants3D::Pass::Surfaces)) {
@@ -5397,44 +5302,6 @@ void Renderer3D::State::drawDepthSurface(const ViewState3D& view, const DrawItem
     }
 
     binder.drawRange(shared.getStream(view), draw, *range, copies, joins);
-}
-
-std::uint64_t Renderer3D::State::followMotion(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, std::uint64_t bits) {
-    if (std::ranges::find(followedMeshes, mesh) == followedMeshes.end()) {
-        followedMeshes.push_back(mesh);
-    }
-
-    if (!mesh.hasMotion() || view.world->getInstances().batches[draw.place].written) {
-        return 0;
-    }
-
-    // The substitutes of a debug view draw only where the depth of the G-buffer is their own to the bit, so both take the same variant.
-    if (Substitutes3D::draws(view.debugView)) {
-        return 0;
-    }
-
-    const graphics::Shader& shader = variants.getSurfaceShader(material);
-    const std::uint64_t moving = bits | SurfaceBits3D::kMorphBit;
-    if (!variants.hasVariant(shader, moving & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), SurfaceVariants3D::Pass::Surfaces)) {
-        return 0;
-    }
-
-    const gpu::Device::Pipeline pipeline = pipelines.getSurfacePipeline(shader, moving, mesh, view, false, false, RenderState3D::of(material.getOptions()));
-    return shared.device.getGpu().getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling ? 0U : std::uint64_t{SurfaceBits3D::kMorphBit};
-}
-
-// The updates of the next frame note the motion of the meshes that a view followed in this one, and every other mesh stops.
-void Renderer3D::State::endMotion() noexcept {
-    for (const Mesh3D& mesh : followedBefore) {
-        mesh.followMotion(false);
-    }
-
-    for (const Mesh3D& mesh : followedMeshes) {
-        mesh.followMotion(true);
-    }
-
-    std::swap(followedBefore, followedMeshes);
-    followedMeshes.clear();
 }
 
 // The debug view that a view shows: the one of its camera, or else the one of every camera, in the views that people see, never in captures, picks and what the world reads.
@@ -8338,7 +8205,7 @@ void Renderer3D::bakeImpostor(const Mesh3D& mesh, std::vector<Material3D> materi
     bool streams = mesh.isStreamed();
     std::uint64_t digest = 0;
     for (const Material3D& material : materials) {
-        streams = current.foldSurface(digest, mesh, material) || streams;
+        streams = current.stillness.foldSurface(digest, mesh, material) || streams;
     }
 
     current.impostors.add({.mesh = mesh, .materials = std::move(materials), .options = options, .streams = streams}, std::move(done), std::move(owner));
@@ -9022,7 +8889,7 @@ void Renderer3D::State::followCapturedWorlds() {
             surroundings = ViewState3D::fold(surroundings, shared.frame);
         }
 
-        foldCaustics(surroundings, *world);
+        stillness.foldCaustics(surroundings, *world);
         for (const lighting3d::Light3D& light : world->getLights()) {
             shared.foldTexture(surroundings, light.cookie);
         }
@@ -9036,7 +8903,7 @@ void Renderer3D::State::followCapturedWorlds() {
         // clang-format off
         lightProbeGrids.followChanges(*world, surroundings, [this, &world](const Material3D& material) {
             std::uint64_t digest = 0;
-            static_cast<void>(foldMaterial(digest, material));
+            static_cast<void>(stillness.foldMaterial(digest, material));
             return DrawItem3D::readsTime(material) ? ViewState3D::fold(digest, std::bit_cast<std::uint64_t>(world->getTime())) : digest;
         });
         // clang-format on
@@ -9093,7 +8960,7 @@ bool Renderer3D::State::foldInstance(std::uint64_t& digest, const RenderWorld3D:
     digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, batch.revision), batch.shown), instances.clips->getVersion(instances.clipGroups[place]));
     bool moves = false;
     for (const Material3D& material : instances.materials[place]) {
-        moves = foldSurface(digest, instances.meshes[place], material) || DrawItem3D::readsTime(material) || moves;
+        moves = stillness.foldSurface(digest, instances.meshes[place], material) || DrawItem3D::readsTime(material) || moves;
     }
 
     return moves;
@@ -10574,7 +10441,7 @@ void Renderer3D::endFrame() noexcept {
     current.shared.drawing = false;
     current.shared.stats.waitingDraws = current.shared.pipelineWaits.getCount();
     current.sessions.endFrame(current.shared.frame);
-    current.endMotion();
+    current.stillness.endMotion();
     current.shared.parameters.keepDrawn();
     current.endTransitions();
     current.prepareQuality();
