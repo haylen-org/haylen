@@ -3,7 +3,7 @@
 @include haylen/tone.glsl
 
 @fs decals3d_copy_fs
-// The mip level of the texture that a lookup reads, the lookups along each side of the grid, 1 over the side of the layer in pixels, and what the texture holds: 0 for values as they are, 1 for a base color, 2 for a base color that its sampler decodes, 3 for another color that its sampler decodes.
+// The mip level of the texture that a lookup reads, the lookups along each side of the grid, 1 over the side of the layer in pixels, and what the texture holds: 0 for values as they are, 1 for a base color, 2 for a base color that its sampler decodes, 3 for another color that its sampler decodes, 4 for another color.
 layout(binding=0) uniform decals3d_params {
     vec4 settings;
 };
@@ -14,13 +14,14 @@ layout(binding=0) uniform sampler source_sampler;
 in vec2 uv;
 out vec4 frag_color;
 
+@include_block haylen_srgb
 @include_block haylen_encode
 
-// A base color keeps its alpha in its channels, so the color of its clear texels, which most images leave black, never darkens the edge of a picture that shrinks. The layer holds every color encoded with the curve of sRGB, whose steps the eye sees least.
+// A lookup gives a color as linear light, since a blend of encoded values loses the light of small bright places, such as the lines of caustics. A base color takes its alpha into its channels, so the color of its clear texels, which most images leave black, never darkens the edge of a picture that shrinks.
 vec4 read_source(vec2 place) {
     vec4 value = textureLod(sampler2D(source_image, source_sampler), place, settings.x);
-    if (settings.w > 1.5) {
-        value.rgb = haylen_encode_srgb(value.rgb);
+    if ((settings.w > 0.5 && settings.w < 1.5) || settings.w > 3.5) {
+        value.rgb = haylen_decode_srgb(value.rgb);
     }
     if (settings.w > 0.5 && settings.w < 2.5) {
         value.rgb *= value.a;
@@ -46,7 +47,13 @@ void main() {
         }
     }
 
-    frag_color = sum / float(lookups * lookups);
+    // The layer holds every color encoded with the curve of sRGB, whose steps the eye sees least, and a base color times its alpha after the curve.
+    vec4 value = sum / float(lookups * lookups);
+    if (settings.w > 0.5) {
+        float share = settings.w < 2.5 ? value.a : 1.0;
+        value.rgb = haylen_encode_srgb(value.rgb / max(share, 1e-4)) * share;
+    }
+    frag_color = value;
 }
 @end
 

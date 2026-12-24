@@ -162,8 +162,8 @@ DecalAtlas3D::CopyBlock DecalAtlas3D::getSettings(const Layer& layer, int levelS
     float content = 0.0F;
     if (layer.content == Content::BaseColor) {
         content = texture.isSampledEncoded() ? 1.0F : 2.0F;
-    } else if (layer.content == Content::Color && !texture.isSampledEncoded()) {
-        content = 3.0F;
+    } else if (layer.content == Content::Color) {
+        content = texture.isSampledEncoded() ? 4.0F : 3.0F;
     }
 
     return {.settings = {level, lookups, 1.0F / static_cast<float>(levelSide), content}};
