@@ -14,9 +14,9 @@ from haylen.native.elf_file import ElfFile
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
+from haylen.pipeline.product_files import ProductFiles
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
-from haylen.platforms.desktop.desktop_product_files import DesktopProductFiles
 from haylen.platforms.desktop.pdb_symbols import PdbSymbols
 from haylen.platforms.desktop.windows_resources import WindowsResources
 
@@ -42,7 +42,7 @@ class DesktopVerifier:
         app = DesktopApp.of_product(resolved)
         layout = DesktopLayout.of(resolved.platform, app, product.path)
         folders = product.prepared.folders
-        checks = DesktopVerifier.checks(resolved.platform, app, layout, resolved.configuration, HostNativeLibraries.folder(folders), DesktopProductFiles.folder(folders))
+        checks = DesktopVerifier.checks(resolved.platform, app, layout, resolved.configuration, HostNativeLibraries.folder(folders), ProductFiles.folder(folders))
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)
             checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
@@ -86,10 +86,8 @@ class DesktopVerifier:
         for library in sorted(native.iterdir()) if native.is_dir() else []:
             if not (layout.libraries / library.name).exists():
                 failed.append(f'The built app lacks the native library "{library.name}" in "{layout.libraries_path or "."}", where "native.load" finds it.')
-        for file in sorted(path for path in files.rglob("*") if path.is_file()) if files.is_dir() else []:
-            relative = file.relative_to(files).as_posix()
-            if not (layout.folder / layout.home / relative).is_file():
-                failed.append(f'The built app lacks the file "{relative}" that a plugin puts into the folder of the app. The project of the app installs it, so prepare the app again.')
+        for relative in ProductFiles.missing(files, layout.folder / layout.home):
+            failed.append(f'The built app lacks the file "{relative}" that a plugin puts into the folder of the app. The project of the app installs it, so prepare the app again.')
 
         if platform == "windows" and executable.is_file():
             manifest = b"".join(WindowsResources.read(executable.read_bytes(), WindowsResources.MANIFEST)).decode("utf-8", "replace")

@@ -49,16 +49,24 @@ class DesktopProject:
     def template(platform: str) -> Path:
         return DesktopProject.TEMPLATE / platform
 
+    @staticmethod
+    def names(product: ResolvedProduct) -> tuple[str, ...]:
+        """The names that the app itself takes in its folder, its executable and the folders next to it, which the executable of a Linux app cannot share."""
+        app = DesktopApp.of_product(product)
+        if product.platform == "windows":
+            return f"{app.executable}.exe", "app", ProductLicenses.FOLDER
+        if app.executable in DesktopProject.LINUX_FOLDERS:
+            raise InvalidManifestError(
+                f'The app folder `{Repository.shown(product.app.folder)}` gives the executable "{app.executable}", which is the name of a folder next to the executable of a Linux app. Name another executable in "platforms.linux.executableName", or rename the app folder.',
+                origin=product.app.origin,
+            )
+        return app.executable, *DesktopProject.LINUX_FOLDERS
+
     def write(self, tree: GeneratedTree) -> list[str]:
         """Writes the project into a generated tree and returns the warnings of the files of the app that keep their own values."""
         platform = self.product.platform
         self.product.require_open_xr()
         app = DesktopApp.of_product(self.product)
-        if platform == "linux" and app.executable in DesktopProject.LINUX_FOLDERS:
-            raise InvalidManifestError(
-                f'The app folder `{Repository.shown(self.product.app.folder)}` gives the executable "{app.executable}", which is the name of a folder next to the executable of a Linux app. Name another executable in "platforms.linux.executableName", or rename the app folder.',
-                origin=self.product.app.origin,
-            )
 
         files = self.files(platform)
         schemes = DesktopLinks.schemes(self.product.primary)

@@ -4,11 +4,11 @@ from pathlib import Path
 
 from haylen.cmake.cmake_app import CMakeApp
 from haylen.content.release_tool import ReleaseTool
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.model.app_manifest import AppManifest
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.resolved_product import ResolvedProduct
-from haylen.model.sdk_slice import SdkSlice
 from haylen.native.engine_part_list import EnginePartList
 from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -18,17 +18,20 @@ from haylen.resolution.product_licenses import ProductLicenses
 
 @dataclass(frozen=True)
 class ServerProject:
-    """The CMake project of the dedicated server of an app, which the backend generates whole from its template: the files of the template, the files that `platforms.server.files` of `haylen.json` puts in their place, the generated `app.cmake`, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and `SERVER` with the engine parts of the plugins, the notices of what the server ships, and the `Dockerfile` of the container image with the executable of the server. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
+    """The CMake project of the dedicated server of an app, which the backend generates whole from its template: the files of the template, the files that `platforms.server.files` of `haylen.json` puts in their place, the generated `app.cmake`, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and `SERVER` with the engine parts of the plugins, and the `Dockerfile` of the container image with the executable of the server. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
 
     TEMPLATE = Path(__file__).parent / "template"
     SECTION = "server"
     VALUES = "app.cmake"
     DOCKERFILE = "Dockerfile"
     EXECUTABLE_TOKEN = "{{EXECUTABLE}}"
+    # The folders next to the executable of a server, whose names it cannot take.
+    FOLDERS = ("app", ProductLicenses.FOLDER)
 
     product: ResolvedProduct
     content: Path
     native: Path
+    plugin_files: Path
     bootstrap: bytes | None
 
     @staticmethod
@@ -51,6 +54,17 @@ class ServerProject:
         executable = ServerProject.executable(product)
         return f"{executable}.exe" if product.platform == "windows" else executable
 
+    @staticmethod
+    def names(product: ResolvedProduct) -> tuple[str, ...]:
+        """The names that the server itself takes in its folder, its executable and the folders next to it, which the executable cannot share."""
+        executable = ServerProject.executable(product)
+        if executable in ServerProject.FOLDERS:
+            raise InvalidManifestError(
+                f'The key "platforms.server.executableName" of `{product.app.origin}` gives the executable "{executable}", which is the name of a folder next to the executable of a server. Name another one.',
+                origin=product.app.origin,
+            )
+        return ServerProject.program(product), *ServerProject.FOLDERS
+
     def write(self, tree: GeneratedTree) -> None:
         files = ProjectFiles.of(ServerProject.TEMPLATE, "")
         section = self.product.primary.settings.get(ServerProject.SECTION, {})
@@ -63,19 +77,19 @@ class ServerProject:
         files[ServerProject.VALUES] = (self.values(executable).encode(), None)
         files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app).encode(), None)
         files[LinkedLibraryList.FILE] = (LinkedLibraryList.source({}).encode(), None)
-        files |= {relative: (content, None) for relative, content in ProductLicenses.files(self.product, SdkSlice.SERVER).items()}
         if self.bootstrap is not None:
             files[ReleaseTool.BOOTSTRAP_FILE] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)
         for relative, (content, file_mode) in sorted(files.items()):
             tree.write_bytes(relative, content, file_mode)
 
     def values(self, executable: str) -> str:
-        """Writes `app.cmake`: the executable, the content and the native libraries that the server ships, the installed SDK and the executable of the server with the engine parts of the plugins."""
+        """Writes `app.cmake`: the executable, the content, the native libraries and the files of the plugins that the server ships, the installed SDK and the executable of the server with the engine parts of the plugins."""
         product = self.product
         values = {
             "HAYLEN_APP_EXECUTABLE": executable,
             "HAYLEN_APP_CONTENT": self.content.as_posix(),
             "HAYLEN_APP_NATIVE": self.native.as_posix(),
+            "HAYLEN_APP_FILES": self.plugin_files.as_posix(),
         }
         if product.platform == "windows":
             values["HAYLEN_MSVC_RUNTIME"] = CMakeApp.msvc_runtime(product.request.engine_configuration)

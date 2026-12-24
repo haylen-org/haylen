@@ -10,6 +10,8 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.extensions.contract import Contract
 from haylen.model.app_kind import AppKind
+from haylen.model.core_contributions import CoreContributions
+from haylen.model.merge_mode import MergeMode
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.target_environment import TargetEnvironment
 from tests.support.fake_backend import FakeBackend
@@ -23,6 +25,16 @@ class BackendRegistryTest:
 
         def describe(self) -> PlatformDescription:
             return dataclasses.replace(super().describe(), name="stray-kit")
+
+    class NoticesBackend(FakeBackend):
+        """A second backend of the fake platform, which reads the licenses of the core as every backend does, or with a merge of its own."""
+
+        MERGE = MergeMode.UNIQUE
+
+        def describe(self) -> PlatformDescription:
+            kind = CoreContributions.product_types(frozenset({FakeBackend.PLATFORM}), "the notices hold")[CoreContributions.LICENSE]
+            types = {kind.name: dataclasses.replace(kind, merge=self.MERGE)}
+            return dataclasses.replace(super().describe(), name=type(self).__name__, targets=(), override_sections={}, contribution_types=types)
 
     def test_finds_a_target_with_its_backend(self, tmp_path):
         registry = ToolingFixture(tmp_path).registry()
@@ -57,6 +69,16 @@ class BackendRegistryTest:
         registry = BackendRegistry(fixture.context, [("stray", lambda: BackendRegistryTest.StrayBackend)], [])
         message = 'The backend "stray" declares the contribution type "fake.package". Its types are types of the core or start with "strayKit.", such as "strayKit.package".'
         with pytest.raises(IncompatibleExtensionError, match=re.escape(message)):
+            registry.target("fake")
+
+    def test_backends_of_one_platform_read_a_type_of_the_core_in_one_way(self, tmp_path):
+        notices = BackendRegistryTest.NoticesBackend
+        registry = ToolingFixture(tmp_path).registry([FakeBackend, notices, type("Shared", (notices,), {})])
+        assert registry.target("fake").name == "fake"
+
+        other = type("Other", (notices,), {"MERGE": MergeMode.ACCUMULATE})
+        registry = ToolingFixture(tmp_path / "other").registry([FakeBackend, notices, other])
+        with pytest.raises(IncompatibleExtensionError, match=re.escape('The backends "NoticesBackend" and "Other" read the contribution type "license" on "fake" in two ways.')):
             registry.target("fake")
 
     def test_no_default_target_without_a_backend_that_marks_one(self, tmp_path):

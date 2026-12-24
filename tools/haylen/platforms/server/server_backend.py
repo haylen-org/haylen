@@ -16,6 +16,8 @@ from haylen.model.app_target import AppTarget
 from haylen.model.build_product import BuildProduct
 from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
+from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
@@ -28,6 +30,7 @@ from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.sdk_slice import SdkSlice
 from haylen.model.target import Target
 from haylen.model.verification_report import VerificationReport
 from haylen.native.desktop_system import DesktopSystem
@@ -36,6 +39,7 @@ from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.symbol_files import SymbolFiles
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
+from haylen.pipeline.product_files import ProductFiles
 from haylen.platforms.server.server_container import ServerContainer
 from haylen.platforms.server.server_launcher import ServerLauncher
 from haylen.platforms.server.server_project import ServerProject
@@ -91,11 +95,19 @@ class ServerBackend(PlatformBackend):
             targets=(target,),
             operations=frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.PACKAGE}),
             tools=("cmake", "ninja"),
-            contribution_types=MappingProxyType({}),
+            contribution_types=ServerBackend.types(system.name),
             plugin_parts=MappingProxyType({PluginPart.ENGINE: frozenset({system.name})}),
             override_sections=MappingProxyType({section.name: section}),
             development_environment=frozenset({system.name}),
         )
+
+    @staticmethod
+    def types(system: str) -> MappingProxyType[str, ContributionType]:
+        """The binaries and files that plugins put into a server of Windows or Linux, without the launcher, since a server starts by itself. The binaries of plugins for a Mac are bundles of its apps, and a server of a Mac serves development alone."""
+        if system == "macos":
+            return MappingProxyType({})
+        product = CoreContributions.product_types(frozenset({system}), "the dedicated server holds next to its executable")
+        return MappingProxyType({name: kind for name, kind in product.items() if name != CoreContributions.LAUNCHER})
 
     def check_app(self, app: AppManifest, target: str) -> None:
         """Every app builds as a server, whatever `haylen.json` chooses."""
@@ -121,7 +133,8 @@ class ServerBackend(PlatformBackend):
             )
         preparation = Preparation(self.context, product, folders, ServerBackend.NAME, ServerBackend.VERSION, ServerProject.TEMPLATE)
         native = HostNativeLibraries.folder(folders)
-        if not release and preparation.is_current() and folders.package.is_dir() and native.is_dir():
+        files = ProductFiles.folder(folders)
+        if not release and preparation.is_current() and folders.package.is_dir() and native.is_dir() and files.is_dir():
             return preparation.unchanged(folders.project)
 
         bootstrap = None
@@ -140,8 +153,9 @@ class ServerBackend(PlatformBackend):
             for part in project.engine_parts:
                 if part.prebuilt is not None:
                     HostNativeLibraries.copy_into(part.path(part.library(PrebuiltEnginePart.Kind.SHARED).file), native)
+        ProductFiles.place(product, ServerProject.names(product), native, files, beside=True, runtime=SdkSlice.SERVER)
         tree = GeneratedTree(folders.project)
-        ServerProject(product, content, native, bootstrap).write(tree)
+        ServerProject(product, content, native, files, bootstrap).write(tree)
         return preparation.finish(tree, folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:

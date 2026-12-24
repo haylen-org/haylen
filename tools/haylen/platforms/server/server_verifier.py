@@ -13,11 +13,12 @@ from haylen.native.elf_file import ElfFile
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
+from haylen.pipeline.product_files import ProductFiles
 from haylen.platforms.server.server_project import ServerProject
 
 
 class ServerVerifier:
-    """Checks an installed server: its executable, the package of a Debug build in `app` and the native libraries next to the executable, and for a Release build, which only Linux builds, the protected release, an executable without its symbols and a debug file that resolves the engine, with no folder of this machine in what ships."""
+    """Checks an installed server: its executable, the package of a Debug build in `app`, the native libraries and the files of the plugins next to the executable, and for a Release build, which only Linux builds, the protected release, an executable without its symbols and a debug file that resolves the engine, with no folder of this machine in what ships."""
 
     SOURCE = "server"
     PACKAGE = "app"
@@ -37,9 +38,15 @@ class ServerVerifier:
         for library in sorted(native.iterdir()) if native.is_dir() else []:
             if not (product.path / library.name).exists():
                 failed.append(f'The built server lacks the native library "{library.name}" next to its executable, where "native.load" finds it.')
+        for relative in ProductFiles.missing(ProductFiles.folder(product.prepared.folders), product.path):
+            failed.append(f'The built server lacks the file "{relative}" that a plugin puts into the folder of the server. The project of the server installs it, so prepare the app again.')
         checks = [VerificationCheck.failed("server", message, ServerVerifier.SOURCE) for message in failed]
         if not failed:
-            checks.append(VerificationCheck.passed("server", f"The server `{Repository.shown(executable)}` holds its executable, its package and its native libraries.", ServerVerifier.SOURCE))
+            checks.append(
+                VerificationCheck.passed(
+                    "server", f"The server `{Repository.shown(executable)}` holds its executable, its package, its native libraries and the files of its plugins.", ServerVerifier.SOURCE
+                )
+            )
 
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)

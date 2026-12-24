@@ -7,13 +7,13 @@ import pytest
 
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.native.host_native_libraries import HostNativeLibraries
+from haylen.pipeline.product_files import ProductFiles
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
-from haylen.platforms.desktop.desktop_product_files import DesktopProductFiles
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
 from tests.support.native_binaries import NativeBinaries
 
 
-class DesktopProductFilesTest:
+class ProductFilesTest:
     """The libraries, helper executables, files, licenses and launcher that plugins put into the product of a Windows or Linux app through the contributions of the core."""
 
     FILES: ClassVar[dict[str, str]] = {"vendor/servers.json": "{}", "vendor/LICENSE": "License."}
@@ -33,13 +33,13 @@ class DesktopProductFilesTest:
     def prepare(fixture: DesktopFixture, contributions: list[dict], target: str) -> tuple[Path, Path, str]:
         """Prepares an app with the plugin `vendor` of the contributions, and returns the folder of the native libraries, the folder of the other files and `app.cmake`."""
         app = fixture.app({"plugins": {"vendor": {}}}, "vendor-app")
-        plugin = fixture.plugin(app, "vendor", ["windows", "linux"], contributions, DesktopProductFilesTest.FILES)
-        for relative, data in DesktopProductFilesTest.BINARIES.items():
+        plugin = fixture.plugin(app, "vendor", ["windows", "linux"], contributions, ProductFilesTest.FILES)
+        for relative, data in ProductFilesTest.BINARIES.items():
             (plugin / relative).write_bytes(data)
         product = fixture.resolve(app, target)
         folders = DesktopFixture.folders(product)
         project = DesktopBackend(fixture.context).prepare(product, folders).project
-        return HostNativeLibraries.folder(folders), DesktopProductFiles.folder(folders), (project / "app.cmake").read_text(encoding="utf-8")
+        return HostNativeLibraries.folder(folders), ProductFiles.folder(folders), (project / "app.cmake").read_text(encoding="utf-8")
 
     @pytest.mark.parametrize(("target", "library", "helper"), [("linux", "libvendor.so", "helper"), ("windows", "vendor.dll", "helper.exe")])
     def test_the_binaries_files_and_licenses_of_a_plugin_reach_the_folder_of_the_app_and_the_launcher_starts_it(self, fixture: DesktopFixture, target: str, library: str, helper: str):
@@ -50,9 +50,9 @@ class DesktopProductFilesTest:
             {"type": "productFile", "platforms": [target], "file": "vendor/servers.json", "destination": "vendor/servers.json"},
             {"type": "license", "platforms": [target], "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "vendor/LICENSE"},
         ]
-        native, files, values = DesktopProductFilesTest.prepare(fixture, contributions, target)
+        native, files, values = ProductFilesTest.prepare(fixture, contributions, target)
 
-        assert (native / library).read_bytes() == DesktopProductFilesTest.BINARIES[f"vendor/{library}"]
+        assert (native / library).read_bytes() == ProductFilesTest.BINARIES[f"vendor/{library}"]
         assert (files / f"vendor-{helper}").stat().st_mode & 0o111
         assert (files / "vendor" / "servers.json").is_file()
         assert (files / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
@@ -72,10 +72,10 @@ class DesktopProductFilesTest:
             (app / "src").mkdir()
             (app / "src" / "App.cpp").write_text("// The app.\n", encoding="utf-8")
         license_of_vendor = {"type": "license", "platforms": ["linux"], "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "vendor/LICENSE"}
-        fixture.plugin(app, "vendor", ["linux"], [license_of_vendor], DesktopProductFilesTest.FILES)
+        fixture.plugin(app, "vendor", ["linux"], [license_of_vendor], ProductFilesTest.FILES)
         product = fixture.resolve(app, "linux")
         DesktopBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
-        folder = DesktopProductFiles.folder(DesktopFixture.folders(product)) / "licenses"
+        folder = ProductFiles.folder(DesktopFixture.folders(product)) / "licenses"
 
         entries = json.loads((folder / "haylen-licenses.json").read_text(encoding="utf-8"))
         assert [entry["name"] for entry in entries] == names
@@ -84,7 +84,7 @@ class DesktopProductFilesTest:
         assert held == {"haylen-licenses.json", *(entry["file"] for entry in entries)}
 
     def test_an_app_without_a_launcher_starts_its_own_executable(self, fixture: DesktopFixture):
-        _, files, values = DesktopProductFilesTest.prepare(fixture, [], "linux")
+        _, files, values = ProductFilesTest.prepare(fixture, [], "linux")
 
         assert [path.name for path in files.iterdir()] == ["licenses"]
         assert "set(HAYLEN_APP_LAUNCHER [[vendor-app]])" in values
@@ -99,6 +99,8 @@ class DesktopProductFilesTest:
             ("linux", {"type": "launcher", "executable": "vendor-helper"}, 'which is no "helperExecutable" of the plugin'),
             ("windows", {"type": "helperExecutable", "name": "vendor-helper", "file": "vendor/helper.exe"}, "is no Windows executable"),
             ("linux", {"type": "productFile", "file": "vendor/servers.json", "destination": "app/servers.json"}, 'since the app takes "app"'),
+            ("windows", {"type": "productFile", "file": "vendor/servers.json", "destination": "App/servers.json"}, 'since the app takes "App"'),
+            ("windows", {"type": "productLibrary", "name": "Vendor-App.exe", "file": "vendor/vendor.dll"}, 'since the app takes "Vendor-App.exe"'),
             (
                 "linux",
                 {"type": "productFile", "file": "vendor/servers.json", "destination": "../servers.json"},
@@ -108,4 +110,17 @@ class DesktopProductFilesTest:
     )
     def test_a_binary_or_file_that_the_product_cannot_hold_stops_the_preparation(self, fixture: DesktopFixture, target: str, contribution: dict, message: str):
         with pytest.raises(HaylenError, match=re.escape(message)):
-            DesktopProductFilesTest.prepare(fixture, [{**contribution, "platforms": [target]}], target)
+            ProductFilesTest.prepare(fixture, [{**contribution, "platforms": [target]}], target)
+
+    def test_the_files_of_plugins_share_folders_and_take_no_path_twice(self):
+        paths = ProductFiles.Paths(windows=True)
+        paths.take("vendor/servers.json", "the first file")
+        paths.take("vendor/regions/europe.json", "the second file")
+        for path, message in (
+            ("Vendor/Servers.json", 'The product cannot hold the third file, since the first file takes "Vendor/Servers.json".'),
+            ("vendor/servers.json/extra", 'since the first file takes "vendor/servers.json".'),
+            ("vendor/regions", 'since the second file takes "vendor/regions".'),
+        ):
+            with pytest.raises(HaylenError, match=re.escape(message)):
+                paths.take(path, "the third file")
+        ProductFiles.Paths(windows=False).take("Vendor/Servers.json", "the third file")

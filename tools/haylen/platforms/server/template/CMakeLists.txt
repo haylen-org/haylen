@@ -15,8 +15,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_options(main PRIVATE "LINKER:--enable-new-dtags" -static-libstdc++ -static-libgcc)
 endif()
 
-# The installed server keeps its package in `app`, the notices of what it ships in `licenses` and its native libraries next to the executable, where the engine finds them.
+# The installed server keeps its package in `app`, its native libraries next to the executable, where the engine finds them, and the helper executables, files and licenses of its plugins, with the notices of what it ships in `licenses`.
 install(TARGETS main RUNTIME DESTINATION .)
 install(DIRECTORY "${HAYLEN_APP_CONTENT}/" DESTINATION app)
-install(DIRECTORY licenses DESTINATION .)
 install(DIRECTORY "${HAYLEN_APP_NATIVE}/" DESTINATION .)
+install(DIRECTORY "${HAYLEN_APP_FILES}/" DESTINATION . USE_SOURCE_PERMISSIONS)

@@ -261,7 +261,7 @@ haylen app package my-game --target server --format container
 docker run --publish 7400:7400 --publish 8081:8081 --volume my-game-data:/data my-game-server:1.2.0 -- --port 7400
 ```
 
-The image starts from Debian, runs the server as a user without rights, keeps the data of the server in the volume `/data`, writes the log as JSON lines and answers its health checks on port 8081, which a host of containers asks with `/health` to know that the server lives and with `/ready` to know that it takes players. A host stops a container with `SIGTERM` and waits ten seconds by default, which the default stop time of the server fits. The image publishes like any other, with `docker push` to the registry of the cloud that runs it. It holds the certificates of the authorities that Debian trusts, so the requests and the sockets of the app reach `https` and `wss` addresses. The server links the C library of the machine that builds it, so build it on a Linux whose C library is as old as the one of the image or older, such as Debian stable itself. The `Dockerfile` comes from the project of the server, and an app that needs another one, such as a base image of its own or more ports, puts its own file in its place with `platforms.server.files` of `haylen.json`, and names the executable of the server with `platforms.server.executableName`.
+The image starts from Debian, runs the server as a user without rights, keeps the data of the server in the volume `/data`, writes the log as JSON lines and answers its health checks on port 8081, which a host of containers asks with `/health` to know that the server lives and with `/ready` to know that it takes players. A host stops a container with `SIGTERM` and waits ten seconds by default, which the default stop time of the server fits. The image publishes like any other, with `docker push` to the registry of the cloud that runs it. It holds the certificates of the authorities that Debian trusts, so the requests and the sockets of the app reach `https` and `wss` addresses. The server links the C library of the machine that builds it, so build it on a Linux whose C library is as old as the one of the image or older, such as Debian stable itself. The `Dockerfile` comes from the project of the server, and an app that needs another one, such as a base image of its own or more ports, puts its own file in its place with `platforms.server.files` of `haylen.json`, and names the executable of the server with `platforms.server.executableName`, any name but `app` and `licenses`, the folders next to the executable.
 
 ```json
 {
@@ -273,6 +273,10 @@ The image starts from Debian, runs the server as a user without rights, keeps th
     }
 }
 ```
+
+### The files of plugins
+
+A server on Windows or Linux carries what the [product contributions](../reference/plugin-json.md#product-contributions) of the plugins of its app put into a product: every `productLibrary` beside its native libraries, every `helperExecutable`, every `productFile` at its `destination` and the notices of every `license` in `licenses/`, all in the folder of its executable. A server starts by itself, so a `launcher` has no part in it. A server of a Mac serves development alone and takes none of them.
 
 ## Servers of C++ apps
 

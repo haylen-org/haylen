@@ -3,6 +3,7 @@ from typing import ClassVar
 
 import pytest
 
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
@@ -10,9 +11,12 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.package_request import PackageRequest
+from haylen.native.host_native_libraries import HostNativeLibraries
+from haylen.pipeline.product_files import ProductFiles
 from haylen.platforms.server import server_launcher
 from haylen.platforms.server.server_backend import ServerBackend
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
+from tests.support.native_binaries import NativeBinaries
 
 
 class ServerBackendTest:
@@ -67,6 +71,34 @@ class ServerBackendTest:
         values = (project / "app.cmake").read_text(encoding="utf-8")
         assert "haylen_add_app(main CPP SERVER SOURCES" in values
         assert 'ENTRYPOINT ["/opt/server/match"]' in (project / "Dockerfile").read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("name", ["app", "licenses"])
+    def test_a_server_takes_no_name_of_the_folders_next_to_it(self, fixture: DesktopFixture, name: str):
+        app = fixture.app({"platforms": {"server": {"executableName": name}}}, "garden")
+        with pytest.raises(InvalidManifestError, match=f'gives the executable "{name}", which is the name of a folder next to the executable of a server'):
+            self.built(fixture, app)
+
+    @pytest.mark.parametrize(("system", "library", "runtime"), [("linux", "libvendor.so", False), ("windows", "vendor.dll", True)])
+    def test_a_server_ships_the_binaries_files_and_licenses_of_its_plugins(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, system: str, library: str, runtime: bool):
+        monkeypatch.setattr(Host, "system", staticmethod(lambda: system))
+        monkeypatch.setattr(Host, "architecture", staticmethod(lambda: "x86_64"))
+        fixture = DesktopFixture(tmp_path, monkeypatch)
+        app = fixture.app({"plugins": {"vendor": {}}}, "garden")
+        contributions = [
+            {"type": "productLibrary", "platforms": [system], "name": library, "file": library},
+            {"type": "productFile", "platforms": [system], "file": "regions.json", "destination": "vendor/regions.json"},
+            {"type": "license", "platforms": [system], "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "LICENSE"},
+        ]
+        plugin = fixture.plugin(app, "vendor", [system], contributions, {"regions.json": "{}", "LICENSE": "License."})
+        (plugin / library).write_bytes(NativeBinaries.pe(0x8664) if runtime else NativeBinaries.loaded(62, 4096))
+
+        prepared = self.built(fixture, app).prepared
+        files = ProductFiles.folder(prepared.folders)
+        assert (HostNativeLibraries.folder(prepared.folders) / library).is_file()
+        assert (files / "vendor" / "regions.json").is_file()
+        assert (files / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
+        # The engine SDK of the default configuration links the C runtime of a Release, which the Debug server has to link too.
+        assert ("set(HAYLEN_MSVC_RUNTIME [[MultiThreadedDLL]])" in (prepared.project / "app.cmake").read_text(encoding="utf-8")) is runtime
 
     def test_an_image_of_the_app_replaces_the_dockerfile_of_the_template(self, fixture: DesktopFixture):
         app = fixture.app({"platforms": {"server": {"files": {"Dockerfile": "server/Dockerfile"}}}}, "garden")

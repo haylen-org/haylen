@@ -115,7 +115,7 @@ class BackendRegistry:
         return first + "".join(word.capitalize() for word in others)
 
     def check_names(self) -> None:
-        """Refuses a contribution type that is neither a type of the core nor named after its backend, and two extensions that declare one target, one section of `haylen.json` or one contribution type of a platform, since nothing could tell which one serves it."""
+        """Refuses a contribution type that is neither a type of the core nor named after its backend, two extensions that declare one target or one section of `haylen.json`, since nothing could tell which one serves it, and two backends that read one type of the core on one platform with other fields or another merge, since the contributions of a platform are checked once for all of its backends."""
         for kind, installed in (("backend", self.entries), ("engine port", self.ports)):
             for name, count in Counter(extension.name for extension in installed).items():
                 if count > 1:
@@ -130,11 +130,11 @@ class BackendRegistry:
                     )
             names = [f'the target "{target.name}"' for target in entry.description.targets]
             names += [f'the section "platforms.{section}"' for section in entry.description.override_sections]
-            names += [f'the contribution type "{kind.name}" on "{platform}"' for kind in entry.description.contribution_types.values() for platform in kind.platforms]
             for name in names:
                 if name in seen and seen[name] != entry.name:
                     self.problems.append(f'The backends "{seen[name]}" and "{entry.name}" both declare {name}. Uninstall one of them.')
                 seen.setdefault(name, entry.name)
+        self.check_shared_types()
 
         port_targets: dict[str, str] = {}
         for port in self.ports:
@@ -142,6 +142,15 @@ class BackendRegistry:
                 if target.name in port_targets:
                     self.problems.append(f'The engine ports "{port_targets[target.name]}" and "{port.name}" both build the engine for "{target.name}". Uninstall one of them.')
                 port_targets.setdefault(target.name, port.name)
+
+    def check_shared_types(self) -> None:
+        shared: dict[tuple[str, str], tuple[str, ContributionType]] = {}
+        for entry in self.entries:
+            for kind in entry.description.contribution_types.values():
+                for platform in sorted(kind.platforms):
+                    owner, known = shared.setdefault((kind.name, platform), (entry.name, kind))
+                    if (known.schema, known.identity, known.merge, known.joined) != (kind.schema, kind.identity, kind.merge, kind.joined):
+                        self.problems.append(f'The backends "{owner}" and "{entry.name}" read the contribution type "{kind.name}" on "{platform}" in two ways. Uninstall one of them.')
 
     def require_healthy(self) -> None:
         if self.problems:
