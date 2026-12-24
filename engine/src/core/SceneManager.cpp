@@ -176,9 +176,9 @@ void SceneManager::clear() {
         attempt([this, &scene] { retire(scene); });
     }
 
-    // The next scene of the pending change and the preloaded scenes unload without entering.
+    // The next scene of the pending change and the preloaded scenes unload without entering, each one once, since a change takes its preloaded scene out of the list only as it starts.
     std::vector<std::shared_ptr<Scene>> loaded = std::exchange(preloaded, {});
-    if (pending && pending->scene && (pending->scene->state == Scene::State::Loading || pending->scene->state == Scene::State::Loaded)) {
+    if (pending && pending->phase != Phase::Start && pending->scene && (pending->scene->state == Scene::State::Loading || pending->scene->state == Scene::State::Loaded)) {
         loaded.push_back(pending->scene);
     }
 

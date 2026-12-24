@@ -1100,6 +1100,20 @@ TEST_F(SceneManagerTest, UnloadsAFailedPreloadOnceWhenAListenerCancelsIt) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The change that takes the preloaded scene waits for the next update, so the clear finds the scene in both places.
+TEST_F(SceneManagerTest, UnloadsAPreloadedSceneOnceWhenAClearDropsTheChangeThatTakesIt) {
+    std::vector<std::string> log;
+    test::EngineFixture fixture;
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    auto level = std::make_shared<test::RecordingScene>("level", log);
+    scenes.preload(level);
+    ASSERT_EQ(level->getState(), Scene::State::Loaded);
+
+    scenes.push(level);
+    scenes.clear();
+    EXPECT_EQ(log, (std::vector<std::string>{"level:load", "level:unload"}));
+}
+
 TEST_F(SceneManagerTest, LoadsThroughThePauseAndHaltsWithTheApp) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
