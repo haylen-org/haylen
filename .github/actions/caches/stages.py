@@ -63,6 +63,8 @@ class ShaderStages:
         sys.stdout.reconfigure(line_buffering=True)
         try:
             if len(command) == 4 and command[0] == "restore":
+                # The disk tells its free size only through a folder that exists.
+                stages.folder.mkdir(parents=True, exist_ok=True)
                 size = stages.limit()
                 stages.restore(f"{command[1]}/{command[2]}", command[3], size)
                 with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as variables:
@@ -79,7 +81,6 @@ class ShaderStages:
         return min(ShaderStages.SIZE, self.free() // (2 * 1024**3))
 
     def restore(self, kind: str, sources: str, size: int) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
         print(f"The disk of the stages has {self.free()} bytes free as the job starts, and the folder of the stages takes at most {size} GiB of it.")
         objects = self.bucket.list(f"{ShaderStages.PREFIX}/{kind}/")
         exact = [key for key in objects if key.startswith(f"{ShaderStages.PREFIX}/{kind}/{sources}/")]
