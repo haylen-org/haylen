@@ -7,7 +7,7 @@
 
 namespace haylen::audio {
 
-// The Freeverb reverb of Jezar at Dreampoint: eight parallel comb filters with damped feedback and four allpass filters in series for each side, the right side spread a few samples apart. It sums the first two channels of interleaved frames into the reverb and adds the reverb to the first two channels, while the other channels keep only the dry level.
+// The Freeverb reverb: eight parallel comb filters with damped feedback and four allpass filters in series for each side, the right side spread a few samples apart. It sums the first two channels of interleaved frames into the reverb and adds the reverb to the first two channels, while the other channels keep only the dry level.
 class Freeverb final {
   public:
     explicit Freeverb(std::uint32_t sampleRate);

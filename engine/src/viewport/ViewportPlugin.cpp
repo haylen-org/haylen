@@ -29,7 +29,7 @@ void ViewportPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&ViewportPlugin::mapFrame>(core::Stages::kPlatform);
 }
 
-// The first mapping follows the design section of haylen.json, before any other plugin starts and reads it. The turn screen waits for the first frame, so an app that starts again in a window of the other shape shows it once it runs.
+// The first mapping follows the design section of `haylen.json`, before any other plugin starts and reads it. The turn screen waits for the first frame, so an app that starts again in a window of the other shape shows it once it runs.
 void ViewportPlugin::start(core::Engine& owner) {
     engine = &owner;
     const core::AppConfig& config = owner.getConfig();

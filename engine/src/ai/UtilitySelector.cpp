@@ -30,7 +30,7 @@ std::size_t UtilitySelector::addConsideration(std::size_t option, Consideration 
     return found.considerations.size() - 1;
 }
 
-// The compensation of Dave Mark raises each factor toward 1 by a share that grows with the factor count, so a product of many good factors stays good.
+// The compensation raises each factor toward 1 by a share that grows with the factor count, so a product of many good factors stays good.
 float UtilitySelector::score(std::size_t index) const {
     const Option& option = options.at(index);
     const std::size_t count = option.considerations.size();

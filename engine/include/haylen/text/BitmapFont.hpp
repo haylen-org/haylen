@@ -15,7 +15,7 @@
 
 namespace haylen::text {
 
-// A font drawn from prepared images: a BMFont made by tools such as BMFont, Hiero or Littera, or a grid of equal cells in one image. It draws pixel for pixel at its native size and scales at other sizes, and code points it lacks draw nothing. It has no OpenType tables, so it sets one glyph per code point with its kerning pairs and cannot join or reorder the letters of complex scripts.
+// A font drawn from prepared images: a font in the BMFont format, or a grid of equal cells in one image. It draws pixel for pixel at its native size and scales at other sizes, and code points it lacks draw nothing. It has no OpenType tables, so it sets one glyph per code point with its kerning pairs and cannot join or reorder the letters of complex scripts.
 class BitmapFont final : public Font {
   public:
     // One character of the font: its region in a page, where that region goes from the pen on the baseline, and how far the pen moves after it.

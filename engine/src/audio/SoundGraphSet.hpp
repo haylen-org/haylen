@@ -33,7 +33,7 @@ struct SoundGraphSet {
         bool paused = false;
     };
 
-    // The sources that feed an emitter without a graph, which an emitter that a graph feeds has none of, and whether it has a place, which makes its sound mono.
+    // The sources that feed an emitter directly, none for an emitter that a graph feeds, and whether it has a place, which makes its sound mono.
     struct Emitter {
         std::vector<std::size_t> sources{};
         bool positional = false;

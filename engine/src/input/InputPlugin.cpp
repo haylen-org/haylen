@@ -68,7 +68,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&InputPlugin::beginStep>(core::Stages::kFixedUpdate);
 }
 
-// The input follows the input section of haylen.json before any other plugin starts. What is held lets go before the app hears that the window lost the focus or that the app left the foreground, so nothing stays pressed while the app is away.
+// The input follows the input section of `haylen.json` before any other plugin starts. What is held lets go before the app hears that the window lost the focus or that the app left the foreground, so nothing stays pressed while the app is away.
 void InputPlugin::start(core::Engine& owner) {
     engine = &owner;
     devices.start(owner.getKernel().getLifetimes());
@@ -242,7 +242,7 @@ void InputPlugin::readGamepads(core::Engine& owner) {
     }
 }
 
-// Gamepads count from one in the event, as haylen.input counts them, and the gamepads of the start are announced in the first frame.
+// Gamepads count from one in the event, as `haylen.input` counts them, and the gamepads of the start are announced in the first frame.
 void InputPlugin::publishGamepadChanges(core::Engine& owner) {
     core::EventBus& events = owner.getEvents();
     for (std::size_t index = 0; index < gamepadStates.size(); ++index) {
