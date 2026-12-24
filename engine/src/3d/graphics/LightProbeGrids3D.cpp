@@ -30,6 +30,9 @@ void LightProbeGrids3D::beginFrame(std::uint64_t value) {
         releaseLight(entry);
         return true;
     });
+    std::erase_if(watches, [this](const Watch& watch) {
+        return std::ranges::none_of(entries, [this, &watch](const Entry& entry) { return entry.address == watch.address && isCapturedLive(entry); });
+    });
     // clang-format on
     std::erase_if(studios, [this](const Studio& studio) { return studio.usedFrame + kKeptFrames < frame; });
     if (!job) {
@@ -113,7 +116,11 @@ LightProbeGrids3D::Subject LightProbeGrids3D::getSubject(const RenderWorld3D& wo
     };
 }
 
-// A place moves by less than a millimeter when the origin of its world does, so only a longer way counts as a move.
+bool LightProbeGrids3D::hasMoved(const Subject& from, const Subject& to) noexcept {
+    constexpr double kLeastMove = 1e-3;
+    return from.rotation != to.rotation || math::DVec3::distance(from.place, to.place) > kLeastMove;
+}
+
 bool LightProbeGrids3D::isDue(const Entry& entry) const noexcept {
     using Update = lighting3d::LightProbeGrid3D::Update;
     if (entry.failed || isRefused(entry) || entry.grid.probes || isFollowing(entry)) {
@@ -124,15 +131,16 @@ bool LightProbeGrids3D::isDue(const Entry& entry) const noexcept {
         return true;
     }
 
-    constexpr double kLeastMove = 1e-3;
+    const bool waited = clock >= entry.startedAt + static_cast<double>(entry.grid.updateInterval);
     switch (entry.grid.update) {
     case Update::Once:
         return false;
     case Update::Interval:
+        return waited;
     case Update::Live:
-        return clock >= entry.startedAt + static_cast<double>(entry.grid.updateInterval);
+        return waited && (entry.steadyPasses < kSteadyPasses || hasMoved(*entry.captured, entry.subject));
     case Update::Move:
-        return entry.captured->rotation != entry.subject.rotation || math::DVec3::distance(entry.captured->place, entry.subject.place) > kLeastMove;
+        return hasMoved(*entry.captured, entry.subject);
     }
 
     return false;
@@ -140,8 +148,8 @@ bool LightProbeGrids3D::isDue(const Entry& entry) const noexcept {
 
 // A capture by an interval goes over its grid once, from the light of the capture before it, so the light goes around one more corner each time. Every other capture goes over it once for each bounce.
 void LightProbeGrids3D::startNext() {
-    const Entry* next = nullptr;
-    for (const Entry& entry : entries) {
+    Entry* next = nullptr;
+    for (Entry& entry : entries) {
         if (isSeen(entry) && isDue(entry) && !entry.world.expired() && (next == nullptr || std::tuple(entry.block.has_value(), entry.startedAt) < std::tuple(next->block.has_value(), next->startedAt))) {
             next = &entry;
         }
@@ -151,6 +159,10 @@ void LightProbeGrids3D::startNext() {
         using Update = lighting3d::LightProbeGrid3D::Update;
         const bool repeats = next->grid.update == Update::Interval || next->grid.update == Update::Live;
         const bool goesOn = repeats && next->block && next->captured && next->captured->isSameBut(next->subject);
+        if (!goesOn || hasMoved(*next->captured, next->subject)) {
+            next->steadyPasses = 0;
+        }
+
         job = Job{.address = next->address, .turn = next->turn, .subject = next->subject, .startedAt = clock, .passes = goesOn ? 1 : next->subject.bounces};
     }
 }
@@ -269,6 +281,8 @@ void LightProbeGrids3D::finishPass(Entry& entry) {
     std::swap(entry.block, job->block);
     release(entry.maps);
     ++entry.revision;
+    entry.steadyPasses = job->steady && !hasMoved(job->subject, entry.subject) ? entry.steadyPasses + 1 : 0;
+    job->steady = true;
     job->next = 0;
     --job->passes;
     if (job->passes == 0) {
@@ -306,6 +320,10 @@ std::optional<LightProbeGrids3D::Light> LightProbeGrids3D::request(const std::sh
     if (!captures) {
         if (entry == nullptr) {
             entry = &entries.emplace_back(Entry{.world = world, .address = world.get(), .turn = held.turn});
+        }
+
+        if (entry->grid.update != held.grid.update) {
+            disturb(*entry);
         }
 
         if (entry->grid != held.grid) {
@@ -377,6 +395,40 @@ std::optional<LightProbeGrids3D::Light> LightProbeGrids3D::request(const std::sh
     Light light = makeLight(*entry, *world, held, level);
     light.dark = true;
     return light;
+}
+
+std::optional<math::Vec3> LightProbeGrids3D::findCapturedLive(const RenderWorld3D& world) const noexcept {
+    const auto found = std::ranges::find_if(entries, [this, &world](const Entry& entry) { return entry.address == &world && isCapturedLive(entry); });
+    return found != entries.end() ? std::optional((found->subject.place - world.getOrigin()).toVec3()) : std::nullopt;
+}
+
+// A capture sees the world up to its far plane from every probe, so a sphere around the box of the grid holds all of it.
+void LightProbeGrids3D::followChanges(const RenderWorld3D& world, std::uint64_t surroundings, core::FunctionRef<std::uint64_t(const Material3D&)> digest) {
+    auto watch = std::ranges::find(watches, &world, &Watch::address);
+    if (watch == watches.end()) {
+        watch = watches.insert(watches.end(), Watch{.address = &world});
+    }
+
+    reaches.clear();
+    for (const Entry& entry : entries) {
+        const math::Vec3 middle = (entry.subject.place - world.getOrigin()).toVec3();
+        const bool sees = entry.address == &world && isCapturedLive(entry);
+        reaches.push_back({.sphere = {middle, entry.subject.size.getLength() * 0.5F + entry.subject.farPlane}, .layers = sees ? entry.subject.layers : 0U});
+    }
+
+    watch->changes.follow(world, surroundings, digest, reaches);
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        if (reaches[index].changed) {
+            disturb(entries[index]);
+        }
+    }
+}
+
+void LightProbeGrids3D::disturb(Entry& entry) noexcept {
+    entry.steadyPasses = 0;
+    if (job && job->address == entry.address && job->turn == entry.turn) {
+        job->steady = false;
+    }
 }
 
 // The first level of a grid stands where the light of a capture does, and the wider ones hold light only while rays gather it.

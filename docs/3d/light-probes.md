@@ -98,6 +98,10 @@ The splash screen and the screens of the navigation wait until the rays went twe
 
 The rays need compute programs that read eight storage buffers. On a device without them, such as WebGL2, a live grid captures its world by its `updateInterval` instead, and the [capabilities](performance.md#what-a-device-draws-with-less) and the list `degraded` name `lightProbeGridRays`. Set `probesPerFrame`, `bounces` and `updateInterval` for those devices, since they shape the light there.
 
+Such a capture also rests while nothing changes. After 32 passes over a still world the light is settled, the grid draws no more faces, and an app whose `window.redraw` is `onChange` stops drawing. The next change starts the captures again as soon as the `updateInterval` since the last one passed. The change of a lamp, an instance, a material, a decal, the sky, the fog or the grid itself counts, and so does a surface shader that reads the time. An instance counts while it stands within `farPlane` of the box of the grid on a layer of `captureLayers`. The same holds for everything else that a world draws, such as batches, lines, points, splats, texts, sprites, panels, particles, volumes, water and the chunks of a terrain. The debug drawings do not count, since no capture shows them.
+
+Unlike the rays, a capture also draws what never holds still: a skinned character that walks, particles that play, water with waves, a video on a screen. Each of them keeps the captures going while it moves in reach of the grid. A terrain does so while the camera travels, since its chunks change their detail with the distance. Put such things on a layer that `captureLayers` leaves out, and the grid rests while they move.
+
 ## A grid around the player
 
 A street, a forest or a long cave is too large for one box of close probes. Give a live grid several `levels` and put it under the [node](nodes.md) of the player. Every level is a box around the same middle with the same `counts`, and each one is twice as large as the one before it. The light is fine where the player stands and still reaches far away.

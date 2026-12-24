@@ -3476,6 +3476,110 @@ TEST(Renderer3DDeviceTest, SendsTheRecordsOfTheRunsOnThePortableTier) {
     EXPECT_EQ(renderer.getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
 }
 
+// A live grid of light probes on a device that traces no rays captures its world until the light settled, and then a frame draws no face, asks for no other frame and allocates nothing. A change of a light, an instance or a material in its reach starts the captures again, and one that no capture sees does not.
+TEST(Renderer3DDeviceTest, RestsTheCapturesOfALiveGridWhileItsWorldHoldsStill) {
+    struct Case {
+        std::string_view name;
+        std::function<void()> change;
+        bool captures = true;
+    };
+
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.maxVertexStorageBuffers = 0;
+        capabilities.maxFragmentStorageBuffers = 0;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    const auto placeAt = [](float x) { return math::Mat4::compose({x, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}); };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
+    Renderer3D& renderer = fixture.engine().getService<graphics3d::Renderer3D>();
+    ASSERT_EQ(renderer.getTier(), Tier3D::Portable);
+
+    MeshData3D data;
+    data.positions = {{-0.1F, -0.1F, 0.0F}, {0.1F, -0.1F, 0.0F}, {0.0F, 0.1F, 0.0F}};
+    data.normals.assign(3, math::Vec3{0.0F, 0.0F, 1.0F});
+    data.indices = {0, 1, 2};
+    const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+    Material3D material = Material3D::create();
+    const auto world = std::make_shared<RenderWorld3D>();
+    const MeshInstance3D door = world->add({.mesh = mesh, .materials = {material}});
+    const MeshInstance3D tower = world->add({.mesh = mesh, .materials = {Material3D::create()}, .transform = placeAt(100.0F)});
+    const MeshInstance3D player = world->add({.mesh = mesh, .materials = {Material3D::create()}, .layers = 2});
+    const MeshInstance3D crate = world->add({.mesh = mesh, .materials = {Material3D::create()}});
+    const MeshInstance3D shelf = world->add({.mesh = mesh, .materials = {Material3D::create()}});
+    Mesh3D sail = Mesh3D::create(fixture.engine().getGraphics(), data, {.dynamic = true});
+    static_cast<void>(world->add({.mesh = sail, .materials = {Material3D::create()}, .transform = placeAt(30.0F)}));
+    lighting3d::Light3D lamp{.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, 1.0F}, .range = 4.0F};
+    const LightInstance3D light = world->addLight(lamp);
+
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 4.0F};
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<graphics3d::Renderer3D>().render(world, camera);
+    }));
+    const auto countFacesToRest = [&] {
+        std::size_t faces = 0;
+        EXPECT_TRUE(fixture.frameUntil([&] {
+            faces += renderer.getStats().lightProbeFaces;
+            return !renderer.isCapturingProbes();
+        }));
+        return faces;
+    };
+
+    // The first cases change instances that stood in the world before the grid joined it, each for the first time.
+    const std::array<Case, 8> cases{
+        Case{.name = "A material that changes", .change = [&] {
+            Material3D::Options options = material.getOptions();
+            options.baseColor = math::Color::black();
+            material.setOptions(options);
+        }},
+        Case{.name = "An instance that leaves the reach of the grid", .change = [&] { world->setTransform(crate, placeAt(200.0F)); }},
+        Case{.name = "An instance that takes another mesh", .change = [&] { world->setMesh(shelf, Mesh3D::create(fixture.engine().getGraphics(), data)); }},
+        Case{.name = "A mesh that grows into the reach of the grid", .change = [&] {
+            MeshData3D grown = data;
+            grown.positions = {{-25.0F, -0.1F, 0.0F}, {25.0F, -0.1F, 0.0F}, {0.0F, 0.1F, 0.0F}};
+            sail.updateVertices(fixture.engine().getGraphics(), grown, 0);
+            sail.setBounds({.min = {-25.0F, -0.1F, 0.0F}, .max = {25.0F, 0.1F, 0.0F}});
+        }},
+        Case{.name = "A lamp that moves", .change = [&] {
+            lamp.position = {0.5F, 0.0F, 1.0F};
+            world->setLight(light, lamp);
+        }},
+        Case{.name = "A door that opens", .change = [&] { world->setTransform(door, placeAt(0.5F)); }},
+        Case{.name = "An instance past the far plane", .change = [&] { world->setTransform(tower, placeAt(101.0F)); }, .captures = false},
+        Case{.name = "An instance on a layer that no capture draws", .change = [&] { world->setTransform(player, placeAt(0.5F)); }, .captures = false},
+    };
+    // clang-format on
+
+    // The world draws before the grid joins it, so the renderer took the changes of its instances long before.
+    fixture.frames(4);
+    ASSERT_FALSE(renderer.isCapturingProbes());
+    static_cast<void>(world->addLightProbeGrid({.size = {2.0F, 2.0F, 2.0F}, .counts = {2, 2, 2}, .resolution = 8, .update = lighting3d::LightProbeGrid3D::Update::Live, .probesPerFrame = 8, .captureLayers = 1, .farPlane = 10.0F}));
+    ASSERT_TRUE(fixture.frameUntil([&renderer] { return renderer.isCapturingProbes(); }));
+    EXPECT_GT(countFacesToRest(), 0U);
+    fixture.frames(4);
+    {
+        const test::AllocationTracker still;
+        fixture.frames(4);
+        EXPECT_EQ(still.getTotal(), 0U);
+    }
+
+    for (const Case& current : cases) {
+        SCOPED_TRACE(current.name);
+        ASSERT_FALSE(renderer.isCapturingProbes());
+        current.change();
+        fixture.frames(1);
+        EXPECT_EQ(renderer.isCapturingProbes(), current.captures);
+        EXPECT_EQ(countFacesToRest() > 0, current.captures);
+    }
+
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // On the portable tier the records of the lights and the words of their clusters share one data image, which takes the rows that changed in one region a frame, also when the records fill more than one row of it.
 TEST(Renderer3DDeviceTest, WritesTheLightsOfAViewInOneRegionOnThePortableTier) {
     // clang-format off

@@ -2438,6 +2438,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
     [[nodiscard]] bool foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const;
+    [[nodiscard]] bool foldMaterial(std::uint64_t& digest, const Material3D& material) const;
 
     // The surface that asks for the levels of its textures: the sphere around it, the largest scale of its instance and the submesh whose texture coordinates it reads, or none for a cap, whose coordinates count meters.
     struct TexturedSurface {
@@ -2452,6 +2453,13 @@ struct Renderer3D::State {
     void gatherCasters(View& view, std::size_t tile, std::span<const ShadowPlanner3D::Caster> planned, std::vector<Draw>& casters) const;
     bool foldTexture(std::uint64_t& digest, const graphics::Texture& texture) const;
     void foldCamera(View& view) const;
+    void foldCaustics(std::uint64_t& digest, const RenderWorld3D& world) const;
+
+    // Folds what every surface of a world shows besides the lights: the light of its environment, as an eye at a place sees the sky, its fog and the passes over its surfaces. Returns whether one of them moves by itself.
+    [[nodiscard]] bool foldSurroundings(std::uint64_t& digest, const RenderWorld3D& world, math::Vec3 eye);
+
+    // Tells the live grids that take their light from captures what changed in their worlds.
+    void followCapturedWorlds();
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
     [[nodiscard]] static float getPlaneSide(const math::Plane3D& plane, const ViewBlock& block) noexcept;
@@ -4463,7 +4471,12 @@ const Material3D& Renderer3D::State::getMaterial(const std::vector<Material3D>& 
 
 // A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads, and tells whether one of them streams.
 bool Renderer3D::State::foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const {
-    digest = fold(fold(fold(fold(digest, mesh.getId()), mesh.getVersion()), material.getId()), material.getVersion());
+    digest = fold(fold(digest, mesh.getId()), mesh.getVersion());
+    return foldMaterial(digest, material);
+}
+
+bool Renderer3D::State::foldMaterial(std::uint64_t& digest, const Material3D& material) const {
+    digest = fold(fold(digest, material.getId()), material.getVersion());
     const Material3D::Options& options = material.getOptions();
     if (options.shader.isValid()) {
         digest = parameters.digestScene(options.shader, fold(digest, options.shader.getVersion()));
@@ -4606,6 +4619,18 @@ void Renderer3D::State::foldCamera(View& view) const {
 
     for (const RenderWorld3D::Part::Effect& effect : view.partEffects) {
         view.digest = fold(fold(view.digest, std::hash<const PostEffect3D*>{}(effect.value.get())), effect.revision);
+    }
+}
+
+void Renderer3D::State::foldCaustics(std::uint64_t& digest, const RenderWorld3D& world) const {
+    const std::optional<RenderWorld3D::Caustics>& caustics = world.getCaustics();
+    if (!caustics) {
+        return;
+    }
+
+    foldTexture(digest, caustics->picture);
+    for (const float value : {caustics->scale, caustics->area, caustics->offset.x, caustics->offset.y, caustics->level, caustics->start, caustics->focus}) {
+        digest = fold(digest, std::bit_cast<std::uint32_t>(value));
     }
 }
 
@@ -6346,13 +6371,7 @@ void Renderer3D::State::cull(View& view) const {
     view.digest = fold(fold(view.digest, std::bit_cast<std::uint32_t>(shares.sun)), std::bit_cast<std::uint32_t>(shares.local));
     view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
     foldCamera(view);
-    if (const std::optional<RenderWorld3D::Caustics>& caustics = view.world->getCaustics()) {
-        foldTexture(view.digest, caustics->picture);
-        for (const float value : {caustics->scale, caustics->area, caustics->offset.x, caustics->offset.y, caustics->level, caustics->start, caustics->focus}) {
-            view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(value));
-        }
-    }
-
+    foldCaustics(view.digest, *view.world);
     for (const CloudLayers3D::Shadow& shadow : view.cloudShadows) {
         if (shadow.strength > 0.0F) {
             foldTexture(view.digest, shadow.picture);
@@ -16825,45 +16844,87 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     render(std::move(world), camera, ViewOptions{});
 }
 
-// Every cell takes the light of the world, so a change of it reaches all of them. An environment whose first bake still works out its light, or whose bake follows a sky that moves, keeps the cells drawing, which bakes it.
-void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells) {
-    requireRunning();
-    State& current = *state;
-    std::uint64_t light = State::fold(State::fold(world.getLightsVersion(), current.qualityVersion), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
+// An environment whose first bake still works out its light, or whose bake follows a sky that moves, moves by itself.
+bool Renderer3D::State::foldSurroundings(std::uint64_t& digest, const RenderWorld3D& world, math::Vec3 eye) {
+    digest = fold(digest, qualityVersion);
     bool moves = false;
     if (const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment()) {
-        const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, SkySight3D::find(world, environment->getOptions(), {}, world.getEnvironmentRotation()), current.frame);
-        light = State::fold(State::fold(State::fold(light, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
-        light = State::fold(light, bake && bake->ambient ? 1U : 0U);
-        const bool settles = bake ? !bake->ambient || bake->follows || bake->pending : EnvironmentBaker3D::canBake(current.device.getGpu().getCapabilities());
+        const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*environment, SkySight3D::find(world, environment->getOptions(), eye, world.getEnvironmentRotation()), frame);
+        digest = fold(fold(fold(digest, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
+        digest = fold(digest, bake && bake->ambient ? 1U : 0U);
+        const bool settles = bake ? !bake->ambient || bake->follows || bake->pending : EnvironmentBaker3D::canBake(device.getGpu().getCapabilities());
         moves = settles || (CloudLayers3D::isMoving(environment->getOptions()) && world.getTimeScale() > 0.0F);
         if (bake) {
-            light = State::fold(light, std::bit_cast<std::uint32_t>(bake->light));
+            digest = fold(digest, std::bit_cast<std::uint32_t>(bake->light));
             for (const std::array<float, 4>& harmonic : bake->irradiance) {
                 for (const float value : harmonic) {
-                    light = State::fold(light, std::bit_cast<std::uint32_t>(value));
+                    digest = fold(digest, std::bit_cast<std::uint32_t>(value));
                 }
             }
         }
 
         for (const float value : {world.getEnvironmentRotation().x, world.getEnvironmentRotation().y, world.getEnvironmentRotation().z, world.getEnvironmentRotation().w}) {
-            light = State::fold(light, std::bit_cast<std::uint32_t>(value));
+            digest = fold(digest, std::bit_cast<std::uint32_t>(value));
         }
     }
 
     if (const std::optional<lighting3d::Fog3D>& fog = world.getFog()) {
-        light = State::fold(State::fold(light, fog->getId()), fog->getVersion());
+        digest = fold(fold(digest, fog->getId()), fog->getVersion());
     }
 
-    light = State::fold(light, world.getFogVolumesVersion());
+    digest = fold(digest, world.getFogVolumesVersion());
     moves = moves || std::ranges::any_of(world.getFogVolumes(), [](const RenderWorld3D::FogVolume& held) { return held.volume.visible && held.volume.isMoving(); });
 
-    for (const auto& [name, entry] : current.passes) {
+    for (const auto& [name, entry] : passes) {
         if (entry->isConnected() && !entry->isBlocked()) {
-            light = State::fold(State::fold(light, entry->value.material.getId()), entry->value.material.getVersion());
+            digest = fold(fold(digest, entry->value.material.getId()), entry->value.material.getVersion());
         }
     }
 
+    return moves;
+}
+
+// The sky counts as the captures of a grid see it, so a world whose grid rests keeps no bake for another height. What moves by itself takes another digest in every frame, so the captures go on while it does. The pictures of the lights and the decals may change without their world too.
+void Renderer3D::State::followCapturedWorlds() {
+    for (const WorldBuffer& buffer : buffers) {
+        const std::shared_ptr<RenderWorld3D> world = buffer.drawn ? buffer.world.lock() : nullptr;
+        const std::optional<math::Vec3> eye = world ? lightProbeGrids.findCapturedLive(*world) : std::nullopt;
+        if (!eye) {
+            continue;
+        }
+
+        std::uint64_t surroundings = 0;
+        if (foldSurroundings(surroundings, *world, *eye)) {
+            surroundings = fold(surroundings, frame);
+        }
+
+        foldCaustics(surroundings, *world);
+        for (const lighting3d::Light3D& light : world->getLights()) {
+            foldTexture(surroundings, light.cookie);
+        }
+
+        for (const RenderWorld3D::Decal& decal : world->getDecals()) {
+            for (const graphics::Texture* texture : {&decal.options.baseColorTexture, &decal.options.normalTexture, &decal.options.ormTexture, &decal.options.emissiveTexture}) {
+                foldTexture(surroundings, *texture);
+            }
+        }
+
+        // clang-format off
+        lightProbeGrids.followChanges(*world, surroundings, [this, &world](const Material3D& material) {
+            std::uint64_t digest = 0;
+            static_cast<void>(foldMaterial(digest, material));
+            return readsTime(material) ? fold(digest, std::bit_cast<std::uint64_t>(world->getTime())) : digest;
+        });
+        // clang-format on
+    }
+}
+
+// Every cell takes the light of the world, so a change of it reaches all of them, and a world whose light moves by itself keeps the cells drawing.
+void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells) {
+    requireRunning();
+    State& current = *state;
+    std::uint64_t light = State::fold(world.getLightsVersion(), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
+    const bool moves = current.foldSurroundings(light, world, {});
     const std::size_t count = cells.getCapacity();
     current.cellDigests.assign(count, light);
     current.cellMoves.assign(count, moves ? 1 : 0);
@@ -17540,6 +17601,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.measureSurfaces(current.views[index]);
     }
 
+    current.followCapturedWorlds();
     current.lightLayers.prepare(current.probeTiles.getPageCount());
     current.degradations.add(Degradation3D::Kind::ReflectionProbeTiles, current.reflectionProbes.countReduced(), "The reflection probes in sight ask for more texels than their pages hold, so some show their captures at a smaller resolution.", core::Log::Level::Info);
     current.degradations.add(Degradation3D::Kind::LightProbeGridTiles, current.lightProbeGrids.countRefused(), "The pages of the light probes have no room for every grid in sight, so some give no light and their surfaces take the ambient light of the world.", core::Log::Level::Info);

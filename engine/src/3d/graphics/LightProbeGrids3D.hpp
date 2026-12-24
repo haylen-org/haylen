@@ -15,10 +15,13 @@
 #include "3d/graphics/ProbeFace3D.hpp"
 #include "3d/graphics/ProbeRays3D.hpp"
 #include "3d/graphics/ProbeTiles3D.hpp"
+#include "3d/graphics/WorldChanges3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProbes3D.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -91,6 +94,12 @@ class LightProbeGrids3D final {
     // Whether the grid follows its world, so the rays of the frame need the scene of that world.
     [[nodiscard]] bool isFollowing(const RenderWorld3D& world, const RenderWorld3D::LightProbeGrid& held) noexcept;
 
+    // The place in the world of its first live grid that takes its light from captures, since the device sends it no rays, or nothing without one.
+    [[nodiscard]] std::optional<math::Vec3> findCapturedLive(const RenderWorld3D& world) const noexcept;
+
+    // Tells the live grids of the world that take their light from captures what changed in it, which starts their captures again. It runs in every frame that draws the world, after the views asked for their grids and before the renderer clears the changes of the world, and takes the digests that `WorldChanges3D::follow` does.
+    void followChanges(const RenderWorld3D& world, std::uint64_t surroundings, core::FunctionRef<std::uint64_t(const Material3D&)> digest);
+
     // Plans the rays of the grids in sight that follow their worlds, at most so many in the frame, those of the highest priority first and then those whose last rays lie longest ago. A grid that got no ray for `kMostWaitingFrames` frames takes one turn before all of them, so a grid of a higher priority never keeps the light of another one old. The wide levels send their rays through the volumes of voxels of the frame that hold them. Runs once the scenes of the worlds are up to date and the volumes planned their blocks.
     void planRays(std::span<const LiveProbes3D::World> worlds, const RadianceVolumes3D& volumes, int raysPerFrame, bool first);
 
@@ -138,6 +147,9 @@ class LightProbeGrids3D final {
     static constexpr std::string_view kGatherProgram = "probe3d_gather";
     static constexpr std::string_view kCopyProgram = "probe3d_copy";
     static constexpr std::uint64_t kKeptFrames = 120;
+
+    // The passes without a change after which a live grid rests. Every pass lights its faces with the light of the one before it, so the light of a lamp that went out fades from pass to pass, and after so many less than a thousandth of it is left where the surfaces throw back eight tenths.
+    static constexpr int kSteadyPasses = 32;
 
     // What a capture shows: the box of its grid, the options that change it and the refreshes that the app asked for so far.
     struct Subject {
@@ -213,6 +225,9 @@ class LightProbeGrids3D final {
         bool failed = false;
         std::optional<std::uint64_t> refusedAt{};
         std::uint32_t revision = 0;
+
+        // The passes that a capture went over the grid since the last change of what it sees.
+        int steadyPasses = 0;
     };
 
     // The images of the faces of the captures of one resolution, six for each probe of a batch.
@@ -233,6 +248,15 @@ class LightProbeGrids3D final {
         std::size_t next = 0;
         std::size_t batch = 0;
         std::array<bool, kMaxBatch * kFaces> drawn{};
+
+        // Whether nothing changed since the pass began.
+        bool steady = true;
+    };
+
+    // The changes of a world whose live grids take their light from captures.
+    struct Watch {
+        const RenderWorld3D* address = nullptr;
+        WorldChanges3D changes{};
     };
 
     // The light of a probe that the frame gathers from its faces into its texels.
@@ -274,6 +298,17 @@ class LightProbeGrids3D final {
 
     // Whether the rays of a grid have light to gather, or wait for a scene to gather it from.
     [[nodiscard]] bool isGathering(const Entry& entry) const noexcept;
+
+    // Whether a live grid takes its light from captures.
+    [[nodiscard]] bool isCapturedLive(const Entry& entry) const noexcept {
+        return entry.grid.update == lighting3d::LightProbeGrid3D::Update::Live && !entry.grid.probes && !isFollowing(entry);
+    }
+
+    // Starts the count of the passes without a change over.
+    void disturb(Entry& entry) noexcept;
+
+    // Whether a grid moved or turned between two subjects. A place moves by less than a millimeter when the origin of its world does, so only a longer way counts as a move.
+    [[nodiscard]] static bool hasMoved(const Subject& from, const Subject& to) noexcept;
 
     // Whether the grid has something new to capture.
     [[nodiscard]] bool isDue(const Entry& entry) const noexcept;
@@ -339,6 +374,8 @@ class LightProbeGrids3D final {
     std::optional<graphics::Shader> shader;
     std::vector<Entry> entries;
     std::vector<Studio> studios;
+    std::vector<Watch> watches;
+    std::vector<WorldChanges3D::Reach> reaches;
     std::optional<Job> job;
     std::vector<Gather> gathers;
     std::vector<Copy> copies;
