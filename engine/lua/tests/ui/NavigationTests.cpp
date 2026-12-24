@@ -1075,6 +1075,33 @@ TEST_F(NavigationTest, KeepsTheDismissalOfTheHookThatTellsTheScreenItAppeared) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A change that starts while a splash gives its place away works on the screens that the splash leaves, and a stack that closes there keeps no screen.
+TEST_F(NavigationTest, ChangesTheScreensThatTheHooksOfTheChangeBeforeLeave) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        local function build() return ui.column{ui.label{text = 'Screen'}} end
+        frame = ui.mount(ui.column{ui.column{id = 'side', grow = 1, align = 'stretch'}}, {placement = 'screen'})
+        removed = 0
+        function open()
+            local stack = ui.newNavigationStack{gui = frame, id = 'side', root = {name = 'root', build = build}}
+            stack:push({name = 'splash', build = build, remove = function() removed = removed + 1 end, appeared = function() stack:replace({name = 'home', build = build}) end})
+            return stack
+        end
+        function names(stack)
+            local list = {}
+            for _, screen in ipairs(stack.screens) do list[#list + 1] = screen.name end
+            return table.concat(list, ' ')
+        end
+        pushed = open()
+        pushed:push({name = 'link', build = build})
+        closing = open()
+        closing:close()
+    )");
+    // clang-format on
+    EXPECT_EQ(getFixture().lua("return names(pushed) .. ', ' .. tostring(closing.transitioning) .. ', ' .. removed"), "root home link, false, 2");
+}
+
 // A stack whose root fails to join closes, so it lets go of its handler.
 TEST_F(NavigationTest, ClosesAStackFromLuaWhoseRootFails) {
     // clang-format off

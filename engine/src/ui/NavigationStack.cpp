@@ -17,6 +17,7 @@ NavigationStack::~NavigationStack() = default;
 
 void NavigationStack::push(std::shared_ptr<Screen> screen, const NavigationTransition& transition) {
     checkOpen();
+    settle();
     std::vector<std::shared_ptr<Screen>> next = screens;
     next.push_back(std::move(screen));
     apply(std::move(next), transition);
@@ -29,11 +30,17 @@ void NavigationStack::pop(const NavigationTransition& transition) {
         return;
     }
 
+    settle();
+    if (screens.size() < 2) {
+        return;
+    }
+
     apply({screens.begin(), std::prev(screens.end())}, transition);
 }
 
 void NavigationStack::popTo(const Screen& screen, const NavigationTransition& transition) {
     checkOpen();
+    settle();
     const auto found = std::ranges::find(screens, &screen, [](const std::shared_ptr<Screen>& entry) { return entry.get(); });
     if (found == screens.end()) {
         throw std::invalid_argument("The navigation stack does not hold the screen to pop to.");
@@ -48,11 +55,17 @@ void NavigationStack::popToRoot(const NavigationTransition& transition) {
         return;
     }
 
+    settle();
+    if (screens.size() < 2) {
+        return;
+    }
+
     apply({screens.front()}, transition);
 }
 
 void NavigationStack::replace(std::shared_ptr<Screen> screen, const NavigationTransition& transition) {
     checkOpen();
+    settle();
     std::vector<std::shared_ptr<Screen>> next = screens;
     if (!next.empty()) {
         next.pop_back();
@@ -73,7 +86,12 @@ void NavigationStack::close() {
         return;
     }
 
-    finish();
+    // A hook of the change that ends here may close the stack itself.
+    settle();
+    if (closed) {
+        return;
+    }
+
     closed = true;
     std::vector<std::shared_ptr<Screen>> leaving = std::exchange(screens, {});
     for (auto screen = leaving.rbegin(); screen != leaving.rend(); ++screen) {
@@ -116,7 +134,7 @@ void NavigationStack::setShown(bool value) {
         return;
     }
 
-    finish();
+    settle();
     const bool before = isActive();
     shown = value;
     const std::shared_ptr<Screen> top = getTop();
@@ -138,7 +156,7 @@ void NavigationStack::apply(std::vector<std::shared_ptr<Screen>> next, const Nav
     NavigationEffects::Played effect = navigation.getEffects().get(transition.effect);
 
     // The hooks of the change that ends here may close the stack, which then takes no screens.
-    finish();
+    settle();
     checkOpen();
 
     const std::shared_ptr<Screen> outgoing = getTop();
@@ -212,6 +230,12 @@ void NavigationStack::finish() {
 
     for (const std::shared_ptr<Screen>& screen : ended.removed) {
         release(screen);
+    }
+}
+
+void NavigationStack::settle() {
+    while (change) {
+        finish();
     }
 }
 
@@ -311,7 +335,7 @@ float NavigationStack::getProgress() const {
 
 // The new top of the stack shows at once, without a transition.
 std::vector<std::shared_ptr<Screen>> NavigationStack::detach(std::size_t index) {
-    finish();
+    settle();
     const auto first = std::next(screens.begin(), static_cast<std::ptrdiff_t>(std::min(index, screens.size())));
     std::vector<std::shared_ptr<Screen>> moved(first, screens.end());
     screens.erase(first, screens.end());
@@ -327,7 +351,7 @@ std::vector<std::shared_ptr<Screen>> NavigationStack::detach(std::size_t index) 
 
 // The top screen that the moved screens cover disappears at once, and the moved top shows when the stack does.
 void NavigationStack::attach(std::vector<std::shared_ptr<Screen>> moved) {
-    finish();
+    settle();
     if (moved.empty()) {
         return;
     }

@@ -115,6 +115,9 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
     // Starts a change to the list of screens, which plays its transition from the next frame or ends at once.
     void apply(std::vector<std::shared_ptr<Screen>> next, const NavigationTransition& transition);
     void finish();
+
+    // Ends the change that plays, and those that the hooks of its screens start as it ends, so the next change works on the list of screens that they leave.
+    void settle();
     void release(const std::shared_ptr<Screen>& screen);
 
     // Whether the top screen shows: the stack shows, and so does the screen whose GUI holds its area, if any.
