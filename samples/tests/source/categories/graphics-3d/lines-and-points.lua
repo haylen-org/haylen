@@ -54,7 +54,6 @@ function LinesAndPoints:enter()
     self:buildChart()
     self:buildRope()
     self.mark = self.world:addPoints({points = {m.vec3(0, 0, 0)}, size = 16, color = Stage3D.palette.bad.color, depthTest = false, visible = false})
-    self:check()
 
     self:legend({{'accent', 'In points of the screen'}, {'wood', 'In meters'}, {'bad', 'Found'}})
     self:frame({
@@ -144,9 +143,12 @@ function LinesAndPoints:styleChart(changes)
     self.chart.color = Stage3D.palette[style.inMeters and 'wood' or 'accent'].color
 end
 
--- A ray that passes beside the middle of the first segment of the chart meets it only with a threshold that reaches it.
+-- A ray that passes beside the middle of the first segment of the chart meets it only with a threshold that reaches it. A ray meets lines where the last frame drew them, so the check waits for the first frame that draws the view.
 function LinesAndPoints:check()
-    self.results = self.results or Results(self.entry.code)
+    if self.results or graphics3d.stats().views == 0 then
+        return
+    end
+    self.results = Results(self.entry.code)
     local from, to = LinesAndPoints.corners[1], LinesAndPoints.corners[2]
     local along = (to - from):normalized()
     local beside = (from + to) * 0.5 + m.vec3(-along.y, along.x, 0) * 0.12
@@ -154,6 +156,11 @@ function LinesAndPoints:check()
     local alone, near = self.world:raycast(ray), self.world:raycast(ray, {threshold = 0.2})
     local found = not alone and near and near.part == self.chart and near.triangle == 1
     self.results:set('threshold', found and 'pass' or 'fail', 'A threshold finds the line beside the ray', found and 'The ray alone passes the chart, and a threshold of 0.2 meters finds its first segment.' or 'The ray should find the first segment of the chart only with its threshold.')
+end
+
+-- The automatic run waits for the check.
+function LinesAndPoints:hasPendingSteps()
+    return self.results == nil
 end
 
 -- The name of what a ray found, with the number of the segment or of the point.
@@ -183,6 +190,7 @@ end
 
 function LinesAndPoints:update(dt)
     LinesAndPoints.super.update(self, dt)
+    self:check()
     self.time = self.time + dt
     self.points.transform = m.compose(LinesAndPoints.globe.center, m.fromAxisAngle(m.up(), self.time * 0.25))
     self.orbitLine.dashOffset = -self.time * 14

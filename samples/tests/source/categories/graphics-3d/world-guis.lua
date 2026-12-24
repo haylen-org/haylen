@@ -142,14 +142,17 @@ function WorldGuis:hold(ray, pane, phase)
     return true
 end
 
--- Once the camera settles, presses the toggle of the panel through a ray from the camera and presses it back once the GUI heard it.
+-- Once the view shows the panel and the camera settles, presses the toggle of the panel through a ray from the camera and presses it back once the GUI heard it.
 function WorldGuis:check(dt)
-    self.checkTime = self.checkTime + dt
-    local bounds = self.controls:bounds('turning')
-    if self.checkStep == 'done' or not bounds or self.checkTime < WorldGuis.checkDelay then
+    local bounds = self.checkStep ~= 'done' and self.controls:bounds('turning')
+    local place = bounds and m.vec2(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+    if not place or not self.screen:screenPoint(place) then
         return
     end
-    local place = m.vec2(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+    self.checkTime = self.checkTime + dt
+    if self.checkTime < WorldGuis.checkDelay then
+        return
+    end
     local eye = self:eye()
     local ray = m.ray3d(eye.position, (self.screen:worldPoint(place) - eye.position):normalized())
     if self.checkStep == 'waiting' then
@@ -171,9 +174,14 @@ end
 -- A place of the panel shows on the screen where a ray through that point of the screen meets the panel again.
 function WorldGuis:checkPlaces(place)
     local shown = self.screen:screenPoint(place)
-    local found = shown and self.screen:findPoint(self:eye():ray(shown.x, shown.y))
+    local found = self.screen:findPoint(self:eye():ray(shown.x, shown.y))
     local close = found ~= nil and (found - place):length() < 1
-    self.results:set('places', close and 'pass' or 'fail', 'The panel finds its places on the screen', found and string.format('The place %.0f, %.0f of the panel comes back as %.0f, %.0f.', place.x, place.y, found.x, found.y) or 'The view shows no place of the panel.')
+    self.results:set('places', close and 'pass' or 'fail', 'The panel finds its places on the screen', found and string.format('The place %.0f, %.0f of the panel comes back as %.0f, %.0f.', place.x, place.y, found.x, found.y) or 'The ray through the place on the screen passes the panel.')
+end
+
+-- The automatic run waits for the check.
+function WorldGuis:hasPendingSteps()
+    return self.checkStep ~= 'done'
 end
 
 function WorldGuis:update(dt)
