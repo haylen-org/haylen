@@ -90,6 +90,9 @@ class LightmapBaker final {
 
         // The nodes whose light may run from one part of the mesh into another.
         std::vector<std::string> crowded{};
+
+        // The extensions that the file no longer holds, since the bake could not follow what they name.
+        std::vector<std::string> droppedExtensions{};
         std::size_t bytes = 0;
     };
 

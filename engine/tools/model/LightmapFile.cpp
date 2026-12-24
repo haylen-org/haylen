@@ -12,7 +12,7 @@
 
 namespace haylen::tools::model {
 
-GltfRepacker::File LightmapFile::write(const gltf::Document& document, core::Json json, const Content& content) {
+LightmapFile::Written LightmapFile::write(const gltf::Document& document, core::Json json, const Content& content) {
     LightmapFile file(document, std::move(json), content);
     file.addPages();
     file.collectOutside();
@@ -23,7 +23,7 @@ GltfRepacker::File LightmapFile::write(const gltf::Document& document, core::Jso
     file.addGrids();
     file.addReflections();
     GltfRepacker::markExtension(file.repacker.getJson(), gltf::FormatNames::kLightmap, false);
-    return file.repacker.write(file.written, false);
+    return {.file = file.repacker.write(file.written, false), .droppedExtensions = file.repacker.getDroppedExtensions()};
 }
 
 LightmapFile::LightmapFile(const gltf::Document& source, core::Json json, const Content& bake) : document(source), content(bake), repacker(source, std::move(json)) {}

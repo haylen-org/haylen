@@ -135,6 +135,7 @@ void ModelTool::runLightmaps(common::CommandLine& arguments) {
     arguments.finish();
 
     const LightmapBaker::Result result = LightmapBaker::bake(request);
+    reportDropped(result.droppedExtensions);
     for (const LightmapCopies::Skipped& node : result.skipped) {
         output << std::format("Left out the node \"{}\", since {}.\n", node.name, node.reason);
     }
