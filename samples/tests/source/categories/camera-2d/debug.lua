@@ -16,10 +16,10 @@ Debug.code = [[
 local overview = graphics2d.newCamera()
 overview.zoom, overview.position = {0.1, 0.1}, {0, 0}
 graphics2d.beginTarget(map, overview, {clear = '#FF2AA6BC', visibilityMask = 4})
+graphics2d.addCanvasOverlay(function(kind) drawAxes(kind) end)  -- Over every canvas as it closes.
 camera:drawDebug({layer = 10, visibility = 4})  -- The view and the limits of the main camera.
 rig:drawDebug({layer = 10, visibility = 4})  -- The free box and the target of its rig.
-ui.setImage('@overview', map)  -- The panel shows the target of the overview.
-graphics2d.addCanvasOverlay(function(kind) drawAxes(kind) end)  -- Over every canvas as it closes.]]
+ui.setImage('@overview', map)  -- The panel shows the target of the overview.]]
 
 -- The overview renders the island at a tenth of its size into a target that the panel shows.
 Debug.zoom = 0.1

@@ -14,13 +14,13 @@ local Gamepads = haylen.class('Gamepads', Test)
 
 Gamepads.code = [[
 local name, labels = input.gamepadName(2), input.gamepadLabels(2)
+local ids = input.gamepadIds(2)  -- The USB ids, or `nil` when the system tells none.
+input.addGamepadMapping({vendor = ids.vendor, product = ids.product, labels = 'shapes', owner = self})
 local x, y = input.gamepadStick('left', 2)
 local jump = input.gamepadPressed('south', 2)
 local brake = input.gamepadAxis('leftTrigger', 2)
 input.rumble(2, {low = 0.7, high = 0.7, seconds = 0.4})
-input.setGamepadDeadzone(0.2)
-local ids = input.gamepadIds(2)  -- The USB ids, or `nil` when the system tells none.
-input.addGamepadMapping({vendor = ids.vendor, product = ids.product, labels = 'shapes', owner = self})]]
+input.setGamepadDeadzone(0.2)]]
 
 local kButtons = {'south', 'east', 'west', 'north', 'leftShoulder', 'rightShoulder', 'leftStick', 'rightStick', 'back', 'start', 'guide', 'dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight'}
 local kFace = {north = {0, -1}, south = {0, 1}, west = {-1, 0}, east = {1, 0}}

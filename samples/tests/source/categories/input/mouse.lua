@@ -19,9 +19,9 @@ local x, y = input.mousePosition()
 local dx, dy = input.mouseDelta()  -- With {raw = true}, the counts of a locked mouse.
 local scrollX, scrollY = input.mouseScroll()
 if input.mousePressed('left') and not input.pointerCaptured() then fire(x, y) end
+window.addMouseMode('confined', {owner = aim}) window.addCursor('crosshair', {owner = aim})  -- While the aim lasts.
 window.setCursor('pointingHand')
-local _, refusal = window.setMouseModeAsync('locked', {raw = true}):await()  -- Hides the cursor and reports only the movement.
-window.addMouseMode('confined', {owner = aim}) window.addCursor('crosshair', {owner = aim})  -- While the aim lasts.]]
+local _, refusal = window.setMouseModeAsync('locked', {raw = true}):await()  -- Hides the cursor and reports only the movement.]]
 
 local kButtons = {'left', 'middle', 'right'}
 local kCursors = {'default', 'arrow', 'iBeam', 'crosshair', 'pointingHand', 'resizeHorizontal', 'resizeVertical', 'resizeDiagonalDown', 'resizeDiagonalUp', 'resizeAll', 'notAllowed'}

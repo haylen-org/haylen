@@ -30,17 +30,15 @@ local kKinds = {
 }
 local kCode = [[
 tween.move(sprite, 1.2, {x + 90, y}, {loopMode = 'pingPong', repeatCount = -1})
-tween.rotate(sprite, 0.6, math.pi / 2, {loopMode = 'incremental', repeatCount = -1})
 tween.jump(sprite, 1.2, {x + 80, y}, {power = 70, jumps = 3})
 tween.path(sprite, 3, points, {closed = true, orient = true})
-tween.bezier(sprite, 1.4, {control1, control2, finish})
-tween.punch(sprite, 0.6, {0, -50}, {elasticity = 0.6})  -- And scale, fade, tint, blink and shake alike.
+tween.bezier(sprite, 1.4, {control1, control2, finish})  -- And scale, rotate, fade, tint, blink, shake and punch alike.
 tween.addMotion('tests.loop', {evaluate = loop}, {owner = self})  -- loop(from, to, progress, radius) returns the place.
 tween.to(sprite, 1.8, {position = finish}, {motion = 'tests.loop', motionParameters = 30})]]
 
--- The motion of the app: on its way from the start to the end the value runs once around a circle that stands on the straight line.
+-- The motion of the app: in the middle half of its way from the start to the end the value runs once around a circle that stands on the straight line, faster than it travels, so the way crosses itself.
 function ReadyMade.loop(from, to, progress, radius)
-    local angle = progress * math.pi * 2
+    local angle = m.clamp(progress * 2 - 0.5, 0, 1) * math.pi * 2
     return from + (to - from) * progress + m.vec2(math.sin(angle), math.cos(angle) - 1) * radius
 end
 
@@ -136,8 +134,8 @@ function ReadyMade:play()
             local start, finish, radius = m.vec2(x - 90 * s, y + 35 * s), m.vec2(x + 90 * s, y + 35 * s), 30 * s
             shape.start = {start.x, start.y}
             shape.line = {}
-            for step = 0, 32 do
-                local point = ReadyMade.loop(start, finish, step / 32, radius)
+            for step = 0, 64 do
+                local point = ReadyMade.loop(start, finish, step / 64, radius)
                 shape.line[#shape.line + 1] = point.x
                 shape.line[#shape.line + 1] = point.y
             end
