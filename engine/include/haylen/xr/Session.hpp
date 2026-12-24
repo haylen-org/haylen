@@ -281,7 +281,7 @@ class Session final {
         return anchors;
     }
 
-    // Fixes a pose of the space of the session at the moment that the frame shows to the world, which the runtime follows where it tracks anchors and which stays where it is otherwise. The anchor belongs to the owner and ends with it, with the session or once the app removes it. Throws `std::invalid_argument` for a session that holds `kMaxAnchors` anchors already, `core::ContractError` for a pose that the runtime refuses, and `std::logic_error` for a session that does not run.
+    // Fixes a pose of the space of the session at the moment that the frame shows to the world, which the runtime follows where it tracks anchors and which stays where it is otherwise. The anchor belongs to the owner and ends with it, with the session or once the app removes it. Throws `std::invalid_argument` for a session that holds `kMaxAnchors` anchors already and for a pose without a finite position and a normalized orientation, `core::ContractError` for a pose that the runtime refuses, and `std::logic_error` for a session that does not run.
     [[nodiscard]] std::shared_ptr<Anchor> addAnchor(const Pose& pose, core::Lifetime holder);
 
     // The most anchors of one session, as the runtimes of headsets keep them.

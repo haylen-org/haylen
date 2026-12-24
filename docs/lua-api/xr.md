@@ -428,6 +428,7 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 | `Only a cube layer has faces. Draw the other layers through "target".` | The method `layer:faceTarget` ran on a layer that is no cube. |
 | `The session of XR ended, so it takes no blend mode.` | The property `blendMode` was set on an ended session. |
 | `The session of XR does not run, so it takes no anchor. Add anchors while its state is "running", "visible" or "focused".` | The method `session:addAnchor` ran on a session that does not run. |
+| `The pose of an anchor of XR needs a finite position and a normalized orientation.` | The method `session:addAnchor` took a `position` that is not finite or an `orientation` that is not normalized. |
 | `An XR session holds at most 256 anchors. Remove an anchor before adding another.` | The method `session:addAnchor` ran on a session with 256 anchors. |
 | `The session of XR does not run, so it takes no hit test. Add hit tests while its state is "running", "visible" or "focused".` | The method `session:addHitTest` ran on a session that does not run. |
 | `A hit test of XR needs a finite origin and a direction with a length.` | The method `session:addHitTest` took a direction of length 0 or a value that is not finite. |

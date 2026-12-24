@@ -232,6 +232,10 @@ std::shared_ptr<Anchor> Session::addAnchor(const Pose& pose, core::Lifetime hold
         throw std::logic_error("The session of XR does not run, so it takes no anchor. Add anchors while its state is \"running\", \"visible\" or \"focused\".");
     }
 
+    if (!pose.position.isFinite() || !(std::abs(pose.orientation.getLength() - 1.0F) < 1e-3F)) {
+        throw std::invalid_argument("The pose of an anchor of XR needs a finite position and a normalized orientation.");
+    }
+
     if (anchors.size() >= kMaxAnchors) {
         throw std::invalid_argument("An XR session holds at most 256 anchors. Remove an anchor before adding another.");
     }
