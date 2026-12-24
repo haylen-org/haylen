@@ -1,6 +1,7 @@
 #include "haylen/text/RichTextRegistry.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -22,7 +23,7 @@ void RichTextRegistry::addBuiltInEffects() {
 }
 
 core::Connection RichTextRegistry::addEffect(std::string name, Effect::Function effect, core::Lifetime owner) {
-    if (name.empty() || name.find_first_of(" =[]/") != std::string::npos) {
+    if (name.empty() || name.find_first_of(" \t\r\n=[]/") != std::string::npos) {
         throw std::invalid_argument("A text effect name must be a single word, not \"" + name + "\".");
     }
 
@@ -64,8 +65,21 @@ core::Connection RichTextRegistry::addIcon(std::string name, Icon icon, core::Li
         throw std::invalid_argument("The text icon \"" + name + "\" needs a texture.");
     }
 
+    const auto& [x, y, width, height] = icon.source;
+    const bool finite = std::isfinite(x) && std::isfinite(y) && std::isfinite(width) && std::isfinite(height) && icon.size.isFinite();
+    if (!finite || width < 0.0F || height < 0.0F || icon.size.x < 0.0F || icon.size.y < 0.0F) {
+        throw std::invalid_argument("The text icon \"" + name + "\" needs a source and a size of finite numbers whose sides are not negative.");
+    }
+
     if (icon.source.isEmpty()) {
         icon.source = {0.0F, 0.0F, icon.texture.getSize().x, icon.texture.getSize().y};
+    }
+
+    // An icon with one side alone keeps the shape of its region.
+    if (icon.size.x > 0.0F && icon.size.y == 0.0F) {
+        icon.size.y = icon.size.x * icon.source.height / icon.source.width;
+    } else if (icon.size.y > 0.0F && icon.size.x == 0.0F) {
+        icon.size.x = icon.size.y * icon.source.width / icon.source.height;
     }
 
     return icons.add(std::move(name), std::move(icon), std::move(owner));

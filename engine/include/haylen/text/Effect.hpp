@@ -74,6 +74,10 @@ class Effect final {
     // The steps of a shake count around this many, so the step of any time and rate is a whole number that a 64-bit integer holds.
     static constexpr double kShakeSteps = 4611686018427387904.0;
 
+    // The furthest that a built-in effect moves a glyph, which keeps its place a number whatever the markup asks for.
+    static constexpr float kLargestLength = 1000000.0F;
+
+    [[nodiscard]] static float readLength(const Parameters& parameters, std::string_view key, float byDefault);
     [[nodiscard]] static float ease(float value, float curve) noexcept;
     [[nodiscard]] static float pingPong(double value, double length) noexcept;
     [[nodiscard]] static float randomAngle(std::size_t character, std::int64_t step) noexcept;

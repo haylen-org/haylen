@@ -23,6 +23,10 @@ KeyframeEffect::KeyframeEffect(Options value) : options(std::move(value)) {
             throw std::invalid_argument("The keys of a keyframe text effect need times of zero or more seconds, in order.");
         }
 
+        if (!key.offset.isFinite()) {
+            throw std::invalid_argument("The offsets of the keys of a keyframe text effect must be finite numbers.");
+        }
+
         previous = key.time;
     }
 }

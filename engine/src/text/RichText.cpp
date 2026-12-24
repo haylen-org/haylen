@@ -89,7 +89,6 @@ void RichText::readMarkup(std::string value) {
     effects = std::move(functions);
     effectRevision = revision;
     parameters = std::move(attributes);
-    effectStarts.clear();
     layouts.clear();
     time = 0.0;
     resetReveal();
@@ -99,7 +98,6 @@ void RichText::setOptions(RichTextOptions value) {
     requireIdle();
     validate(value);
     options = std::move(value);
-    effectStarts.clear();
     layouts.clear();
     resetReveal();
 }
@@ -125,7 +123,6 @@ void RichText::setScale(float value) {
 void RichText::resetReveal() noexcept {
     revealClock = 0.0F;
     visibleCharacters = options.revealSpeed > 0.0F ? std::optional<std::size_t>(0) : std::nullopt;
-    revealDirty = true;
     frameDirty = true;
 }
 
@@ -230,19 +227,21 @@ math::Vec2 RichText::getSize() {
     return getLayout().size;
 }
 
+// The times belong to one layout, since a font or a shaper that comes or leaves may join the letters of the text into other characters.
 const std::vector<float>& RichText::getRevealTimes() {
-    if (!revealDirty) {
+    const CachedLayout& current = getCachedLayout(options.maxWidth);
+    if (timedGeneration == current.generation) {
         return revealTimes;
     }
 
     revealTimes.clear();
     float clock = 0.0F;
-    for (const Layout::Character& character : getLayout().characters) {
+    for (const Layout::Character& character : current.layout.characters) {
         clock += character.pause + (options.revealSpeed > 0.0F ? 1.0F / (options.revealSpeed * character.speed) : 0.0F);
         revealTimes.push_back(clock);
     }
 
-    revealDirty = false;
+    timedGeneration = current.generation;
     return revealTimes;
 }
 
@@ -265,11 +264,17 @@ float RichText::getVisibleRatio() {
     return count == 0 ? 1.0F : static_cast<float>(getVisibleCharacters()) / static_cast<float>(count);
 }
 
+// A text that shows whole has no count, so it stays whole when a later layout has more characters.
 void RichText::setVisibleCharacters(std::size_t value) {
-    const std::size_t shown = std::min(value, getCharacterCount());
-    visibleCharacters = shown;
-    revealClock = shown == 0 ? 0.0F : getRevealTimes()[shown - 1];
+    const std::vector<float>& times = getRevealTimes();
     frameDirty = true;
+    if (value >= times.size()) {
+        visibleCharacters.reset();
+        return;
+    }
+
+    visibleCharacters = value;
+    revealClock = value == 0 ? 0.0F : times[value - 1];
 }
 
 void RichText::setVisibleRatio(float value) {
@@ -327,6 +332,17 @@ bool RichText::followEffects() {
 void RichText::applyEffects(Layout& moved) {
     if (effectStarts.size() != effects.size()) {
         effectStarts.assign(effects.size(), 0);
+        effectSlots.resize(effects.size());
+        for (std::vector<std::size_t>& slots : effectSlots) {
+            slots.clear();
+        }
+
+        for (std::size_t slot = 0; slot < moved.glyphs.size(); ++slot) {
+            for (const std::size_t effect : document.styles[moved.glyphs[slot].style].effects) {
+                effectSlots[effect].push_back(slot);
+            }
+        }
+
         std::vector<bool> seen(effects.size(), false);
         for (std::size_t character = 0; character < moved.characters.size(); ++character) {
             for (const std::size_t effect : document.styles[moved.characters[character].style].effects) {
@@ -345,7 +361,7 @@ void RichText::applyEffects(Layout& moved) {
     }
 
     for (std::size_t effect = 0; effect < effects.size(); ++effect) {
-        gatherRun(moved, effect);
+        gatherRun(effect);
         if (runGlyphs.empty()) {
             continue;
         }
@@ -355,8 +371,9 @@ void RichText::applyEffects(Layout& moved) {
         }
 
         effects[effect]({.glyphs = runGlyphs, .time = time}, parameters[effect]);
-        for (std::size_t member = 0; member < runSlots.size(); ++member) {
-            glyphStates[runSlots[member]] = runGlyphs[member];
+        const std::vector<std::size_t>& slots = effectSlots[effect];
+        for (std::size_t member = 0; member < slots.size(); ++member) {
+            glyphStates[slots[member]] = runGlyphs[member];
         }
     }
 
@@ -375,18 +392,11 @@ void RichText::applyEffects(Layout& moved) {
 }
 
 // Collects the glyphs inside the tag of the effect, with their index counted from the start of the tag, into the storage that every frame reuses.
-void RichText::gatherRun(const Layout& moved, std::size_t effect) {
+void RichText::gatherRun(std::size_t effect) {
     runGlyphs.clear();
-    runSlots.clear();
-    for (std::size_t slot = 0; slot < moved.glyphs.size(); ++slot) {
-        const std::vector<std::size_t>& tags = document.styles[moved.glyphs[slot].style].effects;
-        if (std::find(tags.begin(), tags.end(), effect) == tags.end()) {
-            continue;
-        }
-
+    for (const std::size_t slot : effectSlots[effect]) {
         Effect::Glyph& state = glyphStates[slot];
         state.index = state.character - std::min(effectStarts[effect], state.character);
-        runSlots.push_back(slot);
         runGlyphs.push_back(state);
     }
 }
@@ -433,6 +443,10 @@ const Layout& RichText::getFrame() {
 
     if (!frameDirty && framedGeneration == current.generation) {
         return frame;
+    }
+
+    if (framedGeneration != current.generation) {
+        effectStarts.clear();
     }
 
     frame = current.layout;

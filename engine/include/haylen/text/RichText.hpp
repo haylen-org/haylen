@@ -121,7 +121,7 @@ class RichText final {
     // Takes the effects that the names of the markup answer with now, and returns whether the effects of the registry changed since the last call.
     bool followEffects();
     void applyEffects(Layout& moved);
-    void gatherRun(const Layout& moved, std::size_t effect);
+    void gatherRun(std::size_t effect);
 
     std::string source;
     RichTextDocument document;
@@ -134,19 +134,21 @@ class RichText final {
     std::vector<Effect::Parameters> parameters;
     std::list<CachedLayout> layouts;
     std::vector<float> revealTimes;
+
+    // The first character inside the tag of each effect and the glyphs of the layout inside it, which stay as they are until the text lays out again.
     std::vector<std::size_t> effectStarts;
+    std::vector<std::vector<std::size_t>> effectSlots;
     std::vector<Effect::Glyph> glyphStates;
     std::vector<Effect::Glyph> runGlyphs;
-    std::vector<std::size_t> runSlots;
     Layout frame;
     std::optional<std::size_t> visibleCharacters;
     std::uint64_t builds = 0;
     std::uint64_t framedGeneration = 0;
     std::uint64_t frameRevision = 0;
+    std::uint64_t timedGeneration = 0;
     float revealClock = 0.0F;
     double time = 0.0;
     bool frameDirty = true;
-    bool revealDirty = true;
     bool applyingEffects = false;
     debug::TrackedObject tracked{counter};
 };

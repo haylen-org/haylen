@@ -16,10 +16,13 @@
 #include "haylen/test/FakeTextShaper.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/RichText.hpp"
+#include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/text/Shaper.hpp"
 #include "haylen/text/ShaperClient.hpp"
 #include "haylen/text/Shapers.hpp"
 #include "haylen/text/ShapersClient.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/text/Typesetter.hpp"
 #include "support/EngineFixture.hpp"
@@ -30,14 +33,14 @@ namespace haylen::text {
 // Shapes the text of the default font through shapers that plugins add in C++ and through the contract.
 class ShapersTest : public ::testing::Test {
   protected:
-    // Sets every letter of a run as the same glyph, one em apart, and leaves a run in another script than the one it takes to the others.
+    // Sets every letter of a run, or every few letters that it joins, as the same glyph, one em apart, and leaves a run in another script than the one it takes to the others.
     class MonotoneShaper final : public Shaper {
       public:
-        explicit MonotoneShaper(std::uint32_t drawnGlyph, std::size_t clusterShift = 0) noexcept : glyph(drawnGlyph), shift(clusterShift) {}
+        explicit MonotoneShaper(std::uint32_t drawnGlyph, std::size_t clusterShift = 0, std::size_t lettersOfGlyph = 1) noexcept : glyph(drawnGlyph), shift(clusterShift), letters(lettersOfGlyph) {}
 
         [[nodiscard]] bool shape(const Source& font, const Font::Run& run, std::vector<Glyph>& glyphs) override {
             fonts.push_back(font.id);
-            for (std::size_t index = run.begin; index < run.end; ++index) {
+            for (std::size_t index = run.begin; index < run.end; index += letters) {
                 glyphs.push_back({.index = glyph, .cluster = index + shift, .advance = static_cast<float>(font.unitsPerEm)});
             }
 
@@ -53,6 +56,7 @@ class ShapersTest : public ::testing::Test {
       private:
         std::uint32_t glyph;
         std::size_t shift;
+        std::size_t letters;
     };
 
     [[nodiscard]] FontLibrary& library() {
@@ -91,6 +95,28 @@ TEST_F(ShapersTest, ShapesTheRunsThatAShaperOfAPluginTakesWhileItsOwnerLives) {
     plugin.end();
     EXPECT_FALSE(connection.isConnected());
     EXPECT_FLOAT_EQ(widthOf("ab"), before);
+}
+
+// A shaper that comes or leaves joins the letters into another count of characters, so the reveal follows the characters of the layout that shows and a text that showed whole stays whole.
+TEST_F(ShapersTest, KeepsTheRevealOfATextWhoseCharactersAShaperChanges) {
+    core::LifetimeSource plugin;
+    static_cast<void>(shapers().add(std::make_shared<MonotoneShaper>(7, 0, 4), plugin.getLifetime()));
+    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getService<TextPlugin>().getRegistry();
+    RichText whole("abcdefgh", {.family = library().getDefaultFamily()}, registry);
+    RichText typed("abcdefgh", {.family = library().getDefaultFamily(), .revealSpeed = 10.0F}, registry);
+    whole.setVisibleCharacters(whole.getCharacterCount());
+    typed.setVisibleCharacters(1);
+    const std::size_t joined = typed.getCharacterCount();
+
+    plugin.end();
+    ASSERT_GT(typed.getCharacterCount(), joined);
+    EXPECT_FALSE(whole.isRevealing());
+    EXPECT_EQ(whole.getVisibleCharacters(), whole.getCharacterCount());
+    typed.setVisibleCharacters(typed.getCharacterCount() - 1);
+    typed.update(0.05F);
+    EXPECT_EQ(typed.getVisibleCharacters(), typed.getCharacterCount() - 1);
+    typed.update(0.06F);
+    EXPECT_FALSE(typed.isRevealing());
 }
 
 TEST_F(ShapersTest, AsksTheShaperAddedLastFirstAndRefusesAGlyphOutsideItsRun) {

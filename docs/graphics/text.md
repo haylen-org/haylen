@@ -655,7 +655,7 @@ Rich text is text with tags in square brackets:
 | `[glow=6 color=c]` | A glow that fades out 6 pixels past the text, 4 pixels without a value, white by default. |
 | `[gradient=c1,c2 offsets=0,1 angle=1.57]` | Fills the glyphs with 1 to 4 colors that blend across each line, spread evenly unless `offsets` gives one offset from 0 to 1 for each color in increasing order, and from the top down unless `angle` names a direction in radians, as [gradient text](#gradient-text) explains. |
 | `[alpha=0.5]` | Multiplies the opacity of the text, images and icons inside. |
-| `[url=payload]`, `[url]text[/url]` | A link, underlined unless the host turns that off, whose payload hit tests and the UI report. Without a payload the text is the payload. |
+| `[url=payload]`, `[url]text[/url]` | A link, underlined unless the host turns that off, whose payload hit tests and the UI report. Without a payload the text is the payload, its `[dropcap]` included. |
 | `[hint=text]` | A hint that the UI shows as a tooltip and `text:hintAt` reports. |
 | `[img=path width=24 height=24 region=x,y,w,h color=c valign=center]` | An inline image of the package content, which keeps the shape of its region when only one side is given. The image is a `texture` asset that lives while the layout of the text holds it, so rich text that draws every frame, such as `graphics2d.drawRichText`, loads each image once and keeps it while frames draw it. |
 | `[icon=name width= height= color= valign=]` | An icon that `graphics2d.addTextIcon` added, as tall as its text unless sized. |
@@ -663,10 +663,34 @@ Rich text is text with tags in square brackets:
 | `[speed=2]` | Reveals the text inside twice as fast. |
 | `[p align=center dir=rightToLeft indent=1 hang=2]` | A paragraph block with an alignment (`start`, `end`, `left`, `center`, `right` or `fill`) and a direction (`auto`, `leftToRight` or `rightToLeft`). The indent counts levels of one and a half times the base size and stands on the side where the paragraph starts. The hanging indent, in the same levels, moves every line after the first further in, as wrapped code reads. |
 | `[center]`, `[left]`, `[right]`, `[fill]` | Paragraph blocks with an alignment. Fill stretches the spaces of every wrapped line to both edges. |
-| `[ul bullet=*]`, `[ol type=1 start=1]` | Lists, where every paragraph inside is an item with a bullet or a number, counted as `1`, `a`, `A`, `i` or `I` from `start`, 1 by default, so a list that a paragraph interrupts goes on with its next number. A block without text, such as `[p][/p]`, holds one empty paragraph, so a list without text holds one empty item with its marker. Lists nest and indent one level each. |
+| `[ul bullet=*]`, `[ol type=1 start=1]` | Lists, where every paragraph inside is an item with a bullet or a number, counted as `1`, `a`, `A`, `i` or `I` from `start`, 1 by default, where a Roman number past 3999 shows its digits, so a list that a paragraph interrupts goes on with its next number. A block without text, such as `[p][/p]`, holds one empty paragraph, so a list without text holds one empty item with its marker. Lists nest and indent one level each. |
 | `[hr width=50% height=2 color=c]` | A horizontal rule, centered unless its block aligns it. |
 | `[table=3]` with `[cell bg=c border=c padding=4]` | A table of 1 to 64 columns whose cells read row by row. Columns take the width their content wants. When the table is too wide, they shrink in proportion to the room of their widest word. |
 | `[dropcap size=64 font=name color=c margin=4]W[/dropcap]` | A large first letter, three times the base size unless sized. Its capital lines up with the top of the capitals of the first line: the height of a capital H, or the ascent of a font without one. The lines whose capitals start above its foot flow around it, so a drop cap sized to span whole lines also stands on the baseline of the last of them. It must start its paragraph. |
+
+Markup may come from other people, such as the messages of a chat, so every number in it has a bound: lengths, sizes and times reach 1000000 at most, and the factors of tags inside each other multiply to at most 1000. The functions that read, lay out and draw the text raise the error of a message that breaks one, so an app builds the text of others and its first frame under `pcall` and shows a message that fails as plain text. A message that should hold no tags at all writes its brackets as `[lb]` and `[rb]`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local Chat = {}
+
+function Chat.build(markup)
+    local text = graphics2d.newRichText(markup, {size = 24, maxWidth = 480})
+    text:frame()
+    return text
+end
+
+function Chat.read(message)
+    local read, text = pcall(Chat.build, message)
+    if read then
+        return text
+    end
+
+    local plain = message:gsub('[%[%]]', {['['] = '[lb]', [']'] = '[rb]'})
+    return Chat.build(plain)
+end
+```
 
 Block tags end the paragraph before them. A newline right after an opening block tag, or right before a closing one, belongs to the markup, so blocks read naturally on lines of their own. Empty lines inside a list take no number.
 
@@ -704,8 +728,11 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 | `The tag "[/<name>]" closes "[<other>]", which is still open.` | Tags close out of order. |
 | `The value "<text>" is not a number for the <what> of "[<name>]".` | A number is expected. |
 | `The value "<text>" is not a color. Use a name such as "red" or "#RRGGBB" or "#AARRGGBB".` | A color is expected. |
-| `The value "<text>" is not a pair of numbers like "2,3" for "[<name>]".` | The offset of a shadow is wrong. |
-| `The size of "[<name>]" must be positive.` | A size is 0 or less. |
+| `The value "<text>" is not a pair of numbers like "2,3" for "[<name>]".` | The offset of a shadow or the region of an image is wrong. |
+| `The value "<text>" for the <what> of "[<name>]" reaches past 1000000.` | A length, a size, a time or a coordinate is past 1000000 on either side of 0. |
+| `The size of "[<name>]" must be at least 0.001.` | A size is smaller, 0 or negative. |
+| `The <what> of "[<name>]" cannot be negative.` | The width of an outline or a glow, the blur of a shadow or the padding of a cell is negative. |
+| `The factor of "[<name>]" with those of the tags around it must be from 0.001 to 1000.` | The `%` of a `[size]` or the `[speed]`, multiplied by those of the tags around it, is out of range. |
 | `The "valign" of "[<name>]" must be "top", "center", "baseline" or "bottom".` | An image or icon has another alignment. |
 | `The alpha of "[alpha]" must be from 0 to 1.` | The alpha is out of range. |
 | `The speed of "[speed]" must be positive.` | The speed is 0 or less. |
@@ -716,6 +743,7 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 | `The start of "[ol]" must be a whole number from 1 to 1000000.` | A numbered list starts from another number. |
 | `The width of "[hr]" is a percentage such as "50%".` | A rule has another width. |
 | `The region of "[img]" needs "x,y,width,height".` | An image region is wrong. |
+| `The region of "[img]" needs a width and a height of at least 0.001.` | An image region has no size. |
 | `A "[table]" needs a whole number of columns from 1 to 64.` | The column count is out of range. |
 | `Tables cannot be nested.` | A table holds a table. |
 | `A "[cell]" goes directly inside a "[table]".` | A cell is outside a table. |
@@ -728,7 +756,7 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 | `A "[gradient]" holds at most 4 colors.` | A gradient lists more colors. |
 | `The "offsets" of "[gradient]" give one offset for each color.` | A gradient lists another count of offsets. |
 | `The "offsets" of "[gradient]" go from 0 to 1 in increasing order.` | An offset of a gradient is out of range or out of order. |
-| `The "bullet" of "[ul]" is one line of text.` | The bullet of a list holds a line break. |
+| `The "bullet" of "[ul]" is one line of at most 64 characters.` | The bullet of a list holds a line break or is longer. |
 | `Rich text nests at most 256 tags inside each other.` | Tags open inside each other deeper than that. |
 
 Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "graphics.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not there. Add the icon with "graphics2d.addTextIcon".` for an `[icon]` that no one added or whose owner ended, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
@@ -770,7 +798,7 @@ Effects move and color the glyphs of their tag every frame: their offset, color 
 | `[rainbow]` | `freq` (1), `sat` (0.8), `val` (0.8), `speed` (1) | Glyphs cycle through the hues. |
 | `[pulse]` | `freq` (1), `color` (`#40FFFFFF`), `ease` (-2) | Glyphs pulse toward their color multiplied by `color`. |
 
-An attribute of the wrong kind raises an error when the effect runs, such as `The "amp" of "[wave]" must be a number, not "high".` or `The "color" of "[pulse]" must be a color such as "red" or "#RRGGBB", not "shiny".`.
+An attribute of the wrong kind raises an error when the effect runs, such as `The "amp" of "[wave]" must be a number, not "high".` or `The "color" of "[pulse]" must be a color such as "red" or "#RRGGBB", not "shiny".`. An `amp`, `level` or `radius` past 1000000 raises one too, such as `The "amp" of "[wave]" reaches past 1000000.`.
 
 Apps add their own effects from Lua with `graphics2d.addTextEffect(name, effect, options)`, which ends with its owner like every callback. An effect runs once for each tag and frame over every glyph of the tag, never once for each glyph, so a long text costs one call. A function effect receives a run table and the attributes of the tag. The run holds `count`, `time` and one float buffer for each field of the glyphs, such as `offsetY` and `alpha`, which the effect reads and writes in a loop. The run, its buffers and the attributes table stay the same from frame to frame, so a frame of an effect allocates nothing once the buffers fit the longest tag. A table effect is keys over time that the engine plays without Lua. Each key gives a time, an offset, a color that multiplies the glyph and the easing to the next key, and each glyph starts later than the one before it by the `stagger`, so a bounce or a fade-in along a word costs no Lua at all.
 

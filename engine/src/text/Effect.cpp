@@ -44,6 +44,15 @@ float Effect::Parameters::getNumber(std::string_view key, float byDefault) const
     throw std::invalid_argument("The \"" + std::string(key) + "\" of \"[" + effect + "]\" must be a number, not \"" + found->second + "\".");
 }
 
+float Effect::readLength(const Parameters& parameters, std::string_view key, float byDefault) {
+    const float value = parameters.getNumber(key, byDefault);
+    if (std::abs(value) > kLargestLength) {
+        throw std::invalid_argument("The \"" + std::string(key) + "\" of \"[" + parameters.getEffect() + "]\" reaches past 1000000.");
+    }
+
+    return value;
+}
+
 math::Color Effect::Parameters::getColor(std::string_view key, math::Color byDefault) const {
     if (const auto found = colors.find(key); found != colors.end()) {
         return found->second;
@@ -90,7 +99,7 @@ float Effect::randomAngle(std::size_t character, std::int64_t step) noexcept {
 }
 
 void Effect::wave(const Run& run, const Parameters& parameters) {
-    const float amplitude = parameters.getNumber("amp", 20.0F);
+    const float amplitude = readLength(parameters, "amp", 20.0F);
     const float frequency = parameters.getNumber("freq", 5.0F);
     for (Glyph& glyph : run.glyphs) {
         glyph.offset.y += static_cast<float>(std::sin(run.time * frequency + glyph.position.x / kPhaseSpan)) * amplitude / 10.0F;
@@ -100,7 +109,7 @@ void Effect::wave(const Run& run, const Parameters& parameters) {
 // Each character jumps to a new random offset `rate` times a second, easing there over the first half of the step.
 void Effect::shake(const Run& run, const Parameters& parameters) {
     const float rate = std::max(parameters.getNumber("rate", 20.0F), 0.001F);
-    const float level = parameters.getNumber("level", 5.0F);
+    const float level = readLength(parameters, "level", 5.0F);
     const double steps = run.time * static_cast<double>(rate);
     const double whole = std::floor(steps);
     const auto step = static_cast<std::int64_t>(std::fmod(whole, kShakeSteps));
@@ -115,7 +124,7 @@ void Effect::shake(const Run& run, const Parameters& parameters) {
 }
 
 void Effect::tornado(const Run& run, const Parameters& parameters) {
-    const float radius = parameters.getNumber("radius", 10.0F);
+    const float radius = readLength(parameters, "radius", 10.0F);
     const float frequency = parameters.getNumber("freq", 1.0F);
     for (Glyph& glyph : run.glyphs) {
         const double phase = run.time * frequency + glyph.position.x / kPhaseSpan;

@@ -19,7 +19,7 @@ namespace haylen::text {
 // The names rich text markup refers to across an app: the effects that tags such as `[wave]` run, with the built-in effects always there, and the icons of `[icon=name]`, such as input prompts.
 class RichTextRegistry final {
   public:
-    // An image region shown inline by `[icon=name]`. An icon without a size is as tall as the text and keeps the shape of its region.
+    // An image region shown inline by `[icon=name]`. An icon without a size is as tall as the text and keeps the shape of its region, as one with a single side does.
     struct Icon {
         graphics::Texture texture;
         math::Rect2D source{};
@@ -36,7 +36,7 @@ class RichTextRegistry final {
     // Grows whenever a name starts or stops answering with an effect, so the text that names effects takes them again.
     [[nodiscard]] std::uint64_t getEffectRevision();
 
-    // Adds an icon under a name until its owner ends or the connection that it returns ends. The icon added last under a name answers, and the one before it answers again once that one leaves. Text that showed an icon that left lays out again.
+    // Adds an icon under a name until its owner ends or the connection that it returns ends. Throws `std::invalid_argument` for an empty name, a texture that is not valid and a source or a size that is negative or not finite. The icon added last under a name answers, and the one before it answers again once that one leaves. Text that showed an icon that left lays out again.
     core::Connection addIcon(std::string name, Icon icon, core::Lifetime owner = {});
     [[nodiscard]] const Icon* findIcon(std::string_view name) const noexcept;
 

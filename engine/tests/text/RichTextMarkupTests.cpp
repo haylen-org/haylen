@@ -1,8 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/text/Gradient.hpp"
@@ -146,6 +149,7 @@ TEST_F(RichTextMarkupTest, ReadsObjectsLinksHintsAndRevealTags) {
     EXPECT_EQ(document.links[0], "https://haylen.dev");
     EXPECT_EQ(document.links[1], "shop item");
     EXPECT_EQ(document.hints[0], "Costs 5 coins");
+    EXPECT_EQ(RichText::parse("[url][dropcap]h[/dropcap]ttps://haylen.dev[/url]").links.at(0), "https://haylen.dev");
 
     ASSERT_EQ(document.images.size(), 1U);
     EXPECT_EQ(document.images[0].path, "icons/coin.png");
@@ -224,6 +228,42 @@ TEST_F(RichTextMarkupTest, RefusesNumbersThatAreNotFinite) {
     EXPECT_EQ(errorOf("[table=inf][/table]"), "Rich text markup at line 1, column 1: The value \"inf\" is not a number for the column count of \"[table]\".");
     EXPECT_EQ(errorOf("[table=1e20][/table]"), "Rich text markup at line 1, column 1: A \"[table]\" needs a whole number of columns from 1 to 64.");
     EXPECT_EQ(errorOf("[table=65][/table]"), "Rich text markup at line 1, column 1: A \"[table]\" needs a whole number of columns from 1 to 64.");
+}
+
+// Markup reaches an app from other people, such as a chat, so every length, time and factor has a bound that keeps the layout and the reveal in numbers.
+TEST_F(RichTextMarkupTest, RefusesNumbersThatNoLayoutHolds) {
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 11> kRefusals{{
+        {"[size=1e38]x[/size]", "The value \"1e38\" for the size of \"[size]\" reaches past 1000000."},
+        {"[size=1e-9]x[/size]", "The size of \"[size]\" must be at least 0.001."},
+        {"[size=0]x[/size]", "The size of \"[size]\" must be at least 0.001."},
+        {"[shadow=2,-1e30]x[/shadow]", "The value \"-1e30\" for the y of \"[shadow]\" reaches past 1000000."},
+        {"[outline=-1]x[/outline]", "The width of \"[outline]\" cannot be negative."},
+        {"[glow=-1]x[/glow]", "The width of \"[glow]\" cannot be negative."},
+        {"[table=1][cell padding=-4]x[/cell][/table]", "The padding of \"[cell]\" cannot be negative."},
+        {"[p indent=1e30]x[/p]", "The value \"1e30\" for the indent of \"[p]\" reaches past 1000000."},
+        {"[pause=1e30]", "The value \"1e30\" for the seconds of \"[pause]\" reaches past 1000000."},
+        {"[img=a.png region=0,0,0,16]", "The region of \"[img]\" needs a width and a height of at least 0.001."},
+        {"[speed=1e-9]x[/speed]", "The factor of \"[speed]\" with those of the tags around it must be from 0.001 to 1000."},
+    }};
+    for (const auto& [markup, problem] : kRefusals) {
+        const std::string error = errorOf(std::string(markup));
+        EXPECT_TRUE(error.ends_with(problem)) << error;
+    }
+
+    // Factors multiply with those of the tags around them, so tags inside each other stop at the same bounds.
+    EXPECT_EQ(errorOf("[size=5000%][size=5000%]x[/size][/size]"), "Rich text markup at line 1, column 13: The factor of \"[size]\" with those of the tags around it must be from 0.001 to 1000.");
+    EXPECT_EQ(errorOf("[size=5000%][size=24]x[/size][/size]"), "no error");
+}
+
+// Every item of a list shows its marker, so a marker stays short whatever the markup asks for.
+TEST_F(RichTextMarkupTest, KeepsTheMarkersOfListsShort) {
+    const RichTextDocument document = RichText::parse("[ol type=I start=3999]a\nb[/ol]");
+    ASSERT_EQ(document.paragraphs.size(), 2U);
+    EXPECT_EQ(document.paragraphs[0].marker, U"MMMCMXCIX.");
+    EXPECT_EQ(document.paragraphs[1].marker, U"4000.");
+
+    const std::string bullet(65, '*');
+    EXPECT_EQ(errorOf("[ul bullet=" + bullet + "]a[/ul]"), "Rich text markup at line 1, column 1: The \"bullet\" of \"[ul]\" is one line of at most 64 characters.");
 }
 
 // A bracket between a table and its first cell is text outside a cell.

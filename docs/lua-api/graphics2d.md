@@ -4722,12 +4722,13 @@ The effect added last under a name answers it, and the one before it answers aga
 
 | Error | Cause |
 | --- | --- |
-| `A text effect name must be a single word, not "<name>".` | The name has spaces or is empty. |
+| `A text effect name must be a single word, not "<name>".` | The name is empty or has spaces, line breaks or one of `=`, `[`, `]` and `/`. |
 | `The name "<name>" belongs to a rich text tag, so no effect can take it.` | The name is a tag, such as `b` or `color`. |
 | `The name "<name>" belongs to a built-in text effect, so no other effect can take it.` | The name is `wave`, `shake`, `tornado`, `fade`, `rainbow` or `pulse`. |
 | `bad argument #2 to 'addTextEffect' (function or table expected, got <type>)` | The effect is neither a function nor a table. |
 | `A keyframe text effect needs at least one key.` | The list `keys` is empty. |
 | `The keys of a keyframe text effect need times of zero or more seconds, in order.` | A key has a negative time or an earlier time than the key before it. |
+| `The offsets of the keys of a keyframe text effect must be finite numbers.` | An `offsetX` or `offsetY` is infinite or not a number. |
 | `The stagger of a keyframe text effect must be zero or more seconds.` | The stagger is negative. |
 
 ```lua
@@ -4754,7 +4755,7 @@ local title = graphics2d.newRichText('[bounce height=12]Jump![/bounce] [rise]Lev
 
 Adds an image that `[icon=name]` shows inline, such as an input prompt, and returns a [`Connection`](signal.md#connection) that removes it. The table `options` takes `owner`, a table or a userdata, and the icon ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows an icon lays out again when an icon comes or ends, and raises the error of a missing icon once no one holds the name.
 
-The options also take `source`, a `Rect2D` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, and a texture that is not valid raises `The text icon "<name>" needs a texture.`.
+The options also take `source`, a `Rect2D` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, as one with a `width` or a `height` alone does, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, a texture that is not valid raises `The text icon "<name>" needs a texture.`, and a number that is negative, infinite or no number raises `The text icon "<name>" needs a source and a size of finite numbers whose sides are not negative.`.
 
 ```lua
 local assets = require('haylen.assets')

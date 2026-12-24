@@ -135,6 +135,15 @@ float MarkupParser::number(const Tag& tag, std::string_view text, std::string_vi
     return value;
 }
 
+float MarkupParser::amount(const Tag& tag, std::string_view text, std::string_view what) const {
+    const float value = number(tag, text, what);
+    if (std::abs(value) > kLargestNumber) {
+        fail(tag.offset, "The value \"" + std::string(text) + "\" for the " + std::string(what) + " of \"[" + tag.name + "]\" reaches past 1000000.");
+    }
+
+    return value;
+}
+
 std::optional<math::Color> MarkupParser::parseColor(std::string_view text) noexcept {
     for (const auto& [name, rgba] : kNamedColors) {
         if (name == text) {
@@ -164,7 +173,7 @@ math::Vec2 MarkupParser::pair(const Tag& tag, std::string_view text) const {
         fail(tag.offset, "The value \"" + std::string(text) + "\" is not a pair of numbers like \"2,3\" for \"[" + tag.name + "]\".");
     }
 
-    return {number(tag, text.substr(0, comma), "x"), number(tag, text.substr(comma + 1), "y")};
+    return {amount(tag, text.substr(0, comma), "x"), amount(tag, text.substr(comma + 1), "y")};
 }
 
 // Reads the colors of `[gradient=#FFFFE9A0,#FFC8861E]`, spread evenly unless `offsets` gives one offset for each color, and the angle in radians, from the top down by default.
@@ -216,12 +225,30 @@ std::vector<std::string_view> MarkupParser::splitList(std::string_view text) {
 }
 
 float MarkupParser::size(const Tag& tag, std::string_view text) const {
-    const float value = number(tag, text, "size");
-    if (!(value > 0.0F)) {
-        fail(tag.offset, "The size of \"[" + tag.name + "]\" must be positive.");
+    const float value = amount(tag, text, "size");
+    if (!(value >= kSmallestSize)) {
+        fail(tag.offset, "The size of \"[" + tag.name + "]\" must be at least 0.001.");
     }
 
     return value;
+}
+
+float MarkupParser::length(const Tag& tag, std::string_view text, std::string_view what) const {
+    const float value = amount(tag, text, what);
+    if (value < 0.0F) {
+        fail(tag.offset, "The " + std::string(what) + " of \"[" + tag.name + "]\" cannot be negative.");
+    }
+
+    return value;
+}
+
+float MarkupParser::multiply(const Tag& tag, float around, float factor) const {
+    const float product = around * factor;
+    if (product < kSmallestFactor || product > kLargestFactor) {
+        fail(tag.offset, "The factor of \"[" + tag.name + "]\" with those of the tags around it must be from 0.001 to 1000.");
+    }
+
+    return product;
 }
 
 RichTextDocument::VerticalAlign MarkupParser::verticalAlign(const Tag& tag, std::string_view text) const {
@@ -293,6 +320,10 @@ std::u32string MarkupParser::listMarker(RichTextDocument::ListKind kind, std::si
         break;
     case Kind::LowerRoman:
     case Kind::UpperRoman:
+        if (number > kMaxRomanNumber) {
+            return listMarker(Kind::Decimal, number);
+        }
+
         label = romanNumeral(number, kind == Kind::UpperRoman);
         break;
     }
@@ -405,7 +436,7 @@ void MarkupParser::handleTag(const Tag& tag) {
         checkAttributes(tag, {});
         appendInline({.kind = RichTextDocument::Inline::Kind::LineBreak, .style = currentStyle()});
     } else if (tag.name == "pause") {
-        const float seconds = number(tag, requireValue(tag), "seconds");
+        const float seconds = amount(tag, requireValue(tag), "seconds");
         checkAttributes(tag, {});
 
         if (seconds < 0.0F) {
@@ -465,14 +496,14 @@ void MarkupParser::openInline(const Tag& tag) {
         checkAttributes(tag, {});
         const std::string_view value = requireValue(tag);
         if (value.ends_with('%')) {
-            style.sizeFactor *= size(tag, value.substr(0, value.size() - 1)) / 100.0F;
+            style.sizeFactor = multiply(tag, style.sizeFactor, size(tag, value.substr(0, value.size() - 1)) / 100.0F);
         } else {
             style.size = size(tag, value);
             style.sizeFactor = 1.0F;
         }
     } else if (name == "outline") {
         checkAttributes(tag, {"color"});
-        style.outlineWidth = number(tag, requireValue(tag), "width");
+        style.outlineWidth = length(tag, requireValue(tag), "width");
         style.outlineColor = tag.attributes.contains("color") ? color(tag, tag.attributes.at("color")) : math::Color::black();
     } else if (name == "shadow") {
         checkAttributes(tag, {"color", "blur"});
@@ -482,13 +513,13 @@ void MarkupParser::openInline(const Tag& tag) {
         }
 
         if (tag.attributes.contains("blur")) {
-            shadow.blur = number(tag, tag.attributes.at("blur"), "blur");
+            shadow.blur = length(tag, tag.attributes.at("blur"), "blur");
         }
 
         style.shadow = shadow;
     } else if (name == "glow") {
         checkAttributes(tag, {"color"});
-        style.glow = RichTextDocument::Glow{.width = tag.value ? number(tag, *tag.value, "width") : 4.0F, .color = tag.attributes.contains("color") ? color(tag, tag.attributes.at("color")) : math::Color::white()};
+        style.glow = RichTextDocument::Glow{.width = tag.value ? length(tag, *tag.value, "width") : 4.0F, .color = tag.attributes.contains("color") ? color(tag, tag.attributes.at("color")) : math::Color::white()};
     } else if (name == "gradient") {
         checkAttributes(tag, {"angle", "offsets"});
         style.gradient = gradient(tag);
@@ -507,7 +538,7 @@ void MarkupParser::openInline(const Tag& tag) {
             fail(tag.offset, "The speed of \"[speed]\" must be positive.");
         }
 
-        style.revealSpeed *= speed;
+        style.revealSpeed = multiply(tag, style.revealSpeed, speed);
     } else if (name == "url") {
         checkAttributes(tag, {});
         openTags.back().kind = TagKind::Link;
@@ -563,19 +594,19 @@ void MarkupParser::openBlock(const Tag& tag) {
         }
 
         if (tag.attributes.contains("indent")) {
-            block.indent += number(tag, tag.attributes.at("indent"), "indent");
+            block.indent += amount(tag, tag.attributes.at("indent"), "indent");
         }
 
         if (tag.attributes.contains("hang")) {
-            block.hang = number(tag, tag.attributes.at("hang"), "hang");
+            block.hang = amount(tag, tag.attributes.at("hang"), "hang");
         }
     } else if (name == "ul") {
         requireNoValue(tag);
         checkAttributes(tag, {"bullet"});
         block.list = Kind::Bullet;
         block.bullet = core::Utf8::decode(tag.attributes.contains("bullet") ? std::string_view(tag.attributes.at("bullet")) : kBullet);
-        if (std::ranges::any_of(block.bullet, &Segmenter::isParagraphSeparator)) {
-            fail(tag.offset, "The \"bullet\" of \"[ul]\" is one line of text.");
+        if (block.bullet.size() > kMaxBulletCharacters || std::ranges::any_of(block.bullet, &Segmenter::isParagraphSeparator)) {
+            fail(tag.offset, "The \"bullet\" of \"[ul]\" is one line of at most 64 characters.");
         }
 
         block.indent += 1.0F;
@@ -652,7 +683,7 @@ void MarkupParser::openCell(const Tag& tag) {
     }
 
     if (tag.attributes.contains("padding")) {
-        opened.padding = number(tag, tag.attributes.at("padding"), "padding");
+        opened.padding = length(tag, tag.attributes.at("padding"), "padding");
     }
 
     pushTag(tag, TagKind::Cell);
@@ -687,7 +718,7 @@ void MarkupParser::openDropCap(const Tag& tag) {
     }
 
     styleIndex.reset();
-    dropCap = RichTextDocument::DropCap{.style = currentStyle(), .margin = tag.attributes.contains("margin") ? number(tag, tag.attributes.at("margin"), "margin") : 4.0F};
+    dropCap = RichTextDocument::DropCap{.style = currentStyle(), .margin = tag.attributes.contains("margin") ? amount(tag, tag.attributes.at("margin"), "margin") : 4.0F};
 }
 
 void MarkupParser::addImage(const Tag& tag) {
@@ -710,6 +741,10 @@ void MarkupParser::addImage(const Tag& tag) {
 
         const math::Vec2 origin = pair(tag, std::string_view(region).substr(0, middle));
         const math::Vec2 extent = pair(tag, std::string_view(region).substr(middle + 1));
+        if (extent.x < kSmallestSize || extent.y < kSmallestSize) {
+            fail(tag.offset, "The region of \"[img]\" needs a width and a height of at least 0.001.");
+        }
+
         image.region = math::Rect2D{origin.x, origin.y, extent.x, extent.y};
     }
 
@@ -851,17 +886,17 @@ void MarkupParser::appendText(std::u32string_view text) {
         return;
     }
 
-    if (dropCap) {
-        dropCap->text += text;
-        return;
-    }
-
     for (OpenTag& tag : openTags) {
         if (tag.captures) {
             for (const char32_t codePoint : text) {
                 core::Utf8::append(tag.captured, codePoint);
             }
         }
+    }
+
+    if (dropCap) {
+        dropCap->text += text;
+        return;
     }
 
     const std::size_t index = currentStyle();

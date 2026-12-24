@@ -274,6 +274,20 @@ TEST_F(RichTextLayoutTest, LaysOutAgainOnceAnIconLeaves) {
     EXPECT_THROW(static_cast<void>(text.getLayout()), std::invalid_argument);
 }
 
+// An icon with one side alone keeps the shape of its region, as an image of the markup does, and one whose sides no layout holds is refused.
+TEST_F(RichTextLayoutTest, ShapesAnIconThatNamesOneSideByItsRegion) {
+    const graphics::Texture wide = fixture.engine().getGraphics().createTexture(graphics::Image(20, 10, math::Color::white()));
+    static_cast<void>(registry()->addIcon("broad", {.texture = wide, .size = {40.0F, 0.0F}}));
+    static_cast<void>(registry()->addIcon("tall", {.texture = wide, .source = {0.0F, 0.0F, 5.0F, 10.0F}, .size = {0.0F, 40.0F}}));
+    RichText text = make("[icon=broad][icon=tall]");
+    EXPECT_EQ(text.getLayout().images.at(0).rect.getSize(), math::Vec2(40.0F, 20.0F));
+    EXPECT_EQ(text.getLayout().images.at(1).rect.getSize(), math::Vec2(20.0F, 40.0F));
+
+    EXPECT_THROW(static_cast<void>(registry()->addIcon("odd", {.texture = wide, .size = {NAN, 10.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(registry()->addIcon("odd", {.texture = wide, .size = {-1.0F, 10.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(registry()->addIcon("odd", {.texture = wide, .source = {0.0F, 0.0F, INFINITY, 10.0F}})), std::invalid_argument);
+}
+
 TEST_F(RichTextLayoutTest, HitTestsLinksAndHints) {
     RichText linked = make("go [url=home]to the home page[/url] or [hint=A tip]here[/hint]", {.size = 20.0F, .maxWidth = 120.0F});
     const Layout& laid = linked.getLayout();
@@ -460,14 +474,16 @@ TEST_F(RichTextLayoutTest, PlaysTheKeysOfAKeyframeEffect) {
     EXPECT_THROW(KeyframeEffect(KeyframeEffect::Options{}), std::invalid_argument);
     EXPECT_THROW(KeyframeEffect({.keys = {{.time = 1.0F}, {.time = 0.5F}}}), std::invalid_argument);
     EXPECT_THROW(KeyframeEffect({.keys = {{.time = 0.0F}}, .stagger = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(KeyframeEffect({.keys = {{.time = 0.0F, .offset = {0.0F, NAN}}}}), std::invalid_argument);
 }
 
-// The attributes of an effect take only finite numbers, so an infinite or undefined amplitude is reported like any other value that is no number.
+// The attributes of an effect take only finite numbers, so an infinite or undefined amplitude is reported like any other value that is no number, and one that would move a glyph past every number is refused.
 TEST_F(RichTextLayoutTest, RefusesEffectNumbersThatAreNotFinite) {
     const Effect::Parameters parameters("wave", {{"amp", "inf"}, {"freq", "nan"}, {"speed", "2"}});
     EXPECT_THROW(static_cast<void>(parameters.getNumber("amp", 1.0F)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(parameters.getNumber("freq", 1.0F)), std::invalid_argument);
     EXPECT_FLOAT_EQ(parameters.getNumber("speed", 1.0F), 2.0F);
+    EXPECT_THROW(static_cast<void>(make("[wave amp=1e38]a[/wave]").getFrame()), std::invalid_argument);
 }
 
 // A shake of any rate over any time steps through whole steps, so its glyphs stay at finite places.

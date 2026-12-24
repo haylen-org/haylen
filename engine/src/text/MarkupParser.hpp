@@ -114,6 +114,18 @@ class MarkupParser final {
     // The highest number that a list may start from, which a float holds exactly.
     static constexpr float kMaxListStart = 1000000.0F;
 
+    // The highest number that the seven letters of Roman numbers write.
+    static constexpr std::size_t kMaxRomanNumber = 3999;
+
+    // The characters that a bullet holds at most, since every item of its list shows it.
+    static constexpr std::size_t kMaxBulletCharacters = 64;
+
+    // The largest length or time of the markup, the smallest size and the range of a factor with those of the tags around it, which keep every length of a layout a number.
+    static constexpr float kLargestNumber = 1000000.0F;
+    static constexpr float kSmallestSize = 0.001F;
+    static constexpr float kSmallestFactor = 0.001F;
+    static constexpr float kLargestFactor = 1000.0F;
+
     [[nodiscard]] static std::u32string listMarker(RichTextDocument::ListKind kind, std::size_t number);
     [[nodiscard]] static std::u32string romanNumeral(std::size_t number, bool upper);
 
@@ -122,9 +134,14 @@ class MarkupParser final {
     [[noreturn]] void fail(std::size_t offset, const std::string& problem) const;
     [[nodiscard]] Tag readTag(std::size_t open, std::size_t close) const;
     [[nodiscard]] float number(const Tag& tag, std::string_view text, std::string_view what) const;
+    [[nodiscard]] float amount(const Tag& tag, std::string_view text, std::string_view what) const;
     [[nodiscard]] math::Color color(const Tag& tag, std::string_view text) const;
     [[nodiscard]] math::Vec2 pair(const Tag& tag, std::string_view text) const;
     [[nodiscard]] float size(const Tag& tag, std::string_view text) const;
+    [[nodiscard]] float length(const Tag& tag, std::string_view text, std::string_view what) const;
+
+    // Multiplies the factor of the tags around a tag by its own.
+    [[nodiscard]] float multiply(const Tag& tag, float around, float factor) const;
     [[nodiscard]] Gradient gradient(const Tag& tag) const;
     [[nodiscard]] static std::vector<std::string_view> splitList(std::string_view text);
     [[nodiscard]] RichTextDocument::VerticalAlign verticalAlign(const Tag& tag, std::string_view text) const;
