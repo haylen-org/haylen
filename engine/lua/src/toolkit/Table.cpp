@@ -78,9 +78,10 @@ int Table::raiseError(lua_State* L, const std::string& subject) {
 
     lua_pop(L, 1);
 
+    // A function that the engine or `pcall` calls has no name in the call, so the sentence names only the option.
     lua_Debug frame{};
-    const char* name = lua_getstack(L, 0, &frame) != 0 && lua_getinfo(L, "n", &frame) != 0 && frame.name != nullptr ? frame.name : "?";
-    throw std::runtime_error(std::format("{} of \"{}\" is invalid: {}", subject, name, reason));
+    const bool named = lua_getstack(L, 0, &frame) != 0 && lua_getinfo(L, "n", &frame) != 0 && frame.name != nullptr;
+    throw std::runtime_error(named ? std::format("{} of \"{}\" is invalid: {}", subject, frame.name, reason) : std::format("{} is invalid: {}", subject, reason));
 }
 
 } // namespace haylen::lua
