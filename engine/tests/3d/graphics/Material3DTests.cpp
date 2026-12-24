@@ -288,7 +288,7 @@ TEST_F(Material3DTest, TakesTheMapsOfItsLayersFromOneTextureArrayOfValues) {
         static_cast<void>(Material3D::create({.mapTexture = layers, .clearcoatNormalMap = {.layer = 2}}));
         ADD_FAILURE() << "The material took a map of a layer that its map texture lacks.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string_view(error.what()), "A map of a material names the layer 2, which its map texture of 2 layers lacks. Name a layer of the map texture, or -1 for no map.");
+        EXPECT_EQ(std::string_view(error.what()), "A map of a material names a layer that its map texture of 2 layers lacks. Give the material a map texture with that layer, or leave the map out.");
     }
 }
 

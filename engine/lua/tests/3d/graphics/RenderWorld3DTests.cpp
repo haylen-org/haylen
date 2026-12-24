@@ -88,7 +88,7 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsPrope
     EXPECT_EQ(lua("return layers.kind .. ' ' .. layers.layers .. ' ' .. layers.width .. ' ' .. layers.height"), "array 2 8 4");
     EXPECT_EQ(lua("local map = coat.clearcoatMap return map.layer .. ' ' .. map.texCoord .. ' ' .. f(map.scale.x, map.rotation) .. ' ' .. map.wrapU .. ' ' .. map.wrapV .. ' ' .. tostring(coat.sheenColorMap)"), "2 1 2.00 0.00 mirror repeat nil");
     EXPECT_EQ(lua("coat.clearcoatMap = nil return tostring(coat.clearcoatMap)"), "nil");
-    EXPECT_NE(lua("coat.sheenColorMap = {layer = 3}").find("which its map texture of 2 layers lacks"), std::string::npos);
+    EXPECT_NE(lua("coat.sheenColorMap = {layer = 3}").find("a layer that its map texture of 2 layers lacks"), std::string::npos);
     EXPECT_NE(lua("coat.sheenColorMap = {texCoord = 1}").find("A map of a material names its \"layer\""), std::string::npos);
     EXPECT_EQ(lua("coat.baseColorTransform = {texCoord = 1, offset = m.vec2(0.5, 0), rotation = 1} local transform = coat.baseColorTransform return transform.texCoord .. ' ' .. f(transform.offset.x, transform.rotation, transform.scale.y, coat.normalTransform.scale.x)"), "1 0.50 1.00 1.00 1.00");
     EXPECT_NE(lua("coat.emissiveTransform = {texCoord = 2}").find("A texture or a map of a material reads the texture coordinates 0 or 1."), std::string::npos);

@@ -973,7 +973,7 @@ void Material3D::checkExtensions(const Options& options) {
     const int layers = texture.isValid() ? texture.getLayers() : 0;
     for (const Map* map : getMaps(options)) {
         if (map->layer < -1 || map->layer >= layers) {
-            throw std::invalid_argument(std::format("A map of a material names the layer {}, which its map texture of {} layers lacks. Name a layer of the map texture, or -1 for no map.", map->layer, layers));
+            throw std::invalid_argument(std::format("A map of a material names a layer that its map texture of {} layers lacks. Give the material a map texture with that layer, or leave the map out.", layers));
         }
 
         checkTransform(map->transform);
