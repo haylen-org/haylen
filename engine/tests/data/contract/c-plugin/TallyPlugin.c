@@ -6,14 +6,25 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenGpu.h"
 
-// What the plugin keeps for the process, which its definition points to: the services that it provides and requires, the owner and the handle of its factory and its counts.
+// The most graphics APIs that the plugin lays a factory over.
+enum { TALLY_APIS = 16 };
+
+// A factory of the plugin, which lies over the devices of one graphics API.
+typedef struct TallyFactory {
+    struct TallyState* state;
+    uint32_t api;
+    HaylenHandle handle;
+} TallyFactory;
+
+// What the plugin keeps for the process, which its definition points to: the services that it provides and requires, the owner of its factories, the factories and its counts.
 typedef struct TallyState {
     HaylenServiceProvision provisions[1];
     HaylenServiceRequirement requirements[2];
     HaylenObject lifetimes;
     HaylenObject devices;
     HaylenOwner owner;
-    HaylenHandle factory;
+    TallyFactory factories[TALLY_APIS];
+    size_t factoryCount;
     uint32_t alive;
     uint32_t passes;
     uint32_t commits;
@@ -494,14 +505,16 @@ static void deviceRelease(void* self) {
 }
 
 static HaylenResult factoryPrepare(void* self, const HaylenGpuDeviceFactoryOptions* options, bool* result, HaylenError* error) {
-    const TallyState* state = (const TallyState*)self;
+    const TallyFactory* factory = (const TallyFactory*)self;
+    const TallyState* state = factory->state;
     const HaylenGpuDevicesTable* devices = (const HaylenGpuDevicesTable*)state->devices.table;
-    return devices->prepareUnder(state->devices.self, state->factory, options, result, error);
+    return devices->prepareUnder(state->devices.self, factory->handle, options, result, error);
 }
 
 static HaylenResult factoryCreate(void* self, const HaylenGpuGraphicsDeviceSurface* surface, const HaylenGpuDeviceFactoryOptions* options, HaylenObject* result, HaylenError* error) {
     static const HaylenGpuGraphicsDeviceTable table = {deviceGetApi, deviceGetLanguage, deviceGetCapabilities, deviceGetFormatSupport, deviceGetNativeHandles, deviceGetNativeImage, deviceGetNativeBuffer, deviceBeginNativeScope, deviceEndNativeScope, deviceGetAdapterName, deviceGetFrameTime, deviceSetPassTiming, deviceReadPassTimes, deviceGetInputAge, deviceReadPools, deviceGetSpareBytes, deviceIsLost, deviceMakeBuffer, deviceMakeImage, deviceMakeSampler, deviceMakeProgram, deviceMakePipeline, deviceMakeComputePipeline, deviceMakeView, deviceImportImage, deviceImportFrame, devicePrepareProgram, deviceGetPipelineState, deviceGetPipelineCounts, deviceKeepPipelines, deviceMakeQuerySet, deviceGetOcclusion, deviceContinueHandles, deviceGetLastSlot, deviceDestroyBuffer, deviceDestroyImage, deviceDestroySampler, deviceDestroyProgram, deviceDestroyPipeline, deviceDestroyBundle, deviceDestroyQuerySet, deviceWriteBuffer, deviceCopyBuffer, deviceCopyBlocks, deviceWriteImages, deviceGenerateMipmaps, deviceBeginPass, deviceGetPassTurns, deviceApplyViewport, deviceApplyScissor, deviceApplyPipeline, deviceApplyBindings, deviceApplyUniforms, deviceApplyStencilReference, deviceApplyBlendColor, deviceDraw, deviceDrawIndirect, deviceEndPass, deviceBeginOcclusionQuery, deviceEndOcclusionQuery, deviceBeginBundle, deviceEndBundle, deviceRunBundle, deviceBeginComputePass, deviceApplyComputePipeline, deviceApplyComputeBindings, deviceDispatch, deviceDispatchIndirect, deviceEndComputePass, devicePushDebugGroup, devicePopDebugGroup, deviceCommit, devicePresentWithWindow, deviceWaitForDisplay, deviceCanTakeFrame, devicePaceWindow, deviceTrim, deviceResizeSurface, deviceSetVsync, deviceDetachSurface, deviceAttachSurface, deviceAddSurface, deviceRemoveSurface, deviceReadImage, deviceReadBuffer, deviceGetCaptureSupport, deviceGetDynamicRange, deviceGetGamut, deviceBeginCapture, deviceEndCapture, deviceRelease};
-    TallyState* state = (TallyState*)self;
+    const TallyFactory* factory = (const TallyFactory*)self;
+    TallyState* state = factory->state;
     const HaylenGpuDevicesTable* devices = (const HaylenGpuDevicesTable*)state->devices.table;
     HaylenResult made = HAYLEN_RESULT_OK;
     TallyDevice* device = (TallyDevice*)calloc(1, sizeof *device);
@@ -510,7 +523,7 @@ static HaylenResult factoryCreate(void* self, const HaylenGpuGraphicsDeviceSurfa
     }
 
     device->state = state;
-    made = devices->createUnder(state->devices.self, state->factory, surface, options, &device->under, error);
+    made = devices->createUnder(state->devices.self, factory->handle, surface, options, &device->under, error);
     if (made != HAYLEN_RESULT_OK) {
         free(device);
         return made;
@@ -522,10 +535,10 @@ static HaylenResult factoryCreate(void* self, const HaylenGpuGraphicsDeviceSurfa
     return HAYLEN_RESULT_OK;
 }
 
-// The factory is the state of the plugin, which goes with its definition.
+// The factories live in the state of the plugin, which goes with its definition.
 static void factoryRelease(void* self) {
-    TallyState* state = (TallyState*)self;
-    state->factory = 0;
+    TallyFactory* factory = (TallyFactory*)self;
+    factory->handle = 0;
 }
 
 static uint32_t tallyGetAlive(void* self) {
@@ -543,15 +556,26 @@ static uint32_t tallyGetCommits(void* self) {
     return state->commits;
 }
 
-// Lays the factory over the devices of the API `port`, before the platform starts its device.
+static void tallyCollect(void* user, const void* item) {
+    TallyState* state = (TallyState*)user;
+    const HaylenGpuDevicesApiEntry* entry = (const HaylenGpuDevicesApiEntry*)item;
+    if (state->factoryCount < TALLY_APIS) {
+        state->factories[state->factoryCount].state = state;
+        state->factories[state->factoryCount].api = entry->api;
+        ++state->factoryCount;
+    }
+}
+
+// Lays a factory over the devices of every graphics API of the machine, before the platform starts its device.
 static HaylenResult tallyStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     static const HaylenGpuDeviceFactoryTable factoryTable = {factoryPrepare, factoryCreate, factoryRelease};
     TallyState* state = (TallyState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
     const HaylenGpuDevicesTable* devices = (const HaylenGpuDevicesTable*)state->devices.table;
-    const HaylenObject factory = {&factoryTable, state};
+    const HaylenSink apis = {tallyCollect, state};
     HaylenCoreLifetimesOptions owner;
     HaylenResult result = HAYLEN_RESULT_OK;
+    size_t index = 0;
     (void)kernel;
 
     memset(&owner, 0, sizeof owner);
@@ -561,7 +585,14 @@ static HaylenResult tallyStart(void* self, const HaylenKernel* kernel, HaylenErr
         return result;
     }
 
-    return devices->add(state->devices.self, HAYLEN_GPU_API_PORT, factory, state->owner, &state->factory, error);
+    result = devices->listApis(state->devices.self, apis, error);
+    for (index = 0; result == HAYLEN_RESULT_OK && index < state->factoryCount; ++index) {
+        TallyFactory* factory = &state->factories[index];
+        const HaylenObject object = {&factoryTable, factory};
+        result = devices->add(state->devices.self, factory->api, object, state->owner, &factory->handle, error);
+    }
+
+    return result;
 }
 
 static void tallyStop(void* self) {

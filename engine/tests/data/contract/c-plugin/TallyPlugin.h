@@ -18,7 +18,7 @@ typedef struct TestTallyTable {
     uint32_t (*getCommits)(void* self);
 } TestTallyTable;
 
-// The process entry of the plugin `c-tally`, which wraps the GPU devices of the API `port` in devices written in C11 that count the passes and the frames and pass every call on to the device under them.
+// The process entry of the plugin `c-tally`, which wraps the GPU devices of every graphics API of the machine in devices written in C11 that count the passes and the frames and pass every call on to the device under them.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_tally_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
 #ifdef __cplusplus
