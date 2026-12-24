@@ -393,7 +393,13 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     // The choice that a key makes in the list at the caret while it shows, and the one that an action of the native field makes.
     [[nodiscard]] static std::optional<Choice> findChoice(const KeyEvent& event) noexcept;
-    [[nodiscard]] std::optional<Choice> findChoice(platform::TextInput::Action action) const noexcept;
+    [[nodiscard]] static std::optional<Choice> findChoice(platform::TextInput::Action action) noexcept;
+
+    // Does what a key of the native field asks for.
+    void act(Context& context, platform::TextInput::Action action);
+
+    // Leaves one caret, or ends the editing with one.
+    void collapse(Context& context);
 
     void begin(Context& context, ItemStack::Id target, const math::Rect2D& bounds, bool pressed);
     void end(Context& context);

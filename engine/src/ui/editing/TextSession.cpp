@@ -44,7 +44,7 @@ void TextSession::receiveAction(platform::TextInput::Action value) {
         return;
     }
 
-    action = value;
+    actions.push_back(value);
 }
 
 std::optional<TextEditing::Binding> TextSession::findMove(platform::TextInput::Action value) noexcept {
@@ -180,8 +180,8 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
     keyboardOffset = LayoutContext::roundTo(keyboardLift, frameViewport.getPixelsPerUnit().y * uiScale);
 }
 
-void TextSession::addField(ItemStack::Id id, const math::Rect2D& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions) {
-    fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions, .form = currentForm});
+void TextSession::addField(ItemStack::Id id, const math::Rect2D& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions, bool fieldTypesTabs) {
+    fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions, .form = currentForm, .typesTabs = fieldTypesTabs});
 
     // The texts outlive the frame in the place of their field, so a field whose text did not grow reuses the storage of the frames before.
     if (fieldTexts.size() < fields.size()) {
@@ -230,20 +230,20 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
         pressed = false;
         incoming.clear();
         bases.clear();
-        action.reset();
+        actions.clear();
         command.reset();
         pasted.reset();
         hideEditMenus();
         compositionStart = -1;
         compositionEnd = -1;
         caretRect = entry->bounds;
-        original = editing.getDocument();
     }
 
     options = entry->options;
     form = entry->form;
     bounds = entry->bounds;
     fieldLift = entry->lift;
+    typesTabs = entry->typesTabs;
     activeThisFrame = true;
 
     // A text that the UI, the app or the kind of the editor changed reaches the native field before the edits that came since are taken.
@@ -257,14 +257,6 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
     TextEditing::Result result = takeEdits(editing, time);
     if (!incoming.empty()) {
         return result;
-    }
-
-    // Cancelling brings back the text the field had when it took the focus, before the field lets the editing go.
-    if (action == platform::TextInput::Action::Cancel) {
-        const std::string restored = original.getText(0, original.size());
-        const std::size_t end = core::Utf8::countCodePoints(restored);
-        result.merge(editing.take(restored, end, end, time));
-        keepText(editing, true);
     }
 
     const TextEditing::Result commanded = activated ? TextEditing::Result{} : runCommand(editing, time);
@@ -536,11 +528,13 @@ void TextSession::hideEditMenus() {
 }
 
 std::optional<platform::TextInput::Action> TextSession::takeAction(ItemStack::Id id) {
-    if (id != active) {
+    if (id != active || actions.empty()) {
         return std::nullopt;
     }
 
-    return std::exchange(action, std::nullopt);
+    const platform::TextInput::Action action = actions.front();
+    actions.erase(actions.begin());
+    return action;
 }
 
 std::optional<std::pair<int, int>> TextSession::getComposition(ItemStack::Id id) const {
@@ -575,7 +569,7 @@ void TextSession::publish() {
     if (published && input.getEditedField() != published->id) {
         yielded = active;
         published.reset();
-        action = platform::TextInput::Action::Dismissed;
+        actions.assign(1, platform::TextInput::Action::Dismissed);
     }
 
     const bool composing = compositionStart >= 0 && compositionEnd > compositionStart;
@@ -584,7 +578,7 @@ void TextSession::publish() {
         active = 0;
         incoming.clear();
         bases.clear();
-        action.reset();
+        actions.clear();
         command.reset();
         pasted.reset();
         menuRequest.reset();

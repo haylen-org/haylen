@@ -654,12 +654,7 @@ void TextEditor::applySteps(Context& context) {
 
         context.getBackend().getTextSession().getHandles().hide();
         if (step.kind == Step::Kind::Collapse) {
-            const text::Selection& selection = editing.getSelection();
-            if (selection.size() > 1) {
-                note(context, editing.select(text::Selection({selection.getMain()})));
-            } else {
-                end(context);
-            }
+            collapse(context);
         } else if (step.kind == Step::Kind::Choose) {
             if (isChoosing()) {
                 note(context, choose(context, step.choice));
@@ -753,7 +748,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     TextSession& session = context.getBackend().getTextSession();
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false, .choosing = isChoosing(), .rowMoves = true};
     if (!readOnly) {
-        session.addField(editorId, bounds, context.getKeyboardLift(), input);
+        session.addField(editorId, bounds, context.getKeyboardLift(), input, true);
     }
 
     // A press on the editor, a right click, the navigation or the app start the editing, and a press anywhere else or a focus that moves to another target ends it.
@@ -835,13 +830,8 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         if (!readOnly) {
             takeNative(context, session.synchronize(editorId, editing, changedThisFrame, now));
             moveByRows(context, session, editorId);
-            if (const std::optional<platform::TextInput::Action> action = session.takeAction(editorId)) {
-                const std::optional<Choice> choice = findChoice(*action);
-                if (choice) {
-                    note(context, choose(context, *choice));
-                } else {
-                    end(context);
-                }
+            while (const std::optional<platform::TextInput::Action> action = session.takeAction(editorId)) {
+                act(context, *action);
             }
         }
     }
@@ -1424,7 +1414,8 @@ bool TextEditor::handleKey(InputContext&, const KeyEvent& event) {
         return true;
     }
 
-    if (nativeInput) {
+    // The native field types and moves the caret itself, while the keys that the app posts never reach it.
+    if (nativeInput && !event.posted) {
         return TextEditing::isNativeKey(event.key);
     }
 
@@ -1472,7 +1463,7 @@ bool TextEditor::handleKey(InputContext&, const KeyEvent& event) {
 
 // Characters below the space and delete are no text, such as the control characters that some systems report next to the keys that type them.
 bool TextEditor::handleText(InputContext&, const TextEvent& event) {
-    if (!editingNow || nativeInput || event.kind != TextEvent::Kind::Character) {
+    if (!editingNow || (nativeInput && !event.posted) || event.kind != TextEvent::Kind::Character) {
         return false;
     }
 
@@ -1519,8 +1510,7 @@ std::optional<TextEditor::Choice> TextEditor::findChoice(const KeyEvent& event) 
     }
 }
 
-// The native field leaves the keys of the list to the editor while it chooses, and the escape key that cancels its editing closes the list first.
-std::optional<TextEditor::Choice> TextEditor::findChoice(platform::TextInput::Action action) const noexcept {
+std::optional<TextEditor::Choice> TextEditor::findChoice(platform::TextInput::Action action) noexcept {
     switch (action) {
     case platform::TextInput::Action::PreviousChoice:
         return Choice::Previous;
@@ -1529,9 +1519,33 @@ std::optional<TextEditor::Choice> TextEditor::findChoice(platform::TextInput::Ac
     case platform::TextInput::Action::Choose:
         return Choice::Accept;
     case platform::TextInput::Action::Cancel:
-        return isChoosing() ? std::optional(Choice::Close) : std::nullopt;
+        return Choice::Close;
     default:
         return std::nullopt;
+    }
+}
+
+// The keys do in the native field what they do without one: the ones of the list choose while it shows, tab types a tab and escape leaves one caret or ends the editing. A choice that comes after the list closed does nothing.
+void TextEditor::act(Context& context, platform::TextInput::Action action) {
+    using Action = platform::TextInput::Action;
+    const std::optional<Choice> choice = findChoice(action);
+    if (choice && isChoosing()) {
+        note(context, choose(context, *choice));
+    } else if (action == Action::Cancel) {
+        collapse(context);
+    } else if (action == Action::Next) {
+        note(context, type(context, "\t"));
+    } else if (!choice) {
+        end(context);
+    }
+}
+
+void TextEditor::collapse(Context& context) {
+    const text::Selection& selection = editing.getSelection();
+    if (selection.size() > 1) {
+        note(context, editing.select(text::Selection({selection.getMain()})));
+    } else {
+        end(context);
     }
 }
 

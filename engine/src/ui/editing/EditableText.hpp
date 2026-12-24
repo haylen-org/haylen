@@ -241,6 +241,9 @@ class EditableText final : public LoupeSource {
     // Makes the moves by rows that the person asked of the native field, in the text or in the list that the field leads.
     void moveByRows(Context& context, TextSession& session);
 
+    // Brings back the text the field had when the editing started, as a cancel does.
+    void restore(Context& context);
+
     // Notes the result of an edit: what changed for the platform and the blink, the handles that typing hides, and the text that a copy or a cut put on the clipboard.
     void note(Context& context, const TextEditing::Result& result);
 

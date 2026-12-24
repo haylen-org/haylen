@@ -141,8 +141,13 @@ class TextSession final {
         return keyboardLift != keyboardTarget;
     }
 
-    // Declares a text field drawn this frame before it edits, with the keyboard lift that moved it up from where its GUI laid it out.
-    void addField(ItemStack::Id id, const math::Rect2D& bounds, float lift, const platform::TextInput::Options& options);
+    // Declares a text field drawn this frame before it edits, with the keyboard lift that moved it up from where its GUI laid it out. A field that `typesTabs` takes the tab key of the native field as an action, and the key moves the focus on from every other field.
+    void addField(ItemStack::Id id, const math::Rect2D& bounds, float lift, const platform::TextInput::Options& options, bool typesTabs = false);
+
+    // Whether the field being edited types the tab key.
+    [[nodiscard]] bool isTypingTabs() const noexcept {
+        return typesTabs;
+    }
 
     // Keeps the text that a field declared in this frame holds once it drew, which the platform hears with the fields on screen.
     void setFieldText(ItemStack::Id id, std::string_view value);
@@ -163,7 +168,7 @@ class TextSession final {
         return id != 0 && id == submittedForm;
     }
 
-    // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies the edits of the native field up to the next move of the caret that `takeMove` hands out, the cancel that brings back the text the field had when it took the focus, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
+    // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies the edits of the native field up to the next move of the caret that `takeMove` hands out, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
     TextEditing::Result synchronize(ItemStack::Id id, TextEditing& editing, bool changed, double time);
 
     // Returns the next move of the caret between the rows that the person asked of the native field, once `synchronize` applied the edits before it, which the field makes in the text as it shows and then synchronizes again. A move while nothing waits is nothing.
@@ -225,7 +230,7 @@ class TextSession final {
         return options;
     }
 
-    // Hands the editor of a field the action waiting for it. A cancel already brought back the text the field had when it took the focus.
+    // Hands the editor of a field the next action waiting for it, in the order they came.
     [[nodiscard]] std::optional<platform::TextInput::Action> takeAction(ItemStack::Id id);
 
     // Returns the code point range of the text of the field that the input method composes, or nothing when it composes nothing there.
@@ -265,6 +270,7 @@ class TextSession final {
         float lift = 0.0F;
         platform::TextInput::Options options;
         std::uint64_t form = 0;
+        bool typesTabs = false;
     };
 
     // The revisions whose edits may still arrive after the UI replaced them.
@@ -328,7 +334,7 @@ class TextSession final {
     std::vector<platform::TextInput::Edit> autofills;
     TextHandles handles;
     const LoupeSource* loupeSource = nullptr;
-    std::optional<platform::TextInput::Action> action;
+    std::vector<platform::TextInput::Action> actions;
     std::optional<platform::TextInput::EditCommand> command;
     std::optional<std::string> pasted;
     ItemStack::Id focusTarget = 0;
@@ -338,6 +344,7 @@ class TextSession final {
     bool systemMenuShown = false;
     ItemStack::Id active = 0;
     bool activeThisFrame = false;
+    bool typesTabs = false;
 
     // The field whose native input another editor took, such as the field of a plugin, which publishes nothing until it stops editing.
     ItemStack::Id yielded = 0;
@@ -345,7 +352,6 @@ class TextSession final {
     std::uint64_t revision = 0;
     std::uint64_t textRevision = 0;
     std::string text;
-    text::Document original;
     TextWindow window;
     std::size_t windowedSize = 0;
     int windowStart = 0;

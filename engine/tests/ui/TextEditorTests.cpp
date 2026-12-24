@@ -412,6 +412,32 @@ TEST_F(TextEditorTest, HandsTheNativeFieldAWindowOfALongDocument) {
     EXPECT_EQ(value.size(), makeLines(100000).size() + 1);
 }
 
+// Tab and escape of a native field do in the editor what they do without one: tab types a tab instead of moving the focus on, and escape leaves the main caret and then ends the editing with the text that the person typed.
+TEST_F(TextEditorTest, TypesATabAndKeepsTheTextOnEscapeInTheNativeField) {
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mountEditor({{"value", "a\nb"}});
+    run(*gui, "focus");
+    run(*gui, "goToLine", {{"line", 1}});
+    platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
+    ASSERT_FALSE(input.getPublished().empty());
+    const std::uint64_t field = input.getPublished().back().id;
+    // clang-format off
+    const auto act = [&](platform::TextInput::Action action) {
+        getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = field}, .textAction = action});
+        frames(2);
+    };
+    // clang-format on
+
+    run(*gui, "addCaretBelow");
+    act(platform::TextInput::Action::Next);
+    EXPECT_EQ(getValue(*gui), "\ta\n\tb");
+    act(platform::TextInput::Action::Cancel);
+    EXPECT_TRUE(input.isEditing());
+    act(platform::TextInput::Action::Cancel);
+    EXPECT_FALSE(input.isEditing());
+    EXPECT_EQ(getValue(*gui), "\ta\n\tb");
+}
+
 // An input method composes at the caret of a long document through the window of the native field: the composed text shows as it grows, the field is not published again while the composition runs, and the committed text takes its place.
 TEST_F(TextEditorTest, ComposesWithAnInputMethodInsideTheWindowOfALongDocument) {
     getFixture().device().setNativeTextInput(true);

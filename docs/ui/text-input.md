@@ -29,8 +29,8 @@ The revision grows only when the UI itself changes the field. That happens when 
 Return, tab and escape of the native field arrive as actions:
 
 - Submit reports `submit` and lets the field go. A return key labelled next moves the editing to the next text field of the form of the field, or to the next field outside every form, in the order the fields draw, as the keyboards of phones do. The native field keeps editing meanwhile, so the keyboard stays open. The last field of a form reports `submit` instead, which sends the form.
-- Next, the tab of a hardware keyboard, moves the focus to the next control, like tab.
-- Cancel brings back the text that the field had when it took the focus, and lets the field go.
+- Next, the tab of a hardware keyboard, moves the focus to the next control, like tab. A `textEditor` and a `codeEditor` type a tab instead.
+- Cancel brings back the text that the field had when it took the focus, and lets the field go. A `textEditor` and a `codeEditor` keep the text: cancel closes the list of suggestions, then leaves only the main caret, and then lets the editor go.
 - A move between the rows of a text, such as the up arrow, moves the caret in the UI and goes on editing, as the next section describes.
 - A choice in a list at the caret, such as the suggestions of a [code editor](text-editor.md#language-services), belongs to the UI. While the list shows, the field publishes itself with `choosing`, and the native field sends the up and down arrows as `previousChoice` and `nextChoice`, and the return and tab keys as `choose`, instead of moving its caret or typing.
 - A keyboard that the user closed lets the field go and keeps its text on iOS, iPadOS and the web, where the system ends the editing with it. On Android the field keeps editing, as a native field keeps the focus, and back lets it go.

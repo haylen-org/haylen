@@ -384,6 +384,11 @@ void EditableText::moveByRows(Context& context, TextSession& session) {
     }
 }
 
+void EditableText::restore(Context& context) {
+    const std::size_t end = core::Utf8::countCodePoints(original);
+    note(context, editing.take(original, end, end, now));
+}
+
 // Characters that follow each other type as one insert, and every key that edits moves on screen through the view as the text shows after the steps before it.
 void EditableText::applySteps(Context& context, bool& submitted, bool& cancelled) {
     std::string& typed = context.getFrameText();
@@ -410,8 +415,7 @@ void EditableText::applySteps(Context& context, bool& submitted, bool& cancelled
         if (step.kind == Step::Kind::Submit) {
             submitted = true;
         } else if (step.kind == Step::Kind::Cancel) {
-            const std::size_t end = core::Utf8::countCodePoints(original);
-            note(context, editing.take(original, end, end, now));
+            restore(context);
             cancelled = true;
         } else {
             const std::string clipboard = step.command == TextEditing::Command::Paste ? context.getBackend().getSystem().getClipboard() : std::string();
@@ -698,8 +702,12 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         note(context, session.synchronize(id, editing, changedThisFrame, now));
         moveByRows(context, session);
         if (const std::optional<platform::TextInput::Action> action = session.takeAction(id)) {
+            if (action == platform::TextInput::Action::Cancel) {
+                restore(context);
+                cancelled = true;
+            }
+
             submitted = submitted || action == platform::TextInput::Action::Submit;
-            cancelled = cancelled || action == platform::TextInput::Action::Cancel;
             end(context);
         }
     }

@@ -340,7 +340,7 @@ void Backend::takePointerInputs(float seconds) {
     pointer.advance(seconds);
 }
 
-// Tab moves on to the next control, as a physical keyboard does, while the editor of the field applies a submit, cancel or dismiss itself. A return key labelled `next` moves the editing to the next field of the form, as the keyboards of phones do, and submits the field that is the last of its form.
+// Tab moves on to the next control, as a physical keyboard does, unless the field types it, while the editor of the field applies a submit, cancel or dismiss itself. A return key labelled `next` moves the editing to the next field of the form, as the keyboards of phones do, and submits the field that is the last of its form.
 void Backend::handleTextAction(const TextEvent& event) {
     const std::uint64_t field = textSession->getActiveField();
     if (field == 0 || event.edit.field != field) {
@@ -353,7 +353,7 @@ void Backend::handleTextAction(const TextEvent& event) {
         return;
     }
 
-    if (action != platform::TextInput::Action::Next) {
+    if (action != platform::TextInput::Action::Next || textSession->isTypingTabs()) {
         textSession->receiveAction(action);
         return;
     }
