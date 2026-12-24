@@ -267,7 +267,7 @@ Returns the light of every probe as a new `FloatBuffer` in the layout that `ligh
 
 ### probes:sample(place)
 
-Returns the [`LightHarmonics3D`](#lightharmonics3d) at a `place` of the grid, a `Vec3` from 0 to 1 along each of its axes, blended between the eight probes around it as the renderer blends them. A place outside takes the light of the nearest side, and a place whose probes all weigh 0 takes none.
+Returns the [`LightHarmonics3D`](#lightharmonics3d) at a `place` of the grid, a `Vec3` from 0 to 1 along each of its axes, blended between the eight probes around it as the renderer blends them. A place outside takes the light of the nearest side, and a place whose probes all weigh 0 takes none. A place that is not finite raises `The place in a grid of light probes must hold finite numbers.`
 
 ## TimeOfDay3D
 
@@ -350,6 +350,7 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `A grid of <count> probes takes one weight for each of them, not <count>.` | Raised by `lighting3d.newLightProbes` for `weights` that do not fit the counts. |
 | `The light of the probes of a grid must hold finite numbers.` | Raised by `lighting3d.newLightProbes` for light that is not finite. |
 | `The weights of the probes of a grid must be from 0 to 1.` | Raised by `lighting3d.newLightProbes` for a weight outside its range. |
+| `The place in a grid of light probes must hold finite numbers.` | Raised by `probes:sample` for a place with a number that is not finite. |
 | `The latitude of a time of day must be from -pi / 2, the south pole, to pi / 2, the north pole.` | Raised by `lighting3d.timeOfDay`, the `latitude` of a `TimeOfDay3D` and the `timeOfDay3d` component for a latitude past a pole. |
 | `A time of day takes finite numbers.` | Raised by the same for a number that is not finite. |
 | `The IES file "<name>" <reason>.` | Raised by `lighting3d.newLightProfile` and a load of a `lightProfile3d` asset for a text that is no IES file that Haylen reads, as [LightProfile3D](#lightprofile3d) explains. |

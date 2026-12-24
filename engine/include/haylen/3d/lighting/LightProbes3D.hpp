@@ -57,8 +57,8 @@ class LightProbes3D final {
         return static_cast<std::size_t>((y * counts[2] + z) * counts[0] + x);
     }
 
-    // The light at a place of the grid, from 0 to 1 along each of its axes, blended between the eight probes around it as the renderer blends them. A place outside takes the light of the nearest side, and a place whose probes all weigh 0 takes none.
-    [[nodiscard]] LightHarmonics3D sample(math::Vec3 place) const noexcept;
+    // The light at a place of the grid, from 0 to 1 along each of its axes, blended between the eight probes around it as the renderer blends them. A place outside takes the light of the nearest side, and a place whose probes all weigh 0 takes none. Throws `std::invalid_argument` for a place that is not finite.
+    [[nodiscard]] LightHarmonics3D sample(math::Vec3 place) const;
 
     [[nodiscard]] bool operator==(const LightProbes3D& other) const noexcept {
         return state == other.state;

@@ -60,7 +60,11 @@ std::array<int, 3> LightProbes3D::readCounts(math::Vec3 value) {
     return counts;
 }
 
-LightHarmonics3D LightProbes3D::sample(math::Vec3 place) const noexcept {
+LightHarmonics3D LightProbes3D::sample(math::Vec3 place) const {
+    if (!place.isFinite()) {
+        throw std::invalid_argument("The place in a grid of light probes must hold finite numbers.");
+    }
+
     // clang-format off
     const auto locate = [](float value, int count) {
         const float cell = std::clamp(value, 0.0F, 1.0F) * static_cast<float>(count - 1);

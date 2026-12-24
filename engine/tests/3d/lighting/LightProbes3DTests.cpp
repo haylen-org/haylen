@@ -71,4 +71,9 @@ TEST_F(LightProbes3DTest, RefusesProbesThatDoNotFillTheirGrid) {
     EXPECT_THROW(static_cast<void>(LightProbes3D::readCounts({2.5F, 2.0F, 2.0F})), std::invalid_argument);
 }
 
+// A place without a number, such as one that an app divided by a size of 0, reads no probe outside the grid.
+TEST_F(LightProbes3DTest, RefusesAPlaceThatIsNotFinite) {
+    EXPECT_THROW(static_cast<void>(LightProbes3D(makePlaces()).sample({0.5F, std::numeric_limits<float>::quiet_NaN(), 0.5F})), std::invalid_argument);
+}
+
 } // namespace haylen::lighting3d
