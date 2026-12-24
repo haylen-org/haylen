@@ -880,19 +880,21 @@ void Gui::relayout(LayoutContext& layout, Component& node) {
     }
 
     Context& context = layout.getContext();
+    std::optional<float> textScaleBound;
     for (Ancestor& ancestor : ancestors | std::views::reverse) {
         ancestor.writing = ancestor.node->pushWriting(context);
         ancestor.styled = ancestor.node->pushStyle(context, false, true);
+        if (const std::optional<float>& limit = ancestor.node->getCommon().maxTextScale) {
+            textScaleBound = std::min(textScaleBound.value_or(*limit), *limit);
+        }
     }
 
+    const Context::TextScaleScope textScale(context, textScaleBound);
     ++layout.getStats().roots.change;
     node.arrange(layout, *rect);
 
     for (const Ancestor& ancestor : ancestors) {
-        if (ancestor.styled) {
-            context.popStyle();
-        }
-
+        Component::popStyles(context, ancestor.styled);
         if (ancestor.writing) {
             context.popWriting();
         }

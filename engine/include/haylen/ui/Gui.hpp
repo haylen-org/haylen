@@ -266,11 +266,11 @@ class Gui final {
         friend bool operator==(const Surroundings&, const Surroundings&) = default;
     };
 
-    // A node above a relayout root with what it pushed, so the root lays out in the theme, style and direction of the nodes around it.
+    // A node above a relayout root with what it pushed, so the root lays out in the theme, style, direction and text scale of the nodes around it.
     struct Ancestor {
         Component* node = nullptr;
         bool writing = false;
-        bool styled = false;
+        int styled = 0;
     };
 
     // Lays the GUI out in the area before it draws: the whole tree when the area, the screen or the layout environment changed, and otherwise only the subtrees of the relayout roots that its nodes listed as they changed.

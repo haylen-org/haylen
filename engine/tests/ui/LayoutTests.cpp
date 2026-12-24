@@ -9,11 +9,14 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Placement.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/UiFixture.hpp"
@@ -179,6 +182,27 @@ TEST_F(LayoutTest, KeepsTheWidthOfTheControlOfAFormField) {
     frames(2);
     EXPECT_EQ(getBounds(*gui, "narrow").width, 220.0F);
     EXPECT_EQ(getBounds(*gui, "narrow").getRight(), getBounds(*gui, "rows").getRight());
+}
+
+// A change inside a node of a fixed size lays out only that node, in the theme, the style and the bound of the text scale of the nodes around it, and nothing of theirs reaches the GUIs that lay out after it.
+TEST_F(LayoutTest, LaysOutAChangeUnderTheNodesAroundItAlone) {
+    getUi().addTheme(getEngine(), core::JsonReader(core::Json::parse(R"({"name": "tall", "metrics": {"controlHeight": 200}})"), "theme.json"));
+    // clang-format off
+    auto page = mount(R"({"kind": "column", "theme": "tall", "maxTextScale": 1, "style": {"size": 40}, "children": [
+        {"kind": "stack", "width": 400, "height": 300, "children": [{"kind": "label", "id": "line", "text": "One", "align": "start"}]}
+    ]})");
+    // clang-format on
+    auto other = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play", "align": "start"}]})", Placement::Screen, 1);
+    getUi().setTextScale(2.0F);
+    frames(2);
+    const float line = getBounds(*page, "line").height;
+    const float play = getBounds(*other, "play").height;
+
+    page->set("line", {{"text", "Two"}});
+    other->set("play", {{"text", "Go"}});
+    frames(2);
+    EXPECT_EQ(getBounds(*page, "line").height, line);
+    EXPECT_EQ(getBounds(*other, "play").height, play);
 }
 
 // A scroll that fills stretches a child shorter than its area to the whole area, so the children that grow share the room, and scrolls the child once it is longer.
