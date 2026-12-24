@@ -46,6 +46,7 @@ class LightmapSeams3D final {
     [[nodiscard]] static std::vector<std::uint8_t> cover(const MeshData3D& mesh, std::span<const std::uint32_t> corners, const MeshTools3D::Lightmap& lightmap);
     [[nodiscard]] static std::vector<std::uint32_t> findRing(const std::vector<std::uint8_t>& filled, std::span<const std::uint32_t> from, int width, int height);
     static void fillTexel(std::uint32_t texel, const std::vector<std::uint8_t>& filled, const MeshTools3D::Lightmap& lightmap, std::span<float> value);
+    [[nodiscard]] static math::Vec2 clamp(math::Vec2 coordinates) noexcept;
     [[nodiscard]] static Footprint sample(math::Vec2 coordinates, const MeshTools3D::Lightmap& lightmap) noexcept;
     static void pull(const Pair& pair, std::span<float> texels) noexcept;
 };

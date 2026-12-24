@@ -107,6 +107,10 @@ void LightmapSeams3D::dilate(const MeshData3D& mesh, std::span<const std::uint32
     }
 }
 
+math::Vec2 LightmapSeams3D::clamp(math::Vec2 coordinates) noexcept {
+    return {std::clamp(coordinates.x, 0.0F, 1.0F), std::clamp(coordinates.y, 0.0F, 1.0F)};
+}
+
 LightmapSeams3D::Footprint LightmapSeams3D::sample(math::Vec2 coordinates, const MeshTools3D::Lightmap& lightmap) noexcept {
     const float x = std::clamp(coordinates.x * static_cast<float>(lightmap.width) - 0.5F, 0.0F, static_cast<float>(lightmap.width - 1));
     const float y = std::clamp(coordinates.y * static_cast<float>(lightmap.height) - 0.5F, 0.0F, static_cast<float>(lightmap.height - 1));
@@ -143,12 +147,16 @@ void LightmapSeams3D::stitch(std::span<const Seam> seams, const MeshTools3D::Lig
     const math::Vec2 size{static_cast<float>(lightmap.width), static_cast<float>(lightmap.height)};
     std::vector<Pair> pairs;
     for (const Seam& seam : seams) {
+        // A sampler reads the edge of the lightmap for every place past it, so the ends of a seam hold to the lightmap.
+        const std::array<math::Vec2, 2> first{clamp(seam.first[0]), clamp(seam.first[1])};
+        const std::array<math::Vec2, 2> second{clamp(seam.second[0]), clamp(seam.second[1])};
+
         // Two points for each texel that the longer side crosses reach every texel that a sampler reads along the seam.
-        const float length = std::max(((seam.first[1] - seam.first[0]) * size).getLength(), ((seam.second[1] - seam.second[0]) * size).getLength());
+        const float length = std::max(((first[1] - first[0]) * size).getLength(), ((second[1] - second[0]) * size).getLength());
         const int steps = std::max(static_cast<int>(std::ceil(length * 2.0F)), 1);
         for (int step = 0; step <= steps; ++step) {
             const float t = static_cast<float>(step) / static_cast<float>(steps);
-            Pair pair{.first = sample(math::Vec2::lerp(seam.first[0], seam.first[1], t), lightmap), .second = sample(math::Vec2::lerp(seam.second[0], seam.second[1], t), lightmap)};
+            Pair pair{.first = sample(math::Vec2::lerp(first[0], first[1], t), lightmap), .second = sample(math::Vec2::lerp(second[0], second[1], t), lightmap)};
             pair.weight = std::inner_product(pair.first.shares.begin(), pair.first.shares.end(), pair.first.shares.begin(), 0.0F) + std::inner_product(pair.second.shares.begin(), pair.second.shares.end(), pair.second.shares.begin(), 0.0F);
             pairs.push_back(pair);
         }
