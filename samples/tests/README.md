@@ -1192,7 +1192,7 @@ Hot reload while the project runs in development, with "haylen app run samples/t
 
 #### Files and storage (FIL)
 
-The files of the package, the user folder through "haylen.storage", save slots, versions of saves, the state an app resumes and the folder of an app group. The tests are in `source/categories/files/`.
+The files of the package, the user folder through "haylen.storage", save slots, versions of saves, the saves that two devices share, the state an app resumes and the folder of an app group. The tests are in `source/categories/files/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1202,6 +1202,7 @@ The files of the package, the user folder through "haylen.storage", save slots, 
 | `FIL-007` | Save versions | A slot of version 1 read by version 3 through migrations, the backup of every write, a damaged slot that its backup replaces and a slot moved to another device. |  |
 | `FIL-008` | Resume state | A screen and coins that a launch after the system ended the app in the background finds again, with how long ago the app left. |  |
 | `FIL-009` | App group | A note in the folder that the app shares with its extensions, written and read back, which the widget of "native-demo" shows on the Home Screen of an iPhone or an iPad. | macos |
+| `FIL-010` | Two devices | A phone and a tablet that both played while they were offline, over a save backend in the memory of "native-demo": what each one holds, the state that every push and pull answered, and the player who chooses which save stays or merges both. |  |
 
 #### Localization (LOC)
 

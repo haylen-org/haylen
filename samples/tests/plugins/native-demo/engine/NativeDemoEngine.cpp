@@ -10,6 +10,7 @@
 
 #include <haylen/contract/c/HaylenContractVersion.h>
 #include <haylen/contract/c/HaylenNet.h>
+#include <haylen/contract/c/HaylenStorage.h>
 #include <haylen/contract/c/HaylenXr.h>
 #include <nlohmann/json.hpp>
 
@@ -38,7 +39,9 @@ HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
     part->requirements[3].resolved = &part->xrRuntimes;
     part->requirements[4].service = Contract::text(NativeDemoProcess::kEngines);
     part->requirements[4].resolved = &part->engines;
-    part->services.require(std::span(part->requirements).subspan<5>());
+    part->requirements[5].service = Contract::text(HAYLEN_STORAGE_SAVE_BACKENDS_SERVICE);
+    part->requirements[5].resolved = &part->saveBackends;
+    part->services.require(std::span(part->requirements).subspan<6>());
 
     // The runtime of augmented reality moves its sessions before the XR plugin reads them in the same frame.
     part->arHook.stage = Contract::text("haylen.stage.platform");
@@ -80,6 +83,11 @@ HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel*, HaylenErro
     const HaylenResult networked = plugin->addNetwork(error);
     if (networked != HAYLEN_RESULT_OK) {
         return networked;
+    }
+
+    const HaylenResult saved = plugin->addSaves(error);
+    if (saved != HAYLEN_RESULT_OK) {
+        return saved;
     }
 
     const HaylenResult handled = plugin->addHandler(error);
@@ -140,6 +148,13 @@ HaylenResult NativeDemoEngine::addNetwork(HaylenError* error) {
 
     const auto* matchmakerTable = static_cast<const HaylenNetMatchmakersTable*>(matchmakers.table);
     return matchmakerTable->add(matchmakers.self, Contract::text("native-demo.Lobbies"), lobbies.getObject(), services.getOwner(), &handle, error);
+}
+
+// The backend stays until the engine stops the part, as the network does.
+HaylenResult NativeDemoEngine::addSaves(HaylenError* error) {
+    HaylenHandle handle = 0;
+    const auto* table = static_cast<const HaylenStorageSaveBackendsTable*>(saveBackends.table);
+    return table->add(saveBackends.self, Contract::text("native-demo.Saves"), saves.getObject(), services.getOwner(), &handle, error);
 }
 
 // The handlers of the engine answer before the native parts of the platform, so the part answers this method on every platform.
