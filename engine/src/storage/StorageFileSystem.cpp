@@ -2,16 +2,15 @@
 
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
 #include <format>
 #include <stdexcept>
+#include <vector>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/io/PackageClient.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/storage/UserStorage.hpp"
-#include "io/FolderBounds.hpp"
 #include "io/LentPackageReader.hpp"
 
 namespace haylen::storage {
@@ -48,9 +47,8 @@ std::string StorageFileSystem::locate(std::string_view address) {
     }
 }
 
-bool StorageFileSystem::isInside(const std::string& path) const {
-    const std::filesystem::path& root = files.getRoot();
-    return io::FolderBounds(root).holds(root / path);
+io::FolderBounds StorageFileSystem::getBounds() const {
+    return io::FolderBounds(files.getRoot());
 }
 
 std::string StorageFileSystem::requireFile(std::string_view address) const {
@@ -59,7 +57,7 @@ std::string StorageFileSystem::requireFile(std::string_view address) const {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The storage of the app holds no file at the address \"{}\".", address));
     }
 
-    if (!isInside(path)) {
+    if (!getBounds().holds(files.getRoot() / path)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The address \"{}\" names a link that leads out of the storage of the app. Copy the file into the storage.", address));
     }
 
@@ -67,8 +65,14 @@ std::string StorageFileSystem::requireFile(std::string_view address) const {
 }
 
 void StorageFileSystem::list(std::string_view directory, HaylenSink sink) {
-    for (const std::string& path : files.list(locate(directory))) {
-        if (!isInside(path)) {
+    const std::vector<std::string> paths = files.list(locate(directory));
+    if (paths.empty()) {
+        return;
+    }
+
+    const io::FolderBounds bounds = getBounds();
+    for (const std::string& path : paths) {
+        if (!bounds.holds(files.getRoot() / path)) {
             continue;
         }
 
@@ -80,7 +84,7 @@ void StorageFileSystem::list(std::string_view directory, HaylenSink sink) {
 
 bool StorageFileSystem::exists(std::string_view path) {
     const std::string located = locate(path);
-    return !located.empty() && files.exists(located) && isInside(located);
+    return !located.empty() && files.exists(located) && getBounds().holds(files.getRoot() / located);
 }
 
 std::uint64_t StorageFileSystem::getSize(std::string_view path) {

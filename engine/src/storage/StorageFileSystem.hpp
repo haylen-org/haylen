@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/io/PackageProvider.hpp"
+#include "io/FolderBounds.hpp"
 
 namespace haylen::storage {
 
@@ -39,8 +40,8 @@ class StorageFileSystem final : public io::PackageProvider {
     // Returns the path in the storage of a file that is there. Throws the result `notFound` for an address without a file and `invalid` for one that a link leads out of the storage.
     [[nodiscard]] std::string requireFile(std::string_view address) const;
 
-    // Whether a file of the storage lies in its folder once every link is followed.
-    [[nodiscard]] bool isInside(const std::string& path) const;
+    // The bounds of the folder of the storage, which hold a file once every link of its path is followed.
+    [[nodiscard]] io::FolderBounds getBounds() const;
 
     const UserStorage& files;
 };
