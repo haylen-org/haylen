@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, which builds main, runs the engine and GPU tests and the captures, and compiles the shaders of the lines, after it stood idle on 2026-12-23 from 05:55 to about 11:50 | €90.30 before tax: €26.10 for haylen-mac-1, €40.40 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-23 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-23 02:42, when haylen-batch-mac4 was deleted
+Last updated: 2026-12-24 05:35, when the cache bucket was measured
 
 ## 🏃 Running Now
 
@@ -68,7 +68,7 @@ Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner s
 | 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate) | The disk of the deallocated VM | US$9.80 | US$0.33 | US$5.90 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
-| 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
+| 🟡 | Cache bucket | None set, the owner decides | About US$36 (estimate): US$10 for the 693 GB of today and US$26 for 5.8 million written objects | The size and the count of the bucket on 2026-12-24 at the list prices of Cloudflare R2 | | Runs of CI alone add to it | About US$36, and less in January, since the objects expire after 30 days |
 | 🟡 | 🟣 Scaleway | The runners that the owner approved to the end of January | €90.30 before tax | The consumption of Scaleway of 2026-12-23 | | €5.30 | About €137 with haylen-batch-mac3 to the end of the month |
 | 🟡 | **Total** | US$310 on AWS, with the Mac of Scaleway beside it | About US$296 on AWS and €90.30 on Scaleway | | About US$14 on AWS | | About US$298 on AWS and €137 on Scaleway |
 
@@ -203,7 +203,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 | --- | --- | --- | --- | --- | --- | --- |
 | ⚪ | 🔶 AWS EC2 | haylen-batch-linux-20261126-2037 and its snapshot | Prepared image | us-east-1 | The Linux batch machines start warm from it | US$1 |
 | ⚪ | 🔷 Azure | haylen-batch-windows with its OS disk, NIC, NSG and VNet | Deallocated VM | eastus2 | The Windows GPU batch machine with its toolchains | US$5.90 (the disk) |
-| ⚪ | Cache bucket | haylen-ci on Cloudflare R2 | Bucket | ENAM | The compiler cache and the dependency caches, objects expire after 30 days | Storage plus operations |
+| ⚪ | Cache bucket | haylen-ci on Cloudflare R2 | Bucket | ENAM | The compiler cache and the dependency caches, objects expire after 30 days. On 2026-12-24 it holds 5.8 million objects with 693 GB under the prefix of the compiler cache | About US$10 at the size of 2026-12-24, plus US$4.50 for each million of writes (estimate) |
 
 ## 📏 Quotas
 
