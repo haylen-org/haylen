@@ -192,6 +192,7 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
 
     Body::Options made{
         .motionQuality = body.getMotionQuality(),
+        .locks = body.getMotionLocks(),
         .linearDamping = body.getLinearDamping(),
         .angularDamping = body.getAngularDamping(),
         .gravityScale = body.getGravityScale(),
@@ -201,6 +202,11 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
         .restitution = body.getRestitution(),
         .frictionCombine = body.getFrictionCombine(),
         .restitutionCombine = body.getRestitutionCombine(),
+        .sleepEnabled = body.isSleepEnabled(),
+        .sensor = body.isSensor(),
+        .collideWithStatic = body.isCollidingWithStatic(),
+        .enhancedInternalEdgeRemoval = body.hasEnhancedInternalEdgeRemoval(),
+        .enabled = body.isEnabled(),
         .filter = body.getFilter(),
         .events = body.getEvents(),
     };

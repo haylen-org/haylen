@@ -24,7 +24,7 @@ namespace haylen::physics3d {
 class Backend;
 class World;
 
-// Breaks dynamic bodies of a 3D world into pieces when a hit carries enough energy, in C++ after every step. A body breaks into the pieces it was given, such as the pieces that `haylen app bake fracture` wrote into a glTF file, or into convex pieces cut through the point of the hit. The pieces take the place, the velocity and the spin of the body, the fracture keeps no more than `maxPieces` at once, destroying the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. The fracture acts every step of its world until it is destroyed, so it must go before its world.
+// Breaks dynamic bodies of a 3D world into pieces when a hit carries enough energy, in C++ after every step. A body breaks into the pieces it was given, such as the pieces that `haylen app bake fracture` wrote into a glTF file, or into convex pieces cut through the point of the hit. The pieces take the place, the velocity and the spin of the body with its motion locks, its flags and its events besides those of hits, so those of a sensor are sensors and those of a body that is off are off. The fracture keeps no more than `maxPieces` at once, destroying the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. The fracture acts every step of its world until it is destroyed, so it must go before its world.
 class Fracture3D final {
   public:
     // A piece of a body, its shape and its place in the space of the body.

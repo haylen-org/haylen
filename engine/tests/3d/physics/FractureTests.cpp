@@ -201,6 +201,34 @@ TEST_F(PhysicsFracture3DTest, KeepsNoMorePiecesThanItsLimitAndEndsThemByTime) {
     EXPECT_EQ(fracture.getPieceCount(), 0U);
 }
 
+// The pieces of a sensor are sensors, those of a body that is off are off, and the locks, the events and the sleep of the body hold for its pieces.
+TEST_F(PhysicsFracture3DTest, GivesThePiecesTheFlagsOfTheirBody) {
+    World world({}, backend);
+    Fracture3D fracture(world, {});
+    Body ghost = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 4.0F, 0.0F}, .locks = {.z = true}, .sleepEnabled = false, .sensor = true, .events = {.sensor = true}});
+    Body off = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {4.0F, 4.0F, 0.0F}});
+    off.setEnabled(false);
+    fracture.add(ghost, {.energy = 1.0F});
+    fracture.add(off, {.energy = 1.0F});
+
+    const std::vector<Body> passable = fracture.shatter(ghost, {0.1F, 4.0F, 0.0F});
+    ASSERT_FALSE(passable.empty());
+    for (const Body& piece : passable) {
+        EXPECT_TRUE(piece.isSensor());
+        EXPECT_TRUE(piece.getEvents().sensor);
+        EXPECT_FALSE(piece.isSleepEnabled());
+        EXPECT_TRUE(piece.getMotionLocks().z);
+    }
+
+    const std::vector<Body> resting = fracture.shatter(off, {4.1F, 4.0F, 0.0F});
+    ASSERT_FALSE(resting.empty());
+    run(world, 10);
+    for (const Body& piece : resting) {
+        EXPECT_FALSE(piece.isEnabled());
+        EXPECT_GT(piece.getPosition().y, 3.0F);
+    }
+}
+
 TEST_F(PhysicsFracture3DTest, ReadsThePiecesThatABakeWroteIntoAGltfFile) {
     core::Json json = core::Json::parse(io::Package::openDirectory(test::GltfFiles::getFolder())->readAssetText("physics.gltf"));
     const std::size_t crate = 10;
