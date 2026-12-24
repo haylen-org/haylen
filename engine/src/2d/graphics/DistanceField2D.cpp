@@ -242,7 +242,7 @@ void DistanceField2D::offer(std::size_t cell, math::Vec2 point) noexcept {
     }
 }
 
-// Each cell takes the nearest point of a neighbour when that point lies nearer to it than its own, which carries the exact points of the edges across the grid in two sweeps.
+// Each cell takes the nearest point of a neighbor when that point lies nearer to it than its own, which carries the exact points of the edges across the grid in two sweeps.
 void DistanceField2D::propagate() noexcept {
     for (int row = 0; row < rows; ++row) {
         for (int column = 0; column < columns; ++column) {

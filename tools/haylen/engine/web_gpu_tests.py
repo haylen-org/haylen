@@ -66,7 +66,7 @@ class WebGpuTests:
 
     @staticmethod
     def parameters(api: str | None, shard: SuiteShard | None) -> dict[str, str]:
-        """What the address of the page names. The program of the tests counts its shards from 0 and deals its tests out one by one, so neighbours that take long land in different shards."""
+        """What the address of the page names. The program of the tests counts its shards from 0 and deals its tests out one by one, so neighbors that take long land in different shards."""
         parameters = {"api": api or "", "output": WebGpuTests.PAGE_OUTPUT}
         if shard:
             parameters |= {"shards": str(shard.count), "shard": str(shard.index - 1)}

@@ -289,7 +289,7 @@ scene.push({
 | `colorVision` | string | `'normal'` | Shows the image as a deficiency of color vision sees it: `'protanopia'` without red cones, `'deuteranopia'` without green cones or `'tritanopia'` without blue cones. A developer checks that the app still reads, or corrects for it with `correctColorVision`. |
 | `correctColorVision` | boolean | `false` | Instead of showing what the `colorVision` deficiency sees, shifts the differences it cannot see into colors it can, for players who have it. |
 | `grain` | number | `0` | Adds noise that changes every frame, like the grain of film, from 0 to 1. |
-| `dither` | boolean | `false` | Spreads the rounding of every color to 8 bits over neighbouring pixels, so smooth gradients, fog and the falloff of lights show no bands. |
+| `dither` | boolean | `false` | Spreads the rounding of every color to 8 bits over neighboring pixels, so smooth gradients, fog and the falloff of lights show no bands. |
 | `materials` | list of Material | empty | Custom shader passes that run after the other adjustments, in order, each over the image that the step before made. The image is the texture of each pass, which covers the whole canvas. |
 
 Units are design units for world canvases and pixels for render target canvases. The [rendering guide](../2d/graphics.md#post-processing) gives the order of the steps and what each one costs. These errors come from post-processing:
@@ -1012,7 +1012,7 @@ Draws a rectangle with rounded corners or an ellipse, turned around its center, 
 | `borderColor` | Color | `'#00000000'` | The color of the border. A clear fill with a border draws an outline. |
 | `softness` | number | `0` | Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow. |
 
-The edge fades over one pixel of the destination, or over the softness when it is wider. A shape thinner than a pixel covers only the share of the pixels it crosses. A shape without a positive width and height draws nothing. The border of an ellipse follows its edge closely: it stays as wide as `borderWidth` on a round ellipse and within a few percent of it on a flat one. Shapes draw with the white texture through their own program, so neighbouring shapes merge into one draw call, and a shape with a `texture` draws in a call of that texture. A [material](#material2d) shades them through its `shape` program, where `uv` goes from 0 to 1 across the rectangle of the shape.
+The edge fades over one pixel of the destination, or over the softness when it is wider. A shape thinner than a pixel covers only the share of the pixels it crosses. A shape without a positive width and height draws nothing. The border of an ellipse follows its edge closely: it stays as wide as `borderWidth` on a round ellipse and within a few percent of it on a flat one. Shapes draw with the white texture through their own program, so neighboring shapes merge into one draw call, and a shape with a `texture` draws in a call of that texture. A [material](#material2d) shades them through its `shape` program, where `uv` goes from 0 to 1 across the rectangle of the shape.
 
 A negative radius, border width or softness raises `A shape needs corner radii, a border width and a softness of zero or more.`. A radius table of another length raises `The option "radius" of a shape takes one radius for every corner or four, from the top-left corner clockwise.`.
 
@@ -5108,7 +5108,7 @@ Sets a uniform or a texture of the shader by name. The value fits the type of th
 
 An unknown name raises `The shader "<name>" has no uniform named "<key>".`. A value that does not fit raises an error that names the type and the count of numbers the uniform takes, such as `The uniform "tint" is a "vec4", which takes 4 numbers, not 1.` or `The uniform "palette" is an array of 3 "vec4", which takes 12 numbers, not 4.`. A number that is not finite raises `The uniform "<name>" takes finite numbers.`, and an integer out of its range raises `The uniform "<name>" takes whole numbers from -2147483648 to 2147483647.`. A texture that the shader does not have raises `The shader "<name>" has no texture named "<texture>".`, and a texture of another kind than the shader declares raises `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`.
 
-A value equal to the one that the material has changes nothing, so an app can set the same value before every draw and neighbouring draws still merge into one draw call.
+A value equal to the one that the material has changes nothing, so an app can set the same value before every draw and neighboring draws still merge into one draw call.
 
 ```lua
 local assets = require('haylen.assets')

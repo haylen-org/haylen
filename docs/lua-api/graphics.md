@@ -1711,7 +1711,7 @@ print(code, #code)
 
 ### Gradients
 
-The method `image:fillGradient(gradient, area)` paints colors that blend from stop to stop, which a texture then shows. Use it for the background of a menu, the sky behind a level, a button or the [texture of a shape](graphics2d.md#graphics2ddrawshaperect-options), whose edge stays smooth at any size. The colors blend premultiplied by their alpha, so a stop that fades out never darkens its neighbours. The table `gradient` takes these keys:
+The method `image:fillGradient(gradient, area)` paints colors that blend from stop to stop, which a texture then shows. Use it for the background of a menu, the sky behind a level, a button or the [texture of a shape](graphics2d.md#graphics2ddrawshaperect-options), whose edge stays smooth at any size. The colors blend premultiplied by their alpha, so a stop that fades out never darkens its neighbors. The table `gradient` takes these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |

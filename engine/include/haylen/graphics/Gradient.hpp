@@ -15,7 +15,7 @@
 
 namespace haylen::graphics {
 
-// Colors that blend from stop to stop across an area, along a direction, out from a center or around it, painted into images on the CPU for backgrounds, buttons, skies and health bars that a texture then shows, such as through a shape. The colors blend premultiplied by their alpha, so a stop that fades out never darkens its neighbours.
+// Colors that blend from stop to stop across an area, along a direction, out from a center or around it, painted into images on the CPU for backgrounds, buttons, skies and health bars that a texture then shows, such as through a shape. The colors blend premultiplied by their alpha, so a stop that fades out never darkens its neighbors.
 class Gradient final {
   public:
     // A linear gradient runs along its angle across the whole area, a radial one out from its center to its radius, and a conic one around its center clockwise from its angle.

@@ -158,7 +158,7 @@ math::Vec2 TweenMotion::pathPoint(float t) const noexcept {
         return math::Vec2::lerp(p1, p2, f);
     }
 
-    // A closed path wraps its neighbours around, and an open one repeats its end points.
+    // A closed path wraps its neighbors around, and an open one repeats its end points.
     const int last = segments;
     const int before = segment > 0 ? segment - 1 : (closedPath ? last - 1 : 0);
     const int after = segment + 2 <= last ? segment + 2 : (closedPath ? 1 : last);

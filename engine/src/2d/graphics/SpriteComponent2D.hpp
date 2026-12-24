@@ -31,7 +31,7 @@ class Manager;
 
 namespace haylen::graphics2d {
 
-// The `sprite2d` component type of 2D nodes: a sprite placed at its node, whose world transform turns, scales and moves it, whose world color multiplies its color and whose layer adds to its own. Neighbouring sprites of one texture and order draw as one batch.
+// The `sprite2d` component type of 2D nodes: a sprite placed at its node, whose world transform turns, scales and moves it, whose world color multiplies its color and whose layer adds to its own. Neighboring sprites of one texture and order draw as one batch.
 class SpriteComponent2D final : public nodes::ComponentType {
   public:
     // The values of a sprite. The texture loads by its package path with its filter and wrap, the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0, the size is the size of the source when it is 0, and the position, rotation and scale place the sprite inside its node.
@@ -100,7 +100,7 @@ class SpriteComponent2D final : public nodes::ComponentType {
         assets::Manager& assets;
         std::vector<Entry> entries;
 
-        // The run of neighbouring sprites of one texture and order that draws as one batch.
+        // The run of neighboring sprites of one texture and order that draws as one batch.
         std::vector<SpriteInstance2D> runSprites;
         graphics::Texture runTexture;
         DrawOrder2D runOrder;

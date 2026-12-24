@@ -168,7 +168,7 @@ bool PathTessellation2D::crossesItself(std::span<const math::Vec2> outline) {
     return anyMeet(outline);
 }
 
-// Sorts the boxes by their left side and walks the pairs of boxes that share a point, comparing each box only with the boxes that start before it ends. Without an outline the boxes are whole outlines, and any such pair meets. With one they are its edges, and a pair meets where its edges touch, besides the corner that neighbouring edges share, unless one of them folds back over the other there.
+// Sorts the boxes by their left side and walks the pairs of boxes that share a point, comparing each box only with the boxes that start before it ends. Without an outline the boxes are whole outlines, and any such pair meets. With one they are its edges, and a pair meets where its edges touch, besides the corner that neighboring edges share, unless one of them folds back over the other there.
 bool PathTessellation2D::anyMeet(std::span<const math::Vec2> outline) {
     std::ranges::sort(boxes, {}, &Box::left);
     const std::size_t count = outline.size();

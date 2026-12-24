@@ -354,7 +354,7 @@ scene.push({
 
 ## Batching
 
-After it sorts a canvas, the renderer walks its draws and merges neighbours into one GPU draw call when they share all of these:
+After it sorts a canvas, the renderer walks its draws and merges neighbors into one GPU draw call when they share all of these:
 
 - The program, such as the sprite, shape or text program.
 - The blend mode.
@@ -363,7 +363,7 @@ After it sorts a canvas, the renderer walks its draws and merges neighbours into
 - The texture.
 - The shading: the material with its values and, in lit canvases, the lighting options and the layer of the draw.
 
-The renderer lays the instance data out in draw order before the upload. So any run of neighbours that match becomes one instanced draw, whatever order the app recorded them in. A different texture, blend mode, program, clip, fade or shading between two draws starts a new draw call, and a static batch is always a draw call of its own.
+The renderer lays the instance data out in draw order before the upload. So any run of neighbors that match becomes one instanced draw, whatever order the app recorded them in. A different texture, blend mode, program, clip, fade or shading between two draws starts a new draw call, and a static batch is always a draw call of its own.
 
 This table shows which program and texture each kind of draw uses, so you can tell which draws can merge:
 
@@ -417,7 +417,7 @@ Some programs need more per instance:
 - A shape is one 48-byte record of its own in the same stream, which the shape program reads.
 - Polygons and meshes are indexed triangles of 20-byte vertices.
 
-Every instanced program samples its texture only inside the texels of the source rectangle of the quad, half a texel in from its sides. So linear filtering never reads the neighbours of a region of an atlas, or the borders around a stretched nine-slice center. A region one texel wide fills its quad with that texel.
+Every instanced program samples its texture only inside the texels of the source rectangle of the quad, half a texel in from its sides. So linear filtering never reads the neighbors of a region of an atlas, or the borders around a stretched nine-slice center. A region one texel wide fills its quad with that texel.
 
 The renderer keeps one streaming buffer each for instances, vertices and indices. It writes each of them once per frame and grows them to one and a half times the need when a frame outgrows them. When the app recorded the draws in their final order, the instances upload as recorded, and otherwise they are first copied into draw order.
 
@@ -887,7 +887,7 @@ print(#shield.outline)
 
 ## Skeletons
 
-The poses of the skeletons of [`haylen.animation2d`](animation.md#skeletons) keep the bones in the world, and the attachment, color and deform of every slot in draw order. The class `graphics2d::SkeletonRenderer2D` draws a `Pose2D`. Its method `draw(renderer, pose, order)` sends every slot that shows a region or a mesh as a mesh of the atlas texture. A region is the quad of its frame on its bone, cut to the pixels a trimmed frame keeps, and a mesh places each vertex by its bone or by the weights of its bones, plus the offsets of its deform. Neighbouring slots of one blend mode share one draw, and a slot of another blend mode starts the next. The attachments meet edge to edge, so their meshes keep hard edges instead of fading their outline. The method `getBounds(pose)` returns the rectangle around every region and mesh of the pose, which culls poses outside the view. A renderer keeps its vertices between calls, so it allocates nothing once they have grown, and one renderer serves any number of poses. In Lua, `pose:draw(order)` and `pose:bounds()` go through the renderer that the engine keeps for Lua. The `skeleton2d` component of a node draws the pose of the `animator2d` component of its node through a renderer of its own, with the world transform of the node as the transform of the draw, as [What a node shows](nodes.md#what-a-node-shows) explains.
+The poses of the skeletons of [`haylen.animation2d`](animation.md#skeletons) keep the bones in the world, and the attachment, color and deform of every slot in draw order. The class `graphics2d::SkeletonRenderer2D` draws a `Pose2D`. Its method `draw(renderer, pose, order)` sends every slot that shows a region or a mesh as a mesh of the atlas texture. A region is the quad of its frame on its bone, cut to the pixels a trimmed frame keeps, and a mesh places each vertex by its bone or by the weights of its bones, plus the offsets of its deform. Neighboring slots of one blend mode share one draw, and a slot of another blend mode starts the next. The attachments meet edge to edge, so their meshes keep hard edges instead of fading their outline. The method `getBounds(pose)` returns the rectangle around every region and mesh of the pose, which culls poses outside the view. A renderer keeps its vertices between calls, so it allocates nothing once they have grown, and one renderer serves any number of poses. In Lua, `pose:draw(order)` and `pose:bounds()` go through the renderer that the engine keeps for Lua. The `skeleton2d` component of a node draws the pose of the `animator2d` component of its node through a renderer of its own, with the world transform of the node as the transform of the draw, as [What a node shows](nodes.md#what-a-node-shows) explains.
 
 ```cpp
 #include "haylen/2d/animation/Pose2D.hpp"
@@ -1300,7 +1300,7 @@ A lit canvas whose draws all take the lights as its background does needs none o
 The light pass then draws every light of the canvas into the light map, which starts at the ambient color, in the order the lights were drawn:
 
 - Each light is one quad. Point and spot lights take a quad twice their radius wide, turned with them, and directional lights take the view of the canvas.
-- Every light is an instance of 144 bytes in a buffer that the frame writes once. Neighbouring lights that share a blend mode, a texture and whether they cast shadows draw as the instances of one call, so hundreds of lights cost a few draw calls. Lights with shadows draw with a program of their own, `light_shadowed`, and the others with `light`, which never reads the shadow map, since a modest GPU reads the textures that a branch guards even where the branch does not run. On the Adreno 610 of a phone with a screen of 1080 by 2280 pixels, a light without shadows that covers the screen costs the GPU about 5 milliseconds instead of 10.
+- Every light is an instance of 144 bytes in a buffer that the frame writes once. Neighboring lights that share a blend mode, a texture and whether they cast shadows draw as the instances of one call, so hundreds of lights cost a few draw calls. Lights with shadows draw with a program of their own, `light_shadowed`, and the others with `light`, which never reads the shadow map, since a modest GPU reads the textures that a branch guards even where the branch does not run. On the Adreno 610 of a phone with a screen of 1080 by 2280 pixels, a light without shadows that covers the screen costs the GPU about 5 milliseconds instead of 10.
 - The light shader reads the info target at its pixel and skips the pixels whose light mask or layer the light does not reach. It applies the falloff of the light texture and the cone of spot lights. For normal-mapped pixels it applies the angle to the light and the highlight of their specular strength. Then it applies the shadow map.
 - The pipeline blend of the light adds, subtracts or mixes the result into the light map.
 
@@ -1462,7 +1462,7 @@ scene.push({
 
 A distance field holds the signed distance from every point of an area to the nearest edge of the shapes of a scene, negative inside closed shapes. One field serves several effects: soft shadows from a light, a glow around the shapes, outlines along their edges, custom shaders that read it, and particles that collide with it. The class `DistanceField2D`, `graphics2d.newDistanceField` in Lua, keeps the distances in a grid of cells:
 
-1. A build walks every edge of the occluders, circles and boxes in steps of half a cell and offers the cells around each step their exact nearest point on the edge. Two sweeps over the grid then carry the nearest points from cell to cell, so every cell ends with the nearest point that any neighbour knows, within a tenth of a cell of the true distance. A scan of every row by the even-odd rule finds the cells inside closed shapes, which take negative distances. The build reuses its storage, so a field that measures moving shapes every frame allocates nothing, and `buildAsync` runs it on the task pool.
+1. A build walks every edge of the occluders, circles and boxes in steps of half a cell and offers the cells around each step their exact nearest point on the edge. Two sweeps over the grid then carry the nearest points from cell to cell, so every cell ends with the nearest point that any neighbor knows, within a tenth of a cell of the true distance. A scan of every row by the even-odd rule finds the cells inside closed shapes, which take negative distances. The build reuses its storage, so a field that measures moving shapes every frame allocates nothing, and `buildAsync` runs it on the task pool.
 2. The field writes its distances into a texture of one half float channel with linear filtering, which `field.texture` hands to the materials of the app.
 3. The function `graphics2d.drawDistanceField`, `Renderer2D::drawDistanceField(field, style, order)` in C++, draws one quad over the area. Its program composites, from the back, the shadow, the glow, the outline and the fill. A draw with a light compiles into a variant of its own that marches from each pixel toward the light through the field and darkens the pixel by how close the march passes to a shape, so the edges of the shadows soften with distance. A draw without a light skips that work.
 
@@ -1495,7 +1495,7 @@ A glass draw shows what lies behind its shape blurred, graded, tinted and lit at
 
 ## Custom shaders
 
-Materials shade draws with the shaders that apps write, as the [shader guide](../graphics/shaders.md) explains. A draw with a material in its `DrawOrder2D` keeps a copy of the values the material had. Neighbouring draws that share a material and its values still merge into one draw call.
+Materials shade draws with the shaders that apps write, as the [shader guide](../graphics/shaders.md) explains. A draw with a material in its `DrawOrder2D` keeps a copy of the values the material had. Neighboring draws that share a material and its values still merge into one draw call.
 
 The pipelines of a material live with its shader, one for each program, blend mode and kind of target. They are created the first time a draw needs them, and released when the shader reloads or goes away. Some GPU devices compile programs when they make them, such as Metal. There, every program of a shader starts compiling on the queue of preparations as soon as its file is read. So the first draws wait only for what is left of the compile, as [shader load time](../graphics/shaders.md#load-time) measures.
 
@@ -1519,7 +1519,7 @@ scene.push({
 
 ## Node trees
 
-A node tree, `nodes2d::NodeTree2D` (`engine/include/haylen/2d/nodes/NodeTree2D.hpp`), keeps composed objects as a tree that lives between frames, as the [nodes guide](nodes.md) describes. What a node shows is its component of the group `drawable2d`, and `graphics2d::NodeDrawer2D`, which `Graphics2DPlugin::drawTree` runs, draws them. The draw walks the nodes in tree order and leaves out the nodes whose world bounds miss the area the canvas shows. Each component type draws through its `graphics2d::DrawablePool2D`, which the drawer flushes when the next node draws through another pool. The sprites join neighbouring `sprite2d` components of one texture and draw order into one `drawBatch`, so a tree of many sprites of an atlas costs a few draw items however deep it is. Text, frames and particles draw through the usual functions of the renderer, and a frame draws as one batch of its pieces, turned with its node. A plugin adds a kind of drawable with a component type of the group whose pool derives from `DrawablePool2D`.
+A node tree, `nodes2d::NodeTree2D` (`engine/include/haylen/2d/nodes/NodeTree2D.hpp`), keeps composed objects as a tree that lives between frames, as the [nodes guide](nodes.md) describes. What a node shows is its component of the group `drawable2d`, and `graphics2d::NodeDrawer2D`, which `Graphics2DPlugin::drawTree` runs, draws them. The draw walks the nodes in tree order and leaves out the nodes whose world bounds miss the area the canvas shows. Each component type draws through its `graphics2d::DrawablePool2D`, which the drawer flushes when the next node draws through another pool. The sprites join neighboring `sprite2d` components of one texture and draw order into one `drawBatch`, so a tree of many sprites of an atlas costs a few draw items however deep it is. Text, frames and particles draw through the usual functions of the renderer, and a frame draws as one batch of its pieces, turned with its node. A plugin adds a kind of drawable with a component type of the group whose pool derives from `DrawablePool2D`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1607,7 +1607,7 @@ end)
 ## Performance guidance
 
 - Draw what shares a texture next to each other in draw order. Pack sprites into atlases, which [`haylen.animation2d`](../lua-api/animation2d.md) and [`haylen.assets`](../lua-api/assets.md) load from sprite atlas JSON files, and give ground, units, effects and the HUD layers of their own.
-- Depth sorting mixes textures by depth, so every change of texture between neighbours costs a draw call. Put everything that sorts together on one atlas.
+- Depth sorting mixes textures by depth, so every change of texture between neighbors costs a draw call. Put everything that sorts together on one atlas.
 - Filled rectangles batch with each other in the sprite program, on the white texture. Circles, rings, arcs and shapes batch with each other in the shape program. Lines, the outlines of rectangles, polygons, strokes and paths batch with each other in the mesh program. Alternating these kinds of draw, or textured sprites, alternates draw calls. A circle costs one 48-byte record whatever its radius, so many small circles, such as particles, cost no more than sprites.
 - Draw many moving sprites of one texture with a sprite batch rather than one `graphics2d.draw` per sprite, and change only the sprites that move with `batch:set`. On an Apple M5 Pro in Release, a `graphics2d.draw` call costs the frame thread about a quarter of a microsecond, mostly to read its option table. A sprite table that `drawBatch` reads costs about 85 nanoseconds, and a sprite of a float buffer or a sprite batch about 10 nanoseconds, as the [Lua benchmark](../core/lua.md#performance) measures. Option tables cost in proportion to the keys they hold, so pass only the keys that differ from the defaults.
 - Bake what never moves and draw it with `drawStatic`, and move it with the offset instead of baking again.

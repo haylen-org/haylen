@@ -22,10 +22,10 @@ namespace haylen::animation2d {
 class AtlasBuilder2D final {
   public:
     struct Options {
-        // Pixels between neighbouring images, with half of them around the edges of the texture.
+        // Pixels between neighboring images, with half of them around the edges of the texture.
         int padding = 2;
 
-        // Pixels the edges of each image repeat outward into its padding, at most half of it, so filtered sampling at the edge of a frame never reads its neighbour.
+        // Pixels the edges of each image repeat outward into its padding, at most half of it, so filtered sampling at the edge of a frame never reads its neighbor.
         int extrude = 1;
         int maxSize = 4096;
 

@@ -217,7 +217,7 @@ TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
     EXPECT_EQ(strip.getPixels()[4 * graphics::Image::kBleedReach], 255);
     EXPECT_EQ(strip.getPixels()[4 * (graphics::Image::kBleedReach + 1)], 0);
 
-    // A pixel that shows keeps its color in the smaller level, whatever color its transparent neighbours hold.
+    // A pixel that shows keeps its color in the smaller level, whatever color its transparent neighbors hold.
     graphics::Image pair(2, 2, math::Color::fromRgba8(255, 255, 255, 0));
     pair.setPixel(0, 0, math::Color::fromHex(0xFF0000FFU));
     const graphics::Image half = pair.halved();

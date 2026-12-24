@@ -142,7 +142,7 @@ TEST_F(ShapingTest, JoinsArabicLettersAndFormsTheLamAlefLigature) {
     EXPECT_EQ(std::ranges::count(behAlef, lamAlef[0]), 0);
     EXPECT_EQ(std::ranges::count(isolated(*arabic, U'ل', kArab), lamAlef[1]), 0);
 
-    // A letter whose neighbour sits in another style still joins it, since every run shapes with the whole paragraph around it.
+    // A letter whose neighbor sits in another style still joins it, since every run shapes with the whole paragraph around it.
     RichText split("[b]ب[/b]يت", {.family = family, .size = 32.0F}, fixture.engine().getService<text::TextPlugin>().getRegistry());
     std::vector<std::uint32_t> joined;
     for (const Layout::Glyph& glyph : split.getLayout().glyphs) {

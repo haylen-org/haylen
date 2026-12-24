@@ -129,7 +129,7 @@ void Triangulator::classify(std::span<const std::uint32_t> counts) {
     }
 }
 
-// An outline encloses another when it holds the bounds of the other and the first point of the other off its edge lies inside it, so outlines that only share edges, such as neighbouring pieces, enclose nothing.
+// An outline encloses another when it holds the bounds of the other and the first point of the other off its edge lies inside it, so outlines that only share edges, such as neighboring pieces, enclose nothing.
 bool Triangulator::encloses(const Outline& outer, const Outline& inner) const noexcept {
     const bool within = inner.low.x >= outer.low.x && inner.low.y >= outer.low.y && inner.high.x <= outer.high.x && inner.high.y <= outer.high.y;
     if (outer.area == 0.0F || !within) {
@@ -288,7 +288,7 @@ std::uint32_t Triangulator::split(std::uint32_t from, std::uint32_t to) {
     return toCopy;
 }
 
-// Drops the vertices that repeat their next one or lie on the line of their neighbours, from `start` until `end`, and returns a vertex that stays.
+// Drops the vertices that repeat their next one or lie on the line of their neighbors, from `start` until `end`, and returns a vertex that stays.
 std::uint32_t Triangulator::filter(std::uint32_t start, std::uint32_t end) noexcept {
     std::uint32_t node = start;
     bool again = false;

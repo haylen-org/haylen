@@ -1291,7 +1291,7 @@ void LayoutBuilder::emitPiece(const Flow& flow, std::u32string_view text, const 
     }
 }
 
-// Backgrounds, underlines, strikes, links and hints each merge the neighbouring pieces of a line that share them into one rectangle, up to the last visible piece. Backgrounds and lines also split where the direction changes, so each grows with the reveal from the side its text starts.
+// Backgrounds, underlines, strikes, links and hints each merge the neighboring pieces of a line that share them into one rectangle, up to the last visible piece. Backgrounds and lines also split where the direction changes, so each grows with the reveal from the side its text starts.
 void LayoutBuilder::emitDecorations(const Flow& flow, const Line& line, const std::vector<Placed>& placed, float baseline) {
     const float lineTop = baseline - line.ascent;
     const float lineHeight = line.ascent + line.descent;

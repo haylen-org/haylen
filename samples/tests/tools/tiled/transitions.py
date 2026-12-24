@@ -130,7 +130,7 @@ class Transitions:
 
     @staticmethod
     def extruded(tile: Image) -> Image:
-        """Grows a tile by its gutter of its own edge pixels, so the linear filter never reads a neighbour."""
+        """Grows a tile by its gutter of its own edge pixels, so the linear filter never reads a neighbor."""
         size, margin = Transitions.SIZE, Tilesets.MARGIN
         grown = Image.blank(size + 2 * margin, size + 2 * margin)
         for y in range(grown.height):

@@ -93,7 +93,7 @@ TEST_F(AutoMapper2DTest, WritesTheOutputWhereTheInputMatches) {
 // The special tiles match an empty cell, any tile, and any tile the rule does not use, and the empty tile also erases.
 TEST_F(AutoMapper2DTest, MatchesTheSpecialTiles) {
     Map2D map = parse(document(5, 1, core::Json::array({layer("ground", 5, 1, {kGrass, kGrass, kGrass, 0, kRock})})));
-    // A grass cell whose right neighbour is empty becomes an edge.
+    // A grass cell whose right neighbor is empty becomes an edge.
     mapper(document(2, 1, core::Json::array({layer("input_ground", 2, 1, {kGrass, kEmpty}), layer("output_ground", 2, 1, {kEdge, 0})}))).apply(map, random);
     EXPECT_EQ(row(map, "ground", 0), (std::vector<std::uint32_t>{kGrass, kGrass, kEdge, 0, kRock}));
 

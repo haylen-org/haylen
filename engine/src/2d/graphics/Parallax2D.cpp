@@ -61,7 +61,7 @@ void Parallax2D::draw(Renderer2D& renderer, const Camera2D& camera, const DrawOr
         throw std::invalid_argument("A parallax layer would draw more than 65536 copies to fill the view. Give it a larger size or repeat size.");
     }
 
-    // Every copy is a sprite of its own, which the renderer merges into one draw call with its neighbours, so a frame allocates nothing for them.
+    // Every copy is a sprite of its own, which the renderer merges into one draw call with its neighbors, so a frame allocates nothing for them.
     Sprite2D copy{.texture = texture, .source = part, .size = drawn, .pivot = {}, .color = color, .order = order};
     for (int row = 0; row < static_cast<int>(rows); ++row) {
         for (int column = 0; column < static_cast<int>(columns); ++column) {

@@ -315,7 +315,7 @@ Constraints bend bones toward goals:
 
 Events fire as the clips pass them, and reach the listeners of `animator:on('event')` as one [event table](../lua-api/animation.md#event-tables) with the `data` that the file gives them, once every animator of the frame moved. A [state graph](#state-graphs) plays its states on the clip of an animator, or on one of its layers with the option `layer`, and crossfades by the `fade` of each transition along its `curve`, in step with `sync`, as [crossfades and sync](../core/animation.md#crossfades-and-sync) explain: the clip of the state before plays on without its events and gives way to the new clip. With players on the clip and on layers, one animator plays layers of states, such as legs that walk while the arms aim. The [blend trees](../core/animation.md#blend-trees) of states play on the clip of an animator, over its clip and under its layers: each part of each bone takes the clips that move it by their weights, so a bone that a mask leaves out takes the clips beside it, while the draw order and the tracks of plugins follow the clips without a mask. The clips of an `add` node add to the pose by their weights after them, as an additive layer does. A layer keeps one clip, so a player on a layer plays no tree.
 
-A draw sends the slots in draw order as meshes of the atlas texture, through the skeleton renderer of the [graphics guide](graphics.md#skeletons). Neighbouring slots of one blend mode share a draw call, and lit canvases light them like other meshes. Posing and skinning run in C++ on the frame thread, and nothing allocates once the buffers of a pose, an animator and the renderer have grown.
+A draw sends the slots in draw order as meshes of the atlas texture, through the skeleton renderer of the [graphics guide](graphics.md#skeletons). Neighboring slots of one blend mode share a draw call, and lit canvases light them like other meshes. Posing and skinning run in C++ on the frame thread, and nothing allocates once the buffers of a pose, an animator and the renderer have grown.
 
 A game that rolls back its simulation, such as a fighting game over the network, adds the animator to the [snapshots](../lua-api/snapshots.md) with `snapshots.add('fighter', animator)`. The snapshots then keep, for every step, the clip of the animator and of each layer and the clip that each one fades from by name, with their times, the fades and the weights, and a restore plays those clips again and poses the pose at once, without the events between, so the steps after it pass the same events as the first time. C++ joins an animator through `core::StatePart<animation2d::Animator2D>`.
 
@@ -674,7 +674,7 @@ When it packs, the builder:
 
 - Trims the transparent border of every frame, and keeps where the frame sat in its untrimmed frame, so its pivot stays.
 - Shares one place between frames that show the same pixels.
-- Pads every frame and repeats its edge pixels outward, so neighbours never bleed into each other when the texture is scaled.
+- Pads every frame and repeats its edge pixels outward, so neighbors never bleed into each other when the texture is scaled.
 - Bleeds the colors of an atlas with the `'linear'` filter into its transparent pixels, so edges stay clean.
 - Traces, when `outlineCorners` asks for it, the alpha of every frame into a convex outline of a few corners, which the sprites of the frame draw instead of their rectangles, as the [graphics guide](graphics.md#outlines-of-frames) explains.
 

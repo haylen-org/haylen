@@ -109,7 +109,7 @@ class DistanceField2D final {
     void seedCircle(const math::Circle2D& circle);
     void offer(std::size_t cell, math::Vec2 point) noexcept;
 
-    // Carries the nearest points of the cells to their neighbours, forward and then backward over the grid.
+    // Carries the nearest points of the cells to their neighbors, forward and then backward over the grid.
     void propagate() noexcept;
     void carry(std::size_t cell, int column, int row) noexcept;
 

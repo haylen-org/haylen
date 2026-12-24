@@ -42,7 +42,7 @@ class TextFieldLayout final {
     // Returns the start or the end of the line that shows the caret, in reading order.
     [[nodiscard]] text::CaretPlace getRowEdge(text::CaretPlace place, bool end) const;
 
-    // Appends the boxes a selection covers on screen to storage that the caller reuses, one per run of neighbouring characters, which is several when it crosses lines or directions.
+    // Appends the boxes a selection covers on screen to storage that the caller reuses, one per run of neighboring characters, which is several when it crosses lines or directions.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
 
     // Returns the word around a position, the run of characters between spaces.

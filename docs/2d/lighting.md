@@ -295,7 +295,7 @@ Particle emitters of [`haylen.particles2d`](particles.md) carry lights of their 
 
 ## Performance
 
-- Lights draw as instances of one buffer that the frame writes once. Neighbouring lights of one blend mode and texture cost one draw call, so hundreds of lights cost a few. Draw the lights of one kind together.
+- Lights draw as instances of one buffer that the frame writes once. Neighboring lights of one blend mode and texture cost one draw call, so hundreds of lights cost a few. Draw the lights of one kind together.
 - Shadow maps are cast on the CPU, in parallel on the task pool, into one atlas that the frame uploads once. Their cost grows with the number of shadowed lights times the occluder edges within their reach. Leave `castsShadows` off for small lights that do not need them.
 - Each lit canvas keeps its own render targets at the pixel size of the canvas. Light one world canvas and draw the HUD unlit.
 

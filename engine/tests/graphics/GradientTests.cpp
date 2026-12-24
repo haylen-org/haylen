@@ -33,7 +33,7 @@ TEST_F(GradientTest, BlendsTheColorsOfTheStopsAroundAPosition) {
     EXPECT_EQ(gradient.getColor(0.5F), haylen::math::Color::fromHex(0x00FF00FFU));
     EXPECT_EQ(gradient.getColor(2.0F), haylen::math::Color::fromHex(0x00FF0000U));
 
-    // A stop that fades out keeps the color of its neighbour instead of blending toward black.
+    // A stop that fades out keeps the color of its neighbor instead of blending toward black.
     const haylen::math::Color fading = gradient.getColor(0.75F);
     EXPECT_NEAR(fading.a, 0.5F, 0.0001F);
     EXPECT_NEAR(fading.g, 1.0F, 0.0001F);

@@ -156,7 +156,7 @@ math::Rect2D SpriteComponent2D::Pool::getArea(const math::Transform2D& placed, c
     return math::Geometry2D::bounds(corners);
 }
 
-// Neighbouring sprites of one texture and order gather into a run that draws as one batch, and a sprite with an effect or a part mask draws on its own after the run before it.
+// Neighboring sprites of one texture and order gather into a run that draws as one batch, and a sprite with an effect or a part mask draws on its own after the run before it.
 void SpriteComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
     const Sprite2D& sprite = entries[index].sprite;
     if (!sprite.texture.isValid()) {

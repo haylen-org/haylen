@@ -36,7 +36,7 @@ class Triangulator final {
     // How far a point may lie from an edge of an outline, as a share of the size of its coordinates, and still count as on the edge.
     static constexpr float kEdgeTolerance = 1.0e-5F;
 
-    // A vertex of a ring that clips: the point it stands on and its neighbours, which clipping and bridges relink.
+    // A vertex of a ring that clips: the point it stands on and its neighbors, which clipping and bridges relink.
     struct Node {
         std::uint32_t point = 0;
         std::uint32_t previous = 0;

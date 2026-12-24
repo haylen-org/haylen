@@ -169,7 +169,7 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
     EXPECT_EQ(fixture.lua("return first .. ' ' .. map:tile('ground', 5, 2) .. ' ' .. map:tile('ground', 6, 2) .. ' ' .. map:tile('ground', 6, 3) .. ' ' .. #map:layers() .. ' ' .. map.width"), "1 0 4 4 2 8");
     EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 3U);
 
-    // Painting a corner terrain gives the cell the full tile and the neighbours the tiles of the corners they share, and erasing empties them.
+    // Painting a corner terrain gives the cell the full tile and the neighbors the tiles of the corners they share, and erasing empties them.
     fixture.runLua("map:paintTerrain('ground', 'grass', 2, 1, 1)");
     EXPECT_EQ(fixture.lua("return map:tile('ground', 2, 1) .. ' ' .. map:tile('ground', 1, 0) .. ' ' .. map:tile('ground', 3, 0) .. ' ' .. map:tile('ground', 1, 2) .. ' ' .. map:tile('ground', 3, 2)"), "1 2 3 4 5");
     fixture.frames(1);

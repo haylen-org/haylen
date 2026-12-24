@@ -53,7 +53,7 @@ class ImageOutline final {
     [[nodiscard]] static std::vector<math::Vec2> collectPoints(std::span<const Row> rows, math::Vec2 size, float margin);
     [[nodiscard]] static std::vector<math::Vec2> findHull(std::vector<math::Vec2> points);
 
-    // Removes the edge whose neighbours meet with the least area added outside it, until the hull has `maxCorners` corners, or returns false when no edge can go without leaving the area.
+    // Removes the edge whose neighbors meet with the least area added outside it, until the hull has `maxCorners` corners, or returns false when no edge can go without leaving the area.
     [[nodiscard]] static bool reduce(std::vector<math::Vec2>& hull, std::size_t maxCorners, math::Vec2 size);
     [[nodiscard]] static float getArea(std::span<const math::Vec2> polygon) noexcept;
     [[nodiscard]] static float cross(math::Vec2 lhs, math::Vec2 rhs) noexcept;

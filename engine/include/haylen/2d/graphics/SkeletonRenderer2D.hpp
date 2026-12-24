@@ -14,7 +14,7 @@ namespace haylen::graphics2d {
 
 class Renderer2D;
 
-// Draws the poses of skeletons: every slot that shows a region or a mesh, in draw order, as meshes of the atlas texture, with regions as the quads of their frames placed by their bone and meshes skinned by the weights of their bones. Neighbouring slots of one blend mode share a draw. A skeleton renderer keeps its vertices between calls, so drawing allocates nothing once they have grown, and one renderer serves any number of poses.
+// Draws the poses of skeletons: every slot that shows a region or a mesh, in draw order, as meshes of the atlas texture, with regions as the quads of their frames placed by their bone and meshes skinned by the weights of their bones. Neighboring slots of one blend mode share a draw. A skeleton renderer keeps its vertices between calls, so drawing allocates nothing once they have grown, and one renderer serves any number of poses.
 class SkeletonRenderer2D final {
   public:
     void draw(Renderer2D& renderer, const animation2d::Pose2D& pose, const DrawOrder2D& order = {});

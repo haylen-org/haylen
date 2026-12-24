@@ -165,7 +165,7 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid);
     void removeChunk(std::string_view layer, int column, int row);
 
-    // Paints the terrain color of a Wang set, counted from 1 or 0 to erase, on a cell, and gives the cell and its eight neighbours the tiles of the set whose corners and edges match their new colors best. A cell whose colors stay the same keeps its tile. The painted cell alone also loses a tile outside the set, even when it is erased.
+    // Paints the terrain color of a Wang set, counted from 1 or 0 to erase, on a cell, and gives the cell and its eight neighbors the tiles of the set whose corners and edges match their new colors best. A cell whose colors stay the same keeps its tile. The painted cell alone also loses a tile outside the set, even when it is erased.
     void paintTerrain(std::string_view layer, std::string_view wangSet, int column, int row, int color);
 
     // Describes the map as the Tiled JSON of a file at the package path, which the loader and the Tiled editor read back.

@@ -375,7 +375,7 @@ scene.push({
 HarfBuzz shapes every run of text before it is laid out. Runs of one font, one script, one direction and one style shape together, with the whole paragraph around them as context. Shaping applies the OpenType features of the font:
 
 - Latin text takes its ligatures and kerning.
-- Arabic, Persian and Urdu letters take the form their neighbours ask for and join, and lam and alef merge.
+- Arabic, Persian and Urdu letters take the form their neighbors ask for and join, and lam and alef merge.
 - Devanagari consonants form conjuncts and place their vowel signs before or above them.
 - The marks of Thai, Hebrew and every other script sit on their letters.
 
@@ -886,7 +886,7 @@ scene.push({
 
 The function `graphics2d.newRichText(markup, options)` makes a `RichText` that an app keeps, updates and draws every frame. The function `graphics2d.drawRichText` draws markup once, which suits text that changes every frame. The options of a `RichText` are also properties, such as `text.color`, `text.bold` or `text.family`. Setting one lays the text out again and leaves its reveal where it stands. Both functions place the top-left corner of the block at the position.
 
-Rich text, `text::RichText`, parses BBCode markup into a document. It lays the document out with a font family into glyphs, filled boxes, images and hit areas, and caches the layout by width and scale. Every frame, its effects and its typewriter reveal work on a copy in storage that the next frame reuses. The method `Renderer2D::drawRichText` hands that frame to the text painter, which turns it into instances in layers: backgrounds, glows, shadows, images, glyphs, and then underlines and strikes. Neighbouring instances of one program and texture share a draw item. So a paragraph in one font is one draw call, and each fallback font, bitmap page or image adds its own.
+Rich text, `text::RichText`, parses BBCode markup into a document. It lays the document out with a font family into glyphs, filled boxes, images and hit areas, and caches the layout by width and scale. Every frame, its effects and its typewriter reveal work on a copy in storage that the next frame reuses. The method `Renderer2D::drawRichText` hands that frame to the text painter, which turns it into instances in layers: backgrounds, glows, shadows, images, glyphs, and then underlines and strikes. Neighboring instances of one program and texture share a draw item. So a paragraph in one font is one draw call, and each fallback font, bitmap page or image adds its own.
 
 ```lua
 local assets = require('haylen.assets')

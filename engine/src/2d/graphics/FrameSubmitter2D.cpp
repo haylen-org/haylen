@@ -186,7 +186,7 @@ void FrameSubmitter2D::castShadows() {
     state.stats.shadows = casts.size();
 }
 
-// Orders every canvas, groups compatible neighbours into commands and lays instance data out in draw order.
+// Orders every canvas, groups compatible neighbors into commands and lays instance data out in draw order.
 void FrameSubmitter2D::buildCommands() {
     std::vector<std::uint32_t>& order = state.itemOrder;
     std::uint32_t expected = 0;
@@ -263,7 +263,7 @@ void FrameSubmitter2D::append(const DrawItem2D& item) {
         instanceCursor += item.count;
     }
 
-    // Neighbours that share state and continue each other's data become one draw call.
+    // Neighbors that share state and continue each other's data become one draw call.
     if (state.commands.size() > commandFloor) {
         Command2D& previous = state.commands.back();
         const bool sameShade = previous.shade == command.shade || state.shades[previous.shade].matches(state.shades[command.shade]);
@@ -649,7 +649,7 @@ void FrameSubmitter2D::addLights(const Canvas2D& canvas, LitTargets2D& targets) 
     }
 }
 
-// Neighbouring lights that share a blend mode, a shape and whether they cast shadows draw as the instances of one call, in the order the app drew them, where only the lights with shadows take the program that reads the shadow map, and the lights of a light buffer draw as one call of their own. A canvas whose draws take the lights alike skips the lights that miss its background and lights every pixel without reading what covers it.
+// Neighboring lights that share a blend mode, a shape and whether they cast shadows draw as the instances of one call, in the order the app drew them, where only the lights with shadows take the program that reads the shadow map, and the lights of a light buffer draw as one call of their own. A canvas whose draws take the lights alike skips the lights that miss its background and lights every pixel without reading what covers it.
 void FrameSubmitter2D::drawLights(const Canvas2D& canvas) {
     const LitTargets2D& targets = state.litTargets[canvas.litIndex];
     beginDraws(targets.light.layout);

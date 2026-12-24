@@ -541,7 +541,7 @@ void Map2D::removeChunk(std::string_view name, int column, int row) {
     recordChange(Change::Kind::Cells, layer.id, removed.x, removed.y, removed.width, removed.height);
 }
 
-// The cell takes the color on every corner and edge, its neighbours on the corners and edges they share with it, and each of the nine cells takes the tile of the set whose colors match the most, among the corners for a corner set, the edges for an edge set and both for a mixed one.
+// The cell takes the color on every corner and edge, its neighbors on the corners and edges they share with it, and each of the nine cells takes the tile of the set whose colors match the most, among the corners for a corner set, the edges for an edge set and both for a mixed one.
 void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int column, int row, int color) {
     Layer2D& layer = requireTileLayer(name);
     const TilesetReference* owner = nullptr;
@@ -607,7 +607,7 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
                 }
             }
 
-            // A neighbour that shares nothing with the paint keeps its tile, also one outside the set, and so does a variant that already has the colors.
+            // A neighbor that shares nothing with the paint keeps its tile, also one outside the set, and so does a variant that already has the colors.
             if (wang == before && (inSet || !center)) {
                 continue;
             }
@@ -709,7 +709,7 @@ math::Vec2 Map2D::PlacedTile::toMap(math::Vec2 point) const noexcept {
         result.y = size.y - result.y;
     }
 
-    // A tile that does not turn keeps its points exact, so the outlines of neighbouring cells still meet.
+    // A tile that does not turn keeps its points exact, so the outlines of neighboring cells still meet.
     result += center - size * 0.5F;
     return rotation == 0.0F ? result : MapQuery2D::rotateAround(result, center, rotation);
 }

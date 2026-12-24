@@ -29,7 +29,7 @@ class DrawablePool2D : public nodes::ComponentPool {
     // The areas of the component at the index at the world state of its node, which the drawer leaves out when all that it draws lies outside the view, or nothing for a component that the drawer never leaves out, such as particles that fly away from their node.
     [[nodiscard]] virtual std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const = 0;
 
-    // Draws the component at the index into the open canvas at the world state of its node. A pool may gather draws, such as neighbouring sprites of one texture into one batch, until `flush`.
+    // Draws the component at the index into the open canvas at the world state of its node. A pool may gather draws, such as neighboring sprites of one texture into one batch, until `flush`.
     virtual void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) = 0;
 
     // Draws what the pool gathered, which the drawer calls before a component of another pool draws and at the end of the tree. The default gathers nothing.

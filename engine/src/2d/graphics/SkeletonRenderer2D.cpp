@@ -8,7 +8,7 @@
 
 namespace haylen::graphics2d {
 
-// Slots draw in draw order, and neighbouring slots of one blend mode go into one mesh draw.
+// Slots draw in draw order, and neighboring slots of one blend mode go into one mesh draw.
 void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Pose2D& pose, const DrawOrder2D& order) {
     const animation2d::Skeleton2D& skeleton = pose.getSkeleton();
     const graphics::Texture& texture = skeleton.getAtlas().getTexture();

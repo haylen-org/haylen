@@ -73,7 +73,7 @@ TEST_F(RichTextMarkupTest, NestsInlineStylesAndMergesRuns) {
     EXPECT_FLOAT_EQ(document.styles[inlines[6].style].sizeFactor, 1.5F);
     EXPECT_TRUE(document.styles[inlines[6].style].strike);
 
-    // Closing a tag returns to the very style before it, so equal neighbours share one run.
+    // Closing a tag returns to the very style before it, so equal neighbors share one run.
     const RichTextDocument merged = RichText::parse("a[b][/b]b");
     ASSERT_EQ(merged.paragraphs[0].inlines.size(), 1U);
     EXPECT_EQ(merged.paragraphs[0].inlines[0].text, U"ab");

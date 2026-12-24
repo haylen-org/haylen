@@ -79,7 +79,7 @@ void TextPainter2D::addColorGlyph(const text::Layout::Glyph& glyph, SpriteInstan
     add(Program2D::Sprite, raster.texture, GpuInstance2D::make(*raster.texture.getResource(), instance));
 }
 
-// Plain text turns as one piece around the position, so every glyph turns around its baseline at a turned place. It draws in layers: shadows, the same glyphs moved by the offset on the screen in the shadow color with the blur as softness, where the shadow of a bitmap or color glyph is its silhouette, then the outlines of every glyph, and the fills over them, so no outline covers a neighbouring letter.
+// Plain text turns as one piece around the position, so every glyph turns around its baseline at a turned place. It draws in layers: shadows, the same glyphs moved by the offset on the screen in the shadow color with the blur as softness, where the shadow of a bitmap or color glyph is its silhouette, then the outlines of every glyph, and the fills over them, so no outline covers a neighboring letter.
 void TextPainter2D::paintText(const text::Layout& layout, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors, const Target& canvas, const std::optional<PixelGrid>& grid) {
     clear();
     target = canvas;

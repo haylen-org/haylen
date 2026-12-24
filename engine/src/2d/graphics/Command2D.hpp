@@ -15,7 +15,7 @@ namespace haylen::graphics2d {
 
 struct StaticBatchResource2D;
 
-// One draw call: neighbouring draw items that share their state and continue each other's data.
+// One draw call: neighboring draw items that share their state and continue each other's data.
 struct Command2D {
     Program2D program = Program2D::Sprite;
     graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
