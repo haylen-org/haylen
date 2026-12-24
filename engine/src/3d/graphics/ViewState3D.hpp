@@ -21,6 +21,7 @@
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/FogGrid3D.hpp"
 #include "3d/graphics/ImpostorBakes3D.hpp"
+#include "3d/graphics/KeptImages3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/LightCulling3D.hpp"
 #include "3d/graphics/LightRecord3D.hpp"
@@ -255,12 +256,15 @@ struct ViewState3D {
     static constexpr std::size_t kNoDraw = std::numeric_limits<std::size_t>::max();
 
     // The frames, about a second, that a slot keeps its images while no view takes it, and a view those of what it stopped drawing, so what comes back soon goes on with them.
-    static constexpr std::uint64_t kKeptFrames = 60;
+    static constexpr std::uint64_t kKeptFrames = EffectImages3D::kKeptFrames;
 
-    // The number of the slot, by which the effects keep their images of the view, what the slot shows and the last frame that a view took it in. The place of the slot in the list follows the order of the views of the frame.
+    // The number of the slot, which its effects hear, what the slot shows and the last frame that a view took it in. The place of the slot in the list follows the order of the views of the frame.
     std::size_t slot = 0;
     Identity identity{};
     std::uint64_t takenFrame = 0;
+
+    // The images that the effects and the antialiasing of the view keep in it.
+    KeptImages3D effectImages;
 
     std::shared_ptr<RenderWorld3D> world;
     Camera3D camera;

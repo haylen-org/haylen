@@ -1944,6 +1944,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/DrawItem3D.cpp
     src/3d/graphics/DrawOptions3D.cpp
     src/3d/graphics/EdgeLines3D.cpp
+    src/3d/graphics/EffectImages3D.cpp
     src/3d/graphics/EffectMaterial3D.cpp
     src/3d/graphics/EnvironmentBaker3D.cpp
     src/3d/graphics/EnvironmentComponent3D.cpp
@@ -1990,6 +1991,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GuiPanelShape3D.cpp
     src/3d/graphics/GuiPanels3D.cpp
     src/3d/graphics/GuiPanels3DService.cpp
+    src/3d/graphics/KeptImages3D.cpp
     src/3d/graphics/LensFlares3D.cpp
     src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp
