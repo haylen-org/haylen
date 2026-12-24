@@ -62,6 +62,11 @@ class EngineTestCommand(Command):
             help="Run the GPU tests, the conformance suite of the GPU devices and the images of the 2D renderer, on every device the build compiled that starts there, instead of the engine tests.",
         )
         parser.add_argument(
+            "--build-only",
+            action="store_true",
+            help='Build the GPU tests of an Apple simulator or Mac Catalyst and run none, such as before a Mac that several runs share takes its simulators for the tests. It takes "--gpu" with "--target" and "--config".',
+        )
+        parser.add_argument(
             "--graphics-api",
             choices=GraphicsApi.NAMES,
             help='A graphics API, such as "vulkan", which runs the GPU tests on that device alone. With "--target web" and without "--gpu", "webGpu" or "webGl2" names the API that the pages of the checks of the web draw through. With "--gltf" it draws the sample models on that API alone.',
@@ -108,6 +113,24 @@ class EngineTestCommand(Command):
             raise UnsupportedTargetError(
                 'The option "--shard" splits the engine tests of this machine or the checks of the web, so it takes neither the GPU tests, "--port" nor a "--target" other than a desktop or "web".'
             )
+        if arguments.build_only:
+            others = (
+                arguments.graphics_api
+                or arguments.device
+                or arguments.sanitizer
+                or arguments.port
+                or arguments.gltf
+                or arguments.libraries
+                or arguments.dynamic_runtime
+                or arguments.browser != "chrome"
+            )
+            if target not in AppleGpuTests.SLICES or not arguments.gpu or others:
+                raise UnsupportedTargetError(
+                    'The option "--build-only" builds the GPU tests of an Apple simulator or Mac Catalyst, so it takes "--gpu" with "--target" and "--config", and no option of the tests that run.'
+                )
+            tree = AppleGpuTests(context).build(target, arguments.config)
+            context.terminal.success(f"Built the GPU tests of {target}.")
+            return {"tree": str(tree.folder), "target": target}
         if arguments.libraries:
             others = gpu or arguments.port or arguments.sanitizer
             if target != "android" or others:

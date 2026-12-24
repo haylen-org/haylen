@@ -195,13 +195,15 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           shaders: ios-simulator-debug
-      - name: Make the folder of the lock of the simulators
-        run: mkdir -p "$HOME/haylen-batch"
-      - name: GPU tests on the iOS simulator
-        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target ios-simulator --device "iPhone 18 Pro"
+      - name: Build the GPU tests for the iOS simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target ios-simulator --build-only
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
+      - name: Make the folder of the lock of the simulators
+        run: mkdir -p "$HOME/haylen-batch"
+      - name: GPU tests on the iOS simulator
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target ios-simulator --device "iPhone 18 Pro"
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
         if: failure()

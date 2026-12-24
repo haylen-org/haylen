@@ -40,13 +40,17 @@ class AppleGpuTests:
         env.update({f"SIMCTL_CHILD_{name}": value for name, value in GpuTestResults.variables(env).items()})
         return ["xcrun", "simctl", "spawn", simulator, executable], env
 
-    def run(self, platform: str, configuration: str, api: str | None, requested: str | None) -> dict[str, object]:
+    def build(self, platform: str, configuration: str) -> EngineTree:
+        """Builds the tests without a simulator, so a Mac that several runs share holds its simulators only while the tests run."""
         if Host.system() != "macos":
             raise UnsupportedTargetError(f'The GPU tests of "{platform}" build only on macOS, and this machine runs "{Host.system()}".')
         tree = EngineTree(self.context, f"{platform}-gpu-tests-{configuration.lower()}")
         tree.ensure(AppleGpuTests.configure_command(tree, platform, configuration))
         tree.build([DesktopGpuTests.TARGET], configuration)
+        return tree
 
+    def run(self, platform: str, configuration: str, api: str | None, requested: str | None) -> dict[str, object]:
+        tree = self.build(platform, configuration)
         output = tree.folder / "gpu-test-output"
         Folders.remove(output)
         family = AppleGpuTests.FAMILIES.get(platform)

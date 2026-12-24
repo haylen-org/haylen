@@ -45,6 +45,10 @@ class EngineTestCommandTest:
         refusals.append((["--target", "web", "--graphics-api", "metal"], 'draw through "webGpu" or "webGl2", not "metal"'))
         refusals.append((["--port", "--gpu"], 'The option "--port" builds the test port for this machine, so it takes neither "--gpu"'))
         refusals += [(["--gltf", *words], 'The option "--gltf" runs the proof of glTF alone on this machine') for words in (["--gpu"], ["--target", "web"], ["--sanitizer", "address"])]
+        refusals += [
+            (["--build-only", *words], 'The option "--build-only" builds the GPU tests of an Apple simulator')
+            for words in (["--gpu"], ["--target", "catalyst"], ["--gpu", "--target", "catalyst", "--graphics-api", "metal"])
+        ]
         for words, reason in refusals:
             with pytest.raises(UnsupportedTargetError, match=reason):
                 EngineTestCommandTest.run(tmp_path, *words)

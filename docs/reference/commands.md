@@ -728,7 +728,7 @@ Result: `tree` and `targets`, or with `--compiler` `tree`, `compiler` and `confi
 ### engine test
 
 ```sh
-haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--port] [--gltf] [--keep-going]
+haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--build-only] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--port] [--gltf] [--keep-going]
 ```
 
 Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
@@ -741,6 +741,7 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | `--cmake-target` | A CMake target that builds before CTest runs, which repeats, every target of the tree by default. |
 | `--shard` | Runs one of the equal parts of the engine tests of this machine, or of the checks of the web with `--target web`, such as `2/4`, so several machines run them side by side and together run each test once. |
 | `--gpu` | Runs the GPU tests instead of the engine tests. |
+| `--build-only` | With `--gpu` and `--target` of an Apple simulator or `catalyst`, builds the GPU tests and runs none, such as before a Mac that several runs share takes its simulators for the tests. |
 | `--graphics-api` | A name of `core::EnumNames<gpu::Api>` that the GPU tests, the pages of the checks of the web or the proof of glTF use alone. |
 | `--device` | The device, simulator or emulator of the target, or the iOS simulator of `--browser safari`, which `haylen devices` lists. |
 | `--browser` | The browser of the checks of the web with `--target web`, `chrome` by default, a headless Chrome that runs every check. With `firefox` a headless Firefox and with `safari` Safari of an iOS simulator on a Mac run [the clipboard check](../tools/testing.md#the-clipboard-check-of-the-web), whose outcome their own rules decide, without a shard or the GPU tests, and Safari without `--graphics-api`. |
@@ -754,6 +755,7 @@ Result: the build tree with what ran, which depends on what the command ran:
 
 - The engine tests: `tree`, `configuration`, `sanitizer` and `shard`.
 - The GPU tests: `tree`, `graphicsApi` and the `output` folder of their images, with the `target` or the `abi` and the `device` where they ran on the web, Android and the Apple platforms.
+- The GPU tests with `--build-only`: `tree` and `target`.
 - The checks of the web: `graphicsApi`, `memory` and `shard`.
 - The checks of the web in Firefox: `browser` and `graphicsApi`, and in Safari: `browser` and `device`.
 - The plugin library check of the web: `site`, `graphicsApi` and `runtimes`, whose `dynamic` and `static` hold the `bytes`, the `compressedBytes` and the `startMilliseconds` of each runtime.
