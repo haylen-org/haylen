@@ -120,7 +120,7 @@ final class HaylenNativeViewHost extends FrameLayout {
 
         try {
             view = factory.make(request);
-        } catch (RuntimeException error) {
+        } catch (RuntimeException | LinkageError error) {
             Log.e(TAG, "The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" threw while it was made.", error);
             fail("The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" could not be made: " + error.getMessage());
             return;

@@ -69,7 +69,7 @@ final class HaylenPlugins {
             HaylenRuntimePluginContext context = new HaylenRuntimePluginContext(id, application, parameters != null ? parameters : new JSONObject());
             try {
                 plugin.start(context);
-            } catch (Exception error) {
+            } catch (Exception | LinkageError error) {
                 Log.e(TAG, "The plugin \"" + id + "\" failed to start, so the app runs without its native part.", error);
                 context.disconnectAll();
                 continue;
