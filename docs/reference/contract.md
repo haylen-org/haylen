@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 430 of the contract.
+The engine follows version 431 of the contract.
 
 ## The context ai
 
@@ -3106,7 +3106,7 @@ In Lua: the module `haylen.log` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `write(record: struct<Record>)` | Nothing | `any` | `unsupported` | Writes a record. A record may chain a `Context`. |
-| `addSink(sink: callback<Record>, options: struct<SinkOptions>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds a sink that receives every record that reaches the log from now on, of the engine, the scripts and the plugins, with its message as the log prints it, on the thread that writes the record, until its owner ends. The sink neither writes to the log nor adds or removes sinks. |
+| `addSink(sink: callback<Record>, options: struct<SinkOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Adds a sink that receives every record that reaches the log from now on, of the engine, the scripts and the plugins, with its message as the log prints it, on the thread that writes the record, until its owner ends. The sink neither writes to the log nor adds or removes sinks. |
 
 #### The enum `Log.Level` of core
 
@@ -3667,7 +3667,7 @@ In Lua: The runtime of a platform drives the player, which makes and replaces th
 | `resume()` | Nothing | `frame` | None | Resumes the app that `suspend` paused. |
 | `destroy()` | Nothing | `frame` | None | Ends the app that plays and the player as the window closes. |
 | `shutdown()` | Nothing | `frame` | None | Stops the plugins of the process in reverse order, where the platform reports the end of the process. |
-| `listen(listener: callback<Report>, options: struct<ListenOptions>)` | Nothing | `frame` | `invalid`, `unsupported` | Hands the listener every report of the player on the frame thread, from now on until its owner ends. |
+| `listen(listener: callback<Report>, options: struct<ListenOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Hands the listener every report of the player on the frame thread, from now on until its owner ends. |
 | `getExitStatus()` | `i32` | `any` | None | Returns the status that the last app quit with, or 1 when the engine could not start, which the process exits with. |
 
 #### The enum `Embedding.ReportKind` of core
@@ -19867,7 +19867,7 @@ In Lua: the module `haylen.scene` reaches it.
 | `lendScene(scene: handle<Scene>)` | `object<Scene>` | `frame` | `stale` | Lends a scene of a type by its handle, so the caller asks about a scene that it preloaded or puts it on the stack. |
 | `describe(scene: object<Scene>)` | `struct<Description>` | `frame` | `invalid`, `unsupported` | Describes a scene, which stays with the caller. |
 | `popTo(level: u32, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Takes scenes off the stack from the top down until the level of scenes remains, and uncovers the scene left on top. A stack with that many scenes or fewer stays as it is. |
-| `preload(scene: taken object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Starts loading a scene in the background, so a later push or replace of the scene takes it without loading it again. The callback of the options hears how the load ended. |
+| `preload(scene: taken object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts loading a scene in the background, so a later push or replace of the scene takes it without loading it again. The callback of the options hears how the load ended. |
 | `cancelPreload(scene: object<Scene>)` | Nothing | `frame` | `invalid`, `unsupported` | Unloads a preloaded scene that no change took, stopping its load when it still runs. |
 | `isPreloaded(scene: object<Scene>)` | `bool` | `frame` | `invalid`, `unsupported` | Tells whether a scene is preloaded and no change took it yet. |
 | `clear()` | Nothing | `frame` | `failed` | Removes every scene at once, from the top down, together with the scenes still leaving, loading or preloaded, and drops the changes that wait. |

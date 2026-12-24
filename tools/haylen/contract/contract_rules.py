@@ -51,6 +51,7 @@ class ContractRules:
                     found += ContractRules.function_problems(file, holder["name"], function)
                     found += self.result_problems(file, document["context"], holder["name"], function)
                     found += self.argument_problems(file, document["context"], holder["name"], function)
+                    found += self.owner_problems(file, document["context"], holder["name"], function)
         return found
 
     def type_problems(self, file: str, document: dict[str, Any]) -> list[str]:
@@ -327,7 +328,7 @@ class ContractRules:
         if returned is not None and returned.kind in ("list", "sink", "callback"):
             found.append(f'The file `{file}` makes {place} return "{returned.text()}". A function writes many items into a sink parameter and returns one value or one struct.')
         types = [ContractType.parse(parameter["type"]) for parameter in function["parameters"]] + [returned]
-        if not function.get("errors") and "errors" in function and any(self.description.holds_variant(context, holder, parsed) for parsed in types):
+        if not function.get("errors") and "errors" in function and any(self.description.holds(context, holder, parsed, ContractType.VARIANTS) for parsed in types):
             found.append(
                 f'The file `{file}` describes {place} without errors, but it carries a variant, whose conversion fails with "invalid" for a value that a language cannot hold. Add "invalid" to its errors.'
             )
@@ -345,6 +346,16 @@ class ContractRules:
             return []
         return [
             f'The file `{file}` describes the function "{holder}.{function["name"]}", which takes an object, without the error "invalid". A call without the object fails with it, so add "invalid" to its errors, or mark the object as "optional" when it may be missing.'
+        ]
+
+    def owner_problems(self, file: str, context: str, holder: str, function: dict[str, Any]) -> list[str]:
+        """A provider refuses a call whose owner has ended with "stale", in an argument or in a field of a struct, unless the function cannot fail."""
+        if not function.get("errors") or "stale" in function["errors"]:
+            return []
+        if not any(self.description.holds(context, holder, ContractType.parse(parameter["type"]), frozenset({"owner"})) for parameter in function["parameters"]):
+            return []
+        return [
+            f'The file `{file}` describes the function "{holder}.{function["name"]}", which takes an owner, without the error "stale". A call with an owner that has ended fails with it, so add "stale" to its errors.'
         ]
 
     @staticmethod

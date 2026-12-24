@@ -138,17 +138,17 @@ class ContractDescription:
             return []
         return [f"{field['name']}.{path}" if path else field["name"] for field in entry.data["fields"] for path in self.required_objects(entry.context, entry.owner, field, lists)]
 
-    def holds_variant(self, context: str, owner: str | None, parsed: ContractType | None) -> bool:
-        """Whether a value of a type holds a variant, directly or in a field of a struct, whose conversion to C++ may fail."""
+    def holds(self, context: str, owner: str | None, parsed: ContractType | None, kinds: frozenset[str]) -> bool:
+        """Whether a value of a type holds a value of one of the kinds, directly, in a list or in a field of a struct, such as a variant, whose conversion to C++ may fail."""
         if parsed is None:
             return False
-        if parsed.kind in ContractType.VARIANTS:
+        if parsed.kind in kinds:
             return True
         if parsed.kind == "list":
-            return self.holds_variant(context, owner, parsed.item)
+            return self.holds(context, owner, parsed.item, kinds)
         if parsed.kind != "struct":
             return False
         entry = self.resolve(context, owner, parsed.argument or "")
         if entry is None:
             return False
-        return any(self.holds_variant(entry.context, entry.owner, ContractType.parse(field["type"])) for field in entry.data["fields"])
+        return any(self.holds(entry.context, entry.owner, ContractType.parse(field["type"]), kinds) for field in entry.data["fields"])

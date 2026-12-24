@@ -111,7 +111,7 @@ class ContractFixture:
                             "name": "createShape",
                             "documentation": "Creates.",
                             "thread": "frame",
-                            "errors": ["invalid", "unsupported"],
+                            "errors": ["invalid", "stale", "unsupported"],
                             "parameters": [{"name": "options", "type": "struct<Everything>", "documentation": "The options."}],
                             "returns": {"type": "handle<Shape>", "documentation": "The shape."},
                         },

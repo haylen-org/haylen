@@ -407,7 +407,7 @@ class CppLayerWriter:
         """Conversions of structs that hold a variant, directly or in a struct inside them, may fail, and the others cannot, since a list crosses as it is."""
         fields = [ContractType.parse(field["type"]) for field in struct["fields"]]
         converted = [parsed for parsed in fields if parsed.kind != "list"]
-        return "" if any(self.description.holds_variant(context, owner, parsed) for parsed in converted) else " noexcept"
+        return "" if any(self.description.holds(context, owner, parsed, ContractType.VARIANTS) for parsed in converted) else " noexcept"
 
     def initializer(self, parsed: ContractType) -> str:
         """The value of a field that nobody filled, which means the same as the zeros of a struct of C, so a color starts transparent instead of white."""

@@ -99,6 +99,7 @@ class ContractGeneratorTest:
                         {**function, "name": "attach", "thread": "frame", "errors": [], "parameters": [{"name": "scope", "type": "kernel", "documentation": "The scope."}]},
                         {**function, "name": "find", "thread": "frame", "errors": [], "returns": {"type": "object<Tool>", "documentation": "The tool."}},
                         {**function, "name": "hold", "thread": "frame", "errors": ["unsupported"], "parameters": [{"name": "grips", "type": "list<struct<Grip>>", "documentation": "The grips."}]},
+                        {**function, "name": "keep", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "owner", "type": "owner", "documentation": "The owner."}]},
                         {**function, "name": "getObject", "thread": "frame", "errors": [], "parameters": []},
                         {**function, "name": "close", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "code", "type": "u32", "documentation": "The code."}]},
                     ],
@@ -123,6 +124,7 @@ class ContractGeneratorTest:
             'The file `broken.json` describes the function "Things.store" without errors, but it carries a variant, whose conversion fails with "invalid" for a value that a language cannot hold. Add "invalid" to its errors.',
             'The file `broken.json` describes the function "Things.find" without errors, but it returns an object, and its client fails with "failed" for a call that succeeds without one. Add "failed" to its errors, or mark the object as "optional" when it may be missing.',
             'The file `broken.json` describes the function "Things.hold", which takes an object, without the error "invalid". A call without the object fails with it, so add "invalid" to its errors, or mark the object as "optional" when it may be missing.',
+            'The file `broken.json` describes the function "Things.keep", which takes an owner, without the error "stale". A call with an owner that has ended fails with it, so add "stale" to its errors.',
             'The file `broken.json` names the function "Things.getObject", which every generated client and provider keeps for itself. Give the function another name.',
             'The file `broken.json` names a parameter of the function "Things.close" "code", which the generated client of a function that fails keeps for its own values. Give the parameter another name.',
         ]

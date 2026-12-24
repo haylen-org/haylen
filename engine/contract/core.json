@@ -445,6 +445,7 @@
           "thread": "frame",
           "errors": [
             "invalid",
+            "stale",
             "unsupported"
           ],
           "parameters": [
@@ -2666,6 +2667,7 @@
           "thread": "frame",
           "errors": [
             "invalid",
+            "stale",
             "unsupported"
           ],
           "parameters": [

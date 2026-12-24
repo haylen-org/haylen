@@ -1178,6 +1178,7 @@
           "errors": [
             "failed",
             "invalid",
+            "stale",
             "unsupported"
           ],
           "parameters": [
