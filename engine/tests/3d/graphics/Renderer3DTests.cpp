@@ -608,9 +608,12 @@ TEST_F(Renderer3DTest, DrawsTheInstancesOfEachClipGroupApart) {
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 5.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 6U);
+    EXPECT_EQ(getRenderer().getStats().shadowCasters, 6U);
+
+    // The shadow of the first frame stays in the atlas, so the frames after it count the draws of the view alone.
+    fixture.frames(1);
     const Renderer3D::Stats apart = getRenderer().getStats();
-    EXPECT_EQ(apart.instances, 6U);
-    EXPECT_EQ(apart.shadowCasters, 6U);
 
     world->setClipGroup(second, {.planes = {{.normal = {0.0F, 1.0F, 0.0F}, .distance = -50.0F}}});
     fixture.frames(1);
