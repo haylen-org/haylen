@@ -17071,21 +17071,28 @@ void Renderer3D::endFrame() noexcept {
     current.lenses.clear();
     current.prepareQuality();
     current.settling = false;
+
+    // A frame that failed drew none of the faces, preparations and captures that it planned, so the next one draws them again.
+    const bool committed = current.composer.hasCommittedFrame();
+    if (!committed) {
+        current.lightProbeGrids.dropRays();
+    }
+
     const bool skyFollows = current.environments.isFollowing(current.frame);
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         view.settling = view.settling || (skyFollows && view.environment);
         if (view.probeFace) {
             // A face whose environment waits for its ambient light would keep a dark world, so it draws again too.
-            const bool waited = view.waiting || view.awaitsSky || (view.environment && !view.environment->ambient);
+            const bool waited = !committed || view.waiting || view.awaitsSky || (view.environment && !view.environment->ambient);
             if (view.probeFace->owner == ProbeFace3D::Slot::Owner::ReflectionProbe) {
                 current.reflectionProbes.finishFace(view.probeFace->index, waited);
             } else {
                 current.lightProbeGrids.finishFace(view.probeFace->index, waited);
             }
-        } else if (view.prepares) {
+        } else if (committed && view.prepares) {
             current.finishPreparedFrame(view);
-        } else if (view.capture != 0 && !view.picks && !current.captures.empty() && !view.waiting) {
+        } else if (committed && view.capture != 0 && !view.picks && !current.captures.empty() && !view.waiting) {
             current.finishCaptureFrame(view);
         }
 

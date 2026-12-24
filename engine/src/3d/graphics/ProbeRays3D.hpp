@@ -70,6 +70,11 @@ class ProbeRays3D final {
         runs.clear();
     }
 
+    // Whether no run waits to be sent.
+    [[nodiscard]] bool isEmpty() const noexcept {
+        return runs.empty();
+    }
+
     // Whether the frame has room for one more run.
     [[nodiscard]] bool hasRoom() const noexcept {
         return runs.size() < kMostRuns;

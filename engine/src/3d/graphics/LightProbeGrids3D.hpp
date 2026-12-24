@@ -85,6 +85,9 @@ class LightProbeGrids3D final {
     // Plans the rays of the grids in sight that follow their worlds, at most so many in the frame, those of the highest priority first and then those whose last rays lie longest ago. A grid that got no ray for `kMostWaitingFrames` frames takes one turn before all of them, so a grid of a higher priority never keeps the light of another one old. Runs once the scenes of the worlds are up to date.
     void planRays(std::span<const LiveProbes3D::World> worlds, int raysPerFrame, bool first);
 
+    // Starts the light over of the grids whose rays the frame planned and never sent, since it failed, while they go on showing what they had.
+    void dropRays() noexcept;
+
     // The rays that the frame sends.
     [[nodiscard]] int getRayCount() const noexcept {
         return rayCount;

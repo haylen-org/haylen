@@ -582,6 +582,19 @@ void LightProbeGrids3D::planRays(std::span<const LiveProbes3D::World> worlds, in
     rays->upload();
 }
 
+void LightProbeGrids3D::dropRays() noexcept {
+    if (!rays || rays->isEmpty()) {
+        return;
+    }
+
+    for (Entry& entry : entries) {
+        if (entry.following && entry.following->servedFrame == frame) {
+            entry.following->probes.reset();
+            entry.following->waits = true;
+        }
+    }
+}
+
 template <typename OpenPage> void LightProbeGrids3D::drawRays(Entry& entry, const OpenPage& openPage) {
     LiveProbes3D& probes = *entry.following->probes;
     const LiveProbes3D::Changed changed = probes.takeChanged();
