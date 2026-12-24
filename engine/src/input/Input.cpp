@@ -90,6 +90,7 @@ void Input::handleEvent(const platform::Event& event, const graphics::Viewport& 
         mouseDown.set(buttonIndex(event.mouseButton));
         mousePressed.set(buttonIndex(event.mouseButton));
         mouseFramebufferPosition = event.position;
+        mouseReported = true;
         mousePosition = viewport.toDesign(event.position);
         lastDevice = InputDevice::KeyboardMouse;
         break;
@@ -97,16 +98,18 @@ void Input::handleEvent(const platform::Event& event, const graphics::Viewport& 
         mouseDown.reset(buttonIndex(event.mouseButton));
         mouseReleased.set(buttonIndex(event.mouseButton));
         mouseFramebufferPosition = event.position;
+        mouseReported = true;
         mousePosition = viewport.toDesign(event.position);
         break;
     case platform::Event::Type::MouseMove: {
-        // A move without a delta of its own counts from the last position only while the pointer stayed inside, so a pointer that comes back elsewhere does not jump.
+        // A move without a delta of its own counts from the last position only while the pointer stayed inside a window that did not change, so a pointer that comes back elsewhere does not jump.
         const math::Vec2 previous = mousePosition;
+        const bool follows = std::exchange(mouseReported, true) && mouseInside;
         mouseFramebufferPosition = event.position;
         mousePosition = viewport.toDesign(event.position);
         if (!event.delta.isZero()) {
             mouseDelta += event.delta / viewport.getPixelsPerUnit();
-        } else if (mouseInside) {
+        } else if (follows) {
             mouseDelta += mousePosition - previous;
         }
 
@@ -162,8 +165,12 @@ void Input::handleTouches(const platform::Event& event, const graphics::Viewport
             continue;
         }
 
-        // The previous position stays where the frame started, so every move of the frame adds up in the delta.
+        // The previous position stays where the frame started, so every move of the frame adds up in the delta, and starts over at the first report after the window changed.
         found->position = position;
+        if (!std::exchange(found->reported, true)) {
+            found->previousPosition = position;
+        }
+
         if (event.type == platform::Event::Type::TouchMoved) {
             found->phase = found->phase == TouchPhase::Began ? TouchPhase::Began : TouchPhase::Moved;
         } else {
@@ -275,12 +282,15 @@ void Input::releaseAll() noexcept {
 
 void Input::followViewport(const graphics::Viewport& previous, const graphics::Viewport& viewport) noexcept {
     mousePosition = viewport.toDesign(mouseFramebufferPosition);
+    mouseReported = false;
 
     for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
         for (Touch& touch : *owner) {
             for (math::Vec2* point : {&touch.position, &touch.startPosition, &touch.previousPosition}) {
                 *point = viewport.toDesign(previous.toFramebuffer(*point));
             }
+
+            touch.reported = false;
         }
     }
 }

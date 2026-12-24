@@ -151,6 +151,16 @@ TEST_F(InputTest, TracksTouches) {
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, {130.0F, 200.0F}));
     EXPECT_EQ(lua("local t = input.touches()[1] return t.dx .. ' ' .. t.startX .. ' ' .. t.phase .. ' ' .. tostring(t.duration > 0)"), "30.0 100.0 moved true");
 
+    // A window that changes moves the place of a finger that keeps still, which reports again as it moves.
+    EXPECT_EQ(lua("return tostring(input.touches()[1].reported)"), "true");
+    engine.handleEvent(makeMouseEvent(haylen::platform::Event::Type::MouseMove, {60.0F, 30.0F}));
+    EXPECT_EQ(lua("return tostring(input.mouseReported())"), "true");
+    fixture.device().resize({540.0F, 960.0F});
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(input.touches()[1].reported) .. ' ' .. tostring(input.mouseReported())"), "false false");
+    engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, {130.0F, 200.0F}));
+    EXPECT_EQ(lua("local t = input.touches()[1] return tostring(t.reported) .. ' ' .. t.dx .. ' ' .. tostring(input.mouseReported())"), "true 0.0 false");
+
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchEnded, {130.0F, 200.0F}));
     EXPECT_EQ(lua("return input.touches()[1].phase"), "ended");
     fixture.frames(1);

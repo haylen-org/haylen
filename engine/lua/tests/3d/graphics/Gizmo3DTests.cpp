@@ -52,6 +52,15 @@ TEST_F(Gizmo3DTest, PressesAndDragsThroughTheCameraWithPointsAndRays) {
     EXPECT_EQ(lua("gizmo:drag(camera, camera:ray(960, 500)) gizmo:release() return tostring(gizmo.position.y > 0)"), "true");
 }
 
+// A point that the pointer did not report since the window changed leaves the target where it is, and the drag goes on from the next one that it reports.
+TEST_F(Gizmo3DTest, HoldsTheTargetUntilThePointerReportsItsPlace) {
+    getFixture().runLua("gizmo = graphics3d.newGizmo({world = world}) gizmo:press(camera, 960, 540) gizmo:drag(camera, 1000, 540) kept = gizmo.position.x");
+    EXPECT_EQ(lua("local moved = gizmo:drag(camera, 300, 540, {reported = false}) return tostring(moved) .. ' ' .. tostring(gizmo.position.x == kept)"), "false true");
+    EXPECT_EQ(lua("local moved = gizmo:drag(camera, 700, 540, {reported = true}) return tostring(moved) .. ' ' .. tostring(gizmo.position.x == kept)"), "false true");
+    EXPECT_EQ(lua("local moved = gizmo:drag(camera, 740, 540) return tostring(moved) .. ' ' .. tostring(math.abs(gizmo.position.x - 2 * kept) < 1e-3)"), "true true");
+    EXPECT_NE(lua("gizmo:hit(camera, 960, 540, {reported = false})").find("Unknown option \"reported\"."), std::string::npos);
+}
+
 // The input of a frame drags the handles as the presses do, the default bindings read the devices, and the keys and sticks steer the picked handle.
 TEST_F(Gizmo3DTest, FollowsTheInputOfAFrameAndSteers) {
     getFixture().runLua("gizmo = graphics3d.newGizmo({world = world})");

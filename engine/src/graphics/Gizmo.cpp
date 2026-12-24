@@ -50,6 +50,7 @@ Gizmo::Input Gizmo::readInput(const input::Input& devices, const ReadOptions& re
                 result.pointer = touch.position;
                 result.down = true;
                 result.touch = true;
+                result.reported = touch.reported;
                 break;
             }
         }
@@ -57,6 +58,7 @@ Gizmo::Input Gizmo::readInput(const input::Input& devices, const ReadOptions& re
         if (!result.touch) {
             result.pointer = devices.getMousePosition();
             result.down = devices.isMouseDown(input::MouseButton::Left);
+            result.reported = devices.isMouseReported();
         }
     }
 
@@ -259,14 +261,23 @@ bool Gizmo::drag(const GizmoView& view, const math::Ray3D& ray) {
     return handle->drag(getContext(view), ray);
 }
 
-// A point that the pointer reported before the area changed means nothing in the new one, so the drag waits for the next point and starts again from it.
-bool Gizmo::drag(const GizmoView& view, math::Vec2 point) {
+// A point from before the window changed tells nothing of where the pointer is in the new one, so the drag waits for the next report and starts again from it. An app that hands its points without telling whether they were reported waits for another point in the new area.
+bool Gizmo::drag(const GizmoView& view, math::Vec2 point, bool reported) {
     const bool moved = std::exchange(heldPoint, point) != point;
-    if (held == nullptr || steering || view.getArea() == heldArea) {
+    if (held == nullptr || steering) {
+        return false;
+    }
+
+    if (!reported) {
+        heldAway = true;
+        return false;
+    }
+
+    if (!heldAway && view.getArea() == heldArea) {
         return drag(view, view.getRay(point));
     }
 
-    if (moved) {
+    if (heldAway || moved) {
         holdAgain(view, view.getRay(point));
     }
 
@@ -276,6 +287,7 @@ bool Gizmo::drag(const GizmoView& view, math::Vec2 point) {
 void Gizmo::hold(const std::shared_ptr<GizmoHandle>& handle, const GizmoView& view, const math::Ray3D& ray, bool steered) {
     held = handle;
     heldArea = view.getArea();
+    heldAway = false;
     steering = steered;
     handle->begin(getContext(view), ray, steered);
 }
@@ -396,7 +408,7 @@ bool Gizmo::update(const GizmoView& view, const Input& input, float deltaTime) {
             press(view, *input.pointer, input.touch);
         }
     } else if (input.down && ray && held != nullptr && !steering) {
-        changed = input.ray ? drag(view, *input.ray) : drag(view, *input.pointer);
+        changed = input.ray ? drag(view, *input.ray) : drag(view, *input.pointer, input.reported);
     } else if (released && held != nullptr && !steering) {
         release();
     }

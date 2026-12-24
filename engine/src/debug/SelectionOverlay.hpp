@@ -93,7 +93,10 @@ class SelectionOverlay final {
     void setUp(bool flat, ui::Backend& backend);
 
     // Follows the press of the surface, where a press on a handle drags it and a press elsewhere picks, and returns whether a drag changed the selection.
-    bool follow(Picking& picking, const graphics::GizmoView* view, ui::Backend& backend);
+    bool follow(Picking& picking, const graphics::GizmoView* view, const input::Input& devices, ui::Backend& backend);
+
+    // Whether the pointer of a press reported its place since the window last changed.
+    [[nodiscard]] static bool isReported(const ui::PointerState::Press& press, const input::Input& devices) noexcept;
 
     // Moves the aim or steers the picked handle while the surface holds the focus, and returns whether the handle changed the selection.
     bool steer(Picking& picking, const graphics::GizmoView* view, const graphics::Gizmo::Input& keys, bool accept, ui::Backend& backend, float deltaTime);

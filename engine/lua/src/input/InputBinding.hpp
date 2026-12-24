@@ -91,6 +91,7 @@ class InputBinding final {
     static int mouseScroll(lua_State* L);
     static int rotary(lua_State* L);
     static int mouseInside(lua_State* L);
+    static int mouseReported(lua_State* L);
     static int pointerCaptured(lua_State* L);
     static int scrollCaptured(lua_State* L);
     static int keyCaptured(lua_State* L);

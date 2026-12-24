@@ -129,6 +129,32 @@ TEST_F(InputTest, MouseIsReportedInDesignCoordinates) {
     EXPECT_EQ(input.getLastDevice(), InputDevice::KeyboardMouse);
 }
 
+// A window that changes moves the pointers that keep still, so the mouse and each finger tell whether they reported their place in it, and the first report counts as no move.
+TEST_F(InputTest, TellsWhichPointersReportedTheirPlaceSinceTheWindowChanged) {
+    Input input;
+    haylen::graphics::Viewport viewport = makeIdentityViewport();
+    input.handleEvent(makeMouseEvent(haylen::platform::Event::Type::MouseMove, MouseButton::Left, {300.0F, 200.0F}), viewport);
+    input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, 1, {100.0F, 200.0F}), viewport);
+    input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, 2, {500.0F, 600.0F}), viewport);
+    EXPECT_TRUE(input.isMouseReported() && touchOf(input, 1).reported && touchOf(input, 2).reported);
+
+    const haylen::graphics::Viewport before = viewport;
+    viewport.update({1080.0F, 1920.0F}, {1080.0F, 1920.0F}, haylen::viewport::ScalingPolicy::Fit);
+    input.followViewport(before, viewport);
+    EXPECT_FALSE(input.isMouseReported() || touchOf(input, 1).reported || touchOf(input, 2).reported);
+
+    input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, 1, {880.0F, 100.0F}), viewport);
+    EXPECT_TRUE(touchOf(input, 1).reported);
+    EXPECT_FALSE(touchOf(input, 2).reported);
+    EXPECT_EQ(touchOf(input, 1).position, touchOf(input, 1).previousPosition);
+    input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, 1, {890.0F, 100.0F}), viewport);
+    EXPECT_EQ(touchOf(input, 1).position - touchOf(input, 1).previousPosition, haylen::math::Vec2(10.0F, 0.0F));
+
+    input.handleEvent(makeMouseEvent(haylen::platform::Event::Type::MouseMove, MouseButton::Left, {880.0F, 300.0F}), viewport);
+    EXPECT_TRUE(input.isMouseReported());
+    EXPECT_EQ(input.getMouseDelta(), haylen::math::Vec2{});
+}
+
 TEST_F(InputTest, RawMovementOfALockedMouseKeepsTheCountsOfTheDevice) {
     Input input;
     haylen::graphics::Viewport viewport;

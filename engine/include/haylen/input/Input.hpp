@@ -133,6 +133,11 @@ class Input final {
         return mouseInside;
     }
 
+    // Whether the mouse reported its place since the window last changed, as `Touch::reported` tells of a finger. Until then its position is where it would be if it had kept its place in the window, which a window that goes to full screen moves too.
+    [[nodiscard]] bool isMouseReported() const noexcept {
+        return mouseReported;
+    }
+
     // The UI captures the pointer while it is over something the interface owns, and the action map ignores mouse buttons meanwhile.
     void setPointerCaptured(bool value) noexcept {
         pointerCaptured = value;
@@ -337,6 +342,7 @@ class Input final {
     float scrollSpeed = 1.0F;
     float frameSeconds = 0.0F;
     bool mouseInside = false;
+    bool mouseReported = true;
     bool pointerCaptured = false;
     bool scrollCaptured = false;
     InputDevice lastDevice = InputDevice::KeyboardMouse;

@@ -5,10 +5,13 @@
 
 #include "haylen/graphics/Gizmo.hpp"
 #include "haylen/graphics/GizmoMode.hpp"
+#include "haylen/graphics/GizmoView.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/viewport/ScalingPolicy.hpp"
 #include "input/InputFixture.hpp"
 
 namespace haylen::graphics {
@@ -54,6 +57,52 @@ TEST_F(GizmoInputTest, ReadsTheMouseAndAFingerInItsPlace) {
     EXPECT_EQ(*gathered.pointer, (math::Vec2{120.0F, 80.0F}));
     EXPECT_TRUE(gathered.down);
     EXPECT_TRUE(gathered.touch);
+}
+
+// A window that changes under a held handle, one that turns and one that goes to full screen in the same shape, leaves the target where it is until the mouse or the finger reports its place in it, and the drag goes on from there.
+TEST_F(GizmoInputTest, WaitsForThePointerToReportItsPlaceInAWindowThatChanged) {
+    constexpr math::Vec2 kDesign{1280.0F, 720.0F};
+    constexpr float kFrame = 1.0F / 60.0F;
+    for (const math::Vec2 size : {math::Vec2{720.0F, 1280.0F}, math::Vec2{1920.0F, 1080.0F}}) {
+        for (const bool touch : {false, true}) {
+            SCOPED_TRACE(testing::Message() << size.x << " by " << size.y << (touch ? ", a finger" : ", the mouse"));
+            input::Input held;
+            Viewport shown;
+            shown.update(kDesign, kDesign, viewport::ScalingPolicy::Fit);
+            Gizmo gizmo({});
+            // clang-format off
+            const auto point = [&](platform::Event::Type mouse, platform::Event::Type finger, math::Vec2 place) {
+                held.endFrame();
+                held.handleEvent(touch ? makeTouchEvent(finger, 1, place) : makeMouseEvent(mouse, input::MouseButton::Left, place), shown);
+            };
+            const auto follow = [&] {
+                return gizmo.update(GizmoView::flat(math::Transform2D::translation({400.0F, 360.0F}), shown.getVisibleRect()), Gizmo::readInput(held, {}), kFrame);
+            };
+            // clang-format on
+
+            point(platform::Event::Type::MouseDown, platform::Event::Type::TouchBegan, {460.0F, 360.0F});
+            follow();
+            ASSERT_TRUE(gizmo.isDragging());
+            point(platform::Event::Type::MouseMove, platform::Event::Type::TouchMoved, {500.0F, 360.0F});
+            EXPECT_TRUE(follow());
+            EXPECT_NEAR(gizmo.getTransform().position.x, 40.0F, 0.1F);
+
+            const Viewport before = shown;
+            shown.update(size, kDesign, viewport::ScalingPolicy::Fit);
+            held.followViewport(before, shown);
+            EXPECT_FALSE(follow());
+            EXPECT_NEAR(gizmo.getTransform().position.x, 40.0F, 0.1F);
+
+            const math::Vec2 place = shown.toFramebuffer({700.0F, 300.0F});
+            point(platform::Event::Type::MouseMove, platform::Event::Type::TouchMoved, place);
+            EXPECT_FALSE(follow());
+            EXPECT_NEAR(gizmo.getTransform().position.x, 40.0F, 0.1F);
+
+            point(platform::Event::Type::MouseMove, platform::Event::Type::TouchMoved, shown.toFramebuffer({730.0F, 300.0F}));
+            EXPECT_TRUE(follow());
+            EXPECT_NEAR(gizmo.getTransform().position.x, 70.0F, 0.1F);
+        }
+    }
 }
 
 // While the UI holds the pointer, the gizmo sees no pointer at all, so a press on a panel over the view never grabs a handle, while the keys still reach it.

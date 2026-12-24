@@ -446,6 +446,33 @@ scene.push({
 })
 ```
 
+#### Drags while the window changes
+
+A phone that turns while a finger drags moves the whole design under the finger, and the engine learns where the finger is only when it moves again. Until then the field `reported` of the finger is `false`, so a drag that follows `x` and `y` waits for the report and takes hold again from there:
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+-- Keeps the card under the first finger, at the distance at which the finger took it.
+scene.push({
+    x = 400,
+    y = 300,
+    update = function(self, dt)
+        local finger = input.touches()[1]
+        if not finger or not finger.reported then
+            self.gripX, self.gripY = nil, nil
+            return
+        end
+        self.gripX = self.gripX or self.x - finger.x
+        self.gripY = self.gripY or self.y - finger.y
+        self.x, self.y = finger.x + self.gripX, finger.y + self.gripY
+    end,
+})
+```
+
+A drag that adds `dx` and `dy`, as the one above, needs no check, since the first report after the change counts as no move. The function `input.mouseReported()` answers the same for the mouse, such as in a window that goes to full screen, and the [gizmos of 3D](../3d/gizmos.md#every-device) wait by themselves.
+
 An app can treat one device as the other:
 
 - With `input.setMouseAsTouch(true)`, or `"input": {"mouseAsTouch": true}` in `haylen.json`, the left mouse button becomes a finger for the whole engine. So touch controls, gestures and touch code run on a desktop as on a phone.

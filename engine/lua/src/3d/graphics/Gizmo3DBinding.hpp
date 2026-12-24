@@ -36,8 +36,9 @@ class Gizmo3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 21> kFields{"world", "modes", "mode", "space", "moveAxes", "rotateAxes", "scaleAxes", "viewMove", "viewRotate", "uniformScale", "size", "hitRadius", "touchHitRadius", "snap", "snapping", "steerSpeed", "layers", "visible", "position", "rotation", "scale"};
-    static constexpr std::array<std::string_view, 10> kInputFields{"pointer", "ray", "down", "touch", "steer", "mode", "nextMode", "toggleSpace", "nextHandle", "snap"};
+    static constexpr std::array<std::string_view, 11> kInputFields{"pointer", "ray", "down", "touch", "reported", "steer", "mode", "nextMode", "toggleSpace", "nextHandle", "snap"};
     static constexpr std::array<std::string_view, 2> kPointerFields{"touch", "destination"};
+    static constexpr std::array<std::string_view, 3> kDragFields{"touch", "destination", "reported"};
     static constexpr std::array<std::string_view, 3> kAxesFields{"x", "y", "z"};
     static constexpr std::array<std::string_view, 3> kSnapFields{"move", "rotate", "scale"};
     static constexpr std::array<std::string_view, 1> kReadFields{"gamepad"};
@@ -46,7 +47,9 @@ class Gizmo3DBinding final {
     // A pointer that a function of the gizmo takes: the ray of the point that two numbers give or the ray itself, and the options that follow it.
     struct Pointer {
         haylen::math::Ray3D ray{};
+        std::optional<haylen::math::Vec2> point{};
         bool touch = false;
+        bool reported = true;
         haylen::math::Rect2D destination{};
     };
 
@@ -60,8 +63,8 @@ class Gizmo3DBinding final {
     static void pushSnap(lua_State* L, const haylen::graphics::Gizmo::Snap& snap);
     [[nodiscard]] static haylen::graphics::Gizmo::Input readInput(lua_State* L, int index);
 
-    // Reads the pointer at the index: a ray, or two numbers of a point of the destination, then the options.
-    [[nodiscard]] static Pointer readPointer(lua_State* L, const haylen::graphics3d::Camera3D& camera, int index);
+    // Reads the pointer at the index: a ray, or two numbers of a point of the destination, then the options of the names.
+    [[nodiscard]] static Pointer readPointer(lua_State* L, const haylen::graphics3d::Camera3D& camera, int index, lua::Table::FieldNames names = kPointerFields);
     [[nodiscard]] static haylen::graphics::GizmoView getView(const haylen::graphics3d::Camera3D& camera, const haylen::math::Rect2D& destination);
 
     // Pushes the name of a handle, or `nil` for none.

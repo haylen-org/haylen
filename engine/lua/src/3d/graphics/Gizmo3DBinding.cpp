@@ -156,6 +156,7 @@ Gizmo::Input Gizmo3DBinding::readInput(lua_State* L, int index) {
     fields.read("ray", input.ray);
     fields.read("down", input.down);
     fields.read("touch", input.touch);
+    fields.read("reported", input.reported);
     fields.read("steer", input.steer);
     fields.read("mode", input.mode);
     fields.read("nextMode", input.nextMode);
@@ -165,28 +166,28 @@ Gizmo::Input Gizmo3DBinding::readInput(lua_State* L, int index) {
     return input;
 }
 
-Gizmo3DBinding::Pointer Gizmo3DBinding::readPointer(lua_State* L, const Camera3D& camera, int index) {
+Gizmo3DBinding::Pointer Gizmo3DBinding::readPointer(lua_State* L, const Camera3D& camera, int index, lua::Table::FieldNames names) {
     Pointer pointer{};
     int options = index + 1;
-    std::optional<haylen::math::Vec2> point;
     if (lua::Converter<haylen::math::Ray3D>::is(L, index)) {
         pointer.ray = lua::Stack::read<haylen::math::Ray3D>(L, index);
     } else {
-        point = haylen::math::Vec2{static_cast<float>(luaL_checknumber(L, index)), static_cast<float>(luaL_checknumber(L, index + 1))};
+        pointer.point = haylen::math::Vec2{static_cast<float>(luaL_checknumber(L, index)), static_cast<float>(luaL_checknumber(L, index + 1))};
         options = index + 2;
     }
 
     std::optional<haylen::math::Rect2D> destination;
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
-        const lua::Options fields(L, options, {kPointerFields});
+        const lua::Options fields(L, options, {names});
         fields.read("touch", pointer.touch);
         fields.read("destination", destination);
+        fields.read("reported", pointer.reported);
     }
 
     pointer.destination = destination ? *destination : lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
-    if (point) {
-        pointer.ray = getView(camera, pointer.destination).getRay(*point);
+    if (pointer.point) {
+        pointer.ray = getView(camera, pointer.destination).getRay(*pointer.point);
     }
 
     return pointer;
@@ -454,13 +455,15 @@ int Gizmo3DBinding::readInputTable(lua_State* L) {
     }
 
     const Gizmo::Input input = Gizmo::readInput(lua::Runtime::getEngine(L).getService<haylen::input::Input>(), {.gamepad = gamepad - 1});
-    lua_createtable(L, 0, 10);
+    lua_createtable(L, 0, 11);
     lua::Stack::push(L, input.pointer);
     lua_setfield(L, -2, "pointer");
     lua::Stack::push(L, input.down);
     lua_setfield(L, -2, "down");
     lua::Stack::push(L, input.touch);
     lua_setfield(L, -2, "touch");
+    lua::Stack::push(L, input.reported);
+    lua_setfield(L, -2, "reported");
     lua::Stack::push(L, input.steer);
     lua_setfield(L, -2, "steer");
     lua::Stack::push(L, input.mode);
@@ -518,15 +521,17 @@ int Gizmo3DBinding::press(lua_State* L) {
     Gizmo& gizmo = check(L).getGizmo();
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 2);
     const Pointer pointer = readPointer(L, camera, 3);
-    lua::Stack::push(L, gizmo.press(getView(camera, pointer.destination), pointer.ray, pointer.touch));
+    const haylen::graphics::GizmoView view = getView(camera, pointer.destination);
+    lua::Stack::push(L, pointer.point ? gizmo.press(view, *pointer.point, pointer.touch) : gizmo.press(view, pointer.ray, pointer.touch));
     return 1;
 }
 
 int Gizmo3DBinding::drag(lua_State* L) {
     Gizmo& gizmo = check(L).getGizmo();
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 2);
-    const Pointer pointer = readPointer(L, camera, 3);
-    lua::Stack::push(L, gizmo.drag(getView(camera, pointer.destination), pointer.ray));
+    const Pointer pointer = readPointer(L, camera, 3, kDragFields);
+    const haylen::graphics::GizmoView view = getView(camera, pointer.destination);
+    lua::Stack::push(L, pointer.point ? gizmo.drag(view, *pointer.point, pointer.reported) : gizmo.drag(view, pointer.ray));
     return 1;
 }
 

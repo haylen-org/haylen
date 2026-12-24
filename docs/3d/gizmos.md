@@ -101,7 +101,7 @@ if not gizmo.dragging then
 end
 ```
 
-A window may change its size while a handle is held, such as a phone that turns. The target then stays where it is, and the drag goes on from the first point that the pointer reports in the new window, so nothing jumps. The keys and sticks go on from the handle where the new window shows it.
+A window may change while a handle is held, such as a phone that turns or a window that goes to full screen. The target then stays where it is, and the drag goes on from the first point that the pointer reports in the new window, so nothing jumps. An app that hands `gizmo:drag` the points itself tells it with the option `reported`, as the [input guide](../input/input.md#drags-while-the-window-changes) explains. The keys and sticks go on from the handle where the new window shows it.
 
 The keys and gamepads pick a handle and steer it. Q or the west button of a gamepad picks the next handle, and the arrows, the pad and the left stick move it as a pointer would from its middle, at `steerSpeed` units each second. Releasing every steering key ends the drag.
 

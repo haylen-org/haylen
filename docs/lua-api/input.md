@@ -360,6 +360,18 @@ scene.push({
 })
 ```
 
+#### input.mouseReported()
+
+Returns whether the mouse reported its place since the window last changed. A window that changes, such as one that goes to full screen, moves under a mouse that keeps still, so until the next move `input.mousePosition()` returns where the mouse would be if it had kept its place in the window. A drag that waits for the report and starts again from it never jumps, as the [input guide](../input/input.md#drags-while-the-window-changes) shows. The first move after the change adds nothing to `input.mouseDelta()` where the platform gives the move no distance of its own, since nobody knows how far it went.
+
+```lua
+local input = require('haylen.input')
+
+if input.mouseDown('left') and input.mouseReported() then
+    print('The mouse holds the point', input.mousePosition())
+end
+```
+
 #### input.pointerCaptured()
 
 Returns `true` while the UI of [`haylen.ui`](ui.md) owns the pointer, which is what `ui.usingPointer()` reported at the end of the frame before. A mouse button pressed meanwhile stays with the UI until it is released, and the `mouse:` bindings of the [action map](#action-map) read it as released. So a click on a menu button never swings a sword bound to `mouse:left`. A button pressed in the game stays with the game while the pointer passes over the UI.
@@ -451,6 +463,7 @@ Returns a list of the fingers of the app on the screen, with the fingers that li
 | `dx`, `dy` | number | The movement since the frame before, adding up every move of the frame. |
 | `phase` | string | One of `'began'`, `'moved'`, `'stationary'`, `'ended'` or `'cancelled'`. |
 | `duration` | number | The seconds since the finger landed. |
+| `reported` | boolean | Whether the finger reported its place since the window last changed, such as with a phone that turns. Until it moves again, `x` and `y` tell where the finger would be if it had kept its place in the window, and its first report after the change leaves `dx` and `dy` at `0`. Each finger answers for itself. |
 
 - A finger that lands and moves in the same frame keeps the phase `'began'` for that frame.
 - Fingers in the phase `'ended'` or `'cancelled'` leave the list on the next frame.

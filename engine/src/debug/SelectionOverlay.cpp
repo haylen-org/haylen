@@ -73,7 +73,7 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
         }
     }
 
-    bool changed = follow(picking, view ? &*view : nullptr, backend);
+    bool changed = follow(picking, view ? &*view : nullptr, devices, backend);
     if (surface->hasFocus() && !typing && !dragging) {
         changed = steer(picking, view ? &*view : nullptr, keys, isAccept(devices), backend, deltaTime) || changed;
     } else {
@@ -202,8 +202,19 @@ std::optional<math::Transform3D> SelectionOverlay::getTransform(const Picking::P
     return math::Transform3D{.position = {placement.position.x, placement.position.y, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, placement.rotation), .scale = {placement.scale.x, placement.scale.y, 1.0F}};
 }
 
+// A finger that went down on a touch control of the app stays with the controls until it lifts.
+bool SelectionOverlay::isReported(const ui::PointerState::Press& press, const input::Input& devices) noexcept {
+    if (press.device == ui::PointerEvent::Device::Mouse) {
+        return devices.isMouseReported();
+    }
+
+    const input::Touch* free = devices.findTouch(press.id);
+    const input::Touch* finger = free != nullptr ? free : devices.findControlTouch(press.id);
+    return finger == nullptr || finger->reported;
+}
+
 // A press of the main button or a finger that goes down on a handle drags it until the press ends, a press elsewhere picks what draws under it in the next frame, and the mouse or a pen that hovers the surface hovers the handles.
-bool SelectionOverlay::follow(Picking& picking, const graphics::GizmoView* view, ui::Backend& backend) {
+bool SelectionOverlay::follow(Picking& picking, const graphics::GizmoView* view, const input::Input& devices, ui::Backend& backend) {
     const ui::PointerState& state = surface->getPointerState();
     const std::optional<ui::PointerState::Press>& press = state.getPress();
     const bool main = press && press->button == input::MouseButton::Left;
@@ -216,7 +227,7 @@ bool SelectionOverlay::follow(Picking& picking, const graphics::GizmoView* view,
     }
 
     if (dragging && main && press->isHeld()) {
-        return gizmo.drag(*view, backend.toDesign(press->position));
+        return gizmo.drag(*view, backend.toDesign(press->position), isReported(*press, devices));
     }
     if (dragging) {
         gizmo.release();

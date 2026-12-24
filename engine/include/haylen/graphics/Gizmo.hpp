@@ -83,12 +83,13 @@ class Gizmo final {
         void check() const;
     };
 
-    // The input of one frame: where the pointer is on the destination, or the ray of a pointer in the world, such as a controller or a hand, which takes the place of the point, whether it is down, whether it is a finger, the direction from -1 to 1 that the keys and sticks steer the picked handle along on the screen, a mode that a key asks for, and whether the person asks for the next mode, the other space or the next handle, or holds the key that turns the snapping the other way.
+    // The input of one frame: where the pointer is on the destination, or the ray of a pointer in the world, such as a controller or a hand, which takes the place of the point, whether it is down, whether it is a finger, whether it reported the point since the window last changed, as `input::Touch::reported` and `input::Input::isMouseReported` tell, the direction from -1 to 1 that the keys and sticks steer the picked handle along on the screen, a mode that a key asks for, and whether the person asks for the next mode, the other space or the next handle, or holds the key that turns the snapping the other way.
     struct Input {
         std::optional<math::Vec2> pointer{};
         std::optional<math::Ray3D> ray{};
         bool down = false;
         bool touch = false;
+        bool reported = true;
         math::Vec2 steer{};
         std::optional<GizmoMode> mode{};
         bool nextMode = false;
@@ -164,9 +165,9 @@ class Gizmo final {
     bool press(const GizmoView& view, const math::Ray3D& ray, bool touch);
     bool press(const GizmoView& view, math::Vec2 point, bool touch);
 
-    // Follows the drag of a press to a ray, and returns whether the handle changed what it changes. Once the area of the view changes, such as with the window, a drag of points leaves everything where it is until the pointer reports another point, from which the handle ends its drag and starts it again.
+    // Follows the drag of a press to a ray, and returns whether the handle changed what it changes. A drag of points leaves everything where it is once the window changed under the pointer, which a point that was not reported or another area of the view tells, and from the next point that the pointer reports the handle ends its drag and starts it again.
     bool drag(const GizmoView& view, const math::Ray3D& ray);
-    bool drag(const GizmoView& view, math::Vec2 point);
+    bool drag(const GizmoView& view, math::Vec2 point, bool reported = true);
 
     // Ends the drag of a press or of the keys and sticks. The gizmo holds nothing once the handle hears its end, so a handle may change the gizmo or remove itself there.
     void release();
@@ -235,6 +236,7 @@ class Gizmo final {
     std::size_t focus = 0;
     math::Rect2D heldArea{};
     math::Vec2 heldPoint{};
+    bool heldAway = false;
     math::Vec2 steerPoint{};
     bool steering = false;
     bool focusShown = false;
