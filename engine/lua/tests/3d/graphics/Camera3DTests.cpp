@@ -245,7 +245,6 @@ TEST_F(Camera3DTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("camera:lookAt(camera.position)").find("A camera cannot look at its own position, so the point it looks at must lie apart from it."), std::string::npos);
 }
 
-// A screen projection faces its screen from the position of the camera, and the eyes of a stereo camera stand apart along its right axis with views of their own.
 TEST_F(Camera3DTest, TakesTheSamplesOfItsViewOrLeavesThemToTheDevice) {
     EXPECT_EQ(fixture.lua("local camera = graphics3d.newCamera({samples = 8}) local before = camera.samples camera.samples = nil return before .. ' ' .. tostring(camera.samples)"), "8 nil");
     EXPECT_NE(fixture.lua("graphics3d.newCamera({samples = 3})").find("The samples of a camera must be 1, 2, 4 or 8."), std::string::npos);
@@ -260,6 +259,7 @@ TEST_F(Camera3DTest, TakesTheColorFormatOfItsViewOrLeavesItToTheDevice) {
     EXPECT_NE(fixture.lua("graphics3d.newCamera({colorFormat = 'r8'})").find("A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"r8\"."), std::string::npos);
 }
 
+// A screen projection faces its screen from the position of the camera, and the eyes of a stereo camera stand apart along its right axis with views of their own.
 TEST_F(Camera3DTest, LooksThroughScreensAndWithTwoEyes) {
     fixture.runLua("camera = graphics3d.newCamera({projection = 'screen', position = m.vec3(0.2, 0, 2), screen = {lowerLeft = m.vec3(-1, -0.5, 0), lowerRight = m.vec3(1, -0.5, 0), upperLeft = m.vec3(-1, 0.5, 0)}, stereo = {eyeSeparation = 0.1}})");
     EXPECT_EQ(lua("return f(camera.screen.lowerRight.x, camera.forward.z, camera.stereo.eyeSeparation, camera.stereo.convergence)"), "1.00 -1.00 0.10 2.00");
