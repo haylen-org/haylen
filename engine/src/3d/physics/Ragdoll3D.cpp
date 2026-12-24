@@ -1,5 +1,6 @@
 #include "haylen/3d/physics/Ragdoll3D.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <memory>
@@ -33,6 +34,8 @@ Ragdoll3D::Ragdoll3D(World& owner, Options settings) : world(owner), options(std
     build();
     modifier = std::make_shared<RagdollModifier3D>(*this);
     ending = world.addDestroyHook([this] { destroy(); });
+    hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { followGoals(deltaSeconds); });
+    originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
     world.ragdolls.push_back(this);
 }
 
@@ -181,6 +184,8 @@ void Ragdoll3D::destroy() noexcept {
     const std::shared_ptr<Ragdoll3D> held = weak_from_this().lock();
     std::erase(world.ragdolls, this);
     ending.disconnect();
+    hook.disconnect();
+    originHook.disconnect();
     if (modifier) {
         modifier->detach();
     }
@@ -235,6 +240,7 @@ void Ragdoll3D::setPose(const animation3d::Pose3D& pose, const Body::Transform& 
 
 void Ragdoll3D::placeParts(std::span<const math::Transform3D> local, const math::Transform3D& origin) {
     computeWorlds(local, origin);
+    goals.clear();
     for (Built& built : parts) {
         if (!built.body.isValid()) {
             continue;
@@ -252,15 +258,49 @@ void Ragdoll3D::moveToPose(const animation3d::Pose3D& pose, const Body::Transfor
         throw std::logic_error("Only a kinematic 3D ragdoll moves along a pose. Make it kinematic first, or drive a dynamic one with its motors.");
     }
 
-    moveParts(pose.getLocalTransforms(), toTransform(placement), seconds);
-}
-
-void Ragdoll3D::moveParts(std::span<const math::Transform3D> local, const math::Transform3D& origin, float seconds) {
-    computeWorlds(local, origin);
+    computeWorlds(pose.getLocalTransforms(), toTransform(placement));
+    goals.clear();
     for (Built& built : parts) {
         if (built.body.isValid()) {
             built.body.moveTo(toBody(worlds[built.bone] * built.offset), seconds);
         }
+    }
+}
+
+void Ragdoll3D::moveParts(std::span<const math::Transform3D> local, const math::Transform3D& origin, float seconds) {
+    computeWorlds(local, origin);
+    goals.clear();
+    for (const Built& built : parts) {
+        goals.push_back(toBody(worlds[built.bone] * built.offset));
+    }
+
+    goalSeconds = seconds;
+}
+
+// An update of the animator lasts a frame, which may be shorter or longer than a step, so the parts take the time of the step when the frame was shorter and the rest of the frame when several steps share it. The step after the last goal leaves the parts at rest there.
+void Ragdoll3D::followGoals(float deltaSeconds) {
+    if (goals.empty() || deltaSeconds <= 0.0F) {
+        return;
+    }
+
+    const float seconds = std::max(goalSeconds, deltaSeconds);
+    for (std::size_t index = 0; index < parts.size(); ++index) {
+        Body& body = parts[index].body;
+        if (body.isValid() && body.getType() != Body::Type::Static) {
+            body.moveTo(goals[index], seconds);
+        }
+    }
+
+    if (goalSeconds <= 0.0F) {
+        goals.clear();
+    }
+
+    goalSeconds -= deltaSeconds;
+}
+
+void Ragdoll3D::shift(math::Vec3 offset) {
+    for (Body::Transform& goal : goals) {
+        goal.position -= offset;
     }
 }
 
@@ -293,6 +333,7 @@ bool Ragdoll3D::isKinematic() const {
 void Ragdoll3D::setKinematic(bool value) {
     requireLive();
     kinematic = value;
+    goals.clear();
     for (Built& built : parts) {
         if (built.body.isValid()) {
             built.body.setType(value ? Body::Type::Kinematic : Body::Type::Dynamic);

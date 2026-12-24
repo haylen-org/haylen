@@ -153,11 +153,15 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     // Fills `worlds` with the transform of every bone in the world for the local transforms and the transform of the skeleton in the world.
     void computeWorlds(std::span<const math::Transform3D> local, const math::Transform3D& origin) const;
 
-    // What `setPose`, `moveToPose`, `driveToPose` and `readPose` do with the local transforms of a pose of the skeleton, which the modifier hands them too: place the parts at rest, move them as kinematic bodies, give the motors their targets, and write the bones with parts as the bodies stand for the skeleton at the origin.
+    // What the modifier does with the local transforms of a pose of the skeleton, as `setPose`, `moveToPose`, `driveToPose` and `readPose` do for the app: place the parts at rest, move them as kinematic bodies through the steps of the next seconds, give the motors their targets, and write the bones with parts as the bodies stand for the skeleton at the origin.
     void placeParts(std::span<const math::Transform3D> local, const math::Transform3D& origin);
     void moveParts(std::span<const math::Transform3D> local, const math::Transform3D& origin, float seconds);
     void driveParts(std::span<const math::Transform3D> local);
     void readParts(std::span<math::Transform3D> local, const math::Transform3D& origin) const;
+
+    // Moves the parts toward the goals of `moveParts` in a step of the world, and moves the goals with the origin of the world.
+    void followGoals(float deltaSeconds);
+    void shift(math::Vec3 offset);
 
     void build();
     void applyMotors();
@@ -166,6 +170,8 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     Options options;
     core::LifetimeSource lifetime;
     core::Connection ending;
+    core::Connection hook;
+    core::Connection originHook;
     std::vector<Built> parts;
     std::vector<std::optional<std::size_t>> partOfBone;
     std::size_t root = 0;
@@ -173,6 +179,10 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     float motorStrength = 0.0F;
     bool kinematic = false;
     bool destroyed = false;
+
+    // Where the modifier wants each part and the seconds left until then, or no goals while nothing moves the parts.
+    std::vector<Body::Transform> goals;
+    float goalSeconds = 0.0F;
     mutable std::vector<math::Transform3D> worlds;
 };
 

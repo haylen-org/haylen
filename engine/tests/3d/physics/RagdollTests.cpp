@@ -297,6 +297,29 @@ TEST_F(Ragdoll3DTest, FollowsAnAnimatorAsKinematicBodiesAndShowsItsFallThroughIt
     EXPECT_EQ(refusal<std::invalid_argument>([&] { other.getModifier()->bind(copy); }), "The modifier of a 3D ragdoll joins only an animator of the skeleton of the ragdoll. Give the animator the skeleton of the ragdoll.");
 }
 
+// A display of 240 hertz updates the animator four times between two steps, and the ragdoll still walks with the animation instead of leaping ahead and back, and rests once the animation stops.
+TEST_F(Ragdoll3DTest, FollowsAnAnimatorOnAFastDisplay) {
+    World world({.gravity = {}}, backend);
+    Ragdoll3D ragdoll(world, makeOptions({}));
+    const std::shared_ptr<animation3d::SkeletonModifier3D> modifier = ragdoll.getModifier();
+    modifier->bind(*skeleton);
+    ragdoll.setKinematic(true);
+    animation3d::Pose3D pose(skeleton);
+    modify(*modifier, pose, {}, kStep / 4.0F);
+    for (int frame = 1; frame <= 120; ++frame) {
+        const float x = static_cast<float>(frame) * kStep / 4.0F;
+        modify(*modifier, pose, {.position = {x, 0.0F, 0.0F}}, kStep / 4.0F);
+        if (frame % 4 == 0) {
+            world.step(kStep);
+            ASSERT_NEAR(ragdoll.getBody(0).getPosition().x, x, 1.0e-3F);
+        }
+    }
+
+    EXPECT_NEAR(ragdoll.getBody(0).getLinearVelocity().x, 1.0F, 0.01F);
+    run(world, 30);
+    EXPECT_NEAR(ragdoll.getBody(0).getPosition().x, 0.5F, 1.0e-3F);
+}
+
 TEST_F(Ragdoll3DTest, DrivesItsMotorsToThePoseBeforeItsModifier) {
     World world({.gravity = {}}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
