@@ -106,6 +106,18 @@ struct EmbeddedRuntime::State {
         debug::TraceRecorder* outer;
     };
 
+    // Hands the listeners what waited for a report, in storage that the reports share. A listener may stop or start the app, which reports again, so the list belongs to the call meanwhile.
+    template <typename Item, typename Listener> static void tell(std::vector<Item>& waiting, std::vector<Item>& storage, const Listener& listener) {
+        std::vector<Item> told = std::exchange(storage, {});
+        std::swap(told, waiting);
+        for (const Item& item : told) {
+            listener(item);
+        }
+
+        told.clear();
+        storage = std::move(told);
+    }
+
     State(core::Engine& owner, std::uint64_t number, Options value) : host(owner), id(number), options(std::move(value)), overlays(&State::getOverlayScale), bridgeHandlers(owner.getKernel().getLifetimes().getClient()), screenOpeners(owner.getKernel().getLifetimes().getClient()) {}
 
     // The native views of plugins never cover an embedded app, so nothing scales their reserved insets.
@@ -979,26 +991,14 @@ void EmbeddedRuntime::setStatus(Status value) {
     statusChanged.emit(value);
 }
 
-// The app around it hears the lines, the errors, the messages and the requests of the window of the frame in that order, from storage that each report reuses.
+// The app around it hears the lines, the errors, the messages and the requests of the window of the frame in that order.
 void EmbeddedRuntime::report() {
     State& current = *state;
-    current.reporting.clear();
-    std::swap(current.reporting, current.lines);
-    for (const LogLine& line : current.reporting) {
-        logged.emit(line);
-    }
-
-    current.failing.clear();
-    std::swap(current.failing, current.failures);
-    for (const State::Failure& failure : current.failing) {
-        failed.emit(failure.error, failure.phase);
-    }
-
-    current.received.clear();
-    std::swap(current.received, current.channel.toHost);
-    for (const EmbeddedChannel::Message& message : current.received) {
-        messageReceived.emit(message.name, message.data);
-    }
+    // clang-format off
+    State::tell(current.lines, current.reporting, [this](const LogLine& line) { logged.emit(line); });
+    State::tell(current.failures, current.failing, [this](const State::Failure& failure) { failed.emit(failure.error, failure.phase); });
+    State::tell(current.channel.toHost, current.received, [this](const EmbeddedChannel::Message& message) { messageReceived.emit(message.name, message.data); });
+    // clang-format on
 
     if (current.window.getRequests() != current.reportedRequests) {
         current.reportedRequests = current.window.getRequests();

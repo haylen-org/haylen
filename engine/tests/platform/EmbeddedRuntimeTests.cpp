@@ -291,6 +291,36 @@ TEST_F(EmbeddedRuntimeTest, ExchangesMessagesWithTheApp) {
     EXPECT_EQ((*answer)["count"], 2);
 }
 
+// The app around it starts the app again as it hears one message, and still hears the other message of the first run.
+TEST_F(EmbeddedRuntimeTest, RestartsAsTheAppAroundItHearsAMessage) {
+    // clang-format off
+    onUpdate = [this](core::Engine& engine) {
+        if (updates == 2) {
+            EmbeddedHostPlugin& host = engine.getService<EmbeddedHostPlugin>();
+            host.send("again", {});
+            host.send("score", 7);
+        }
+    };
+    // clang-format on
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    std::vector<std::pair<std::string, core::Json>> heard;
+    // clang-format off
+    runtime->messageReceived.connect([&runtime, &heard](std::string_view name, const core::Json& data) {
+        heard.emplace_back(name, data);
+        if (name == "again") {
+            runtime->restart();
+        }
+    });
+    // clang-format on
+    runtime->start();
+
+    ASSERT_TRUE(app.frameUntil([this] { return updates > 4; }));
+    ASSERT_EQ(heard.size(), 2U);
+    EXPECT_EQ(heard.back().first, "score");
+    EXPECT_EQ(heard.back().second, 7);
+    EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Running);
+}
+
 // A plugin runs the app of a package that it keeps itself, hears what the app tells, shows its texture and talks to a plugin of the app, through the contract alone.
 TEST_F(EmbeddedRuntimeTest, RunsForAPluginThroughTheContract) {
     useProgramApplication();
