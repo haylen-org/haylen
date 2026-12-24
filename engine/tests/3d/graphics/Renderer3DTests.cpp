@@ -118,6 +118,25 @@ class Renderer3DTest : public ::testing::Test {
     // The draws that clear the four cascades of a sun in a pass of the atlas that keeps the tiles of spot and point lights.
     static constexpr int kCascadeClears = 4;
 
+    // A part without instances that loads for the given frames of the views that draw it.
+    class LoadingPart final : public RenderWorld3D::Part {
+      public:
+        explicit LoadingPart(int value) noexcept : frames(value) {}
+
+        void prepare(RenderWorld3D&) override {
+            ++prepared;
+        }
+
+        [[nodiscard]] bool isLoading() const noexcept override {
+            return prepared < frames;
+        }
+
+        void leave(RenderWorld3D&) noexcept override {}
+
+        int frames = 0;
+        int prepared = 0;
+    };
+
     // An effect that keeps what each run handed it and declares that it reads the motion and the light of the frame before and writes the channels and images of its outputs, without drawing.
     class RecordingEffect final : public ViewEffect3D {
       public:
@@ -4608,6 +4627,28 @@ TEST_F(Renderer3DTest, DrawsTheLevelsOfTheWholeImageInTheTilesOfACapture) {
     ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
     ASSERT_TRUE(captured.has_value());
     EXPECT_EQ(world->getLodLevel(instance), 1U);
+}
+
+// A capture from a place that no view showed yet waits until the parts of its world brought the detail that it asked for, and ends without a part that never does.
+TEST_F(Renderer3DTest, WaitsInACaptureForThePartsThatStillLoad) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    for (const int frames : {20, 1000}) {
+        const auto part = std::make_shared<LoadingPart>(frames);
+        world->addPart(part);
+        std::optional<Renderer3D::Capture> captured;
+        const core::LifetimeSource owner;
+        // clang-format off
+        getRenderer().capture(world, camera, {.width = 64, .height = 64}, [&captured](core::Result<Renderer3D::Capture> capture) {
+            ASSERT_TRUE(capture.isOk()) << capture.getFailure().message;
+            captured = std::move(capture).getValue();
+        }, owner.getLifetime());
+        // clang-format on
+        ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+        ASSERT_TRUE(captured.has_value());
+        EXPECT_GE(part->prepared, std::min(frames, Renderer3D::kMaxTileFrames));
+        EXPECT_LT(part->prepared, 200);
+        world->removePart(*part);
+    }
 }
 
 // The tiles of a capture whose camera shows lens flares read what the view of its whole image measured of each light, while the app draws the same world with flares on the screen in every frame of the capture.

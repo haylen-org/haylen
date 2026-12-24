@@ -423,6 +423,9 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
         // Hears of each view that the app draws of the world in the frame, before `prepare`, such as to follow its camera or to take the detail that the view shows.
         virtual void see(const View& view);
 
+        // Whether the part shows less than the views that it heard of ask for while it makes the rest, such as the chunks of a terrain close to a camera that just came there, which a capture waits for. The default answers false.
+        [[nodiscard]] virtual bool isLoading() const noexcept;
+
         // Whether the instance is one of its own, by which `RenderWorld3D::findPart` finds the part of a hit.
         [[nodiscard]] virtual bool owns(MeshInstance3D instance) const noexcept;
 
@@ -694,6 +697,9 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     // Tells every part of a view that draws the world in the frame, which the renderer does as the app draws it.
     void seeParts(const View& view);
     void precedeParts(Renderer3D& renderer, const View& view);
+
+    // Whether any part still loads what the views of the last frame asked for.
+    [[nodiscard]] bool isLoading() const noexcept;
 
     // Adds the effects that the parts give a view, which the renderer asks for as the view joins the frame.
     void gatherEffects(const View& view, std::vector<Part::Effect>& effects) const;

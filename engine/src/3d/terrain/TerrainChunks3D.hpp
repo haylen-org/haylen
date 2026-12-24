@@ -73,6 +73,9 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
 
     void prepare(graphics3d::RenderWorld3D& world) override;
     void see(const graphics3d::RenderWorld3D::View& view) override;
+    [[nodiscard]] bool isLoading() const noexcept override {
+        return changing;
+    }
     [[nodiscard]] bool owns(graphics3d::MeshInstance3D instance) const noexcept override;
 
     // Meets the finest samples of the ground, whatever detail shows there.

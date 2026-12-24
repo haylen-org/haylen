@@ -287,6 +287,10 @@ void RenderWorld3D::precedeParts(Renderer3D& renderer, const View& view) {
     }
 }
 
+bool RenderWorld3D::isLoading() const noexcept {
+    return std::ranges::any_of(parts, [](const std::shared_ptr<Part>& part) { return part->isLoading(); });
+}
+
 void RenderWorld3D::Part::precede(Renderer3D&, const View&) {}
 
 RenderWorld3D::Part::Effect RenderWorld3D::Part::getEffect(const RenderWorld3D&, const View&) {
@@ -294,6 +298,10 @@ RenderWorld3D::Part::Effect RenderWorld3D::Part::getEffect(const RenderWorld3D&,
 }
 
 void RenderWorld3D::Part::see(const View&) {}
+
+bool RenderWorld3D::Part::isLoading() const noexcept {
+    return false;
+}
 
 void RenderWorld3D::Part::shiftOrigin(const math::DVec3&) {}
 

@@ -15440,6 +15440,11 @@ std::vector<std::string> Renderer3D::State::describeCapture(const CaptureJob& jo
 
 // The capture that runs adds the view of its step to the frame: the whole view at a size within `kExposureSide`, which measures the exposure and what the effects of every tile share, or its tile with the guard band, through the projection of that part of the whole image, into a target of the size of the part.
 void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& source) {
+    // A tile hears only after its frame that levels of its meshes and textures or chunks of its terrain are on their way, so it draws on until they arrived, as far as its frames go.
+    if (job.step == CaptureStep::Read && job.frames < kMaxTileFrames && (device.isStreaming() || job.world->isLoading())) {
+        job.step = CaptureStep::Drawing;
+    }
+
     if (job.step == CaptureStep::Read) {
         readCapture(job);
         return;
@@ -15519,7 +15524,7 @@ void Renderer3D::State::readCapture(CaptureJob& job) {
     // clang-format on
 }
 
-// After a frame, the view of the whole image of a capture hands its exposure to the tiles, and a tile whose effects and antialiasing hold still, or that drew `kMaxTileFrames` frames, waits for its read.
+// After a frame, the view of the whole image of a capture hands its exposure to the tiles, and a tile whose effects and antialiasing hold still, or that drew `kMaxTileFrames` frames, waits for its read, which `drawCapture` starts once nothing of it loads.
 void Renderer3D::State::finishCaptureFrame(View& view) {
     CaptureJob& job = captures.front();
     if (view.measuresWhole) {
