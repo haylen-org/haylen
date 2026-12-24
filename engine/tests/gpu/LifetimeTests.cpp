@@ -154,19 +154,18 @@ TEST_P(GpuLifetimeTest, RunsManyFramesWithoutGrowing) {
     device().destroy(buffer);
 }
 
-// Objects that a hundred rounds make, draw with and destroy, as the scenes of an app that come and go do, leave the pools of the device as they were.
+// Objects that a hundred rounds make, draw with and destroy, as the scenes of an app that come and go do, leave the pools of the device as the first rounds left them, which made what the device keeps for all its frames.
 TEST_P(GpuLifetimeTest, MakesAndDestroysObjectsAHundredTimesWithoutKeepingOne) {
     const std::array<Device::ColorTarget, 1> formats{};
     const Device::Program plane = program("plane");
     const Device::Program textured = program("textured");
-    std::vector<Device::Pool> before;
-    device().readPools(before);
-
+    const Device::Image kept = makeTarget(kSize, kSize);
     const std::array<std::byte, 4> texel{std::byte{0}, std::byte{255}, std::byte{0}, std::byte{255}};
     const std::array<std::span<const std::byte>, 1> levels{texel};
     const std::array<float, 4> lookup{0.0F, 0.0F, 0.0F, 1.0F};
     const std::array<float, 4> written{1.0F, 1.0F, 1.0F, 1.0F};
-    for (int round = 0; round < 100; ++round) {
+    // clang-format off
+    const auto play = [&](bool reads) {
         const Device::Image texture = device().makeImage({.width = 1, .height = 1, .levels = levels, .label = "haylen-test-round-texture"});
         const Device::Image target = device().makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-round-target"});
         const Device::Image depth = device().makeImage({.width = kSize, .height = kSize, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "haylen-test-round-depth"});
@@ -191,7 +190,7 @@ TEST_P(GpuLifetimeTest, MakesAndDestroysObjectsAHundredTimesWithoutKeepingOne) {
         device().endPass();
         device().commit();
 
-        if (round == 99) {
+        if (reads) {
             EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), {0.0F, 1.0F, 0.0F, 1.0F}));
         }
 
@@ -202,10 +201,34 @@ TEST_P(GpuLifetimeTest, MakesAndDestroysObjectsAHundredTimesWithoutKeepingOne) {
         device().destroy(depth);
         device().destroy(target);
         device().destroy(texture);
+    };
+
+    // The read of the first frame waits until the GPU finished with what the rounds destroyed, and the second frame lets go of it.
+    const auto readSettledPools = [&](std::vector<Device::Pool>& pools) {
+        const std::array<Device::ColorAttachment, 1> colors{{{.image = kept, .clear = math::Color::white()}}};
+        for (int frame = 0; frame < 2; ++frame) {
+            device().beginPass({.colors = colors, .label = "haylen-test-settle"});
+            device().endPass();
+            device().commit();
+            EXPECT_TRUE(isNear(read(kept, kSize, kSize).at(4, 4), math::Color::white()));
+        }
+
+        device().readPools(pools);
+    };
+    // clang-format on
+
+    for (int round = 0; round < 8; ++round) {
+        play(false);
+    }
+
+    std::vector<Device::Pool> before;
+    readSettledPools(before);
+    for (int round = 0; round < 100; ++round) {
+        play(round == 99);
     }
 
     std::vector<Device::Pool> after;
-    device().readPools(after);
+    readSettledPools(after);
     ASSERT_EQ(after.size(), before.size());
     for (std::size_t index = 0; index < after.size(); ++index) {
         EXPECT_EQ(after[index].used, before[index].used) << after[index].name;
