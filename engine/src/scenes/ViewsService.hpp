@@ -15,7 +15,7 @@ namespace haylen::scenes {
 // The provider of `haylen.scenes.Views`, which hands the frame the views that the scene manager works out in the stage `haylen.stage.prepareRender`, and captures the image of each view that renders into one.
 class ViewsService final : public ViewsProvider {
   public:
-    explicit ViewsService(const core::SceneManager& scenes) noexcept : manager(scenes) {}
+    explicit ViewsService(core::SceneManager& scenes) noexcept : manager(scenes) {}
 
     // Takes the engine, whose frame composer captures the images of the views, once the engine starts the plugin.
     void start(core::Engine& owner) noexcept {
@@ -29,7 +29,7 @@ class ViewsService final : public ViewsProvider {
   private:
     [[nodiscard]] const core::SceneView& find(std::uint32_t index) const;
 
-    const core::SceneManager& manager;
+    core::SceneManager& manager;
     core::Engine* engine = nullptr;
 };
 

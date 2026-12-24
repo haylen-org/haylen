@@ -141,6 +141,8 @@ void SceneManager::close() {
     closed = true;
     clear();
     views.clear();
+    openedView.reset();
+    plainView.scenes.clear();
 }
 
 void SceneManager::clear() {
@@ -1205,6 +1207,7 @@ void SceneManager::endTransition() noexcept {
 
 // The out phase renders the current scenes into the outgoing image with the incoming image empty, the covered screen draws the covered frame with the loading view on top and no scene renders, and the in phase renders the scenes after the change into the incoming image, next to the scenes still leaving through an effect that shows both scenes.
 void SceneManager::prepareViews() {
+    openedView.reset();
     if (!isEffectShown()) {
         resetViews(1);
         copyVisible(views[0].scenes);
@@ -1256,6 +1259,29 @@ void SceneManager::prepareViews() {
         break;
     }
     }
+}
+
+void SceneManager::openView(std::size_t index) noexcept {
+    openedView = index;
+}
+
+void SceneManager::closeView() noexcept {
+    openedView.reset();
+}
+
+const SceneView* SceneManager::findView(bool current) {
+    if (openedView) {
+        return &views[*openedView];
+    }
+
+    const auto running = std::ranges::find_if(views, &SceneView::current);
+    if (!current || running == views.end()) {
+        return nullptr;
+    }
+
+    plainView.scenes.assign(running->scenes.begin(), running->scenes.end());
+    plainView.current = true;
+    return &plainView;
 }
 
 // The views of the last frame stay, so their lists of scenes keep their storage from one frame to the next, and each one starts empty.

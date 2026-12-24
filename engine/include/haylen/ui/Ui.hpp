@@ -405,7 +405,7 @@ class Ui final {
     void deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event);
 
     // Draws the GUIs and the layers of the current view through the host, and hands the game what the UI took of the input.
-    void drawCurrent(core::Engine& engine, const core::SceneView& view);
+    void drawCurrent(core::Engine& engine, const core::SceneView* view);
 
     // Answers a read of a pixel of a picture from the pixels of the `image` asset that the app keeps, or reads it back from the texture that the UI draws.
     void readPixel(std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime);

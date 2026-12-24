@@ -54,6 +54,8 @@ class Graphics2DPlugin final : public core::Plugin {
     void setSprite(const nodes::Component& component, const Sprite& sprite) const;
 
   private:
+    void offerEffects(core::Engine& engine);
+
     // Throws `std::invalid_argument` unless the component is valid and of the type.
     static void requireType(const nodes::Component& component, const std::shared_ptr<const nodes::ComponentType>& type);
 

@@ -90,13 +90,18 @@ void GuiHost::beginDraw() {
     focus.beginDraw();
 }
 
-// Collects the GUIs a view draws in layer order, into storage every frame reuses: those of its scenes, those of no scene, or both. A scene in the current view and in a leaving view, such as one under a transparent scene pushed through an effect that shows both, keeps its GUIs in the current view. A GUI of a region draws right after the GUI of its region, which lays out the area first. The anchored GUIs of a layer learn where their anchors put them and draw under the other GUIs of the layer, the farthest first, so a nearer label covers a farther one and takes the pointer over it.
-void GuiHost::collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis) {
-    const std::vector<core::SceneView>& views = engine.getService<core::SceneManager>().getViews();
-    const auto current = std::ranges::find_if(views, &core::SceneView::current);
+// Collects the GUIs a view draws in layer order, into storage every frame reuses: those of the scenes of the view, when there is one, and those of no scene when the caller asks for them. A scene in the current view and in a leaving view, such as one under a transparent scene pushed through an effect that shows both, keeps its GUIs in the current view. A GUI of a region draws right after the GUI of its region, which lays out the area first. The anchored GUIs of a layer learn where their anchors put them and draw under the other GUIs of the layer, the farthest first, so a nearer label covers a farther one and takes the pointer over it.
+void GuiHost::collectGuis(core::Engine& engine, const core::SceneView* view, bool freeGuis) {
+    const core::SceneView* current = nullptr;
+    if (view != nullptr && !view->current) {
+        const std::vector<core::SceneView>& views = engine.getService<core::SceneManager>().getViews();
+        const auto found = std::ranges::find_if(views, &core::SceneView::current);
+        current = found != views.end() ? &*found : nullptr;
+    }
+
     // clang-format off
-    const auto shows = [](const core::SceneView& candidate, const core::Scene* scene) {
-        return std::ranges::any_of(candidate.scenes, [scene](const std::shared_ptr<core::Scene>& shown) { return shown.get() == scene; });
+    const auto shows = [](const core::SceneView* candidate, const core::Scene* scene) {
+        return candidate != nullptr && std::ranges::any_of(candidate->scenes, [scene](const std::shared_ptr<core::Scene>& shown) { return shown.get() == scene; });
     };
     // clang-format on
 
@@ -115,7 +120,7 @@ void GuiHost::collectGuis(core::Engine& engine, const core::SceneView& view, boo
         }
 
         const std::shared_ptr<const core::Scene> scene = entry->scene.lock();
-        if (sceneGuis && scene && shows(view, scene.get()) && (view.current || current == views.end() || !shows(*current, scene.get()))) {
+        if (scene && shows(view, scene.get()) && !shows(current, scene.get())) {
             drawnGuis.push_back(entry);
         }
     }
@@ -374,7 +379,7 @@ bool GuiHost::isComplete(const Gui& gui) const {
 void GuiHost::drawLeaving(core::Engine& engine, const core::SceneView& view) {
     context.beginPane({.id = kLeavingPane, .area = backend.getDisplayRect(), .input = false, .inert = true, .group = &kLeavingPane});
     focus.suspendTargets(true);
-    collectGuis(engine, view, true, false);
+    collectGuis(engine, &view, false);
     drawGuis(0, drawnGuis.size(), false);
     drawnGuis.clear();
     focus.suspendTargets(false);
@@ -383,10 +388,10 @@ void GuiHost::drawLeaving(core::Engine& engine, const core::SceneView& view) {
 }
 
 // The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
-void GuiHost::drawAbove(core::Engine& engine, const core::SceneView& view) {
+void GuiHost::drawAbove(core::Engine& engine) {
     context.beginPane({.id = kAbovePane, .area = backend.getDisplayRect(), .input = false, .inert = true, .group = this});
     focus.suspendTargets(true);
-    collectGuis(engine, view, false, true);
+    collectGuis(engine, nullptr, true);
     drawGuis(0, drawnGuis.size(), false);
     focus.suspendTargets(false);
     context.endPane();
@@ -461,13 +466,13 @@ void GuiHost::drawUnder(core::Engine& engine, std::size_t count) {
     backend.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), &kUnderPane);
 }
 
-void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, bool safeAreaVisible) {
-    const bool aboveTransition = view.target.isValid() && engine.getService<core::SceneManager>().isShowingBothScenes();
+void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView* view, bool safeAreaVisible) {
+    const bool aboveTransition = view != nullptr && view->target.isValid() && engine.getService<core::SceneManager>().isShowingBothScenes();
     if (aboveTransition) {
-        drawAbove(engine, view);
+        drawAbove(engine);
     }
 
-    collectGuis(engine, view, true, !aboveTransition);
+    collectGuis(engine, view, !aboveTransition);
     const std::size_t under = countUnderPresentation();
     if (under > 0) {
         drawUnder(engine, under);

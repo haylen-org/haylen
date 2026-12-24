@@ -409,7 +409,8 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     currentDrawn = false;
     host->beginFrame();
     items.beginFrame();
-    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), getFocusOwner() == ui::FocusNavigator::Owner::PlayArea);
+    const core::SceneManager* scenes = engine.findService<core::SceneManager>();
+    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || (scenes != nullptr && scenes->isInputBlocked()), getFocusOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
     backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
@@ -605,12 +606,13 @@ void Ui::deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event) {
     owner->runReporting([&] { deliver(gui, event); });
 }
 
-// Every view draws the GUIs of its scenes, a view that leaves through a transition into its own image before the frame ends, and the current view also the GUIs that belong to no scene, which ends the frame. During an effect that shows both scenes, such as a slide, the GUIs of no scene wait for the view of the effect, which draws them on the screen above it, so the bars of an app stay in place while its pages change. The profiler measures the layout and drawing of the GUIs of every view in the scope `ui` under `render`.
+// Every view draws the GUIs of its scenes, a view that leaves through a transition into its own image before the frame ends, and the current view also the GUIs that belong to no scene, which ends the frame. During an effect that shows both scenes, such as a slide, the GUIs of no scene wait for the view of the effect, which draws them on the screen above it, so the bars of an app stay in place while its pages change. The frame tells which view is the current one and which one draws an effect, since a plugin may provide the views, and the scene manager tells which scenes it shows in the view, none in an app without scenes. The profiler measures the layout and drawing of the GUIs of every view in the scope `ui` under `render`.
 void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage) {
     const debug::ProfileScope scope(engine.getProfiler(), "ui");
-    const core::SceneView& view = engine.getService<core::SceneManager>().getViews().at(stage.view->index);
+    core::SceneManager* scenes = engine.findService<core::SceneManager>();
+    const core::SceneView* view = scenes != nullptr ? scenes->findView(stage.view->current) : nullptr;
     ui::Backend& drawing = getBackend();
-    if (view.effect && !view.current) {
+    if (stage.view->effect && !stage.view->current) {
         drawing.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), host.get());
         return;
     }
@@ -626,10 +628,10 @@ void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage)
         host->beginDraw();
     }
 
-    if (view.current) {
+    if (stage.view->current) {
         drawCurrent(engine, view);
-    } else if (!view.scenes.empty()) {
-        host->drawLeaving(engine, view);
+    } else if (view != nullptr && !view->scenes.empty()) {
+        host->drawLeaving(engine, *view);
     }
 }
 
@@ -647,7 +649,7 @@ void Ui::drawSurfaces(core::Engine& engine, const core::Plugin::StageContext&) {
     }
 }
 
-void Ui::drawCurrent(core::Engine& engine, const core::SceneView& view) {
+void Ui::drawCurrent(core::Engine& engine, const core::SceneView* view) {
     host->drawCurrent(engine, view, safeAreaVisible);
     currentDrawn = true;
     publishNativeViews(engine);

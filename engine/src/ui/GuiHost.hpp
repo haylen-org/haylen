@@ -130,7 +130,7 @@ class GuiHost final {
 
     // Draws the GUIs of a view that leaves through a transition into the image of its view, and the GUIs of the current view, which ends the drawing of the frame and draws every layer of the UI.
     void drawLeaving(core::Engine& engine, const core::SceneView& view);
-    void drawCurrent(core::Engine& engine, const core::SceneView& view, bool safeAreaVisible);
+    void drawCurrent(core::Engine& engine, const core::SceneView* view, bool safeAreaVisible);
 
     // Whether a GUI appeared in the frame, which then is incomplete, and whether a GUI laid out in an earlier frame with every picture it shows, which the navigation waits for before a screen moves in.
     [[nodiscard]] bool hasAppeared() const noexcept {
@@ -146,13 +146,13 @@ class GuiHost final {
     // The radius of the dot at the end of a leader of an anchored GUI, as a share of the width of its line.
     static constexpr float kLeaderDotScale = 1.75F;
 
-    void collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis);
+    void collectGuis(core::Engine& engine, const core::SceneView* view, bool freeGuis);
     void prepareGuis();
 
     void drawGuis(std::size_t first, std::size_t last, bool inert);
     [[nodiscard]] std::size_t countUnderPresentation() const;
     void drawUnder(core::Engine& engine, std::size_t count);
-    void drawAbove(core::Engine& engine, const core::SceneView& view);
+    void drawAbove(core::Engine& engine);
     void drawGui(const Mounted& entry, bool inert);
     void drawPresented(const Mounted& entry, Presentation& presentation, const Navigation::Look& look, bool inert);
     void drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect2D& area, const Transform& pose, const std::optional<math::Rect2D>& clip, float lift, bool inert);

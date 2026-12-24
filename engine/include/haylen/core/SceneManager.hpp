@@ -287,6 +287,13 @@ class SceneManager final {
         return views;
     }
 
+    // The provider of the views opens the view of the manager that renders next and closes it, so what draws in it knows the scenes and the image of that view.
+    void openView(std::size_t index) noexcept;
+    void closeView() noexcept;
+
+    // What the manager shows in the view that the frame renders: the view that is open, or the scenes that the app runs in the current view of a plugin that provides the views itself, without the image and the effect of a change. Null for any other view.
+    [[nodiscard]] const SceneView* findView(bool current);
+
     void fixedUpdate(const FrameClock& clock);
     void update(const FrameClock& clock);
     void lateUpdate(const FrameClock& clock);
@@ -448,6 +455,10 @@ class SceneManager final {
     graphics::RenderTarget incomingImage;
     graphics::RenderTarget loadingImage;
     std::vector<SceneView> views;
+    std::optional<std::size_t> openedView;
+
+    // The scenes of the current view without its image and its effect, whose list keeps its storage between frames.
+    SceneView plainView;
     std::shared_ptr<Change> pending;
     std::deque<std::shared_ptr<Change>> queue;
     std::map<std::string, std::shared_ptr<EffectEntry>, std::less<>> effects;

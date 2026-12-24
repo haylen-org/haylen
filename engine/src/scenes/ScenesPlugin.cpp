@@ -84,18 +84,24 @@ void ScenesPlugin::prepareViews(core::Engine& engine, const core::Plugin::StageC
     }
 }
 
-// During a transition the last view draws the effect on the screen before its own scenes.
+// During a transition the last view draws the effect on the screen before its own scenes, and a plugin that provides the views shows the scenes in its current view.
 void ScenesPlugin::renderScenes(core::Engine&, const core::Plugin::StageContext& context) {
-    const core::SceneView& view = manager.getViews().at(context.view->index);
-    if (view.effect) {
-        manager.renderTransition(view);
+    const core::SceneView* view = manager.findView(context.view->current);
+    if (view == nullptr) {
+        return;
     }
 
-    manager.render(view);
+    if (view->effect) {
+        manager.renderTransition(*view);
+    }
+
+    manager.render(*view);
 }
 
 void ScenesPlugin::renderInterfaces(core::Engine&, const core::Plugin::StageContext& context) {
-    manager.ui(manager.getViews().at(context.view->index));
+    if (const core::SceneView* view = manager.findView(context.view->current)) {
+        manager.ui(*view);
+    }
 }
 
 } // namespace haylen::scenes

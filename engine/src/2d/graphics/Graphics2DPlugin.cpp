@@ -48,14 +48,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     composer.addSource(renderer);
     composer.setScreenCanvas(screenCanvas.get());
 
-    core::SceneManager& scenes = engine.getService<core::SceneManager>();
-    for (const auto& named : core::EnumNames<SceneTransition::Kind>::kNames) {
-        // clang-format off
-        effects.push_back(scenes.addEffect(std::string(named.first), [kind = named.second](const core::TransitionEffect::Options& options) {
-            return std::make_shared<SceneTransition>(kind, options);
-        }));
-        // clang-format on
-    }
+    offerEffects(engine);
 
     // An app that leaves out the nodes has no trees, so the types join no registry of component types.
     sprites = std::make_shared<SpriteComponent2D>(engine.getTypes(), engine.getAssets());
@@ -68,6 +61,22 @@ void Graphics2DPlugin::start(core::Engine& engine) {
         types.add(texts);
         types.add(frames);
         types.add(skeletons);
+    }
+}
+
+// The scenes start after the plugins that offer them effects, so the set names no requirement, and an app without scenes plays no transition.
+void Graphics2DPlugin::offerEffects(core::Engine& engine) {
+    core::SceneManager* scenes = engine.findService<core::SceneManager>();
+    if (scenes == nullptr) {
+        return;
+    }
+
+    for (const auto& named : core::EnumNames<SceneTransition::Kind>::kNames) {
+        // clang-format off
+        effects.push_back(scenes->addEffect(std::string(named.first), [kind = named.second](const core::TransitionEffect::Options& options) {
+            return std::make_shared<SceneTransition>(kind, options);
+        }));
+        // clang-format on
     }
 }
 

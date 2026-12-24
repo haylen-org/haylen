@@ -662,6 +662,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/worker/GamepadsTests.cpp
   runtime/worker/KeysTests.cpp
   scenes/ScenesTests.cpp
+  scenes/ViewsTests.cpp
   storage/AsyncStorageTests.cpp
   storage/CloudSavesTests.cpp
   storage/SharedStorageTests.cpp

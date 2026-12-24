@@ -280,14 +280,15 @@ void StatsWindow::updateProfiler() {
 
 // The scenes from the bottom of the stack up, each with the state it is in and the process mode it resolves to, and whether the scenes below it keep rendering.
 void StatsWindow::updateScenes(ui::Gui& gui) {
-    const core::SceneManager& scenes = owner.getService<core::SceneManager>();
-    showText(gui, "noScenes", scenes.empty() ? std::string_view("No scene is on the stack.") : std::string_view());
-    for (std::size_t index = 0; index < scenes.size(); ++index) {
-        const core::Scene& scene = scenes.at(index);
+    const core::SceneManager* scenes = owner.findService<core::SceneManager>();
+    const std::size_t count = scenes != nullptr ? scenes->size() : 0;
+    showText(gui, "noScenes", count == 0 ? std::string_view("No scene is on the stack.") : std::string_view());
+    for (std::size_t index = 0; index < count; ++index) {
+        const core::Scene& scene = scenes->at(index);
         const std::span<std::string> cells = addRow(tables[kScenes]);
         std::format_to(std::back_inserter(cells[0]), "{}. {}", index + 1, scene.getName());
         cells[1].assign(core::EnumNames<core::Scene::State>::name(scene.getState()));
-        cells[2].assign(core::EnumNames<core::ProcessMode>::name(scenes.getProcessMode(index)));
+        cells[2].assign(core::EnumNames<core::ProcessMode>::name(scenes->getProcessMode(index)));
         cells[3].assign(scene.isTransparent() ? "Yes" : "No");
     }
 }

@@ -185,17 +185,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     addDebugViewCommand(engine);
     extendedRange = engine.getGraphics().getGpu().getDynamicRange().extended;
     renderer.setScreenColorSpace(engine.getGraphics().getGpu().getGamut().displayP3 ? graphics::Texture::ColorSpace::DisplayP3 : graphics::Texture::ColorSpace::Srgb);
-
-    // The transitions of 3D read the depth of the scenes in the format of 3D views, where the device samples it.
-    const gpu::Device::PixelFormat format = renderer.getDepthFormat();
-    const std::optional<gpu::Device::PixelFormat> depth = engine.getGraphics().getGpu().getCapabilities().getFormat(format).sample ? std::optional(format) : std::nullopt;
-    for (const auto& [name, kind] : core::EnumNames<SceneTransition3D::Kind>::kNames) {
-        // clang-format off
-        transitions.push_back(engine.getService<core::SceneManager>().addEffect(std::string(name), [kind, depth](const core::TransitionEffect::Options& options) {
-            return std::make_shared<SceneTransition3D>(kind, options, depth);
-        }));
-        // clang-format on
-    }
+    offerTransitions(engine);
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types, and the skinned meshes of an app that leaves out 3D animation have no animators to follow.
     if (animation3d::Animation3DPlugin* animation = engine.findService<animation3d::Animation3DPlugin>()) {
@@ -640,6 +630,24 @@ std::shared_ptr<ModelSounds3D> Graphics3DPlugin::getSounds(const nodes3d::Node3D
 std::unique_ptr<PluginCameraControl3D> Graphics3DPlugin::createCameraControl(std::string_view name, const Camera3D& from, const std::string& controlSettings) const {
     const auto entry = cameraControls->resolve(name);
     return std::make_unique<PluginCameraControl3D>(entry.client, entry.lifetime, from, controlSettings);
+}
+
+// The transitions of 3D read the depth of the scenes in the format of 3D views, where the device samples it. The scenes start after the plugins that offer them effects, so the set names no requirement, and an app without scenes plays no transition.
+void Graphics3DPlugin::offerTransitions(core::Engine& engine) {
+    core::SceneManager* scenes = engine.findService<core::SceneManager>();
+    if (scenes == nullptr) {
+        return;
+    }
+
+    const gpu::Device::PixelFormat format = renderer.getDepthFormat();
+    const std::optional<gpu::Device::PixelFormat> depth = engine.getGraphics().getGpu().getCapabilities().getFormat(format).sample ? std::optional(format) : std::nullopt;
+    for (const auto& [name, kind] : core::EnumNames<SceneTransition3D::Kind>::kNames) {
+        // clang-format off
+        transitions.push_back(scenes->addEffect(std::string(name), [kind, depth](const core::TransitionEffect::Options& options) {
+            return std::make_shared<SceneTransition3D>(kind, options, depth);
+        }));
+        // clang-format on
+    }
 }
 
 void Graphics3DPlugin::stop(core::Engine& engine) {

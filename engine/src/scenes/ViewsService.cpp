@@ -21,10 +21,12 @@ ViewsClient::View ViewsService::beginView(std::uint32_t index) {
         engine->getFrameComposer().beginCapture(view.target, engine->getConfig().clearColor, true);
     }
 
+    manager.openView(index);
     return {.index = index, .current = view.current, .effect = view.effect, .next = nullptr};
 }
 
 void ViewsService::endView(std::uint32_t index) {
+    manager.closeView();
     if (find(index).target.isValid()) {
         engine->getFrameComposer().endCapture();
     }
