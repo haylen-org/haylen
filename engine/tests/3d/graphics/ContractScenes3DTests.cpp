@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -7,6 +8,7 @@
 #include <vector>
 
 #include "ScenePlugin.h"
+#include "haylen/3d/graphics/Materials3DClient.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/Models3DClient.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -82,6 +84,7 @@ TEST_F(ContractScenes3DTest, AnOwnerThatEndedPlacesNothingInTheWorld) {
     core::Engine& engine = fixture.engine();
     const auto worlds = engine.getClient<RenderWorlds3DClient>();
     const auto models = engine.getClient<Models3DClient>();
+    const auto paints = engine.getClient<Materials3DClient>();
     const auto lifetimes = engine.getClient<core::LifetimesClient>();
     auto wall = engine.getAssets().load<Model3D>("model3d", "models/garden.wall");
     const HaylenHandle model = models.fromInstance({.type = engine.getTypes().get<Model3D>().getId(), .pointer = &wall}, 0);
@@ -89,15 +92,20 @@ TEST_F(ContractScenes3DTest, AnOwnerThatEndedPlacesNothingInTheWorld) {
     const HaylenHandle world = worlds.create(0, {});
     const auto& shown = *static_cast<const RenderWorld3D*>(worlds.getInstance(world).pointer);
 
+    // A mesh takes at least one material, which the defaults of an instance leave to the plugin.
+    const std::array<HaylenHandle, 1> materials{paints.create(0, paints.getDefaults())};
+    RenderWorlds3DClient::Options options = worlds.getDefaults();
+    options.materials = materials;
+
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), worlds.getDefaults(), owner));
+    static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), options, owner));
     static_cast<void>(worlds.addLight(world, worlds.getDefaultLight(), owner));
     EXPECT_EQ(shown.size(), 1U);
     EXPECT_EQ(shown.getLightCount(), 1U);
 
     lifetimes.end(owner);
-    EXPECT_THROW(static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), worlds.getDefaults(), owner)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(worlds.addModel(world, model, math::Mat4::identity(), worlds.getDefaults(), owner)), core::ContractError);
+    EXPECT_THROW(static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), options, owner)), core::ContractError);
+    EXPECT_THROW(static_cast<void>(worlds.addModel(world, model, math::Mat4::identity(), options, owner)), core::ContractError);
     EXPECT_THROW(static_cast<void>(worlds.addLight(world, worlds.getDefaultLight(), owner)), core::ContractError);
     EXPECT_EQ(shown.size(), 0U);
     EXPECT_EQ(shown.getLightCount(), 0U);
