@@ -22,8 +22,8 @@ Worlds2DService::~Worlds2DService() {
     stop();
 }
 
-void Worlds2DService::start(core::Engine& engine, core::LifetimesClient lifetimes) {
-    WorldsService::start(engine);
+void Worlds2DService::start(core::Engine& owner, core::LifetimesClient lifetimes) {
+    WorldsService::start(owner);
     helperEntries = std::make_unique<core::ContractRegistry<WorldHelper2DClient>>(Worlds2DClient::kName, lifetimes);
     helperEntries->setLeaving([this](HaylenHandle helper) { dropHelper(helper); });
 }

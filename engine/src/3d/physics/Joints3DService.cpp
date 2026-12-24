@@ -15,7 +15,7 @@
 
 namespace haylen::physics3d {
 
-Joints3DService::Joints3DService(Worlds3DService& worlds, Bodies3DService& bodies) noexcept : JointsService(worlds, bodies) {}
+Joints3DService::Joints3DService(Worlds3DService& worldsService, Bodies3DService& bodiesService) noexcept : JointsService(worldsService, bodiesService) {}
 
 void Joints3DService::listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) {
     const Body holder = requireBody(world, body);

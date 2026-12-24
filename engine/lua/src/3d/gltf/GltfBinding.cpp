@@ -405,7 +405,8 @@ void GltfBinding::applyReaders(lua_State* L, int index, const haylen::gltf::Exte
         return;
     }
 
-    const ExtensionReading& reading = lua::Userdata::emplace<ExtensionReading>(L, ExtensionReading{.limits = limits, .filled = {}});
+    const ExtensionReading started{.limits = limits, .filled = {}};
+    const ExtensionReading& reading = lua::Userdata::emplace<ExtensionReading>(L, started);
     lua::Userdata::setField(L, document, kReading, lua_gettop(L));
     pushGraph(L, document);
     const int graph = lua_gettop(L);

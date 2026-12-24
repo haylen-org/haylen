@@ -14,7 +14,7 @@
 
 namespace haylen::physics2d {
 
-Bodies2DService::Bodies2DService(Physics2DPlugin& owner, Worlds2DService& worlds) noexcept : BodiesService(worlds), plugin(owner) {}
+Bodies2DService::Bodies2DService(Physics2DPlugin& owner, Worlds2DService& service) noexcept : BodiesService(service), plugin(owner) {}
 
 std::optional<Body2D> Bodies2DService::findBody(std::uint64_t tree, std::uint64_t node) const {
     const std::shared_ptr<nodes2d::NodeTree2D> found = nodes2d::NodeKeys2D::requireTree(getEngine(), tree);

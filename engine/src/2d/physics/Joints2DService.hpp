@@ -18,7 +18,7 @@ class Worlds2DService;
 // The provider of `haylen.physics2d.Joints2D`, through which plugins add joints between the bodies of the 2D worlds, such as the bodies of nodes, read them and drive them. A number that a joint of another type has fails with the sentence of `Joint2D` that names the types that have it.
 class Joints2DService final : public physics::JointsService<ServiceTypes2D> {
   public:
-    Joints2DService(Worlds2DService& worlds, Bodies2DService& bodies) noexcept;
+    Joints2DService(Worlds2DService& worldsService, Bodies2DService& bodiesService) noexcept;
 
     void listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) override;
     [[nodiscard]] float getValue(HaylenHandle world, HaylenHandle joint, Simulation2DClient::JointValue which) override;

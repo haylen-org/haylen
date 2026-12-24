@@ -14,7 +14,7 @@
 
 namespace haylen::physics3d {
 
-Bodies3DService::Bodies3DService(Physics3DPlugin& owner, Worlds3DService& worlds) noexcept : BodiesService(worlds), plugin(owner) {}
+Bodies3DService::Bodies3DService(Physics3DPlugin& owner, Worlds3DService& service) noexcept : BodiesService(service), plugin(owner) {}
 
 std::optional<physics3d::Body> Bodies3DService::findBody(std::uint64_t tree, std::uint64_t node) const {
     const std::shared_ptr<nodes3d::NodeTree3D> found = nodes3d::NodeKeys3D::requireTree(getEngine(), tree);

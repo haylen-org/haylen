@@ -16,7 +16,7 @@
 
 namespace haylen::physics2d {
 
-Joints2DService::Joints2DService(Worlds2DService& worlds, Bodies2DService& bodies) noexcept : JointsService(worlds, bodies) {}
+Joints2DService::Joints2DService(Worlds2DService& worldsService, Bodies2DService& bodiesService) noexcept : JointsService(worldsService, bodiesService) {}
 
 void Joints2DService::listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) {
     const Body2D holder = requireBody(world, body);

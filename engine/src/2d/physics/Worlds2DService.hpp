@@ -32,7 +32,7 @@ class Worlds2DService final : public physics::WorldsService<ServiceTypes2D> {
     Worlds2DService& operator=(const Worlds2DService&) = delete;
 
     // Takes the engine and the owners that the helpers are added under, once the engine starts the plugin.
-    void start(core::Engine& engine, core::LifetimesClient lifetimes);
+    void start(core::Engine& owner, core::LifetimesClient lifetimes);
 
     // Removes every hook and helper and forgets the worlds once the plugin stops.
     void stop() noexcept;

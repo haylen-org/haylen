@@ -49,7 +49,6 @@ void PixelConverter::convertImage(Device::PixelFormat format, Device::ReadbackLa
 }
 
 PixelConverter::Channels PixelConverter::read(Device::PixelFormat format, const std::byte* pixel) noexcept {
-    using PixelFormat = Device::PixelFormat;
     const auto byte = [pixel](std::size_t index) { return static_cast<float>(std::to_integer<std::uint8_t>(pixel[index])) / 255.0F; };
 
     switch (format) {

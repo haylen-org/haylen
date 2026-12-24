@@ -21,7 +21,7 @@ class Worlds3DService;
 // The provider of `haylen.physics3d.Joints3D`, through which plugins add joints between the bodies of the 3D worlds, such as the bodies of nodes, read them and drive them. A number that a joint of another type has fails with the sentence of `Joint` that names the types that have it.
 class Joints3DService final : public physics::JointsService<ServiceTypes3D> {
   public:
-    Joints3DService(Worlds3DService& worlds, Bodies3DService& bodies) noexcept;
+    Joints3DService(Worlds3DService& worldsService, Bodies3DService& bodiesService) noexcept;
 
     void listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) override;
     [[nodiscard]] bool isEnabled(HaylenHandle world, HaylenHandle joint) override;
