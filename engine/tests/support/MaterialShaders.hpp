@@ -12,7 +12,7 @@ class MaterialShaders final {
     // The package of the source `shaders/<name>.glsl` of the test data.
     [[nodiscard]] static std::vector<std::uint8_t> read(const std::string& name);
 
-    // The compiled package as a former version of the shader library would have compiled it, whose block of the library of the name holds more bytes in every program.
+    // The compiled package as another version of the shader library compiles it, whose block of the library of the name holds more bytes in every program.
     [[nodiscard]] static std::vector<std::uint8_t> withGrownLibraryBlock(const std::vector<std::uint8_t>& package, const std::string& block, std::uint32_t bytes);
 
     // The material of 2D of the test data, `shaders/tint.glsl`, with uniform blocks of every kind of member, a texture of its own and properties for inspectors.

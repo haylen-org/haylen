@@ -65,7 +65,7 @@ class HeadlessBrowserTest:
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
     def test_kills_a_browser_that_does_not_end_and_fails_with_its_output(self, tmp_path, monkeypatch):
-        # A browser that hung kept a job of continuous integration waiting for it until the job ran out of time, so a browser that does not end is killed and the check fails.
+        # A browser that hangs would keep a job of continuous integration waiting until the job runs out of time, so a browser that does not end is killed and the check fails.
         chrome = tmp_path / "chrome"
         script = """\
             #!/bin/sh

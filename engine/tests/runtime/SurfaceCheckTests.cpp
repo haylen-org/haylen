@@ -12,7 +12,7 @@ TEST(SurfaceCheckTest, MatchesAViewThatCoversItsWindowWithTheDrawableOfItsBounds
     EXPECT_TRUE(SurfaceCheck::matches({.window = {844.0F, 390.0F}, .view = {844.0F, 390.0F}, .scale = 3.0F, .drawable = {2532.0F, 1170.0F}}));
 }
 
-// A view that kept the portrait frame in a landscape window drew only the left part of the screen, and a drawable left behind by its view stretches or crops the frame, so each mismatch logs once until the sizes match again.
+// A view that keeps the portrait frame in a landscape window draws only the left part of the screen, and a drawable left behind by its view stretches or crops the frame, so each mismatch logs once until the sizes match again.
 TEST(SurfaceCheckTest, ReportsEachTimeTheViewOrTheDrawablePartFromTheWindow) {
     const SurfaceCheck::Sizes portraitView{.window = {844.0F, 390.0F}, .view = {390.0F, 844.0F}, .scale = 3.0F, .drawable = {1170.0F, 2532.0F}};
     const SurfaceCheck::Sizes staleDrawable{.window = {844.0F, 390.0F}, .view = {844.0F, 390.0F}, .scale = 3.0F, .drawable = {1170.0F, 2532.0F}};

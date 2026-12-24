@@ -231,7 +231,7 @@ TEST_F(Assembly2DTest, RagdollsComputeJointStiffnessFromTheirSize) {
 }
 
 TEST_F(Assembly2DTest, GrabbersDragRagdollsOverSteps) {
-    // A ragdoll lying in front of a step follows a drag by one hand up onto the step and over it, the regression of figures stuck on stairs.
+    // A ragdoll lying in front of a step follows a drag by one hand up onto the step and over it, as a figure dragged up stairs does.
     ground({0.0F, 300.0F}, {2000.0F, 40.0F});
     ground({300.0F, 220.0F}, {300.0F, 120.0F});
     Ragdoll2D ragdoll = Ragdoll2D::create(world, {.position = {0.0F, 200.0F}, .height = 160.0F});

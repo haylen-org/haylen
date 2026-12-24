@@ -350,7 +350,7 @@ TEST_F(NavMesh3DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {
 }
 
 TEST_F(NavMesh3DTest, ReadsLayersWhoseDamagedVoxelsBreakTheRemovalOfCorners) {
-    // The fuzzer found these inputs. The first leaves more edges around one corner of an obstacle layer than the removal of that corner keeps, which now keeps the corner, so the mesh reads with every triangle inside its bounds. The others leave a hole of fewer than three corners where a corner was removed, which the removal filled with corners taken from numbers that nothing wrote and now leaves unfilled, and the check of the polygons that their damaged layers make refuses them. The sanitizers see a filling of such a hole only when those numbers point past the mesh.
+    // Inputs of the fuzzer. The first leaves more edges around one corner of an obstacle layer than the removal of that corner holds, so the corner stays and the mesh reads with every triangle inside its bounds. The others leave a hole of fewer than three corners where a corner was removed, which stays unfilled, and the check of the polygons that their damaged layers make refuses them. A removal that filled such a hole would take its corners from numbers that nothing wrote, which the sanitizers see only when those numbers point past the mesh.
     const std::vector<std::pair<std::vector<std::uint8_t>, bool>> inputs{
         {{0x2a, 0x13, 0xca, 0x21, 0x13, 0xda}, false},
         {{0x62, 0x0f, 0x7e, 0xff, 0x3b, 0x3a, 0xba}, true},
@@ -380,7 +380,7 @@ TEST_F(NavMesh3DTest, ReadsLayersWhoseDamagedVoxelsBreakTheRemovalOfCorners) {
 }
 
 TEST_F(NavMesh3DTest, RefusesLayersWhoseVoxelsMakePolygonsThatNoPathCrosses) {
-    // The fuzzer found these inputs, which damage the voxels of obstacle layers into polygons that a ray walks through without end.
+    // Inputs of the fuzzer, which damage the voxels of obstacle layers into polygons that a ray walks through without end.
     const std::vector<std::vector<std::uint8_t>> inputs{
         {0xf0, 0x05, 0xb0, 0x23, 0x50, 0x23, 0x23, 0x50, 0x94, 0xda, 0x2b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
         {0x1e, 0x2f, 0xb0, 0x23, 0xb0, 0x23, 0x94, 0xb0, 0x50, 0x01, 0x14, 0xb0, 0x50, 0xb1},

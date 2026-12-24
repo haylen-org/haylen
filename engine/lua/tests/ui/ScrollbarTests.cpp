@@ -357,7 +357,7 @@ TEST_F(ScrollbarTest, PutsTheBarOfAHorizontalScrollBelowItsContent) {
     }
 }
 
-// A collection drew its bar over the end of its cells, which now end the gap before the lane of the bar.
+// The cells of a collection end the gap before the lane of its bar, so the bar never covers them.
 TEST_F(ScrollbarTest, KeepsTheCellsOfACollectionOutOfTheLaneOfItsBar) {
     auto gui = mount(marked(R"({"kind": "collection", "id": "list", "scrollbar": true, "width": 300, "height": 240, "gap": 0, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 40}}}})"));
     haylen::ui::Collection& list = gui->getCollection("list");
