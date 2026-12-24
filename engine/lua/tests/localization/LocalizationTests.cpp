@@ -16,6 +16,8 @@ TEST(LocalizationTest, LoadsLanguageFoldersFromThePackage) {
         {"content/i18n/pt_BR.json", R"({"hud": {"day": "Dia {day}"}})"},
         {"content/i18n/notes.txt", "ignored"},
         {"content/broken/en.json", "{\n  \"hud\": @\n}"},
+        {"content/partial/it.json", R"({"hud": {"day": "Giorno {day}"}})"},
+        {"content/partial/ja.json", R"({"hud": {"day": 3}})"},
     });
     // clang-format on
     fixture.runLua("localization = require('haylen.localization')");
@@ -32,6 +34,8 @@ TEST(LocalizationTest, LoadsLanguageFoldersFromThePackage) {
 
     EXPECT_EQ(fixture.lua("localization.add('ar', {['@direction'] = 'rightToLeft', hud = {day = 'اليوم {day}'}}) return localization.direction('ar') .. ' ' .. localization.direction()"), "rightToLeft leftToRight");
     EXPECT_NE(fixture.lua("localization.loadFolder('broken')").find("The file \"broken/en.json\" is not valid JSON. Check line 2, column 10."), std::string::npos);
+    EXPECT_NE(fixture.lua("localization.loadFolder('partial')").find("The key \"hud.day\" of \"partial/ja.json\" needs"), std::string::npos);
+    EXPECT_EQ(fixture.lua("return tostring(localization.findBestMatch('it'))"), "nil");
     EXPECT_NE(fixture.lua("localization.setLanguage('pt BR')").find("The language tag \"pt BR\" is not valid."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.setFallback('xx')").find("No localization table was added for \"xx\""), std::string::npos);
     EXPECT_EQ(fixture.lua("return localization.normalizeTag('zh_hant_tw')"), "zh-Hant-TW");

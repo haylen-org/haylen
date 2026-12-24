@@ -36,7 +36,7 @@ A language table maps keys to texts. Nested tables become dotted keys, so the ta
 
 A table is a plural form, such as `hud.wood` above, when its keys are only plural categories and its values are all texts. The categories are `zero`, `one`, `two`, `few`, `many` and `other`, and `other` must be there. Any other table is a group of entries. Any value that is not a text, a plural form or a group, such as a number, a boolean or a list, raises `The key "<key>" of the table of "localization.add" needs a text, a plural form or a group of entries, not <value>.`, and a file names itself instead, such as `The key "<key>" of "locale/en.json" needs ...`.
 
-A language that reads right to left declares it with `"@direction": "rightToLeft"` at the top of its table. The default is `"leftToRight"`. This key holds no text. The function [`localization.direction`](#localizationdirectionlanguage) returns it, and a UI that follows the language with [`ui.setDirection('auto')`](ui.md#uisetdirectiondirection) mirrors its layout when the language becomes current. Any other value raises `The "@direction" of the localization table of "<language>" must be "leftToRight" or "rightToLeft".`.
+A language that reads right to left declares it with `"@direction": "rightToLeft"` at the top of its table. The default is `"leftToRight"`. This key holds no text. The function [`localization.direction`](#localizationdirectionlanguage) returns it, and a UI that follows the language with [`ui.setDirection('auto')`](ui.md#uisetdirectiondirection) mirrors its layout when the language becomes current. Any other value raises `The key "@direction" of the table of "localization.add" needs "leftToRight" or "rightToLeft", not <value>.`.
 
 ```json
 {
@@ -59,7 +59,7 @@ The usual layout keeps one JSON file per language in a folder of the content, na
 
 Adds every `.json` file under `folder` of the content, subfolders included, as the language that its file is named after. So `locale/pt-BR.json` and `locale/pt_BR.json` both add the language `pt-BR`. Returns the list of languages in their canonical form, in the order of the sorted file paths. Other files are ignored. Each file loads as an asset of the type [`catalog`](assets.md#asset-types), so a changed file reloads its texts in development.
 
-A synchronous load never waits for a download. So a file of the folder that is not on the device yet raises `The localization file "<path>" is not on the device yet, since it downloads when the app asks for it. Load its folder with "localization.loadFolderAsync", which brings it first.`, before any file of the folder is added. A file that is not valid JSON raises `The localization file "<path>" is not valid JSON.`. A file whose name is no language tag raises `The localization file "<path>" is not named after a language tag. Name it after its language, such as "en.json", "pt-BR.json" or "pt_BR.json".`. A table with a wrong entry raises the errors of [`localization.add`](#localizationaddlanguage-table).
+A synchronous load never waits for a download. So a file of the folder that is not on the device yet raises `The localization file "<path>" is not on the device yet, since it downloads when the app asks for it. Load its folder with "localization.loadFolderAsync", which brings it first.`, before any file of the folder is added. A file that is not valid JSON raises `The file "<path>" is not valid JSON.` with the line and the column of the mistake. A file whose name is no language tag raises `The localization file "<path>" is not named after a language tag. Name it after its language, such as "en.json", "pt-BR.json" or "pt_BR.json".`. A table with a wrong entry raises the errors of [`localization.add`](#localizationaddlanguage-table), and no file of the folder joins the catalog.
 
 In development, a saved change to a file of a loaded folder adds the file again, so `localization.text` returns its new texts at once. The folder of `haylen.json` counts as loaded. A text that the file no longer has stays until the app restarts. A file that fails while an editor still writes it waits for the next save, with a warning in the log. The [Lua guide](../core/lua.md#hot-reload) explains hot reload.
 
@@ -102,7 +102,7 @@ Adds a language table for `language`, a language tag in any form. When the langu
 
 - An empty language raises `A localization table needs a language.`.
 - A language that is no language tag raises the error of [`localization.normalizeTag`](#localizationnormalizetagtag).
-- A table that is not a table with string keys, such as a list, raises `The table of "localization.add" needs an object, not <value>.`.
+- A table whose keys are not all strings, such as a list, raises `A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both.`.
 - A table whose groups nest more than 32 levels deep, counting the keys of the table itself as the first level, raises `The key "<key>" of the table of "localization.add" nests deeper than 32 levels.`.
 
 ```lua
@@ -544,7 +544,7 @@ end)
 | `The key "<key>" of the table of "localization.add" needs a text, a plural form or a group of entries, not <value>.` | A language table holds a number, a boolean or a list. A language file names itself in place of the table, as `of "locale/en.json"`. |
 | `The key "<key>" of the table of "localization.add" nests deeper than 32 levels.` | A language table nests its groups more than 32 levels deep. |
 | `The key "@direction" of the table of "localization.add" needs "leftToRight" or "rightToLeft", not <value>.` | A language table declares another direction. |
-| `The localization file "<path>" is not valid JSON.` | The function `localization.loadFolder` found a broken file. |
+| `The file "<path>" is not valid JSON. Check line <line>, column <column>.` | The function `localization.loadFolder` found a broken file. |
 | `No localization table was added for "<language>".` | The function `localization.setFallback` or `localization.direction` named a language that was never added. |
 | `The arguments of a text are a table of their names, such as {name = 'Ana'}, or nothing.` | The function `localization.text` or `localization.format` received a list as arguments. |
 | `A value holds nil, booleans, numbers, strings, vectors, rotations, colors and tables of them, not a <type>.` | A language table or the arguments hold a function, a thread or another userdata. |

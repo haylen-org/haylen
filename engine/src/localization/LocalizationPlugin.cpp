@@ -252,6 +252,12 @@ void LocalizationPlugin::finishFolder(const std::shared_ptr<FolderLoad>& load) {
 }
 
 std::vector<std::string> LocalizationPlugin::addFiles(std::string_view folder, std::span<const std::string> paths, std::span<const File> loaded) {
+    // A catalog of its own takes every file first, so a wrong entry in one of them keeps the whole folder out.
+    Catalog trial;
+    for (std::size_t index = 0; index < loaded.size(); ++index) {
+        trial.add(loaded[index]->language, core::JsonReader(loaded[index]->texts, paths[index]));
+    }
+
     std::vector<std::string> languages;
     for (std::size_t index = 0; index < loaded.size(); ++index) {
         catalog.add(loaded[index]->language, core::JsonReader(loaded[index]->texts, paths[index]));
