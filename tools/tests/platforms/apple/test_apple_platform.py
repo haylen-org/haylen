@@ -163,11 +163,28 @@ class ApplePlatformTest:
         with simulators.use(simulators.find("iOS", "PHONE"), "iOS") as simulator:
             recorded.context.process.run = ApplePlatformTest.refuse_install
             with pytest.raises(BuildError, match=r"exit code 149, and its output above shows why\.$"):
-                simulators.install(simulator, tmp_path / "Tests.app")
+                simulators.install(simulator, "iOS", tmp_path / "Tests.app")
             stopped["now"] = True
             with pytest.raises(BuildError, match=r'^The simulator "iPhone 18 Pro" stopped before the app installed on it, and the Mac lists it as "Shutdown"\. Run the command again'):
-                simulators.install(simulator, tmp_path / "Tests.app")
+                simulators.install(simulator, "iOS", tmp_path / "Tests.app")
         assert [command for command in recorded.commands if command[2] in ("boot", "shutdown")] == [["xcrun", "simctl", "boot", "PHONE"]]
+
+    def test_an_install_on_an_apple_tv_simulator_brings_the_home_screen_to_the_front_before_it_ends_the_app_that_runs(self, tmp_path):
+        # An app of the Apple TV that ended in front queued a return to the home screen, which covered the app that launched next in 4 of 10 runs.
+        booted = {"udid": "TV", "name": "Apple TV", "state": "Booted"}
+        recorded = RecordedCommands(tmp_path, answer=lambda command: json.dumps({"devices": {"com.apple.CoreSimulator.SimRuntime.tvOS-27-0": [booted]}}))
+        simulators = AppleSimulators(recorded.context)
+        app = tmp_path / "Tests.app"
+
+        simulators.install(booted, "tvOS", app)
+        assert recorded.commands == [["xcrun", "simctl", "launch", "TV", "com.apple.HeadBoard"], ["xcrun", "simctl", "install", "TV", str(app)]]
+        recorded.commands.clear()
+        simulators.install({**booted, "udid": "PHONE"}, "iOS", app)
+        assert recorded.commands == [["xcrun", "simctl", "install", "PHONE", str(app)]]
+
+        recorded.context.process.run = ApplePlatformTest.refuse_install
+        with pytest.raises(BuildError, match=r'^The home screen of the simulator "Apple TV" did not come to the front, .* Restart the simulator and run the command again\.$'):
+            simulators.install(booted, "tvOS", app)
 
     def test_the_diagnostics_keep_what_the_service_wrote_during_the_run_and_the_crash_reports_of_the_simulator(self, tmp_path):
         assert SimulatorDiagnostics.service_log(b"before\nduring\n", 7) == b"during\n"

@@ -61,7 +61,7 @@ class AppleLauncher:
         with simulators.booted(str(target.family), launch.device, IosDevices.of(product.prepared.product.app)) as simulator:
             udid = simulator["udid"]
             self.context.terminal.step(f'Installing the app on the simulator "{simulator["name"]}"')
-            simulators.install(simulator, product.path)
+            simulators.install(simulator, str(target.family), product.path)
             with (
                 self.watch_on_simulator(simulators, simulator, product.path, launch.watch),
                 RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run,
@@ -111,7 +111,7 @@ class AppleLauncher:
             return
         with simulators.use(watch, AppleDevices.WATCH):
             self.context.terminal.step(f'Installing the watch app "{watch_app.stem}" on the simulator "{watch["name"]}"')
-            simulators.install(watch, watch_app)
+            simulators.install(watch, AppleDevices.WATCH, watch_app)
             yield
 
     def watch_on_device(self, phone: Device, app: Path, requested: str | None) -> None:

@@ -192,8 +192,8 @@ class AppleUiTests:
         installed = ((phone, phone_identifier), (watch, identifier), (watch, AppleUiRunner.runner(identifier)))
         try:
             with simulators.use(phone, "iOS", results.folder), simulators.use(watch, AppleDevices.WATCH, results.folder):
-                simulators.install(phone, product.path)
-                simulators.install(watch, watch_app)
+                simulators.install(phone, "iOS", product.path)
+                simulators.install(watch, AppleDevices.WATCH, watch_app)
                 self.context.terminal.step(f'Running the UI tests of the watch app on the simulator "{watch["name"]}"')
                 try:
                     UiTestRun(self.context, answer=results.record).run(AppleUiRunner.command("test-without-building", *project, classes, results.bundle), self.context.environment)
@@ -219,7 +219,7 @@ class AppleUiTests:
         results = UiTestResults(runner, platform, simulator["name"], classes, datetime.datetime.now())
         try:
             with simulators.use(simulator, family, results.folder):
-                self.run_tests_on_simulator(product, info, simulators, simulator, scheme, runner, results, classes)
+                self.run_tests_on_simulator(product, info, simulators, simulator, scheme, family, runner, results, classes)
         except BuildError as error:
             results.keep(error, self.context.terminal)
             raise
@@ -227,11 +227,11 @@ class AppleUiTests:
         return simulator["name"]
 
     def run_tests_on_simulator(
-        self, product: BuildProduct, info: dict, simulators: AppleSimulators, simulator: dict, scheme: str, runner: Path, results: UiTestResults, classes: Sequence[str]
+        self, product: BuildProduct, info: dict, simulators: AppleSimulators, simulator: dict, scheme: str, family: str, runner: Path, results: UiTestResults, classes: Sequence[str]
     ) -> None:
         udid = simulator["udid"]
         project = AppleUiRunner.simulator_project(runner, scheme, udid)
-        simulators.install(simulator, product.path)
+        simulators.install(simulator, family, product.path)
         self.context.terminal.step(f'Running the UI tests on the simulator "{simulator["name"]}"')
         phone = scheme == "iOS"
         minimization = self.keyboard_minimization(udid) if phone else None

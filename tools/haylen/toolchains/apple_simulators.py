@@ -24,6 +24,9 @@ class AppleSimulators:
     IPHONE = "iphone"
     IPAD = "ipad"
     KINDS = (IPHONE, IPAD)
+    # The family of the Apple TV and the app of its home screen, which a run brings to the front before it ends an app that shows.
+    TV = "tvOS"
+    TV_HOME_SCREEN = "com.apple.HeadBoard"
     # The state of the pair of an iPhone simulator and a watch simulator that the iPhone simulator talks to, such as "(active, connected)".
     ACTIVE_PAIR = "(active"
 
@@ -121,17 +124,32 @@ class AppleSimulators:
         """How the Mac lists a simulator that stopped, by its state, or None when the Mac no longer lists it."""
         return "the Mac no longer lists it" if state is None else f'the Mac lists it as "{state}"'
 
-    def install(self, simulator: dict, app: Path) -> None:
-        """Installs an app on a simulator that `use` yielded. A simulator that stopped meanwhile fails the install with a sentence that names it and its state, instead of the error of the service of the simulators, and it boots no more."""
+    def install(self, simulator: dict, family: str, app: Path) -> None:
+        """Installs an app on a simulator that `use` yielded, which ends the app when it runs. The home screen of an Apple TV comes to the front first, since tvOS queues a return to the home screen a moment after the process of the app in front ended, so an app that launches before that return enters the queue ends up behind the home screen, while an app that ends behind the home screen queues none. The simulators of the iPhone, the iPad and the Apple Vision Pro keep an app that launches in front without it. A simulator that stopped meanwhile fails the install with a sentence that names it and its state, instead of the error of the service of the simulators, and it boots no more."""
+        if family == AppleSimulators.TV:
+            self.show_tv_home_screen(simulator)
         try:
             self.context.process.run(["xcrun", "simctl", "install", simulator["udid"], app])
         except BuildError as error:
-            state = self.state(simulator["udid"])
-            if state == "Booted":
-                raise
+            self.require_booted(simulator, "the app installed on it", error)
+            raise
+
+    def show_tv_home_screen(self, simulator: dict) -> None:
+        """Brings the home screen of an Apple TV simulator to the front, without which an app that launches next could end up behind it."""
+        try:
+            self.context.process.run(["xcrun", "simctl", "launch", simulator["udid"], AppleSimulators.TV_HOME_SCREEN])
+        except BuildError as error:
+            self.require_booted(simulator, "its home screen came to the front", error)
             raise BuildError(
-                f'The simulator "{simulator["name"]}" stopped before the app installed on it, and {AppleSimulators.listed(state)}. Run the command again, which boots it again.'
+                f'The home screen of the simulator "{simulator["name"]}" did not come to the front, so the app that runs there cannot end without hiding the new one. Restart the simulator and run the command again.',
+                details=error.details,
             ) from error
+
+    def require_booted(self, simulator: dict, step: str, error: BuildError) -> None:
+        """Fails with the state of a simulator that stopped before a step of a run."""
+        state = self.state(simulator["udid"])
+        if state != "Booted":
+            raise BuildError(f'The simulator "{simulator["name"]}" stopped before {step}, and {AppleSimulators.listed(state)}. Run the command again, which boots it again.') from error
 
     @staticmethod
     def log_command(udid: str, seconds: float) -> list[str]:
