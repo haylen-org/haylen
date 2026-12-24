@@ -52,6 +52,7 @@ bool ViewStillness3D::foldMaterial(std::uint64_t& digest, const Material3D& mate
 // The background image, the environment and the effects belong to the camera of each view, so the views of a group fold their own.
 void ViewStillness3D::foldCamera(ViewState3D& view) const {
     shared.foldTexture(view.digest, view.camera.background.image);
+    shared.foldTexture(view.digest, view.camera.background.depth);
     shared.device.requestLevels(view.camera.background.image);
     shared.device.requestLevels(view.camera.background.depth);
     view.digest = ViewState3D::fold(view.digest, view.environment ? view.environment->revision : 0U);

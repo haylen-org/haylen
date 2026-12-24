@@ -4949,6 +4949,24 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
     EXPECT_EQ(effect->stillFrames, 0U);
 }
 
+// The depth of the background hides surfaces, so new distances start the still frames over as a new image does.
+TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenTheDepthOfTheBackgroundChanges) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    camera.background.depth = graphics.createDynamicDistanceTexture(2, 2, std::vector<std::uint16_t>(4, math::HalfFloat::fromFloat(2.0F)));
+    static_cast<void>(addAt({}, Material3D::create()));
+    camera.effects = {"recording"};
+    renderWorldEachFrame();
+    fixture.frames(3);
+    ASSERT_EQ(effect->stillFrames, 2U);
+
+    const std::vector<std::uint8_t> nearer(8, 0);
+    graphics.updateTexture(camera.background.depth, nearer);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+}
+
 // A view of a group camera takes the draws of the first view of the group, and its still frames start over with every change of what they draw too.
 TEST_F(Renderer3DTest, StartsTheStillFramesOfAViewOfAGroupOverWhenWhatItDrawsChanges) {
     const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
