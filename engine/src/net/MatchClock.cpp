@@ -69,14 +69,43 @@ void MatchClock::addSample(double sentTime, double authorityStep) {
     }
 }
 
-std::uint32_t MatchClock::getInputDelay() const noexcept {
+void MatchClock::addArrival(std::int64_t margin) noexcept {
     if (!isSynced()) {
-        return settings.minInputDelay;
+        return;
     }
 
-    const double steps = std::ceil(((roundTrip * 0.5) + (2.0 * jitter)) * settings.stepRate);
-    const double bounded = std::clamp(steps, static_cast<double>(settings.minInputDelay), static_cast<double>(settings.maxInputDelay));
-    return static_cast<std::uint32_t>(bounded);
+    if (margin >= 0) {
+        // The delay comes back slowly, one step after each calm time, so it does not swing on a machine that is late from time to time.
+        if (inputRise > 0 && time - calmSince >= settings.calmTime) {
+            --inputRise;
+            calmSince = time;
+        }
+        return;
+    }
+
+    calmSince = time;
+    if (time < nextRise) {
+        return;
+    }
+
+    const std::int64_t most = settings.maxInputRise;
+    const auto late = static_cast<std::uint32_t>(-std::max(margin, -most));
+    inputRise += std::min(late, settings.maxInputDelay - getInputDelay());
+    nextRise = time + std::max(roundTrip * 1.5, kShortestAnswer);
+}
+
+std::uint32_t MatchClock::getInputDelay() const noexcept {
+    const std::uint32_t sampled = getSampledDelay();
+    return sampled + std::min(inputRise, settings.maxInputDelay - sampled);
+}
+
+std::uint64_t MatchClock::getInputStep() const noexcept {
+    std::uint64_t base = step;
+    if (isSynced()) {
+        base = std::max(base, static_cast<std::uint64_t>(std::max(getTarget(), 0.0)));
+    }
+
+    return base + getInputDelay();
 }
 
 void MatchClock::validate(const Options& options) {
@@ -104,6 +133,10 @@ void MatchClock::validate(const Options& options) {
         throw std::invalid_argument("The least delay of the input of a match clock is at most its largest delay.");
     }
 
+    if (!std::isfinite(options.calmTime) || options.calmTime <= 0.0) {
+        throw std::invalid_argument("A match clock needs a calm time of more than 0 seconds.");
+    }
+
     if (options.samples == 0 || options.samples > kMaxSamples) {
         throw std::invalid_argument(std::format("A match clock reads from 1 to {} samples.", kMaxSamples));
     }
@@ -112,6 +145,16 @@ void MatchClock::validate(const Options& options) {
 // The step of the authority now, as the samples tell it, with the lead of this clock.
 double MatchClock::getTarget() const noexcept {
     return (time * settings.stepRate) + offset + settings.lead;
+}
+
+std::uint32_t MatchClock::getSampledDelay() const noexcept {
+    if (!isSynced()) {
+        return settings.minInputDelay;
+    }
+
+    const double steps = std::ceil(((roundTrip * 0.5) + (2.0 * jitter)) * settings.stepRate);
+    const double bounded = std::clamp(steps, static_cast<double>(settings.minInputDelay), static_cast<double>(settings.maxInputDelay));
+    return static_cast<std::uint32_t>(bounded);
 }
 
 void MatchClock::resync() noexcept {

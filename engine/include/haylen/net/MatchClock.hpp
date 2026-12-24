@@ -6,7 +6,7 @@
 
 namespace haylen::net {
 
-// The clock of a match, which numbers the fixed steps of the simulation of the network apart from the frames. The authority of the match, such as its server or the host of a match between peers, advances its clock with the time of each frame and runs the steps that it answers. Every other player answers the pings of the authority into `addSample`, so its clock agrees on the number of the step, runs slightly faster or slower to stay there without a jump, and tells the delay of the input of the player, which adapts to the latency within the bounds that the app sets.
+// The clock of a match, which numbers the fixed steps of the simulation of the network apart from the frames. The authority of the match, such as its server or the host of a match between peers, advances its clock with the time of each frame and runs the steps that it answers. Every other player answers the pings of the authority into `addSample`, so its clock agrees on the number of the step, runs slightly faster or slower to stay there without a jump, and tells the delay of the input of the player, which adapts to the latency within the bounds that the app sets. An authority that also tells how early the commands of a player arrive, which the player hands to `addArrival`, makes the delay cover the frames of a slow machine too.
 class MatchClock final {
   public:
     struct Options {
@@ -25,6 +25,10 @@ class MatchClock final {
         // The bounds of the steps by which the input of the player waits before the simulation applies it. Equal bounds keep the delay fixed.
         std::uint32_t minInputDelay = 0;
         std::uint32_t maxInputDelay = 8;
+        // The steps that one late command adds to the delay of the input at most, or 0 to keep the delay to what the samples tell.
+        std::uint32_t maxInputRise = 4;
+        // The seconds without a late command after which the delay of the input gives back one of the steps that late commands added.
+        double calmTime = 5.0;
         // The latest samples that the estimates of the clock read.
         std::uint32_t samples = 16;
     };
@@ -47,6 +51,9 @@ class MatchClock final {
 
     // Adds the answer of the authority to a ping, which the player sent at `sentTime` of its own clock, and in which the authority answered its precise step. The first sample moves the clock to the step of the authority. Throws `std::invalid_argument` for a ping sent before 0 or after the time of the clock, and for a step that is negative or not finite.
     void addSample(double sentTime, double authorityStep);
+
+    // Adds how early a command of the player reached the authority, as the authority tells it: the steps that it still had to run before the step of the command, 0 for a command that came just in time and below 0 for one whose step ran without it. A late command raises the delay of the input at once, and further late ones count again only once a command with the raised delay can have arrived. The clock ignores it before the first sample.
+    void addArrival(std::int64_t margin) noexcept;
 
     // The seconds that the clock advanced.
     [[nodiscard]] double getTime() const noexcept {
@@ -88,13 +95,16 @@ class MatchClock final {
         return jitter;
     }
 
-    // The steps by which the input of the player waits: half the round trip and twice the jitter, in steps and within the bounds of the options, or the lower bound before the first sample.
+    // The steps by which the input of the player waits: half the round trip and twice the jitter, in steps, with the steps that late commands added, all within the bounds of the options, or the lower bound before the first sample.
     [[nodiscard]] std::uint32_t getInputDelay() const noexcept;
 
-    // The step that the input of the player gathered now belongs to.
-    [[nodiscard]] std::uint64_t getInputStep() const noexcept {
-        return step + getInputDelay();
+    // The steps of the delay of the input that late commands added.
+    [[nodiscard]] std::uint32_t getInputRise() const noexcept {
+        return inputRise;
     }
+
+    // The step that the input of the player gathered now belongs to. A clock that follows the authority counts it from the step of the authority, so a clock that dropped steps in a long frame and closes that gap by its speed still names a step that the authority has not run. A better sample may take it a step back, so a player gives its input only to the steps after the last one that it gave it to.
+    [[nodiscard]] std::uint64_t getInputStep() const noexcept;
 
     // The times that the clock moved to the step of the authority at once, the first sample among them.
     [[nodiscard]] std::uint32_t getResyncCount() const noexcept {
@@ -111,9 +121,13 @@ class MatchClock final {
         double offset = 0.0;
     };
 
+    // The shortest time that a raised delay takes to show in the commands that arrive, which holds on a network without latency.
+    static constexpr double kShortestAnswer = 0.1;
+
     static void validate(const Options& options);
 
     [[nodiscard]] double getTarget() const noexcept;
+    [[nodiscard]] std::uint32_t getSampledDelay() const noexcept;
     void resync() noexcept;
     void estimate() noexcept;
 
@@ -128,6 +142,9 @@ class MatchClock final {
     double roundTrip = 0.0;
     double jitter = 0.0;
     std::uint32_t resyncs = 0;
+    std::uint32_t inputRise = 0;
+    double nextRise = 0.0;
+    double calmSince = 0.0;
 };
 
 } // namespace haylen::net

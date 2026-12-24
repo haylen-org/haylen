@@ -68,23 +68,31 @@ function Authority:read(player, data)
     elseif kind == 'S' then
         return pcall(self.state.read, self.state, player, data:sub(2))
     elseif kind == 'C' and self.mode == 'arena' then
-        return self:readCommands(seat, data)
+        return self:readCommands(player, seat, data)
     end
     return false
 end
 
--- Keeps the commands of the steps that are still to come, which a player sends several times so a lost packet loses none.
-function Authority:readCommands(seat, data)
+-- Keeps the commands of the steps that are still to come, which a player sends several times so a lost packet loses none, and tells the player how early they came.
+function Authority:readCommands(player, seat, data)
     local read, _, first, commands = pcall(string.unpack, '<c1I4s1', data)
     if not read then
         return false
     end
 
+    local last = first + #commands - 1
     for index = 1, #commands do
         local step = first + index - 1
         if step > self.step and step <= self.step + 60 then
             seat.commands[step] = commands:byte(index) & 127
         end
+    end
+
+    -- A packet repeats commands that arrived before, so the oldest new one tells how early the player is.
+    local heard = seat.heard or last - 1
+    if last > heard then
+        self.time:tellArrival(player, math.max(first, heard + 1))
+        seat.heard = last
     end
     return true
 end

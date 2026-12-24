@@ -83,7 +83,7 @@ function MatchTime:advance(dt)
     end
 end
 
--- Takes a ping or its answer, and returns whether the message was one of them. An answer that no clock gives is none.
+-- Takes a ping, its answer or the margin of a command, and returns whether the message was one of them. An answer that no clock gives is none.
 function MatchTime:hear(player, data)
     local kind = data:sub(1, 1)
     if kind == 'P' and #data == 9 then
@@ -93,9 +93,18 @@ function MatchTime:hear(player, data)
     elseif kind == 'A' and #data == 17 and player == self.authority then
         local _, sentTime, step = string.unpack('<c1dd', data)
         return step <= MatchTime.lastStep and (pcall(self.clock.addSample, self.clock, sentTime, step))
+    elseif kind == 'M' and #data == 2 and player == self.authority then
+        self.clock:addArrival((string.unpack('<b', data, 2)))
+        return true
     end
 
     return false
+end
+
+-- Tells a player how many steps before its turn a new command arrived, so the clock of the player sends the next ones as early as its machine and its network need.
+function MatchTime:tellArrival(player, step)
+    local margin = math.max(-128, math.min(127, step - 1 - self.clock.step))
+    self.peer:send(player, string.pack('<c1b', 'M', margin), {channel = 'unreliable'})
 end
 
 return MatchTime
@@ -541,7 +550,7 @@ The match goes on when the host leaves, if the players agree on another one. The
 
 Prediction adds one thing to replicated state: the own character moves at once. The app runs the simulation of its own player without waiting for the server, and remembers the commands. Each state of the server says which step it is the result of. The app starts from that state, runs the commands that the server has not run yet, and lands where it already was, unless something happened that it could not know, such as a push of another player. Only then does the player see a correction.
 
-The server runs the command of step 100 in its step 100, so the command has to arrive before. The clock of the player therefore reads ahead: [`clock.inputStep`](../lua-api/net.md#clockinputstep) is the step whose command arrives just in time, and it follows the round trip. The `margin` of the client adds two steps to it, since a command also waits for the next frame of the player and of the server. This is `source/match/prediction-server.lua`:
+The server runs the command of step 100 in its step 100, so the command has to arrive before. The clock of the player therefore reads ahead: [`clock.inputStep`](../lua-api/net.md#clockinputstep) is the step whose command arrives just in time, and it follows the round trip. The `margin` of the client adds two steps to it, since a command also waits for the next frame of the player and of the server. A slow machine makes its commands wait longer than that, which no ping shows, so the server also tells each player how early its commands arrive, and [`clock:addArrival`](../lua-api/net.md#clockaddarrivalmargin) sends the next ones earlier after a late one. This is `source/match/prediction-server.lua`:
 
 ```lua
 local net = require('haylen.net')
@@ -620,11 +629,19 @@ function PredictionServer:read(player, data)
         return false
     end
 
+    local record, last = self.players[player], first + #commands - 1
     for index = 1, #commands do
         local step = first + index - 1
         if step > self.step and step <= self.step + 60 then
-            self.players[player].commands[step] = commands:byte(index)
+            record.commands[step] = commands:byte(index)
         end
+    end
+
+    -- A packet repeats commands that arrived before, so the oldest new one tells how early the player is.
+    local heard = record.heard or last - 1
+    if last > heard then
+        self.time:tellArrival(player, math.max(first, heard + 1))
+        record.heard = last
     end
 
     return true

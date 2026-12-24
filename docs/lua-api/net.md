@@ -428,6 +428,8 @@ Makes a [`MatchClock`](#matchclock), the clock that numbers the fixed steps of a
 | `lead` | number | `0` | The steps that a clock that follows the authority runs ahead of it, such as the steps that a client predicts before its server confirms them. |
 | `minInputDelay` | integer | `0` | The fewest steps by which the input of the player waits before the simulation applies it. |
 | `maxInputDelay` | integer | `8` | The most steps by which the input of the player waits. Set it equal to `minInputDelay` for a fixed delay. |
+| `maxInputRise` | integer | `4` | The steps that one late command adds to the delay at most, once the player hands [`clock:addArrival`](#clockaddarrivalmargin) how early its commands arrive. The value `0` keeps the delay to what the answers tell. |
+| `calmTime` | number | `5` | The seconds without a late command after which the delay gives back one of those steps, above `0`. |
 | `samples` | integer | `16` | The latest answers of the authority that the clock reads, from `1` to `256`. |
 
 ```lua
@@ -1777,6 +1779,21 @@ peer:send(event.player, net.encodeMessagePack({pong = ping, step = clock.precise
 clock:addSample(answer.pong, answer.step)
 ```
 
+### clock:addArrival(margin)
+
+Adds how early a command of this player reached the authority, as the authority tells it. The integer `margin` is the count of the steps that the authority still had to run before the step of the command: `0` for a command that came just in time, and below `0` for a late one, whose step ran without it. The round trip does not show how long the frames of a slow machine hold its commands back, so only these margins do.
+
+A late command raises [`clock.inputDelay`](#clockinputdelay) at once by the steps it was late, at most `maxInputRise`, and further late ones count again only once a command with the raised delay can have arrived. The delay gives one step back after each `calmTime` without a late command, so it does not swing. A clock that never hears a margin keeps the delay that its answers tell, and one without an answer of the authority ignores the margins.
+
+```lua
+-- On the authority, for each packet with new commands: the first new one tells how early the player is.
+local margin = firstNewStep - 1 - clock.step
+peer:send(event.player, net.encodeMessagePack({margin = margin}), {channel = 'unreliable'})
+
+-- On the player, for each margin.
+clock:addArrival(message.margin)
+```
+
 ### Properties
 
 #### clock.step
@@ -1847,18 +1864,31 @@ print(clock.jitter)
 
 #### clock.inputDelay
 
-Read-only integer with the steps by which the input of the player waits: half the round trip and twice the jitter in steps, within `minInputDelay` and `maxInputDelay`, or `minInputDelay` before the first answer.
+Read-only integer with the steps by which the input of the player waits: half the round trip and twice the jitter in steps, with [`clock.inputRise`](#clockinputrise) on top, all within `minInputDelay` and `maxInputDelay`, or `minInputDelay` before the first answer.
 
 ```lua
 print(clock.inputDelay)
 ```
 
-#### clock.inputStep
+#### clock.inputRise
 
-Read-only integer with the step that the input gathered now belongs to, [`clock.step`](#clockstep) plus [`clock.inputDelay`](#clockinputdelay).
+Read-only integer with the steps of [`clock.inputDelay`](#clockinputdelay) that late commands added, which is `0` on a machine whose commands arrive in time.
 
 ```lua
-peer:send(server, net.encodeMessagePack({step = clock.inputStep, input = buttons}))
+print(clock.inputRise)
+```
+
+#### clock.inputStep
+
+Read-only integer with the step that the input gathered now belongs to: the step where the authority is now, or [`clock.step`](#clockstep) on a clock that follows nobody, plus [`clock.inputDelay`](#clockinputdelay). After a long frame the authority is ahead of `clock.step`, which closes that gap by its speed, while `clock.inputStep` already names a step that the authority has not run.
+
+One frame may move it by several steps, and a better answer may take it a step back, so give the input to every step after the last one that has it.
+
+```lua
+while sentStep < clock.inputStep do
+    sentStep = sentStep + 1
+    peer:send(server, net.encodeMessagePack({step = sentStep, input = buttons}))
+end
 ```
 
 #### clock.resyncs
@@ -2737,6 +2767,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A match clock needs a time to settle and a drift of more than 0 seconds.` | The option `settleTime` or `maxDrift` is not above `0`. |
 | `A match clock runs ahead of its authority by a finite number of steps.` | The option `lead` is not finite. |
 | `The least delay of the input of a match clock is at most its largest delay.` | The option `minInputDelay` is above `maxInputDelay`. |
+| `A match clock needs a calm time of more than 0 seconds.` | The option `calmTime` is not above `0`. |
 | `A match clock reads from 1 to 256 samples.` | The option `samples` is out of its range. |
 | `A match clock advances by a finite time of 0 seconds or more.` | The time of `clock:advance` is negative or not finite. |
 | `A sample of a match clock answers a ping sent between 0 and the <time> seconds of the clock, and <sent> is not.` | The first value of `clock:addSample` is outside the time of the clock. |

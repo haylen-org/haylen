@@ -529,9 +529,14 @@ A match runs its simulation in fixed steps, such as 60 in a second, apart from t
 - Every other player advances its clock the same way, sends the time of its clock in a ping every few frames and hands the answer, the time it sent and the precise step of the authority, to `addSample`.
 - The clock of a player estimates where the authority is now from the answer with the shortest round trip among the latest ones, since it waited least in queues, and adds half that round trip.
 - A small gap to that step changes the speed of the clock by at most `maxSpeedChange`, so the steps of a player never jump while it catches up or waits. A gap beyond `maxDrift` moves the clock to the step at once, which `resyncs` counts, and the app then takes the state of the authority again.
+- A frame that runs longer than `maxSteps` steps drops the rest, on every player. The clock closes that gap by its speed, so what the screen shows of the others at `getStep` never jumps, while `getInputStep` counts from the step where the authority is, so the next command already names a step that the authority has not run.
 - The option `lead` keeps a player ahead of the authority by some steps, as a client that predicts its own moves does, so its commands reach the server before the server runs their step.
 
 The input of a player waits some steps before the simulation applies it, so the commands of every player of a match between peers arrive before their step runs. The delay is half the round trip and twice the jitter, counted in steps, within `minInputDelay` and `maxInputDelay`, so it grows on a slow network and shrinks on a fast one, and equal bounds keep it fixed. A game that rolls back takes a small delay to roll back fewer steps, and a game that waits for every input takes a delay that covers the whole latency.
+
+The round trip does not tell how long the frames of a slow machine hold its commands back. At 10 frames in a second, a command waits a tenth of a second for its frame, while its pings look as fast as those of any other player. So a server tells each player how early its commands arrive, and the player hands that margin to `addArrival`. A late command raises the delay at once by the steps it was late, at most `maxInputRise`, and the delay gives one step back after each `calmTime` without a late one, so it does not swing. A fast machine hears of no late command and pays nothing, and a clock that hears no margins keeps the delay of its samples. On a Wi-Fi network, a player at 10 frames in a second loses less than one command in a hundred this way. A machine that stands still for half of its time still loses about one in seven, since no delay brings back the commands of the time it stood.
+
+A player that predicts its own moves runs every step up to `getInputStep` in each frame. After a long frame it therefore plays all the steps that passed at once, with the command that the person holds, and its own character ends where the server puts it. Bound the steps of one frame in the game, such as at half a second, and take the state of the server beyond them.
 
 ```cpp
 #include "haylen/net/MatchClock.hpp"
@@ -544,11 +549,14 @@ void Match::update(double seconds) {
         simulate(matchClock.getStep() - steps + index + 1);
     }
 
-    commands.add(matchClock.getInputStep(), readInput());
+    // One frame may pass several steps, and each one takes the input that the player holds now.
+    for (; nextInput <= matchClock.getInputStep(); ++nextInput) {
+        commands.add(nextInput, readInput());
+    }
 }
 ```
 
-A clock allocates nothing once its window of samples is full. The tests `MatchClockTest` play a server and a client over a `LocalNetwork` with latency and jitter, at frames of uneven length, and check that the client stays within one step of the server, ahead by its lead, with an input delay that follows the round trip.
+A clock allocates nothing once its window of samples is full. The tests `MatchClockTest` play a server and a client over a `LocalNetwork` with latency and jitter, at frames of uneven length, and check that the client stays within one step of the server, ahead by its lead, with an input delay that follows the round trip, and that the commands of machines with slow and uneven frames reach the server in time.
 
 ## The pieces of a network model
 

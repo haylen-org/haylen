@@ -31,6 +31,23 @@ TEST_F(MatchClockTest, RunsTheStepsOfAMatchAndFollowsItsAuthorityFromLua) {
     EXPECT_EQ(fixture.lua("return player.step .. ' ' .. player.inputDelay .. ' ' .. player.inputStep .. ' ' .. string.format('%.1f', player.alpha)"), "8 2 10 0.5");
 }
 
+TEST_F(MatchClockTest, TakesHowEarlyTheCommandsOfThePlayerArriveFromLua) {
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        clock = net.newMatchClock({minInputDelay = 1, maxInputRise = 2, calmTime = 0.5})
+        clock:advance(1)
+        clock:addSample(1, 60)
+        clock:addArrival(-3)
+        late = clock.inputDelay .. ' ' .. clock.inputRise .. ' ' .. clock.inputStep
+        clock:advance(0.6)
+        clock:addArrival(0)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return late .. ' ' .. clock.inputRise"), "3 2 63 1");
+}
+
 TEST_F(MatchClockTest, RefusesWrongOptionsTimesAndSamples) {
     fixture.runLua("net = require('haylen.net') clock = net.newMatchClock() clock:advance(1)");
 

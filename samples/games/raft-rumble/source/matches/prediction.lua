@@ -13,9 +13,10 @@ function Prediction.new(peer, profile)
     return self
 end
 
--- A command leaves so early that it reaches the server before the server runs its step, with a margin for the frame that it waits for on both sides. A step that the newest state of the server already holds moves nothing here, as in the first moments of a match.
+-- A command leaves so early that it reaches the server before the server runs its step, with a margin for the frame that it waits for on both sides. A step that the newest state of the server already holds moves nothing here, as in the first moments of a match, and a step beyond the time of the frame, which a late command adds, glides in like a correction.
 function Prediction:play(dt, command)
     local target = self.time.clock.inputStep + self.margin
+    local owed = math.ceil(dt * self.time.clock.stepRate) + 1
     self:show()
     self.smoothing:update(dt)
     self:correct()
@@ -26,7 +27,11 @@ function Prediction:play(dt, command)
         self.step = self.step + 1
         self.commands[self.step] = command
         if self.own and self.step > self.confirmed then
+            local x, y = self.own.x, self.own.y
             self:move(command)
+            if target - self.step >= owed then
+                self.smoothing:note(self.own.slot, x, y, self.own)
+            end
             if self.watcher then
                 self.watcher:predicted(self)
             end

@@ -99,7 +99,7 @@ class MatchReport:
 
         leads = sorted(key[1] - guess[key][3] for key in shared)
         lead, most = leads[len(leads) // 2], self.lead_limit(player)
-        self.expect(lead <= most, f"The player runs {lead} steps ahead of the newest state of the server, and its network explains {most}.")
+        self.expect(lead <= most, f"The player runs {lead} steps ahead of the newest state of the server, and its network and its machine explain {most}.")
         self.summary += f", {len(told)} of {len(shared)} predicted steps known and right within {max(errors, default=0):.3f} units of {limit:.3f}, {lead} steps ahead of {most}"
 
     @staticmethod
@@ -113,8 +113,10 @@ class MatchReport:
         return MatchReport.PLACE / 2 + MatchReport.SPEED / 2 / (1 - MatchReport.SLIDE) + MatchReport.PRINTED
 
     def lead_limit(self, player: MatchDevice) -> int:
-        """The newest state is as old as its way to the player, and a command leaves as early as its way back takes with twice the jitter, so both make a round trip."""
+        """The newest state is as old as its way to the player, and a command leaves as early as its way back takes with twice the jitter, so both make a round trip. A machine whose commands came late sends them earlier by the steps that its clock added."""
         trips = sorted(fact["roundTrip"] for fact in player.of("track") if "roundTrip" in fact)
+        rises = sorted(fact["inputRise"] for fact in player.of("track") if "inputRise" in fact)
         jitter = player.of("done")[0]["network"]["jitter"] if player.of("done") else 0
         trip = trips[len(trips) // 2] if trips else 0
-        return math.ceil((trip + 2 * jitter) * MatchReport.STEP_RATE) + MatchReport.MARGIN + MatchReport.ROUNDING + MatchReport.FRAMES
+        rise = rises[len(rises) // 2] if rises else 0
+        return math.ceil((trip + 2 * jitter) * MatchReport.STEP_RATE) + MatchReport.MARGIN + MatchReport.ROUNDING + MatchReport.FRAMES + rise

@@ -1,13 +1,17 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <random>
+#include <set>
 #include <span>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/MatchClock.hpp"
@@ -24,6 +28,148 @@ class MatchClockTest : public ::testing::Test {
         std::shared_ptr<LocalNetwork> network;
         Peer server;
         Peer client;
+    };
+
+    // The frames of a machine: most take the usual time, and a share of them, in percent, takes the long one.
+    struct Frames {
+        double usual = 1.0 / 60.0;
+        double longest = 1.0 / 60.0;
+        std::uint32_t longShare = 0;
+    };
+
+    // A player that runs its steps ahead of a server and sends the command of each one, on a machine with frames of its own. The server tells the player how early its commands arrive and counts the steps that it ran without one.
+    class CommandMatch final {
+      public:
+        explicit CommandMatch(Frames ofPlayer) : playerFrames(ofPlayer) {}
+
+        // Plays the seconds of a match and answers the share of the steps after the first seconds that ran without their command.
+        double play(double seconds) {
+            double nextPlayer = 0.0;
+            double nextServer = 0.0;
+            for (now = 0.0; now < seconds; now += kTick) {
+                network->advance(kTick);
+                if (now >= nextServer) {
+                    updateServer(now - serverTime);
+                    serverTime = now;
+                    nextServer = now + kServerFrame;
+                }
+
+                if (now >= nextPlayer) {
+                    updatePlayer(now - playerTime);
+                    playerTime = now;
+                    nextPlayer = now + takeFrame();
+                }
+            }
+
+            return static_cast<double>(lateSteps) / static_cast<double>(countedSteps);
+        }
+
+        [[nodiscard]] double getMeanLead() const noexcept {
+            return leads / static_cast<double>(countedSteps);
+        }
+
+      private:
+        enum class Kind : std::uint8_t { Clock, Commands, Arrival };
+
+        using Message = std::array<double, 3>;
+
+        static constexpr double kTick = 1.0 / 480.0;
+        static constexpr double kServerFrame = 1.0 / 60.0;
+        static constexpr double kWarmUp = 8.0;
+        static constexpr std::uint64_t kMargin = 2;
+        static constexpr std::uint64_t kRepeated = 9;
+
+        double takeFrame() {
+            return random() % 100 < playerFrames.longShare ? playerFrames.longest : playerFrames.usual;
+        }
+
+        void updatePlayer(double seconds) {
+            // clang-format off
+            client.receive([this](const Peer::Event& event) {
+                if (event.kind == Peer::EventKind::Received && read(event.data, 0) == static_cast<double>(Kind::Clock)) {
+                    player.addSample(read(event.data, 1), read(event.data, 2));
+                } else if (event.kind == Peer::EventKind::Received) {
+                    player.addArrival(static_cast<std::int64_t>(read(event.data, 1)));
+                }
+            });
+            // clang-format on
+
+            static_cast<void>(player.advance(seconds));
+            if (player.getTime() >= nextPing) {
+                nextPing = player.getTime() + 0.25;
+                send(client, server.getLocalPlayer(), Kind::Clock, player.getTime(), 0.0);
+            }
+
+            const std::uint64_t target = player.getInputStep() + kMargin;
+            if (player.isSynced() && target > sentStep) {
+                sentStep = target;
+                send(client, server.getLocalPlayer(), Kind::Commands, static_cast<double>(target), 0.0);
+            }
+        }
+
+        void updateServer(double seconds) {
+            // clang-format off
+            server.receive([this](const Peer::Event& event) {
+                if (event.kind == Peer::EventKind::Received && read(event.data, 0) == static_cast<double>(Kind::Clock)) {
+                    send(server, event.player, Kind::Clock, read(event.data, 1), authority.getPreciseStep());
+                } else if (event.kind == Peer::EventKind::Received) {
+                    takeCommands(event.player, static_cast<std::uint64_t>(read(event.data, 1)));
+                }
+            });
+            // clang-format on
+
+            const std::uint32_t steps = authority.advance(seconds);
+            for (std::uint32_t index = 0; index < steps; ++index) {
+                runStep(authority.getStep() - steps + index + 1);
+            }
+        }
+
+        // A packet holds the commands up to its last step and repeats the ones before it, so the oldest new one tells how early the player is.
+        void takeCommands(std::uint32_t from, std::uint64_t last) {
+            if (last <= heardStep) {
+                return;
+            }
+
+            const std::uint64_t first = last - std::min(last - 1, kRepeated);
+            const std::uint64_t oldest = heardStep == 0 ? last : std::max(first, heardStep + 1);
+            send(server, from, Kind::Arrival, static_cast<double>(oldest) - 1.0 - static_cast<double>(authority.getStep()), 0.0);
+            for (std::uint64_t step = oldest; step <= last; ++step) {
+                commands.insert(step);
+            }
+            heardStep = last;
+        }
+
+        void runStep(std::uint64_t step) {
+            const bool commanded = commands.erase(step) > 0;
+            if (now >= kWarmUp) {
+                ++countedSteps;
+                lateSteps += commanded ? 0 : 1;
+                leads += static_cast<double>(sentStep) - static_cast<double>(step);
+            }
+        }
+
+        static void send(Peer& from, std::uint32_t to, Kind kind, double first, double second) {
+            const Message message{static_cast<double>(kind), first, second};
+            from.send(to, Peer::Channel::Unreliable, std::as_bytes(std::span(message)));
+        }
+
+        Frames playerFrames;
+        std::mt19937 random{3};
+        MatchClock authority;
+        MatchClock player{{.minInputDelay = 1, .maxInputDelay = 40}};
+        std::shared_ptr<LocalNetwork> network = LocalNetwork::create({.latency = 0.01, .jitter = 0.015, .seed = 4});
+        Peer server = network->addPeer(Peer::Role::Server);
+        Peer client = network->addPeer(Peer::Role::Client);
+        std::set<std::uint64_t> commands;
+        double now = 0.0;
+        double playerTime = 0.0;
+        double serverTime = 0.0;
+        double nextPing = 0.0;
+        double leads = 0.0;
+        std::uint64_t sentStep = 0;
+        std::uint64_t heardStep = 0;
+        std::uint64_t countedSteps = 0;
+        std::uint64_t lateSteps = 0;
     };
 
     static Match makeMatch(const MatchClock::Options& player, const LocalNetwork::Options& network) {
@@ -109,7 +255,7 @@ TEST_F(MatchClockTest, FollowsTheStepOfTheAuthorityOverANetworkWithLatencyAndJit
     const auto expected = static_cast<std::uint32_t>(std::ceil(((match.player.getRoundTrip() * 0.5) + (2.0 * match.player.getJitter())) * 60.0));
     EXPECT_EQ(match.player.getInputDelay(), expected);
     EXPECT_GE(expected, 4U);
-    EXPECT_EQ(match.player.getInputStep(), match.player.getStep() + expected);
+    EXPECT_NEAR(static_cast<double>(match.player.getInputStep()), match.authority.getPreciseStep() + expected, 2.0);
 }
 
 TEST_F(MatchClockTest, RunsAheadOfTheAuthorityByItsLeadAndKeepsTheInputDelayWithinItsBounds) {
@@ -141,12 +287,74 @@ TEST_F(MatchClockTest, ClosesASmallGapByItsSpeedAndMovesAtOnceBeyondTheDrift) {
     EXPECT_EQ(clock.getStep(), 132U);
 }
 
+TEST_F(MatchClockTest, NamesTheStepOfTheAuthorityForTheInputAfterAFrameThatDroppedSteps) {
+    MatchClock clock({.maxSteps = 8, .minInputDelay = 2, .maxInputDelay = 2, .samples = 1});
+    static_cast<void>(clock.advance(1.0));
+    clock.addSample(1.0, 60.0);
+    EXPECT_EQ(clock.getInputStep(), 62U);
+
+    // The authority ran 30 steps meanwhile, while the frame runs 8 and the clock closes the rest by its speed.
+    EXPECT_EQ(clock.advance(0.5), 8U);
+    EXPECT_EQ(clock.getStep(), 68U);
+    EXPECT_EQ(clock.getInputStep(), 92U);
+}
+
+TEST_F(MatchClockTest, RaisesTheInputDelayByALateCommandAtOnceAndGivesItBackSlowly) {
+    MatchClock clock({.minInputDelay = 1, .maxInputDelay = 7, .maxInputRise = 4, .calmTime = 5.0, .samples = 1});
+    clock.addArrival(-3);
+    EXPECT_EQ(clock.getInputRise(), 0U);
+    static_cast<void>(clock.advance(1.0));
+    clock.addSample(1.0, 60.0);
+
+    // Later commands left before the raise, so they change nothing until the next ones can have arrived.
+    clock.addArrival(-3);
+    clock.addArrival(-3);
+    EXPECT_EQ(clock.getInputDelay(), 4U);
+    static_cast<void>(clock.advance(0.2));
+    clock.addArrival(-100);
+    EXPECT_EQ(clock.getInputDelay(), 7U);
+    EXPECT_EQ(clock.getInputRise(), 6U);
+
+    static_cast<void>(clock.advance(4.9));
+    clock.addArrival(2);
+    EXPECT_EQ(clock.getInputRise(), 6U);
+    static_cast<void>(clock.advance(0.2));
+    clock.addArrival(2);
+    clock.addArrival(2);
+    EXPECT_EQ(clock.getInputRise(), 5U);
+}
+
+TEST_F(MatchClockTest, BringsTheCommandsOfSlowAndUnevenFramesInTime) {
+    struct Case {
+        const char* name;
+        Frames frames;
+        double lateShare;
+        double lead;
+    };
+
+    // A machine that stands still for a quarter of a second in every twentieth frame loses the commands of the time it stood, which no delay brings back.
+    const std::array<Case, 5> cases{{
+        {.name = "60 frames in a second", .frames = {}, .lateShare = 0.001, .lead = 4.0},
+        {.name = "15 frames in a second", .frames = {.usual = 1.0 / 15.0}, .lateShare = 0.01, .lead = 6.0},
+        {.name = "10 frames in a second", .frames = {.usual = 1.0 / 10.0}, .lateShare = 0.01, .lead = 8.0},
+        {.name = "frames of a tenth of a second now and then", .frames = {.longest = 0.1, .longShare = 5}, .lateShare = 0.01, .lead = 9.0},
+        {.name = "frames of a quarter of a second now and then", .frames = {.longest = 0.25, .longShare = 5}, .lateShare = 0.2, .lead = 12.0},
+    }};
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(entry.name);
+        CommandMatch match(entry.frames);
+        EXPECT_LE(match.play(48.0), entry.lateShare);
+        EXPECT_LE(match.getMeanLead(), entry.lead);
+    }
+}
+
 TEST_F(MatchClockTest, RefusesOptionsAndSamplesOutOfTheirRanges) {
     EXPECT_THROW(MatchClock({.stepRate = 0.0}), std::invalid_argument);
     EXPECT_THROW(MatchClock({.maxSteps = 0}), std::invalid_argument);
     EXPECT_THROW(MatchClock({.maxSpeedChange = 1.0}), std::invalid_argument);
     EXPECT_THROW(MatchClock({.maxDrift = 0.0}), std::invalid_argument);
     EXPECT_THROW(MatchClock({.minInputDelay = 3, .maxInputDelay = 2}), std::invalid_argument);
+    EXPECT_THROW(MatchClock({.calmTime = 0.0}), std::invalid_argument);
     EXPECT_THROW(MatchClock({.samples = 0}), std::invalid_argument);
 
     MatchClock clock;

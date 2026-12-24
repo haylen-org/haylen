@@ -22,7 +22,7 @@ function MatchTime:advance(dt)
     end
 end
 
--- Takes a ping or its answer, and returns whether the message was one of them. An answer that no clock gives is none.
+-- Takes a ping, its answer or the margin of a command, and returns whether the message was one of them. An answer that no clock gives is none.
 function MatchTime:hear(player, data)
     local kind = data:sub(1, 1)
     if kind == 'P' and #data == 9 then
@@ -32,9 +32,18 @@ function MatchTime:hear(player, data)
     elseif kind == 'A' and #data == 17 and player == self.authority then
         local _, sentTime, step = string.unpack('<c1dd', data)
         return step <= MatchTime.lastStep and (pcall(self.clock.addSample, self.clock, sentTime, step))
+    elseif kind == 'M' and #data == 2 and player == self.authority then
+        self.clock:addArrival((string.unpack('<b', data, 2)))
+        return true
     end
 
     return false
+end
+
+-- Tells a player how many steps before its turn a new command arrived, so the clock of the player sends the next ones as early as its machine and its network need.
+function MatchTime:tellArrival(player, step)
+    local margin = math.max(-128, math.min(127, step - 1 - self.clock.step))
+    self.peer:send(player, string.pack('<c1b', 'M', margin), {channel = 'unreliable'})
 end
 
 return MatchTime

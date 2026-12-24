@@ -136,6 +136,7 @@ end
 
 -- Hears that a player of the arena ran a step of its own rider for the first time. The step is `known` up to the newest state of the server that the player started from.
 function MatchCheck:predicted(match)
+    self.inputRise = match.time.clock.inputRise
     self:track(match.ownObject, match.step, match.own, match.commands[match.step], 'known', match.confirmed)
 end
 
@@ -162,7 +163,7 @@ end
 function MatchCheck:track(object, step, rider, command, name, value)
     local track = self.tracks[object]
     if track and (step ~= track.first + #track.x or #track.x == MatchCheck.trackSteps) then
-        track.object, track.roundTrip = object, self:roundTrip()
+        track.object, track.roundTrip, track.inputRise = object, self:roundTrip(), self.inputRise
         MatchCheck.write('track', track)
         track = nil
     end
