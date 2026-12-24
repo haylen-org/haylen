@@ -40,7 +40,7 @@ end
 -- Opens a port of TCP for the pages and one of UDP for the native apps, and returns the peer of each.
 function Server.listen(socketPort, sessionPort, clients)
     return {
-        net.newWebSocketServer({port = socketPort}):addPeer(),
+        net.newWebSocketServer({port = socketPort, maxConnections = clients}):addPeer(),
         net.newUdpSession({role = 'server', port = sessionPort, maxConnections = clients}):addPeer(),
     }
 end

@@ -19,7 +19,7 @@ end
 
 function LobbyApp.start()
     local port = LobbyApp.readPort(haylen.launchArguments())
-    LobbyApp.sockets = net.newWebSocketServer({port = port})
+    LobbyApp.sockets = net.newWebSocketServer({port = port, maxConnections = LobbyApp.maxPlayers})
     LobbyApp.session = net.newUdpSession({role = 'server', port = port + 1, maxConnections = LobbyApp.maxPlayers})
     LobbyApp.lobbies = net.newLobbyServer({maxLobbies = 2000, maxMembers = 8})
     LobbyApp.lobbies:addPeer(LobbyApp.sockets:addPeer())
