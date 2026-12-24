@@ -51,7 +51,7 @@ The command `plugin new` copies `templates/plugin/` into a folder named after th
 
 - `plugin.json`, a README and `source/init.lua` with the Lua API.
 - `apple/<Name>Plugin.swift`, the Apple part.
-- The Android module with `<Name>Plugin.kt` in the Kotlin package `com.haylen.plugins.<id without dashes>`, which the Android part names.
+- The Android module with `<Name>Plugin.kt` in the Kotlin package `com.haylen.plugins.<id without dashes>`, or the one that `--package` names, which the Android part names. An id that is a word of Java, such as `switch`, needs a `--package`, since no part of a Java package may be one.
 - `web/<id>.js`, the web module.
 - The CMake project of `engine/` with the class `<Name>Engine` in C++20, the [engine part](#engine-parts) of the plugin, which every app links in, which hooks the update stage of the frame and which answers the plugin as its [desktop part](#the-desktop-part) where no native part in the language of the platform runs. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)` and compiles against `haylen::native`, which gives it the headers of the contract and nlohmann/json, and its C++ namespace is the id with underscores for its dashes and the ending `_plugin`, such as `my_plugin_plugin`. The class `<Name>Process` is a plugin of the process scope from the same library, which the `processEntry` of the part names and which writes to the log once the process starts it, and `<Name>Contract` holds what both share.
 - The CMake project of `tests/` with the tests of the engine part, `<Name>EngineTests.cpp` and `<Name>ProcessTests.cpp`, which run the part through its entries with the fakes of the services of the contract in place of the engine and which `haylen plugin test` builds and runs, as [the tests of a plugin](../tools/testing.md#the-tests-of-a-plugin) describe.
@@ -97,7 +97,7 @@ haylen project inspect ~/apps/my-game --target ios-simulator
 | `plugin update <id> [app]` | Fetches the ref of a plugin that the app references in a git repository and pins the commit that it names now, or reads the archive of a plugin that the app references in a zip file and pins its SHA-256, in `haylen.lock`, which every later build takes. |
 | `plugin remove <id> [app]` | Deletes the entry of the plugin in `haylen.json`, its pin in `haylen.lock` and its copy in `plugins/<id>/` of the app, while a folder or a repository that the app references stays as it is. |
 | `plugin list [app]` | Lists the plugins that `haylen.json` names with their version, their platforms, where each one comes from and what keeps it from building, such as a required parameter without a value or a folder without `plugin.json`. |
-| `plugin new <folder> [--id]` | Makes a plugin, as [create it](#create-it) describes. The option `--id` defaults to the folder name. |
+| `plugin new <folder> [--id] [--package]` | Makes a plugin, as [create it](#create-it) describes. The option `--id` defaults to the folder name, and `--package` to the Kotlin package that the id gives. |
 | `plugin package <folder> --target --output` | Writes a copy of a plugin whose engine part ships as binaries, as [prebuilt engine parts](#prebuilt-engine-parts) describes. |
 | `plugin run <command> [app]` | Runs a command of the [tool extension](../tools/extensions.md) of a plugin of the app with the arguments after `--`. |
 | `plugin test <folder>` | Builds the tests of the folder `tests` of a plugin against the desktop SDK of this machine and runs them, as [the tests of a plugin](../tools/testing.md#the-tests-of-a-plugin) describe. |

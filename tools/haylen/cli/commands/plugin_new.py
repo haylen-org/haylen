@@ -15,10 +15,11 @@ class PluginNewCommand(Command):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("folder", help="The folder of the new plugin, named after its id, which must not exist or be empty.")
         parser.add_argument("--id", help='The id of the plugin in "dash-case", the folder name by default.')
+        parser.add_argument("--package", help='The Kotlin package of its Android part, "com.haylen.plugins." with the id without dashes by default.')
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Path(arguments.folder).expanduser().resolve()
-        manifest = PluginScaffold.create(folder, arguments.id or folder.name)
+        manifest = PluginScaffold.create(folder, arguments.id or folder.name, arguments.package)
         session.terminal.success(f'Created the plugin "{manifest.id}" in `{Repository.shown(folder)}`.')
         session.terminal.info(f'Add it to an app with "haylen plugin add {Repository.shown(folder)} <app folder>".')
         return {"id": manifest.id, "folder": str(folder)}

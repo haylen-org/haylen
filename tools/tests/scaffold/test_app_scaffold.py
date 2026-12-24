@@ -5,6 +5,7 @@ import pytest
 
 from haylen.cli.application import Application
 from haylen.cli.command_session import CommandSession
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
@@ -48,6 +49,12 @@ class AppScaffoldTest:
         android = app / "plugins" / AppScaffold.PLUGIN / "android"
         assert next(android.rglob("*.kt")).read_text(encoding="utf-8").startswith("package `in`.example.notes.app\n")
         assert 'namespace = "in.example.notes.app"' in (android / "build.gradle.kts").read_text(encoding="utf-8")
+
+    def test_an_identifier_that_no_java_package_takes_writes_nothing(self, tmp_path: Path):
+        with pytest.raises(InvalidOptionError, match='Java reserves the word "new"'):
+            AppScaffoldTest.new(tmp_path, [str(tmp_path / "notes"), "--identifier", "com.example.new"])
+
+        assert not (tmp_path / "notes").exists()
 
     def test_a_new_cpp_app_takes_the_keys_of_the_fragment_of_its_layer_and_runs_no_lua(self, tmp_path: Path):
         app = AppScaffoldTest.new(tmp_path, [str(tmp_path / "game"), "--kind", "cpp"])

@@ -14,7 +14,66 @@ class PluginScaffold:
     ID = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
     IGNORED = frozenset({".DS_Store"})
     # The words that Kotlin reserves and Java does not, which a Kotlin source writes between backticks in the name of a package, such as `in` for an identifier under the domain of India.
-    KOTLIN_WORDS = frozenset({"as", "fun", "in", "is", "object", "typealias", "typeof", "val", "when"})
+    KOTLIN_WORDS = frozenset({"as", "fun", "in", "is", "object", "typealias", "typeof", "val", "var", "when"})
+    # The words that Java reserves, which no part of the package of an Android module may be, since Gradle writes Java sources into that package.
+    JAVA_WORDS = frozenset(
+        {
+            "abstract",
+            "assert",
+            "boolean",
+            "break",
+            "byte",
+            "case",
+            "catch",
+            "char",
+            "class",
+            "const",
+            "continue",
+            "default",
+            "do",
+            "double",
+            "else",
+            "enum",
+            "extends",
+            "false",
+            "final",
+            "finally",
+            "float",
+            "for",
+            "goto",
+            "if",
+            "implements",
+            "import",
+            "instanceof",
+            "int",
+            "interface",
+            "long",
+            "native",
+            "new",
+            "null",
+            "package",
+            "private",
+            "protected",
+            "public",
+            "return",
+            "short",
+            "static",
+            "strictfp",
+            "super",
+            "switch",
+            "synchronized",
+            "this",
+            "throw",
+            "throws",
+            "transient",
+            "true",
+            "try",
+            "void",
+            "volatile",
+            "while",
+        }
+    )
+    PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*")
 
     @staticmethod
     def tokens(identifier: str, package: str | None = None) -> dict[str, str]:
@@ -39,10 +98,27 @@ class PluginScaffold:
         return {**tokens, "{{KOTLIN_PACKAGE}}": ".".join(f"`{part}`" if part in PluginScaffold.KOTLIN_WORDS else part for part in parts)}
 
     @staticmethod
+    def reserved_word(package: str) -> str | None:
+        """The first part of a package that Java reserves, or nothing for a package that Java and Kotlin compile."""
+        return next((part for part in package.split(".") if part in PluginScaffold.JAVA_WORDS), None)
+
+    @staticmethod
     def substitute(text: str, tokens: dict[str, str]) -> str:
         for token, value in tokens.items():
             text = text.replace(token, value)
         return text
+
+    @staticmethod
+    def check_package(identifier: str, package: str) -> None:
+        if not PluginScaffold.PACKAGE.fullmatch(package):
+            raise InvalidOptionError(
+                f'The package "{package}" is not a Kotlin package such as "com.example.scanner", whose parts start with a letter and hold letters, digits and underscores. Name another with "--package".'
+            )
+        word = PluginScaffold.reserved_word(package)
+        if word is not None:
+            raise InvalidOptionError(
+                f'The Android part of the plugin "{identifier}" cannot compile in the package "{package}", because Java reserves the word "{word}". Name another package with "--package", such as "com.example.{word}plugin".'
+            )
 
     @staticmethod
     def create(folder: Path, identifier: str, package: str | None = None) -> PluginManifest:
@@ -54,6 +130,7 @@ class PluginScaffold:
             raise InvalidOptionError(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
 
         tokens = PluginScaffold.tokens(identifier, package)
+        PluginScaffold.check_package(identifier, tokens["{{KOTLIN_PACKAGE}}"])
         for source in sorted(PluginScaffold.TEMPLATE.rglob("*")):
             if not source.is_file() or source.name in PluginScaffold.IGNORED:
                 continue

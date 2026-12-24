@@ -51,7 +51,7 @@ Creates an app in a folder that does not exist or is empty: `haylen.json`, the l
 | `--kind` | `lua`. The value `cpp` makes an app whose C++ code compiles against the engine SDK. |
 | `--category` | None, so the app names no category. The category that the stores and the app menus show the app in: `game`, `entertainment`, `education`, `productivity`, `utility`, `graphics`, `music`, `video`, `social` or `developer`, as [category](../tools/distribution.md#category) maps them. |
 | `--name` | The display name, made from the folder name. |
-| `--identifier` | None, so the app takes the identifier that the tooling generates for its folder until a Release build, a device or a store needs one of yours, as [identifier](../tools/distribution.md#identifier) describes. |
+| `--identifier` | None, so the app takes the identifier that the tooling generates for its folder until a Release build, a device or a store needs one of yours, as [identifier](../tools/distribution.md#identifier) describes. It is also the Java package of the app on Android, so no part of it may be a word that Java reserves, such as `new`. |
 | `--orientation` | `landscape`. |
 
 Result: `folder`, `name`, `identifier`, `kind` and `category`, where `identifier` and `category` are `null` when the command names none.
@@ -404,10 +404,10 @@ Result: `plugins`, each with `id`, `version`, `platforms`, `source`, `problems`,
 ### plugin new
 
 ```sh
-haylen plugin new <folder> [--id <id>]
+haylen plugin new <folder> [--id <id>] [--package <package>]
 ```
 
-Creates a plugin from `templates/plugin` in a folder that does not exist or is empty, with its id in dash-case, the folder name unless `--id` names another. Its native part on every platform answers its method and sends its event from the first build.
+Creates a plugin from `templates/plugin` in a folder that does not exist or is empty, with its id in dash-case, the folder name unless `--id` names another. The option `--package` names the Kotlin package of its Android part, which is `com.haylen.plugins.` with the id without dashes without it. No part of that package may be a word that Java reserves, since Gradle writes Java sources into it, so the command refuses a plugin named `switch` without a `--package`. Its native part on every platform answers its method and sends its event from the first build.
 
 Result: `id` and `folder`.
 

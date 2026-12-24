@@ -2,6 +2,7 @@ import subprocess
 
 import pytest
 
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.engine.source_format import SourceFormat
 from haylen.scaffold.plugin_scaffold import PluginScaffold
 from haylen.toolchains.build_tools import BuildTools
@@ -43,3 +44,13 @@ class PluginScaffoldTest:
 
         assert (extension["name"], extension["commands"], extension["python"]) == ("echoKit", ("echoKitEcho",), {"module": "extensions.echo"})
         assert [name for name in ("pyproject.toml", "uv.lock", "extensions/echo.py") if not (folder / "tooling" / name).is_file()] == []
+
+    def test_an_id_that_java_reserves_needs_a_package_of_its_own(self, tmp_path):
+        folder = tmp_path / "switch"
+
+        with pytest.raises(InvalidOptionError, match='because Java reserves the word "switch"'):
+            PluginScaffold.create(folder, "switch")
+
+        assert not folder.exists()
+        PluginScaffold.create(folder, "switch", "com.example.lights")
+        assert next((folder / "android").rglob("*.kt")).read_text(encoding="utf-8").startswith("package com.example.lights\n")
