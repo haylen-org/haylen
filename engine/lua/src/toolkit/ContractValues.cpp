@@ -430,6 +430,10 @@ HaylenObject ContractValues::checkObject(lua_State* L, int index, const char* me
         ValueCheck::failType(L, index, metatable);
     }
 
+    if (object.table == nullptr) {
+        throw std::runtime_error(std::format("The object \"{}\" is absent, since the engine had none to hand over, so it takes no calls.", metatable));
+    }
+
     return object;
 }
 

@@ -174,6 +174,7 @@ class ContractValues final {
 
     // Returns the object of the userdata of a client at the index, or nothing for a value that is no client of the metatable. Raises an error for a client that a call lent and that the call no longer holds.
     [[nodiscard]] static bool testObject(lua_State* L, int index, const char* metatable, HaylenObject& object);
+    // Returns the object that a method of its client calls, and raises an error for a value that is no client of the metatable and for an absent object, which an optional field of a struct may hold.
     [[nodiscard]] static HaylenObject checkObject(lua_State* L, int index, const char* metatable);
 
     // Makes the client at the index unusable, such as the client of the service that a wrapper of a plugin forwards to once the plugin stopped.
