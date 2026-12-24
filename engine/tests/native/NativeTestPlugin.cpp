@@ -111,7 +111,11 @@ std::uint64_t NativeTestPlugin::getWindow() const {
 
 void NativeTestPlugin::setCovered(bool covered) {
     if (covered) {
-        held.push_back(static_cast<const HaylenPlatformCoversTable*>(covers.table)->cover(covers.self));
+        HaylenObject cover{};
+        if (static_cast<const HaylenPlatformCoversTable*>(covers.table)->cover(covers.self, &cover, nullptr) == HAYLEN_RESULT_OK) {
+            held.push_back(cover);
+        }
+
         return;
     }
 
