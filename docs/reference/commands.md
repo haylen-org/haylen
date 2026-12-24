@@ -44,7 +44,7 @@ The targets of each backend, with their architectures and the systems they build
 haylen app new <folder> [--kind lua|cpp] [--starter app|lobby-server] [--category <category>] [--name <name>] [--identifier <identifier>] [--orientation landscape|portrait|any]
 ```
 
-Creates an app in a folder that does not exist or is empty: `haylen.json`, the logo under `content/`, the starter code, the local plugin `app` in `plugins/app/` with the native code of every platform, which the `plugins` of `haylen.json` lists, and the `.gitignore`, `.editorconfig` and `.clang-format` of an app. A Lua app starts with `source/main.lua`, and a C++ app with `src/App.cpp`, which `cpp.sources` names. The plugin `app` comes from the template of `haylen plugin new`, with its Kotlin package under the identifier of the app. The app holds no platform project.
+Creates an app in a folder that does not exist or is empty: `haylen.json`, the logo under `content/`, the starter code, the local plugin `app` in `plugins/app/` with the native code of every platform, which the `plugins` of `haylen.json` lists, and the `.gitignore`, `.editorconfig` and `.clang-format` of an app. A Lua app starts with `source/main.lua`, and a C++ app with `src/App.cpp`, which `cpp.sources` names. The plugin `app` comes from the template of `haylen plugin new`, with the identifier of the app followed by `.app` as its Kotlin package, or `app` for an app without an identifier. The app holds no platform project.
 
 | Option | Default |
 | --- | --- |
@@ -278,11 +278,11 @@ Bakes the light of the scene that a glTF file of the content of the app shows, s
 | `--probe-resolution` | `128` | The side of a face of a reflection probe in pixels, a power of 2 from 16 to 512. |
 | `--directional` | Off | Bakes where the light comes from too, so the [normal maps](../3d/lightmaps.md#normal-maps-in-baked-light) of the materials show in the baked light. |
 | `--bicubic` | Off | Blends the texels of the lightmaps by a cubic curve, which hides their steps up close. |
-| `--density` | `16` | The texels for each meter of a surface. |
+| `--density` | `16` | The texels for each meter of a surface, from 0.01 to 1024. |
 | `--size` | `2048` | The longest side of a lightmap in texels, from 64 to 8192. |
 | `--samples` | `256` | The paths of light of each texel, from 64 to 65536. More take longer and leave less noise. |
 | `--bounces` | `8` | The most surfaces that light bounces off, from 0 to 64. |
-| `--light-radius` | `0.05` | The radius of the point and spot lights in meters, which softens their shadows. |
+| `--light-radius` | `0.05` | The radius of the point and spot lights in meters, from 0 to 100, which softens their shadows. |
 | `--sky-intensity` | `1` | The factor of the light of the sky. |
 | `--threads` | Every processor | The threads that the bake runs on. The lightmaps are the same for any count. |
 
@@ -318,7 +318,7 @@ Bakes the ground of the scene that a glTF file of the content of the app shows, 
 | `--edge-max-length` | `12` | The longest edge of a polygon along a wall in meters, `0` for no limit. |
 | `--edge-max-error` | `0.4` | How far the outline of a polygon may stray from the voxels in meters. |
 | `--polygon-max-vertices` | `6` | The most corners of a polygon, from 3 to 6. |
-| `--detail-sample-distance` | `1.8` | The spacing in meters of the samples that follow the height of the ground. |
+| `--detail-sample-distance` | `1.8` | The spacing in meters of the samples that follow the height of the ground, `0` for none. |
 | `--detail-sample-max-error` | `0.2` | How far the detail of the ground may stray from the voxels in height, in meters. |
 | `--no-filter-low-obstacles` | Off | Lets obstacles lower than the climb, such as curbs, stop the agent. |
 | `--no-filter-ledges` | Off | Keeps the ground at ledges higher than the climb. |
@@ -517,7 +517,7 @@ Shaders of 3D  25
   exposure3d  3 of 3    4 KB of 4 KB
 ```
 
-Result: `app`, `profile`, which is `null` without one and otherwise holds its `name` and `formats`, `backend`, `identity`, `targets`, `engineSections`, the keys of the sections of the engine with their origins, `shaders` and `reports`, each report with its `title` and its `rows` of `name` and `value`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, each with its `origin`, `contributions`, `conditions`, `settings`, `nativeLibraries`, `engineParts`, `builtInPlugins`, the ids of the optional built-in plugins that the app links, and `permissions`. The `minimumSystemVersion` and each key of `engineSections`, such as `xr.modes`, hold `value`, `origin` and `justification`. Each contribution holds `type`, `fields`, `owners` and `origins`, and each condition holds `type`, `owner`, `origin`, `when` and `holds`, whether the contribution reached the project. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
+Result: `app`, `profile`, which is `null` without one and otherwise holds its `name` and `formats`, `backend`, `identity`, `targets`, `engineSections`, the keys of the sections of the engine with their origins, `shaders` and `reports`, each report with its `title` and its `rows` of `name` and `value`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, which holds the `name` of the target, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, each with its `origin`, `contributions`, `conditions`, `settings`, `nativeLibraries`, `engineParts`, `builtInPlugins`, the ids of the optional built-in plugins that the app links, and `permissions`. The `minimumSystemVersion` and each key of `engineSections`, such as `xr.modes`, hold `value`, `origin` and `justification`. Each contribution holds `type`, `fields`, `owners` and `origins`, and each condition holds `type`, `owner`, `origin`, `when` and `holds`, whether the contribution reached the project. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
 
 ## Machine and SDKs
 
@@ -803,7 +803,7 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 Result: the build tree with what ran, which depends on what the command ran:
 
 - The engine tests: `tree`, `configuration`, `sanitizer` and `shard`.
-- The GPU tests: `tree`, `graphicsApi` and the `output` folder of their images, with the `shard` on the web and the `target` or the `abi` and the `device` on Android and the Apple platforms.
+- The GPU tests: `tree` and `graphicsApi`, with the `output` folder of their images everywhere but on this machine. The web adds the `shard`, Android the `abi`, and the Apple simulators, Mac Catalyst and the Apple devices the `target`, the devices with the `device` too.
 - The GPU tests with `--build-only`: `tree` and `target`.
 - The checks of the web: `graphicsApi`, `memory` and `shard`.
 - The checks of the web in Firefox: `browser` and `graphicsApi`, and in Safari: `browser` and `device`.

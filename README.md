@@ -140,11 +140,11 @@ You need [uv](https://docs.astral.sh/uv), which brings Python, CMake and Ninja i
 
 | System | What to install |
 | --- | --- |
-| macOS | Xcode |
-| Windows | Visual Studio with the C++ workload |
-| Linux | Clang with lld and LLVM |
+| macOS | Xcode and its Metal toolchain, which `xcodebuild -downloadComponent MetalToolchain` installs |
+| Windows | Visual Studio with the C++ workload, Git for Windows and Strawberry Perl, and a developer command prompt to run the commands in |
+| Linux | Clang 21 or newer with lld and LLVM, and the development packages of the window system |
 
-Android also needs the Android SDK with its NDK and a JDK. Other tools, such as Gradle and the Emscripten SDK of the web, download with the first build that needs them.
+Android also needs the Android SDK with its NDK and a JDK. The [build guide](docs/tools/build.md#requirements) names every package with its version. Other tools, such as Gradle and the Emscripten SDK of the web, download with the first build that needs them.
 
 Get Haylen and check the machine. The command `doctor` lists every target with the tools that this machine has and lacks for it:
 
@@ -178,7 +178,7 @@ An app in C++ starts with `--kind cpp`:
 ./haylen app run ~/apps/my-cpp-app
 ```
 
-Put the root of the repository on `PATH` to run `haylen` from any folder.
+Put the root of the repository on `PATH` to run `haylen` from any folder, the way the output of the commands and the docs write it.
 
 ## Made with AI in mind
 
