@@ -1863,11 +1863,11 @@ float haylen_transmission_reach(vec3 p, vec3 inside, float chord, vec3 exit_poin
     return place.z > 0.0 && abs(shown - surface) * scale > 1.0 ? shown : surface;
 }
 
-// Where the ray of the view that bends into the surface by an index of refraction and crosses its volume shows in the copy of the light of the view, with the place on the plane of the opaque surface behind the pixel as a guess that changes evenly from pixel to pixel, the direction in which the light leaves the volume and the distance it crossed inside it.
-vec3 haylen_transmission_target(vec3 n, vec3 v, vec3 p, float ior, int refraction, float thickness, float scene, vec4 depth_numbers, out vec3 guess, out vec3 leaving, out float crossed) {
-    vec3 inside = refract(-v, n, 1.0 / ior);
+// How the ray of the view bends into the surface by an index of refraction, with its direction inside the volume, the distance to where it leaves the volume and the direction in which it leaves.
+void haylen_transmission_bend(vec3 n, vec3 v, float ior, int refraction, float thickness, out vec3 inside, out float chord, out vec3 leaving) {
+    inside = refract(-v, n, 1.0 / ior);
     float entering = max(-dot(n, inside), 1e-4);
-    float chord = 0.0;
+    chord = 0.0;
     leaving = -v;
     if (thickness > 0.0 && refraction == kHaylenRefractionSphere) {
         // Where the rounding of a grazing ray would leave no light, the light leaves along the sphere, the limit of the exact ray.
@@ -1879,8 +1879,22 @@ vec3 haylen_transmission_target(vec3 n, vec3 v, vec3 p, float ior, int refractio
     } else if (thickness > 0.0 && refraction == kHaylenRefractionPlanar) {
         chord = thickness / entering;
     }
+}
+
+// The pixel of the view where the light that crossed the volume shows on the plane that faces the camera at the distance whose reciprocal the scene gives.
+vec2 haylen_transmission_guess(vec3 p, vec3 inside, float chord, vec3 leaving, float scene) {
+    float crossed = 0.0;
+    return haylen_transmission_place(haylen_transmission_hit(p, inside, chord, p + inside * chord, leaving, scene, crossed)).xy * haylen_transmission_pixels.xy;
+}
+
+// How many pixels of the view the light moves from one pixel of the surface to the next, from its whole movement and the one that it has at the distance of this pixel alone. The rest comes from the distances of the scene behind the two pixels: a slanted wall moves the light by less than a pixel, and more means two objects, whose edge does not shrink what the glass shows.
+float haylen_transmission_movement(vec2 whole, vec2 own) {
+    return length(length(whole - own) > 1.0 ? own : whole);
+}
+
+// Where the light that crossed the volume of a transmissive surface shows in the copy of the light of the view, with the distance it crossed inside the volume.
+vec3 haylen_transmission_target(vec3 p, vec3 inside, float chord, vec3 leaving, float scene, vec4 depth_numbers, out float crossed) {
     vec3 exit_point = p + inside * chord;
-    guess = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, scene, crossed));
     float reached = haylen_transmission_reach(p, inside, chord, exit_point, leaving, scene, depth_numbers);
     return haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, reached, crossed));
 }
@@ -1901,16 +1915,20 @@ vec3 haylen_transmission_light(vec3 p, vec3 place, vec3 leaving, float level, ve
     return haylen_media_behind(behind, medium);
 }
 
-// The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene where it reaches the depth of the G-buffer on its way across the view, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the first guess moves across the pixel, so a view that the volume shrinks never sparkles. A dispersion above 0 bends the red and the blue light by indices of refraction spread around the index of the surface, as the Abbe number of glTF describes, so the edges of what lies behind split into their colors. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.
+// The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene where it reaches the depth of the G-buffer on its way across the view, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the light moves across the pixel, so a view that the volume shrinks never sparkles. A dispersion above 0 bends the red and the blue light by indices of refraction spread around the index of the surface, as the Abbe number of glTF describes, so the edges of what lies behind split into their colors. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.
 vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness, float transmission, float ior, float dispersion, int refraction, float thickness, vec3 attenuation_color, float attenuation, vec4 depth_numbers) {
     float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, ivec2(gl_FragCoord.xy)), depth_numbers);
-    vec3 guess = vec3(0.0);
+    vec3 inside = vec3(0.0);
+    float chord = 0.0;
     vec3 leaving = vec3(0.0);
     float crossed = 0.0;
-    vec3 place = haylen_transmission_target(n, v, p, ior, refraction, thickness, scene, depth_numbers, guess, leaving, crossed);
+    haylen_transmission_bend(n, v, ior, refraction, thickness, inside, chord, leaving);
+    vec3 place = haylen_transmission_target(p, inside, chord, leaving, scene, depth_numbers, crossed);
 
-    vec2 guess_texels = guess.xy * haylen_transmission_pixels.xy;
-    float footprint = max(length(dFdx(guess_texels)), length(dFdy(guess_texels)));
+    vec2 guess = haylen_transmission_guess(p, inside, chord, leaving, scene);
+    vec2 across = haylen_transmission_guess(p + dFdx(p), inside + dFdx(inside), chord + dFdx(chord), leaving + dFdx(leaving), scene) - guess;
+    vec2 down = haylen_transmission_guess(p + dFdy(p), inside + dFdy(inside), chord + dFdy(chord), leaving + dFdy(leaving), scene) - guess;
+    float footprint = max(haylen_transmission_movement(dFdx(guess), across), haylen_transmission_movement(dFdy(guess), down));
     float spread = roughness * clamp(ior * 2.0 - 2.0, 0.0, 1.0);
     float level = min(max(log2(max(haylen_transmission_pixels.x, haylen_transmission_pixels.y)) * spread, log2(max(footprint, 1.0))), haylen_transmission_pixels.w - 1.0);
     vec4 medium = haylen_draw_fog(p);
@@ -1919,14 +1937,18 @@ vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, fl
     // A dispersive volume bends red less and blue more than the index of refraction, by a spread that its Abbe number sets, so the light behind it splits into its colors at the edges.
     if (dispersion > 0.0) {
         float half_spread = (ior - 1.0) * 0.025 * dispersion;
-        vec3 red_guess = vec3(0.0);
+        vec3 red_inside = vec3(0.0);
+        float red_chord = 0.0;
         vec3 red_leaving = vec3(0.0);
         float red_crossed = 0.0;
-        vec3 red = haylen_transmission_target(n, v, p, ior - half_spread, refraction, thickness, scene, depth_numbers, red_guess, red_leaving, red_crossed);
-        vec3 blue_guess = vec3(0.0);
+        haylen_transmission_bend(n, v, ior - half_spread, refraction, thickness, red_inside, red_chord, red_leaving);
+        vec3 red = haylen_transmission_target(p, red_inside, red_chord, red_leaving, scene, depth_numbers, red_crossed);
+        vec3 blue_inside = vec3(0.0);
+        float blue_chord = 0.0;
         vec3 blue_leaving = vec3(0.0);
         float blue_crossed = 0.0;
-        vec3 blue = haylen_transmission_target(n, v, p, ior + half_spread, refraction, thickness, scene, depth_numbers, blue_guess, blue_leaving, blue_crossed);
+        haylen_transmission_bend(n, v, ior + half_spread, refraction, thickness, blue_inside, blue_chord, blue_leaving);
+        vec3 blue = haylen_transmission_target(p, blue_inside, blue_chord, blue_leaving, scene, depth_numbers, blue_crossed);
         behind.r = haylen_transmission_light(p, red, red_leaving, level, medium).r;
         behind.b = haylen_transmission_light(p, blue, blue_leaving, level, medium).b;
     }
