@@ -128,12 +128,22 @@ class BuddyModel:
         position[across[1]] += normal[across[1]] * radius
         return tuple(position), tuple(normal)
 
+    @staticmethod
+    def disc_point(start: tuple, axis: int, facing: float, radius: float, u: float, v: float) -> tuple:
+        """Returns the place and the normal of a point of a disc around `start` across an axis, at the share `u` of its radius and around by `v`, where the rim of a tube lies."""
+        rim, _ = BuddyModel.tube_point(start, axis, 0.0, radius, 0.0, v)
+        normal = tuple(facing if index == axis else 0.0 for index in range(3))
+        return (rim if u == 1.0 else tuple(start[index] + (rim[index] - start[index]) * u for index in range(3))), normal
+
     def ellipsoid(self, center: tuple, radii: tuple, rings: int, segments: int, paint, bind) -> None:
         self.surface(rings, segments, lambda u, v: BuddyModel.ellipsoid_point(center, radii, u, v), paint, bind)
 
     def tube(self, start: tuple, axis: int, length: float, radius: float, rings: int, segments: int, paint, bind) -> None:
-        """Adds an open tube of the radius from `start` along an axis by the length, negative to run backward, whose ends hide inside the parts it joins."""
+        """Adds a closed tube of the radius from `start` along an axis by the length, negative to run backward, whose ends hide inside the parts it joins, so the character stays a solid that a clip plane may cut."""
         self.surface(rings, segments, lambda u, v: BuddyModel.tube_point(start, axis, length, radius, u, v), paint, bind)
+        end = tuple(start[index] + (length if index == axis else 0.0) for index in range(3))
+        for center, facing in ((start, -math.copysign(1.0, length)), (end, math.copysign(1.0, length))):
+            self.surface(1, segments, lambda u, v, center=center, facing=facing: BuddyModel.disc_point(center, axis, facing, radius, u, v), paint, bind)
 
     @staticmethod
     def body_color(position: tuple, normal: tuple) -> tuple:

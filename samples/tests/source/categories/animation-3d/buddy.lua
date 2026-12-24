@@ -45,6 +45,13 @@ function Buddy:newCopy()
     return {mesh = mesh, positions = collections.newFloatBuffer(#self.positions), normals = collections.newFloatBuffer(#self.normals)}
 end
 
+-- The mesh with its skin, which an instance bends on the GPU by the pose it takes through `setPose`.
+function Buddy:newSkinnedMesh()
+    local mesh = graphics3d.newMesh({positions = self.positions, normals = self.normals, colors = self.colors, indices = self.indices, skinWeights = self.weights, label = 'buddy'})
+    mesh:setBounds(Buddy.bounds)
+    return mesh
+end
+
 -- Bends a copy into a pose, whose model matrices are current, by blended matrices or by dual quaternions.
 function Buddy:bend(copy, pose, dualQuaternions)
     self.weights:skin(pose, self.skin, self.positions, copy.positions, {normals = self.normals, skinnedNormals = copy.normals, dualQuaternions = dualQuaternions})
