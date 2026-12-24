@@ -102,7 +102,7 @@ class AppleUiTestsTest:
         return []
 
     def test_a_simulator_run_builds_the_runner_before_it_boots_the_simulator_and_installs_once_it_is_ready(self, tmp_path, monkeypatch):
-        # A runner of CI shut down the simulator that the run booted while the runner built for minutes, so the app found it off.
+        # A simulator that the run booted may shut down while the runner builds for minutes, such as on a runner of CI, so the app would find it off.
         recorded = PhoneSimulator.recorded(tmp_path, monkeypatch)
         monkeypatch.setattr("haylen.platforms.apple.apple_ui_tests.UnifiedLog", AppleUiTestsTest.SilentLog)
         monkeypatch.setattr(UiTestRun, "run", functools.partialmethod(AppleUiTestsTest.record_tests, recorded))

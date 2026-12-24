@@ -156,7 +156,7 @@ class ApplePlatformTest:
         raise BuildError('The command "xcrun" failed with exit code 149, and its output above shows why.')
 
     def test_an_install_on_a_simulator_that_stopped_names_the_simulator_and_its_state_and_boots_nothing(self, tmp_path, monkeypatch):
-        # A runner of CI shut down the simulator before the app installed, and the install failed with "Unable to lookup in current state: Shutdown" alone.
+        # A simulator may shut down before the app installs, such as on a runner of CI, and the install then fails with "Unable to lookup in current state: Shutdown" alone.
         stopped = {"now": False}
         recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, stopped=stopped)
         simulators = AppleSimulators(recorded.context)

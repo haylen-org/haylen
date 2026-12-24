@@ -99,7 +99,7 @@ class AndroidVerifierTest:
             ("passed", 'The library "libhaylen-app.so" defines the JNI functions of every native method of the engine for "arm64-v8a", "armeabi-v7a".')
         ]
 
-        # The library of the release that dropped the JNI functions of the runtime still needed them and defined only the entry of GameActivity.
+        # A library whose link leaves out the JNI functions of the runtime still needs them and defines only the entry of GameActivity.
         dropped = {
             "lib/armeabi-v7a/libhaylen-app.so": NativeBinaries.elf(
                 ["Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"], needed=AndroidFixture.NATIVES, wide=False, libraries=AndroidVerifierTest.NEEDED
