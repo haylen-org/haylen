@@ -6963,7 +6963,7 @@ A motion blur with options of its own, which spreads each pixel along the motion
 | --- | --- | --- | --- |
 | `intensity` | number | `0.5` | The share of the motion of a frame that the shutter keeps open, from 0 to 1. |
 | `maxLength` | number | `0.05` | The most that a pixel blurs over, as a share of the height of the image, from 0, which blurs nothing, to 0.25. |
-| `samples` | integer | `12` | The lookups along the motion, from 4 to 32. An odd count takes one more where something moves past what lies beside it. |
+| `samples` | integer | `12` | The lookups along the motion, from 4 to 32. Where something moves past what lies beside it, a pixel takes about twice as many, along its own motion and along the one that passes it, and an odd count leaves one out of its own. |
 
 A value that a check refuses raises its sentence:
 
