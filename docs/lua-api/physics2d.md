@@ -4296,7 +4296,7 @@ scene.push({
 
 ### field:destroy()
 
-Stops the field for good.
+Stops the field for good and wakes the bodies inside it, so what floated in it falls.
 
 ```lua
 local nodes = require('haylen.nodes')

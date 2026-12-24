@@ -1061,7 +1061,7 @@ water.exclusions = sea:exclusionBoxes()
 
 ### field:destroy()
 
-Stops the field at once. Destroying a destroyed field does nothing.
+Stops the field at once and wakes the bodies inside it, so what floated in it falls. Destroying a destroyed field does nothing.
 
 ```lua
 pool:destroy()

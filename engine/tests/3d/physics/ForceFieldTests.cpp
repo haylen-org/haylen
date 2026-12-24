@@ -162,7 +162,7 @@ TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     Body hull = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = {4.0F, 3.0F, 0.0F}, .rotation = turn, .gravityScale = 0.0F});
     ForceField3D::Options harbor = sea();
     harbor.exclusions = {{.position = {0.0F, -2.0F, 0.0F}, .size = {4.0F, 2.0F, 6.0F}}, {.body = hull, .position = {0.5F, 0.25F, 0.0F}, .size = {1.0F, 0.5F, 0.8F}}};
-    const ForceField3D water(world, harbor);
+    ForceField3D water(world, harbor);
 
     std::vector<math::Obb3D> boxes{math::Obb3D{}};
     water.readExclusionBoxes(boxes);
@@ -188,6 +188,17 @@ TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     water.readExclusionBoxes(boxes);
     ASSERT_EQ(boxes.size(), 1U);
     EXPECT_NEAR(boxes[0].center.y, -2.0F, 1.0e-5F);
+}
+
+TEST_F(ForceField3DTest, LetsWhatSleepsInItsWaterFallOnceItIsDestroyed) {
+    World world({}, backend);
+    ForceField3D water(world, sea());
+    Body crate = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F})});
+    run(world, 10);
+    crate.setAwake(false);
+    water.destroy();
+    run(world, 60);
+    EXPECT_LT(crate.getPosition().y, -2.0F);
 }
 
 // A hand that grabs a boat by the top of a tank and drags it two meters across the sea pulls it as calmly as on land: the boat follows the hand, stays upright with its dry hold over the waves and stops without a tremble once the hand holds still, so buoyancy and the spring of the hand never feed each other.

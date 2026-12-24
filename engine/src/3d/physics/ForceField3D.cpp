@@ -24,7 +24,16 @@ ForceField3D::~ForceField3D() {
     destroy();
 }
 
+// The bodies that sleep in the field rest on what it does to them, such as a crate that floats in water, so they wake and fall once it goes.
 void ForceField3D::destroy() noexcept {
+    if (hook == 0) {
+        return;
+    }
+
+    if (!world.isDestroyed()) {
+        wake();
+    }
+
     world.removeStepHook(hook);
     hook = 0;
     world.removeOriginHook(originHook);

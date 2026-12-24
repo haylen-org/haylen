@@ -126,6 +126,12 @@ TEST_F(ForceField2DTest, BuoyancyFloatsBodiesAtTheirDensity) {
     EXPECT_NEAR(cork.getPosition().y, 0.0F, 3.0F);
     EXPECT_NEAR(stone.getPosition().y, 468.0F, 3.0F);
     EXPECT_THROW(ForceField2D(world, {.kind = ForceField2D::Kind::Buoyancy, .radius = 100.0F}), std::invalid_argument);
+
+    // A cork that sleeps on the water falls once the water goes.
+    cork.setAwake(false);
+    water.destroy();
+    simulate(world, 1.0F);
+    EXPECT_GT(cork.getPosition().y, 100.0F);
 }
 
 } // namespace haylen::physics2d
