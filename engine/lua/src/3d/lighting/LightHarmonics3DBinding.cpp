@@ -10,6 +10,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::lua::lighting3d {
@@ -18,7 +19,7 @@ using haylen::lighting3d::LightHarmonics3D;
 using haylen::math::Vec3;
 
 void LightHarmonics3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<LightHarmonics3D>(L).property("colors", &lua::Binding::native<&getColors>).function("addLight", &lua::Binding::native<&addLight>).function("add", &lua::Binding::native<&add>).function("illuminance", &lua::Binding::native<&getIlluminance>).meta("__eq", &lua::Binding::native<&equal>).install();
+    lua::ClassBuilder<LightHarmonics3D>(L).property("colors", &lua::Binding::native<&getColors>).function("addLight", &lua::Binding::native<&addLight>).function("add", &lua::Binding::native<&add>).function("illuminance", &lua::Binding::native<&getIlluminance>).function("rotated", &lua::Binding::native<&getRotated>).meta("__eq", &lua::Binding::native<&equal>).install();
 }
 
 int LightHarmonics3DBinding::create(lua_State* L) {
@@ -42,6 +43,12 @@ int LightHarmonics3DBinding::create(lua_State* L) {
 int LightHarmonics3DBinding::getColors(lua_State* L) {
     const LightHarmonics3D& harmonics = lua::Userdata::check<LightHarmonics3D>(L, 1);
     lua::Stack::push(L, std::vector<Vec3>(harmonics.colors.begin(), harmonics.colors.end()));
+    return 1;
+}
+
+int LightHarmonics3DBinding::getRotated(lua_State* L) {
+    const LightHarmonics3D& harmonics = lua::Userdata::check<LightHarmonics3D>(L, 1);
+    lua::Userdata::emplace<LightHarmonics3D>(L, harmonics.getRotated(lua::Stack::read<haylen::math::Quat>(L, 2).getNormalized()));
     return 1;
 }
 

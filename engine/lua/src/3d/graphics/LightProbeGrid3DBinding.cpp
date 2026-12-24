@@ -2,11 +2,13 @@
 
 #include <lua.hpp>
 
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <type_traits>
 
 #include "3d/graphics/RenderWorld3DBinding.hpp"
+#include "3d/lighting/LightHarmonics3DBinding.hpp"
 #include "3d/lighting/LightProbes3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -91,6 +93,24 @@ int LightProbeGrid3DBinding::removeLightProbeGrid(lua_State* L) {
 
     world.removeLightProbeGrid(grid);
     return 0;
+}
+
+int LightProbeGrid3DBinding::sampleLightProbes(lua_State* L) {
+    const RenderWorld3D& world = lua::Userdata::check<RenderWorld3D>(L, 1);
+    std::uint32_t layers = 0xFFFFFFFFU;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kSampleFields})) {
+        fields->read("layers", layers);
+    }
+
+    const RenderWorld3D::LightProbeSample sample = world.sampleLightProbes(lua::Stack::read<haylen::math::Vec3>(L, 2), layers);
+    lua_createtable(L, 0, 3);
+    lua::Userdata::emplace<haylen::lighting3d::LightHarmonics3D>(L, sample.light);
+    lua_setfield(L, -2, "light");
+    lua_pushnumber(L, sample.share);
+    lua_setfield(L, -2, "share");
+    lua_pushboolean(L, sample.complete ? 1 : 0);
+    lua_setfield(L, -2, "complete");
+    return 1;
 }
 
 int LightProbeGrid3DBinding::getLightProbeGridCount(lua_State* L) {

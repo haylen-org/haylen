@@ -17,6 +17,7 @@ The module has these functions, which the sections of what they make describe.
 | [`lighting3d.newLightHarmonics(colors)`](#lighting3dnewlightharmonicscolors) | The light around a point | [LightHarmonics3D](#lightharmonics3d) |
 | [`lighting3d.newLightProbes(options)`](#lighting3dnewlightprobesoptions) | The light of a grid of probes | [LightProbes3D](#lightprobes3d) |
 | [`lighting3d.newLightProfile(text, name)`](#lighting3dnewlightprofiletext-name) | A new light profile | [LightProfile3D](#lightprofile3d) |
+| [`lighting3d.newLightProfileFromSamples(options)`](#lighting3dnewlightprofilefromsamplesoptions) | A new light profile | [LightProfile3D](#lightprofile3d) |
 | [`lighting3d.timeOfDay(options)`](#lighting3dtimeofdayoptions) | A moment of a day | [TimeOfDay3D](#timeofday3d) |
 
 ## Environment3D
@@ -166,7 +167,7 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 
 ## LightProfile3D
 
-The distribution of the light of a point light, read from the photometric data of an IES file of LM-63, the file that the makers of lamps publish for each lamp they sell: the share of its brightest intensity that the lamp sends along each direction, as the [lighting guide](../3d/lighting.md#light-profiles) explains. A light takes it as its `profile`, and the `light3d` component of a node takes the path of its file. A profile is a value whose copies share one grid, and two profiles of one reading are `==`.
+The distribution of the light of a point light, such as the one of the photometric data of an IES file of LM-63, the file that the makers of lamps publish for each lamp they sell: the share of its brightest intensity that the lamp sends along each direction, as the [lighting guide](../3d/lighting.md#light-profiles) explains. A light takes it as its `profile`, and the `light3d` component of a node takes the path of its file. A profile is a value whose copies share one grid, and two profiles of one reading are `==`.
 
 | Property | Type | Meaning |
 | --- | --- | --- |
@@ -185,6 +186,32 @@ local storage = require('haylen.storage')
 local profile = lighting3d.newLightProfile(storage.readText('downloads/desk.ies'), 'downloads/desk.ies')
 local lamp = world:addLight({type = 'point', intensity = profile.peakIntensity, position = m.vec3(0, 2, 0), direction = m.vec3(0, -1, 0), range = 12, profile = profile})
 ```
+
+### lighting3d.newLightProfileFromSamples(options)
+
+Returns a profile of numbers that the app already has, such as a measurement in a format of its own.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `peakIntensity` | number | required | The intensity of the brightest direction in candela, above 0. Another number raises `The peak intensity of a light profile must be a finite number of candela above 0.`. |
+| `samples` | list of numbers or [`FloatBuffer`](collections.md#floatbuffer) | required | The share of the peak along each direction, 1024 numbers from 0 to 1: 64 angles from the direction of the light to its back, each a row of 16 angles around a whole turn from its width axis. |
+
+Another count of samples raises such as `A light profile holds 1024 shares, 16 angles around its direction for each of 64 angles from it, and not 512.`, and shares outside their range, or that are all 0, raise `The shares of a light profile must be numbers from 0 to 1, one above 0 at least.`.
+
+```lua
+local samples = {}
+for row = 0, 63 do
+    for column = 1, 16 do
+        samples[row * 16 + column] = row < 32 and 1 or 0
+    end
+end
+
+local downlight = lighting3d.newLightProfileFromSamples({peakIntensity = 800, samples = samples})
+```
+
+### profile:samples()
+
+Returns the shares of the profile as a new `FloatBuffer` in the layout that `lighting3d.newLightProfileFromSamples` takes.
 
 ### profile:sample(vertical, horizontal)
 
@@ -214,6 +241,10 @@ Adds light that comes from a `direction`, a `Vec3` of any length above 0 toward 
 ### harmonics:add(other, share)
 
 Adds the light of other harmonics times `share`, a number of `1` by default.
+
+### harmonics:rotated(rotation)
+
+Returns the light turned by the `rotation`, a `Quat`, such as from the axes of a grid to those of the world.
 
 ### harmonics:illuminance(normal)
 

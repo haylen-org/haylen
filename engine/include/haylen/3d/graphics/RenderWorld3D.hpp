@@ -830,6 +830,16 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     // Captures the world again for a grid of light probes, such as after a wall fell or the sun moved on, whatever its update mode is. Throws `std::invalid_argument` for a handle that names no grid.
     void refreshLightProbeGrid(LightProbeGridInstance3D grid);
 
+    // The light that the grids of light probes give a point, along the axes of the world: the light of the baked ones, each times its share of what those before it left, and the sum of those shares, which leaves the rest to the other light around the point. A grid that the renderer captures or whose rays gather its light holds that light on the GPU, so it takes its share without its light and leaves `complete` false.
+    struct LightProbeSample {
+        lighting3d::LightHarmonics3D light{};
+        float share = 0.0F;
+        bool complete = true;
+    };
+
+    // Reads the grids at a point as a surface with the layers reads them, by their priority and among equals the smaller box first. Throws `std::invalid_argument` for a point that is not finite.
+    [[nodiscard]] LightProbeSample sampleLightProbes(math::Vec3 point, std::uint32_t readerLayers = 0xFFFFFFFFU) const;
+
     // The grids of light probes of the world, which the renderer reads. A removal moves the last grid into the place it leaves.
     [[nodiscard]] std::span<const LightProbeGrid> getLightProbeGrids() const noexcept {
         return lightProbeGrids;

@@ -3215,6 +3215,11 @@
               "documentation": "The direction of the width of an area light or of a cookie."
             },
             {
+              "name": "profile",
+              "type": "handle<lighting3d.LightProfiles3D.LightProfile3D>",
+              "documentation": "The distribution of a point light, whose direction and width axis turn it, or 0 for a light that shines alike to every side. The light keeps it after its handle is released."
+            },
+            {
               "name": "cookie",
               "type": "handle<graphics.Textures.Texture>",
               "documentation": "The picture that a directional, point or spot light shines through, or 0 for none. The light keeps it after its handle is released."
@@ -3338,6 +3343,27 @@
               "name": "visible",
               "type": "bool",
               "documentation": "Whether the light shines."
+            }
+          ]
+        },
+        {
+          "name": "LightSample",
+          "documentation": "The light that the grids of light probes give a point.",
+          "fields": [
+            {
+              "name": "illuminance",
+              "type": "vec3",
+              "documentation": "The light on a surface at the point that faces the normal, in lux of each channel in linear light, times the shares of the grids."
+            },
+            {
+              "name": "share",
+              "type": "f32",
+              "documentation": "The share that the grids take of the light around the point, from 0 to 1, which leaves the rest to the environment and to the ambient and hemisphere lights."
+            },
+            {
+              "name": "complete",
+              "type": "bool",
+              "documentation": "Whether every grid around the point gave its light. It is false where a grid that the renderer captures or traces reaches the point, whose light stays on the GPU."
             }
           ]
         }
@@ -3802,6 +3828,46 @@
               "documentation": "The light."
             }
           ]
+        },
+        {
+          "name": "sampleLightProbes",
+          "documentation": "Reads the light that the baked grids of light probes give a point, as the renderer reads them for a surface, such as to light what a plugin draws itself or to tell how well a character is seen.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<RenderWorld3D>",
+              "documentation": "The world."
+            },
+            {
+              "name": "point",
+              "type": "vec3",
+              "documentation": "The point, in meters."
+            },
+            {
+              "name": "normal",
+              "type": "vec3",
+              "documentation": "The way that the surface at the point faces, longer than 0."
+            },
+            {
+              "name": "layers",
+              "type": "u32",
+              "documentation": "The layers of what reads the light, a grid counts for those that share a bit with its own."
+            },
+            {
+              "name": "harmonics",
+              "type": "view",
+              "documentation": "The view that receives the light from every side as 27 floats, three for each of the nine harmonics in the order of `LightProbes3D.create`, or null for none."
+            }
+          ],
+          "returns": {
+            "type": "struct<LightSample>",
+            "documentation": "The light."
+          }
         },
         {
           "name": "getInstance",

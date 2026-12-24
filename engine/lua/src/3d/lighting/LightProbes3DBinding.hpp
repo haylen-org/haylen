@@ -33,9 +33,6 @@ class LightProbes3DBinding final {
   private:
     static constexpr std::array<std::string_view, 3> kFields{"counts", "harmonics", "weights"};
 
-    // The numbers of a probe in a buffer, a color for each harmonic.
-    static constexpr std::size_t kProbeNumbers = haylen::lighting3d::LightHarmonics3D::kCount * 3;
-
     [[nodiscard]] static std::vector<haylen::lighting3d::LightHarmonics3D> readHarmonics(lua_State* L, int index);
     static int getCounts(lua_State* L);
     static int getWeights(lua_State* L);

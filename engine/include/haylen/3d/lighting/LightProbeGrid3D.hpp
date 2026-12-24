@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/3d/lighting/LightProbes3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
@@ -118,6 +119,12 @@ struct LightProbeGrid3D {
     // The size in meters of the box of a level, and of one of its cells.
     [[nodiscard]] math::Vec3 getLevelSize(int level) const noexcept;
     [[nodiscard]] math::Vec3 getLevelCell(int level) const noexcept;
+
+    // The share of the light around a point of the world that the grid takes before the grids after it, 1 inside its box and less toward the end of its blend distance outside of it, over the levels that hold light.
+    [[nodiscard]] float getShare(math::Vec3 point) const noexcept;
+
+    // The baked light at a point of the world along the axes of the world, times the intensity of the grid, or nothing without baked probes and where the probes around the point count for nothing.
+    [[nodiscard]] std::optional<LightHarmonics3D> sample(math::Vec3 point) const;
 
     // The distance in meters from the position past which a level of the grid gives no light.
     [[nodiscard]] float getReach(int level = 0) const noexcept;

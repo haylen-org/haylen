@@ -508,6 +508,7 @@ int Environment3DBinding::open(lua_State* L) {
         {"newLightHarmonics", &lua::Binding::native<&LightHarmonics3DBinding::create>},
         {"newLightProbes", &lua::Binding::native<&LightProbes3DBinding::create>},
         {"newLightProfile", &lua::Binding::native<&LightProfile3DBinding::create>},
+        {"newLightProfileFromSamples", &lua::Binding::native<&LightProfile3DBinding::createFromSamples>},
         {"timeOfDay", &lua::Binding::native<&TimeOfDay3DBinding::create>},
         {nullptr, nullptr},
     });

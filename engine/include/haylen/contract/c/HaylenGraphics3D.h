@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `0b9fc926eef1e1033e4a911bb197622092153f6f2da0786112410bab4fd90d44`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `c953f5640adad94def52db713f5e97977d3afcbdf53c4249f4d1fc9a4d30ecea`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -668,6 +668,7 @@ typedef struct HaylenGraphics3DRenderWorlds3DLight {
     float outerConeAngle;
     HaylenVec2 size;
     HaylenVec3 widthAxis;
+    HaylenHandle profile;
     HaylenHandle cookie;
     bool castsShadows;
     uint32_t shadowMethod;
@@ -697,6 +698,17 @@ typedef struct HaylenGraphics3DRenderWorlds3DLight {
 
 // The id of the type of `HaylenGraphics3DRenderWorlds3DLight`, the hash of `haylen.graphics3d.RenderWorlds3D.Light`.
 static const uint64_t HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE = 0xF36389E10B0C94E2ULL;
+
+// The light that the grids of light probes give a point.
+typedef struct HaylenGraphics3DRenderWorlds3DLightSample {
+    HaylenStruct header;
+    HaylenVec3 illuminance;
+    float share;
+    bool complete;
+} HaylenGraphics3DRenderWorlds3DLightSample;
+
+// The id of the type of `HaylenGraphics3DRenderWorlds3DLightSample`, the hash of `haylen.graphics3d.RenderWorlds3D.LightSample`.
+static const uint64_t HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_SAMPLE_TYPE = 0xD2DB625F51CDD838ULL;
 
 // Where a view draws. A struct of zeros draws into the screen, or into the capture that is open.
 typedef struct HaylenGraphics3DViews3DOptions {
@@ -1003,6 +1015,8 @@ typedef struct HaylenGraphics3DRenderWorlds3DTable {
     HaylenResult (*setLight)(void* self, HaylenHandle light, const HaylenGraphics3DRenderWorlds3DLight* value, HaylenError* error);
     // Takes a light out of its world.
     HaylenResult (*removeLight)(void* self, HaylenHandle light, HaylenError* error);
+    // Reads the light that the baked grids of light probes give a point, as the renderer reads them for a surface, such as to light what a plugin draws itself or to tell how well a character is seen.
+    HaylenResult (*sampleLightProbes)(void* self, HaylenHandle world, HaylenVec3 point, HaylenVec3 normal, uint32_t layers, varn_dataview* harmonics, HaylenGraphics3DRenderWorlds3DLightSample* result, HaylenError* error);
     // Returns a render world as an object of the registered type `RenderWorld3D`, which reaches a script as a world of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the render world itself for as long as it needs it.
     HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenInstance* result, HaylenError* error);
     // Returns a handle of a render world that a script or another plugin hands over as an object of the registered type `RenderWorld3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render world takes its handle here.

@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <numeric>
+#include <stdexcept>
 #include <utility>
 
 #include "3d/lighting/IesReader3D.hpp"
@@ -14,6 +16,29 @@ LightProfile3D LightProfile3D::fromIes(std::string_view text, std::string_view f
     IesReader3D::Profile read = IesReader3D::read(text, file, {.maxAngles = kMaxAngles, .maxValues = kMaxValues, .verticalSamples = kVerticalSamples, .horizontalSamples = kHorizontalSamples});
     const float solidAngle = findSolidAngle(read.samples);
     return LightProfile3D(std::make_shared<const State>(State{.peakIntensity = read.peakIntensity, .solidAngle = solidAngle, .samples = std::move(read.samples)}));
+}
+
+LightProfile3D LightProfile3D::fromSamples(float peakIntensity, std::vector<float> samples) {
+    if (!std::isfinite(peakIntensity) || peakIntensity <= 0.0F) {
+        throw std::invalid_argument("The peak intensity of a light profile must be a finite number of candela above 0.");
+    }
+
+    if (samples.size() != kSampleCount) {
+        throw std::invalid_argument(std::format("A light profile holds {} shares, {} angles around its direction for each of {} angles from it, and not {}.", kSampleCount, kHorizontalSamples, kVerticalSamples, samples.size()));
+    }
+
+    const bool valid = std::ranges::all_of(samples, [](float share) { return share >= 0.0F && share <= 1.0F; });
+    if (!valid || std::ranges::all_of(samples, [](float share) { return share == 0.0F; })) {
+        throw std::invalid_argument("The shares of a light profile must be numbers from 0 to 1, one above 0 at least.");
+    }
+
+    const float solidAngle = findSolidAngle(samples);
+    return LightProfile3D(std::make_shared<const State>(State{.peakIntensity = peakIntensity, .solidAngle = solidAngle, .samples = std::move(samples)}));
+}
+
+void LightProfile3D::describe(core::TypeBuilder<LightProfile3D>& type) {
+    type.name("LightProfile3D");
+    type.property<&LightProfile3D::getPeakIntensity>("peakIntensity").property<&LightProfile3D::getSolidAngle>("solidAngle");
 }
 
 float LightProfile3D::getPeakIntensity() const noexcept {

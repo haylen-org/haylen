@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
+
 namespace haylen::lighting3d {
 
 // The distribution of the light of a point light from the photometric data of an IES file of LM-63: the share of its peak intensity that it sends along each direction, on a grid of the vertical angle from its direction, along which it shines, and of the horizontal angle around its direction from its width axis toward the cross product of its direction and its width axis. A profile is a value whose copies share their grid, so every light and world that holds one holds the same profile.
@@ -22,6 +24,11 @@ class LightProfile3D final {
 
     // Reads the text of an IES file of LM-63-1995, LM-63-2002 or LM-63-2019 with the photometry of type B or C, whose name the errors give. The intensity of each direction is its candela value times the candela multiplier and the ballast factors of the file. Throws `std::invalid_argument` with a sentence that names the file for a text that is no such file, the photometry of type A, more angles or values than `kMaxAngles` and `kMaxValues`, angles that do not grow or leave the range of their photometry, horizontal angles of type C that cover no range of LM-63, and candela values or factors that are not finite or below 0, or that leave every direction dark.
     [[nodiscard]] static LightProfile3D fromIes(std::string_view text, std::string_view file);
+
+    // Makes a profile of the shares of its peak intensity along the grid, such as those of `getSamples` or of a tool of its own, and of that peak in candela. Throws `std::invalid_argument` for another count than `kSampleCount`, a share outside 0 to 1, shares that leave every direction dark and a peak that is not a finite number above 0.
+    [[nodiscard]] static LightProfile3D fromSamples(float peakIntensity, std::vector<float> samples);
+
+    static void describe(core::TypeBuilder<LightProfile3D>& type);
 
     // The intensity of the brightest direction in candela, which every sample divides.
     [[nodiscard]] float getPeakIntensity() const noexcept;

@@ -61,6 +61,22 @@ std::array<int, 3> LightProbes3D::readCounts(math::Vec3 value) {
 }
 
 LightHarmonics3D LightProbes3D::sample(math::Vec3 place) const {
+    LightHarmonics3D light;
+    const float total = gather(place, light);
+    LightHarmonics3D blended;
+    if (total > 0.0F) {
+        blended.add(light, 1.0F / total);
+    }
+
+    return blended;
+}
+
+bool LightProbes3D::isLit(math::Vec3 place) const {
+    LightHarmonics3D light;
+    return gather(place, light) >= kLeastWeight;
+}
+
+float LightProbes3D::gather(math::Vec3 place, LightHarmonics3D& light) const {
     if (!place.isFinite()) {
         throw std::invalid_argument("The place in a grid of light probes must hold finite numbers.");
     }
@@ -74,7 +90,6 @@ LightHarmonics3D LightProbes3D::sample(math::Vec3 place) const {
     // clang-format on
 
     const std::array<std::pair<int, float>, 3> cells{locate(place.x, state->counts[0]), locate(place.y, state->counts[1]), locate(place.z, state->counts[2])};
-    LightHarmonics3D light;
     float total = 0.0F;
     for (std::size_t corner = 0; corner < 8; ++corner) {
         std::array<int, 3> probe{};
@@ -90,12 +105,11 @@ LightHarmonics3D LightProbes3D::sample(math::Vec3 place) const {
         total += share * state->weights[index];
     }
 
-    LightHarmonics3D blended;
-    if (total > 0.0F) {
-        blended.add(light, 1.0F / total);
-    }
+    return total;
+}
 
-    return blended;
+void LightProbes3D::describe(core::TypeBuilder<LightProbes3D>& type) {
+    type.name("LightProbes3D");
 }
 
 } // namespace haylen::lighting3d

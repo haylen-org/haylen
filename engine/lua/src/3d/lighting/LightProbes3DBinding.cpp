@@ -4,7 +4,6 @@
 
 #include <memory>
 #include <span>
-#include <stdexcept>
 #include <utility>
 
 #include "3d/lighting/LightHarmonics3DBinding.hpp"
@@ -13,6 +12,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -26,6 +26,7 @@ using haylen::math::Vec3;
 
 void LightProbes3DBinding::install(lua_State* L) {
     lua::ClassBuilder<LightProbes3D>(L).property("counts", &lua::Binding::native<&getCounts>).property("weights", &lua::Binding::native<&getWeights>).function("harmonics", &lua::Binding::native<&getHarmonics>).function("sample", &lua::Binding::native<&sample>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<LightProbes3D>>).install();
+    lua::RegisteredObjects::add<LightProbes3D>(L);
 }
 
 int LightProbes3DBinding::create(lua_State* L) {
@@ -53,17 +54,7 @@ std::vector<LightHarmonics3D> LightProbes3DBinding::readHarmonics(lua_State* L, 
         return lua::Stack::read<std::vector<LightHarmonics3D>>(L, index);
     }
 
-    const std::span<const float> numbers = buffer->getValues();
-    if (numbers.size() % kProbeNumbers != 0) {
-        throw std::invalid_argument("A buffer of the light of probes holds 27 numbers for each probe, three for each of its nine harmonics.");
-    }
-
-    std::vector<LightHarmonics3D> harmonics(numbers.size() / kProbeNumbers);
-    for (std::size_t color = 0; color < numbers.size() / 3; ++color) {
-        harmonics[color / LightHarmonics3D::kCount].colors[color % LightHarmonics3D::kCount] = {numbers[color * 3], numbers[color * 3 + 1], numbers[color * 3 + 2]};
-    }
-
-    return harmonics;
+    return LightHarmonics3D::read(buffer->getValues());
 }
 
 int LightProbes3DBinding::getCounts(lua_State* L) {
@@ -79,15 +70,8 @@ int LightProbes3DBinding::getWeights(lua_State* L) {
 
 int LightProbes3DBinding::getHarmonics(lua_State* L) {
     const std::span<const LightHarmonics3D> harmonics = lua::Userdata::check<LightProbes3D>(L, 1).getHarmonics();
-    auto buffer = std::make_shared<FloatBuffer>(harmonics.size() * kProbeNumbers);
-    const std::span<float> numbers = buffer->getValues();
-    for (std::size_t color = 0; color < numbers.size() / 3; ++color) {
-        const Vec3 value = harmonics[color / LightHarmonics3D::kCount].colors[color % LightHarmonics3D::kCount];
-        numbers[color * 3] = value.x;
-        numbers[color * 3 + 1] = value.y;
-        numbers[color * 3 + 2] = value.z;
-    }
-
+    auto buffer = std::make_shared<FloatBuffer>(harmonics.size() * LightHarmonics3D::kNumbers);
+    LightHarmonics3D::write(harmonics, buffer->getValues());
     lua::Stack::push(L, std::move(buffer));
     return 1;
 }

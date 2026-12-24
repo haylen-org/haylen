@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::lighting3d {
@@ -29,6 +30,8 @@ class LightProbes3D final {
         // How much the light of each probe counts, from 0 to 1, or nothing for probes that all count. A probe inside a wall takes 0, so the light around it comes from the probes beside it.
         std::vector<float> weights{};
     };
+
+    static void describe(core::TypeBuilder<LightProbes3D>& type);
 
     // Throws `std::invalid_argument` with a sentence for counts that `checkCounts` refuses, for harmonics or weights that do not match the count of the probes, for light that is not finite and for weights outside 0 to 1.
     explicit LightProbes3D(Options options);
@@ -60,11 +63,20 @@ class LightProbes3D final {
     // The light at a place of the grid, from 0 to 1 along each of its axes, blended between the eight probes around it as the renderer blends them. A place outside takes the light of the nearest side, and a place whose probes all weigh 0 takes none. Throws `std::invalid_argument` for a place that is not finite.
     [[nodiscard]] LightHarmonics3D sample(math::Vec3 place) const;
 
+    // Whether a probe around a place of the grid counts there, which no probe around a place inside a wall does.
+    [[nodiscard]] bool isLit(math::Vec3 place) const;
+
     [[nodiscard]] bool operator==(const LightProbes3D& other) const noexcept {
         return state == other.state;
     }
 
   private:
+    // The least weight of the probes around a place that gives light, as the renderer reads them.
+    static constexpr float kLeastWeight = 0.001F;
+
+    // Adds the light of the eight probes around a place, each by its weight, and returns the sum of the weights.
+    float gather(math::Vec3 place, LightHarmonics3D& light) const;
+
     std::shared_ptr<const Options> state;
 };
 

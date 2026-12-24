@@ -5,6 +5,7 @@
 #include <optional>
 #include <utility>
 
+#include "3d/graphics/LightProfiles3DService.hpp"
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/Meshes3DService.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
@@ -12,6 +13,7 @@
 #include "3d/graphics/RestingModel3D.hpp"
 #include "3d/nodes/NodeKeys3D.hpp"
 #include "core/ContractEnums.hpp"
+#include "core/ContractViews.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
@@ -22,7 +24,6 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
@@ -387,14 +388,7 @@ void RenderWorlds3DService::move(RenderWorld3D& world, const Placed& placed, con
 }
 
 std::span<const float> RenderWorlds3DService::readFloats(varn_dataview* values, std::size_t instances, std::size_t each) {
-    if (values == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The places of the instances need a view of their floats.");
-    }
-
-    // The view of the caller outlives the call, so the floats need no hold of their own.
-    // clang-format off
-    const std::span<const float> floats = core::ContractError::asInvalidResult([values] { return std::span<const float>(core::FloatBuffer(varn::dataview::DataView::share(values)).getValues()); });
-    // clang-format on
+    const std::span<const float> floats = core::ContractViews::getFloats(values, "The places of the instances");
     if (floats.size() != instances * each) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("Placing instances needs {} floats for each one, {} floats against {} instances.", each, floats.size(), instances));
     }
@@ -498,15 +492,9 @@ void RenderWorlds3DService::setPalette(HaylenHandle instance, varn_dataview* row
     const Placed& placed = find(instance);
     const std::shared_ptr<RenderWorld3D> world = requireWorld(placed);
     const MeshInstance3D bent = requireMesh(placed);
-    if (rows == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The palette of an instance needs a view of its floats.");
-    }
-
+    const std::span<const float> floats = core::ContractViews::getFloats(rows, "The palette of an instance");
     // clang-format off
-    core::ContractError::asInvalidResult([&] {
-        const core::FloatBuffer floats(varn::dataview::DataView::share(rows));
-        world->setPalette(bent, floats.getValues());
-    });
+    core::ContractError::asInvalidResult([&] { world->setPalette(bent, floats); });
     // clang-format on
 }
 
@@ -523,18 +511,14 @@ void RenderWorlds3DService::setCopies(HaylenHandle instance, varn_dataview* matr
     const Placed& placed = find(instance);
     const std::shared_ptr<RenderWorld3D> world = requireWorld(placed);
     const MeshInstance3D copied = requireMesh(placed);
-    if (matrices == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The copies of an instance need a view of their matrices.");
-    }
-
-    // The views of the caller outlive the call, so their floats need no hold of their own.
+    const std::span<const float> places = core::ContractViews::getFloats(matrices, "The matrices of the copies of an instance");
     // clang-format off
     const auto read = [](varn_dataview* values) {
-        return values == nullptr ? std::span<const float>() : std::span<const float>(core::FloatBuffer(varn::dataview::DataView::share(values)).getValues());
+        return values == nullptr ? std::span<const float>() : std::span<const float>(core::ContractViews::getFloats(values, "The values of the copies of an instance"));
     };
     core::ContractError::asInvalidResult([&] {
         const Copies3D::Floats floats{.tints = read(copies.tints), .customData = read(copies.customData), .attributes = read(copies.attributes), .lightMapPlaces = read(copies.lightMapPlaces), .visible = read(copies.visible)};
-        world->setBatch(copied, read(matrices), floats);
+        world->setBatch(copied, places, floats);
     });
     // clang-format on
 }
@@ -590,6 +574,10 @@ lighting3d::Light3D RenderWorlds3DService::readLight(const RenderWorlds3DClient:
         .visible = light.visible,
     };
 
+    if (light.profile != 0) {
+        made.profile = profiles.get(light.profile);
+    }
+
     // The options that the quality of the renderer gives are 0, or the automatic filter.
     if (light.shadowFilter != RenderWorlds3DClient::ShadowFilter::Automatic) {
         made.shadowFilter = core::ContractEnums::convert<Light3D::ShadowFilter>(light.shadowFilter, "shadow filter of a light");
@@ -640,6 +628,21 @@ void RenderWorlds3DService::setLight(HaylenHandle light, const RenderWorlds3DCli
 
 void RenderWorlds3DService::removeLight(HaylenHandle light) {
     lights.remove(light, std::format("The light {} of a render world", light));
+}
+
+RenderWorlds3DClient::LightSample RenderWorlds3DService::sampleLightProbes(HaylenHandle world, math::Vec3 point, math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics) {
+    if (!normal.isFinite() || normal == math::Vec3{}) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The normal of a surface must hold finite numbers and be longer than 0.");
+    }
+
+    const std::shared_ptr<RenderWorld3D> read = get(world);
+    const RenderWorld3D::LightProbeSample sample = core::ContractError::asInvalidResult([&] { return read->sampleLightProbes(point, layers); });
+    if (harmonics != nullptr) {
+        const std::span<float> numbers = core::ContractViews::getFloats(harmonics, "The light of the probes");
+        core::ContractError::asInvalidResult([&] { lighting3d::LightHarmonics3D::write(std::span(&sample.light, 1), numbers); });
+    }
+
+    return {.illuminance = sample.light.getIlluminance(normal.getNormalized()), .share = sample.share, .complete = sample.complete};
 }
 
 HaylenInstance RenderWorlds3DService::getInstance(HaylenHandle world) {

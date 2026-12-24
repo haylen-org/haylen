@@ -170,6 +170,48 @@ The command [`haylen app bake lightmaps`](lightmaps.md#light-for-what-moves) wit
 
 The same harmonics light things that no grid reaches. The function `probes:sample` answers the light at a place of the grid, from 0 to 1 along each axis, which the `ambientHarmonics` of an environment take from its `colors`.
 
+## The light at a point
+
+An app asks the world for the light of its grids at any point, such as to tell how well a guard sees the player in a dark corner, or to light something that it draws itself. The function `world:sampleLightProbes` reads the grids as a surface at that point reads them: the grid of the higher priority first, each one with its share and its fade.
+
+```lua
+local seen = world:sampleLightProbes(player.worldPosition)
+local up = seen.light:illuminance(m.vec3(0, 1, 0))
+if seen.complete and up.x + up.y + up.z < 0.5 then
+    guard:lose(player)
+end
+```
+
+The answer holds the light from every side in `light`, as harmonics along the axes of the world, and the part of the surroundings that the grids take in `share`. The rest, `1 - share`, belongs to the environment and to the ambient lights of the world, which the answer leaves out.
+
+Only baked probes answer, since the light that the renderer captures or gathers with rays stays on the GPU. Where such a grid reaches the point, `complete` is `false` and `light` lacks what that grid gives. An app then has three ways to go on:
+
+- It gives that grid baked `probes`, so the answer is whole. This fits a place that stands still.
+- It treats `light` as the least light that is there, and counts the lamps around the point itself.
+- It draws a small view at the point into a render target and reads its pixels back, which takes some frames.
+
+## Baked light of plugins
+
+A plugin that bakes light with a tool of its own brings it through two services of the [plugin contract](../tools/contract.md) from any language that calls C. The service `haylen.lighting3d.LightProbes3D` makes the light of a grid from a data view and gives it to the `lightProbeGrid3d` component of a node. The service `haylen.lighting3d.LightProfiles3D` makes the [profile](lighting.md#light-profiles) of a lamp from its shares or from the text of an IES file, which a light of `haylen.graphics3d.RenderWorlds3D` takes. The function `sampleLightProbes` of `RenderWorlds3D` answers the light at a point as `world:sampleLightProbes` does.
+
+```cpp
+#include "haylen/3d/lighting/LightProbes3DClient.hpp"
+#include "haylen/platform/DataViewsClient.hpp"
+
+// The numbers hold 27 floats for each probe, along x first, then along z and then along y.
+void lightRoom(const haylen::lighting3d::LightProbes3DClient& probes, const haylen::platform::DataViewsClient& views, HaylenOwner owner, std::span<const float> numbers, std::uint64_t tree, std::uint64_t node) {
+    const std::span<const std::byte> bytes = std::as_bytes(numbers);
+    varn_dataview* const harmonics = views.allocate(bytes.size());
+    views.write(harmonics, 0, bytes);
+    const HaylenHandle light = probes.create(owner, {.countX = 7, .countY = 3, .countZ = 5, .harmonics = harmonics});
+    views.release(harmonics);
+
+    // The component keeps the light, so the handle may go.
+    probes.setOfComponent(light, tree, node);
+    probes.release(light);
+}
+```
+
 ## Grids of nodes
 
 The `lightProbeGrid3d` component keeps a grid at a [node](nodes.md), so a room that a scene file holds brings its light. Its properties are the options of a grid. Before each frame draws, the engine places the grid at the world position and rotation of the node, with its `size` times the world scale of the node. A node that goes off hides its grid, and the grid leaves with its component, its node or its world.
@@ -204,7 +246,7 @@ A view takes at most 16 grids, where each level of a grid counts as one, and tho
 
 ## From C++
 
-The class `graphics3d::RenderWorld3D` holds the grids with `graphics3d::LightProbeGridInstance3D` handles, and `lighting3d::LightProbeGrid3D` holds the options of one. The function `Graphics3DPlugin::getLightProbeGridType` names the component type, and `setLightProbeGrid`, `getLightProbeGrid` and `refreshLightProbeGrid` of the plugin work on the grid of a component.
+The class `graphics3d::RenderWorld3D` holds the grids with `graphics3d::LightProbeGridInstance3D` handles, and `lighting3d::LightProbeGrid3D` holds the options of one. The function `Graphics3DPlugin::getLightProbeGridType` names the component type, and `setLightProbeGrid`, `getLightProbeGrid` and `refreshLightProbeGrid` of the plugin work on the grid of a component. The function `RenderWorld3D::sampleLightProbes` answers the light at a point.
 
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"

@@ -1,0 +1,335 @@
+{
+  "context": "lighting3d",
+  "documentation": "The baked light of 3D, which the built-in plugin `haylen.graphics3d` provides: the light of the probes of a grid and the profiles of lights, which plugins of every language make from their own bakes and measurements. The environments, the fog, the grids and the time of day themselves are components of nodes, which `haylen.nodes.Trees` adds, and the lights belong to nodes and to `haylen.graphics3d.RenderWorlds3D`.",
+  "luaModules": [
+    "haylen.lighting3d"
+  ],
+  "services": [
+    {
+      "name": "LightProbes3D",
+      "kind": "singleton",
+      "documentation": "The light that a tool or a plugin baked for the probes of a grid, kept until it is released or its owner ends. A `lightProbeGrid3d` component gives it in place of captures of the world, along its own axes.",
+      "lua": {
+        "reason": "Scripts make probes with `lighting3d.newLightProbes` and give them to a component with `graphics3d.setLightProbeGrid`."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "The probes that `create` makes.",
+          "fields": [
+            {
+              "name": "countX",
+              "type": "u32",
+              "documentation": "The probes along the x axis of the grid, from 2 to 64."
+            },
+            {
+              "name": "countY",
+              "type": "u32",
+              "documentation": "The probes along the y axis, from 2 to 64."
+            },
+            {
+              "name": "countZ",
+              "type": "u32",
+              "documentation": "The probes along the z axis, from 2 to 64. A grid holds 16384 probes at most."
+            },
+            {
+              "name": "harmonics",
+              "type": "view",
+              "documentation": "The light of each probe, along x first, then along z and then along y, as 27 floats: the red, green and blue radiance of each of the nine spherical harmonics in the order 1, y, z, x, xy, yz, 3z^2 - 1, xz and x^2 - y^2. The call copies them."
+            },
+            {
+              "name": "weights",
+              "type": "view",
+              "documentation": "How much each probe counts, a float from 0 to 1, where a probe inside a wall takes 0, or null for probes that all count."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes the probes of a grid of light that is already baked.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the probes, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The probes."
+            }
+          ],
+          "returns": {
+            "type": "handle<LightProbes3D>",
+            "documentation": "The handle of the probes."
+          }
+        },
+        {
+          "name": "setOfComponent",
+          "documentation": "Gives the `lightProbeGrid3d` component of a node the probes in place of captures of the world, or captures again for 0. The component keeps its box, its blend distance and its other properties. A saved node leaves the probes out.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "probes",
+              "type": "handle<LightProbes3D>",
+              "documentation": "The probes, or 0 for none."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree of 3D nodes."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            }
+          ]
+        },
+        {
+          "name": "getOfComponent",
+          "documentation": "Returns a handle of the baked probes of the `lightProbeGrid3d` component of a node. It fails with `notFound` for a component without baked probes.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree of 3D nodes."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<LightProbes3D>",
+            "documentation": "The handle, which `release` lets go."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns the probes as an object of the registered type `LightProbes3D`, which reaches a script as an object of `haylen.lighting3d`. The object is valid while the handle is, and a script keeps the probes itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "probes",
+              "type": "handle<LightProbes3D>",
+              "documentation": "The probes."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of the probes that a script or another plugin hands over as an object of the registered type `LightProbes3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the probes takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<LightProbes3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the probes go. The components that give their light keep it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "probes",
+              "type": "handle<LightProbes3D>",
+              "documentation": "The probes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "LightProfiles3D",
+      "kind": "singleton",
+      "documentation": "The distributions of the light of real luminaires, kept until they are released or their owners end, which the point lights of `haylen.graphics3d.RenderWorlds3D` shine by.",
+      "lua": {
+        "reason": "Scripts make profiles with `lighting3d.newLightProfile` and `lighting3d.newLightProfileFromSamples` or load them as the asset `lightProfile3d`."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "The profile that `create` makes.",
+          "fields": [
+            {
+              "name": "peakIntensity",
+              "type": "f32",
+              "documentation": "The intensity of the brightest direction in candela, above 0."
+            },
+            {
+              "name": "samples",
+              "type": "view",
+              "documentation": "The share of the peak intensity along each direction as 1024 floats from 0 to 1: 64 angles from the direction of the light to its back, each a row of 16 angles around a whole turn from its width axis. The call copies them."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a profile of its shares, such as those of a measurement in a format of its own.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the profile, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The profile."
+            }
+          ],
+          "returns": {
+            "type": "handle<LightProfile3D>",
+            "documentation": "The handle of the profile."
+          }
+        },
+        {
+          "name": "read",
+          "documentation": "Reads the text of an IES file of LM-63, as the asset type `lightProfile3d` does.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the profile, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The text of the file."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file, which the failures show."
+            }
+          ],
+          "returns": {
+            "type": "handle<LightProfile3D>",
+            "documentation": "The handle of the profile."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a profile as an object of the registered type `LightProfile3D`, which reaches a script as an object of `haylen.lighting3d`. The object is valid while the handle is, and a script keeps the profile itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "profile",
+              "type": "handle<LightProfile3D>",
+              "documentation": "The profile."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a profile that a script or another plugin hands over as an object of the registered type `LightProfile3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the profile takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<LightProfile3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a profile go. The lights that shine by it keep it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "profile",
+              "type": "handle<LightProfile3D>",
+              "documentation": "The profile."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

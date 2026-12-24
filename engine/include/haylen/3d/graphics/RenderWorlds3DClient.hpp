@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `00dc1a8095c44315481c43d576e1cab2fc459d8ceaa6096c1f44fb7d5fa897a2`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `37f3798b9b7ab4fe9c93401f0edd35554edd4262f3600b64c5cfba3f5207c4ff`.
 #pragma once
 
 #include <array>
@@ -262,6 +262,7 @@ class RenderWorlds3DClient final {
         float outerConeAngle{};
         haylen::math::Vec2 size{};
         haylen::math::Vec3 widthAxis{};
+        HaylenHandle profile{};
         HaylenHandle cookie{};
         bool castsShadows{};
         RenderWorlds3DClient::ShadowMethod shadowMethod{};
@@ -311,6 +312,7 @@ class RenderWorlds3DClient final {
             result.outerConeAngle = value.outerConeAngle;
             result.size = haylen::core::ContractValues::toC(value.size);
             result.widthAxis = haylen::core::ContractValues::toC(value.widthAxis);
+            result.profile = value.profile;
             result.cookie = value.cookie;
             result.castsShadows = value.castsShadows;
             result.shadowMethod = static_cast<std::uint32_t>(value.shadowMethod);
@@ -358,6 +360,7 @@ class RenderWorlds3DClient final {
             result.outerConeAngle = value.outerConeAngle;
             result.size = haylen::core::ContractValues::fromC(value.size);
             result.widthAxis = haylen::core::ContractValues::fromC(value.widthAxis);
+            result.profile = value.profile;
             result.cookie = value.cookie;
             result.castsShadows = value.castsShadows;
             result.shadowMethod = static_cast<RenderWorlds3DClient::ShadowMethod>(value.shadowMethod);
@@ -383,6 +386,32 @@ class RenderWorlds3DClient final {
             result.lensFlare = value.lensFlare;
             result.lightShafts = value.lightShafts;
             result.visible = value.visible;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The light that the grids of light probes give a point.
+    struct LightSample {
+        haylen::math::Vec3 illuminance{};
+        float share{};
+        bool complete{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DRenderWorlds3DLightSample toC(const LightSample& value) noexcept {
+            HaylenGraphics3DRenderWorlds3DLightSample result{};
+            result.header.type = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_SAMPLE_TYPE;
+            result.header.next = value.next;
+            result.illuminance = haylen::core::ContractValues::toC(value.illuminance);
+            result.share = value.share;
+            result.complete = value.complete;
+            return result;
+        }
+        [[nodiscard]] static LightSample fromC(const HaylenGraphics3DRenderWorlds3DLightSample& value) noexcept {
+            LightSample result;
+            result.illuminance = haylen::core::ContractValues::fromC(value.illuminance);
+            result.share = value.share;
+            result.complete = value.complete;
             result.next = value.header.next;
             return result;
         }
@@ -541,6 +570,14 @@ class RenderWorlds3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeLight(self, light, failure.getError());
         failure.check(code, kName, "removeLight");
+    }
+
+    [[nodiscard]] RenderWorlds3DClient::LightSample sampleLightProbes(HaylenHandle world, haylen::math::Vec3 point, haylen::math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics) const {
+        HaylenGraphics3DRenderWorlds3DLightSample result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->sampleLightProbes(self, world, haylen::core::ContractValues::toC(point), haylen::core::ContractValues::toC(normal), layers, harmonics, &result, failure.getError());
+        failure.check(code, kName, "sampleLightProbes");
+        return RenderWorlds3DClient::LightSample::fromC(result);
     }
 
     [[nodiscard]] HaylenInstance getInstance(HaylenHandle world) const {

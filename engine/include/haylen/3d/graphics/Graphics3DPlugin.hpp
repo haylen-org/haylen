@@ -128,6 +128,8 @@ class Cameras3DService;
 class DebugDraw3D;
 class Materials3DService;
 class MaterialTrack3D;
+class LightProbes3DService;
+class LightProfiles3DService;
 class Meshes3DService;
 class ModelCopies3D;
 class ModelPrefabs3D;
@@ -493,6 +495,8 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<Materials3DService> materialsService;
     std::unique_ptr<Meshes3DService> meshesService;
     std::unique_ptr<Models3DService> modelsService;
+    std::unique_ptr<LightProbes3DService> lightProbesService;
+    std::unique_ptr<LightProfiles3DService> lightProfilesService;
     std::unique_ptr<RenderWorlds3DService> renderWorldsService;
     std::unique_ptr<Cameras3DService> camerasService;
     std::unique_ptr<Views3DService> viewsService;

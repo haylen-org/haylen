@@ -6,6 +6,7 @@
 #include <format>
 #include <limits>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 #include "3d/graphics/ClipCap3D.hpp"
@@ -1735,6 +1736,60 @@ void RenderWorld3D::setLightProbeGrid(LightProbeGridInstance3D grid, const light
 
 const lighting3d::LightProbeGrid3D& RenderWorld3D::getLightProbeGrid(LightProbeGridInstance3D grid) const {
     return lightProbeGrids[placeOf(grid)].grid;
+}
+
+// A world holds few grids, so each turn looks for the one that comes next without a list of its own.
+RenderWorld3D::LightProbeSample RenderWorld3D::sampleLightProbes(math::Vec3 point, std::uint32_t readerLayers) const {
+    if (!point.isFinite()) {
+        throw std::invalid_argument("The point at which light probes are read must hold finite numbers.");
+    }
+
+    // clang-format off
+    const auto comesBefore = [](const LightProbeGrid& first, const LightProbeGrid& second) {
+        const float firstVolume = first.grid.size.x * first.grid.size.y * first.grid.size.z;
+        const float secondVolume = second.grid.size.x * second.grid.size.y * second.grid.size.z;
+        return std::tuple(-static_cast<std::int64_t>(first.grid.priority), firstVolume, first.turn) < std::tuple(-static_cast<std::int64_t>(second.grid.priority), secondVolume, second.turn);
+    };
+    // clang-format on
+
+    LightProbeSample sample;
+    float left = 1.0F;
+    const LightProbeGrid* last = nullptr;
+    while (left > 0.0F) {
+        const LightProbeGrid* next = nullptr;
+        for (const LightProbeGrid& held : lightProbeGrids) {
+            const bool follows = last == nullptr || comesBefore(*last, held);
+            if (held.grid.visible && (held.grid.layers & readerLayers) != 0 && follows && (next == nullptr || comesBefore(held, *next))) {
+                next = &held;
+            }
+        }
+
+        if (next == nullptr) {
+            break;
+        }
+
+        last = next;
+        const float share = next->grid.getShare(point) * left;
+        if (share <= 0.0F) {
+            continue;
+        }
+
+        if (next->grid.probes) {
+            const std::optional<lighting3d::LightHarmonics3D> light = next->grid.sample(point);
+            if (!light) {
+                continue;
+            }
+
+            sample.light.add(*light, share);
+        } else {
+            sample.complete = false;
+        }
+
+        left -= share;
+    }
+
+    sample.share = 1.0F - left;
+    return sample;
 }
 
 void RenderWorld3D::refreshLightProbeGrid(LightProbeGridInstance3D grid) {

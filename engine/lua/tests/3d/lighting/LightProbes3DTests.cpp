@@ -67,4 +67,34 @@ TEST_F(LightProbes3DTest, ProbesTakeTheirLightFromAListOrABuffer) {
     EXPECT_NE(lua("lighting3d.newLightProbes({count = 2})").find("Unknown option \"count\"."), std::string::npos);
 }
 
+TEST_F(LightProbes3DTest, AWorldTellsTheBakedLightAtAPoint) {
+    // clang-format off
+    fixture.runLua(R"(
+        world = require('haylen.graphics3d').renderWorld(require('haylen.nodes').newWorld())
+        numbers = collections.newFloatBuffer(8 * 27)
+        for probe = 0, 7 do
+            numbers[probe * 27 + 3 * 3 + 1] = 1
+        end
+        world:addLightProbeGrid({size = m.vec3(2, 2, 2), blendDistance = 1, layers = 2, probes = lighting3d.newLightProbes({harmonics = numbers}), rotation = m.fromAxisAngle(m.vec3(0, 1, 0), math.pi / 2)})
+        seen = world:sampleLightProbes(m.vec3(1.5, 0, 0))
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return f(seen.share, seen.light.colors[3].x, math.abs(seen.light.colors[4].x)) .. ' ' .. tostring(seen.complete)"), "0.50 -0.50 0.00 true");
+    EXPECT_EQ(lua("return f(world:sampleLightProbes(m.vec3(0, 0, 0), {layers = 1}).share)"), "0.00");
+    EXPECT_EQ(lua("return f(seen.light:rotated(m.fromAxisAngle(m.vec3(0, 1, 0), -math.pi / 2)).colors[4].x)"), "0.50");
+}
+
+TEST_F(LightProbes3DTest, AProfileKeepsTheSharesThatItIsMadeOf) {
+    // clang-format off
+    fixture.runLua(R"(
+        samples = {}
+        for index = 1, 1024 do samples[index] = index <= 512 and 1 or 0 end
+        profile = lighting3d.newLightProfileFromSamples({peakIntensity = 800, samples = samples})
+        copy = lighting3d.newLightProfileFromSamples({peakIntensity = 800, samples = profile:samples()})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return f(profile.peakIntensity, copy:sample(0, 0), copy:sample(math.pi, 0))"), "800.00 1.00 0.00");
+    EXPECT_NE(lua("lighting3d.newLightProfileFromSamples({peakIntensity = 1, samples = {1}})").find("A light profile holds 1024 shares, 16 angles around its direction for each of 64 angles from it, and not 1."), std::string::npos);
+}
+
 } // namespace haylen::lua::lighting3d

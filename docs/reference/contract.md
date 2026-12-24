@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 406 of the contract.
+The engine follows version 407 of the contract.
 
 ## The context ai
 
@@ -7906,6 +7906,7 @@ In Lua: Scripts take the render world of a world of nodes with `graphics3d.rende
 | `addLight(world: handle<RenderWorld3D>, light: struct<Light>, owner: owner)` | `handle<Light3D>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a light to a world. |
 | `setLight(light: handle<Light3D>, value: struct<Light>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a light, from the next frame. |
 | `removeLight(light: handle<Light3D>)` | Nothing | `frame` | `stale` | Takes a light out of its world. |
+| `sampleLightProbes(world: handle<RenderWorld3D>, point: vec3, normal: vec3, layers: u32, harmonics: view)` | `struct<LightSample>` | `frame` | `invalid`, `stale` | Reads the light that the baked grids of light probes give a point, as the renderer reads them for a surface, such as to light what a plugin draws itself or to tell how well a character is seen. |
 | `getInstance(world: handle<RenderWorld3D>)` | `instance` | `frame` | `stale` | Returns a render world as an object of the registered type `RenderWorld3D`, which reaches a script as a world of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the render world itself for as long as it needs it. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<RenderWorld3D>` | `frame` | `invalid`, `stale` | Returns a handle of a render world that a script or another plugin hands over as an object of the registered type `RenderWorld3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render world takes its handle here. |
 | `release(world: handle<RenderWorld3D>)` | Nothing | `frame` | `stale` | Lets a world go with the instances and the lights that plugins added to it, once nothing else holds it. A world of a tree keeps what was added until its owners end. |
@@ -8063,6 +8064,7 @@ A light of a render world. A plugin starts from the light of `getDefaultLight` a
 | `outerConeAngle` | `f32` | The angle in radians from the middle of the cone where the light ends. |
 | `size` | `vec2` | The width and the height of an area light in meters, or the size of a tile of the cookie of a directional light. |
 | `widthAxis` | `vec3` | The direction of the width of an area light or of a cookie. |
+| `profile` | `handle<lighting3d.LightProfiles3D.LightProfile3D>` | The distribution of a point light, whose direction and width axis turn it, or 0 for a light that shines alike to every side. The light keeps it after its handle is released. |
 | `cookie` | `handle<graphics.Textures.Texture>` | The picture that a directional, point or spot light shines through, or 0 for none. The light keeps it after its handle is released. |
 | `castsShadows` | `bool` | Whether a directional, point or spot light casts shadows. |
 | `shadowMethod` | `enum<ShadowMethod>` | How the light casts them. |
@@ -8088,6 +8090,16 @@ A light of a render world. A plugin starts from the light of `getDefaultLight` a
 | `lensFlare` | `bool` | Whether the light shows a flare of the lens. |
 | `lightShafts` | `bool` | Whether the light shows shafts through what covers it. |
 | `visible` | `bool` | Whether the light shines. |
+
+#### The struct `RenderWorlds3D.LightSample` of graphics3d
+
+The light that the grids of light probes give a point.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `illuminance` | `vec3` | The light on a surface at the point that faces the normal, in lux of each channel in linear light, times the shares of the grids. |
+| `share` | `f32` | The share that the grids take of the light around the point, from 0 to 1, which leaves the rest to the environment and to the ambient and hemisphere lights. |
+| `complete` | `bool` | Whether every grid around the point gave its light. It is false where a grid that the renderer captures or traces reaches the point, whose light stays on the GPU. |
 
 ### `haylen.graphics3d.ToneMappings3D`
 
@@ -8940,6 +8952,62 @@ What asks for the light at a point.
 | `lightMask` | `u32` | The light mask of a draw at the point, in the lowest 8 bits, such as 1 for a draw that names none. |
 | `layer` | `i32` | The layer of a draw at the point. |
 | `shadows` | `bool` | Whether the occluders of the tree shade the point. |
+
+## The context lighting3d
+
+The baked light of 3D, which the built-in plugin `haylen.graphics3d` provides: the light of the probes of a grid and the profiles of lights, which plugins of every language make from their own bakes and measurements. The environments, the fog, the grids and the time of day themselves are components of nodes, which `haylen.nodes.Trees` adds, and the lights belong to nodes and to `haylen.graphics3d.RenderWorlds3D`.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.lighting3d`.
+
+### `haylen.lighting3d.LightProbes3D`
+
+A singleton service. The light that a tool or a plugin baked for the probes of a grid, kept until it is released or its owner ends. A `lightProbeGrid3d` component gives it in place of captures of the world, along its own axes. The C++ layer calls it through `lighting3d::LightProbes3DClient` and implements it through `lighting3d::LightProbes3DProvider`.
+
+In Lua: Scripts make probes with `lighting3d.newLightProbes` and give them to a component with `graphics3d.setLightProbeGrid`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<LightProbes3D>` | `frame` | `invalid`, `unsupported` | Makes the probes of a grid of light that is already baked. |
+| `setOfComponent(probes: handle<LightProbes3D>, tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Gives the `lightProbeGrid3d` component of a node the probes in place of captures of the world, or captures again for 0. The component keeps its box, its blend distance and its other properties. A saved node leaves the probes out. |
+| `getOfComponent(tree: u64, node: u64, owner: owner)` | `handle<LightProbes3D>` | `frame` | `notFound`, `stale`, `invalid` | Returns a handle of the baked probes of the `lightProbeGrid3d` component of a node. It fails with `notFound` for a component without baked probes. |
+| `getInstance(probes: handle<LightProbes3D>)` | `instance` | `frame` | `stale` | Returns the probes as an object of the registered type `LightProbes3D`, which reaches a script as an object of `haylen.lighting3d`. The object is valid while the handle is, and a script keeps the probes itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<LightProbes3D>` | `frame` | `invalid`, `stale` | Returns a handle of the probes that a script or another plugin hands over as an object of the registered type `LightProbes3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the probes takes its handle here. |
+| `release(probes: handle<LightProbes3D>)` | Nothing | `frame` | `stale` | Lets the probes go. The components that give their light keep it. |
+
+#### The struct `LightProbes3D.Options` of lighting3d
+
+The probes that `create` makes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `countX` | `u32` | The probes along the x axis of the grid, from 2 to 64. |
+| `countY` | `u32` | The probes along the y axis, from 2 to 64. |
+| `countZ` | `u32` | The probes along the z axis, from 2 to 64. A grid holds 16384 probes at most. |
+| `harmonics` | `view` | The light of each probe, along x first, then along z and then along y, as 27 floats: the red, green and blue radiance of each of the nine spherical harmonics in the order 1, y, z, x, xy, yz, 3z^2 - 1, xz and x^2 - y^2. The call copies them. |
+| `weights` | `view` | How much each probe counts, a float from 0 to 1, where a probe inside a wall takes 0, or null for probes that all count. |
+
+### `haylen.lighting3d.LightProfiles3D`
+
+A singleton service. The distributions of the light of real luminaires, kept until they are released or their owners end, which the point lights of `haylen.graphics3d.RenderWorlds3D` shine by. The C++ layer calls it through `lighting3d::LightProfiles3DClient` and implements it through `lighting3d::LightProfiles3DProvider`.
+
+In Lua: Scripts make profiles with `lighting3d.newLightProfile` and `lighting3d.newLightProfileFromSamples` or load them as the asset `lightProfile3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<LightProfile3D>` | `frame` | `invalid`, `unsupported` | Makes a profile of its shares, such as those of a measurement in a format of its own. |
+| `read(owner: owner, text: string, name: string)` | `handle<LightProfile3D>` | `frame` | `invalid` | Reads the text of an IES file of LM-63, as the asset type `lightProfile3d` does. |
+| `getInstance(profile: handle<LightProfile3D>)` | `instance` | `frame` | `stale` | Returns a profile as an object of the registered type `LightProfile3D`, which reaches a script as an object of `haylen.lighting3d`. The object is valid while the handle is, and a script keeps the profile itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<LightProfile3D>` | `frame` | `invalid`, `stale` | Returns a handle of a profile that a script or another plugin hands over as an object of the registered type `LightProfile3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the profile takes its handle here. |
+| `release(profile: handle<LightProfile3D>)` | Nothing | `frame` | `stale` | Lets a profile go. The lights that shine by it keep it. |
+
+#### The struct `LightProfiles3D.Options` of lighting3d
+
+The profile that `create` makes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `peakIntensity` | `f32` | The intensity of the brightest direction in candela, above 0. |
+| `samples` | `view` | The share of the peak intensity along each direction as 1024 floats from 0 to 1: 64 angles from the direction of the light to its back, each a row of 16 angles around a whole turn from its width axis. The call copies them. |
 
 ## The context localization
 

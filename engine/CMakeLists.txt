@@ -484,6 +484,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/EventBus.cpp
   src/core/ExceptionText.cpp
   src/core/FailureList.cpp
+  src/core/ContractViews.cpp
   src/core/FloatBuffer.cpp
   src/core/FrameClock.cpp
   src/core/FrameQueue.cpp
@@ -1984,6 +1985,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshStream3D.cpp
     src/3d/graphics/MeshBooleans3D.cpp
     src/3d/graphics/MeshTools3D.cpp
+    src/3d/graphics/LightProbes3DService.cpp
+    src/3d/graphics/LightProfiles3DService.cpp
     src/3d/graphics/Meshes3DService.cpp
     src/3d/graphics/Mirror3D.cpp
     src/3d/graphics/Model3D.cpp

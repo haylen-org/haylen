@@ -26,6 +26,8 @@
 #include "3d/graphics/GuiPanels3DService.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
 #include "3d/graphics/LightProbeGridComponent3D.hpp"
+#include "3d/graphics/LightProbes3DService.hpp"
+#include "3d/graphics/LightProfiles3DService.hpp"
 #include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/LodGroupComponent3D.hpp"
 #include "3d/graphics/MaterialFile3D.hpp"
@@ -122,7 +124,7 @@
 
 namespace haylen::graphics3d {
 
-Graphics3DPlugin::Graphics3DPlugin() : guiPanelsService(std::make_unique<GuiPanels3DService>(*this)), materialsService(std::make_unique<Materials3DService>()), meshesService(std::make_unique<Meshes3DService>()), modelsService(std::make_unique<Models3DService>(*this, *meshesService, *materialsService)), renderWorldsService(std::make_unique<RenderWorlds3DService>(*this, *meshesService, *modelsService, *materialsService)), camerasService(std::make_unique<Cameras3DService>(*this)), viewsService(std::make_unique<Views3DService>(renderer, *renderWorldsService, *camerasService, *materialsService)), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
+Graphics3DPlugin::Graphics3DPlugin() : guiPanelsService(std::make_unique<GuiPanels3DService>(*this)), materialsService(std::make_unique<Materials3DService>()), meshesService(std::make_unique<Meshes3DService>()), modelsService(std::make_unique<Models3DService>(*this, *meshesService, *materialsService)), lightProbesService(std::make_unique<LightProbes3DService>(*this)), lightProfilesService(std::make_unique<LightProfiles3DService>()), renderWorldsService(std::make_unique<RenderWorlds3DService>(*this, *meshesService, *modelsService, *materialsService, *lightProfilesService)), camerasService(std::make_unique<Cameras3DService>(*this)), viewsService(std::make_unique<Views3DService>(renderer, *renderWorldsService, *camerasService, *materialsService)), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
 
 Graphics3DPlugin::~Graphics3DPlugin() = default;
 
@@ -135,6 +137,8 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(Materials3DClient::kName, materialsService->getObject());
     definition.provide(Meshes3DClient::kName, meshesService->getObject());
     definition.provide(Models3DClient::kName, modelsService->getObject());
+    definition.provide(lighting3d::LightProbes3DClient::kName, lightProbesService->getObject());
+    definition.provide(lighting3d::LightProfiles3DClient::kName, lightProfilesService->getObject());
     definition.provide(RenderWorlds3DClient::kName, renderWorldsService->getObject());
     definition.provide(Cameras3DClient::kName, camerasService->getObject());
     definition.provide(Views3DClient::kName, viewsService->getObject());
@@ -184,6 +188,8 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Material3D>();
     engine.getTypes().add<Mesh3D>();
     engine.getTypes().add<Model3D>();
+    engine.getTypes().add<lighting3d::LightProbes3D>();
+    engine.getTypes().add<lighting3d::LightProfile3D>();
     engine.getTypes().add<RenderWorld3D>();
     engine.getTypes().add<Camera3D>();
     shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
@@ -194,6 +200,8 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     materialsService->start(engine);
     meshesService->start(engine);
     modelsService->start(engine);
+    lightProbesService->start(engine);
+    lightProfilesService->start(engine);
     renderWorldsService->start(engine);
     camerasService->start(engine);
     viewsService->start(engine);
@@ -726,6 +734,8 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     behaviorOperations.removeAdded();
     cameraControls->stop();
     renderWorldsService->stop();
+    lightProbesService->stop();
+    lightProfilesService->stop();
     camerasService->stop();
     modelsService->stop();
     meshesService->stop();

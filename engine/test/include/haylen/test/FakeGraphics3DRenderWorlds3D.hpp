@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `be0f497795e78490c62fe5a322264505f24e14ba0b7d7aab7eb1d6301652371c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e9d6f51a32b13de05cea090bd3680aab6037281c88359bab01f75d99716f4239`.
 #pragma once
 
 #include <functional>
@@ -34,6 +34,7 @@ class FakeGraphics3DRenderWorlds3D final : public haylen::graphics3d::RenderWorl
         std::function<HaylenHandle(HaylenHandle world, const haylen::graphics3d::RenderWorlds3DClient::Light& light, HaylenOwner owner)> addLight;
         std::function<void(HaylenHandle light, const haylen::graphics3d::RenderWorlds3DClient::Light& value)> setLight;
         std::function<void(HaylenHandle light)> removeLight;
+        std::function<haylen::graphics3d::RenderWorlds3DClient::LightSample(HaylenHandle world, haylen::math::Vec3 point, haylen::math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics)> sampleLightProbes;
         std::function<HaylenInstance(HaylenHandle world)> getInstance;
         std::function<HaylenHandle(HaylenInstance instance, HaylenOwner owner)> fromInstance;
         std::function<void(HaylenHandle world)> release;
@@ -194,6 +195,14 @@ class FakeGraphics3DRenderWorlds3D final : public haylen::graphics3d::RenderWorl
         if (answers.removeLight) {
             answers.removeLight(light);
         }
+    }
+
+    [[nodiscard]] haylen::graphics3d::RenderWorlds3DClient::LightSample sampleLightProbes(HaylenHandle world, haylen::math::Vec3 point, haylen::math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics) override {
+        calls.emplace_back("sampleLightProbes");
+        if (answers.sampleLightProbes) {
+            return answers.sampleLightProbes(world, point, normal, layers, harmonics);
+        }
+        return {};
     }
 
     [[nodiscard]] HaylenInstance getInstance(HaylenHandle world) override {

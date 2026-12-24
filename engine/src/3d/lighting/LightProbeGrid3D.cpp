@@ -99,6 +99,44 @@ math::Vec3 LightProbeGrid3D::getLevelCell(int level) const noexcept {
     return getLevelSize(level) / math::Vec3{static_cast<float>(held[0] - 1), static_cast<float>(held[1] - 1), static_cast<float>(held[2] - 1)};
 }
 
+// Each level takes its share of what the smaller ones left. A level of several also fades over its last cells, inside its box.
+float LightProbeGrid3D::getShare(math::Vec3 point) const noexcept {
+    const math::Vec3 place = math::Quat{-rotation.x, -rotation.y, -rotation.z, rotation.w}.rotate(point - position);
+    const math::Vec3 across{std::abs(place.x), std::abs(place.y), std::abs(place.z)};
+    const int held = getLevelCount();
+    float left = 1.0F;
+    for (int level = 0; level < held; ++level) {
+        const math::Vec3 inner = getLevelSize(level) * 0.5F - across;
+        const float outside = math::Vec3{std::max(-inner.x, 0.0F), std::max(-inner.y, 0.0F), std::max(-inner.z, 0.0F)}.getLength();
+        float share = outside <= 0.0F ? 1.0F : 0.0F;
+        if (held > 1) {
+            const math::Vec3 cells = inner / getLevelCell(level);
+            share = std::clamp(std::min({cells.x, cells.y, cells.z}), 0.0F, 1.0F);
+        } else if (outside > 0.0F && blendDistance > 0.0F) {
+            share = std::max(1.0F - outside / blendDistance, 0.0F);
+        }
+
+        left *= 1.0F - share;
+    }
+
+    return 1.0F - left;
+}
+
+std::optional<LightHarmonics3D> LightProbeGrid3D::sample(math::Vec3 point) const {
+    if (!probes) {
+        return std::nullopt;
+    }
+
+    const math::Vec3 place = math::Quat{-rotation.x, -rotation.y, -rotation.z, rotation.w}.rotate(point - position) / size + math::Vec3{0.5F, 0.5F, 0.5F};
+    if (!probes->isLit(place)) {
+        return std::nullopt;
+    }
+
+    LightHarmonics3D light;
+    light.add(probes->sample(place).getRotated(rotation), intensity);
+    return light;
+}
+
 float LightProbeGrid3D::getReach(int level) const noexcept {
     const float slack = getLevelCount() > 1 ? getLevelCell(level).getLength() * kLevelSlack : 0.0F;
     return getLevelSize(level).getLength() * 0.5F + std::max(slack, blendDistance);

@@ -33,6 +33,7 @@ class LightHarmonics3DBinding final {
 
     // The light of a surface that faces a direction with `harmonics:illuminance(normal)`.
     static int getIlluminance(lua_State* L);
+    static int getRotated(lua_State* L);
     static int equal(lua_State* L);
 };
 

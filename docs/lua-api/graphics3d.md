@@ -5003,6 +5003,21 @@ local hall = world:addLightProbeGrid({position = m.vec3(0, 1.5, 0), size = m.vec
 print(world.lightProbeGridCount) -- 1
 ```
 
+### world:sampleLightProbes(point, options)
+
+Returns the light that the grids of light probes give the `point`, a `Vec3` in meters, as the [light probes guide](../3d/light-probes.md#the-light-at-a-point) explains. The option `layers` names the layers of what reads the light, every layer by default, and a grid counts when its `layers` share a bit with them. An unknown key raises `Unknown option "<key>".`, and a point that is not finite raises `The point at which light probes are read must hold finite numbers.`. The answer is a table:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `light` | [`LightHarmonics3D`](lighting3d.md#lightharmonics3d) | The light of the baked grids from every side along the axes of the world, each times its share. |
+| `share` | number | The part of the light around the point that the grids take, from 0 to 1. |
+| `complete` | boolean | Whether every grid that reaches the point gave its light. It is `false` for a grid that the renderer captures or that follows its world with rays, whose light stays on the GPU. |
+
+```lua
+local seen = world:sampleLightProbes(m.vec3(0, 1, 0))
+print(seen.share, seen.light:illuminance(m.vec3(0, 1, 0)).x)
+```
+
 ### world:removeLightProbeGrid(grid)
 
 Removes a grid of light probes of the world. The grid then reads `valid` as `false`, and its other properties raise `The grid of light probes is not in this render world, since it was removed or belongs to another world.` A grid of another world raises `This grid of light probes belongs to another render world.`

@@ -26,12 +26,13 @@ namespace haylen::graphics3d {
 class Graphics3DPlugin;
 class Materials3DService;
 class Meshes3DService;
+class LightProfiles3DService;
 class Models3DService;
 
 // The provider of `haylen.graphics3d.RenderWorlds3D`, which keeps the worlds of plugins, and the instances and the lights that plugins added to any world, by their handles until they are removed or their owners end.
 class RenderWorlds3DService final : public RenderWorlds3DProvider {
   public:
-    RenderWorlds3DService(Graphics3DPlugin& graphics, const Meshes3DService& meshSource, const Models3DService& modelSource, const Materials3DService& materialSource) noexcept : plugin(graphics), meshes(meshSource), models(modelSource), materials(materialSource) {}
+    RenderWorlds3DService(Graphics3DPlugin& graphics, const Meshes3DService& meshSource, const Models3DService& modelSource, const Materials3DService& materialSource, const LightProfiles3DService& profileSource) noexcept : plugin(graphics), meshes(meshSource), models(modelSource), materials(materialSource), profiles(profileSource) {}
 
     // Takes the engine, whose kernel turns the owners of the contract into lifetimes, once the plugin starts.
     void start(core::Engine& owner) noexcept {
@@ -65,6 +66,7 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     [[nodiscard]] HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) override;
     void setLight(HaylenHandle light, const RenderWorlds3DClient::Light& value) override;
     void removeLight(HaylenHandle light) override;
+    [[nodiscard]] RenderWorlds3DClient::LightSample sampleLightProbes(HaylenHandle world, math::Vec3 point, math::Vec3 normal, std::uint32_t layers, varn_dataview* harmonics) override;
     [[nodiscard]] HaylenInstance getInstance(HaylenHandle world) override;
     [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) override;
     void release(HaylenHandle world) override;
@@ -125,6 +127,7 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     const Meshes3DService& meshes;
     const Models3DService& models;
     const Materials3DService& materials;
+    const LightProfiles3DService& profiles;
     core::Engine* engine = nullptr;
 
     core::OwnedEntries<Held> worlds{[](const Held&) {}};

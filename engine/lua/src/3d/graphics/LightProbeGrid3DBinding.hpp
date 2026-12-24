@@ -29,11 +29,16 @@ class LightProbeGrid3DBinding final {
     static int removeLightProbeGrid(lua_State* L);
     static int getLightProbeGridCount(lua_State* L);
 
+    // Reads the baked light at a point with `world:sampleLightProbes(point, {layers})` and returns `{light, share, complete}`, whose light is a `LightHarmonics3D`.
+    static int sampleLightProbes(lua_State* L);
+
     // Gives a `lightProbeGrid3d` component of a 3D node the grid of a table of options with `graphics3d.setLightProbeGrid(component, options)`, whose position and rotation come from the node, and captures the world again for it with `graphics3d.refreshLightProbeGrid(component)`.
     static int setLightProbeGrid(lua_State* L);
     static int refreshLightProbeGrid(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 1> kSampleFields{"layers"};
+
     static constexpr std::array<std::string_view, 23> kFields{"position", "rotation", "size", "counts", "levels", "blendDistance", "normalBias", "intensity", "priority", "resolution", "update", "updateInterval", "probesPerFrame", "bounces", "raysPerProbe", "hysteresis", "layers", "captureLayers", "nearPlane", "farPlane", "clearColor", "visible", "probes"};
 
     [[nodiscard]] static haylen::lighting3d::LightProbeGrid3D readOptions(lua_State* L, int index);
