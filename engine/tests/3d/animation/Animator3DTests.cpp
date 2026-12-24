@@ -1089,7 +1089,7 @@ TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
 
     // A crossfade into a clip that leaves the target unkeyed blends it toward the rest that the track reports, and hands the track the rest once the fade ends.
     glow.rest = {2.0F, 0.0F, 0.0F, 0.0F};
-    animator.setClip("glowing");
+    animator.setTime(0.0F);
     for (int frame = 0; frame < 5; ++frame) {
         update(*tree, 0.1F);
     }
