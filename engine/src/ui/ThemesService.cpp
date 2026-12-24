@@ -20,8 +20,7 @@ HaylenHandle ThemesService::add(std::string_view definition, std::string_view ba
     const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     try {
         const core::Json document = core::JsonReader::parseSubject(definition, kSubject);
-        Theme theme = ui.readTheme(*engine, core::JsonReader::fromSubject(document, std::string(kSubject)), base.empty() ? Ui::kDefaultTheme : base);
-        return handles.add(ui.addTheme(std::move(theme), lifetime));
+        return handles.add(ui.deriveTheme(*engine, core::JsonReader::fromSubject(document, std::string(kSubject)), base.empty() ? Ui::kDefaultTheme : base, lifetime).connection);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }

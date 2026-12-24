@@ -67,6 +67,7 @@
 #include "haylen/ui/style/Shadow.hpp"
 #include "haylen/ui/style/TextStyle.hpp"
 #include "ui/AccessibilityActions.hpp"
+#include "ui/DerivedThemes.hpp"
 #include "ui/GuiHost.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PixelReads.hpp"
@@ -83,7 +84,7 @@
 
 namespace haylen::ui {
 
-Ui::Ui() {
+Ui::Ui() : derivedThemes(std::make_unique<ui::DerivedThemes>()) {
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
         const auto added = std::make_shared<const ui::Theme>(std::move(theme));
         themes.add(added->getName(), added, {});
@@ -1206,6 +1207,12 @@ void Ui::checkComponentStyles(const ui::Theme& theme) const {
 }
 
 core::Connection Ui::addTheme(ui::Theme theme, core::Lifetime lifetime) {
+    core::Connection connection = placeTheme(std::move(theme), std::move(lifetime)).connection;
+    noticeThemes();
+    return connection;
+}
+
+Ui::AddedTheme Ui::placeTheme(ui::Theme theme, core::Lifetime lifetime) {
     if (theme.getName() == ui::Theme::kDebugName) {
         throw std::invalid_argument("The theme name \"debug\" belongs to the windows of the debug tools. Give the theme another name.");
     }
@@ -1228,8 +1235,7 @@ core::Connection Ui::addTheme(ui::Theme theme, core::Lifetime lifetime) {
         sounds->load(*added);
     }
 
-    noticeThemes();
-    return connection;
+    return {.theme = added, .connection = std::move(connection)};
 }
 
 void Ui::noticeThemes() {
@@ -1238,7 +1244,16 @@ void Ui::noticeThemes() {
         return;
     }
 
-    themesRevision = revision;
+    // The themes over the ones that changed build again first, so each name changes what shows once.
+    // clang-format off
+    derivedThemes->follow(themes, [this](const core::JsonReader& definition, const ui::Theme& base) {
+        ui::Theme built = buildTheme(*owner, definition, base);
+        checkComponentStyles(built);
+        sounds->load(built);
+        return built;
+    });
+    // clang-format on
+    themesRevision = themes.getRevision();
     const std::shared_ptr<const ui::Theme>& standard = *themes.find(kDefaultTheme);
     for (auto& [name, answered] : answeredThemes) {
         const std::shared_ptr<const ui::Theme>* found = themes.find(name);
@@ -1412,14 +1427,27 @@ std::vector<std::string> Ui::getThemes() const {
     return names;
 }
 
-ui::Theme Ui::readTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base) {
-    const ui::Theme* baseTheme = findTheme(base);
-    if (baseTheme == nullptr) {
+Ui::AddedTheme Ui::deriveTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base, core::Lifetime lifetime) {
+    const std::shared_ptr<const ui::Theme>* found = themes.find(base);
+    if (found == nullptr) {
         throw std::invalid_argument("The UI has no theme named \"" + std::string(base) + "\" to start from.");
     }
 
+    const std::shared_ptr<const ui::Theme> from = *found;
+    ui::Theme theme = buildTheme(engine, definition, *from);
+    derivedThemes->requireNoCircle(themes, theme.getName(), base);
+    AddedTheme added = placeTheme(std::move(theme), std::move(lifetime));
+    derivedThemes->add(added.theme, from, definition, std::string(base), added.connection);
+    noticeThemes();
+
+    // A theme that covers its own base builds again over the one that it covers, once the one of its name before it left.
+    const std::shared_ptr<const ui::Theme>* answering = themes.find(added.theme->getName());
+    return {.theme = answering != nullptr ? *answering : added.theme, .connection = std::move(added.connection)};
+}
+
+ui::Theme Ui::buildTheme(core::Engine& engine, const core::JsonReader& definition, const ui::Theme& base) {
     // clang-format off
-    ui::Theme theme = ui::Theme::fromJson(definition, *baseTheme, [this, &engine](std::string_view path, graphics::Texture::Options options) {
+    ui::Theme theme = ui::Theme::fromJson(definition, base, [this, &engine](std::string_view path, graphics::Texture::Options options) {
         return images->isVector(path) ? std::nullopt : std::optional(engine.getAssets().load<graphics::Texture>("texture", path, graphics::TextureAssetOptions::write(options)));
     });
     // clang-format on
@@ -1449,10 +1477,7 @@ ui::Theme Ui::readTheme(core::Engine& engine, const core::JsonReader& definition
 }
 
 std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base, core::Lifetime lifetime) {
-    ui::Theme theme = readTheme(engine, definition, base);
-    std::string name = theme.getName();
-    addTheme(std::move(theme), std::move(lifetime));
-    return name;
+    return deriveTheme(engine, definition, base, std::move(lifetime)).theme->getName();
 }
 
 std::string Ui::loadTheme(core::Engine& engine, std::string_view path, std::string_view base) {

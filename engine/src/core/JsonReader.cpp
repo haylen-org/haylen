@@ -24,6 +24,10 @@ JsonReader JsonReader::fromSection(const Json& section, std::string_view file, s
     return {section, std::string(file), std::string(key), true};
 }
 
+JsonReader JsonReader::over(const Json& copy) const {
+    return {copy, document, path, file};
+}
+
 JsonReader JsonReader::fromTable(const Json& root, std::string_view function) {
     return fromSubject(root, "table of \"" + std::string(function) + "\"");
 }

@@ -3276,11 +3276,12 @@ print(table.concat(ui.themes(), ', '))
 
 #### ui.loadTheme(path, base)
 
-Loads a [theme file](#theme-files) from the package assets as the asset type `theme` of [`haylen.assets`](assets.md#asset-types) and registers the theme under its name. The theme starts as a copy of the registered theme `base`, which is `'dark'` by default, so the file lists only what it changes. The images of its surfaces and the fonts that `fontFiles` lists load first, and the function registers those fonts. A theme with the name of a registered theme replaces it, and when that theme is active, the change shows at once. The UI keeps the asset while the app runs, so hot reload builds the theme again whenever its file changes. It returns the theme name and does not switch to it.
+Loads a [theme file](#theme-files) from the package assets as the asset type `theme` of [`haylen.assets`](assets.md#asset-types) and registers the theme under its name. The theme starts from the registered theme `base`, which is `'dark'` by default, so the file lists only what it changes. It builds again whenever another theme answers the name of its base, such as after a hot reload of the file of the base, through any number of bases. Once no theme of that name is left, it keeps its look and the log says so, until one comes back. The images of its surfaces and the fonts that `fontFiles` lists load first, and the function registers those fonts. A theme with the name of a registered theme replaces it, and when that theme is active, the change shows at once. The UI keeps the asset while the app runs, so hot reload builds the theme again whenever its file changes. It returns the theme name and does not switch to it.
 
 These errors can happen:
 
 - An unknown base raises `The UI has no theme named "<base>" to start from.`.
+- A base that starts from a theme of the same name itself raises `The theme "<name>" cannot start from the theme "<base>", which starts from "<name>" itself. Give one of them another base.`. A theme with the name of its own base starts from the one whose place it takes.
 - A font role that names an unknown font raises `The theme "<name>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".`.
 - A missing file raises the error of the asset system, and an invalid file raises the errors of [theme files](#theme-files).
 
@@ -3293,7 +3294,7 @@ ui.setTheme(name)
 
 #### ui.addTheme(definition, base, options)
 
-Registers a theme from a Lua table in the [theme file](#theme-files) format, the way `ui.loadTheme` registers a file. The theme starts as a copy of the registered theme `base`, which is `'dark'` by default. It returns the theme name and does not switch to it. The table `options` takes `owner`, a table or a userdata, and the theme ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none. The theme added last under a name answers, and the one before it answers again once that one ends, while a theme without an owner takes the place of the one without an owner that its name had. The UI keeps the name that the app chose, so it draws the theme `dark` once the last theme of that name ends, with a line in the log, and shows a theme of the name again once one is added. It raises the errors of `ui.loadTheme`, and a `definition` that is not a table raises an argument error.
+Registers a theme from a Lua table in the [theme file](#theme-files) format, the way `ui.loadTheme` registers a file. The theme starts from the registered theme `base`, which is `'dark'` by default, and follows it as a loaded theme does. It returns the theme name and does not switch to it. The table `options` takes `owner`, a table or a userdata, and the theme ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none. The theme added last under a name answers, and the one before it answers again once that one ends, while a theme without an owner takes the place of the one without an owner that its name had. The UI keeps the name that the app chose, so it draws the theme `dark` once the last theme of that name ends, with a line in the log, and shows a theme of the name again once one is added. It raises the errors of `ui.loadTheme`, and a `definition` that is not a table raises an argument error.
 
 ```lua
 local ui = require('haylen.ui')

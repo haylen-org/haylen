@@ -3531,7 +3531,7 @@
             {
               "name": "base",
               "type": "string",
-              "documentation": "The name of the theme that it starts as a copy of, or an empty text for `dark`."
+              "documentation": "The name of the theme that it starts from and follows, or an empty text for `dark`."
             },
             {
               "name": "owner",

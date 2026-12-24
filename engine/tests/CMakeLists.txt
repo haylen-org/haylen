@@ -808,6 +808,7 @@ set(HAYLEN_TEST_SOURCES
   ui/components/containers/TabsTests.cpp
   ui/DataGridTests.cpp
   ui/DatePickerTests.cpp
+  ui/DerivedThemesTests.cpp
   ui/DirectionalInsetsTests.cpp
   ui/DisplayListTests.cpp
   ui/DragSessionTests.cpp

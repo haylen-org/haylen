@@ -45,6 +45,9 @@ class JsonReader final {
     // Parses the text of a document that is no file, so a mistake of syntax names it by the subject of `fromSubject` with its line and column.
     [[nodiscard]] static Json parseSubject(std::string_view text, std::string_view subject);
 
+    // A reader of a copy of the value, which names it as this one does and must not outlive the copy.
+    [[nodiscard]] JsonReader over(const Json& copy) const;
+
     [[nodiscard]] const Json& getValue() const noexcept {
         return *value;
     }

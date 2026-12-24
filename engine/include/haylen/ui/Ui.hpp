@@ -71,6 +71,7 @@ class EmbeddedRuntime;
 
 namespace haylen::ui {
 class DebugLayer;
+class DerivedThemes;
 class GuiHost;
 class GuiLayer;
 class ImageLibrary;
@@ -290,10 +291,16 @@ class Ui final {
     [[nodiscard]] const ui::Theme* findTheme(std::string_view name) const;
     [[nodiscard]] std::vector<std::string> getThemes() const;
 
-    // Reads a theme from its JSON definition on top of the theme named `base`, and adds the fonts of its `fontFiles` that no family of the font library answers to the library for as long as the UI runs. Throws for a sound file that the package does not hold.
-    [[nodiscard]] ui::Theme readTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = kDefaultTheme);
+    // A theme that the UI holds, with the connection that takes it out.
+    struct AddedTheme {
+        std::shared_ptr<const ui::Theme> theme;
+        core::Connection connection;
+    };
 
-    // Reads a theme from its JSON definition, adds it under an owner and returns its name.
+    // Reads a theme from its JSON definition on top of the theme named `base` and adds it under an owner. It builds again once another theme answers the name of its base, such as after the file of the base changed, and keeps its look while none does. A theme with the name of its base starts from the one that it covers. The fonts of its `fontFiles` that no family of the font library answers join the library for as long as the UI runs. Throws for a sound file that the package does not hold, and for a base that starts from a theme of this name itself.
+    AddedTheme deriveTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = kDefaultTheme, core::Lifetime lifetime = {});
+
+    // Derives a theme as `deriveTheme` does and returns its name.
     std::string addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = kDefaultTheme, core::Lifetime lifetime = {});
 
     // Loads a theme file as the asset `theme` on top of the theme named `base`, which registers it, and keeps the asset while the UI runs, so the theme builds again whenever its file changes. Returns the theme name.
@@ -387,6 +394,12 @@ class Ui final {
 
     // Shows the theme that answers each name once themes came or left.
     void noticeThemes();
+
+    // Puts a theme on the stack of its name, which `noticeThemes` then shows.
+    [[nodiscard]] AddedTheme placeTheme(ui::Theme theme, core::Lifetime lifetime);
+
+    // Reads a theme on top of another one and loads its images, fonts and sounds.
+    [[nodiscard]] ui::Theme buildTheme(core::Engine& engine, const core::JsonReader& definition, const ui::Theme& base);
 
     // Draws again what reads the values that differ between two themes, on the screen and on every surface.
     void changeTheme(const ui::Theme::Changes& changes);
@@ -489,6 +502,7 @@ class Ui final {
     std::uint64_t nativeViewNumbers = 1;
     core::NamedStack<std::shared_ptr<const ui::Theme>> themes;
     std::optional<std::uint64_t> themesRevision;
+    std::unique_ptr<ui::DerivedThemes> derivedThemes;
 
     // The connections of the themes without an owner by their names.
     std::map<std::string, core::Connection, std::less<>> standingThemes;

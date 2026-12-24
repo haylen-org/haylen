@@ -42,6 +42,31 @@ template <typename Value> class NamedStack final {
         return nullptr;
     }
 
+    // Returns the value that answers the name of another one once that one leaves, or null when none does.
+    [[nodiscard]] const Value* findUnder(const Value& over) const noexcept {
+        const auto above = std::ranges::find_if(entries, [&over](const std::shared_ptr<Entry>& entry) { return entry->value == over; });
+        if (above == entries.end()) {
+            return nullptr;
+        }
+
+        for (const std::shared_ptr<Entry>& entry : std::views::reverse(std::ranges::subrange(entries.begin(), above))) {
+            if (entry->name == (*above)->name && entry->isAnswering()) {
+                return &entry->value;
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Puts a value in the place of another one, with its name, its owner and its connection.
+    void replace(const Value& current, Value next) {
+        const auto found = std::ranges::find_if(entries, [&current](const std::shared_ptr<Entry>& entry) { return entry->value == current; });
+        if (found != entries.end()) {
+            (*found)->value = std::move(next);
+            ++revision;
+        }
+    }
+
     // Returns the names that a value answers, in the order they were first added.
     [[nodiscard]] std::vector<std::string> getNames() const {
         std::vector<std::string> names;

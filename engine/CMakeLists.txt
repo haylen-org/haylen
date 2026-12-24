@@ -1336,6 +1336,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ContractScreen.cpp
   src/ui/ContractPainter.cpp
   src/ui/DisplayList.cpp
+  src/ui/DerivedThemes.cpp
   src/ui/DragSession.cpp
   src/ui/editing/CodeTyping.cpp
   src/ui/editing/EditableText.cpp
