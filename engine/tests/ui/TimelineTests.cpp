@@ -12,6 +12,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/text/Direction.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/UiFixture.hpp"
@@ -94,6 +95,18 @@ TEST_F(TimelineKindTest, LaysTheClipsAlongTheLanesBesideTheLabelsOfTheTracks) {
     frames(2);
     EXPECT_NEAR(getClip().x, at(*gui, 4.0, 0).x - 100.0F, 0.5F);
     EXPECT_NEAR(findDrawnText(getUi(), "Music").origin.x, getBounds(*gui, "timeline").x + getUi().getTheme().getLength(Theme::Length::SpaceMedium), 0.5F);
+}
+
+// Time runs from left to right in every interface, unless the app mirrors the timeline itself.
+TEST_F(TimelineKindTest, KeepsTimeFromLeftToRight) {
+    getUi().setDirection(text::Direction::RightToLeft);
+    auto gui = mountTimeline();
+    EXPECT_NEAR(getClip().x, at(*gui, 2.0, 0).x, 0.5F);
+
+    gui->set("timeline", {{"direction", "inherit"}});
+    frames(2);
+    const math::Rect2D area = getBounds(*gui, "timeline");
+    EXPECT_NEAR(getClip().getRight(), area.x + area.getRight() - at(*gui, 2.0, 0).x, 0.5F);
 }
 
 TEST_F(TimelineKindTest, ScrubsThePlayheadAlongTheRulerToTheStepsOfTheSnap) {

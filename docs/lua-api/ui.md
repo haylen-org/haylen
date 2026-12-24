@@ -1060,7 +1060,7 @@ gui:command('code', 'goToLine', {line = 1})
 
 #### ui.codeEditor(properties)
 
-A code editor is a `textEditor` for code, as the [code editor section of the text editor guide](../ui/text-editor.md#code) explains. It takes every property, event and command of `textEditor`, with `lineNumbers` `true`, `wrap` `false` and `font` `'monospace'` by default, and adds these:
+A code editor is a `textEditor` for code, as the [code editor section of the text editor guide](../ui/text-editor.md#code) explains. It takes every property, event and command of `textEditor`, with `lineNumbers` `true`, `wrap` `false`, `font` `'monospace'` and `direction` `'leftToRight'` by default, and adds these:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2114,7 +2114,7 @@ Tools kinds build editors, such as the editor of a cutscene, a level or a sound,
 
 #### ui.timeline(properties)
 
-A timeline lays clips and keys along tracks of time, from zero to its `duration` in seconds, under a playhead at its `time`. A ruler of seconds runs along the top, with marks as far apart as their labels need, and each track takes a row of the theme `listRowHeight` below it, with its label in the `labelWidth` on the side where the UI starts. A clip is a rounded bar from its `start` for its `length`, in its `color` or in the colors of the palette by track, with its text inside, and a key is a diamond at its `time`. The timeline fills the width it gets and is as tall as its ruler and its tracks.
+A timeline lays clips and keys along tracks of time, from zero to its `duration` in seconds, under a playhead at its `time`. A ruler of seconds runs along the top, with marks as far apart as their labels need, and each track takes a row of the theme `listRowHeight` below it, with its label in the `labelWidth` on the left. It reads from left to right in every interface unless its `direction` is `'inherit'`, as [right-to-left interfaces](#right-to-left-interfaces) describe. A clip is a rounded bar from its `start` for its `length`, in its `color` or in the colors of the palette by track, with its text inside, and a key is a diamond at its `time`. The timeline fills the width it gets and is as tall as its ruler and its tracks.
 
 A press or a drag on the ruler moves the playhead and reports `seek`, as a tap on an empty place of a lane does. A drag of a clip moves it along its track and onto the track under the pointer, a drag of either end of a clip changes that end alone, and a drag of a key moves it along its track. Each move snaps to whole steps of `snap` seconds when it is set, stays within the duration, shows at once and reports its event as the press ends. A tap on a clip or a key picks it, which an outline shows. A `zoom` above 1 makes the lanes that many times longer than the timeline, and they then scroll sideways under the wheel, the trackpad and a finger, fading along the edges past which they continue, while the labels stay.
 
@@ -3170,7 +3170,7 @@ The direction of the layout is separate from the direction of each text. The cal
 - Steppers and carousels swap their ends, so the arrow that points left moves forward. The closed arrows of trees and accordions point left, and the arrow of a combo stands at its left. Menus, combo lists and context menus open from the right edge of their button.
 - Text fields line their text up on the right. In every direction, the caret stands on the side of the letter it follows, and the left and right arrow keys move it the way they point on screen. A selection across a change of direction covers every run it spans.
 
-Some things never mirror. Anchors, sides given as numbers or as `left` and `right`, and the properties `focusLeft` and `focusRight` name fixed sides, while the sides `start` and `end` of a padding, a margin or an inset follow the direction, as [sides](#sides) describes. Images and icons draw as they are. A node with `direction = 'leftToRight'` inside a right-to-left UI keeps its own direction, for a phone number, a code or a game board. A `soundView` and a `videoView` read from left to right in every interface, since their track runs the way the triangle of play points, as in the players of every system. Set their `direction` to `'inherit'` to mirror them too.
+Some things never mirror. Anchors, sides given as numbers or as `left` and `right`, and the properties `focusLeft` and `focusRight` name fixed sides, while the sides `start` and `end` of a padding, a margin or an inset follow the direction, as [sides](#sides) describes. Images and icons draw as they are. A node with `direction = 'leftToRight'` inside a right-to-left UI keeps its own direction, for a phone number, a code or a game board. A `soundView` and a `videoView` read from left to right in every interface, since their track runs the way the triangle of play points, as in the players of every system. A `codeEditor` reads from left to right in every interface too, since code does, with its line numbers on the left and its minimap on the right, and so does a `timeline`, whose time runs like the track of a player. Set the `direction` of any of them to `'inherit'` to mirror it.
 
 ```lua
 local ui = require('haylen.ui')

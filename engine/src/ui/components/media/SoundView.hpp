@@ -48,7 +48,7 @@ class SoundView final : public Component {
         }
     };
 
-    SoundView() : Component(MediaControls::makeDefaults()) {}
+    SoundView() : Component(makeLeftToRightDefaults()) {}
 
     static void describe(KindBuilder<SoundView>& builder);
 

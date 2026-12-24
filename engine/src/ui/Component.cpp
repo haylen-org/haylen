@@ -318,6 +318,12 @@ Component::CommonProperties Component::makeEntryDefaults(bool draggable) {
     return defaults;
 }
 
+Component::CommonProperties Component::makeLeftToRightDefaults() {
+    CommonProperties defaults;
+    defaults.direction = Direction::LeftToRight;
+    return defaults;
+}
+
 // The types that a target accepts are a list of names, such as `{"card"}`.
 void Component::readAccepts(PropertyReader& reader, std::string_view name, Invalidation what) {
     const core::Json* value = reader.take(name, what);

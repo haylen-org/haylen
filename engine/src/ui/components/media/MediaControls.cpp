@@ -13,12 +13,6 @@
 
 namespace haylen::ui {
 
-Component::CommonProperties MediaControls::makeDefaults() {
-    Component::CommonProperties defaults;
-    defaults.direction = Component::Direction::LeftToRight;
-    return defaults;
-}
-
 void MediaControls::paintPlayButton(Painter& painter, const math::Rect2D& button, bool playing, math::Color fill, math::Color icon) {
     painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = button, .color = fill});
     const math::Vec2 center = button.getCenter();

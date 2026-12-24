@@ -108,14 +108,15 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     void saveKeptState(NodeStateStore::State& state) const override;
     void restoreKeptState(const NodeStateStore::State& state) override;
 
-    // What a kind over the editor starts with: whether the lines wrap, whether the gutter numbers them and the font of the lines.
+    // What a kind over the editor starts with: its common properties, whether the lines wrap, whether the gutter numbers them and the font of the lines.
     struct Defaults {
+        CommonProperties common{};
         bool wrap = true;
         bool lineNumbers = false;
         Theme::Font font = Theme::Font::Body;
     };
 
-    explicit TextEditor(const Defaults& defaults) : wrap(defaults.wrap), lineNumbers(defaults.lineNumbers), font(defaults.font) {}
+    explicit TextEditor(const Defaults& defaults) : Component(defaults.common), wrap(defaults.wrap), lineNumbers(defaults.lineNumbers), font(defaults.font) {}
 
     // Describes the properties of the editor for the kind and every kind over it.
     template <typename Kind> static void describeEditor(KindBuilder<Kind>& builder) {

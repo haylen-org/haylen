@@ -14,6 +14,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/text/ColorRun.hpp"
+#include "haylen/text/Direction.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -181,6 +182,18 @@ TEST_F(CodeEditorTest, MarksTheLinesAndReportsPressesOnTheGutter) {
     click({number.origin.x + 1.0F, number.origin.y + 2.0F});
     EXPECT_EQ(findLastEvent("gutter").value, (core::Json{{"line", 2}}));
     EXPECT_EQ(getValue(*gui), "a\nb\nc");
+}
+
+// Code reads from left to right in every interface, with the numbers of its lines on the left, unless the app mirrors the editor itself.
+TEST_F(CodeEditorTest, KeepsCodeFromLeftToRight) {
+    getUi().setDirection(text::Direction::RightToLeft);
+    auto gui = mountEditor({{"value", "alpha\nbeta"}});
+    frames(3);
+    EXPECT_LT(findDrawnText(getUi(), "2").origin.x, findDrawnText(getUi(), "beta").origin.x);
+
+    gui->set("editor", {{"direction", "inherit"}});
+    frames(3);
+    EXPECT_GT(findDrawnText(getUi(), "2").origin.x, findDrawnText(getUi(), "beta").origin.x);
 }
 
 // A block folds by its indentation, the caret moves over the lines it hides, an edit outside it keeps it, and the command `unfold` shows its lines again.

@@ -780,6 +780,9 @@ class Component {
     // The common properties of a kind that moves entries of its own, which take the entries of the default type, so entries move between every such kind unless the app names other types.
     [[nodiscard]] static CommonProperties makeEntryDefaults(bool draggable);
 
+    // The common properties of a kind whose content reads from left to right in every interface unless the app gives it another direction, such as code, the track of a sound and the time of a timeline.
+    [[nodiscard]] static CommonProperties makeLeftToRightDefaults();
+
     // Shows a tooltip of a text by the pointer for this frame, with the surface of the theme, such as the hint of a part of rich text.
     static void showTooltip(Context& context, std::string_view text);
 

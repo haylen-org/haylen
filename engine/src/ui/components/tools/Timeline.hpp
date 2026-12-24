@@ -82,6 +82,8 @@ class Timeline final : public Component {
     static constexpr double kMaxDuration = 1.0e6;
     static constexpr double kMaxZoom = 1000.0;
 
+    Timeline() : Component(makeLeftToRightDefaults()) {}
+
     static void describe(KindBuilder<Timeline>& builder);
 
     [[nodiscard]] bool isFocusable() const noexcept override {

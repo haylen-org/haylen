@@ -39,7 +39,7 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     builder.custom<&CodeEditor::readCompare, &CodeEditor::writeCompare>("compare", {.invalidation = Invalidation::kLayout});
 }
 
-CodeEditor::CodeEditor() : TextEditor(Defaults{.wrap = false, .lineNumbers = true, .font = Theme::Font::Monospace}) {}
+CodeEditor::CodeEditor() : TextEditor(Defaults{.common = makeLeftToRightDefaults(), .wrap = false, .lineNumbers = true, .font = Theme::Font::Monospace}) {}
 
 // A language is the name of built-in rules or a table of rules, and an empty name or `nil` takes the rules that the extension of the document names.
 void CodeEditor::readCodeLanguage(PropertyReader& reader, std::string_view name, Invalidation what) {

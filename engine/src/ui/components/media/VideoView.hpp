@@ -68,7 +68,7 @@ class VideoView final : public Component {
         }
     };
 
-    VideoView() : Component(MediaControls::makeDefaults()) {}
+    VideoView() : Component(makeLeftToRightDefaults()) {}
 
     static void describe(KindBuilder<VideoView>& builder);
 
