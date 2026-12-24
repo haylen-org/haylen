@@ -9,6 +9,7 @@
 
 #include "haylen/debug/TraceSpan.hpp"
 #include "haylen/io/Path.hpp"
+#include "io/Address.hpp"
 #include "io/DirectoryPackage.hpp"
 #include "io/ZipArchive.hpp"
 #include "io/ZipPackage.hpp"
@@ -93,7 +94,7 @@ std::string Package::resolvedText(const std::filesystem::path& resolved) {
 }
 
 std::string Package::describeRefusal(const std::string& name, const std::optional<std::string>& location, int code) {
-    const std::string archive = "\"" + name + "\"" + (location.has_value() ? " from \"" + *location + "\"" : "");
+    const std::string archive = "\"" + name + "\"" + (location.has_value() ? " from \"" + Address::describe(*location) + "\"" : "");
 
     // A file that the system does not hand over says nothing about the archive in it.
     if (code == ZIP_ER_OPEN || code == ZIP_ER_READ) {

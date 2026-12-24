@@ -271,7 +271,7 @@ TEST(PackageOpenTest, RejectsMissingAndInvalidPackages) {
 
     // The name of a downloaded file says little, so the sentence tells the address it came from.
     try {
-        static_cast<void>(Package::open(directory.getPath() / "broken.zip", "https://example.com/apps/garden.zip"));
+        static_cast<void>(Package::open(directory.getPath() / "broken.zip", "https://example.com/apps/garden.zip?token=secret"));
         ADD_FAILURE() << "A downloaded file that is no zip archive must be rejected.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The package archive \"broken.zip\" from \"https://example.com/apps/garden.zip\" is damaged or is not a zip file. Make it again, such as with \"haylen app zip\".");
