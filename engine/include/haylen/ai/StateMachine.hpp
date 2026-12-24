@@ -30,8 +30,8 @@ class StateMachine final {
     [[nodiscard]] const std::string& getPrevious() const noexcept {
         return previous;
     }
-    [[nodiscard]] float getElapsed() const noexcept {
-        return static_cast<float>(elapsed);
+    [[nodiscard]] double getElapsed() const noexcept {
+        return elapsed;
     }
 
     std::function<void(std::string_view from, std::string_view to)> onChange;

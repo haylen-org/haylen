@@ -51,7 +51,7 @@ class Perception final {
         std::uint64_t team = 0;
         math::Vec3 position;
         float strength = 0.0F;
-        float time = 0.0F;
+        double time = 0.0;
         bool sensed = false;
     };
 
@@ -102,8 +102,8 @@ class Perception final {
     void shiftOrigin(const math::DVec3& offset);
 
     // The seconds that the updates added up.
-    [[nodiscard]] float getTime() const noexcept {
-        return static_cast<float>(time);
+    [[nodiscard]] double getTime() const noexcept {
+        return time;
     }
 
   private:

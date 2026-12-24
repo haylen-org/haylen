@@ -338,7 +338,7 @@
             {"name": "team", "type": "u64", "documentation": "The team of the target."},
             {"name": "position", "type": "vec3", "documentation": "Where the target was at the last stimulus."},
             {"name": "strength", "type": "f32", "documentation": "How strong the last stimulus was."},
-            {"name": "time", "type": "f32", "documentation": "The time of the perception when the last stimulus came."},
+            {"name": "time", "type": "f64", "documentation": "The time of the perception when the last stimulus came."},
             {"name": "sensed", "type": "bool", "documentation": "Whether sight sees the target right now."}
           ]
         },
@@ -724,7 +724,7 @@
           "parameters": [
             {"name": "machine", "type": "handle<StateMachine>", "documentation": "The machine."}
           ],
-          "returns": {"type": "f32", "documentation": "The seconds in the current state."}
+          "returns": {"type": "f64", "documentation": "The seconds in the current state."}
         }
       ]
     },

@@ -32,4 +32,13 @@ TEST_F(PlayheadTest, IsNoLongerFinishedOnceItTurnsAround) {
     EXPECT_FALSE(playhead.isFinished());
 }
 
+// The exit time of a state counts the passes of its clip, also of one that looped for months.
+TEST_F(PlayheadTest, CountsWhatItPlayedAfterMonths) {
+    Playhead playhead;
+    playhead.start(1.0F);
+    static_cast<void>(playhead.move(8'388'608.0F, {}));
+    static_cast<void>(playhead.move(0.25F, {}));
+    EXPECT_EQ(playhead.getElapsed(), 8'388'608.25);
+}
+
 } // namespace haylen::animation

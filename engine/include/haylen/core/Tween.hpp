@@ -149,7 +149,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     void reverse();
 
     // Jumps to a time without running callbacks. Seeking a timeline renders every tween it passes, and seeking an infinite tween moves within the current loop.
-    void seek(float seconds);
+    void seek(double seconds);
     void setProgress(float value);
 
     // Jumps to the end in the direction the tween plays, with or without the callbacks on the way. It has no effect on a tween that repeats forever.
@@ -177,8 +177,8 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return !cancelled;
     }
 
-    [[nodiscard]] float getTime() const noexcept {
-        return static_cast<float>(time);
+    [[nodiscard]] double getTime() const noexcept {
+        return time;
     }
 
     // Returns how far the tween is through all its loops, or through the current loop when it repeats forever.

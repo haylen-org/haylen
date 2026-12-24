@@ -136,7 +136,7 @@ TEST_F(SpatializationTest, MovingVoicesPlayFasterAsTheyApproach) {
     mixer.setPosition(voice, math::Vec2{480.0F, 0.0F});
     mixer.update(0.1F);
 
-    float start = mixer.getCursor(voice);
+    double start = mixer.getCursor(voice);
     peak(toFrames(0.5F));
     EXPECT_NEAR(mixer.getCursor(voice) - start, 0.625F, 0.02F);
     EXPECT_EQ(mixer.getPitch(voice), 1.0F);
@@ -162,7 +162,7 @@ TEST_F(SpatializationTest, TheListenerHearsFromItsPlaceAndMovesAtItsVelocity) {
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(4.0F)), {.emitter = Emitter::onPlane({3500.0F, 40.0F})});
     mixer.setListener({.position = {3000.0F, 40.0F, 0.0F}, .velocity = {250.0F, 0.0F, 0.0F}});
     mixer.update(0.1F);
-    const float start = mixer.getCursor(voice);
+    const double start = mixer.getCursor(voice);
     peak(toFrames(0.5F));
     EXPECT_NEAR(mixer.getCursor(voice) - start, 0.625F, 0.02F);
 }

@@ -42,10 +42,10 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
         [[nodiscard]] virtual float getDuration(std::string_view clip) const = 0;
 
         // The time in the clip playing, whose share of one pass a blend space carries to the clip of the point it changes to, which a target that counts it past the end of a pass, such as a sprite animator, lets grow.
-        [[nodiscard]] virtual float getTime() const = 0;
+        [[nodiscard]] virtual double getTime() const = 0;
 
         // The seconds of the clip playing that played since it started, which keep growing past the ends of a clip that loops, and which exit times measure.
-        [[nodiscard]] virtual float getElapsed() const = 0;
+        [[nodiscard]] virtual double getElapsed() const = 0;
 
         // The seconds of one pass of the clip playing, which exit times are shares of.
         [[nodiscard]] virtual float getCycleDuration() const = 0;
@@ -87,7 +87,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     [[nodiscard]] const std::string& getState() const noexcept {
         return graph->getStates()[current].name;
     }
-    [[nodiscard]] float getStateTime() const noexcept {
+    [[nodiscard]] double getStateTime() const noexcept {
         return stateTime;
     }
 
@@ -129,7 +129,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     void enterState(std::size_t state, const StateGraph::Fade& with);
 
     // The seconds that the state played and the seconds of one pass of its clip, the heaviest clip of a tree, which exit times measure.
-    [[nodiscard]] float getPlayed(const StateGraph::State& state) const;
+    [[nodiscard]] double getPlayed(const StateGraph::State& state) const;
     [[nodiscard]] float getCycle(const StateGraph::State& state) const;
     [[nodiscard]] bool hasPlayed(const StateGraph::Transition& transition) const;
 
@@ -155,7 +155,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     // The direction of the last point played, which a blend space that the player enters starts from.
     math::Vec2 facing{};
     std::string playing;
-    float stateTime = 0.0F;
+    double stateTime = 0.0;
 
     // The seconds that the heaviest clip of the tree of the state played, at the speed that it had in each update.
     float treeTime = 0.0F;

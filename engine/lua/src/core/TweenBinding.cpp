@@ -1299,7 +1299,7 @@ int TweenBinding::handleSeek(lua_State* L) {
     if (lua_type(L, 2) == LUA_TSTRING) {
         checkTimeline(L, 1).seekLabel(lua::Stack::read<std::string_view>(L, 2));
     } else {
-        tween->seek(lua::Stack::read<float>(L, 2));
+        tween->seek(lua::Stack::read<double>(L, 2));
     }
 
     lua_settop(L, 1);
@@ -1387,7 +1387,7 @@ int TweenBinding::handleTime(lua_State* L) {
 }
 
 int TweenBinding::handleSetTime(lua_State* L) {
-    check(L, 1)->seek(lua::Stack::read<float>(L, 3));
+    check(L, 1)->seek(lua::Stack::read<double>(L, 3));
     return 0;
 }
 

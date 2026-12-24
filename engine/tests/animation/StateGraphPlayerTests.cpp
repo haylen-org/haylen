@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -45,10 +46,10 @@ class StateGraphPlayerTest : public ::testing::Test {
         [[nodiscard]] float getDuration(std::string_view) const override {
             return 1.0F;
         }
-        [[nodiscard]] float getTime() const override {
+        [[nodiscard]] double getTime() const override {
             return time;
         }
-        [[nodiscard]] float getElapsed() const override {
+        [[nodiscard]] double getElapsed() const override {
             return elapsed;
         }
         [[nodiscard]] float getCycleDuration() const override {
@@ -56,8 +57,8 @@ class StateGraphPlayerTest : public ::testing::Test {
         }
         void play(const std::string& clip, float share, const StateGraph::Fade& fade) override {
             plays.push_back({.clip = clip, .share = share, .fade = fade});
-            time = share;
-            elapsed = 0.0F;
+            time = static_cast<double>(share);
+            elapsed = 0.0;
         }
         void blend(std::span<const BlendTree::Leaf> leaves, float weight) override {
             blended.clear();
@@ -78,15 +79,15 @@ class StateGraphPlayerTest : public ::testing::Test {
         }
 
         void advance(float seconds) {
-            elapsed += seconds;
-            time = elapsed - static_cast<float>(static_cast<int>(elapsed));
+            elapsed += static_cast<double>(seconds);
+            time = elapsed - std::floor(elapsed);
         }
 
         std::vector<Play> plays;
         std::vector<Blended> blended;
         float treeWeight = 0.0F;
-        float time = 0.0F;
-        float elapsed = 0.0F;
+        double time = 0.0;
+        double elapsed = 0.0;
 
       private:
         bool blendsTrees;

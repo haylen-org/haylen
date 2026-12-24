@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `42f6b53bfc384b7d6362a34b22d3948992d0686801d48c0ebed66391371ed0a3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `53ce0bdfde14766e347fc14a409d4fcfd3d809fef2c24d0f15a8d5e71ad5ccd0`.
 #pragma once
 
 #include <array>
@@ -139,7 +139,7 @@ class TweensClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto tween = haylen::lua::Stack::read<HaylenHandle>(L, 2);
-            const auto seconds = haylen::lua::Stack::read<float>(L, 3);
+            const auto seconds = haylen::lua::Stack::read<double>(L, 3);
             client.seek(tween, seconds);
             return 0;
         });

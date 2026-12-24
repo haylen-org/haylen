@@ -9,7 +9,7 @@ namespace haylen::animation {
 void Playhead::start(float clipDuration) noexcept {
     duration = clipDuration;
     phase = speed < 0.0F ? duration : 0.0F;
-    elapsed = 0.0F;
+    elapsed = 0.0;
     wraps = 0.0;
     finished = false;
     fresh = true;
@@ -38,7 +38,7 @@ void Playhead::State::mix(core::Fnv1a<std::uint64_t>& hash) const noexcept {
     hash.mix(finished ? 1U : 0U);
     hash.mix(fresh ? 1U : 0U);
     hash.mix(std::bit_cast<std::uint32_t>(phase));
-    hash.mix(std::bit_cast<std::uint32_t>(elapsed));
+    hash.mix(std::bit_cast<std::uint64_t>(elapsed));
 }
 
 float Playhead::getPeriod() const noexcept {
@@ -55,7 +55,7 @@ float Playhead::getTime() const noexcept {
 
 void Playhead::setTime(float value) noexcept {
     phase = value;
-    elapsed = value;
+    elapsed = static_cast<double>(value);
     wraps = 0.0;
     finished = false;
     fresh = true;
@@ -78,7 +78,7 @@ void Playhead::setLoop(Loop value) noexcept {
 
 bool Playhead::move(float amount, std::span<const Event> events) {
     passed.clear();
-    elapsed += std::fabs(amount);
+    elapsed += static_cast<double>(std::fabs(amount));
     wraps = 0.0;
 
     // A clip without length reports its events once, as the playhead first moves.

@@ -67,7 +67,7 @@ void StateGraphPlayer::bind(const StateGraph* before) {
 // A blend space starts at the point that lies nearest the direction the player faced before.
 void StateGraphPlayer::start() {
     current = graph->getInitial();
-    stateTime = 0.0F;
+    stateTime = 0.0;
     treeTime = 0.0F;
     fade = {};
     fadeTime = 0.0F;
@@ -188,8 +188,8 @@ math::Vec2 StateGraphPlayer::getVector(std::string_view name) const {
     return {values[slot], values[slot + 1]};
 }
 
-float StateGraphPlayer::getPlayed(const StateGraph::State& state) const {
-    return state.tree ? treeTime : target->getElapsed();
+double StateGraphPlayer::getPlayed(const StateGraph::State& state) const {
+    return state.tree ? static_cast<double>(treeTime) : target->getElapsed();
 }
 
 float StateGraphPlayer::getCycle(const StateGraph::State& state) const {
@@ -206,12 +206,13 @@ float StateGraphPlayer::getShare(const StateGraph::State& state) const {
         return 0.0F;
     }
 
-    return std::fmod(state.tree ? getPlayed(state) : target->getTime(), cycle) / cycle;
+    const double played = state.tree ? static_cast<double>(treeTime) : target->getTime();
+    return static_cast<float>(std::fmod(played, static_cast<double>(cycle)) / static_cast<double>(cycle));
 }
 
 bool StateGraphPlayer::hasPlayed(const StateGraph::Transition& transition) const {
     const StateGraph::State& state = graph->getStates()[current];
-    return transition.exitTime <= 0.0F || getPlayed(state) >= transition.exitTime * getCycle(state);
+    return transition.exitTime <= 0.0F || getPlayed(state) >= static_cast<double>(transition.exitTime * getCycle(state));
 }
 
 // A tree state plays no clip of the target, whose leaves `blendTrees` hands it.
@@ -254,7 +255,7 @@ void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& wit
     fadingShare = fadingOut;
 
     current = state;
-    stateTime = 0.0F;
+    stateTime = 0.0;
     treeTime = 0.0F;
     fade = with;
     fadeTime = 0.0F;
@@ -292,7 +293,7 @@ void StateGraphPlayer::travel(std::string_view state) {
 void StateGraphPlayer::update(float deltaSeconds) {
     target->requireCharacter();
     updating.emit(deltaSeconds);
-    stateTime += deltaSeconds;
+    stateTime += static_cast<double>(deltaSeconds);
     treeTime += deltaSeconds * leadSpeed;
     fadeTime += deltaSeconds;
     const StateGraph::State& state = graph->getStates()[current];
@@ -301,7 +302,7 @@ void StateGraphPlayer::update(float deltaSeconds) {
         if (picked != point) {
             const float cycle = target->getCycleDuration();
             point = picked;
-            playState(cycle > 0.0F ? target->getTime() / cycle : 0.0F, {});
+            playState(cycle > 0.0F ? static_cast<float>(target->getTime() / static_cast<double>(cycle)) : 0.0F, {});
         }
     }
 

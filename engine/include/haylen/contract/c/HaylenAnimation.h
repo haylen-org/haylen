@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `397dcf87bf884b4f3eb66873cbd4eec6db24da1481bda10d870ef1898fbc56ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `f23e837db1f177f2f4cf789e14d6ed526ae439114c419ef637fb992c4d4af4f7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -75,8 +75,8 @@ static const uint64_t HAYLEN_ANIMATION_BLEND_NODE_STEP_TYPE = 0x905C4658AC01B67F
 // Where the clip that plays stands.
 typedef struct HaylenAnimationStateGraphTargetPlayback {
     HaylenStruct header;
-    float time;
-    float elapsed;
+    double time;
+    double elapsed;
     float cycleDuration;
 } HaylenAnimationStateGraphTargetPlayback;
 
@@ -165,7 +165,7 @@ enum HaylenAnimationStateGraphPlayersEvent { HAYLEN_ANIMATION_STATE_GRAPH_PLAYER
 typedef struct HaylenAnimationStateGraphPlayersState {
     HaylenStruct header;
     HaylenString state;
-    float stateTime;
+    double stateTime;
     HaylenString clip;
     bool traveling;
 } HaylenAnimationStateGraphPlayersState;

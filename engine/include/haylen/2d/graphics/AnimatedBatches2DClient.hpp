@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `d3a1e7a4c213b6bcccbc5fa78dbc2f424c261382616c7dd9c91af1943796512f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `b32842aeaf69448507158c9029698bcb5ae44c798409593c9d8b40a30558042a`.
 #pragma once
 
 #include <array>
@@ -143,7 +143,7 @@ class AnimatedBatches2DClient final {
     struct State {
         std::string_view animation{};
         std::uint32_t frame{};
-        float time{};
+        double time{};
         haylen::math::Rect2D source{};
         haylen::math::Vec2 size{};
         haylen::math::Vec2 pivot{};
@@ -431,7 +431,7 @@ class AnimatedBatches2DClient final {
         failure.check(code, kName, "restart");
     }
 
-    void seek(HaylenHandle batch, std::uint32_t first, std::span<const float> times) const {
+    void seek(HaylenHandle batch, std::uint32_t first, std::span<const double> times) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->seek(self, batch, first, times.data(), times.size(), failure.getError());
         failure.check(code, kName, "seek");

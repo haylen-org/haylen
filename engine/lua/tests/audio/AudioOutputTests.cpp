@@ -221,13 +221,13 @@ TEST_F(AudioOutputTest, KeepsTimeWithoutSoundWhileTheSystemRefusesTheOutput) {
     EXPECT_TRUE(refused.isActive(night));
 
     // No time passes while the app is in the background or an interruption holds the audio, and an interruption that ends while the system still refuses the audio ends all the same.
-    const float cursor = refused.getCursor(night);
+    const double cursor = refused.getCursor(night);
     refused.suspendOutput();
     play(refused, 0.5F);
     refused.resumeOutput();
     refused.beginInterruption();
     play(refused, 0.5F);
-    EXPECT_FLOAT_EQ(refused.getCursor(night), cursor);
+    EXPECT_DOUBLE_EQ(refused.getCursor(night), cursor);
     refused.endInterruption();
     EXPECT_FALSE(refused.isInterrupted());
     ASSERT_TRUE(settle(refused));
@@ -255,7 +255,7 @@ TEST_F(AudioOutputTest, FallsSilentWhenTheOutputFailsAfterItOpened) {
     ASSERT_EQ(getWarnings().size(), 1U);
     EXPECT_NE(getWarnings().front().find("The test refused the context after the output opened."), std::string::npos);
     EXPECT_EQ(closedDevices, 1);
-    const float cursor = output.getCursor(shot);
+    const double cursor = output.getCursor(shot);
     play(output, 0.3F);
     EXPECT_NEAR(output.getCursor(shot), cursor + 0.3F, 0.02F);
     EXPECT_EQ(getWarnings().size(), 1U);

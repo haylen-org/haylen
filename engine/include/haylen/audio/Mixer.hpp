@@ -302,7 +302,7 @@ class Mixer final {
 
     // Returns `true` while the voice plays or is paused. A voice that was stopped is over at once, even while it fades out.
     [[nodiscard]] bool isActive(VoiceId voice) const;
-    [[nodiscard]] float getCursor(VoiceId voice) const;
+    [[nodiscard]] double getCursor(VoiceId voice) const;
 
     // Moves the playback of a voice to a time in seconds, kept between 0 and the length of its sound, such as when a player drags the progress of a track. Throws `std::invalid_argument` for a time that is not finite, for a voice of a live stream, which plays its samples as they arrive, and for a voice of a live sound, whose source plays only forward.
     void setCursor(VoiceId voice, float seconds);

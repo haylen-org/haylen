@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `bf2d4caea364ba60797889b9c8c1a58c3994cea086d25b399f56bbdd7568c51a`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `d1f75fee5f9ca30c9393e70cc71450cf4e1efa41f47c4fa498f86e0f66757501`.
 #pragma once
 
 #include <cstdint>
@@ -66,7 +66,7 @@ class TweensClient final {
 
     // Where a tween is and how it plays.
     struct State {
-        float time{};
+        double time{};
         float progress{};
         float duration{};
         float timeScale{};
@@ -248,7 +248,7 @@ class TweensClient final {
         failure.check(code, kName, "reverse");
     }
 
-    void seek(HaylenHandle tween, float seconds) const {
+    void seek(HaylenHandle tween, double seconds) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->seek(self, tween, seconds, failure.getError());
         failure.check(code, kName, "seek");

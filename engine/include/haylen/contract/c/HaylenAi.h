@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `3946c8624f47d1ca11e9d3834ea1bd329606f6f235d53e3f5f606ef1e802de07`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `3bedda62525c8efb8fc1b09bfabb40da760d524b5069d5980a50447eeef440c3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -101,7 +101,7 @@ typedef struct HaylenAiPerceptionsRecord {
     uint64_t team;
     HaylenVec3 position;
     float strength;
-    float time;
+    double time;
     bool sensed;
 } HaylenAiPerceptionsRecord;
 
@@ -320,7 +320,7 @@ typedef struct HaylenAiStateMachinesTable {
     // Tells the state that a machine left last, which is empty until its second change.
     HaylenResult (*getPrevious)(void* self, HaylenHandle machine, HaylenString* result, HaylenError* error);
     // Tells the seconds that a machine spent in its current state.
-    HaylenResult (*getElapsed)(void* self, HaylenHandle machine, float* result, HaylenError* error);
+    HaylenResult (*getElapsed)(void* self, HaylenHandle machine, double* result, HaylenError* error);
 } HaylenAiStateMachinesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAiUtilitySelectorsTable`.

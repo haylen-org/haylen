@@ -571,14 +571,17 @@ bool Mixer::isActive(VoiceId id) const {
     return voice != nullptr && !voice->stopped && (ma_sound_is_playing(&voice->handle) == MA_TRUE || voice->isHeld());
 }
 
-float Mixer::getCursor(VoiceId id) const {
+// A live stream plays for days, so the seconds come from its count of frames in 64 bits.
+double Mixer::getCursor(VoiceId id) const {
     const MixerState::Voice* voice = state->findVoice(id);
-    float seconds = 0.0F;
-    if (voice != nullptr) {
-        ma_sound_get_cursor_in_seconds(&voice->handle, &seconds);
+    if (voice == nullptr) {
+        return 0.0;
     }
 
-    return seconds;
+    ma_uint64 frames = 0;
+    ma_uint32 sampleRate = 0;
+    const bool known = ma_sound_get_cursor_in_pcm_frames(&voice->handle, &frames) == MA_SUCCESS && ma_sound_get_data_format(&voice->handle, nullptr, nullptr, &sampleRate, nullptr, 0) == MA_SUCCESS;
+    return known && sampleRate > 0 ? static_cast<double>(frames) / static_cast<double>(sampleRate) : 0.0;
 }
 
 void Mixer::setCursor(VoiceId id, float seconds) {

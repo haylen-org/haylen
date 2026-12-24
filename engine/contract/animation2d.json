@@ -1453,7 +1453,7 @@
             },
             {
               "name": "time",
-              "type": "f32",
+              "type": "f64",
               "documentation": "The time in the animation, in seconds, or in ticks for an animation that counts them."
             },
             {
@@ -1542,7 +1542,7 @@
             },
             {
               "name": "time",
-              "type": "f32",
+              "type": "f64",
               "documentation": "The time in the animation, in seconds or in ticks."
             },
             {
@@ -1720,7 +1720,7 @@
             },
             {
               "name": "time",
-              "type": "f32",
+              "type": "f64",
               "documentation": "The time, in seconds, or in ticks for an animation that counts them."
             }
           ]

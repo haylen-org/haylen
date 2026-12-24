@@ -47,7 +47,7 @@ class TweensService final : public TweensProvider {
     void resume(HaylenHandle tween) override;
     void restart(HaylenHandle tween) override;
     void reverse(HaylenHandle tween) override;
-    void seek(HaylenHandle tween, float seconds) override;
+    void seek(HaylenHandle tween, double seconds) override;
     void setProgress(HaylenHandle tween, float progress) override;
     void setTweenTimeScale(HaylenHandle tween, float scale) override;
     [[nodiscard]] TweensClient::State getState(HaylenHandle tween) override;

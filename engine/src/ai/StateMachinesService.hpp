@@ -31,7 +31,7 @@ class StateMachinesService final : public StateMachinesProvider {
     void update(HaylenHandle machine, float deltaSeconds) override;
     [[nodiscard]] std::string_view getCurrent(HaylenHandle machine) override;
     [[nodiscard]] std::string_view getPrevious(HaylenHandle machine) override;
-    [[nodiscard]] float getElapsed(HaylenHandle machine) override;
+    [[nodiscard]] double getElapsed(HaylenHandle machine) override;
 
   private:
     // A machine with the owner that ends it and the state that its first update enters. A state may release its machine or end its owner while it runs, so the call that runs keeps the machine until it returns, and no other state of it runs from then on.

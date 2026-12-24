@@ -147,7 +147,7 @@ AnimatedBatches2DClient::State AnimatedBatches2DService::getState(HaylenHandle b
     requireRange(*crowd, sprite, 1);
     const SpriteInstance2D& shown = crowd->get(sprite);
     const animation2d::BatchAnimator2D& animator = crowd->getAnimator();
-    return {.animation = animator.getAnimation(sprite), .frame = static_cast<std::uint32_t>(animator.getFrame(sprite)), .time = static_cast<float>(animator.getTime(sprite)), .source = shown.source, .size = shown.size, .pivot = shown.pivot};
+    return {.animation = animator.getAnimation(sprite), .frame = static_cast<std::uint32_t>(animator.getFrame(sprite)), .time = animator.getTime(sprite), .source = shown.source, .size = shown.size, .pivot = shown.pivot};
 }
 
 std::uint32_t AnimatedBatches2DService::getCount(HaylenHandle batch) {
@@ -232,7 +232,7 @@ void AnimatedBatches2DService::playAll(AnimatedBatch2D& batch, std::span<const s
     }
 }
 
-void AnimatedBatches2DService::seek(HaylenHandle batch, std::uint32_t first, std::span<const float> times) {
+void AnimatedBatches2DService::seek(HaylenHandle batch, std::uint32_t first, std::span<const double> times) {
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
     requireRange(*crowd, first, times.size());
     requireFinite(times, "times");
@@ -337,7 +337,15 @@ void AnimatedBatches2DService::requireAnimation(const AnimatedBatch2D& batch, st
 }
 
 void AnimatedBatches2DService::requireFinite(std::span<const float> values, std::string_view what) {
-    if (!std::ranges::all_of(values, [](float value) { return std::isfinite(value); })) {
+    requireNumbers(std::ranges::all_of(values, [](float value) { return std::isfinite(value); }), what);
+}
+
+void AnimatedBatches2DService::requireFinite(std::span<const double> values, std::string_view what) {
+    requireNumbers(std::ranges::all_of(values, [](double value) { return std::isfinite(value); }), what);
+}
+
+void AnimatedBatches2DService::requireNumbers(bool finite, std::string_view what) {
+    if (!finite) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The {} of an animated batch are finite numbers.", what));
     }
 }

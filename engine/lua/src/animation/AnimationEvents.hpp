@@ -29,7 +29,7 @@ class AnimationEvents final {
     // What one event tells a listener: the name of the event, or of the clip or the timeline for the others, the time in it, the data of the event, the frame counted from zero of an event of a sprite, and what adds the fields that one kind of object alone has to the table on the top of the stack.
     struct Payload {
         std::string_view name;
-        float time = 0.0F;
+        double time = 0.0;
         const haylen::core::Json* data = nullptr;
         std::optional<std::size_t> frame{};
         const haylen::core::FunctionRef<void(lua_State*)>* fields = nullptr;

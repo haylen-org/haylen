@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `df4e7727c1687e8878cce9cdd804efec6136552ba69a7b5964e6fc34ecbebf76`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `ce6f1be9c61bebea0a5f18d51ff86df5c6e10c69c0af30ba24e8221591555875`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,7 @@ class SpriteAnimators2DProvider {
     virtual void queue(HaylenHandle animator, std::string_view name) = 0;
     virtual void clearQueue(HaylenHandle animator) = 0;
     virtual void stop(HaylenHandle animator) = 0;
-    virtual void seek(HaylenHandle animator, float time) = 0;
+    virtual void seek(HaylenHandle animator, double time) = 0;
     virtual void setSpeed(HaylenHandle animator, float speed) = 0;
     virtual void setPivot(HaylenHandle animator, haylen::math::Vec2 pivot) = 0;
     virtual void update(HaylenHandle animator, float deltaSeconds) = 0;
@@ -104,7 +104,7 @@ class SpriteAnimators2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "stop", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->stop(animator); });
     }
 
-    static HaylenResult seekEntry(void* self, HaylenHandle animator, float time, HaylenError* error) noexcept {
+    static HaylenResult seekEntry(void* self, HaylenHandle animator, double time, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "seek", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->seek(animator, time); });
     }
 

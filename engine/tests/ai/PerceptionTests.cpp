@@ -171,6 +171,17 @@ TEST_F(PerceptionTest, UpdatesWithoutAllocatingOnceItsStorageGrew) {
     EXPECT_EQ(perception.getRecords().size(), 20U);
 }
 
+// A guard that stands in a scene for months still knows to the frame how long ago it heard something.
+TEST_F(PerceptionTest, KnowsHowOldAMemoryIsAfterMonths) {
+    Perception perception;
+    perception.update(8'388'608.0F);
+    perception.report(heard(5, 1.0F));
+    perception.update(0.25F);
+    const Perception::Record* memory = perception.find(5);
+    ASSERT_NE(memory, nullptr);
+    EXPECT_EQ(perception.getTime() - memory->time, 0.25);
+}
+
 TEST_F(PerceptionTest, RefusesOptionsAndStimuliOutOfTheirRange) {
     EXPECT_EQ(errorOf([] { Perception perception({.forgetAfter = -1.0F, .maxRecords = 8}); }), "The option \"forgetAfter\" of a perception must be a finite number of seconds of at least 0.");
     EXPECT_EQ(errorOf([] { Perception perception({.forgetAfter = 1.0F, .maxRecords = 0}); }), "The option \"maxRecords\" of a perception must be a whole number from 1 to 4096.");
@@ -190,13 +201,13 @@ TEST_F(PerceptionTest, RunsOnOneClockAtATimeWhichLosesItsTargetsAsItEnds) {
     perception->report(seen(7));
     first.advance(0.5F);
     second.advance(0.5F);
-    EXPECT_FLOAT_EQ(perception->getTime(), 0.5F);
+    EXPECT_EQ(perception->getTime(), 0.5);
     EXPECT_TRUE(perception->find(7)->sensed);
 
     first.end();
     EXPECT_EQ(changesOf(*perception), std::vector<PerceptionChange>{PerceptionChange::Lost});
     second.advance(0.5F);
-    EXPECT_FLOAT_EQ(perception->getTime(), 1.0F);
+    EXPECT_EQ(perception->getTime(), 1.0);
 }
 
 } // namespace haylen::ai

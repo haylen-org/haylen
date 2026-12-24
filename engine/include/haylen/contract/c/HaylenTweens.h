@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `da5adb1fb25d1b84c265ac9bcdaa34406ac56acc6cddc7d14e49b15a6df475d7`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `c6d3f8e9cb983c02b87e992c52af05a8a0dc7141a5b56c00e16eceb39ae7b6bf`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -39,7 +39,7 @@ static const uint64_t HAYLEN_TWEENS_TWEENS_FINISHED_TYPE = 0xFB706F7553657B34ULL
 // Where a tween is and how it plays.
 typedef struct HaylenTweensTweensState {
     HaylenStruct header;
-    float time;
+    double time;
     float progress;
     float duration;
     float timeScale;
@@ -171,7 +171,7 @@ typedef struct HaylenTweensTweensTable {
     // Plays a tween backwards from where it is. It completes at its start, and its callback hears it.
     HaylenResult (*reverse)(void* self, HaylenHandle tween, HaylenError* error);
     // Moves a tween to a time without any callback. A tween that repeats forever moves within its current loop.
-    HaylenResult (*seek)(void* self, HaylenHandle tween, float seconds, HaylenError* error);
+    HaylenResult (*seek)(void* self, HaylenHandle tween, double seconds, HaylenError* error);
     // Moves a tween to a share of its whole length without any callback, or of its current loop when it repeats forever.
     HaylenResult (*setProgress)(void* self, HaylenHandle tween, float progress, HaylenError* error);
     // Scales the time of one tween, on top of the time scale of its tag.

@@ -94,9 +94,9 @@ void Animator2D::setTime(float value) {
     AnimatorComponent2D::find(component).entry.setTime(value);
 }
 
-float Animator2D::getElapsed() const {
+double Animator2D::getElapsed() const {
     const AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
-    return entry.playback.player ? entry.playback.player->getElapsed() : 0.0F;
+    return entry.playback.player ? entry.playback.player->getElapsed() : 0.0;
 }
 
 float Animator2D::getSpeed() const {
@@ -255,22 +255,22 @@ bool Animator2D::StateGraphTarget::hasClip(std::string_view name) const {
     return AnimatorComponent2D::find(animator.getComponent()).entry.hasClip(name);
 }
 
-float Animator2D::StateGraphTarget::getTime() const {
+double Animator2D::StateGraphTarget::getTime() const {
     if (layer.empty()) {
         return animator.getTime();
     }
 
     const AnimatorComponent2D::Layer& played = AnimatorComponent2D::find(animator.getComponent()).entry.getLayer(layer);
-    return played.playback.player ? played.playback.player->getTime() : 0.0F;
+    return played.playback.player ? played.playback.player->getTime() : 0.0;
 }
 
-float Animator2D::StateGraphTarget::getElapsed() const {
+double Animator2D::StateGraphTarget::getElapsed() const {
     if (layer.empty()) {
         return animator.getElapsed();
     }
 
     const AnimatorComponent2D::Layer& played = AnimatorComponent2D::find(animator.getComponent()).entry.getLayer(layer);
-    return played.playback.player ? played.playback.player->getElapsed() : 0.0F;
+    return played.playback.player ? played.playback.player->getElapsed() : 0.0;
 }
 
 float Animator2D::StateGraphTarget::getCycleDuration() const {

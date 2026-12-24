@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `572180ef0ba86855e2954a45b3ab540df8a41b50098d815977b5b572c32494ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `514c70df225c0142b46dee11901a26adb58dc9d04ac8ddb2e7751361f631cad1`.
 #pragma once
 
 #include <array>
@@ -548,7 +548,7 @@ class MixerClient final {
         failure.check(code, kName, "setCursor");
     }
 
-    [[nodiscard]] float getCursor(HaylenHandle voice) const noexcept {
+    [[nodiscard]] double getCursor(HaylenHandle voice) const noexcept {
         return table->getCursor(self, voice);
     }
 

@@ -116,6 +116,9 @@ TEST_F(AnimatedBatches2DServiceTest, ACrowdMovesPlaysAndDrawsInACallForEach) {
     batches.update(crowd, 0.11F);
     EXPECT_EQ(fallen, (std::vector<std::uint32_t>{3, 7}));
 
+    batches.seek(crowd, 0, std::array{8'388'608.25});
+    EXPECT_EQ(batches.getState(crowd, 0).time, 8'388'608.25);
+
     // The sprites after those that leave move down with their places.
     batches.remove(crowd, std::array{7U, 0U, 3U});
     EXPECT_EQ(batches.getCount(crowd), 497U);

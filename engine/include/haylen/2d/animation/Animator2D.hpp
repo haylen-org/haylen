@@ -166,7 +166,7 @@ class Animator2D final {
     void setHolding(bool value);
 
     // The seconds of the playing clip that played since it started, as `ClipPlayer2D::getElapsed` counts them, or zero while no clip plays.
-    [[nodiscard]] float getElapsed() const;
+    [[nodiscard]] double getElapsed() const;
 
     // Adds a layer over the clip of the animator and the layers it holds, which starts its clip from the start. Throws `std::invalid_argument` for an empty name, a name the animator holds already, an animator without a skeleton, a clip that the skeleton lacks, a weight or a weight of the mask outside 0 to 1, a speed that is not finite and a bone of the mask that the skeleton lacks.
     void addLayer(std::string_view name, const Layer& layer);
@@ -242,8 +242,8 @@ class Animator2D::StateGraphTarget final : public animation::StateGraphPlayer::T
     [[nodiscard]] bool hasClip(std::string_view name) const override;
     [[nodiscard]] bool canBlend() const override;
     [[nodiscard]] float getDuration(std::string_view clip) const override;
-    [[nodiscard]] float getTime() const override;
-    [[nodiscard]] float getElapsed() const override;
+    [[nodiscard]] double getTime() const override;
+    [[nodiscard]] double getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
     void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
     void blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) override;

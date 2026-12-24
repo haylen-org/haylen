@@ -81,7 +81,7 @@ void SpriteAnimators2DService::stop(HaylenHandle animator) {
     animators.get(animator)->stop();
 }
 
-void SpriteAnimators2DService::seek(HaylenHandle animator, float time) {
+void SpriteAnimators2DService::seek(HaylenHandle animator, double time) {
     const std::shared_ptr<animation2d::SpriteAnimator2D> played = animators.get(animator);
     core::ContractError::asInvalidResult([&] { played->seek(time); });
 }
@@ -132,7 +132,7 @@ void SpriteAnimators2DService::requireTicks(const animation2d::SpriteAnimator2D&
 
 animation2d::SpriteAnimators2DClient::State SpriteAnimators2DService::getState(HaylenHandle animator) {
     const std::shared_ptr<const animation2d::SpriteAnimator2D> played = animators.get(animator);
-    return {.current = played->getCurrent(), .frame = static_cast<std::uint32_t>(played->getFrame()), .time = static_cast<float>(played->getTime()), .playing = played->isPlaying(), .finished = played->isFinished(), .queuedCount = static_cast<std::uint32_t>(played->getQueuedCount()), .speed = played->speed};
+    return {.current = played->getCurrent(), .frame = static_cast<std::uint32_t>(played->getFrame()), .time = played->getTime(), .playing = played->isPlaying(), .finished = played->isFinished(), .queuedCount = static_cast<std::uint32_t>(played->getQueuedCount()), .speed = played->speed};
 }
 
 void SpriteAnimators2DService::show(HaylenHandle animator, std::uint64_t tree, std::uint64_t node) {
@@ -227,17 +227,17 @@ void SpriteAnimators2DService::listen(HaylenHandle animator, animation2d::Sprite
     switch (kind) {
     case Client::Event::Frame:
         static_cast<void>(animated->frameEntered.connect([held, played](std::string_view name, std::size_t frame) {
-            held->invoke(Client::Moment::toC({.event = Client::Event::Frame, .name = name, .time = static_cast<float>(played->getTime()), .frame = static_cast<std::uint32_t>(frame)}).header);
+            held->invoke(Client::Moment::toC({.event = Client::Event::Frame, .name = name, .time = played->getTime(), .frame = static_cast<std::uint32_t>(frame)}).header);
         }, {.owner = lifetime}));
         break;
     case Client::Event::Event:
         static_cast<void>(animated->eventFired.connect([held, played](std::string_view, std::string_view name, std::size_t frame) {
-            held->invoke(Client::Moment::toC({.event = Client::Event::Event, .name = name, .time = static_cast<float>(played->getTime()), .frame = static_cast<std::uint32_t>(frame)}).header);
+            held->invoke(Client::Moment::toC({.event = Client::Event::Event, .name = name, .time = played->getTime(), .frame = static_cast<std::uint32_t>(frame)}).header);
         }, {.owner = lifetime}));
         break;
     case Client::Event::Complete:
         static_cast<void>(animated->completed.connect([held, played](std::string_view name) {
-            held->invoke(Client::Moment::toC({.event = Client::Event::Complete, .name = name, .time = static_cast<float>(played->getTime()), .frame = static_cast<std::uint32_t>(played->getFrame())}).header);
+            held->invoke(Client::Moment::toC({.event = Client::Event::Complete, .name = name, .time = played->getTime(), .frame = static_cast<std::uint32_t>(played->getFrame())}).header);
         }, {.owner = lifetime}));
         break;
     }

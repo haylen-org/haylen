@@ -302,7 +302,7 @@ TEST_F(AiServicesTest, MachinesRunTheStatesOfPluginsAndSelectorsScoreWithTheShap
     EXPECT_EQ(journal, "+idle idle -idle +chase chase ");
     EXPECT_EQ(machines.getCurrent(machine), "chase");
     EXPECT_EQ(machines.getPrevious(machine), "idle");
-    EXPECT_FLOAT_EQ(machines.getElapsed(machine), 0.25F);
+    EXPECT_EQ(machines.getElapsed(machine), 0.25);
     EXPECT_EQ(resultOf([&] { machines.change(machine, "flee"); }), HAYLEN_RESULT_INVALID);
 
     const UtilitySelectorsClient selectors = fixture.engine().getClient<UtilitySelectorsClient>();

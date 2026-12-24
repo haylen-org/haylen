@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8e33a76f8c038c80b150441d4e1c74beb993fb2de80491bd5bbf3a447c295a14`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `854a4920d762c2690eda936c54a5d4eb0d6702fa6fc2e963c6c42b99940d76a8`.
 #pragma once
 
 #include <lua.hpp>
@@ -104,13 +104,13 @@ class ScriptedStateMachinesProvider final : public haylen::ai::StateMachinesProv
         return result;
     }
 
-    [[nodiscard]] float getElapsed(HaylenHandle machine) override {
-        float result{};
+    [[nodiscard]] double getElapsed(HaylenHandle machine) override {
+        double result{};
         // clang-format off
         runMethod("getElapsed", [&](lua_State* L) {
             haylen::lua::Stack::push(L, machine);
             callMethod(L, 1, 1);
-            result = haylen::lua::Stack::read<float>(L, -1);
+            result = haylen::lua::Stack::read<double>(L, -1);
         });
         // clang-format on
         return result;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `1c32269653fecf71fdb07a6a047d31d9a5d2cc3bc56bfae15b3da662d176f95e`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `0fa17e7cb62d74e412ec2fec0474a10639db4a925f5991f46f568db627014fbb`.
 #pragma once
 
 #include <cstdint>
@@ -20,8 +20,8 @@ class StateGraphTargetClient final {
   public:
     // Where the clip that plays stands.
     struct Playback {
-        float time{};
-        float elapsed{};
+        double time{};
+        double elapsed{};
         float cycleDuration{};
         const HaylenStruct* next = nullptr;
 

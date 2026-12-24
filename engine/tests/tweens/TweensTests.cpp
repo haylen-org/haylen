@@ -309,7 +309,7 @@ TEST_F(TweensTest, MovesTurnsAndSlowsATweenByItsHandle) {
 
     // The whole of two loops of a second with a second between them is three seconds, so the middle lies in the wait.
     tweens.setProgress(tween, 0.5F);
-    EXPECT_FLOAT_EQ(tweens.getState(tween).time, 1.5F);
+    EXPECT_DOUBLE_EQ(tweens.getState(tween).time, 1.5);
     EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
 
     tweens.restart(tween);

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 466 of the contract.
+The engine follows version 467 of the contract.
 
 ## The context ai
 
@@ -196,7 +196,7 @@ What a perception knows of a target.
 | `team` | `u64` | The team of the target. |
 | `position` | `vec3` | Where the target was at the last stimulus. |
 | `strength` | `f32` | How strong the last stimulus was. |
-| `time` | `f32` | The time of the perception when the last stimulus came. |
+| `time` | `f64` | The time of the perception when the last stimulus came. |
 | `sensed` | `bool` | Whether sight sees the target right now. |
 
 #### The struct `Perceptions.Event` of ai
@@ -275,7 +275,7 @@ In Lua: the module `haylen.ai` reaches it.
 | `update(machine: handle<StateMachine>, deltaSeconds: f32)` | Nothing | `frame` | `stale`, `failed` | Updates the current state of a machine. |
 | `getCurrent(machine: handle<StateMachine>)` | `string` | `frame` | `stale` | Tells the current state of a machine, which is empty until its first change. |
 | `getPrevious(machine: handle<StateMachine>)` | `string` | `frame` | `stale` | Tells the state that a machine left last, which is empty until its second change. |
-| `getElapsed(machine: handle<StateMachine>)` | `f32` | `frame` | `stale` | Tells the seconds that a machine spent in its current state. |
+| `getElapsed(machine: handle<StateMachine>)` | `f64` | `frame` | `stale` | Tells the seconds that a machine spent in its current state. |
 
 #### The struct `StateMachines.Options` of ai
 
@@ -460,8 +460,8 @@ Where the clip that plays stands.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `time` | `f32` | The time in the clip, in seconds, whose share of one pass a blend space carries to the clip of the direction it changes to. |
-| `elapsed` | `f32` | The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit times of transitions measure. |
+| `time` | `f64` | The time in the clip, in seconds, whose share of one pass a blend space carries to the clip of the direction it changes to. |
+| `elapsed` | `f64` | The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit times of transitions measure. |
 | `cycleDuration` | `f32` | The seconds of one pass of the clip, which exit times are shares of, or 0 while no clip plays. |
 
 #### The struct `StateGraphTarget.Play` of animation
@@ -615,7 +615,7 @@ Where a player stands.
 | Field | Type | Description |
 | --- | --- | --- |
 | `state` | `string` | The path of the state, with the names of the machines that hold it in front, such as `combat/slash`. |
-| `stateTime` | `f32` | The seconds since the player entered the state. |
+| `stateTime` | `f64` | The seconds since the player entered the state. |
 | `clip` | `string` | The clip that plays, which is the heaviest clip of the blend tree of a state that plays one. |
 | `traveling` | `bool` | Whether the player follows a way that `travel` set. |
 
@@ -883,7 +883,7 @@ In Lua: Scripts make sprite animators with `animation2d.newSpriteAnimator` of `h
 | `queue(animator: handle<SpriteAnimator2D>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Plays an animation once the pass that plays ends, after those that wait already, or at once when nothing plays. Fails with `invalid` for an animation that the animator lacks. |
 | `clearQueue(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Forgets the animations that wait. |
 | `stop(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Halts the animation at its frame, which `play` moves again. |
-| `seek(animator: handle<SpriteAnimator2D>, time: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite. |
+| `seek(animator: handle<SpriteAnimator2D>, time: f64)` | Nothing | `frame` | `invalid`, `stale` | Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite. |
 | `setSpeed(animator: handle<SpriteAnimator2D>, speed: f32)` | Nothing | `frame` | `invalid`, `stale` | Sets how fast the animations play. Fails with `invalid` for a speed that is not finite. |
 | `setPivot(animator: handle<SpriteAnimator2D>, pivot: vec2)` | Nothing | `frame` | `invalid`, `stale` | Sets the point that the frames without a pivot of their own stand on. Fails with `invalid` for one that is not finite. |
 | `update(animator: handle<SpriteAnimator2D>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves the animation by seconds. Fails with `invalid` for an animation that counts ticks and for seconds that are not finite, and with `failed` for a listener that fails. |
@@ -926,7 +926,7 @@ What an animator plays.
 | --- | --- | --- |
 | `current` | `string` | The name of the animation, or an empty text before the first one. |
 | `frame` | `u32` | The frame that shows, counted from 0. |
-| `time` | `f32` | The time in the animation, in seconds, or in ticks for an animation that counts them. |
+| `time` | `f64` | The time in the animation, in seconds, or in ticks for an animation that counts them. |
 | `playing` | `bool` | Whether the animation moves, which `stop` and the end of an animation that plays once make false. |
 | `finished` | `bool` | Whether an animation that plays once reached its end. |
 | `queuedCount` | `u32` | How many animations wait in the queue. |
@@ -967,7 +967,7 @@ What a listener of an animator hears.
 | --- | --- | --- |
 | `event` | `enum<Event>` | What happened. |
 | `name` | `string` | The name of the event, or of the animation. |
-| `time` | `f32` | The time in the animation, in seconds or in ticks. |
+| `time` | `f64` | The time in the animation, in seconds or in ticks. |
 | `frame` | `u32` | The frame that the time entered, counted from 0, or the last one for an animation that ended. |
 
 ## The context animation3d
@@ -1967,7 +1967,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `getPanningModel(voice: handle<Voice>)` | `enum<PanningModel>` | `frame` | None | Returns how a positional voice sounds from its place. |
 | `getSpatialMix(voice: handle<Voice>)` | `struct<Spatializer.SpatialMix>` | `frame` | `notFound` | Returns what the spatializer gave a positional voice when it last placed it, failing with `notFound` for a voice that is not positional. |
 | `setCursor(voice: handle<Voice>, seconds: f32)` | Nothing | `frame` | `invalid` | Moves the playback of a voice to a time, kept between 0 and the length of its sound, failing with `invalid` for a voice of a live stream. |
-| `getCursor(voice: handle<Voice>)` | `f32` | `frame` | None | Returns the time in seconds that a voice plays. |
+| `getCursor(voice: handle<Voice>)` | `f64` | `frame` | None | Returns the time in seconds that a voice plays. |
 | `addEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds an effect at the end of the chain of a voice. |
 | `removeEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `notFound` | Takes an effect out of the chain of a voice. |
 | `listEffects(voice: handle<Voice>, effects: sink<EffectEntry>)` | Nothing | `frame` | `failed` | Writes the effects of the chain of a voice into the sink in the order they process it, none for a voice that ended. |
@@ -7190,7 +7190,7 @@ In Lua: Scripts make animated batches with `animation2d.newAnimatedBatch` of `ha
 | `setPartColors(batch: handle<AnimatedBatch2D>, first: u32, colors: list<struct<PartColors>>)` | Nothing | `frame` | `invalid`, `stale` | Sets the colors that the parts of sprites take in a draw with a part mask. Fails with `invalid` for sprites that the batch lacks, and then changes none. |
 | `play(batch: handle<AnimatedBatch2D>, sprites: list<u32>, animation: string)` | Nothing | `frame` | `invalid`, `stale` | Switches sprites to an animation from its start, besides those that play it already. Fails with `invalid` for a sprite or an animation that the batch lacks, and then changes none. |
 | `restart(batch: handle<AnimatedBatch2D>, sprites: list<u32>, animation: string)` | Nothing | `frame` | `invalid`, `stale` | Plays an animation of sprites from its start, also on those that play it already. Fails as `play` does. |
-| `seek(batch: handle<AnimatedBatch2D>, first: u32, times: list<f32>)` | Nothing | `frame` | `invalid`, `stale` | Moves sprites to times of their animations, such as to start a crowd out of step, and shows their frames there. Fails with `invalid` for a time that is not finite and for sprites that the batch lacks, and then changes none. |
+| `seek(batch: handle<AnimatedBatch2D>, first: u32, times: list<f64>)` | Nothing | `frame` | `invalid`, `stale` | Moves sprites to times of their animations, such as to start a crowd out of step, and shows their frames there. Fails with `invalid` for a time that is not finite and for sprites that the batch lacks, and then changes none. |
 | `update(batch: handle<AnimatedBatch2D>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves every sprite on by seconds times its speed, on the workers of the app for a large batch. Fails with `invalid` for animations that count ticks and for seconds that are not finite, and with `failed` for a listener that fails. |
 | `step(batch: handle<AnimatedBatch2D>, ticks: u32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves every sprite on by ticks times its speed. Fails with `invalid` for animations that count seconds, and with `failed` for a listener that fails. |
 | `listen(batch: handle<AnimatedBatch2D>, heard: callback<Completed>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Calls a listener once for each update in which one-shot animations ended, inside the call that moves the batch, until the batch is gone or the owner ends. An error of the listener reaches the caller that moves the batch. |
@@ -7272,7 +7272,7 @@ What a sprite of a batch shows.
 | --- | --- | --- |
 | `animation` | `string` | The name of the animation, valid until the batch changes. |
 | `frame` | `u32` | The number of the frame in the animation, counted from 0. |
-| `time` | `f32` | The time in the animation, in seconds or in ticks as the animations count. |
+| `time` | `f64` | The time in the animation, in seconds or in ticks as the animations count. |
 | `source` | `rect` | The rectangle of the frame in the texture, in pixels. |
 | `size` | `vec2` | The size that the frame draws at. |
 | `pivot` | `vec2` | The point of the frame that stands at the place of the sprite, as a share of its size. |
@@ -21411,7 +21411,7 @@ In Lua: the module `haylen.tween` reaches it.
 | `resume(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Lets a paused tween run again from where it stood. |
 | `restart(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Takes a tween back to its start, waits its delay again and plays it forward. |
 | `reverse(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Plays a tween backwards from where it is. It completes at its start, and its callback hears it. |
-| `seek(tween: handle<Tween>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves a tween to a time without any callback. A tween that repeats forever moves within its current loop. |
+| `seek(tween: handle<Tween>, seconds: f64)` | Nothing | `frame` | `invalid`, `stale` | Moves a tween to a time without any callback. A tween that repeats forever moves within its current loop. |
 | `setProgress(tween: handle<Tween>, progress: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves a tween to a share of its whole length without any callback, or of its current loop when it repeats forever. |
 | `setTweenTimeScale(tween: handle<Tween>, scale: f32)` | Nothing | `frame` | `invalid`, `stale` | Scales the time of one tween, on top of the time scale of its tag. |
 | `getState(tween: handle<Tween>)` | `struct<State>` | `frame` | `stale` | Tells where a tween is and how it plays. |
@@ -21449,7 +21449,7 @@ Where a tween is and how it plays.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `time` | `f32` | The seconds that the tween played, with its loops and the pauses between them. |
+| `time` | `f64` | The seconds that the tween played, with its loops and the pauses between them. |
 | `progress` | `f32` | How far the tween is through all its loops, or through the current loop when it repeats forever, from 0 to 1. |
 | `duration` | `f32` | The seconds of one loop. |
 | `timeScale` | `f32` | The factor of the time of the tween alone. |

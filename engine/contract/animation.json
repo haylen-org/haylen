@@ -203,8 +203,8 @@
           "name": "Playback",
           "documentation": "Where the clip that plays stands.",
           "fields": [
-            {"name": "time", "type": "f32", "documentation": "The time in the clip, in seconds, whose share of one pass a blend space carries to the clip of the direction it changes to."},
-            {"name": "elapsed", "type": "f32", "documentation": "The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit times of transitions measure."},
+            {"name": "time", "type": "f64", "documentation": "The time in the clip, in seconds, whose share of one pass a blend space carries to the clip of the direction it changes to."},
+            {"name": "elapsed", "type": "f64", "documentation": "The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit times of transitions measure."},
             {"name": "cycleDuration", "type": "f32", "documentation": "The seconds of one pass of the clip, which exit times are shares of, or 0 while no clip plays."}
           ]
         },
@@ -513,7 +513,7 @@
           "documentation": "Where a player stands.",
           "fields": [
             {"name": "state", "type": "string", "documentation": "The path of the state, with the names of the machines that hold it in front, such as `combat/slash`."},
-            {"name": "stateTime", "type": "f32", "documentation": "The seconds since the player entered the state."},
+            {"name": "stateTime", "type": "f64", "documentation": "The seconds since the player entered the state."},
             {"name": "clip", "type": "string", "documentation": "The clip that plays, which is the heaviest clip of the blend tree of a state that plays one."},
             {"name": "traveling", "type": "bool", "documentation": "Whether the player follows a way that `travel` set."}
           ]

@@ -85,7 +85,7 @@ std::string_view StateMachinesService::getPrevious(HaylenHandle machine) {
     return find(machine)->machine.getPrevious();
 }
 
-float StateMachinesService::getElapsed(HaylenHandle machine) {
+double StateMachinesService::getElapsed(HaylenHandle machine) {
     return find(machine)->machine.getElapsed();
 }
 

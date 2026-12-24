@@ -25,7 +25,7 @@ class Playhead final {
         bool finished = false;
         bool fresh = true;
         float phase = 0.0F;
-        float elapsed = 0.0F;
+        double elapsed = 0.0;
 
         // Mixes every value into a hash in a fixed order, the numbers by their bits.
         void mix(core::Fnv1a<std::uint64_t>& hash) const noexcept;
@@ -45,7 +45,7 @@ class Playhead final {
     void setTime(float value) noexcept;
 
     // The seconds of the clip that the playhead moved through since it started or since its time was set, from that time on, which keep growing past the ends of the clip.
-    [[nodiscard]] float getElapsed() const noexcept {
+    [[nodiscard]] double getElapsed() const noexcept {
         return elapsed;
     }
 
@@ -113,7 +113,7 @@ class Playhead final {
 
     // The place in one cycle: the time itself, or for a playhead that turns at the ends the time forward in the first half and back in the second.
     float phase = 0.0F;
-    float elapsed = 0.0F;
+    double elapsed = 0.0;
     double wraps = 0.0;
     std::vector<std::size_t> passed;
 };

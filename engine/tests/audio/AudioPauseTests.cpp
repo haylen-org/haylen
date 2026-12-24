@@ -42,7 +42,7 @@ TEST_F(AudioPauseTest, BusesFollowTheEnginePauseByProcessMode) {
     EXPECT_EQ(statsOf("music").playing, 1U);
 
     // A voice paused by the engine keeps its place and resumes where it stopped.
-    const float cursor = mixer.getCursor(effect);
+    const double cursor = mixer.getCursor(effect);
     peak(toFrames(0.1F));
     EXPECT_EQ(mixer.getCursor(effect), cursor);
     mixer.setProcessPaused(false);

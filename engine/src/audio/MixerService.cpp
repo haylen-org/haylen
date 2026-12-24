@@ -231,7 +231,7 @@ void MixerService::setCursor(HaylenHandle voice, float seconds) {
     refuseInvalid([&] { getMixer().setCursor(voice, seconds); });
 }
 
-float MixerService::getCursor(HaylenHandle voice) noexcept {
+double MixerService::getCursor(HaylenHandle voice) noexcept {
     return getMixer().getCursor(voice);
 }
 

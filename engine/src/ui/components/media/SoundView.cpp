@@ -179,7 +179,7 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
     }
 
     if (!started && !moved && !seeking) {
-        const auto cursor = static_cast<double>(mixer.getCursor(voice));
+        const double cursor = mixer.getCursor(voice);
         if (cursor != time) {
             time = cursor;
             invalidateHighlight();

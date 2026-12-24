@@ -117,7 +117,7 @@ void Perception::update(float deltaSeconds) {
 
     std::size_t index = 0;
     while (index < records.size()) {
-        const bool stale = !records[index].sensed && time - static_cast<double>(records[index].time) > static_cast<double>(options.forgetAfter);
+        const bool stale = !records[index].sensed && time - records[index].time > static_cast<double>(options.forgetAfter);
         if (stale) {
             remove(index);
             continue;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `b96df9ec6850f7e6d0a0daeeff4c8cfd564e257388be82ef994a6a5be4d587a8`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `df7172279e5e9c7a7e5fb11e8db9d8688442e9a27ba13478d63dc80bbbe7fdd8`.
 #pragma once
 
 #include <functional>
@@ -22,7 +22,7 @@ class FakeTweensTweens final : public haylen::tweens::TweensProvider {
         std::function<void(HaylenHandle tween)> resume;
         std::function<void(HaylenHandle tween)> restart;
         std::function<void(HaylenHandle tween)> reverse;
-        std::function<void(HaylenHandle tween, float seconds)> seek;
+        std::function<void(HaylenHandle tween, double seconds)> seek;
         std::function<void(HaylenHandle tween, float progress)> setProgress;
         std::function<void(HaylenHandle tween, float scale)> setTweenTimeScale;
         std::function<haylen::tweens::TweensClient::State(HaylenHandle tween)> getState;
@@ -101,7 +101,7 @@ class FakeTweensTweens final : public haylen::tweens::TweensProvider {
         }
     }
 
-    void seek(HaylenHandle tween, float seconds) override {
+    void seek(HaylenHandle tween, double seconds) override {
         calls.emplace_back("seek");
         if (answers.seek) {
             answers.seek(tween, seconds);

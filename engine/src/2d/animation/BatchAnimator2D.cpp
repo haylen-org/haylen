@@ -260,12 +260,12 @@ float BatchAnimator2D::StateGraphTarget::getDuration(std::string_view clip) cons
     return static_cast<float>(animator->animations[animator->findAnimation(clip)].getCycleDuration());
 }
 
-float BatchAnimator2D::StateGraphTarget::getTime() const {
-    return gone ? 0.0F : static_cast<float>(animator->getTime(member));
+double BatchAnimator2D::StateGraphTarget::getTime() const {
+    return gone ? 0.0 : animator->getTime(member);
 }
 
-float BatchAnimator2D::StateGraphTarget::getElapsed() const {
-    return gone ? 0.0F : static_cast<float>(animator->getTime(member));
+double BatchAnimator2D::StateGraphTarget::getElapsed() const {
+    return gone ? 0.0 : animator->getTime(member);
 }
 
 float BatchAnimator2D::StateGraphTarget::getCycleDuration() const {

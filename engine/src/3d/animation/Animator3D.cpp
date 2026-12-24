@@ -146,9 +146,9 @@ float Animator3D::getTime() const {
     return AnimatorComponent3D::find(component).animator.getTime();
 }
 
-float Animator3D::getElapsed() const {
+double Animator3D::getElapsed() const {
     const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
-    return animator.player ? animator.player->getElapsed() : 0.0F;
+    return animator.player ? animator.player->getElapsed() : 0.0;
 }
 
 void Animator3D::setTime(float value) {
@@ -627,11 +627,11 @@ bool Animator3D::StateGraphTarget::hasClip(std::string_view name) const {
     return std::ranges::any_of(animator.getClips(), [name](const std::shared_ptr<const Clip3D>& clip) { return clip->getName() == name; });
 }
 
-float Animator3D::StateGraphTarget::getTime() const {
+double Animator3D::StateGraphTarget::getTime() const {
     return animator.getTime();
 }
 
-float Animator3D::StateGraphTarget::getElapsed() const {
+double Animator3D::StateGraphTarget::getElapsed() const {
     return animator.getElapsed();
 }
 

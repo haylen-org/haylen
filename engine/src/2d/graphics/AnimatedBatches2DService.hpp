@@ -56,7 +56,7 @@ class AnimatedBatches2DService final : public AnimatedBatches2DProvider {
     void setPartColors(HaylenHandle batch, std::uint32_t first, std::span<const HaylenGraphics2DAnimatedBatches2DPartColors> colors) override;
     void play(HaylenHandle batch, std::span<const std::uint32_t> sprites, std::string_view animation) override;
     void restart(HaylenHandle batch, std::span<const std::uint32_t> sprites, std::string_view animation) override;
-    void seek(HaylenHandle batch, std::uint32_t first, std::span<const float> times) override;
+    void seek(HaylenHandle batch, std::uint32_t first, std::span<const double> times) override;
     void update(HaylenHandle batch, float deltaSeconds) override;
     void step(HaylenHandle batch, std::uint32_t ticks) override;
     void listen(HaylenHandle batch, HaylenCallback heard, HaylenOwner owner) override;
@@ -73,6 +73,8 @@ class AnimatedBatches2DService final : public AnimatedBatches2DProvider {
     static void requireRange(const AnimatedBatch2D& batch, std::uint32_t first, std::size_t count);
     static void requireAnimation(const AnimatedBatch2D& batch, std::string_view name);
     static void requireFinite(std::span<const float> values, std::string_view what);
+    static void requireFinite(std::span<const double> values, std::string_view what);
+    static void requireNumbers(bool finite, std::string_view what);
 
     [[nodiscard]] static SpriteInstance2D toInstance(const AnimatedBatches2DClient::Sprite& sprite);
     [[nodiscard]] static SpriteLayout2D toLayout(std::span<const std::uint32_t> fields);

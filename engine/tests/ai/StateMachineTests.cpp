@@ -37,9 +37,9 @@ TEST_F(StateMachineTest, EntersUpdatesAndLeavesStates) {
     machine.change("idle");
     machine.update(0.5F);
     machine.update(0.25F);
-    EXPECT_FLOAT_EQ(machine.getElapsed(), 0.75F);
+    EXPECT_EQ(machine.getElapsed(), 0.75);
     machine.change("walk");
-    EXPECT_EQ(machine.getElapsed(), 0.0F);
+    EXPECT_EQ(machine.getElapsed(), 0.0);
     machine.change("walk");
     machine.change("quiet");
     machine.update(0.5F);

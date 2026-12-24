@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `1eacf62319e8be72114187a5f375a1da6196c03c94f1233fe22255615c33485b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `0158ed880f07d5305501cbf2c105e3310ec575b476bfba6823ecac76ef4fff0b`.
 #pragma once
 
 #include <cstdint>
@@ -80,7 +80,7 @@ class PerceptionsClient final {
         std::uint64_t team{};
         haylen::math::Vec3 position{};
         float strength{};
-        float time{};
+        double time{};
         bool sensed{};
         const HaylenStruct* next = nullptr;
 

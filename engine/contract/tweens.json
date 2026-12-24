@@ -432,7 +432,7 @@
           "fields": [
             {
               "name": "time",
-              "type": "f32",
+              "type": "f64",
               "documentation": "The seconds that the tween played, with its loops and the pauses between them."
             },
             {
@@ -733,8 +733,8 @@
             },
             {
               "name": "seconds",
-              "type": "f32",
-              "documentation": "The time from the start of the first loop."
+              "type": "f64",
+              "documentation": "The time from the start of the first loop, or from the start of the current loop for a tween that repeats forever."
             }
           ]
         },

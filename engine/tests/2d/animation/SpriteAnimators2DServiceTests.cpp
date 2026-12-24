@@ -104,7 +104,7 @@ TEST_F(SpriteAnimators2DServiceTest, TheBoxesOfAFrameFollowTheSpriteThatShowsIt)
     const HaylenHandle animator = animators.create(0, {.atlas = atlas});
     EXPECT_NE(readFailure([&] { static_cast<void>(animators.getFrame(animator)); }).find("Play an animation first."), std::string::npos);
     animators.play(animator, "walk");
-    animators.seek(animator, 0.15F);
+    animators.seek(animator, 0.15);
 
     // The frame stands on its middle, so its box lies to the right of the origin.
     std::vector<math::Rect2D> boxes;
@@ -124,6 +124,10 @@ TEST_F(SpriteAnimators2DServiceTest, TheBoxesOfAFrameFollowTheSpriteThatShowsIt)
 
     EXPECT_NE(readFailure([&] { animators.step(animator, 1); }).find("counts seconds"), std::string::npos);
     EXPECT_NE(readFailure([&] { animators.play(animator, "swim"); }).find("swim"), std::string::npos);
+
+    // The time of an animation that repeats grows for as long as it plays, and a plugin puts it back as it read it.
+    animators.seek(animator, 8'388'608.25);
+    EXPECT_EQ(animators.getState(animator).time, 8'388'608.25);
     animators.release(animator);
 }
 

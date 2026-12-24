@@ -332,7 +332,7 @@ TEST_F(MixerTest, ReadsTheCursorOfAVoiceWhileTheMixingThreadMovesIt) {
         done = true;
     });
     // clang-format on
-    float latest = 0.0F;
+    double latest = 0.0;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (!done && std::chrono::steady_clock::now() < deadline) {
         latest = std::max(latest, mixer.getCursor(voice));
@@ -340,7 +340,7 @@ TEST_F(MixerTest, ReadsTheCursorOfAVoiceWhileTheMixingThreadMovesIt) {
 
     mixing.join();
     EXPECT_TRUE(done) << "The mixing thread did not finish its blocks in time.";
-    EXPECT_LE(latest, 0.25F);
+    EXPECT_LE(latest, 0.25);
     EXPECT_GT(mixer.getCursor(voice), 0.0F);
 }
 

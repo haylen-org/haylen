@@ -373,7 +373,7 @@ TEST(TweenManagerTest, RepeatsWithEveryLoopMode) {
     EXPECT_NEAR(incremental.x, 117.5, 1e-4);
     third->seek(0.25F);
     EXPECT_NEAR(incremental.x, 112.5, 1e-4);
-    EXPECT_FLOAT_EQ(third->getTime(), 11.25F);
+    EXPECT_DOUBLE_EQ(third->getTime(), 11.25);
 }
 
 // A tween that repeats forever moves by every frame after days of play, and a step across countless loops reports only its last loops.
@@ -394,6 +394,17 @@ TEST(TweenManagerTest, RepeatsForeverWithoutLosingSteps) {
     const float before = tween->getProgress();
     rig.step(0.01);
     EXPECT_NEAR(std::fmod(tween->getProgress() - before + 1.0F, 1.0F), 0.1F, 1e-3F);
+}
+
+// A seek reaches the same place of a loop months into a tween as in its first one.
+TEST(TweenManagerTest, SeeksToAPlaceOfALoopMonthsAhead) {
+    TweenRig rig;
+    TweenRig::Box box;
+    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
+    tween->setRepeatCount(10'000'000);
+    tween->seek(8'388'608.25);
+    EXPECT_DOUBLE_EQ(box.x, 2.5);
+    EXPECT_EQ(tween->getTime(), 8'388'608.25);
 }
 
 // A tween that repeats as often as an int holds reports its last loop, the largest int, and ends where the last loop of a ping-pong ends.
@@ -437,7 +448,7 @@ TEST(TweenManagerTest, ControlsPlayback) {
     EXPECT_DOUBLE_EQ(box.x, 5.0);
     tween->setProgress(0.75F);
     EXPECT_DOUBLE_EQ(box.x, 15.0);
-    EXPECT_FLOAT_EQ(tween->getTime(), 1.5F);
+    EXPECT_DOUBLE_EQ(tween->getTime(), 1.5);
 
     // Reversing plays back to the start, where the reversed tween completes.
     tween->reverse();

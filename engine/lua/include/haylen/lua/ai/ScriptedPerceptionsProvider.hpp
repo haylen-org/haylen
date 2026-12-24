@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3d9ddfe2b1fe3209f44a8195dd3055531a30098df446dcc70ca6439f45451645`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c40af781d21c354f8aad0dbe6597ecf4d5165d3a8451534c12d29e8b7af9cd54`.
 #pragma once
 
 #include <lua.hpp>
@@ -145,7 +145,7 @@ class ScriptedPerceptionsProvider final : public haylen::ai::PerceptionsProvider
         haylen::lua::ContractValues::readField(L, table, "team", [&] { result.team = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "strength", [&] { result.strength = haylen::lua::Stack::read<float>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "time", [&] { result.time = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "time", [&] { result.time = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "sensed", [&] { result.sensed = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }

@@ -93,7 +93,7 @@ void TweensService::reverse(HaylenHandle tween) {
     find(tween)->reverse();
 }
 
-void TweensService::seek(HaylenHandle tween, float seconds) {
+void TweensService::seek(HaylenHandle tween, double seconds) {
     const std::shared_ptr<core::Tween> moved = find(tween);
     try {
         moved->seek(seconds);

@@ -58,7 +58,7 @@ class ClipPlayer3D final {
     [[nodiscard]] float getTime() const noexcept;
 
     // The seconds of the clip that played since it started or since its time was set, from that time on, which keep growing past the ends of a clip that loops.
-    [[nodiscard]] float getElapsed() const noexcept {
+    [[nodiscard]] double getElapsed() const noexcept {
         return playhead.getElapsed();
     }
 

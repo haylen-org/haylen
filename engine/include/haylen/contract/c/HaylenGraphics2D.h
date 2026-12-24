@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `fbb89acd824f536df199e190b09ab71bce3df0564aa7aa535834bd6b28b3a6d1`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `db41a3ef741290681cf4b3e46f4781290a17e67af186b5a02ee5c1a9766deedd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -539,7 +539,7 @@ typedef struct HaylenGraphics2DAnimatedBatches2DState {
     HaylenStruct header;
     HaylenString animation;
     uint32_t frame;
-    float time;
+    double time;
     HaylenRect source;
     HaylenVec2 size;
     HaylenVec2 pivot;
@@ -775,7 +775,7 @@ typedef struct HaylenGraphics2DAnimatedBatches2DTable {
     // Plays an animation of sprites from its start, also on those that play it already. Fails as `play` does.
     HaylenResult (*restart)(void* self, HaylenHandle batch, const uint32_t* sprites, size_t spritesCount, HaylenString animation, HaylenError* error);
     // Moves sprites to times of their animations, such as to start a crowd out of step, and shows their frames there. Fails with `invalid` for a time that is not finite and for sprites that the batch lacks, and then changes none.
-    HaylenResult (*seek)(void* self, HaylenHandle batch, uint32_t first, const float* times, size_t timesCount, HaylenError* error);
+    HaylenResult (*seek)(void* self, HaylenHandle batch, uint32_t first, const double* times, size_t timesCount, HaylenError* error);
     // Moves every sprite on by seconds times its speed, on the workers of the app for a large batch. Fails with `invalid` for animations that count ticks and for seconds that are not finite, and with `failed` for a listener that fails.
     HaylenResult (*update)(void* self, HaylenHandle batch, float deltaSeconds, HaylenError* error);
     // Moves every sprite on by ticks times its speed. Fails with `invalid` for animations that count seconds, and with `failed` for a listener that fails.

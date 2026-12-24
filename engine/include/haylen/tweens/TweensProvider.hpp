@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `62f112fea9a302098a8fdb9151526aa8b1d939650c5933c3f6d215816c011671`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `8f8316b264142cbe4b0c3b74b6187867aa46925d4739ab0a212787fbb34326dd`.
 #pragma once
 
 #include <cstdint>
@@ -56,7 +56,7 @@ class TweensProvider {
     virtual void resume(HaylenHandle tween) = 0;
     virtual void restart(HaylenHandle tween) = 0;
     virtual void reverse(HaylenHandle tween) = 0;
-    virtual void seek(HaylenHandle tween, float seconds) = 0;
+    virtual void seek(HaylenHandle tween, double seconds) = 0;
     virtual void setProgress(HaylenHandle tween, float progress) = 0;
     virtual void setTweenTimeScale(HaylenHandle tween, float scale) = 0;
     [[nodiscard]] virtual TweensClient::State getState(HaylenHandle tween) = 0;
@@ -137,7 +137,7 @@ class TweensProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "reverse", {}}, [&] { static_cast<TweensProvider*>(self)->reverse(tween); });
     }
 
-    static HaylenResult seekEntry(void* self, HaylenHandle tween, float seconds, HaylenError* error) noexcept {
+    static HaylenResult seekEntry(void* self, HaylenHandle tween, double seconds, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "seek", {}}, [&] { static_cast<TweensProvider*>(self)->seek(tween, seconds); });
     }
 

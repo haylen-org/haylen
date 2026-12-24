@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `c2600ba64d60cc0cd233c9bc8996678aca430785e32d41a58ad1781eda1b5f8b`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f43041aefd32e155e1a04f1a78d25bc65f46ab342d6a595d47a02412f8df54a8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -571,7 +571,7 @@ typedef struct HaylenAudioMixerTable {
     // Moves the playback of a voice to a time, kept between 0 and the length of its sound, failing with `invalid` for a voice of a live stream.
     HaylenResult (*setCursor)(void* self, HaylenHandle voice, float seconds, HaylenError* error);
     // Returns the time in seconds that a voice plays.
-    float (*getCursor)(void* self, HaylenHandle voice);
+    double (*getCursor)(void* self, HaylenHandle voice);
     // Adds an effect at the end of the chain of a voice.
     HaylenResult (*addEffect)(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error);
     // Takes an effect out of the chain of a voice.

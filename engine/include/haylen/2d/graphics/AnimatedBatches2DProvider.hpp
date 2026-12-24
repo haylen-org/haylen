@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `724bafb05b2de41e7a8857bca31045c86869516c51c9ba8fef9dbfd27036bea9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `f1b9b58bea732c5dba0ce8778a2ceaa216bcf2542926eda4e874cceea2ad11f8`.
 #pragma once
 
 #include <cstdint>
@@ -63,7 +63,7 @@ class AnimatedBatches2DProvider {
     virtual void setPartColors(HaylenHandle batch, std::uint32_t first, std::span<const HaylenGraphics2DAnimatedBatches2DPartColors> colors) = 0;
     virtual void play(HaylenHandle batch, std::span<const uint32_t> sprites, std::string_view animation) = 0;
     virtual void restart(HaylenHandle batch, std::span<const uint32_t> sprites, std::string_view animation) = 0;
-    virtual void seek(HaylenHandle batch, std::uint32_t first, std::span<const float> times) = 0;
+    virtual void seek(HaylenHandle batch, std::uint32_t first, std::span<const double> times) = 0;
     virtual void update(HaylenHandle batch, float deltaSeconds) = 0;
     virtual void step(HaylenHandle batch, std::uint32_t ticks) = 0;
     virtual void listen(HaylenHandle batch, HaylenCallback heard, HaylenOwner owner) = 0;
@@ -173,8 +173,8 @@ class AnimatedBatches2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AnimatedBatches2DClient::kName, "restart", {}}, [&] { static_cast<AnimatedBatches2DProvider*>(self)->restart(batch, spritesCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(sprites, spritesCount), haylen::core::ContractValues::fromC(animation)); });
     }
 
-    static HaylenResult seekEntry(void* self, HaylenHandle batch, uint32_t first, const float* times, size_t timesCount, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AnimatedBatches2DClient::kName, "seek", {}}, [&] { static_cast<AnimatedBatches2DProvider*>(self)->seek(batch, first, timesCount == 0 ? std::span<const float>() : std::span<const float>(times, timesCount)); });
+    static HaylenResult seekEntry(void* self, HaylenHandle batch, uint32_t first, const double* times, size_t timesCount, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AnimatedBatches2DClient::kName, "seek", {}}, [&] { static_cast<AnimatedBatches2DProvider*>(self)->seek(batch, first, timesCount == 0 ? std::span<const double>() : std::span<const double>(times, timesCount)); });
     }
 
     static HaylenResult updateEntry(void* self, HaylenHandle batch, float deltaSeconds, HaylenError* error) noexcept {

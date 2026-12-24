@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `12105a7a876a47213d8539bac983f336a0be3b5ded05bffab20d3fcfa86569d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `8820772d12e1bcc63a9f74aca8bfb085890ecd48d64988d5f1ccfd9296ea1418`.
 #pragma once
 
 #include <array>
@@ -27,7 +27,7 @@ class StateGraphPlayersClient final {
     // Where a player stands.
     struct State {
         std::string_view state{};
-        float stateTime{};
+        double stateTime{};
         std::string_view clip{};
         bool traveling{};
         const HaylenStruct* next = nullptr;

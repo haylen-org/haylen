@@ -113,8 +113,8 @@ class SpriteAnimator2D::StateGraphTarget final : public animation::StateGraphPla
     [[nodiscard]] bool hasClip(std::string_view name) const override;
     [[nodiscard]] bool canBlend() const override;
     [[nodiscard]] float getDuration(std::string_view clip) const override;
-    [[nodiscard]] float getTime() const override;
-    [[nodiscard]] float getElapsed() const override;
+    [[nodiscard]] double getTime() const override;
+    [[nodiscard]] double getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
     void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
     void blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) override;

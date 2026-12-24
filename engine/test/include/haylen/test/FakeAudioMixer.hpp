@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9e3646aa4d6b32de8fe8e6fc46b92c0cc04ce4cbf214959253ff1e826a627c88`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `432a323d90c1467adf839fb540fc4a989186cf9a239e2e4cf75ff0e17a36b733`.
 #pragma once
 
 #include <functional>
@@ -39,7 +39,7 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         std::function<haylen::audio::MixerClient::PanningModel(HaylenHandle voice)> getPanningModel;
         std::function<haylen::audio::SpatializerClient::SpatialMix(HaylenHandle voice)> getSpatialMix;
         std::function<void(HaylenHandle voice, float seconds)> setCursor;
-        std::function<float(HaylenHandle voice)> getCursor;
+        std::function<double(HaylenHandle voice)> getCursor;
         std::function<void(HaylenHandle voice, haylen::audio::EffectClient effect)> addEffect;
         std::function<void(HaylenHandle voice, haylen::audio::EffectClient effect)> removeEffect;
         std::function<void(HaylenHandle voice, HaylenSink effects)> listEffects;
@@ -304,7 +304,7 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         }
     }
 
-    [[nodiscard]] float getCursor(HaylenHandle voice) noexcept override {
+    [[nodiscard]] double getCursor(HaylenHandle voice) noexcept override {
         calls.emplace_back("getCursor");
         if (answers.getCursor) {
             return answers.getCursor(voice);

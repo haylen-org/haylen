@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `2ed275d4fae99706daf5ff8e778d43b612004b1cc4a95adb9307241becd3b87d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `42cd5746a926ded12f58ecf765ff1dbe64b134f11139e089294da776a43bde86`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeAiStateMachines final : public haylen::ai::StateMachinesProvider {
         std::function<void(HaylenHandle machine, float deltaSeconds)> update;
         std::function<std::string_view(HaylenHandle machine)> getCurrent;
         std::function<std::string_view(HaylenHandle machine)> getPrevious;
-        std::function<float(HaylenHandle machine)> getElapsed;
+        std::function<double(HaylenHandle machine)> getElapsed;
     };
 
     Answers answers;
@@ -78,7 +78,7 @@ class FakeAiStateMachines final : public haylen::ai::StateMachinesProvider {
         return {};
     }
 
-    [[nodiscard]] float getElapsed(HaylenHandle machine) override {
+    [[nodiscard]] double getElapsed(HaylenHandle machine) override {
         calls.emplace_back("getElapsed");
         if (answers.getElapsed) {
             return answers.getElapsed(machine);

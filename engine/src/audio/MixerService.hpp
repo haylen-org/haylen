@@ -75,7 +75,7 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] MixerClient::PanningModel getPanningModel(HaylenHandle voice) noexcept override;
     [[nodiscard]] SpatializerClient::SpatialMix getSpatialMix(HaylenHandle voice) override;
     void setCursor(HaylenHandle voice, float seconds) override;
-    [[nodiscard]] float getCursor(HaylenHandle voice) noexcept override;
+    [[nodiscard]] double getCursor(HaylenHandle voice) noexcept override;
     void setOcclusion(HaylenHandle voice, const MixerClient::Occlusion& occlusion) override;
     [[nodiscard]] MixerClient::Occlusion getOcclusion(HaylenHandle voice) noexcept override;
     void setSend(HaylenHandle voice, HaylenHandle bus, float level) override;

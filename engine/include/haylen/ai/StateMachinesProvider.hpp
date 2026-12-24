@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `e7388e2cbc8f8e25c9ffa8fde376efe9d14ede8cff721b0060e1691b9d9e6d9d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `e6ecd8311502dd0a5e8324a846375ee814f84934927c937ff6fae6bc805b9fb7`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,7 @@ class StateMachinesProvider {
     virtual void update(HaylenHandle machine, float deltaSeconds) = 0;
     [[nodiscard]] virtual std::string_view getCurrent(HaylenHandle machine) = 0;
     [[nodiscard]] virtual std::string_view getPrevious(HaylenHandle machine) = 0;
-    [[nodiscard]] virtual float getElapsed(HaylenHandle machine) = 0;
+    [[nodiscard]] virtual double getElapsed(HaylenHandle machine) = 0;
 
   protected:
     StateMachinesProvider() = default;
@@ -94,7 +94,7 @@ class StateMachinesProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateMachinesClient::kName, "getPrevious", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<StateMachinesProvider*>(self)->getPrevious(machine)); });
     }
 
-    static HaylenResult getElapsedEntry(void* self, HaylenHandle machine, float* result, HaylenError* error) noexcept {
+    static HaylenResult getElapsedEntry(void* self, HaylenHandle machine, double* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateMachinesClient::kName, "getElapsed", {}}, [&] { *result = static_cast<StateMachinesProvider*>(self)->getElapsed(machine); });
     }
 

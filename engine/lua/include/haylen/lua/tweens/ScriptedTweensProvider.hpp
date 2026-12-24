@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `72f5fae820712b8aa0e60d04d7dcbdd2e2e7e550c4758a605992e954b0e888b3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2f6f77dd0118042d4500e8e074c0227dbf6ba02354580faac3bb68b3a937cca2`.
 #pragma once
 
 #include <exception>
@@ -111,7 +111,7 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
         // clang-format on
     }
 
-    void seek(HaylenHandle tween, float seconds) override {
+    void seek(HaylenHandle tween, double seconds) override {
         // clang-format off
         runMethod("seek", [&](lua_State* L) {
             haylen::lua::Stack::push(L, tween);
@@ -324,7 +324,7 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::tweens::TweensClient::State result;
-        haylen::lua::ContractValues::readField(L, table, "time", [&] { result.time = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "time", [&] { result.time = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "progress", [&] { result.progress = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "duration", [&] { result.duration = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "timeScale", [&] { result.timeScale = haylen::lua::Stack::read<float>(L, -1); });

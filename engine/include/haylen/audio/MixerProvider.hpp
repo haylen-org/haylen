@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `efef6336d06c21269aeed1cb9ebabe4824e2dc67934f3578990f9ee9d1031132`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `3ec494465e8a8baa7178376079124e1ae7f86eb626a4df56d0a7819b54322a92`.
 #pragma once
 
 #include <cstddef>
@@ -80,7 +80,7 @@ class MixerProvider {
     [[nodiscard]] virtual MixerClient::PanningModel getPanningModel(HaylenHandle voice) noexcept = 0;
     [[nodiscard]] virtual SpatializerClient::SpatialMix getSpatialMix(HaylenHandle voice) = 0;
     virtual void setCursor(HaylenHandle voice, float seconds) = 0;
-    [[nodiscard]] virtual float getCursor(HaylenHandle voice) noexcept = 0;
+    [[nodiscard]] virtual double getCursor(HaylenHandle voice) noexcept = 0;
     virtual void addEffect(HaylenHandle voice, EffectClient effect) = 0;
     virtual void removeEffect(HaylenHandle voice, EffectClient effect) = 0;
     virtual void listEffects(HaylenHandle voice, HaylenSink effects) = 0;
@@ -289,7 +289,7 @@ class MixerProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "setCursor", {}}, [&] { static_cast<MixerProvider*>(self)->setCursor(voice, seconds); });
     }
 
-    static float getCursorEntry(void* self, HaylenHandle voice) noexcept {
+    static double getCursorEntry(void* self, HaylenHandle voice) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "getCursor", {}}, [&]() noexcept { return static_cast<MixerProvider*>(self)->getCursor(voice); });
     }
 

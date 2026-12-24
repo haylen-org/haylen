@@ -2667,7 +2667,7 @@
           "fields": [
             {"name": "animation", "type": "string", "documentation": "The name of the animation, valid until the batch changes."},
             {"name": "frame", "type": "u32", "documentation": "The number of the frame in the animation, counted from 0."},
-            {"name": "time", "type": "f32", "documentation": "The time in the animation, in seconds or in ticks as the animations count."},
+            {"name": "time", "type": "f64", "documentation": "The time in the animation, in seconds or in ticks as the animations count."},
             {"name": "source", "type": "rect", "documentation": "The rectangle of the frame in the texture, in pixels."},
             {"name": "size", "type": "vec2", "documentation": "The size that the frame draws at."},
             {"name": "pivot", "type": "vec2", "documentation": "The point of the frame that stands at the place of the sprite, as a share of its size."}
@@ -2933,7 +2933,7 @@
           "parameters": [
             {"name": "batch", "type": "handle<AnimatedBatch2D>", "documentation": "The batch."},
             {"name": "first", "type": "u32", "documentation": "The number of the first sprite, counted from 0. The values after it go to the sprites after it."},
-            {"name": "times", "type": "list<f32>", "documentation": "The time of each sprite, in seconds or in ticks as the animations count."}
+            {"name": "times", "type": "list<f64>", "documentation": "The time of each sprite, in seconds or in ticks as the animations count."}
           ]
         },
         {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `196dcd9de77cdc2b1e9a6f55da62cae85d99b10a18bb9da759231cda179ff44a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `704b98432eaf8c2061229b78de9c963a088c02ef8b0ff9695f1a3c23fb97f119`.
 #pragma once
 
 #include <cstdint>
@@ -96,8 +96,8 @@ class StateMachinesClient final {
         return haylen::core::ContractValues::fromC(result);
     }
 
-    [[nodiscard]] float getElapsed(HaylenHandle machine) const {
-        float result{};
+    [[nodiscard]] double getElapsed(HaylenHandle machine) const {
+        double result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getElapsed(self, machine, &result, failure.getError());
         failure.check(code, kName, "getElapsed");

@@ -219,13 +219,13 @@ float SpriteAnimator2D::StateGraphTarget::getDuration(std::string_view clip) con
     return static_cast<float>(animator->getAnimation(clip).getCycleDuration());
 }
 
-float SpriteAnimator2D::StateGraphTarget::getTime() const {
-    return static_cast<float>(animator->getTime());
+double SpriteAnimator2D::StateGraphTarget::getTime() const {
+    return animator->getTime();
 }
 
 // The time of a sprite animator keeps growing past the ends of its animation, which shows the frame of the time in its pass.
-float SpriteAnimator2D::StateGraphTarget::getElapsed() const {
-    return static_cast<float>(animator->getTime());
+double SpriteAnimator2D::StateGraphTarget::getElapsed() const {
+    return animator->getTime();
 }
 
 float SpriteAnimator2D::StateGraphTarget::getCycleDuration() const {

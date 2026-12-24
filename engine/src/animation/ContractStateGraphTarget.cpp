@@ -33,11 +33,11 @@ float ContractStateGraphTarget::getDuration(std::string_view clip) const {
     return getClient().getDuration(clip);
 }
 
-float ContractStateGraphTarget::getTime() const {
+double ContractStateGraphTarget::getTime() const {
     return getClient().getPlayback().time;
 }
 
-float ContractStateGraphTarget::getElapsed() const {
+double ContractStateGraphTarget::getElapsed() const {
     return getClient().getPlayback().elapsed;
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `3e1c1d6ddd2f01f21d7475c53e90b5766c69eb55faf50ddd208c4f724f047b63`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `fc56561e35de7da0b0368255662ba617890939f1e48702ebcff108b0e0988dfa`.
 #pragma once
 
 #include <array>
@@ -49,7 +49,7 @@ class SpriteAnimators2DClient final {
     struct State {
         std::string_view current{};
         std::uint32_t frame{};
-        float time{};
+        double time{};
         bool playing{};
         bool finished{};
         std::uint32_t queuedCount{};
@@ -156,7 +156,7 @@ class SpriteAnimators2DClient final {
     struct Moment {
         SpriteAnimators2DClient::Event event{};
         std::string_view name{};
-        float time{};
+        double time{};
         std::uint32_t frame{};
         const HaylenStruct* next = nullptr;
 
@@ -238,7 +238,7 @@ class SpriteAnimators2DClient final {
         failure.check(code, kName, "stop");
     }
 
-    void seek(HaylenHandle animator, float time) const {
+    void seek(HaylenHandle animator, double time) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->seek(self, animator, time, failure.getError());
         failure.check(code, kName, "seek");

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `72bf957fc521870f35df70b28cf1e86752b38f7fda3b95c7e5303dfcc0cff6ec`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `6067614b3b628e5e74aa21c4ffa3f0c657acaddbf842668d54087c192d1f3dd6`.
 #pragma once
 
 #include <functional>
@@ -34,7 +34,7 @@ class FakeGraphics2DAnimatedBatches2D final : public haylen::graphics2d::Animate
         std::function<void(HaylenHandle batch, std::uint32_t first, std::span<const HaylenGraphics2DAnimatedBatches2DPartColors> colors)> setPartColors;
         std::function<void(HaylenHandle batch, std::span<const uint32_t> sprites, std::string_view animation)> play;
         std::function<void(HaylenHandle batch, std::span<const uint32_t> sprites, std::string_view animation)> restart;
-        std::function<void(HaylenHandle batch, std::uint32_t first, std::span<const float> times)> seek;
+        std::function<void(HaylenHandle batch, std::uint32_t first, std::span<const double> times)> seek;
         std::function<void(HaylenHandle batch, float deltaSeconds)> update;
         std::function<void(HaylenHandle batch, std::uint32_t ticks)> step;
         std::function<void(HaylenHandle batch, HaylenCallback heard, HaylenOwner owner)> listen;
@@ -196,7 +196,7 @@ class FakeGraphics2DAnimatedBatches2D final : public haylen::graphics2d::Animate
         }
     }
 
-    void seek(HaylenHandle batch, std::uint32_t first, std::span<const float> times) override {
+    void seek(HaylenHandle batch, std::uint32_t first, std::span<const double> times) override {
         calls.emplace_back("seek");
         if (answers.seek) {
             answers.seek(batch, first, times);

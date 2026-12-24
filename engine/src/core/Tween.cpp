@@ -304,7 +304,7 @@ void Tween::reverse() {
     completed = time <= 0.0;
 }
 
-void Tween::seek(float seconds) {
+void Tween::seek(double seconds) {
     if (std::isnan(seconds)) {
         throw std::invalid_argument("A tween cannot seek to a time that is not a number.");
     }
@@ -314,10 +314,10 @@ void Tween::seek(float seconds) {
     }
 
     delayLeft = 0.0F;
-    double target = std::max(seconds, 0.0F);
+    double target = std::max(seconds, 0.0);
     if (std::isinf(getTotalDuration()) && !std::isinf(getDuration())) {
         const double period = static_cast<double>(getDuration()) + static_cast<double>(repeatDelay);
-        target = static_cast<double>(locate(time).loop) * period + std::min(std::max(seconds, 0.0F), getDuration());
+        target = static_cast<double>(locate(time).loop) * period + std::min(target, static_cast<double>(getDuration()));
     }
 
     render(target, true);
