@@ -36,7 +36,7 @@ void EffectBinding::make(lua_State* L, std::string_view kind, int index, lua::Ta
 
     const std::optional<haylen::audio::Filter::Kind> filter = haylen::core::EnumNames<haylen::audio::Filter::Kind>::fromName(kind);
     if (!filter) {
-        throw std::invalid_argument("The audio effect must be \"lowpass\", \"highpass\", \"bandpass\", \"notch\", \"peak\", \"lowShelf\", \"highShelf\", \"delay\", \"reverb\", \"earlyReflections\", \"limiter\", \"analyzer\", \"compressor\", \"distortion\", \"chorus\", \"flanger\", \"gain\", \"pitchShift\" or \"bitcrusher\", not \"" + std::string(kind) + "\".");
+        throw std::invalid_argument("The audio effect must be \"lowpass\", \"highpass\", \"bandpass\", \"notch\", \"allpass\", \"peak\", \"lowShelf\", \"highShelf\", \"delay\", \"reverb\", \"earlyReflections\", \"limiter\", \"analyzer\", \"compressor\", \"distortion\", \"chorus\", \"flanger\", \"gain\", \"pitchShift\" or \"bitcrusher\", not \"" + std::string(kind) + "\".");
     }
 
     newFilter(L, *filter, index, extra);
