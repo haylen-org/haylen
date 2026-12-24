@@ -323,6 +323,7 @@ void MeshComponent3D::Pool::setMesh(std::size_t index, Mesh3D mesh, std::vector<
     entry.mesh = std::move(mesh);
     entry.materials = std::move(materials);
     entry.splats.reset();
+    keepFittingWeights(entry);
     followMorphs(index);
     wait(index);
 }
@@ -342,8 +343,15 @@ void MeshComponent3D::Pool::setSplats(std::size_t index, Splats3D splats) {
     entry.materials = {splats.getMaterial()};
     entry.splats = std::move(splats);
     entry.outline.reset();
+    keepFittingWeights(entry);
     followMorphs(index);
     wait(index);
+}
+
+void MeshComponent3D::Pool::keepFittingWeights(Entry& entry) {
+    if (entry.weights.size() != entry.mesh.getMorphReaches().size()) {
+        entry.weights.clear();
+    }
 }
 
 // A mesh with morph targets follows the tracks of weights of the animator above it, which only the plugin of 3D animation brings.
@@ -490,7 +498,7 @@ void MeshComponent3D::Pool::sync() {
     }
 }
 
-// A skinned mesh shows the rest of its vertices until an animator of the skeleton of its skin holds a pose.
+// A skinned mesh shows the rest of its vertices until an animator of the skeleton of its skin holds a pose, and a mesh without joints that takes the place of a skinned one bends by none.
 void MeshComponent3D::Pool::pose(const Entry& entry) {
     if (!entry.instance || !entry.node.isValid()) {
         return;
@@ -502,6 +510,10 @@ void MeshComponent3D::Pool::pose(const Entry& entry) {
 }
 
 const animation3d::Pose3D* MeshComponent3D::Pool::findPose(const Entry& entry) const {
+    if (!entry.mesh.isSkinned()) {
+        return nullptr;
+    }
+
     const std::optional<animation3d::Animator3D> animator = findAnimator(entry.node);
     const animation3d::Pose3D* current = animator ? animator->getPose() : nullptr;
     return current != nullptr && current->getSkeletonPointer() == entry.skin->getSkeletonPointer() ? current : nullptr;

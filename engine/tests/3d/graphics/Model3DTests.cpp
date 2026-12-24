@@ -1290,6 +1290,24 @@ TEST_F(Model3DTest, BendsAndMorphsACharacterInOneFrame) {
     EXPECT_NEAR(renderWorld->getInstances().morphWeights[0][0], 1.0F, 1e-5F);
 }
 
+// The node of a character that an app gives another mesh, without joints or morph targets, shows that mesh as it is while the clip plays on.
+TEST_F(Model3DTest, ShowsAPlainMeshInPlaceOfTheOneOfACharacter) {
+    const nodes3d::Node3D root = graphics().instantiate(load("character-morph.glb"), *tree, {}, {});
+    animation3d::Animator3D animator(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()));
+    animator.setClip("Wave");
+    app.frames(1);
+    ASSERT_EQ(renderWorld->size(), 1U);
+
+    const nodes::Component component = root.find("Body").findComponent(graphics().getMeshType());
+    const Mesh3D ball = Mesh3D::create(app.engine().getGraphics(), Primitives3D::icosphere({.subdivisions = 0}));
+    graphics().setMorphWeights(component, std::vector<float>{0.5F});
+    graphics().setMesh(component, ball, {Material3D::create()});
+    app.frames(2);
+    ASSERT_EQ(renderWorld->size(), 1U);
+    EXPECT_EQ(renderWorld->getInstances().meshes[0], ball);
+    EXPECT_TRUE(graphics().getMorphWeights(component).empty());
+}
+
 // Every camera of the file takes over the projection of the camera that the app starts its cameras from at its node, and every light of `KHR_lights_punctual` shines in the render world at its node, a light without a range reaching as far as it gives a surface 0.01 lux.
 TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
     const Model3D model = load("camera-light.gltf");

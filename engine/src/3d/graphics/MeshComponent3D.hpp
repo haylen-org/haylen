@@ -117,7 +117,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         void copy(std::size_t index, const nodes::Node& node) override;
         void run(nodes::Phase phase, const Batch& batch) override;
 
-        // Gives the component its mesh and materials, which its instance shows from the next `sync`. Throws `std::invalid_argument` for an invalid mesh, no material or an invalid material.
+        // Gives the component its mesh and materials, which its instance shows from the next `sync`. The morph weights that it starts from stay for a mesh with as many targets and go back to 0 for another one. Throws `std::invalid_argument` for an invalid mesh, no material or an invalid material.
         void setMesh(std::size_t index, Mesh3D mesh, std::vector<Material3D> materials);
 
         // Draws a cloud of gaussian splats with the component in place of its mesh, as `RenderWorld3D::setSplats` draws it, from the next `sync`. Throws `std::invalid_argument` for an invalid cloud and for a component with copies.
@@ -167,6 +167,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         // Makes the instance a member of the nearest group of levels of detail and of the nearest clip group at its node or above it.
         void join(const Entry& entry);
         void followMorphs(std::size_t index);
+
+        // Lets go of the weights that belong to a mesh with another count of targets.
+        static void keepFittingWeights(Entry& entry);
         static void checkMorphWeights(const Mesh3D& mesh, std::span<const float> weights);
 
         // The nearest animator at or above the node, or nothing.
@@ -181,7 +184,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         std::shared_ptr<RenderWorld3D> attached;
         std::unordered_map<std::uint32_t, std::size_t> bySlot;
 
-        // The pose of the animator that bends an entry, or null while none holds a pose of its skeleton.
+        // The pose of the animator that bends an entry, or null while none holds a pose of its skeleton and for a mesh without joints.
         [[nodiscard]] const animation3d::Pose3D* findPose(const Entry& entry) const;
 
         // The index of the node of each instance in the world by the slot of the instance.

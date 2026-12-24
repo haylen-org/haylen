@@ -559,7 +559,7 @@ graphics3d.setMesh(lamp:addComponent('mesh3d', {castsShadows = false}), bulb, {g
 
 #### graphics3d.setMesh(component, mesh, materials)
 
-Gives a [`Component`](nodes.md#component) of the type `mesh3d` the [`Mesh3D`](#mesh3d) `mesh` and the list of [`Material3D`](#material3d) `materials`, one for each material slot, which it shows from the next frame. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, and an empty list raises `A mesh component needs at least one material, and every material must be valid.`.
+Gives a [`Component`](nodes.md#component) of the type `mesh3d` the [`Mesh3D`](#mesh3d) `mesh` and the list of [`Material3D`](#material3d) `materials`, one for each material slot, which it shows from the next frame. A mesh with another count of morph targets than the one before starts with every weight at 0, and a mesh without joints in the place of a skinned one shows as it is. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, and an empty list raises `A mesh component needs at least one material, and every material must be valid.`.
 
 #### graphics3d.setMorphWeights(component, weights)
 
