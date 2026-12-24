@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `2139c2ba4b44615ae0ec18904514e22f87f4205746c53fd031ebae6071edc59f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `b2ca8c9c89b3605d8c647b97007bbb4f8c55451658271dd4b43da1cb4da16d29`.
 #pragma once
 
 #include <cstdint>
@@ -41,6 +41,8 @@ class Canvases2DProvider {
 
     virtual void beginScreen(const Canvases2DClient::Canvas& canvas) = 0;
     virtual void beginWorld(const Canvases2DClient::Camera& camera, const Canvases2DClient::Canvas& canvas) = 0;
+    virtual void beginTarget(HaylenHandle target, const Canvases2DClient::Canvas& canvas) = 0;
+    virtual void beginTargetWorld(HaylenHandle target, const Canvases2DClient::Camera& camera, const Canvases2DClient::Canvas& canvas) = 0;
     virtual void draw(HaylenHandle list) = 0;
 
   protected:
@@ -66,12 +68,31 @@ class Canvases2DProvider {
         // clang-format on
     }
 
+    static HaylenResult beginTargetEntry(void* self, HaylenHandle target, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Canvases2DClient::kName, "beginTarget", {{canvas == nullptr ? nullptr : &canvas->header, HAYLEN_GRAPHICS2D_CANVASES2D_CANVAS_TYPE, "haylen.graphics2d.Canvases2D.Canvas"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(canvas->header.next, static_cast<Canvases2DProvider*>(self)->getKnownChains(), Canvases2DClient::kName, "beginTarget");
+            static_cast<Canvases2DProvider*>(self)->beginTarget(target, Canvases2DClient::Canvas::fromC(*canvas));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult beginTargetWorldEntry(void* self, HaylenHandle target, const HaylenGraphics2DCanvases2DCamera* camera, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Canvases2DClient::kName, "beginTargetWorld", {{camera == nullptr ? nullptr : &camera->header, HAYLEN_GRAPHICS2D_CANVASES2D_CAMERA_TYPE, "haylen.graphics2d.Canvases2D.Camera"}, {canvas == nullptr ? nullptr : &canvas->header, HAYLEN_GRAPHICS2D_CANVASES2D_CANVAS_TYPE, "haylen.graphics2d.Canvases2D.Canvas"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(camera->header.next, static_cast<Canvases2DProvider*>(self)->getKnownChains(), Canvases2DClient::kName, "beginTargetWorld");
+            haylen::core::ContractChain::requireKnown(canvas->header.next, static_cast<Canvases2DProvider*>(self)->getKnownChains(), Canvases2DClient::kName, "beginTargetWorld");
+            static_cast<Canvases2DProvider*>(self)->beginTargetWorld(target, Canvases2DClient::Camera::fromC(*camera), Canvases2DClient::Canvas::fromC(*canvas));
+        });
+        // clang-format on
+    }
+
     static HaylenResult drawEntry(void* self, HaylenHandle list, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Canvases2DClient::kName, "draw", {}}, [&] { static_cast<Canvases2DProvider*>(self)->draw(list); });
     }
 
     [[nodiscard]] static const HaylenGraphics2DCanvases2DTable& getTable() noexcept {
-        static constexpr HaylenGraphics2DCanvases2DTable table{.beginScreen = &Canvases2DProvider::beginScreenEntry, .beginWorld = &Canvases2DProvider::beginWorldEntry, .draw = &Canvases2DProvider::drawEntry};
+        static constexpr HaylenGraphics2DCanvases2DTable table{.beginScreen = &Canvases2DProvider::beginScreenEntry, .beginWorld = &Canvases2DProvider::beginWorldEntry, .beginTarget = &Canvases2DProvider::beginTargetEntry, .beginTargetWorld = &Canvases2DProvider::beginTargetWorldEntry, .draw = &Canvases2DProvider::drawEntry};
         return table;
     }
 };

@@ -4,8 +4,9 @@
 
 #include "2d/graphics/DrawLists2DService.hpp"
 #include "core/ContractEnums.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/graphics/ContractTextures.hpp"
+#include "haylen/math/Color.hpp"
 
 namespace haylen::graphics2d {
 
@@ -19,17 +20,30 @@ void Canvases2DService::beginScreen(const Canvases2DClient::Canvas& canvas) {
 }
 
 void Canvases2DService::beginWorld(const Canvases2DClient::Camera& camera, const Canvases2DClient::Canvas& canvas) {
-    if (!(camera.zoom > 0.0F)) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The zoom of the camera of a canvas must be above 0.");
-    }
-
     const Renderer2D::CanvasOptions options = toOptions(canvas);
-    Camera view;
-    view.position = camera.position;
-    view.rotation = camera.rotation;
-    view.setZoom({camera.zoom, camera.zoom});
+    const Camera view = toCamera(camera);
     try {
         renderer.beginWorld(view, options);
+    } catch (const std::logic_error& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+void Canvases2DService::beginTarget(HaylenHandle target, const Canvases2DClient::Canvas& canvas) {
+    const graphics::RenderTarget drawn = graphics::ContractTextures::getTarget(*engine, target);
+    Camera view;
+    view.position = drawn.getSize() * 0.5F;
+    beginTarget(drawn, view, canvas);
+}
+
+void Canvases2DService::beginTargetWorld(HaylenHandle target, const Canvases2DClient::Camera& camera, const Canvases2DClient::Canvas& canvas) {
+    beginTarget(graphics::ContractTextures::getTarget(*engine, target), toCamera(camera), canvas);
+}
+
+void Canvases2DService::beginTarget(const graphics::RenderTarget& target, const Camera& camera, const Canvases2DClient::Canvas& canvas) {
+    const Renderer2D::CanvasOptions options = toOptions(canvas);
+    try {
+        renderer.beginTarget(target, camera, options);
     } catch (const std::logic_error& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
@@ -45,7 +59,24 @@ void Canvases2DService::draw(HaylenHandle list) {
 }
 
 Renderer2D::CanvasOptions Canvases2DService::toOptions(const Canvases2DClient::Canvas& canvas) {
-    return {.sort = core::ContractEnums::convert<Renderer2D::SortMode>(canvas.sort, "sort"), .order = canvas.order};
+    Renderer2D::CanvasOptions options{.sort = core::ContractEnums::convert<Renderer2D::SortMode>(canvas.sort, "sort"), .order = canvas.order};
+    if (canvas.clear != math::Color::transparent()) {
+        options.clear = canvas.clear;
+    }
+
+    return options;
+}
+
+Camera Canvases2DService::toCamera(const Canvases2DClient::Camera& camera) {
+    if (!(camera.zoom > 0.0F)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The zoom of the camera of a canvas must be above 0.");
+    }
+
+    Camera view;
+    view.position = camera.position;
+    view.rotation = camera.rotation;
+    view.setZoom({camera.zoom, camera.zoom});
+    return view;
 }
 
 } // namespace haylen::graphics2d

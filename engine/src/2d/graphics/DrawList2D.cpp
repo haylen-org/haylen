@@ -56,6 +56,10 @@ graphics::Texture* DrawList2D::findTexture(Command& command) noexcept {
         return &image->texture;
     }
 
+    if (auto* mesh = std::get_if<Mesh>(&command)) {
+        return &mesh->texture;
+    }
+
     return nullptr;
 }
 
@@ -88,6 +92,9 @@ std::optional<math::Rect2D> DrawList2D::getPainted(const Command& command) {
     if (const auto* image = std::get_if<Image>(&command)) {
         return image->area;
     }
+    if (const auto* mesh = std::get_if<Mesh>(&command)) {
+        return getPainted(*mesh);
+    }
 
     return std::nullopt;
 }
@@ -106,6 +113,21 @@ math::Rect2D DrawList2D::getPainted(const Box& box) {
     }
 
     return painted;
+}
+
+std::optional<math::Rect2D> DrawList2D::getPainted(const Mesh& mesh) {
+    if (mesh.vertices.empty()) {
+        return std::nullopt;
+    }
+
+    math::Vec2 low = mesh.vertices.front().position;
+    math::Vec2 high = low;
+    for (const MeshVertex& vertex : mesh.vertices) {
+        low = math::Vec2::min(low, vertex.position);
+        high = math::Vec2::max(high, vertex.position);
+    }
+
+    return math::Rect2D::fromMinMax(low, high);
 }
 
 std::optional<math::Rect2D> DrawList2D::getPainted(std::span<const math::Vec2> points, float reach) {

@@ -56,6 +56,8 @@ class DrawLists2DService final : public DrawLists2DProvider {
     void addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, math::Color color) override;
     void addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) override;
     void addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) override;
+    void addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) override;
+    void addMesh(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Mesh& mesh) override;
     void addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) override;
     void pushClip(HaylenHandle list, math::Rect2D rect, float radius) override;
     void popClip(HaylenHandle list) override;
@@ -87,6 +89,9 @@ class DrawLists2DService final : public DrawLists2DProvider {
     [[nodiscard]] Shape toShape(const DrawLists2DClient::Shape& shape) const;
     [[nodiscard]] Box2D toBox(const DrawLists2DClient::Box& box) const;
     [[nodiscard]] static Filter2D::ColorMatrix toMatrix(std::span<const float> colors);
+
+    // Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a mesh that cannot draw.
+    static void checkMesh(const DrawLists2DClient::Mesh& mesh);
 
     // Copies the points of a call into the storage of a command, which keeps its room between recordings.
     static void copyPoints(std::span<const HaylenVec2> points, std::vector<math::Vec2>& target);

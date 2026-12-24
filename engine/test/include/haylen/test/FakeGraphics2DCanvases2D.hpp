@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `ff28ae59c748a52ed547822d9731f6cbd7d277fc1ece1c6ee33750c048dbd58b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `428100079590b040b518c04297f8d917a1b1d341702a7ce96053766bc4d9c92f`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,8 @@ class FakeGraphics2DCanvases2D final : public haylen::graphics2d::Canvases2DProv
     struct Answers {
         std::function<void(const haylen::graphics2d::Canvases2DClient::Canvas& canvas)> beginScreen;
         std::function<void(const haylen::graphics2d::Canvases2DClient::Camera& camera, const haylen::graphics2d::Canvases2DClient::Canvas& canvas)> beginWorld;
+        std::function<void(HaylenHandle target, const haylen::graphics2d::Canvases2DClient::Canvas& canvas)> beginTarget;
+        std::function<void(HaylenHandle target, const haylen::graphics2d::Canvases2DClient::Camera& camera, const haylen::graphics2d::Canvases2DClient::Canvas& canvas)> beginTargetWorld;
         std::function<void(HaylenHandle list)> draw;
     };
 
@@ -32,6 +34,20 @@ class FakeGraphics2DCanvases2D final : public haylen::graphics2d::Canvases2DProv
         calls.emplace_back("beginWorld");
         if (answers.beginWorld) {
             answers.beginWorld(camera, canvas);
+        }
+    }
+
+    void beginTarget(HaylenHandle target, const haylen::graphics2d::Canvases2DClient::Canvas& canvas) override {
+        calls.emplace_back("beginTarget");
+        if (answers.beginTarget) {
+            answers.beginTarget(target, canvas);
+        }
+    }
+
+    void beginTargetWorld(HaylenHandle target, const haylen::graphics2d::Canvases2DClient::Camera& camera, const haylen::graphics2d::Canvases2DClient::Canvas& canvas) override {
+        calls.emplace_back("beginTargetWorld");
+        if (answers.beginTargetWorld) {
+            answers.beginTargetWorld(target, camera, canvas);
         }
     }
 

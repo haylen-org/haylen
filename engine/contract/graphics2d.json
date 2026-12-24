@@ -43,6 +43,11 @@
               "name": "sort",
               "type": "enum<Sort>",
               "documentation": "How its draws sort."
+            },
+            {
+              "name": "clear",
+              "type": "color",
+              "documentation": "The color that fills a render target before the canvas draws, where a color of only zeros leaves it transparent. The other canvases draw straight onto the screen and refuse any other color."
             }
           ]
         },
@@ -98,6 +103,55 @@
               "name": "camera",
               "type": "struct<Camera>",
               "documentation": "The view of the world."
+            },
+            {
+              "name": "canvas",
+              "type": "struct<Canvas>",
+              "documentation": "How the canvas draws."
+            }
+          ]
+        },
+        {
+          "name": "beginTarget",
+          "documentation": "Begins a canvas that draws into a render target in its pixels, with the origin at its top left. Fails with `invalid` for a target whose first color the device does not blend into.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "handle<graphics.RenderTargets.RenderTarget>",
+              "documentation": "The render target of `haylen.graphics.RenderTargets`, whose first color the canvas draws into."
+            },
+            {
+              "name": "canvas",
+              "type": "struct<Canvas>",
+              "documentation": "How the canvas draws."
+            }
+          ]
+        },
+        {
+          "name": "beginTargetWorld",
+          "documentation": "Begins a canvas that draws the world that a camera sees into the whole of a render target. Fails with `invalid` for a camera whose zoom is not above 0 and for a target whose first color the device does not blend into.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "handle<graphics.RenderTargets.RenderTarget>",
+              "documentation": "The render target of `haylen.graphics.RenderTargets`, whose first color the canvas draws into."
+            },
+            {
+              "name": "camera",
+              "type": "struct<Camera>",
+              "documentation": "The view of the canvas."
             },
             {
               "name": "canvas",
@@ -972,6 +1026,68 @@
           ]
         },
         {
+          "name": "Image",
+          "documentation": "How a texture draws, stretched over a rectangle, whose edges stay where its pixels end.",
+          "fields": [
+            {
+              "name": "area",
+              "type": "rect",
+              "documentation": "The rectangle that the image stretches over."
+            },
+            {
+              "name": "source",
+              "type": "rect",
+              "documentation": "The pixels of the texture that draw, or an empty rectangle for the whole texture."
+            },
+            {
+              "name": "tint",
+              "type": "color",
+              "documentation": "The color that multiplies the image."
+            }
+          ]
+        },
+        {
+          "name": "Mesh",
+          "documentation": "Triangles of a texture or of plain colors.",
+          "fields": [
+            {
+              "name": "points",
+              "type": "list<vec2>",
+              "documentation": "Where the vertices lie."
+            },
+            {
+              "name": "coordinates",
+              "type": "list<vec2>",
+              "documentation": "The place of each vertex in the texture, from (0, 0) at its top left to (1, 1) at its bottom right, or an empty list for a mesh without a texture."
+            },
+            {
+              "name": "colors",
+              "type": "list<color>",
+              "documentation": "The color of each vertex, or an empty list for white."
+            },
+            {
+              "name": "indices",
+              "type": "list<u32>",
+              "documentation": "The vertices of the triangles, three for each one."
+            },
+            {
+              "name": "tint",
+              "type": "color",
+              "documentation": "The color that multiplies the colors of the vertices."
+            },
+            {
+              "name": "blend",
+              "type": "enum<Blend>",
+              "documentation": "How the mesh mixes with what lies below it."
+            },
+            {
+              "name": "hardEdges",
+              "type": "bool",
+              "documentation": "Whether the outline of the mesh ends without the fade over one pixel, such as where meshes meet edge to edge."
+            }
+          ]
+        },
+        {
           "name": "Stream",
           "documentation": "How a video stream of a plugin draws, such as the frames of a camera, a player of video or a renderer of a plugin that hands its images to `haylen.platform.VideoStream`.",
           "fields": [
@@ -1246,6 +1362,60 @@
               "name": "text",
               "type": "struct<Text>",
               "documentation": "How the text draws."
+            }
+          ]
+        },
+        {
+          "name": "addImage",
+          "documentation": "Records a texture, which the list keeps after its handle ends and which shows every later change of its pixels without recording it again. The texture of a render target blends its colors as its canvases left them.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture of `haylen.graphics.Textures`."
+            },
+            {
+              "name": "image",
+              "type": "struct<Image>",
+              "documentation": "How the texture draws."
+            }
+          ]
+        },
+        {
+          "name": "addMesh",
+          "documentation": "Records triangles, whose outline fades over one pixel. Fails with `invalid` for indices that name no vertex or make no whole triangle, and for coordinates or colors of another count than the points.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture of `haylen.graphics.Textures`, which the list keeps after its handle ends, or 0 for plain colors."
+            },
+            {
+              "name": "mesh",
+              "type": "struct<Mesh>",
+              "documentation": "The triangles."
             }
           ]
         },

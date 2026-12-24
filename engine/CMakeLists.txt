@@ -580,6 +580,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/DeviceObjects.cpp
   src/graphics/DeviceState.cpp
   src/graphics/ContractImageDecoder.cpp
+  src/graphics/ContractTextures.cpp
   src/graphics/ContractVectorFormat.cpp
   src/graphics/ContractVectorPicture.cpp
   src/graphics/DeviceService.cpp

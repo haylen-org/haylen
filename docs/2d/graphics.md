@@ -1713,7 +1713,7 @@ void drawBadges(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics
 
 ### Draw lists of plugins of any language
 
-Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines and texts into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen or of a world and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. The service `haylen.graphics2d.PolygonShapes2D` makes the [rounded polygons and the morphs](#rounded-polygons-and-morphs) of plugins, whose handles the shapes and boxes of a list take in `polygon`, and a morph shows its newest progress each time a list draws, so a plugin that moves it records nothing again. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
+Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines, texts, textures and meshes into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen, of a world or of a render target and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. The service `haylen.graphics2d.PolygonShapes2D` makes the [rounded polygons and the morphs](#rounded-polygons-and-morphs) of plugins, whose handles the shapes and boxes of a list take in `polygon`, and a morph shows its newest progress each time a list draws, so a plugin that moves it records nothing again. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
 
 ```cpp
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
@@ -1732,6 +1732,33 @@ HaylenHandle recordBadge(const DrawLists2DClient& lists, HaylenOwner owner) {
 void drawBadge(const Canvases2DClient& canvases, HaylenHandle badge) {
     canvases.beginScreen({.order = 10});
     canvases.draw(badge);
+}
+```
+
+A list also draws the textures that a plugin makes with [`haylen.graphics.Textures`](../reference/contract.md). The function `addImage` stretches a texture over a rectangle, and `addMesh` draws triangles of a texture, or of plain colors for the texture 0. The list keeps the texture, so a change of its pixels shows without recording the list again. The function `beginTarget` of `Canvases2D` begins a canvas in the pixels of a render target of `haylen.graphics.RenderTargets`, and `beginTargetWorld` shows a world there through a camera. The target starts transparent, or in the color `clear` of the canvas. The functions `getInstance` of both services hand a texture or a target to a script, which draws it or shows it in a GUI like its own.
+
+```cpp
+#include <cstdint>
+
+#include "haylen/2d/graphics/Canvases2DClient.hpp"
+#include "haylen/2d/graphics/DrawLists2DClient.hpp"
+
+using haylen::graphics2d::Canvases2DClient;
+using haylen::graphics2d::DrawLists2DClient;
+
+// Records a map of 256 by 256 pixels with the arrow of the player over it.
+HaylenHandle recordMap(const DrawLists2DClient& lists, HaylenHandle map, HaylenOwner owner) {
+    static constexpr HaylenVec2 kArrow[] = {{128.0F, 116.0F}, {136.0F, 138.0F}, {120.0F, 138.0F}};
+    static constexpr std::uint32_t kTriangle[] = {0, 1, 2};
+    const HaylenHandle list = lists.create(owner, {.capacity = 2});
+    lists.addImage(list, map, {.area = {0.0F, 0.0F, 256.0F, 256.0F}, .tint = haylen::math::Color::white()});
+    lists.addMesh(list, 0, {.points = kArrow, .indices = kTriangle, .tint = {1.0F, 0.8F, 0.2F, 1.0F}});
+    return list;
+}
+
+void drawMap(const Canvases2DClient& canvases, HaylenHandle screen, HaylenHandle list) {
+    canvases.beginTarget(screen, {});
+    canvases.draw(list);
 }
 ```
 

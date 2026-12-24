@@ -14,6 +14,7 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
@@ -100,6 +101,15 @@ class DrawList2D final {
         math::Color tint = math::Color::white();
     };
 
+    // Triangles of a texture, or of plain colors without one, whose outline fades over one pixel unless `fadeEdges` is off, with their vertices and indices kept in storage that the next recording of the command reuses.
+    struct Mesh {
+        graphics::Texture texture;
+        std::vector<MeshVertex> vertices;
+        std::vector<std::uint32_t> indices;
+        graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
+        bool fadeEdges = true;
+    };
+
     // A clip with rounded corners clips through a mask of its shape.
     struct PushClip {
         math::Rect2D rect;
@@ -127,7 +137,7 @@ class DrawList2D final {
         std::uint32_t value = 0;
     };
 
-    using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Mark>;
+    using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, Text, RichText, NineSlice, Image, Mesh, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Mark>;
 
     // Makes room for a count of commands at once, so recording that many allocates no room for them.
     void reserve(std::size_t count) {
@@ -198,6 +208,7 @@ class DrawList2D final {
 
     [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Command& command);
     [[nodiscard]] static math::Rect2D getPainted(const Box& box);
+    [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Mesh& mesh);
     [[nodiscard]] static std::optional<math::Rect2D> getPainted(std::span<const math::Vec2> points, float reach);
 
     std::vector<Command> commands;

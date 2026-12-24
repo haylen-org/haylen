@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `7c0fdf5e4f026fc62494228e771c887f5a4c633e6c2206a4cbac162e7d865332`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `45ba03f3ae88d51e3abf2e9f44dc6f2f8a7fff2d86b949b33457a0efcd9f3f2b`.
 #pragma once
 
 #include <functional>
@@ -22,6 +22,8 @@ class FakeGraphics2DDrawLists2D final : public haylen::graphics2d::DrawLists2DPr
         std::function<void(HaylenHandle list, std::span<const HaylenVec2> points, haylen::math::Color color)> addPolygon;
         std::function<void(HaylenHandle list, std::span<const HaylenVec2> points, const haylen::graphics2d::DrawLists2DClient::Line& line)> addPolyline;
         std::function<void(HaylenHandle list, std::string_view content, const haylen::graphics2d::DrawLists2DClient::Text& text)> addText;
+        std::function<void(HaylenHandle list, HaylenHandle texture, const haylen::graphics2d::DrawLists2DClient::Image& image)> addImage;
+        std::function<void(HaylenHandle list, HaylenHandle texture, const haylen::graphics2d::DrawLists2DClient::Mesh& mesh)> addMesh;
         std::function<void(HaylenHandle list, const haylen::graphics2d::DrawLists2DClient::Stream& stream)> addStream;
         std::function<void(HaylenHandle list, haylen::math::Rect2D rect, float radius)> pushClip;
         std::function<void(HaylenHandle list)> popClip;
@@ -95,6 +97,20 @@ class FakeGraphics2DDrawLists2D final : public haylen::graphics2d::DrawLists2DPr
         calls.emplace_back("addText");
         if (answers.addText) {
             answers.addText(list, content, text);
+        }
+    }
+
+    void addImage(HaylenHandle list, HaylenHandle texture, const haylen::graphics2d::DrawLists2DClient::Image& image) override {
+        calls.emplace_back("addImage");
+        if (answers.addImage) {
+            answers.addImage(list, texture, image);
+        }
+    }
+
+    void addMesh(HaylenHandle list, HaylenHandle texture, const haylen::graphics2d::DrawLists2DClient::Mesh& mesh) override {
+        calls.emplace_back("addMesh");
+        if (answers.addMesh) {
+            answers.addMesh(list, texture, mesh);
         }
     }
 

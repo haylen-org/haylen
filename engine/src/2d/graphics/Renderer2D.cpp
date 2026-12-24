@@ -350,6 +350,8 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
                     const graphics::BlendMode::Type blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha;
                     draw(Sprite{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = color, .order = {.blend = blend}});
                 }
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::Mesh>) {
+                drawMesh(drawn.texture, drawn.vertices, drawn.indices, {.blend = drawn.blend}, drawn.fadeEdges);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PushClip>) {
                 pushClip(drawn.rect, drawn.radius);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PopClip>) {

@@ -6,21 +6,30 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenGpu.h"
 #include "haylen/contract/c/HaylenGraphics.h"
+#include "haylen/contract/c/HaylenGraphics2D.h"
 
 // The count of the pixels of the picture.
 enum { PICTURES_COUNT = TEST_PICTURE_SIDE * TEST_PICTURE_SIDE };
 
-// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the owner of its texture and its listener, the texture, the colors it painted and the pixels of its last read.
+// The services that the plugin requires.
+enum { PICTURES_REQUIREMENTS = 8 };
+
+// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the owner of everything that it makes, the texture, the target with the draw list that fills it, the colors it painted and the pixels of its last read.
 typedef struct PicturesState {
     HaylenServiceProvision provisions[1];
-    HaylenServiceRequirement requirements[5];
+    HaylenServiceRequirement requirements[PICTURES_REQUIREMENTS];
     HaylenObject lifetimes;
     HaylenObject types;
     HaylenObject events;
     HaylenObject textures;
     HaylenObject readbacks;
+    HaylenObject targets;
+    HaylenObject lists;
+    HaylenObject canvases;
     HaylenOwner owner;
     HaylenHandle texture;
+    HaylenHandle target;
+    HaylenHandle list;
     uint32_t painted[PICTURES_COUNT];
     uint32_t pixels[PICTURES_COUNT];
     uint32_t reads;
@@ -89,6 +98,57 @@ static HaylenResult picturesRead(void* self, HaylenError* error) {
     return readbacks->readTexture(state->readbacks.self, state->texture, &layer, state->owner, receive, error);
 }
 
+// Records the left half of the picture and, beside it, two triangles of one color that end on the pixels of the target.
+static HaylenResult picturesRecord(const PicturesState* state, HaylenError* error) {
+    static const HaylenVec2 points[4] = {{2.0F, 0.0F}, {4.0F, 0.0F}, {4.0F, 4.0F}, {2.0F, 4.0F}};
+    static const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    const HaylenGraphics2DDrawLists2DTable* lists = (const HaylenGraphics2DDrawLists2DTable*)state->lists.table;
+    const HaylenRect half = {0.0F, 0.0F, 2.0F, 4.0F};
+    const HaylenColor white = {1.0F, 1.0F, 1.0F, 1.0F};
+    const HaylenColor green = {0.0F, 1.0F, 0.0F, 1.0F};
+    HaylenGraphics2DDrawLists2DImage image;
+    HaylenGraphics2DDrawLists2DMesh mesh;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    memset(&image, 0, sizeof image);
+    image.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_IMAGE_TYPE;
+    image.area = half;
+    image.source = half;
+    image.tint = white;
+    result = lists->addImage(state->lists.self, state->list, state->texture, &image, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    memset(&mesh, 0, sizeof mesh);
+    mesh.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_MESH_TYPE;
+    mesh.points = points;
+    mesh.pointsCount = 4;
+    mesh.indices = indices;
+    mesh.indicesCount = 6;
+    mesh.tint = green;
+    mesh.hardEdges = true;
+    return lists->addMesh(state->lists.self, state->list, 0, &mesh, error);
+}
+
+// Draws the list, which stays recorded, into the target, which the app does while it draws a frame.
+static HaylenResult picturesDrawTarget(void* self, HaylenError* error) {
+    const PicturesState* state = (const PicturesState*)self;
+    const HaylenGraphics2DCanvases2DTable* canvases = (const HaylenGraphics2DCanvases2DTable*)state->canvases.table;
+    HaylenGraphics2DCanvases2DCanvas canvas;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    memset(&canvas, 0, sizeof canvas);
+    canvas.header.type = HAYLEN_GRAPHICS2D_CANVASES2D_CANVAS_TYPE;
+    result = canvases->beginTarget(state->canvases.self, state->target, &canvas, error);
+    return result == HAYLEN_RESULT_OK ? canvases->draw(state->canvases.self, state->list, error) : result;
+}
+
+static HaylenResult picturesReadTarget(void* self, HaylenError* error) {
+    PicturesState* state = (PicturesState*)self;
+    const HaylenGraphicsReadbacksTable* readbacks = (const HaylenGraphicsReadbacksTable*)state->readbacks.table;
+    const HaylenCallback receive = {picturesReceive, state, NULL};
+    return readbacks->readTarget(state->readbacks.self, state->target, HAYLEN_GRAPHICS_READBACKS_VALUES_BYTES, state->owner, receive, error);
+}
+
 static uint32_t picturesGetReads(void* self) {
     const PicturesState* state = (const PicturesState*)self;
     return state->reads;
@@ -146,6 +206,30 @@ static HaylenResult picturesListen(PicturesState* state, HaylenError* error) {
     return events->listen(state->events.self, restored, restore, &listen, error);
 }
 
+static HaylenResult picturesMakeTarget(PicturesState* state, HaylenError* error) {
+    const HaylenGraphicsRenderTargetsTable* targets = (const HaylenGraphicsRenderTargetsTable*)state->targets.table;
+    const HaylenGraphics2DDrawLists2DTable* lists = (const HaylenGraphics2DDrawLists2DTable*)state->lists.table;
+    HaylenGraphicsRenderTargetsOptions options;
+    HaylenGraphics2DDrawLists2DOptions recording;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_GRAPHICS_RENDER_TARGETS_OPTIONS_TYPE;
+    options.width = TEST_PICTURE_SIDE;
+    options.height = TEST_PICTURE_SIDE;
+    options.settings.header.type = HAYLEN_GRAPHICS_TEXTURES_SETTINGS_TYPE;
+    options.quietLoss = true;
+    result = targets->create(state->targets.self, state->owner, &options, &state->target, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    memset(&recording, 0, sizeof recording);
+    recording.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_OPTIONS_TYPE;
+    recording.capacity = 2;
+    result = lists->create(state->lists.self, state->owner, &recording, &state->list, error);
+    return result == HAYLEN_RESULT_OK ? picturesRecord(state, error) : result;
+}
+
 static HaylenResult picturesStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     PicturesState* state = (PicturesState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
@@ -177,7 +261,8 @@ static HaylenResult picturesStart(void* self, const HaylenKernel* kernel, Haylen
         return result;
     }
 
-    return picturesListen(state, error);
+    result = picturesMakeTarget(state, error);
+    return result == HAYLEN_RESULT_OK ? picturesListen(state, error) : result;
 }
 
 static void picturesStop(void* self) {
@@ -196,7 +281,7 @@ static void picturesRelease(void* self) {
 
 // The state of each definition holds everything that the definition points to, which `picturesRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_pictures(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestPicturesTable table = {picturesGetTexture, picturesPaint, picturesRead, picturesGetReads, picturesGetPixel, picturesGetRestores, picturesRetire};
+    static const TestPicturesTable table = {picturesGetTexture, picturesPaint, picturesRead, picturesDrawTarget, picturesReadTarget, picturesGetReads, picturesGetPixel, picturesGetRestores, picturesRetire};
     PicturesState* state = (PicturesState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
@@ -217,6 +302,12 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_pictures(const HaylenKernel* k
     state->requirements[3].resolved = &state->textures;
     state->requirements[4].service = picturesText(HAYLEN_GRAPHICS_READBACKS_SERVICE);
     state->requirements[4].resolved = &state->readbacks;
+    state->requirements[5].service = picturesText(HAYLEN_GRAPHICS_RENDER_TARGETS_SERVICE);
+    state->requirements[5].resolved = &state->targets;
+    state->requirements[6].service = picturesText(HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SERVICE);
+    state->requirements[6].resolved = &state->lists;
+    state->requirements[7].service = picturesText(HAYLEN_GRAPHICS2D_CANVASES2D_SERVICE);
+    state->requirements[7].resolved = &state->canvases;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -227,7 +318,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_pictures(const HaylenKernel* k
     definition->provisions = state->provisions;
     definition->provisionCount = 1;
     definition->requirements = state->requirements;
-    definition->requirementCount = 5;
+    definition->requirementCount = PICTURES_REQUIREMENTS;
     definition->self = state;
     definition->start = picturesStart;
     definition->stop = picturesStop;

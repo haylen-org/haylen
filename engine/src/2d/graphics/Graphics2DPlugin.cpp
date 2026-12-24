@@ -45,6 +45,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     renderer.start(engine.getGraphics(), engine.getJobs(), composer);
     polygons->start(engine);
     drawLists->start(engine);
+    canvases->start(engine);
     engine.getTypes().add<PolygonShape2D>();
     screenCanvas = std::make_unique<ScreenCanvas2D>(renderer);
     composer.addSource(renderer);

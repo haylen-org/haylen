@@ -9,13 +9,16 @@
 #include "2d/graphics/PolygonShapes2DService.hpp"
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/2d/graphics/Mesh.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/graphics/BlendMode.hpp"
+#include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
@@ -154,6 +157,41 @@ void DrawLists2DService::addText(HaylenHandle list, std::string_view content, co
     recorded.position = text.position;
     recorded.style = style;
     recorded.colors.clear();
+}
+
+void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) {
+    List& found = find(list);
+    const graphics::Texture drawn = graphics::ContractTextures::getTexture(*engine, texture);
+
+    DrawList2D::Image& recorded = found.draws.add<DrawList2D::Image>();
+    recorded.texture = drawn;
+    recorded.area = image.area;
+    recorded.source = image.source;
+    recorded.tint = image.tint;
+}
+
+// The colors that the canvases left in a render target are premultiplied by their alpha, so a mesh that shows them blends that way, as an image does.
+void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Mesh& mesh) {
+    List& found = find(list);
+    checkMesh(mesh);
+    const graphics::Texture drawn = texture != 0 ? graphics::ContractTextures::getTexture(*engine, texture) : graphics::Texture{};
+    const graphics::BlendMode::Type blend = core::ContractEnums::convert<graphics::BlendMode::Type>(mesh.blend, "blend");
+    const bool premultiplied = drawn.isValid() && drawn.getResource()->isPremultiplied() && blend == graphics::BlendMode::Type::Alpha;
+
+    DrawList2D::Mesh& recorded = found.draws.add<DrawList2D::Mesh>();
+    recorded.texture = drawn;
+    recorded.blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : blend;
+    recorded.fadeEdges = !mesh.hardEdges;
+    recorded.indices.assign(mesh.indices.begin(), mesh.indices.end());
+    recorded.vertices.clear();
+    for (std::size_t index = 0; index < mesh.points.size(); ++index) {
+        const math::Color color = (mesh.colors.empty() ? math::Color::white() : core::ContractValues::fromC(mesh.colors[index])) * mesh.tint;
+        recorded.vertices.push_back({
+            .position = core::ContractValues::fromC(mesh.points[index]),
+            .uv = mesh.coordinates.empty() ? math::Vec2{} : core::ContractValues::fromC(mesh.coordinates[index]),
+            .color = premultiplied ? color.getPremultiplied() : color,
+        });
+    }
 }
 
 void DrawLists2DService::addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) {
@@ -343,6 +381,23 @@ Filter2D::ColorMatrix DrawLists2DService::toMatrix(std::span<const float> colors
 
     std::ranges::copy(colors, matrix.values.begin());
     return matrix;
+}
+
+void DrawLists2DService::checkMesh(const DrawLists2DClient::Mesh& mesh) {
+    const std::size_t count = mesh.points.size();
+    if (!mesh.coordinates.empty() && mesh.coordinates.size() != count) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A mesh of a draw list needs one coordinate for each of its {} points, not {}.", count, mesh.coordinates.size()));
+    }
+
+    if (!mesh.colors.empty() && mesh.colors.size() != count) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A mesh of a draw list needs one color for each of its {} points, not {}.", count, mesh.colors.size()));
+    }
+
+    try {
+        Mesh::checkIndices(count, mesh.indices);
+    } catch (const std::invalid_argument& problem) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, problem.what());
+    }
 }
 
 void DrawLists2DService::copyPoints(std::span<const HaylenVec2> points, std::vector<math::Vec2>& target) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `bdbcb23e6ceef1b8d8e5383cf36688a77a7523f96e9a290388cffab01bcaf0a3`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `ac8d4886548408664d211de829d63bb7405e07e82146941e0adbb52fb3723457`.
 #pragma once
 
 #include <array>
@@ -447,6 +447,74 @@ class DrawLists2DClient final {
         }
     };
 
+    // How a texture draws, stretched over a rectangle, whose edges stay where its pixels end.
+    struct Image {
+        haylen::math::Rect2D area{};
+        haylen::math::Rect2D source{};
+        haylen::math::Color tint{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DImage toC(const Image& value) noexcept {
+            HaylenGraphics2DDrawLists2DImage result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_IMAGE_TYPE;
+            result.header.next = value.next;
+            result.area = haylen::core::ContractValues::toC(value.area);
+            result.source = haylen::core::ContractValues::toC(value.source);
+            result.tint = haylen::core::ContractValues::toC(value.tint);
+            return result;
+        }
+        [[nodiscard]] static Image fromC(const HaylenGraphics2DDrawLists2DImage& value) noexcept {
+            Image result;
+            result.area = haylen::core::ContractValues::fromC(value.area);
+            result.source = haylen::core::ContractValues::fromC(value.source);
+            result.tint = haylen::core::ContractValues::fromC(value.tint);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // Triangles of a texture or of plain colors.
+    struct Mesh {
+        std::span<const HaylenVec2> points{};
+        std::span<const HaylenVec2> coordinates{};
+        std::span<const HaylenColor> colors{};
+        std::span<const uint32_t> indices{};
+        haylen::math::Color tint{};
+        DrawLists2DClient::Blend blend{};
+        bool hardEdges{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DMesh toC(const Mesh& value) noexcept {
+            HaylenGraphics2DDrawLists2DMesh result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_MESH_TYPE;
+            result.header.next = value.next;
+            result.points = value.points.data();
+            result.pointsCount = value.points.size();
+            result.coordinates = value.coordinates.data();
+            result.coordinatesCount = value.coordinates.size();
+            result.colors = value.colors.data();
+            result.colorsCount = value.colors.size();
+            result.indices = value.indices.data();
+            result.indicesCount = value.indices.size();
+            result.tint = haylen::core::ContractValues::toC(value.tint);
+            result.blend = static_cast<std::uint32_t>(value.blend);
+            result.hardEdges = value.hardEdges;
+            return result;
+        }
+        [[nodiscard]] static Mesh fromC(const HaylenGraphics2DDrawLists2DMesh& value) noexcept {
+            Mesh result;
+            result.points = value.pointsCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(value.points, value.pointsCount);
+            result.coordinates = value.coordinatesCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(value.coordinates, value.coordinatesCount);
+            result.colors = value.colorsCount == 0 ? std::span<const HaylenColor>() : std::span<const HaylenColor>(value.colors, value.colorsCount);
+            result.indices = value.indicesCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.indices, value.indicesCount);
+            result.tint = haylen::core::ContractValues::fromC(value.tint);
+            result.blend = static_cast<DrawLists2DClient::Blend>(value.blend);
+            result.hardEdges = value.hardEdges;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // How a video stream of a plugin draws, such as the frames of a camera, a player of video or a renderer of a plugin that hands its images to `haylen.platform.VideoStream`.
     struct Stream {
         std::string_view plugin{};
@@ -587,6 +655,20 @@ class DrawLists2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addText(self, list, haylen::core::ContractValues::toC(content), &textValue, failure.getError());
         failure.check(code, kName, "addText");
+    }
+
+    void addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) const {
+        const HaylenGraphics2DDrawLists2DImage imageValue = DrawLists2DClient::Image::toC(image);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addImage(self, list, texture, &imageValue, failure.getError());
+        failure.check(code, kName, "addImage");
+    }
+
+    void addMesh(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Mesh& mesh) const {
+        const HaylenGraphics2DDrawLists2DMesh meshValue = DrawLists2DClient::Mesh::toC(mesh);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addMesh(self, list, texture, &meshValue, failure.getError());
+        failure.check(code, kName, "addMesh");
     }
 
     void addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) const {

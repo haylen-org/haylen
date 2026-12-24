@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `013cf3a46bc01ebed680953f1df72b740b8aae91671e592fcc6b8136f677b120`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `94ce7e8792ac97f93db8c4bac59bb17d03beba81795954a3a83e1edf4fbf12e7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -18,6 +18,7 @@ typedef struct HaylenGraphics2DCanvases2DCanvas {
     HaylenStruct header;
     int32_t order;
     uint32_t sort;
+    HaylenColor clear;
 } HaylenGraphics2DCanvases2DCanvas;
 
 // The id of the type of `HaylenGraphics2DCanvases2DCanvas`, the hash of `haylen.graphics2d.Canvases2D.Canvas`.
@@ -241,6 +242,36 @@ typedef struct HaylenGraphics2DDrawLists2DText {
 // The id of the type of `HaylenGraphics2DDrawLists2DText`, the hash of `haylen.graphics2d.DrawLists2D.Text`.
 static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE = 0x5A925BA2609A8E7FULL;
 
+// How a texture draws, stretched over a rectangle, whose edges stay where its pixels end.
+typedef struct HaylenGraphics2DDrawLists2DImage {
+    HaylenStruct header;
+    HaylenRect area;
+    HaylenRect source;
+    HaylenColor tint;
+} HaylenGraphics2DDrawLists2DImage;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DImage`, the hash of `haylen.graphics2d.DrawLists2D.Image`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_IMAGE_TYPE = 0xA6BD4A3244A1EF05ULL;
+
+// Triangles of a texture or of plain colors.
+typedef struct HaylenGraphics2DDrawLists2DMesh {
+    HaylenStruct header;
+    const HaylenVec2* points;
+    size_t pointsCount;
+    const HaylenVec2* coordinates;
+    size_t coordinatesCount;
+    const HaylenColor* colors;
+    size_t colorsCount;
+    const uint32_t* indices;
+    size_t indicesCount;
+    HaylenColor tint;
+    uint32_t blend;
+    bool hardEdges;
+} HaylenGraphics2DDrawLists2DMesh;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DMesh`, the hash of `haylen.graphics2d.DrawLists2D.Mesh`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_MESH_TYPE = 0x3DAEAFEFD2941A0DULL;
+
 // How a video stream of a plugin draws, such as the frames of a camera, a player of video or a renderer of a plugin that hands its images to `haylen.platform.VideoStream`.
 typedef struct HaylenGraphics2DDrawLists2DStream {
     HaylenStruct header;
@@ -277,6 +308,10 @@ typedef struct HaylenGraphics2DCanvases2DTable {
     HaylenResult (*beginScreen)(void* self, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error);
     // Begins a canvas of a world, seen through a camera.
     HaylenResult (*beginWorld)(void* self, const HaylenGraphics2DCanvases2DCamera* camera, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error);
+    // Begins a canvas that draws into a render target in its pixels, with the origin at its top left. Fails with `invalid` for a target whose first color the device does not blend into.
+    HaylenResult (*beginTarget)(void* self, HaylenHandle target, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error);
+    // Begins a canvas that draws the world that a camera sees into the whole of a render target. Fails with `invalid` for a camera whose zoom is not above 0 and for a target whose first color the device does not blend into.
+    HaylenResult (*beginTargetWorld)(void* self, HaylenHandle target, const HaylenGraphics2DCanvases2DCamera* camera, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error);
     // Draws a list into the canvas that is open, in one call, in the order it recorded its draws.
     HaylenResult (*draw)(void* self, HaylenHandle list, HaylenError* error);
 } HaylenGraphics2DCanvases2DTable;
@@ -321,6 +356,10 @@ typedef struct HaylenGraphics2DDrawLists2DTable {
     HaylenResult (*addPolyline)(void* self, HaylenHandle list, const HaylenVec2* points, size_t pointsCount, const HaylenGraphics2DDrawLists2DLine* line, HaylenError* error);
     // Records a block of text, which the list lays out once as it records it.
     HaylenResult (*addText)(void* self, HaylenHandle list, HaylenString content, const HaylenGraphics2DDrawLists2DText* text, HaylenError* error);
+    // Records a texture, which the list keeps after its handle ends and which shows every later change of its pixels without recording it again. The texture of a render target blends its colors as its canvases left them.
+    HaylenResult (*addImage)(void* self, HaylenHandle list, HaylenHandle texture, const HaylenGraphics2DDrawLists2DImage* image, HaylenError* error);
+    // Records triangles, whose outline fades over one pixel. Fails with `invalid` for indices that name no vertex or make no whole triangle, and for coordinates or colors of another count than the points.
+    HaylenResult (*addMesh)(void* self, HaylenHandle list, HaylenHandle texture, const HaylenGraphics2DDrawLists2DMesh* mesh, HaylenError* error);
     // Records the newest frame of a video stream of a plugin, which the list draws as the stream changes, without recording it again. The stream uploads its newest frame at the start of every frame of the app from then on. Fails with `invalid` for a stream that no native part opened.
     HaylenResult (*addStream)(void* self, HaylenHandle list, const HaylenGraphics2DDrawLists2DStream* stream, HaylenError* error);
     // Clips what the list draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`.

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 328 of the contract.
+The engine follows version 329 of the contract.
 
 ## The context ai
 
@@ -4325,6 +4325,8 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 | --- | --- | --- | --- | --- |
 | `beginScreen(canvas: struct<Canvas>)` | Nothing | `frame` | `invalid`, `unsupported` | Begins a canvas in the units of the screen, with the origin at the top left of the visible screen. |
 | `beginWorld(camera: struct<Camera>, canvas: struct<Canvas>)` | Nothing | `frame` | `invalid`, `unsupported` | Begins a canvas of a world, seen through a camera. |
+| `beginTarget(target: handle<graphics.RenderTargets.RenderTarget>, canvas: struct<Canvas>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Begins a canvas that draws into a render target in its pixels, with the origin at its top left. Fails with `invalid` for a target whose first color the device does not blend into. |
+| `beginTargetWorld(target: handle<graphics.RenderTargets.RenderTarget>, camera: struct<Camera>, canvas: struct<Canvas>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Begins a canvas that draws the world that a camera sees into the whole of a render target. Fails with `invalid` for a camera whose zoom is not above 0 and for a target whose first color the device does not blend into. |
 | `draw(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Draws a list into the canvas that is open, in one call, in the order it recorded its draws. |
 
 #### The enum `Canvases2D.Sort` of graphics2d
@@ -4345,6 +4347,7 @@ How a canvas draws.
 | --- | --- | --- |
 | `order` | `i32` | Where the canvas reaches the screen among the canvases of the frame, lowest first, and canvases of one order in the order they began. |
 | `sort` | `enum<Sort>` | How its draws sort. |
+| `clear` | `color` | The color that fills a render target before the canvas draws, where a color of only zeros leaves it transparent. The other canvases draw straight onto the screen and refuse any other color. |
 
 #### The struct `Canvases2D.Camera` of graphics2d
 
@@ -4433,6 +4436,8 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 | `addPolygon(list: handle<DrawList2D>, points: list<vec2>, color: color)` | Nothing | `frame` | `stale`, `invalid` | Records a filled polygon, whose outline fades over a fringe one pixel wide. |
 | `addPolyline(list: handle<DrawList2D>, points: list<vec2>, line: struct<Line>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a line through points, whose segments meet in the joins of one stroke. |
 | `addText(list: handle<DrawList2D>, content: string, text: struct<Text>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a block of text, which the list lays out once as it records it. |
+| `addImage(list: handle<DrawList2D>, texture: handle<graphics.Textures.Texture>, image: struct<Image>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a texture, which the list keeps after its handle ends and which shows every later change of its pixels without recording it again. The texture of a render target blends its colors as its canvases left them. |
+| `addMesh(list: handle<DrawList2D>, texture: handle<graphics.Textures.Texture>, mesh: struct<Mesh>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records triangles, whose outline fades over one pixel. Fails with `invalid` for indices that name no vertex or make no whole triangle, and for coordinates or colors of another count than the points. |
 | `addStream(list: handle<DrawList2D>, stream: struct<Stream>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records the newest frame of a video stream of a plugin, which the list draws as the stream changes, without recording it again. The stream uploads its newest frame at the start of every frame of the app from then on. Fails with `invalid` for a stream that no native part opened. |
 | `pushClip(list: handle<DrawList2D>, rect: rect, radius: f32)` | Nothing | `frame` | `stale` | Clips what the list draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`. |
 | `popClip(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Ends the clip that the last `pushClip` began. |
@@ -4670,6 +4675,30 @@ How a block of text draws.
 | `maxWidth` | `f32` | The width that wraps the lines, or 0 for lines that never wrap. |
 | `bold` | `bool` | Whether the text takes the bold face of the family. |
 | `italic` | `bool` | Whether the text takes the italic face of the family. |
+
+#### The struct `DrawLists2D.Image` of graphics2d
+
+How a texture draws, stretched over a rectangle, whose edges stay where its pixels end.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `area` | `rect` | The rectangle that the image stretches over. |
+| `source` | `rect` | The pixels of the texture that draw, or an empty rectangle for the whole texture. |
+| `tint` | `color` | The color that multiplies the image. |
+
+#### The struct `DrawLists2D.Mesh` of graphics2d
+
+Triangles of a texture or of plain colors.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `points` | `list<vec2>` | Where the vertices lie. |
+| `coordinates` | `list<vec2>` | The place of each vertex in the texture, from (0, 0) at its top left to (1, 1) at its bottom right, or an empty list for a mesh without a texture. |
+| `colors` | `list<color>` | The color of each vertex, or an empty list for white. |
+| `indices` | `list<u32>` | The vertices of the triangles, three for each one. |
+| `tint` | `color` | The color that multiplies the colors of the vertices. |
+| `blend` | `enum<Blend>` | How the mesh mixes with what lies below it. |
+| `hardEdges` | `bool` | Whether the outline of the mesh ends without the fade over one pixel, such as where meshes meet edge to edge. |
 
 #### The struct `DrawLists2D.Stream` of graphics2d
 
