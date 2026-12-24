@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/net/WebTransport.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::net {
@@ -95,7 +96,7 @@ void QuicConnection::writeParameters(ngtcp2_transport_params& parameters) {
     parameters.initial_max_data = kConnectionWindow;
     parameters.initial_max_streams_bidi = kMaxStreams;
     parameters.initial_max_streams_uni = kMaxStreams;
-    parameters.max_idle_timeout = kIdleSeconds * NGTCP2_SECONDS;
+    parameters.max_idle_timeout = static_cast<ngtcp2_duration>(WebTransport::kIdleTimeout) * NGTCP2_SECONDS;
     parameters.max_datagram_frame_size = kMaxDatagramFrame;
 }
 
@@ -198,6 +199,11 @@ void QuicConnection::start(const QuicTls& tls, std::string_view serverName, ngtc
     connection.reset(value);
     session = tls.newSession(reference, serverName);
     ngtcp2_conn_set_tls_native_handle(value, session.get());
+}
+
+void QuicConnection::setKeepAlive(float seconds) noexcept {
+    const ngtcp2_duration silence = seconds > 0.0F ? static_cast<ngtcp2_duration>(static_cast<double>(seconds) * static_cast<double>(NGTCP2_SECONDS)) : UINT64_MAX;
+    ngtcp2_conn_set_keep_alive_timeout(connection.get(), silence);
 }
 
 void QuicConnection::addRoute(std::span<const std::uint8_t> id) {

@@ -15,6 +15,7 @@
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/WebTransport.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -37,7 +38,7 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
         Development,
     };
 
-    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of the reliable channels, the most clients connected at once, beyond which the server ignores new ones, where the certificate comes from, the certificate chain and its key in PEM files, and the sentence that ends the failure of the socket, such as what the project of the app lacks for network access.
+    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of the reliable channels, the most clients connected at once, beyond which the server ignores new ones, where the certificate comes from, the certificate chain and its key in PEM files, the seconds of silence after which the server asks a client for a sign of life, or 0 to never ask, and the sentence that ends the failure of the socket, such as what the project of the app lacks for network access.
     struct Options {
         std::string host = "0.0.0.0";
         int port = 0;
@@ -46,6 +47,7 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
         Certificate certificate = Certificate::Files;
         std::string certificateFile{};
         std::string keyFile{};
+        float keepAlive = WebTransport::kDefaultKeepAlive;
         std::string failureHint{};
     };
 

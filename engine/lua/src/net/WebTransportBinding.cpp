@@ -63,13 +63,14 @@ std::vector<haylen::net::WebTransport::Header> WebTransportBinding::readHeaders(
     return headers;
 }
 
-// Opens a session with `connectWebTransport(url, {headers = {...}, serverCertificateHashes = {...}, owner = value})`. The session keeps delivering events until it closes, even when the app no longer holds it, and a session with an owner closes when the owner ends.
+// Opens a session with `connectWebTransport(url, {headers = {...}, serverCertificateHashes = {...}, keepAlive = seconds, owner = value})`. The session keeps delivering events until it closes, even when the app no longer holds it, and a session with an owner closes when the owner ends.
 int WebTransportBinding::connectWebTransport(lua_State* L) {
     std::string url = lua::Stack::read<std::string>(L, 1);
     haylen::net::WebTransport::Options options;
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kConnectOptions});
     if (fields) {
         fields->read("serverCertificateHashes", options.serverCertificateHashes);
+        fields->read("keepAlive", options.keepAlive);
         if (fields->push("headers")) {
             options.headers = readHeaders(L, -1);
             lua_pop(L, 1);

@@ -1361,7 +1361,8 @@
           "fields": [
             {"name": "url", "type": "string", "documentation": "The `https://` address of the server."},
             {"name": "headers", "type": "list<struct<Header>>", "documentation": "The headers that the request carries besides its own, which a platform that cannot send any, such as the page of a browser, refuses with `unsupported`."},
-            {"name": "serverCertificateHashes", "type": "list<string>", "documentation": "The SHA-256 hashes of the certificates in hexadecimal that the connection trusts without a certificate authority, such as the one of a server for development, or none."}
+            {"name": "serverCertificateHashes", "type": "list<string>", "documentation": "The SHA-256 hashes of the certificates in hexadecimal that the connection trusts without a certificate authority, such as the one of a server for development, or none."},
+            {"name": "keepAlive", "type": "f32", "documentation": "The seconds of silence after which the connection asks the server for a sign of life, or 0 to never ask. A platform whose connections decide this alone, such as the page of a browser, does not read it."}
           ]
         }
       ],

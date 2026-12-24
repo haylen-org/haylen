@@ -379,6 +379,8 @@ A `WebTransportServer` is the server of a session for the WebTransport sessions 
 
 A server that the internet reaches names the PEM files of a certificate that an authority signed in `certificateFile` and `keyFile`. Only with `certificate = 'development'` does the server make a certificate for development of `localhost`, `127.0.0.1` and `::1` with a key of P-256, which lasts ten days, so browsers take it through its hash, and `certificateHash` gives that hash for the `serverCertificateHashes` of its clients. Without either the server raises an error, so no server ships with a certificate for development by mistake. The server reads its socket, runs the timers of its connections and sends what waits at the start of every frame, and sends what the frame wrote at its end. It holds at most the `maxConnections` of its options at once, 1024 by default, and lets the first packets of new clients go beyond them. Its `receive` gives the failures of its socket, such as a port that another program holds.
 
+Either side ends a connection after 30 seconds without a packet of the other one, such as when a player loses the network. The server and the clients of native apps therefore ask for a sign of life after 10 seconds of silence, so a match in which nobody has anything to say lasts, and the option `keepAlive` of each one changes that time, such as for a server of others that ends a silent connection sooner, or turns it off with `0`. The page of a browser has no such setting, and the server keeps its session.
+
 ```lua
 local net = require('haylen.net')
 

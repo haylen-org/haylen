@@ -17,6 +17,7 @@
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/WebTransport.hpp"
 #include "haylen/platform/WebTransportConnectionClient.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
 
@@ -35,6 +36,8 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
         std::vector<std::string> serverCertificateHashes{};
         // The `ws://` or `wss://` address of the WebSocket server of the same session, which the session reaches where the platform has no WebTransport client.
         std::string fallbackUrl{};
+        // The seconds of silence after which the connection asks the server for a sign of life, as `WebTransport::Options` describes, or 0 to never ask.
+        float keepAlive = WebTransport::kDefaultKeepAlive;
     };
 
     // Connects the WebSocket of the fallback to its address, as `NetPlugin::connectWebSocket` does for a socket that it pumps in every frame.
@@ -62,7 +65,7 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     static constexpr std::uint64_t kMaxReliableSize = 262144;
     static constexpr std::uint64_t kDefaultDatagramSize = 1200;
 
-    // Connects through the function of the fallback where the service is absent and the options name a fallback address. Throws `core::ContractError` with `unsupported` on a platform without the service and without a fallback address, `std::invalid_argument` for an address that does not start with `https://`, a fallback address that does not start with `ws://` or `wss://`, the server ID 0 and a hash that is not 64 hexadecimal digits, and `std::logic_error` for a fallback that it needs without the function that connects it.
+    // Connects through the function of the fallback where the service is absent and the options name a fallback address. Throws `core::ContractError` with `unsupported` on a platform without the service and without a fallback address, `std::invalid_argument` for an address that does not start with `https://`, a fallback address that does not start with `ws://` or `wss://`, the server ID 0, a hash that is not 64 hexadecimal digits and a keep-alive that does not come before the idle timeout of `WebTransport`, and `std::logic_error` for a fallback that it needs without the function that connects it.
     [[nodiscard]] static std::shared_ptr<WebTransportSession> create(platform::WebTransportsClient service, Options options, const ConnectFallback& connectFallback = {});
 
     WebTransportSession(const WebTransportSession&) = delete;

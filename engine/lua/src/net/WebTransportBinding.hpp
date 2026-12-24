@@ -37,7 +37,7 @@ class WebTransportBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 3> kConnectOptions{"headers", "serverCertificateHashes", "owner"};
+    static constexpr std::array<std::string_view, 4> kConnectOptions{"headers", "serverCertificateHashes", "keepAlive", "owner"};
     static constexpr std::array<std::string_view, 1> kStreamOptions{"bidirectional"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 

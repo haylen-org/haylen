@@ -178,7 +178,7 @@ template <typename Session> int PeerBinding::receiveSession(lua_State* L) {
     return 1;
 }
 
-// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverPlayer = id, serverCertificateHashes = {...}, fallbackUrl = text})`.
+// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverPlayer = id, serverCertificateHashes = {...}, fallbackUrl = text, keepAlive = seconds})`.
 int PeerBinding::newWebTransportSession(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kTransportOptions});
@@ -187,6 +187,7 @@ int PeerBinding::newWebTransportSession(lua_State* L) {
     fields.read("serverPlayer", options.serverPlayer);
     fields.read("serverCertificateHashes", options.serverCertificateHashes);
     fields.read("fallbackUrl", options.fallbackUrl);
+    fields.read("keepAlive", options.keepAlive);
     lua::Userdata::emplace<haylen::net::WebTransportSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportSession(std::move(options)));
     return 1;
 }
@@ -242,7 +243,7 @@ int PeerBinding::newWebSocketServer(lua_State* L) {
     return 1;
 }
 
-// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificate = "files" or "development", certificateFile = path, keyFile = path})`, which listens once its peer is added.
+// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificate = "files" or "development", certificateFile = path, keyFile = path, keepAlive = seconds})`, which listens once its peer is added.
 int PeerBinding::newWebTransportServer(lua_State* L) {
     haylen::net::WebTransportServer::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTransportServerOptions})) {
@@ -253,6 +254,7 @@ int PeerBinding::newWebTransportServer(lua_State* L) {
         fields->read("certificate", options.certificate);
         fields->read("certificateFile", options.certificateFile);
         fields->read("keyFile", options.keyFile);
+        fields->read("keepAlive", options.keepAlive);
     }
 
     lua::Userdata::emplace<haylen::net::WebTransportServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportServer(std::move(options)));

@@ -39,20 +39,29 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
         std::string value;
     };
 
+    // The seconds of silence after which either side of a connection ends it, and the seconds of silence after which it asks the other side for a sign of life unless the options say otherwise.
+    static constexpr float kIdleTimeout = 30.0F;
+    static constexpr float kDefaultKeepAlive = 10.0F;
+
     struct Options {
         // The headers that the request carries besides its own, such as an authorization, whose names are lowercase on the wire. The page of a browser sends none.
         std::vector<Header> headers{};
         // The SHA-256 hashes in hexadecimal of the certificates that the connection trusts without a certificate authority, such as the one of a server for development.
         std::vector<std::string> serverCertificateHashes{};
+        // The seconds of silence after which the connection asks the server for a sign of life, so a session in which nobody has anything to say lasts, or 0 to never ask. The browser of a page decides this alone.
+        float keepAlive = kDefaultKeepAlive;
     };
 
     static constexpr std::size_t kMaxReasonSize = 1024;
 
-    // Throws `core::ContractError` with `unsupported` on a platform without a WebTransport client and for headers on one that sends none, and `std::invalid_argument` for an address that does not start with `https://`, a hash that is not 64 hexadecimal digits and a header that HTTP/3 does not carry.
+    // Throws `core::ContractError` with `unsupported` on a platform without a WebTransport client and for headers on one that sends none, and `std::invalid_argument` for an address that does not start with `https://`, a hash that is not 64 hexadecimal digits, a header that HTTP/3 does not carry and a keep-alive that does not come before the idle timeout.
     [[nodiscard]] static std::shared_ptr<WebTransport> connect(platform::WebTransportsClient service, std::string address, Options settings);
 
     // Throws `std::invalid_argument` for an address that does not start with `https://` and for a hash that is not 64 hexadecimal digits.
     static void checkAddress(std::string_view address, std::span<const std::string> serverCertificateHashes);
+
+    // Throws `std::invalid_argument` for a keep-alive in seconds that is neither 0 nor a time below the idle timeout.
+    static void checkKeepAlive(float seconds);
 
     WebTransport(const WebTransport&) = delete;
     WebTransport& operator=(const WebTransport&) = delete;

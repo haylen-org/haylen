@@ -234,6 +234,26 @@ TEST_F(Http3ConnectionTest, CarriesADatagramWhileALongStreamStillWrites) {
     EXPECT_TRUE(server.finished.empty());
 }
 
+// Without a sign of life both sides would end the session of players who have nothing to say.
+TEST_F(Http3ConnectionTest, AsksForASignOfLifeOnceBothSidesFellSilent) {
+    ASSERT_NO_FATAL_FAILURE(open());
+
+    // The last packets of the opening leave first.
+    for (int index = 0; index < 100; ++index) {
+        step();
+    }
+
+    flush(client);
+    ASSERT_TRUE(client.packets.empty());
+    client.http->getQuic().setKeepAlive(0.05F);
+    for (int index = 0; index < kMaxSteps && client.packets.empty(); ++index) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        flush(client);
+    }
+
+    EXPECT_FALSE(client.packets.empty());
+}
+
 // Anyone may send a server a packet that looks like the first one of a client, so one that starts no handshake leaves nothing behind.
 TEST_F(Http3ConnectionTest, StartsNoConnectionForADamagedFirstPacket) {
     flush(client);

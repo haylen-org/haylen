@@ -125,9 +125,9 @@ class PeerBinding final {
     static constexpr std::array<std::string_view, 2> kSessionOptions{"iceServers", "localAddresses"};
     static constexpr std::array<std::string_view, 5> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "maxPacketsPerSecond"};
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
-    static constexpr std::array<std::string_view, 4> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes", "fallbackUrl"};
+    static constexpr std::array<std::string_view, 5> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes", "fallbackUrl", "keepAlive"};
     static constexpr std::array<std::string_view, 5> kServerOptions{"host", "port", "maxMessageSize", "certificateFile", "keyFile"};
-    static constexpr std::array<std::string_view, 7> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile"};
+    static constexpr std::array<std::string_view, 8> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile", "keepAlive"};
     static constexpr std::array<std::string_view, 15> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxClients", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond", "stun"};
 
     static void pushEvent(lua_State* L, const Received& event);

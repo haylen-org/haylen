@@ -40,6 +40,7 @@ std::shared_ptr<WebTransportServer> WebTransportServer::create(core::JobSystem& 
         throw std::invalid_argument("A WebTransport server needs a certificate. Name its PEM files in \"certificateFile\" and \"keyFile\", or set \"certificate\" to \"development\" for a certificate of this machine that clients trust through its hash.");
     }
 
+    WebTransport::checkKeepAlive(settings.keepAlive);
     return std::shared_ptr<WebTransportServer>(new WebTransportServer(jobSystem, settings));
 }
 

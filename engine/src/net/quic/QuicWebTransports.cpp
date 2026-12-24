@@ -66,6 +66,7 @@ QuicWebTransports::Connection::Connection(QuicWebTransports& owner, HaylenCallba
 QuicWebTransports::Connection::~Connection() = default;
 
 void QuicWebTransports::Connection::start(const platform::WebTransportsClient::Request& request) {
+    keepAlive = request.keepAlive;
     std::vector<std::string> hashes;
     hashes.reserve(request.serverCertificateHashes.size());
     for (const HaylenString& hash : request.serverCertificateHashes) {
@@ -217,6 +218,7 @@ void QuicWebTransports::Connection::connect() {
     state = State::Connecting;
     try {
         http = Http3Connection::connect(*tls, target.host, address, target.port, target.request, *this);
+        http->getQuic().setKeepAlive(keepAlive);
     } catch (const std::runtime_error& error) {
         fail(error.what());
     }

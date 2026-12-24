@@ -46,6 +46,7 @@ Starts opening a WebTransport session with the server at `url` in the background
 | --- | --- | --- | --- |
 | `headers` | table | none | The headers that the request of the session carries, each value by its name, such as `{authorization = 'Bearer ' .. token}`. The page of a browser sends none, so there the function raises an error for a table with headers. |
 | `serverCertificateHashes` | list of strings | none | The SHA-256 hashes of certificates in hexadecimal that the session trusts without a certificate authority, such as the [`server.certificateHash`](#servercertificatehash) of a server for development. |
+| `keepAlive` | number | `10` | The seconds of silence after which the session asks the server for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. A browser offers no such setting, so the page of one leaves it to the server. |
 | `owner` | table or userdata | none | An object, such as a scene, whose end closes the session with the code `0`, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 An unknown option raises `Unknown option "<key>".`. A wrong address, hash or header, or a platform without a WebTransport client, raises one of the messages that [errors](#errors) lists.
@@ -348,6 +349,7 @@ Makes the session of a connection from the player of this app to the server of a
 | `serverPlayer` | integer | `1` | The ID of the player of the server. |
 | `serverCertificateHashes` | table | `{}` | The SHA-256 hashes in hexadecimal of the certificates that the session trusts without a certificate authority, such as the one of a server for development. |
 | `fallbackUrl` | string | none | The `ws://` or `wss://` address of the WebSocket server of the same session, which the session reaches where the platform has no WebTransport client. |
+| `keepAlive` | number | `10` | The seconds of silence after which the session asks the server for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. A browser offers no such setting, so the page of one leaves it to the server. |
 
 ```lua
 local net = require('haylen.net')
@@ -368,6 +370,7 @@ Makes a WebTransport server for a session of players and returns a [`WebTranspor
 | `certificate` | string | `'files'` | Where the certificate comes from: `'files'` reads `certificateFile` and `keyFile`, and `'development'` makes a certificate for development of `localhost`, `127.0.0.1` and `::1` that clients trust through its hash. |
 | `certificateFile` | string | none | The path of the certificate chain in a PEM file. It goes with `keyFile`. |
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
+| `keepAlive` | number | `10` | The seconds of silence after which the server asks a client for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. It also keeps the sessions of browsers, which offer no such setting. |
 
 ```lua
 local net = require('haylen.net')
@@ -2572,6 +2575,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The WebTransport stream has no event "<event>". Its events are "data", "finished", "reset" and "stopped".` | The method `stream:on` got another name. |
 | `The fallback address "<url>" of a WebTransport session must start with "ws://" or "wss://".` | The option `fallbackUrl` of `net.newWebTransportSession` has another scheme. |
 | `The server of a WebTransport session has an ID above 0.` | The option `serverPlayer` is `0`. |
+| `The "keepAlive" of WebTransport is a time in seconds below 30, after which a silent connection ends, or 0 for none.` | The option `keepAlive` of `net.connectWebTransport`, `net.newWebTransportSession` or `net.newWebTransportServer` is something else. |
 | `The certificate hash "<hash>" of a WebTransport session is not the 64 hexadecimal digits of a SHA-256 hash.` | An item of the option `serverCertificateHashes` of `net.connectWebTransport` or `net.newWebTransportSession` is something else. |
 | `The player of a WebTransport session has an ID above 0 other than the <id> of its server.` | The method `session:addPeer` got `0` or the ID of the server. |
 | `A WebTransport session holds the peer of one player, which it already has.` | The method `session:addPeer` ran a second time. |

@@ -11,13 +11,13 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/WebSocket.hpp"
-#include "haylen/net/WebTransport.hpp"
 #include "net/WebTransportPeer.hpp"
 
 namespace haylen::net {
 
 std::shared_ptr<WebTransportSession> WebTransportSession::create(platform::WebTransportsClient service, Options options, const ConnectFallback& connectFallback) {
     WebTransport::checkAddress(options.url, options.serverCertificateHashes);
+    WebTransport::checkKeepAlive(options.keepAlive);
     if (options.serverPlayer == 0) {
         throw std::invalid_argument("The server of a WebTransport session has an ID above 0.");
     }
@@ -115,7 +115,7 @@ void WebTransportSession::open() {
     }
 
     std::function<void(const platform::WebTransportsClient::Event&)> report = [this](const platform::WebTransportsClient::Event& event) { hear(event); };
-    connection = service.open({.url = options.url, .serverCertificateHashes = hashes}, core::ContractCallback::make(std::move(report)));
+    connection = service.open({.url = options.url, .serverCertificateHashes = hashes, .keepAlive = options.keepAlive}, core::ContractCallback::make(std::move(report)));
     connected = true;
 }
 

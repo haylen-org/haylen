@@ -62,8 +62,6 @@ class QuicConnection final {
 
     // The largest UDP payload that the connection sends, which every path of IPv4 and IPv6 carries, so no packet is cut and the room of a datagram stays the same.
     static constexpr std::size_t kMaxPacketSize = 1200;
-    // The seconds of silence after which the connection ends.
-    static constexpr std::uint64_t kIdleSeconds = 30;
     // The bytes that each stream and the whole connection take before the reader consumed them, and the streams that the other side may open.
     static constexpr std::uint64_t kStreamWindow = 1024U * 1024U;
     static constexpr std::uint64_t kConnectionWindow = 16U * 1024U * 1024U;
@@ -90,6 +88,9 @@ class QuicConnection final {
 
     // Reads a datagram that the other side sent from the address and the port.
     void receive(const NetworkAddress& address, int port, std::span<const std::byte> datagram);
+
+    // Asks the other side for a sign of life after the seconds without a packet, so a connection in which nobody has anything to say lasts past its idle time, or never with 0.
+    void setKeepAlive(float seconds) noexcept;
 
     // Runs the timers that expired, such as those that send again what the network lost, and writes every packet that waits, until the congestion window is full.
     void flush(Send send);

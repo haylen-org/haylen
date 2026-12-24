@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64b0621735b1a698de6d238b3d3e69c38d318803da7b6a0a4cfae2fad38a3411`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `576cab8dedaf888ca081ec92d234743fc06c6f3ff96386c841a6f232fb1019c4`.
 #pragma once
 
 #include <array>
@@ -96,6 +96,7 @@ class WebTransportsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "url", [&] { result.url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "headers", [&] { result.headers = readPlatformWebTransportsHeaderList(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "serverCertificateHashes", [&] { result.serverCertificateHashes = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "keepAlive", [&] { result.keepAlive = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

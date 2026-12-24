@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 295 of the contract.
+The engine follows version 296 of the contract.
 
 ## The context ai
 
@@ -9754,6 +9754,7 @@ The session to open.
 | `url` | `string` | The `https://` address of the server. |
 | `headers` | `list<struct<Header>>` | The headers that the request carries besides its own, which a platform that cannot send any, such as the page of a browser, refuses with `unsupported`. |
 | `serverCertificateHashes` | `list<string>` | The SHA-256 hashes of the certificates in hexadecimal that the connection trusts without a certificate authority, such as the one of a server for development, or none. |
+| `keepAlive` | `f32` | The seconds of silence after which the connection asks the server for a sign of life, or 0 to never ask. A platform whose connections decide this alone, such as the page of a browser, does not read it. |
 
 ### `haylen.platform.NativeViews`
 

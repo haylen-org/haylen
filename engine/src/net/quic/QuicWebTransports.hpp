@@ -154,6 +154,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         State state = State::Resolving;
         Target target;
         NetworkAddress address;
+        float keepAlive = 0.0F;
         std::unique_ptr<QuicTls> tls;
         std::unique_ptr<UdpSocket> socket;
         std::unique_ptr<Http3Connection> http;

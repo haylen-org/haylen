@@ -122,7 +122,7 @@ TEST_F(PeerTest, PlaysASessionOverWebTransportFromLua) {
     // clang-format off
     fixture.runLua(R"(
         net = require('haylen.net')
-        server = net.newWebTransportServer({host = '127.0.0.1', maxMessageSize = 1024, maxConnections = 4, certificate = 'development'})
+        server = net.newWebTransportServer({host = '127.0.0.1', maxMessageSize = 1024, maxConnections = 4, certificate = 'development', keepAlive = 5})
         before = server.port .. ' ' .. #server.certificateHash
         heard = {host = {}, client = {}}
         function listenHost()
@@ -157,6 +157,7 @@ TEST_F(PeerTest, PlaysASessionOverWebTransportFromLua) {
     EXPECT_EQ(fixture.lua("return heard.host[3].kind .. ' ' .. heard.host[3].player"), "left 2");
     EXPECT_NE(fixture.lua("server:addPeer()").find("A WebTransport server holds one peer at a time, which it already has."), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebTransportServer({port = 70000})").find("A WebTransport server listens on a port from 0 to 65535"), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newWebTransportServer({certificate = 'development', keepAlive = 30})").find("The \"keepAlive\" of WebTransport is a time in seconds below 30"), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebTransportServer({address = '::'})").find("Unknown option \"address\""), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebTransportServer({})").find("A WebTransport server needs a certificate."), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebTransportServer({certificate = 'self'})").find("unknown value 'self'"), std::string::npos);

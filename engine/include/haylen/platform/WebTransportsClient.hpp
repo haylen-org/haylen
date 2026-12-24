@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `54883602155e5e4542b59f9a9f0bbe11d94814f3865c6e8b48aa530b3f8bb389`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0e73dcf53cc0e53acd4098586367a921e95883ae6fe13bbdc96a14632d5d9a14`.
 #pragma once
 
 #include <array>
@@ -104,6 +104,7 @@ class WebTransportsClient final {
         std::string_view url{};
         std::span<const HaylenPlatformWebTransportsHeader> headers{};
         std::span<const HaylenString> serverCertificateHashes{};
+        float keepAlive{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWebTransportsRequest toC(const Request& value) noexcept {
@@ -115,6 +116,7 @@ class WebTransportsClient final {
             result.headersCount = value.headers.size();
             result.serverCertificateHashes = value.serverCertificateHashes.data();
             result.serverCertificateHashesCount = value.serverCertificateHashes.size();
+            result.keepAlive = value.keepAlive;
             return result;
         }
         [[nodiscard]] static Request fromC(const HaylenPlatformWebTransportsRequest& value) noexcept {
@@ -122,6 +124,7 @@ class WebTransportsClient final {
             result.url = haylen::core::ContractValues::fromC(value.url);
             result.headers = value.headersCount == 0 ? std::span<const HaylenPlatformWebTransportsHeader>() : std::span<const HaylenPlatformWebTransportsHeader>(value.headers, value.headersCount);
             result.serverCertificateHashes = value.serverCertificateHashesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.serverCertificateHashes, value.serverCertificateHashesCount);
+            result.keepAlive = value.keepAlive;
             result.next = value.header.next;
             return result;
         }

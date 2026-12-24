@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6f58f7e002026b548d781e0794b57a57d53abe2fd2cebb7eb83906245d0c21c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85bcad15c0f898ed401d175fd80355b4009d1efec249d5d498d09cc7f72824dc`.
 #pragma once
 
 #include <cstddef>
@@ -73,13 +73,15 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
     }
 
     static void pushPlatformWebTransportsRequest(lua_State* L, const haylen::platform::WebTransportsClient::Request& value) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.url);
         lua_setfield(L, -2, "url");
         pushPlatformWebTransportsHeaderList(L, value.headers);
         lua_setfield(L, -2, "headers");
         pushStringList(L, value.serverCertificateHashes);
         lua_setfield(L, -2, "serverCertificateHashes");
+        haylen::lua::Stack::push(L, value.keepAlive);
+        lua_setfield(L, -2, "keepAlive");
     }
 
     static void pushStringList(lua_State* L, std::span<const HaylenString> items) {

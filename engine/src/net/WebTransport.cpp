@@ -20,6 +20,7 @@ namespace haylen::net {
 std::shared_ptr<WebTransport> WebTransport::connect(platform::WebTransportsClient service, std::string address, Options settings) {
     checkAddress(address, settings.serverCertificateHashes);
     std::ranges::for_each(settings.headers, &WebTransport::checkHeader);
+    checkKeepAlive(settings.keepAlive);
     if (!service.isPresent()) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(platform::WebTransportsClient::kAbsent));
     }
@@ -39,6 +40,12 @@ void WebTransport::checkAddress(std::string_view address, std::span<const std::s
         if (hash.size() != 64 || !hexadecimal) {
             throw std::invalid_argument(std::format("The certificate hash \"{}\" of a WebTransport session is not the 64 hexadecimal digits of a SHA-256 hash.", hash));
         }
+    }
+}
+
+void WebTransport::checkKeepAlive(float seconds) {
+    if (!(seconds >= 0.0F && seconds < kIdleTimeout)) {
+        throw std::invalid_argument(std::format("The \"keepAlive\" of WebTransport is a time in seconds below {}, after which a silent connection ends, or 0 for none.", static_cast<int>(kIdleTimeout)));
     }
 }
 
@@ -86,7 +93,7 @@ void WebTransport::open(const platform::WebTransportsClient& service, const Opti
     }
 
     std::function<void(const platform::WebTransportsClient::Event&)> report = [this](const platform::WebTransportsClient::Event& event) { hear(event); };
-    connection = service.open({.url = url, .headers = headers, .serverCertificateHashes = hashes}, core::ContractCallback::make(std::move(report)));
+    connection = service.open({.url = url, .headers = headers, .serverCertificateHashes = hashes, .keepAlive = settings.keepAlive}, core::ContractCallback::make(std::move(report)));
     connected = true;
 }
 
