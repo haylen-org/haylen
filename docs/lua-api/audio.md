@@ -1660,7 +1660,7 @@ Starts a voice that plays the stream and returns its [`Voice`](#voice). The tabl
 
 ### stream:read(buffer)
 
-Copies the newest samples of the stream into a float buffer of [`haylen.collections`](collections.md#float-buffers). The samples are interleaved by channel, in whole frames, oldest first from the first value. The method returns how many values it wrote, which is fewer while less has arrived. Use it for level meters and waveforms, whether a voice plays the stream or not.
+Copies the newest samples of the stream into a float buffer of [`haylen.collections`](collections.md#float-buffers). The samples are interleaved by channel, in whole frames, oldest first from the first value. The method returns how many values it wrote, which is fewer while less has arrived. It takes what arrived last, also while no voice plays the stream and its full ring drops the new frames, so level meters and waveforms always follow the sound.
 
 ```lua
 local haylen = require('haylen')

@@ -855,7 +855,7 @@ input.stream:play({bus = 'ui'})
 ```
 
 - **The session.** While a recording is open, the [audio session](#the-audio-session) records, and a recording that processes the voice holds the session alone as a call does, with the voice mode on.
-- **How the samples cross.** The thread of the microphone writes 32-bit float samples into the ring of the stream, which never allocates, locks or waits there. Samples that the app does not read in time are dropped, so the microphone never waits for the app.
+- **How the samples cross.** The thread of the microphone writes 32-bit float samples into the ring of the stream, which never allocates, locks or waits there. Samples that find the ring full are lost for the voice that plays the stream, so the microphone never waits for the app, while `stream:read` always copies the newest samples that arrived.
 - **When it fails.** Without a plugin of the microphone, `audio.openInput` fails with the code `unsupported`, and while the person has not granted the microphone, the plugin fails it with `denied`. A recording that stops working, such as a microphone that the person unplugs, says why in `failure`.
 - **When it ends.** A recording ends with its owner and with `close`, and its stream keeps the samples that arrived before.
 

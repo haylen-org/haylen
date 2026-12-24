@@ -90,7 +90,7 @@ TEST_F(AudioStreamTest, KeepsTheNewestSamplesAndDropsWhatDoesNotFit) {
 
     std::vector<float> latest(6);
     EXPECT_EQ(stream.copyLatest(latest), 6U);
-    EXPECT_EQ(latest, (std::vector<float>{0.25F, -0.25F, 0.0F, 0.0F, 0.125F, -0.125F}));
+    EXPECT_EQ(latest, (std::vector<float>{0.0F, 0.0F, 0.125F, -0.125F, 0.0625F, -0.0625F})) << "The newest frame counts, although the full ring dropped it.";
 
     // A reader without the latest token hears silence, and the one that claimed the stream reads what arrived and then silence.
     const std::uint64_t token = stream.claim();

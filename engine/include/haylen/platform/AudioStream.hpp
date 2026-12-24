@@ -3,7 +3,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <mutex>
 #include <span>
 #include <vector>
 
@@ -46,7 +45,7 @@ class AudioStream final {
     // Reads interleaved float frames for the reader of the token on the mixing thread, which fills the frames that have not arrived with silence. A read that comes up short counts one underrun once samples started to arrive.
     void read(std::uint64_t token, std::span<float> output) noexcept;
 
-    // Copies the newest samples that native code pushed, interleaved and in whole frames, oldest first, and returns how many samples it copied, which is fewer while less has arrived.
+    // Copies the newest samples that native code pushed, whether or not the ring had room for them, interleaved and in whole frames, oldest first, and returns how many samples it copied, at most `capacity` frames and fewer while less has arrived. It never holds the thread that pushes.
     std::size_t copyLatest(std::span<float> destination) const;
 
     // The frames that wait in the ring for the voice.
@@ -58,6 +57,9 @@ class AudioStream final {
   private:
     // Converts the frames into the ring and the history, as floats.
     template <typename Sample> std::size_t write(std::span<const Sample> samples);
+    template <typename Sample> void remember(std::span<const Sample> samples) noexcept;
+    [[nodiscard]] static float toFloat(float sample) noexcept;
+    [[nodiscard]] static float toFloat(std::int16_t sample) noexcept;
 
     const std::uint32_t sampleRate;
     const std::uint32_t channels;
@@ -72,10 +74,10 @@ class AudioStream final {
     std::atomic<std::uint64_t> reader{0};
     std::atomic<std::uint64_t> underruns{0};
 
-    // The newest `capacity` frames that native code pushed, which the frame thread copies for analysis.
-    mutable std::mutex historyMutex;
-    std::vector<float> history;
-    std::size_t historyFrames = 0;
+    // The newest frames that native code pushed, which the frame thread copies for analysis. The producer counts its frames in `begun` before it writes them and in `pushed` once they are there, so a copy tells which frames a push replaced while it ran and leaves them out. Twice `capacity` frames keep a copy whole unless more than `capacity` frames arrive during it.
+    std::vector<std::atomic<float>> history;
+    std::atomic<std::uint64_t> begun{0};
+    std::atomic<std::uint64_t> pushed{0};
 };
 
 } // namespace haylen::platform
