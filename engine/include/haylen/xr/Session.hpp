@@ -441,6 +441,7 @@ class Session final {
     void loseDepth(std::uint32_t source, std::uint32_t view);
     [[nodiscard]] static float readDepth(const std::byte* pixel, TrackingClient::DepthUnit unit) noexcept;
     void dropSource(std::uint32_t source) noexcept;
+    void reportFailure(const std::string& message) const noexcept;
     void removeAnchor(Anchor& anchor) noexcept;
     void collectAnchors() noexcept;
     void removeHitTest(HitTest& test) noexcept;

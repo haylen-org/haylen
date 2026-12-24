@@ -16,6 +16,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/input/ControlKind.hpp"
@@ -252,12 +253,28 @@ std::shared_ptr<Anchor> Session::addAnchor(const Pose& pose, core::Lifetime hold
 // The runtime forgets an anchor of its own at once, while the app may still hold the anchor, which stays where it was last.
 void Session::removeAnchor(Anchor& anchor) noexcept {
     if (anchor.origin.source == 0 && anchor.addedByApp && client.isPresent()) {
-        client.removeAnchor(anchor.origin.key);
+        try {
+            client.removeAnchor(anchor.origin.key);
+        } catch (const core::ContractError& error) {
+            reportFailure(error.what());
+        }
     }
 
     anchor.session = nullptr;
     changes.push_back({.kind = TrackingChange::Kind::Anchor, .change = Change::Removed, .id = anchor.id});
     std::erase_if(anchors, [&anchor](const std::shared_ptr<Anchor>& entry) { return entry.get() == &anchor; });
+}
+
+// A runtime that fails to take something out, such as one that lost its headset, keeps nothing for the app, which hears why as an error of the engine unless the session ended.
+void Session::reportFailure(const std::string& message) const noexcept {
+    if (state == State::Ended) {
+        core::Log::warning("{}", message);
+        return;
+    }
+
+    if (reporter) {
+        reporter(message);
+    }
 }
 
 void Session::collectAnchors() noexcept {
@@ -295,7 +312,11 @@ std::shared_ptr<HitTest> Session::addHitTest(const HitTest::Options& options, co
 
 void Session::removeHitTest(HitTest& test) noexcept {
     if (client.isPresent()) {
-        client.removeHitTest(test.key);
+        try {
+            client.removeHitTest(test.key);
+        } catch (const core::ContractError& error) {
+            reportFailure(error.what());
+        }
     }
 
     test.session = nullptr;
@@ -919,7 +940,11 @@ void Session::updateLayer(const Layer& layer, const Layer::Shape& shape) const {
 // The runtime forgets a composed layer at once, while the app may still hold the layer, which keeps no image from then on.
 void Session::removeLayer(Layer& layer) noexcept {
     if (layer.composed && client.isPresent()) {
-        client.removeLayer(layer.id);
+        try {
+            client.removeLayer(layer.id);
+        } catch (const core::ContractError& error) {
+            reportFailure(error.what());
+        }
     }
 
     layer.session = nullptr;
