@@ -9153,7 +9153,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** epic
 - **Priority:** medium
 - **Complexity:** 9
-- **Progress:** Os cards do épico estão lidos um a um contra a `main`, pelo que o código faz. Os serviços que faltavam para código que só chama C estão na `main`: ler os arquivos do app, encerrar, pausar e reiniciar, chamar outros plugins e abrir as suas telas, desenhar em 2D com shaders próprios, medir textos, guardar arquivos e saves, codificar o que o armazenamento grava e trazer o conteúdo que falta. Em trabalho: apps embutidos, lançamentos e vídeos por qualquer linguagem.
+- **Progress:** Os cards do épico estão lidos um a um contra a `main`, pelo que o código faz. Os serviços que faltavam para código que só chama C estão na `main`: ler os arquivos do app, encerrar, pausar, reiniciar e abrir outros apps, rodar apps dentro do app, chamar outros plugins, tocar os sons e os vídeos do app, ouvir e mudar as telas da interface, a navegação e as sessões de rede. Em trabalho: os mundos de física, as partículas, os mapas do Tiled, as curvas nas listas de desenho, a sessão de XR e a geração procedural 3D.
 
 #### Description
 
@@ -18388,7 +18388,7 @@ A foto do KB-180 vive só na memória, porque a biblioteca de física confia nos
 - **Type:** epic
 - **Priority:** high
 - **Complexity:** 10
-- **Progress:** Os três modelos de rede estão prontos e lidos contra a `main`, com o código, o teste e o guia de cada um, e os testes dos três plugins passaram neste Mac num player sem janela. Em trabalho: o servidor que sobe junto com os clientes num só comando, e as páginas `NET-017`, de rollback, e `NET-018`, de predição, do projeto de testes. As partidas entre máquinas ficam no [KB-578](#kb-578).
+- **Progress:** Os três modelos de rede estão prontos e lidos contra a `main`, com o código, o teste e o guia de cada um, e os testes dos três plugins passaram neste Mac num player sem janela. Também está na `main`, lido linha a linha e ainda sem rodada com um servidor de verdade: `haylen app run --with-server`, que constrói e sobe o servidor junto com o app num só comando, e `haylen app new --starter lobby-server`, que cria o ponto de encontro dos jogadores. Em trabalho: as páginas `NET-017`, de rollback, e `NET-018`, de predição, do projeto de testes. As partidas entre máquinas ficam no [KB-578](#kb-578).
 
 #### Description
 
@@ -18422,8 +18422,12 @@ A camada mede a latência, a perda e o tempo de volta de cada jogador, simula la
 
 #### Testes pendentes
 
-- [ ] **Player sem tela do SDK de desktop, feito da `main`:** Nas pastas `network-rollback`, `network-prediction` e `network-replication` do `haylen-plugins`: `haylen --json app build tests --target player` e o pacote com `haylen-headless <pacote> --frames 900`. Esperado: 7 de 7, 11 de 11 e 19 de 19 testes passam. Em 24 de dezembro passaram no player do run 11, que é mais antigo que a `main`.
-- [ ] **Dois terminais num desktop:** `haylen app run samples/games/raft-rumble --target server` num terminal e o mesmo app como cliente no outro. Esperado: O servidor sobe na máquina e o cliente entra na partida.
+- [ ] **Desktop com navegador:** `haylen app run samples/games/raft-rumble --target web --open --with-server -- --mode arena --play enter`, com `HAYLEN_SERVER_TICK_RATE=60` no ambiente. Esperado: O servidor sobe primeiro, a página abre já na arena, as linhas do servidor aparecem com `[server]` e ele termina quando a tecla `q` fecha o jogo.
+- [ ] **O mesmo comando, com o jogo aberto:** Salvar `source/rules/world.lua` e depois encerrar o processo do servidor pela lista de programas da máquina. Esperado: O arquivo salvo recarrega no jogo e no servidor. Quando o servidor cai, o jogo fecha e o comando falha com as últimas linhas dele.
+- [ ] **Simulador do iPhone e emulador do Android:** `haylen app run <app> --target ios-simulator --with-server` e `haylen app run <app> --target android --with-server`, com um app que usa WebSocket e lê `--port` e `--server` como o guia do servidor dedicado mostra. Esperado: O app entra na partida em `127.0.0.1`, sem pedir permissão de rede.
+- [ ] **iPhone de verdade ligado ao Mac:** `haylen app run <app> --target ios --with-server`, com o servidor do app em `host = '::'`. Esperado: O app entra pelo endereço do túnel do aparelho, sem pedir permissão de rede local.
+- [ ] **Qualquer desktop:** `haylen app new lobbies --starter lobby-server` e `haylen app run lobbies --target server`. Esperado: O log diz as portas 7400 e 7401, e dois jogadores se encontram por um código.
+- [ ] **Windows:** `haylen app run samples/games/raft-rumble --with-server` e Ctrl+C no terminal. Esperado: O jogo e o servidor terminam juntos e nenhum programa fica aberto.
 
 #### Attachments
 
@@ -24637,6 +24641,14 @@ O contrato ganha os serviços que criam, atualizam e soltam esses objetos por al
 - [ ] Um plugin que tira o renderizador da engine e traz o seu desenha o app, com um teste.
 - [ ] Uma alça cujo dono terminou responde com um erro claro, e uma placa perdida segue a mesma regra das texturas da engine.
 - [ ] O `docs/core/extending.md` e as páginas do contexto mostram o exemplo de cada um, e a referência do contrato sai do gerador.
+
+#### Testes pendentes
+
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Lighting2DServiceTest`, `NodeDrawer2DTest`, `Animators2DServiceTest`, `Skeletons2DServiceTest`, `SkeletonModifier2DTest`, `Animators3DServiceTest`, `ContractSkeletonModifier3DTest` e `ContractKindTest`. Programa `haylen-lua-tests`: `Lighting2DTest`, `SkeletonModifier2DTest`, `Skeleton2DTest`, `Skeleton3DTest` e `ReferenceTest`. Esperado: Os plugins em C acendem luzes 2D, vestem uma capa, montam um boneco 2D e fazem um personagem 3D andar com um clipe feito na memória, tudo só pelo contrato.
+- [ ] **Windows com MSVC:** `haylen engine test`, com os plugins `LanternPlugin.c`, `CapePlugin.c`, `PuppetPlugin.c` e `MotionsPlugin.c`. Esperado: Os quatro plugins em C compilam sem nenhum aviso e os testes passam.
+- [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test LIT-016`. Esperado: A luz acompanha a tocha na mão, as sombras saem das paredes e do portão, e a placa mostra quanta luz o lugar recebe.
+- [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test ANI-005`. Esperado: A capa balança atrás do herói quando ele anda e vira, para quando ele para e não abre buracos entre as faixas.
+- [ ] **Qualquer desktop com GPU:** `haylen engine test --gpu`, suíte `GpuRenderer2DTest`. Esperado: As imagens com luz 2D ficam iguais às de referência.
 
 #### Attachments
 
