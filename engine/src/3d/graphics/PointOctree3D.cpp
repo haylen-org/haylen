@@ -142,7 +142,8 @@ void PointOctree3D::split(std::size_t index, std::span<Cell> cells, std::vector<
     const auto shift = static_cast<unsigned>(3 * (kMaxLevel - nodes[index].depth - 1));
     std::size_t first = 0;
     for (std::size_t octant = 0; octant < 8; ++octant) {
-        const auto end = std::ranges::upper_bound(rest.subspan(first), octant, {}, [shift](const Cell& cell) { return cell.code >> shift & 7U; });
+        const auto start = rest.begin() + static_cast<std::ptrdiff_t>(first);
+        const auto end = std::ranges::upper_bound(start, rest.end(), octant, {}, [shift](const Cell& cell) { return cell.code >> shift & 7U; });
         const auto last = static_cast<std::size_t>(end - rest.begin());
         const std::span<const Cell> part = rest.subspan(first, last - first);
         const std::size_t picked = order.size() - nodes[index].firstPoint;
