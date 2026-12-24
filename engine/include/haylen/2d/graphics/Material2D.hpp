@@ -35,7 +35,7 @@ class Material2D final {
     }
     [[nodiscard]] const graphics::Shader& getShader() const;
 
-    // Sets a uniform by name: a number fills a `float` or `int`, a vector fills a `vec2`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a transform fills a `mat4`. Throws `std::invalid_argument` when the shader has no such uniform, the value does not fit its type or a number is not finite.
+    // Sets a uniform by name: a number fills a `float` or `int`, a vector fills a `vec2`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a transform fills a `mat4`. Throws `std::invalid_argument` when the shader has no such uniform, the value does not fit its type or a number is not finite or, in a uniform of integers, out of the range of 32 bits. A value equal to the one that the material has changes nothing, so draws around it still merge.
     void set(std::string_view name, float value);
     void set(std::string_view name, math::Vec2 value);
     void set(std::string_view name, math::Color value);

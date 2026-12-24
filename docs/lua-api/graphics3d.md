@@ -4494,7 +4494,7 @@ local paint = graphics3d.newMaterial({clearcoat = 1, mapTexture = layers, clearc
 
 Sets a uniform or a texture of the surface shader or the raw shader of the material by its name in the source. A number fills a `float` or an `int`, a `Vec2` or a `Vec3` fills a `vec2` or a `vec3`, or an `ivec2` or an `ivec3` with whole numbers, a `Vec4` fills a `vec4` or an `ivec4`, a table with the fields of a vector fills the same as the vector, a `Color` fills a `vec3` with its red, green and blue or a `vec4` with all four, a `Mat4` fills a `mat4`, and a list of numbers fills an array or any uniform at once, a matrix by columns. A texture, or `nil` to take it away, fills a texture, and a flat texture that the material lacks reads as white. The values reach the GPU with the next frame.
 
-A material without a surface shader raises `The material has no surface shader, so it has no uniforms or textures of its own. Give it a shader with the option "shader".`, an unknown name raises `The shader "<shader>" has no uniform named "<name>".`, a value of the wrong size raises `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.`, numbers that are not finite raise `The uniform "<name>" takes finite numbers.`, and a texture of another kind than the source declares raises `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`
+A material without a surface shader raises `The material has no surface shader, so it has no uniforms or textures of its own. Give it a shader with the option "shader".`, an unknown name raises `The shader "<shader>" has no uniform named "<name>".`, a value of the wrong size raises `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.`, numbers that are not finite raise `The uniform "<name>" takes finite numbers.`, a number that no integer of 32 bits holds raises `The uniform "<name>" takes whole numbers from -2147483648 to 2147483647.` for a uniform of integers, and a texture of another kind than the source declares raises `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`
 
 ```lua
 local assets = require('haylen.assets')
@@ -8186,6 +8186,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The shader "<shader>" has no uniform named "<name>".` | Raised by `material:set`, as its section explains. |
 | `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.` | Raised by `material:set`, as its section explains. |
 | `The uniform "<name>" takes finite numbers.` | Raised by `material:set`, as its section explains. |
+| `The uniform "<name>" takes whole numbers from -2147483648 to 2147483647.` | Raised by `material:set`, as its section explains. |
 | `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".` | Raised by `material:set`, as its section explains. |
 | `The time of a render world must be a finite number of seconds.` | Raised by [RenderWorld3D](#renderworld3d), as its section explains. |
 | `The time scale of a render world must be a finite number of 0 or more.` | Raised by [RenderWorld3D](#renderworld3d), as its section explains. |

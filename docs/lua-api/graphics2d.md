@@ -5056,7 +5056,7 @@ A `Material2D` shades draws with a custom shader and holds values for the unifor
 
 ### graphics2d.newMaterial(shader, uniforms)
 
-Returns a new `Material2D` that shades draws with `shader`, a `Shader` that [`haylen.assets`](assets.md#assetsshaderpath) loads from a `.shader` file compiled by the tooling. The table `uniforms` is optional and holds first values by name, which `material:set` takes one by one. A key of it that is not a string raises a `bad argument` error that ends with `uniform names must be strings`. A shader without the variants that the draws of a material ask for raises `The shader "<name>" holds no variant of one program for every kind of draw. Compile it from a source that declares one "@program" and includes "haylen/material.glsl".`, and no shader raises `A material needs a shader.`.
+Returns a new `Material2D` that shades draws with `shader`, a `Shader` that [`haylen.assets`](assets.md#assetsshaderpath) loads from a `.shader` file compiled by the tooling. The table `uniforms` is optional and holds first values by name, which `material:set` takes one by one. A key of it that is not a string raises a `bad argument` error that ends with `uniform names must be strings`. A shader without the variants that the draws of a material ask for raises `The shader "<name>" holds no variant of one program for every kind of draw. Compile it from a source that declares one "@program" and includes "haylen/material.glsl".`, and no shader raises `A material needs a shader.`. A shader that declares a multisampled texture or a storage buffer of its own raises an error too, since no material binds one, as the table of [errors](#errors) lists.
 
 ```lua
 local assets = require('haylen.assets')
@@ -5098,7 +5098,7 @@ Sets a uniform or a texture of the shader by name. The value fits the type of th
 
 | Uniform | Value |
 | --- | --- |
-| `float`, `int` | A number. Integers round to the nearest one. |
+| `float`, `int` | A number. Integers round to the nearest one and take numbers from -2147483648 to 2147483647. |
 | `vec2`, `ivec2` | A `Vec2`, or a table `{x, y}` or `{x = 0, y = 0}`. |
 | `vec3`, `ivec3` | A `Vec3`, a table `{x, y, z}` or `{x = 0, y = 0, z = 0}`, or a `Color`, whose red, green and blue fill a `vec3`. |
 | `vec4`, `ivec4` | A `Vec4`, a table `{x, y, z, w}` or `{x = 0, y = 0, z = 0, w = 0}`, a `Color` or a color string. |
@@ -5106,7 +5106,9 @@ Sets a uniform or a texture of the shader by name. The value fits the type of th
 | arrays | A list of every number of every element, such as 12 numbers for `vec4 palette[3]`. |
 | texture | A `Texture`, or `nil` for a white texture. A texture of the sample type `depth`, which `@sample_type` names in the shader, takes the `depthTexture` of a render target, one of the sample type `unfilterable_float` takes a texture with the filter `'nearest'`, and every other texture takes a texture of colors that the device [filters](graphics.md#textures-that-the-device-does-not-filter). |
 
-An unknown name raises `The shader "<name>" has no uniform named "<key>".`. A value that does not fit raises an error that names the type and the count of numbers the uniform takes, such as `The uniform "tint" is a "vec4", which takes 4 numbers, not 1.` or `The uniform "palette" is an array of 3 "vec4", which takes 12 numbers, not 4.`.
+An unknown name raises `The shader "<name>" has no uniform named "<key>".`. A value that does not fit raises an error that names the type and the count of numbers the uniform takes, such as `The uniform "tint" is a "vec4", which takes 4 numbers, not 1.` or `The uniform "palette" is an array of 3 "vec4", which takes 12 numbers, not 4.`. A number that is not finite raises `The uniform "<name>" takes finite numbers.`, and an integer out of its range raises `The uniform "<name>" takes whole numbers from -2147483648 to 2147483647.`. A texture that the shader does not have raises `The shader "<name>" has no texture named "<texture>".`, and a texture of another kind than the shader declares raises `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`.
+
+A value equal to the one that the material has changes nothing, so an app can set the same value before every draw and neighbouring draws still merge into one draw call.
 
 ```lua
 local assets = require('haylen.assets')
@@ -5410,6 +5412,13 @@ These messages come from the functions and methods of the module, besides the er
 | `A post-processing material needs a shader.` | An entry of the `materials` of a post-process has no shader. |
 | `The shader "<name>" holds no variant of one program for every kind of draw. Compile it from a source that declares one "@program" and includes "haylen/material.glsl".` | The shader of a material lacks the variants of the shader library. |
 | `The shader "<name>" has no uniform named "<key>".` | The methods `material:set` or `material:get` named another uniform. |
+| `The shader "<name>" has no texture named "<texture>".` | The method `material:set` gives a texture to a name that no texture of the shader has. |
+| `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.` | The method `material:set` or the table of `graphics2d.newMaterial` gives a uniform another count of numbers. |
+| `The uniform "<name>" takes finite numbers.` | The same calls give a uniform an infinite number or one that is not a number. |
+| `The uniform "<name>" takes whole numbers from -2147483648 to 2147483647.` | The same calls give a uniform of integers a number out of that range. |
+| `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".` | The method `material:set` gives a texture of another kind, such as a flat texture where the shader declares a cube. |
+| `The shader "<name>" declares the multisampled texture "<texture>", which no material binds. Declare it as a "texture2D" to sample a texture of the material.` | The shader of `graphics2d.newMaterial` reads a multisampled texture. |
+| `The shader "<name>" reads the storage buffer "<buffer>", which no material binds. A material reads only the storage buffers of the shader library, while a renderer of a plugin draws a shader with storage buffers of its own and binds them through the graphics device.` | The shader of `graphics2d.newMaterial` reads a storage buffer of its own. |
 | `The shader "<name>" was compiled with another version of the shader library. Run the app with "haylen app run", which compiles its shaders again.` | A draw first used a shader compiled with another library. |
 | `The camera zoom must be a number.` | A zoom of a camera is not a number. |
 | `The smallest zoom must be above 0 and not above the largest zoom.` | The `minZoom` of a camera is out of range. |

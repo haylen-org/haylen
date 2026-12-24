@@ -69,8 +69,9 @@ void Material2D::set(std::string_view name, math::Vec2 value) {
 
 void Material2D::set(std::string_view name, math::Color value) {
     MaterialResource2D& state = getChecked();
-    state.values.set(state.shader, name, value);
-    ++state.revision;
+    if (state.values.set(state.shader, name, value)) {
+        ++state.revision;
+    }
 }
 
 // The transform moves x to `a x + c y + tx` and y to `b x + d y + ty`, and the matrix keeps z and w in place.
@@ -81,14 +82,16 @@ void Material2D::set(std::string_view name, const math::Transform2D& value) {
 
 void Material2D::set(std::string_view name, std::span<const float> values) {
     MaterialResource2D& state = getChecked();
-    state.values.set(state.shader, name, values);
-    ++state.revision;
+    if (state.values.set(state.shader, name, values)) {
+        ++state.revision;
+    }
 }
 
 void Material2D::setTexture(std::string_view name, graphics::Texture texture) {
     MaterialResource2D& state = getChecked();
-    state.values.setTexture(state.shader, name, std::move(texture));
-    ++state.revision;
+    if (state.values.setTexture(state.shader, name, std::move(texture))) {
+        ++state.revision;
+    }
 }
 
 std::vector<float> Material2D::get(std::string_view name) const {

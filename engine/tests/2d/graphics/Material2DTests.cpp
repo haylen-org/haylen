@@ -94,12 +94,15 @@ TEST_F(Material2DTest, SetsUniformsByNameAndPacksThemInTheirBlocks) {
     EXPECT_THROW(material.set("missing", 1.0F), std::invalid_argument);
     EXPECT_THROW(material.set("tint", 1.0F), std::invalid_argument);
     EXPECT_THROW(material.set("strength", math::Vec2{}), std::invalid_argument);
+    EXPECT_THROW(material.set("steps", 1.0e20F), std::invalid_argument);
+    EXPECT_THROW(material.set("steps", 2147483648.0F), std::invalid_argument);
+    EXPECT_NO_THROW(material.set("strength", 1.0e20F));
     EXPECT_THROW(material.set("palette", std::vector<float>(4, 0.0F)), std::invalid_argument);
     EXPECT_THROW(material.setTexture("missing", mask), std::invalid_argument);
     const graphics::Texture cube = fixture.engine().getGraphics().createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Cube, .width = 2, .height = 2, .layers = 6}, math::Color::white());
     EXPECT_THROW(material.setTexture("mask_texture", cube), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(material.getTexture("tint")), std::invalid_argument);
-    EXPECT_EQ(material.getResource()->revision, revision + 1);
+    EXPECT_EQ(material.getResource()->revision, revision + 2);
 
     EXPECT_THROW(graphics2d::Material2D{graphics::Shader{}}, std::invalid_argument);
     EXPECT_THROW(static_cast<void>(graphics2d::Material2D{}.getShader()), std::logic_error);
@@ -176,6 +179,36 @@ TEST_F(Material2DTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
     EXPECT_THROW(renderer.drawImageBlend({.from = texture, .to = texture}, {.material = material}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMetaballs(std::vector<math::Vec2>{{}}, 4.0F, {}, {.material = material}), std::invalid_argument);
     fixture.frames(1);
+}
+
+// An app sets a value before every draw, and only a value that differs from the last one starts another draw call.
+TEST_F(Material2DTest, MergesDrawsWhoseMaterialTakesTheValueItHas) {
+    const std::string compiled(test::MaterialShaders::tint().begin(), test::MaterialShaders::tint().end());
+    test::EngineFixture fixture({{"content/shaders/tint.shader", compiled}});
+    graphics2d::Material2D material(fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/tint.shader"));
+    const graphics::Texture mask = fixture.engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()));
+    float step = 0.0F;
+
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginScreen();
+        for (int index = 0; index < 4; ++index) {
+            material.set("strength", 0.5F + static_cast<float>(index) * step);
+            material.set("tint", math::Color::white());
+            material.setTexture("mask_texture", mask);
+            renderer.drawRect({static_cast<float>(index) * 8.0F, 0.0F, 4.0F, 4.0F}, math::Color::white(), {.material = material});
+        }
+    }));
+    // clang-format on
+    const graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
+    fixture.frames(2);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(renderer.getStats().drawCalls, 1U);
+
+    step = 0.1F;
+    fixture.frames(1);
+    EXPECT_EQ(renderer.getStats().drawCalls, 4U);
 }
 
 TEST_F(Material2DTest, DrawsWithAShaderThatNeverSamplesItsTexture) {

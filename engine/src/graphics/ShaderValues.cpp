@@ -73,6 +73,12 @@ bool ShaderValues::set(const Shader& shader, std::string_view name, std::span<co
         throw std::invalid_argument(std::format("The uniform \"{}\" takes finite numbers.", name));
     }
 
+    // The largest float under the end of the range is 2147483520, so the bound itself is the first number that no integer holds.
+    constexpr float kIntegerEnd = 2147483648.0F;
+    if (isInteger(uniform.type) && !std::ranges::all_of(numbers, [](float number) { return number >= -kIntegerEnd && number < kIntegerEnd; })) {
+        throw std::invalid_argument(std::format("The uniform \"{}\" takes whole numbers from -2147483648 to 2147483647.", name));
+    }
+
     // A value set every frame, such as a time, reuses the storage of the last one.
     if (const auto found = values.find(name); found != values.end()) {
         if (std::ranges::equal(found->second, numbers)) {
