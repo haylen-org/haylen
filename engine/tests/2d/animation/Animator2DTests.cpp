@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
@@ -67,6 +68,12 @@ class Animator2DTest : public ::testing::Test {
         return app.engine().getService<Animation2DPlugin>();
     }
 
+    // Moves the animators of a tree alone and hands out what they keyed, as a frame does.
+    void update(nodes2d::NodeTree2D& tree, float seconds) {
+        tree.getComponents().run(nodes::Phase::Update, seconds);
+        plugin().getAnimatorType()->finishPhase(nodes::Phase::Update, seconds);
+    }
+
     [[nodiscard]] std::shared_ptr<nodes2d::NodeTree2D> getTree() {
         return world->getTree<nodes2d::NodeTree2D>();
     }
@@ -94,6 +101,9 @@ class Animator2DTest : public ::testing::Test {
             node = sample.node;
             target = sample.target;
             value = sample.value;
+            if (change) {
+                std::exchange(change, {})();
+            }
         }
 
         [[nodiscard]] math::Vec4 getRest(std::uint64_t, std::uint64_t, std::string_view) override {
@@ -105,6 +115,9 @@ class Animator2DTest : public ::testing::Test {
         std::string target;
         math::Vec4 value{};
         math::Vec4 rest{};
+
+        // What the plugin changes while it takes the next value.
+        std::function<void()> change;
     };
 
     // A blend node of a plugin that moves from the first layer to the second as the first number of the parameter goes from 0 to 1, or gives a weight past 1 once it is told to.
@@ -568,7 +581,7 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     EXPECT_EQ(resultOf([&] { static_cast<void>(tracks.add("glow", glow.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
     animator.setSkeleton(glowing);
     for (int frame = 0; frame < 5; ++frame) {
-        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        update(*tree, 0.1F);
     }
 
     EXPECT_EQ(glow.samples, 5);
@@ -583,7 +596,7 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     glow.rest = {3.0F, 0.0F, 0.0F, 0.0F};
     animator.setSkeleton(glowing);
     animator.setClip("still");
-    tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    update(*tree, 0.1F);
     EXPECT_FLOAT_EQ(glow.value.x, 3.0F);
     glow.rest = {};
     animator.setSkeleton(glowing);
@@ -598,7 +611,7 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     animator.setBlend(Animator2D::Blend{.node = "test.stride", .layers = {"walk", "run"}});
     animator.setBlendParameter({0.25F, 0.0F});
     animator.setPaused(true);
-    tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    update(*tree, 0.1F);
     EXPECT_FLOAT_EQ(animator.getLayerWeight("walk"), 0.75F);
     EXPECT_FLOAT_EQ(animator.getLayerWeight("run"), 0.25F);
     const float walked = 0.5F + (2.0F - 0.5F) * 0.75F;
@@ -606,21 +619,44 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     EXPECT_THROW(animator.removeLayer("run"), std::invalid_argument);
     {
         const test::AllocationTracker tracker;
-        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        update(*tree, 0.1F);
         EXPECT_EQ(tracker.getTotal(), 0U);
     }
 
     // A weight outside 0 to 1 stops the update with a sentence that names the blend node.
     stride.overshoots = true;
-    EXPECT_THROW(tree->getComponents().run(nodes::Phase::Update, 0.1F), std::logic_error);
+    EXPECT_THROW(update(*tree, 0.1F), std::logic_error);
     stride.overshoots = false;
 
     // A track that leaves its registry fails the animators that still play it at their next update.
     tracks.remove(glowHandle);
-    EXPECT_THROW(tree->getComponents().run(nodes::Phase::Update, 0.1F), std::logic_error);
+    EXPECT_THROW(update(*tree, 0.1F), std::logic_error);
     animator.setBlend(std::nullopt);
     animator.removeLayer("run");
     EXPECT_EQ(animator.getLayers(), std::vector<std::string>{"walk"});
+}
+
+// A track of a plugin may run code of the app, which may take the skeleton of the animator that hands it a value or remove an animator, and every other animator still moves.
+TEST_F(Animator2DTest, LetsATrackOfAPluginChangeTheAnimatorThatPlaysIt) {
+    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    const std::shared_ptr<const Skeleton2D> glowing = test::SkeletonFiles::load(app.engine().getGraphics(), test::SkeletonFiles::kGlowingSkeleton);
+    nodes2d::Node2D first = getTree()->add({.name = "First"});
+    const nodes2d::Node2D second = getTree()->add({.name = "Second"});
+    Animator2D leaving = addAnimator(first, {{"clip", "idle"}});
+    Animator2D staying = addAnimator(second, {{"clip", "idle"}});
+    leaving.setSkeleton(glowing);
+    staying.setSkeleton(glowing);
+    glow.change = [&leaving] { leaving.setSkeleton(nullptr); };
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_EQ(leaving.getPose(), nullptr);
+    EXPECT_EQ(glow.node, second.getKey());
+
+    leaving.setSkeleton(glowing);
+    glow.change = [&first] { first.destroy(); };
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_FALSE(leaving.isValid());
+    EXPECT_EQ(glow.node, second.getKey());
+    EXPECT_NEAR(staying.getTime(), 2.0F / 60.0F, 1e-4F);
 }
 
 } // namespace haylen::animation2d

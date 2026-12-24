@@ -56,6 +56,47 @@ std::unique_ptr<nodes::ComponentPool> AnimatorComponent3D::createPool(nodes::Nod
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree), queue);
 }
 
+// A property may belong to an animator and a track of a plugin may run code of the app, and both may start another clip or remove an animator, so nothing walks the animators or their tracks while they take their values.
+void AnimatorComponent3D::finishPhase(nodes::Phase, float) const {
+    writeProperties();
+    writeTracks();
+}
+
+void AnimatorComponent3D::writeProperties() const {
+    queue->writingProperties.clear();
+    std::swap(queue->writingProperties, queue->propertyValues);
+    for (const PropertyValue& written : queue->writingProperties) {
+        if (written.listeners->alive && written.component.isValid()) {
+            writeProperty(written);
+        }
+    }
+
+    queue->writingProperties.clear();
+}
+
+void AnimatorComponent3D::writeProperty(const PropertyValue& written) {
+    const nodes::Node& owner = written.component.getNode();
+    const nodes::ComponentStore::Place place = owner.getTree().getComponents().locate(owner, *written.component.getType());
+    const core::TypeDescriptor& fields = written.component.getType()->getValues();
+    void* object = place.pool.getValues(place.index);
+    const bool mixes = written.share < 1.0F;
+    fields.write(object, *written.property, mixes ? Animator::mixValue(fields.read(object, *written.property), written.value, written.share) : written.value);
+    place.pool.apply(place.index);
+}
+
+// A track that a plugin removes while the tracks take their values hears nothing more, and an animator that still plays it fails in its next update.
+void AnimatorComponent3D::writeTracks() const {
+    queue->writingTracks.clear();
+    std::swap(queue->writingTracks, queue->trackValues);
+    for (const TrackValue& written : queue->writingTracks) {
+        if (written.listeners->alive && !written.track->track.lifetime.isEnded()) {
+            written.track->track.client.apply({.tree = written.node.getTree().getKey(), .node = written.node.getKey(), .target = written.track->target, .value = written.value});
+        }
+    }
+
+    queue->writingTracks.clear();
+}
+
 // A listener may add events for the next delivery, so the delivery walks the events that waited when it began.
 void AnimatorComponent3D::deliverEvents() const {
     queue->delivering.clear();
@@ -266,6 +307,7 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         const bool layered = std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });
         if (batch.active[index] == 0 || (!animator.player && !layered && !animator.showsTree())) {
             animator.rootDelta = {};
+            animator.queueRests(*queue);
             continue;
         }
 
@@ -304,11 +346,12 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         if (animator.root) {
             animator.moveRoot(deltaSeconds);
         }
+        animator.queueRests(*queue);
         if (animator.player) {
             animator.writeNodes();
             animator.writeWeights();
-            animator.writeProperties();
-            animator.applyTracks();
+            animator.queueProperties(*queue);
+            animator.queueTracks(*queue);
         }
     }
 }
@@ -613,7 +656,6 @@ void AnimatorComponent3D::Animator::start() {
     fadingWeightsTracks.clear();
     fadingPropertyTracks.clear();
     if (!playing) {
-        restTracks();
         return;
     }
 
@@ -1215,7 +1257,7 @@ void AnimatorComponent3D::Animator::bindVisibility(const Clip3D& played) {
 }
 
 // A track of a plugin is found when the clip starts, so a plugin that adds its track later reaches the clips that start after it.
-void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const {
+void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<std::shared_ptr<PluginTrack>>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const {
     bones.clear();
     nodes.clear();
     plugins.clear();
@@ -1238,7 +1280,7 @@ void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector
             if (animation->hasTrack(track.getProperty())) {
                 animation::AnimationPlugin::Track plugin = animation->findTrack(track.getProperty());
                 const math::Vec4 rest = plugin.client.getRest(node.getTree().getKey(), node.getKey(), track.getTarget());
-                plugins.push_back({.offset = offset, .components = componentsOf(played, track), .target = track.getTarget(), .track = std::move(plugin), .rest = rest});
+                plugins.push_back(std::make_shared<PluginTrack>(PluginTrack{.offset = offset, .components = componentsOf(played, track), .target = track.getTarget(), .track = std::move(plugin), .rest = rest}));
             } else if (std::optional<PropertyTrack> bound = bindProperty(played, track, offset)) {
                 properties.push_back(std::move(*bound));
             }
@@ -1360,12 +1402,12 @@ void AnimatorComponent3D::Animator::checkProperties(const Clip3D& played) const 
 }
 
 void AnimatorComponent3D::Animator::matchFading() {
-    for (PluginTrack& playing : pluginTracks) {
-        playing.fadingMatch.reset();
+    for (const std::shared_ptr<PluginTrack>& playing : pluginTracks) {
+        playing->fadingMatch.reset();
         for (std::size_t index = 0; index < fadingPluginTracks.size(); ++index) {
-            const PluginTrack& leaving = fadingPluginTracks[index];
-            if (leaving.track.name == playing.track.name && leaving.target == playing.target) {
-                playing.fadingMatch = index;
+            const PluginTrack& leaving = *fadingPluginTracks[index];
+            if (leaving.track.name == playing->track.name && leaving.target == playing->target) {
+                playing->fadingMatch = index;
                 break;
             }
         }
@@ -1444,43 +1486,51 @@ void AnimatorComponent3D::Animator::runBlend(float deltaSeconds) {
 }
 
 // The clip that fades out moves the value of each target that it keys from the value of the playing clip toward its own by the share of the fade that is left, as it does for the nodes, and a target that only one of the two clips keys blends with its rest in the place of the clip that leaves it unkeyed, as a node blends with its bind pose.
-void AnimatorComponent3D::Animator::applyTracks() {
-    restTracks();
+void AnimatorComponent3D::Animator::queueTracks(Queue& waiting) const {
     const std::span<const float> sampled = player->getValues();
     const float share = getFadingShare();
     const std::span<const float> fadingValues = fading ? fading->getValues() : std::span<const float>();
-    for (const PluginTrack& track : pluginTracks) {
-        const math::Vec4 value = valueOf(track, sampled);
-        const math::Vec4 leaving = track.fadingMatch ? valueOf(fadingPluginTracks[*track.fadingMatch], fadingValues) : track.rest;
-        apply(node, track, fading ? math::Vec4::lerp(value, leaving, share) : value);
+    for (const std::shared_ptr<PluginTrack>& track : pluginTracks) {
+        const math::Vec4 value = valueOf(*track, sampled);
+        const math::Vec4 leaving = track->fadingMatch ? valueOf(*fadingPluginTracks[*track->fadingMatch], fadingValues) : track->rest;
+        queueTrack(waiting, track, fading ? math::Vec4::lerp(value, leaving, share) : value);
     }
 
     for (std::size_t index = 0; index < fadingPluginTracks.size(); ++index) {
-        const bool matched = std::ranges::any_of(pluginTracks, [index](const PluginTrack& track) { return track.fadingMatch == index; });
+        const bool matched = std::ranges::any_of(pluginTracks, [index](const std::shared_ptr<PluginTrack>& track) { return track->fadingMatch == index; });
         if (!matched) {
-            const PluginTrack& track = fadingPluginTracks[index];
-            apply(node, track, math::Vec4::lerp(track.rest, valueOf(track, fadingValues), share));
+            const std::shared_ptr<PluginTrack>& track = fadingPluginTracks[index];
+            queueTrack(waiting, track, math::Vec4::lerp(track->rest, valueOf(*track, fadingValues), share));
         }
     }
 }
 
-void AnimatorComponent3D::Animator::restTracks() {
-    for (const PluginTrack& resting : restingPluginTracks) {
+void AnimatorComponent3D::Animator::queueTrack(Queue& waiting, const std::shared_ptr<PluginTrack>& track, math::Vec4 value) const {
+    if (track->track.lifetime.isEnded()) {
+        throw std::logic_error(std::format("The animation track \"{}\" left its registry while the animator of \"{}\" still played it. Remove a track once the animators that play it ended.", track->track.name, node.getPath()));
+    }
+
+    waiting.trackValues.push_back({.listeners = listeners, .node = node, .track = track, .value = value});
+}
+
+void AnimatorComponent3D::Animator::queueRests(Queue& waiting) {
+    for (std::shared_ptr<PluginTrack>& resting : restingPluginTracks) {
         // clang-format off
-        const auto keys = [&resting](const PluginTrack& track) {
-            return track.track.name == resting.track.name && track.target == resting.target;
+        const auto keys = [&resting](const std::shared_ptr<PluginTrack>& track) {
+            return track->track.name == resting->track.name && track->target == resting->target;
         };
         // clang-format on
         const bool keyed = std::ranges::any_of(pluginTracks, keys) || std::ranges::any_of(fadingPluginTracks, keys);
-        if (!keyed && !resting.track.lifetime.isEnded()) {
-            resting.track.client.apply({.tree = node.getTree().getKey(), .node = node.getKey(), .target = resting.target, .value = resting.rest});
+        if (!keyed) {
+            const math::Vec4 rest = resting->rest;
+            waiting.trackValues.push_back({.listeners = listeners, .node = node, .track = std::move(resting), .value = rest});
         }
     }
 
     restingPluginTracks.clear();
 }
 
-void AnimatorComponent3D::Animator::leaveTracks(std::vector<PluginTrack>& tracks) {
+void AnimatorComponent3D::Animator::leaveTracks(std::vector<std::shared_ptr<PluginTrack>>& tracks) {
     std::ranges::move(tracks, std::back_inserter(restingPluginTracks));
     tracks.clear();
 }
@@ -1489,14 +1539,6 @@ math::Vec4 AnimatorComponent3D::Animator::valueOf(const PluginTrack& track, std:
     std::array<float, 4> numbers{};
     std::copy_n(sampled.begin() + static_cast<std::ptrdiff_t>(track.offset), track.components, numbers.begin());
     return {numbers[0], numbers[1], numbers[2], numbers[3]};
-}
-
-void AnimatorComponent3D::Animator::apply(const nodes3d::Node3D& node, const PluginTrack& track, math::Vec4 value) {
-    if (track.track.lifetime.isEnded()) {
-        throw std::logic_error(std::format("The animation track \"{}\" left its registry while the animator of \"{}\" still played it. Remove a track once the animators that play it ended.", track.track.name, node.getPath()));
-    }
-
-    track.track.client.apply({.tree = node.getTree().getKey(), .node = node.getKey(), .target = track.target, .value = value});
 }
 
 std::optional<AnimatorComponent3D::Part> AnimatorComponent3D::Animator::partOf(const Track3D& track) noexcept {
@@ -1743,12 +1785,23 @@ void AnimatorComponent3D::Animator::writeWeights() {
 }
 
 // The clip that fades out moves the value of each property that it keys from the value that the property holds toward its own by the share of the fade that is left, as it moves the nodes.
-void AnimatorComponent3D::Animator::writeProperties() {
+void AnimatorComponent3D::Animator::queueProperties(Queue& waiting) {
     const std::span<const float> sampled = player->getValues();
     for (PropertyTrack& track : propertyTracks) {
-        if (track.component.isValid()) {
-            writeProperty(track, sampled.data() + track.offset, 1.0F);
+        if (!track.component.isValid()) {
+            continue;
         }
+
+        const float* value = sampled.data() + track.offset;
+        if (track.type == Track3D::Type::String) {
+            const auto key = static_cast<std::size_t>(value[0]);
+            if (track.writtenString == key) {
+                continue;
+            }
+            track.writtenString = key;
+        }
+
+        waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, value)});
     }
 
     if (!fading) {
@@ -1757,35 +1810,12 @@ void AnimatorComponent3D::Animator::writeProperties() {
 
     const float share = getFadingShare();
     const std::span<const float> fadingValues = fading->getValues();
-    for (PropertyTrack& track : fadingPropertyTracks) {
+    for (const PropertyTrack& track : fadingPropertyTracks) {
         const bool steps = track.type == Track3D::Type::Boolean || track.type == Track3D::Type::String;
         if (!steps && track.component.isValid()) {
-            writeProperty(track, fadingValues.data() + track.offset, share);
+            waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, fadingValues.data() + track.offset), .share = share});
         }
     }
-}
-
-void AnimatorComponent3D::Animator::writeProperty(PropertyTrack& track, const float* value, float share) {
-    if (track.type == Track3D::Type::String) {
-        const auto key = static_cast<std::size_t>(value[0]);
-        if (track.writtenString == key) {
-            return;
-        }
-        track.writtenString = key;
-    }
-
-    const nodes::Node& owner = track.component.getNode();
-    const nodes::ComponentStore::Place place = owner.getTree().getComponents().locate(owner, *track.component.getType());
-    const core::TypeDescriptor& fields = track.component.getType()->getValues();
-    void* object = place.pool.getValues(place.index);
-
-    core::Variant keyed = keyedValue(track, value);
-    if (share < 1.0F) {
-        keyed = mixValue(fields.read(object, *track.property), keyed, share);
-    }
-
-    fields.write(object, *track.property, keyed);
-    place.pool.apply(place.index);
 }
 
 core::Variant AnimatorComponent3D::Animator::keyedValue(const PropertyTrack& track, const float* value) {

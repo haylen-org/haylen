@@ -127,6 +127,9 @@ class Animator3DTest : public ::testing::Test {
             node = sample.node;
             target = sample.target;
             value = sample.value;
+            if (change) {
+                std::exchange(change, {})();
+            }
         }
 
         [[nodiscard]] math::Vec4 getRest(std::uint64_t, std::uint64_t, std::string_view) override {
@@ -138,6 +141,9 @@ class Animator3DTest : public ::testing::Test {
         std::string target;
         math::Vec4 value{};
         math::Vec4 rest{};
+
+        // What the plugin changes while it takes the next value.
+        std::function<void()> change;
     };
 
     // A blend node of a plugin that moves from the first layer to the second as the first number of the parameter goes from 0 to 1, or gives a weight past 1 once it is told to.
@@ -215,6 +221,12 @@ class Animator3DTest : public ::testing::Test {
 
     [[nodiscard]] animation3d::Animation3DPlugin& plugin() {
         return app.engine().getService<animation3d::Animation3DPlugin>();
+    }
+
+    // Moves the animators of a tree alone and hands out what they keyed, as a frame does.
+    void update(nodes3d::NodeTree3D& tree, float seconds) {
+        tree.getComponents().run(nodes::Phase::Update, seconds);
+        plugin().getAnimatorType()->finishPhase(nodes::Phase::Update, seconds);
     }
 
     [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> getTree() {
@@ -1052,7 +1064,7 @@ TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     animator.addClip(hold("run", {0.0F, 0.0F, 1.0F}));
     animator.setClip("glowing");
     for (int frame = 0; frame < 5; ++frame) {
-        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        update(*tree, 0.1F);
     }
 
     EXPECT_EQ(glow.samples, 5);
@@ -1065,16 +1077,16 @@ TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     glow.rest = {2.0F, 0.0F, 0.0F, 0.0F};
     animator.setClip("glowing");
     for (int frame = 0; frame < 5; ++frame) {
-        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        update(*tree, 0.1F);
     }
     Animator3D::StateGraphTarget states(animator);
     states.play("walk", 0.0F, {.seconds = 1.0F});
     for (int frame = 0; frame < 2; ++frame) {
-        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        update(*tree, 0.1F);
     }
     EXPECT_NEAR(glow.value.x, 0.96F, 1e-4F);
     for (int frame = 0; frame < 9; ++frame) {
-        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        update(*tree, 0.1F);
     }
     EXPECT_FLOAT_EQ(glow.value.x, 2.0F);
     animator.setClip("glowing");
@@ -1091,27 +1103,69 @@ TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     animator.setBlend(Animator3D::Blend{.node = "test.stride", .layers = {"walk", "run"}});
     animator.setBlendParameter({0.25F, 0.0F});
     animator.setPaused(true);
-    tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    update(*tree, 0.1F);
     EXPECT_FLOAT_EQ(animator.getLayerWeight("walk"), 0.75F);
     EXPECT_FLOAT_EQ(animator.getLayerWeight("run"), 0.25F);
     EXPECT_THROW(animator.removeLayer("run"), std::invalid_argument);
     {
         const test::AllocationTracker tracker;
-        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        update(*tree, 0.1F);
         EXPECT_EQ(tracker.getTotal(), 0U);
     }
 
     // A weight outside 0 to 1 stops the update with a sentence that names the blend node.
     stride.overshoots = true;
-    EXPECT_THROW(tree->getComponents().run(nodes::Phase::Update, 0.1F), std::logic_error);
+    EXPECT_THROW(update(*tree, 0.1F), std::logic_error);
     stride.overshoots = false;
 
     // A track that leaves its registry fails the animators that still play it at their next update.
     tracks.remove(glowHandle);
-    EXPECT_THROW(tree->getComponents().run(nodes::Phase::Update, 0.1F), std::logic_error);
+    EXPECT_THROW(update(*tree, 0.1F), std::logic_error);
     animator.setBlend(std::nullopt);
     animator.removeLayer("run");
     EXPECT_EQ(animator.getLayers(), std::vector<std::string>{"walk"});
+}
+
+// A track of a plugin may run code of the app and a clip may key the clip of its own animator, so an animator starts another clip or goes away while it hands out the values of an update.
+TEST_F(Animator3DTest, LetsATrackAndAKeyedPropertyChangeTheAnimatorThatPlaysThem) {
+    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    std::vector<Track3D> auras;
+    for (const char* target : {"The aura of the first hand", "The aura of the second hand"}) {
+        auras.push_back(Track3D({.target = target, .property = "test.glow", .type = Track3D::Type::Number, .times = {0.0F, 1.0F}, .values = {1.0F, 1.0F}}));
+    }
+    const std::shared_ptr<const Clip3D> shining = std::make_shared<const Clip3D>(Clip3D({.name = "shining", .tracks = std::move(auras)}));
+
+    nodes3d::Node3D hero = getTree()->add({.name = "Hero"});
+    Animator3D animator = addAnimator(hero);
+    animator.addClip(shining);
+    animator.addClip(rise());
+    animator.setClip("shining");
+    glow.change = [&animator] { animator.setClip("open"); };
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_EQ(animator.getClip(), "open");
+    EXPECT_EQ(glow.target, "The aura of the second hand");
+    EXPECT_EQ(glow.samples, 2);
+
+    // The targets of the clip that stopped go back to the rest that they had when it started, and an animator that goes away hands out nothing more.
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_EQ(glow.samples, 4);
+    EXPECT_FLOAT_EQ(glow.value.x, 0.0F);
+    animator.setClip("shining");
+    glow.change = [&hero] { hero.destroy(); };
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_FALSE(animator.isValid());
+    EXPECT_EQ(glow.samples, 5);
+
+    std::vector<Track3D> choices;
+    choices.push_back(Track3D({.target = "Door", .property = "animator3d.clip", .type = Track3D::Type::String, .interpolation = animation::Interpolation::Step, .times = {0.0F}, .strings = {"open"}}));
+    choices.push_back(Track3D({.target = "Door", .property = "animator3d.paused", .type = Track3D::Type::Boolean, .interpolation = animation::Interpolation::Step, .times = {0.0F}, .values = {1.0F}}));
+    Animator3D door = addAnimator(getTree()->add({.name = "Door"}));
+    door.addClip(rise());
+    door.addClip(std::make_shared<const Clip3D>(Clip3D({.name = "choose", .tracks = std::move(choices), .duration = 1.0F})));
+    door.setClip("choose");
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_EQ(door.getClip(), "open");
+    EXPECT_TRUE(door.isPaused());
 }
 
 TEST_F(Animator3DTest, MovesItsPoseThroughItsSkeletonModifiersByTheirWeights) {

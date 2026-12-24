@@ -43,7 +43,7 @@
 
 namespace haylen::animation3d {
 
-// The `animator3d` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, hands the tracks of plugins their values, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase. The clips of many animators move and pose on the job system, while the blend nodes, the nodes and the tracks of plugins take their values on the frame thread, and animators that pose one skeleton with one clip at one time share one pose of it. The tracks and the blend nodes of plugins come from `animation::AnimationPlugin`.
+// The `animator3d` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, hands the tracks of plugins their values, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase. The values of the properties and of the tracks of plugins wait until every animator of every tree moved, since a property may belong to an animator and a track of a plugin may change one. The clips of many animators move and pose on the job system, while the blend nodes, the nodes and the tracks of plugins take their values on the frame thread, and animators that pose one skeleton with one clip at one time share one pose of it. The tracks and the blend nodes of plugins come from `animation::AnimationPlugin`.
 class AnimatorComponent3D final : public nodes::ComponentType {
   public:
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
@@ -114,6 +114,23 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::optional<std::size_t> fadingMatch{};
     };
 
+    // A value that an update of an animator keyed for a property of a component, moved from the value that the property holds toward it by a share below 1, waiting until every animator moved.
+    struct PropertyValue {
+        std::shared_ptr<Listeners> listeners{};
+        nodes::Component component{};
+        const core::TypeDescriptor::Property* property = nullptr;
+        core::Variant value{};
+        float share = 1.0F;
+    };
+
+    // A value that an update of an animator keyed for a target of a track of a plugin, or the rest of a target whose clip stopped, waiting until every animator moved.
+    struct TrackValue {
+        std::shared_ptr<Listeners> listeners{};
+        nodes3d::Node3D node{};
+        std::shared_ptr<const PluginTrack> track{};
+        math::Vec4 value{};
+    };
+
     // An event that an update passed, or the end of a clip that plays once when `event` is null, waiting for the listeners.
     struct Pending {
         std::shared_ptr<Listeners> listeners{};
@@ -154,8 +171,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         bool moving = false;
     };
 
-    // What the pools of every tree keep for the 3D animation plugin after the update phase: the events until `deliverEvents`, with the list that a delivery walks, and the modifiers of the animators that updated until `applyModifiers`, with the list that it walks, each of which the next one reuses.
+    // What the pools of every tree keep for the 3D animation plugin after the update phase: the values of properties and of tracks of plugins until the phase ends and the events until `deliverEvents`, each with the list that a delivery walks, and the modifiers of the animators that updated until `applyModifiers`, with the list that it walks, each of which the next one reuses.
     struct Queue {
+        std::vector<PropertyValue> propertyValues;
+        std::vector<PropertyValue> writingProperties;
+        std::vector<TrackValue> trackValues;
+        std::vector<TrackValue> writingTracks;
         std::vector<Pending> pending;
         std::vector<Pending> delivering;
         std::vector<std::shared_ptr<Modifiers>> modified;
@@ -210,7 +231,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::optional<Pose3D> pose{};
         std::vector<BoneTrack> boneTracks{};
         std::vector<NodeTrack> nodeTracks{};
-        std::vector<PluginTrack> pluginTracks{};
+        std::vector<std::shared_ptr<PluginTrack>> pluginTracks{};
         std::vector<WeightsTrack> weightsTracks{};
         std::vector<PropertyTrack> propertyTracks{};
         std::vector<VisibilityTrack> visibilityTracks{};
@@ -225,10 +246,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::unique_ptr<ClipPlayer3D> fading{};
         std::vector<BoneTrack> fadingBoneTracks{};
         std::vector<NodeTrack> fadingNodeTracks{};
-        std::vector<PluginTrack> fadingPluginTracks{};
+        std::vector<std::shared_ptr<PluginTrack>> fadingPluginTracks{};
 
         // The tracks of plugins of the clips that stopped playing, whose targets go back to their rest in the next update unless a clip that plays keys them.
-        std::vector<PluginTrack> restingPluginTracks{};
+        std::vector<std::shared_ptr<PluginTrack>> restingPluginTracks{};
         std::vector<WeightsTrack> fadingWeightsTracks{};
         std::vector<PropertyTrack> fadingPropertyTracks{};
         float fade = 0.0F;
@@ -297,7 +318,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets, and those of the playing clip that show or hide a node, to the nodes of the subtree of the animator by their names, those whose property names a track of a plugin to that track, and those whose property names a property of a component of a node of the subtree to that property. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers, and as `bindProperty` does.
         void bind();
         void bindVisibility(const Clip3D& played);
-        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const;
+        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<std::shared_ptr<PluginTrack>>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const;
 
         // The property of a component that a track names as `<component>.<property>`, or nothing for a track whose target names no node of the subtree or whose node holds no component of that name, which keeps a value that the app reads. Throws `std::invalid_argument` for a property that the component lacks, or that keys of the type of the track cannot write.
         [[nodiscard]] std::optional<PropertyTrack> bindProperty(const Clip3D& played, const Track3D& track, std::size_t offset) const;
@@ -332,14 +353,14 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Asks the blend node for the weights of the layers of the blend. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
         void runBlend(float deltaSeconds);
 
-        // Hands every track of a plugin the value of each of its targets, from the playing clip and the clip that fades out, blended toward the rest of a target that only one of them keys, after it handed the targets of the clips that stopped their rest. Throws `std::logic_error` for a track that left its registry.
-        void applyTracks();
+        // Queues the value of each target of the tracks of plugins, from the playing clip and the clip that fades out, blended toward the rest of a target that only one of them keys. Throws `std::logic_error` for a track that left its registry.
+        void queueTracks(Queue& waiting) const;
 
-        // Hands the targets of the tracks of the clips that stopped their rest, except the targets that a clip that plays keys and the tracks that left their registry, which no clip plays anymore.
-        void restTracks();
+        // Queues the rest of the targets of the clips that stopped, except the targets that a clip that plays keys.
+        void queueRests(Queue& waiting);
 
         // Moves the tracks of plugins of a clip that stops playing to the tracks that go back to their rest.
-        void leaveTracks(std::vector<PluginTrack>& tracks);
+        void leaveTracks(std::vector<std::shared_ptr<PluginTrack>>& tracks);
 
         // Takes the leaves of the blend trees of a state graph player for the next updates, playing each clip of a leaf that did not show in the update before from its start or from where the leaf seeks, and lets go of the clip of the animator once the leaves take the whole weight. Throws `std::invalid_argument` for a clip that the animator lacks and a mask that names a bone that the skeleton lacks.
         void blendLeaves(std::span<const animation::BlendTree::Leaf> leaves, float weight);
@@ -420,7 +441,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         void writeBones();
         void writeNodes() const;
         void writeWeights();
-        void writeProperties();
+
+        // Queues the values of the property tracks of the playing clip and of the clip that fades out, a text only when its key changes.
+        void queueProperties(Queue& waiting);
 
         // Throws for a bone of the mask of a layer that the skeleton lacks.
         void checkMask(const Skeleton3D* checked, std::string_view layer, const Animator3D::Layer& settings) const;
@@ -443,9 +466,6 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
         [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
 
-        // Writes the value of a property track from its numbers, moved from the value that the property holds toward them by a share below 1, as the clip that fades out writes its numbers, vectors, rotations and colors.
-        static void writeProperty(PropertyTrack& track, const float* value, float share);
-
         // The value of a property track from its numbers in the kind of its property, a color of light as the encoded color that properties hold.
         [[nodiscard]] static core::Variant keyedValue(const PropertyTrack& track, const float* value);
 
@@ -458,7 +478,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // The count of numbers of a track of a plugin. Throws `std::invalid_argument` for a track whose keys are no numbers.
         [[nodiscard]] static std::size_t componentsOf(const Clip3D& played, const Track3D& track);
         [[nodiscard]] static math::Vec4 valueOf(const PluginTrack& track, std::span<const float> sampled) noexcept;
-        static void apply(const nodes3d::Node3D& node, const PluginTrack& track, math::Vec4 value);
+        void queueTrack(Queue& waiting, const std::shared_ptr<PluginTrack>& track, math::Vec4 value) const;
         [[nodiscard]] static nodes3d::Node3D findNode(const nodes3d::Node3D& root, std::string_view name);
     };
 
@@ -568,6 +588,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     }
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
+    // Writes the properties and hands the tracks of plugins the values that the animators of every tree keyed in the phase, once no animator moves.
+    void finishPhase(nodes::Phase phase, float seconds) const override;
+
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
     void deliverEvents() const;
 
@@ -575,6 +598,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     void applyModifiers(const ModifierPose3D::Surroundings& around) const;
 
   private:
+    void writeProperties() const;
+    void writeTracks() const;
+    static void writeProperty(const PropertyValue& written);
+
     // Runs the modifiers of one animator over a pose of their own and hands that pose to the animator.
     static void runModifiers(Modifiers& modifiers, ModifierPose3D::Surroundings around);
     static void publishModifiers(Modifiers& modifiers);

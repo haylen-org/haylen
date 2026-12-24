@@ -42,6 +42,20 @@ std::unique_ptr<nodes::ComponentPool> AnimatorComponent2D::createPool(nodes::Nod
     return std::make_unique<Pool>(*this, queue);
 }
 
+// A track of a plugin may run code of the app, which may give an animator another skeleton or remove it, so nothing walks the animators or their tracks while the tracks take their values. A track that a plugin removes meanwhile hears nothing more, and an animator that still plays it fails in its next update.
+void AnimatorComponent2D::finishPhase(nodes::Phase, float) const {
+    queue->writingTracks.clear();
+    std::swap(queue->writingTracks, queue->trackValues);
+    for (const TrackValue& written : queue->writingTracks) {
+        const animation::AnimationPlugin::Track& track = (*written.tracks)[written.channel];
+        if (written.listeners->alive && !track.lifetime.isEnded()) {
+            track.client.apply({.tree = written.node.getTree().getKey(), .node = written.node.getKey(), .target = written.skeleton->getChannels()[written.channel].target, .value = written.value});
+        }
+    }
+
+    queue->writingTracks.clear();
+}
+
 // A listener may add events for the next delivery, so the delivery walks the events that waited when it began.
 void AnimatorComponent2D::deliverEvents() const {
     queue->delivering.clear();
@@ -362,7 +376,7 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
     // The clips of the trees belong to the skeleton, so the next blend makes them again from the new one.
     treeLeaves.clear();
 
-    tracks = std::move(found);
+    tracks = std::make_shared<const std::vector<animation::AnimationPlugin::Track>>(std::move(found));
     skeleton = std::move(value);
     pose = skeleton ? std::make_shared<Pose2D>(skeleton) : nullptr;
     restChannels();
@@ -424,16 +438,15 @@ void AnimatorComponent2D::Entry::runBlend(float deltaSeconds) {
     }
 }
 
-void AnimatorComponent2D::Entry::applyTracks() {
-    const std::vector<Skeleton2D::Channel>& channels = skeleton->getChannels();
+void AnimatorComponent2D::Entry::queueTracks() const {
     const std::span<const math::Vec4> posed = pose->getChannels();
-    for (std::size_t index = 0; index < tracks.size(); ++index) {
-        const animation::AnimationPlugin::Track& track = tracks[index];
+    for (std::size_t index = 0; index < tracks->size(); ++index) {
+        const animation::AnimationPlugin::Track& track = (*tracks)[index];
         if (track.lifetime.isEnded()) {
             throw std::logic_error(std::format("The animation track \"{}\" left its registry while the animator of \"{}\" still played it. Remove a track once the animators that play it ended.", track.name, node.getPath()));
         }
 
-        track.client.apply({.tree = node.getTree().getKey(), .node = node.getKey(), .target = channels[index].target, .value = posed[index]});
+        queue->trackValues.push_back({.listeners = listeners, .node = node, .skeleton = skeleton, .tracks = tracks, .channel = index, .value = posed[index]});
     }
 }
 
@@ -443,8 +456,8 @@ void AnimatorComponent2D::Entry::restChannels() {
     }
 
     const std::vector<Skeleton2D::Channel>& channels = skeleton->getChannels();
-    for (std::size_t index = 0; index < tracks.size(); ++index) {
-        const math::Vec4 rest = tracks[index].client.getRest(node.getTree().getKey(), node.getKey(), channels[index].target);
+    for (std::size_t index = 0; index < tracks->size(); ++index) {
+        const math::Vec4 rest = (*tracks)[index].client.getRest(node.getTree().getKey(), node.getKey(), channels[index].target);
         pose->setChannelRest(channels[index].track, channels[index].target, rest);
     }
 
@@ -762,7 +775,7 @@ void AnimatorComponent2D::Entry::sample() {
     }
 
     pose->computeWorldTransforms();
-    applyTracks();
+    queueTracks();
 }
 
 // A clip that crossfades samples both clips over the pose before it, and the pose becomes their blend by the share of the fade, mixed in by the weight and the mask of the layer. The clips of an additive layer add to the pose instead, each by its share of the fade.

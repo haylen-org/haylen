@@ -35,7 +35,7 @@
 
 namespace haylen::animation2d {
 
-// The `animator2d` component type of 2D nodes. Each animator keeps a pose of the skeleton that the app gives it, plays the clips of the skeleton on the pose by name in the update phase, with its layers over its clip, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase. The tracks and the blend nodes of plugins come from `animation::AnimationPlugin`.
+// The `animator2d` component type of 2D nodes. Each animator keeps a pose of the skeleton that the app gives it, plays the clips of the skeleton on the pose by name in the update phase, with its layers over its clip, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase. The values of the tracks of plugins wait until every animator of every tree moved, since a track may run code of the app that changes an animator. The tracks and the blend nodes of plugins come from `animation::AnimationPlugin`.
 class AnimatorComponent2D final : public nodes::ComponentType {
   public:
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
@@ -56,8 +56,20 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         float time = 0.0F;
     };
 
-    // The events that the pools of every tree keep until `deliverEvents`, and the list that a delivery walks, which the next one reuses.
+    // The value of a channel of a pose for the track of a plugin, waiting until every animator moved, with the skeleton that holds the target of the channel.
+    struct TrackValue {
+        std::shared_ptr<Listeners> listeners{};
+        nodes::Node node{};
+        std::shared_ptr<const Skeleton2D> skeleton{};
+        std::shared_ptr<const std::vector<animation::AnimationPlugin::Track>> tracks{};
+        std::size_t channel = 0;
+        math::Vec4 value{};
+    };
+
+    // The values of the tracks of plugins that the pools of every tree keep until the phase ends and the events until `deliverEvents`, each with the list that a delivery walks, which the next one reuses.
     struct Queue {
+        std::vector<TrackValue> trackValues;
+        std::vector<TrackValue> writingTracks;
         std::vector<Pending> pending;
         std::vector<Pending> delivering;
     };
@@ -124,7 +136,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
 
         // The tracks of the channels of the skeleton, in the order of its channels, which the animator hands the values of its pose in every update.
-        std::vector<animation::AnimationPlugin::Track> tracks{};
+        std::shared_ptr<const std::vector<animation::AnimationPlugin::Track>> tracks{};
 
         // The blend with its blend node, its parameter, and the weights that the blend node writes through a view of them, which the blend makes once.
         std::optional<Animator2D::Blend> blend{};
@@ -185,8 +197,8 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Asks the blend node for the weights of the layers of the blend. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
         void runBlend(float deltaSeconds);
 
-        // Hands every track the value of each of its targets in the pose. Throws `std::logic_error` for a track that left its registry.
-        void applyTracks();
+        // Queues the value of each target of the tracks in the pose. Throws `std::logic_error` for a track that left its registry.
+        void queueTracks() const;
 
         // Gives the pose the rest of each of its channels, which its track reports for the node of the animator.
         void restChannels();
@@ -218,7 +230,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Moves the clips, their crossfades and the weights of the layers by the time, and queues the events that the playing clips passed.
         void advance(float deltaSeconds);
 
-        // Poses the pose from the rest pose, the clip of the animator and the layers in order, computes its world transforms and hands the tracks their values.
+        // Poses the pose from the rest pose, the clip of the animator and the layers in order, computes its world transforms and queues the values of the tracks.
         void sample();
 
         // Queues the events that a player passed in its last move and the end of its clip when it completes.
@@ -323,6 +335,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         return kDimensions;
     }
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
+
+    // Hands the tracks of plugins the values that the animators of every tree posed in the phase, once no animator moves.
+    void finishPhase(nodes::Phase phase, float seconds) const override;
 
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
     void deliverEvents() const;
