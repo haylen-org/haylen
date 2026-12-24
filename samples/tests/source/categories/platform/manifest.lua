@@ -2,7 +2,7 @@
 return {
     prefix = 'PLT',
     title = 'Platform',
-    description = 'What the window and the device report, "haylen.system", every event of the platform, the displays, the outputs on other displays, the frame rate, the redraw on change, the pixel density, the age of the input on the screen and the apps that run inside the app.',
+    description = 'What the window and the device report, "haylen.system", every event of the platform, the displays, the outputs on other displays, the frame rate, the redraw on change, the pixel density, the age of the input on the screen, the apps that run inside the app and the licenses of what it ships.',
     tests = {
         {code = 'PLT-003', dimension = '2d', title = 'Window and device', description = 'Platform, graphics API, safe area, orientation, pointer, fullscreen, keeping the screen on, the on-screen keyboard and the network.', module = 'window'},
         {code = 'PLT-004', dimension = '2d', title = 'System', description = 'What "haylen.system" tells about the device, its theme, battery, power saving, thermal state and time zone with their changes, and a copy to the clipboard and a read of it.', module = 'system'},
@@ -16,5 +16,6 @@ return {
         {code = 'PLT-014', dimension = '2d', title = 'Input age', description = 'The time from the moment the platform read the input of a frame until the display showed it, where the graphics API reports it, against the bound of three frames of the display.', module = 'input-age'},
         {code = 'PLT-015', dimension = '2d', title = 'Embedded app', description = 'A small app package that the test writes into its storage and runs inside the project in a view, which hears the presses on the view and, once the view has the focus, the keys, while Escape and the back button stay with the project.', module = 'embedded-app'},
         {code = 'PLT-016', dimension = '2d', title = 'Record and replay', description = 'A small app that the test runs inside the project for two seconds while it records its input, which then plays back on the app that started again, with the last frame of both runs compared pixel by pixel.', module = 'embedded-replay'},
+        {code = 'PLT-017', dimension = '2d', title = 'Licenses', description = 'Every license that the app ships, of the engine, its libraries and its plugins, with the whole text of the one picked, or the reason in place of the list where the notices of the app cannot be read.', module = 'licenses'},
     },
 }
