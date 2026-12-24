@@ -121,10 +121,11 @@ static HaylenResult muffleTakeOff(void* self, HaylenError* error) {
     HaylenHandle music = 0;
     HaylenObject lowpass;
     HaylenResult result = muffleFindBus(state, "music", &music, error);
-    if (result == HAYLEN_RESULT_OK) {
-        result = effects->share(state->effects.self, state->lowpass, &lowpass, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
+    result = effects->share(state->effects.self, state->lowpass, &lowpass, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }
@@ -152,14 +153,16 @@ static HaylenResult muffleMakeLowpass(MuffleState* state, HaylenError* error) {
     options.values.value.map.values = &cutoff;
     options.values.value.map.count = 1;
     result = effects->create(state->effects.self, state->owner, &options, &state->lowpass, error);
-    if (result == HAYLEN_RESULT_OK) {
-        result = muffleFindBus(state, "music", &music, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
-    if (result == HAYLEN_RESULT_OK) {
-        result = effects->share(state->effects.self, state->lowpass, &lowpass, error);
+    result = muffleFindBus(state, "music", &music, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
+    result = effects->share(state->effects.self, state->lowpass, &lowpass, error);
     return result == HAYLEN_RESULT_OK ? mixer->addBusEffect(state->mixer.self, music, lowpass, error) : result;
 }
 

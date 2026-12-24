@@ -121,12 +121,16 @@ static HaylenResult hoverRun(void* self, HaylenHandle world, float deltaSeconds,
     }
 
     result = bodies->getMass(state->bodies.self, world, place.body, &mass, error);
-    if (result == HAYLEN_RESULT_OK) {
-        result = bodies->getLinearVelocity(state->bodies.self, world, place.body, &velocity, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
-    if (result == HAYLEN_RESULT_OK) {
-        result = worlds->getGravity(state->worlds.self, world, &gravity, error);
+
+    result = bodies->getLinearVelocity(state->bodies.self, world, place.body, &velocity, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
+
+    result = worlds->getGravity(state->worlds.self, world, &gravity, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }

@@ -107,10 +107,11 @@ static HaylenResult portalSeeHands(PortalState* state, HaylenError* error) {
     memset(&hands, 0, sizeof hands);
     hands.header.type = HAYLEN_XR_SESSIONS_HANDS_TYPE;
     result = sessions->readHands(state->sessions.self, state->known.session, state->joints, &hands, error);
-    if (result == HAYLEN_RESULT_OK) {
-        result = views->read(state->views.self, state->joints, &bytes, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
+    result = views->read(state->views.self, state->joints, &bytes, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }
@@ -161,14 +162,16 @@ static HaylenResult portalReadMesh(PortalState* state, HaylenError* error) {
     HaylenBytes indices;
     uint32_t corners[3];
     HaylenResult result = sessions->readSceneMesh(state->sessions.self, state->known.session, state->mesh, state->vertices, state->indices, error);
-    if (result == HAYLEN_RESULT_OK) {
-        result = views->read(state->views.self, state->vertices, &vertices, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
-    if (result == HAYLEN_RESULT_OK) {
-        result = views->read(state->views.self, state->indices, &indices, error);
+    result = views->read(state->views.self, state->vertices, &vertices, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
+    result = views->read(state->views.self, state->indices, &indices, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }

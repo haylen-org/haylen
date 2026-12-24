@@ -105,9 +105,11 @@ static HaylenResult bumperLook(void* self, uint64_t* node, HaylenError* error) {
     float rays[BUMPER_RAYS][BUMPER_RAY_FLOATS];
     HaylenBytes bytes = {rays, sizeof rays};
     HaylenResult result = bumperFindBody(state, &bumper, error);
-    if (result == HAYLEN_RESULT_OK) {
-        result = bodies->getTransform(state->bodies.self, bumper.world, bumper.body, &transform, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
+
+    result = bodies->getTransform(state->bodies.self, bumper.world, bumper.body, &transform, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }
