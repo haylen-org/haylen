@@ -2201,6 +2201,8 @@ export default class FrameKit {
 
 The keys that the person types while an element of a view holds the focus stay with the view, so the app does not hear them. The pointer over a part of a view that content of the GUI covers goes to the GUI.
 
+An `<iframe>` is a window of its own. When it takes the focus, the browser takes the focus from the window of the page, so the app is [`'inactive'`](../core/lifecycle.md) until the person goes back to the canvas.
+
 ## The desktop part
 
 The desktop part of a plugin is its [engine part](#engine-parts). The desktop player and the Windows and Linux apps have no registry of plugin classes in a language of their own, so the engine part answers the plugin there through services of the contract that every platform offers:
