@@ -8287,7 +8287,7 @@ TEST_P(GpuRenderer3DTest, ShinesThroughTheCausticsIntoTheFogUnderTheWater) {
     EXPECT_GT(most, 1.1F);
 }
 
-// The water fades out each wave that its grid has too few cells along to follow, and each ripple whose phase turns by a radian or more from one pixel to the next, so they draw the flat water instead of false lines and specks, while the waves and ripples that its cells and pixels follow still shade it.
+// The water fades out each wave that its grid has too few cells along to follow, and each ripple that a pixel spans a radian or more of in any direction, so they draw the flat water instead of false lines and specks, while the waves and ripples that its cells and pixels follow still shade it.
 TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollow) {
     constexpr int kCells = 20;
     constexpr float kSide = 40.0F;
@@ -8321,6 +8321,16 @@ TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollo
     const std::array broad{0.6F, 0.5F, 8.0F, 0.0F};
     sea.set("water_surface", broad);
     EXPECT_GT(countChangedPixels(readScene(), flat), kSize * kSize / 4);
+
+    // A low eye that looks along the crests of a ripple sees each of its pixels span far more water away from it than across, and the ripple fades with the others instead of running to the horizon as straight lines.
+    camera.position = {0.0F, 2.0F, 18.0F};
+    camera.lookAt({0.0F, 0.0F, 3.0F});
+    camera.fieldOfView = 0.0785F;
+    sea.set("water_surface", calm);
+    const graphics::Image still = readScene();
+    const std::array narrow{0.6F, 0.5F, 0.12F, 0.0F};
+    sea.set("water_surface", narrow);
+    expectSameImage(readScene(), still);
 }
 
 // White water under a white sky over a black ground sends the same light back from every pixel, whatever its ripples and waves, so water that leans away from a low eye neither turns gray nor shows the ground of the sky.
@@ -8338,7 +8348,9 @@ TEST_P(GpuRenderer3DTest, ShowsNoDarkPatchesOnTheWaterThatLeansAwayFromTheEye) {
     static_cast<void>(addWater(sea, math::GerstnerWaves3D({{.direction = {0.0F, 1.0F}, .wavelength = 6.0F, .amplitude = 0.1F, .steepness = 0.0F}})));
     camera.position = {0.0F, 1.5F, 15.0F};
     camera.lookAt({0.0F, 0.0F, 7.0F});
-    camera.fieldOfView = 0.2F;
+
+    // The narrow view keeps the ripples wide on the screen, since a pixel that spans many normals mirrors a wide part of the sky, which also takes the ground near the horizon.
+    camera.fieldOfView = 0.1F;
 
     const graphics::Image image = readScene();
     float darkest = 1.0F;

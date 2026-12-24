@@ -241,11 +241,15 @@ vec3 water3d_wake_look(vec2 rest) {
     return vec3((height.yz - height.x) / water_wake[1].z * shown, here.z);
 }
 
+// The radians that the phase of each of the four ripples turns by over the size of the ripples, along the way it turns fastest.
+const vec4 kWaterRippleNumbers = vec4(1.7, 2.3, 4.384, 3.818);
+
 // The ripples and the foam of the water around a point, in ripples from the zero of the world: the tilt of the ripples along both axes and how much foam covers the water, by the coverage from 0 to 1 that the crests and the wakes ask for.
 vec3 water3d_pattern(vec2 point, float travel, float coverage) {
-    // Two sets of ripples that scroll across each other tilt the normal of the waves. Each ripple fades out where its phase turns by more than half a radian from one pixel to the next and is gone at a radian, as a texture takes a smaller level of its mipmap, so the ripples of far water never break into false lines and specks.
+    // Two sets of ripples that scroll across each other tilt the normal of the waves. Each ripple fades out where a pixel spans more than half a radian of it and is gone at a radian, by the length of the pixel over the water in any direction, as a texture takes a smaller level of its mipmap, so the ripples of far water never break into specks, and those whose crests run away from the eye never stay behind alone as a fan of straight lines.
     vec4 phases = vec4(point.x * 1.7 + travel, point.y * 2.3 - travel * 0.8, (point.x + point.y) * 3.1 - travel * 1.3, (point.x - point.y) * 2.7 + travel * 1.1) + water_ripples;
-    vec4 ripples = cos(phases) * (1.0 - smoothstep(vec4(0.5), vec4(1.0), fwidth(phases)));
+    float span = length(dFdx(point)) + length(dFdy(point));
+    vec4 ripples = cos(phases) * (1.0 - smoothstep(vec4(0.5), vec4(1.0), span * kWaterRippleNumbers));
 
     // The foam covers only the crests whose sharpness passes where the foam starts, so a swell whose crests stay under that sharpness never foams. Two octaves of noise that drift with the ripples set where the foam of a crest breaks off, and a sharper crest covers more of its noise, so its foam grows from a few flecks to whole whitecaps. The edge of each patch fades over one pixel at any distance, and a finer noise thins the foam inside it into streaks, so it never shows as a smooth smear, a flat sheet or a pattern of straight lines.
     vec2 drift = vec2(travel, -travel * 0.6);
