@@ -37,7 +37,7 @@ function Dragging:enter()
         code = Dragging.code,
         hint = 'Drag a ragdoll or the crate on either side. Every five seconds both sides pull the hand of their ragdoll to the top of the stairs by themselves. R or the X button starts over.',
         controls = {
-            ui.checkbox{id = 'automatic', text = 'Pull the hands by themselves', checked = true, onChange = function(event) self.automatic = event.checked end},
+            ui.checkbox{id = 'automatic', text = 'Pull the hands by themselves', checked = true, onChange = function(event) self:setAutomatic(event.checked) end},
             ui.label{text = 'Strength, in times the weight the hand holds', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'strength', value = Dragging.strength, min = 2, max = 80, step = 1, showValue = true, decimals = 0, onChange = function(event) self:setStrength(event.value) end},
             ui.checkbox{id = 'outlines', text = 'Show the capsules', onChange = function(event) self.outlines = event.checked end},
@@ -97,6 +97,16 @@ function Dragging:setStrength(value)
     self.halves[2].hand.strength = value
 end
 
+-- The hands that nobody drags let go once the page stops pulling them by itself.
+function Dragging:setAutomatic(automatic)
+    self.automatic = automatic
+    for _, half in ipairs(self.halves) do
+        if not automatic and not half.manual then
+            self:release(half)
+        end
+    end
+end
+
 -- The left side builds the target joint itself, with a force of the same strength times the weight of the one body it holds.
 function Dragging:take(half, x, y, radius)
     if half.grabber then
@@ -105,6 +115,7 @@ function Dragging:take(half, x, y, radius)
     end
     for _, body in ipairs(half.world:queryCircle({center = {x, y}, radius = radius})) do
         if body.type == 'dynamic' then
+            self:release(half)
             local force = self.strength * body.mass * m.standardGravity * half.world.pixelsPerMeter
             half.joint = half.world:addJoint('target', body, nil, {point = {x, y}, motor = {maxForce = force}, spring = {frequency = 5, damping = 0.7}})
             half.held = body
