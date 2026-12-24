@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/IndexRemoval.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
 
 namespace haylen::graphics2d {
@@ -51,6 +52,12 @@ void AnimatedBatch2D::remove(std::size_t index) {
     batch.remove(index);
     animator.remove(index);
     scales.erase(scales.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+void AnimatedBatch2D::remove(std::span<const std::uint32_t> indices) {
+    batch.remove(indices);
+    animator.remove(indices);
+    core::IndexRemoval::apply(scales, indices);
 }
 
 void AnimatedBatch2D::clear() noexcept {

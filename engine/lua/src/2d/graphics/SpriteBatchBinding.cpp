@@ -1,6 +1,7 @@
 #include "2d/graphics/SpriteBatchBinding.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
@@ -141,6 +142,30 @@ std::size_t SpriteBatchBinding::checkIndex(lua_State* L, int index, const haylen
     return static_cast<std::size_t>(value - 1);
 }
 
+std::span<const std::uint32_t> SpriteBatchBinding::readRemoved(lua_State* L, int index, std::size_t count) {
+    removedSprites.clear();
+    if (!lua_istable(L, index)) {
+        addRemoved(L, index, luaL_checkinteger(L, index), count);
+        return removedSprites;
+    }
+
+    const lua_Integer size = luaL_len(L, index);
+    for (lua_Integer place = 1; place <= size; ++place) {
+        lua_geti(L, index, place);
+        addRemoved(L, index, lua_tointeger(L, -1), count);
+        lua_pop(L, 1);
+    }
+
+    std::ranges::sort(removedSprites);
+    luaL_argcheck(L, std::ranges::adjacent_find(removedSprites) == removedSprites.end(), index, "a sprite comes twice");
+    return removedSprites;
+}
+
+void SpriteBatchBinding::addRemoved(lua_State* L, int index, std::int64_t sprite, std::size_t count) {
+    luaL_argcheck(L, sprite >= 1 && static_cast<std::size_t>(sprite) <= count, index, "sprite index out of range");
+    removedSprites.push_back(static_cast<std::uint32_t>(sprite - 1));
+}
+
 std::size_t SpriteBatchBinding::checkFirst(lua_State* L, int index) {
     const lua_Integer first = luaL_optinteger(L, index, 1);
     luaL_argcheck(L, first >= 1, index, "sprites are numbered from one");
@@ -236,7 +261,7 @@ int SpriteBatchBinding::readFields(lua_State* L) {
 
 int SpriteBatchBinding::remove(lua_State* L) {
     haylen::graphics2d::SpriteBatch& batch = lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1);
-    batch.remove(checkIndex(L, 2, batch));
+    batch.remove(readRemoved(L, 2, batch.size()));
     return 0;
 }
 

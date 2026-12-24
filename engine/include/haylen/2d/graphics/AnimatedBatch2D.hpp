@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,6 +35,9 @@ class AnimatedBatch2D final {
     // Adds a sprite that plays an animation from its start, and returns its index. Throws `std::invalid_argument` for an animation the batch lacks.
     std::size_t add(const SpriteInstance& sprite, std::string_view animation, float speed = 1.0F);
     void remove(std::size_t index);
+
+    // Removes many sprites in one pass, as `SpriteBatch::remove` does.
+    void remove(std::span<const std::uint32_t> indices);
     void clear() noexcept;
     void reserve(std::size_t count);
     [[nodiscard]] std::size_t size() const noexcept {

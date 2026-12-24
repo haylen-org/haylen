@@ -572,9 +572,9 @@ Returns the name of the animation of a sprite.
 
 Returns the frame that a sprite shows, counted from 1.
 
-### batch:remove(index)
+### batch:remove(sprites)
 
-Removes a sprite, and renumbers the sprites after it.
+Removes the sprite of an index, or those of a list of indices in one pass, and renumbers the sprites after each one, as [`batch:remove`](graphics2d.md#batchremovesprites) of a sprite batch does.
 
 ### batch:clear()
 

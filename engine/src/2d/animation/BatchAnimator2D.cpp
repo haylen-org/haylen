@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/IndexRemoval.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::animation2d {
@@ -70,6 +71,11 @@ std::size_t BatchAnimator2D::add(std::string_view animation, float speed) {
 void BatchAnimator2D::remove(std::size_t index) {
     check(index);
     states.erase(states.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+void BatchAnimator2D::remove(std::span<const std::uint32_t> indices) {
+    core::IndexRemoval::check(indices, states.size());
+    core::IndexRemoval::apply(states, indices);
 }
 
 void BatchAnimator2D::clear() noexcept {

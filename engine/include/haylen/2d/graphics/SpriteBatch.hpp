@@ -36,6 +36,9 @@ class SpriteBatch final {
     void set(std::size_t index, const SpriteInstance& sprite);
     [[nodiscard]] const SpriteInstance& get(std::size_t index) const;
     void remove(std::size_t index);
+
+    // Removes many sprites in one pass. The indices ascend, and wrong ones throw `std::invalid_argument` or `std::out_of_range` and remove none.
+    void remove(std::span<const std::uint32_t> indices);
     void clear() noexcept;
 
     // Makes room for a number of sprites or set it, filling new sprites with the sprite. A count above `kMaxSprites` throws `std::invalid_argument`.

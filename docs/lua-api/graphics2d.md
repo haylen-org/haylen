@@ -3494,9 +3494,9 @@ batch:resize(10000, {width = 4, height = 4, color = '#FF80C0FF'})
 print(batch:size()) -- 10000
 ```
 
-### batch:remove(index)
+### batch:remove(sprites)
 
-Removes the sprite at `index`, and the sprites after it move down by one index. An index outside the batch raises a `bad argument` error that ends with `sprite index out of range`.
+Removes the sprite of an index, or those of a list of indices in any order, and the sprites after each one move down by one index. The indices of a list are those before the call, and a list removes in one pass, so it costs far less than a call for each sprite of a large batch. An index outside the batch raises a `bad argument` error that ends with `sprite index out of range`, and one that comes twice an error that ends with `a sprite comes twice`, and then the batch keeps every sprite.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -3505,8 +3505,10 @@ local graphics2d = require('haylen.graphics2d')
 local batch = graphics2d.newSpriteBatch(graphics.whiteTexture())
 batch:add({x = 0, y = 0, width = 8, height = 8})
 batch:add({x = 20, y = 0, width = 8, height = 8})
+batch:add({x = 40, y = 0, width = 8, height = 8})
 batch:remove(1)
-print(batch:size())
+batch:remove({1, 2})
+print(batch:size()) -- 0
 ```
 
 ### batch:clear()

@@ -38,6 +38,10 @@ TEST(AnimatedBatch2DTest, PlaysCrowdsFromLua) {
     // A table that fails adds no sprite and changes none.
     EXPECT_EQ(fixture.lua("return tostring(pcall(crowd.add, crowd, {animation = 'walk', speed = 'fast'})) .. ' ' .. tostring(pcall(crowd.set, crowd, 3, {x = 5, animation = 'fly'})) .. ' ' .. crowd:size() .. ' ' .. crowd:get(3).x"), "false false 20 60.0");
     EXPECT_NE(fixture.lua("crowd:seek(99, 0)").find("sprite index out of range"), std::string::npos);
+
+    // A list of sprites leaves in one call, the sprites after each one keep their places and animations, and a wrong list removes none.
+    EXPECT_NE(fixture.lua("crowd:remove({3, 1, 3})").find("a sprite comes twice"), std::string::npos);
+    EXPECT_EQ(fixture.lua("crowd:remove({20, 1, 5, 4}) return crowd:size() .. ' ' .. crowd:get(2).x .. ' ' .. crowd:get(3).x .. ' ' .. crowd:animation(7) .. ' ' .. crowd:get(16).x"), "16 60.0 120.0 die 380.0");
 }
 
 } // namespace haylen::lua::animation2d

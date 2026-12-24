@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -51,6 +52,9 @@ class SpriteBatchBinding final {
     // Reads a list of field names at index, such as `{'x', 'y', 'rotation'}`, into a layout over the template sprite and its data, without allocating once the list has been read before.
     [[nodiscard]] static haylen::graphics2d::SpriteLayout readLayout(lua_State* L, int index, const haylen::graphics2d::SpriteInstance& sprite = {}, const haylen::graphics2d::SpriteData& data = {});
 
+    // Reads the sprites that `batch:remove` takes, the number of one or a list of numbers in any order, into ascending indices, which hold until the next read.
+    [[nodiscard]] static std::span<const std::uint32_t> readRemoved(lua_State* L, int index, std::size_t count);
+
     // Pushes a sprite as the table `batch:get` returns.
     static void pushSpriteInstance(lua_State* L, const haylen::graphics2d::SpriteInstance& sprite, const haylen::graphics2d::PartColors& colors, const haylen::graphics2d::SpriteData& data);
 
@@ -58,9 +62,13 @@ class SpriteBatchBinding final {
     // Kept from read to read on the frame thread, so a list of fields read every frame allocates nothing once it has grown.
     inline static std::vector<haylen::graphics2d::SpriteLayout::Field> layoutFields;
 
+    // Kept as the fields are, for the lists of sprites to remove.
+    inline static std::vector<std::uint32_t> removedSprites;
+
     // Returns the part colors of a sprite table that has them.
     [[nodiscard]] static std::optional<haylen::graphics2d::PartColors> readPartColors(lua_State* L, int table);
     [[nodiscard]] static std::size_t checkIndex(lua_State* L, int index, const haylen::graphics2d::SpriteBatch& batch);
+    static void addRemoved(lua_State* L, int index, std::int64_t sprite, std::size_t count);
     [[nodiscard]] static std::size_t checkFirst(lua_State* L, int index);
 
     static int add(lua_State* L);

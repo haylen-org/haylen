@@ -153,7 +153,7 @@ int AnimatedBatchBinding::frameOf(lua_State* L) {
 
 int AnimatedBatchBinding::remove(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
-    batch.remove(checkIndex(L, 2, batch));
+    batch.remove(lua::graphics2d::SpriteBatchBinding::readRemoved(L, 2, batch.size()));
     return 0;
 }
 

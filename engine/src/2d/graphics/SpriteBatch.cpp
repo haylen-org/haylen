@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/IndexRemoval.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
@@ -84,6 +85,19 @@ void SpriteBatch::remove(std::size_t index) {
 
     if (!data.empty()) {
         data.erase(data.begin() + static_cast<std::ptrdiff_t>(index));
+    }
+}
+
+void SpriteBatch::remove(std::span<const std::uint32_t> indices) {
+    core::IndexRemoval::check(indices, sprites.size());
+    core::IndexRemoval::apply(sprites, indices);
+
+    if (!partColors.empty()) {
+        core::IndexRemoval::apply(partColors, indices);
+    }
+
+    if (!data.empty()) {
+        core::IndexRemoval::apply(data, indices);
     }
 }
 

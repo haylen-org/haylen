@@ -41,6 +41,9 @@ class BatchAnimator2D final {
     // Adds a member that plays an animation from its start, and returns its index. Throws `std::invalid_argument` for an animation the batch lacks.
     std::size_t add(std::string_view animation, float speed = 1.0F);
     void remove(std::size_t index);
+
+    // Removes many members in one pass. The indices ascend, and wrong ones throw `std::invalid_argument` or `std::out_of_range` and remove none.
+    void remove(std::span<const std::uint32_t> indices);
     void clear() noexcept;
     void reserve(std::size_t count);
     [[nodiscard]] std::size_t size() const noexcept {
