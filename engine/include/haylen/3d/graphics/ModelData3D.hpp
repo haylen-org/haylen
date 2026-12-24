@@ -308,8 +308,9 @@ class ModelData3D final {
     // A light of the file without a range reaches as far as it lights a surface that faces it with this illuminance, in lux, the light of a dim night.
     static constexpr float kLightReachIlluminance = 0.01F;
 
-    // Reads everything but the materials, where a mesh whose finer levels stay in the file reads them later as the options and the device read the first ones.
     void setAnisotropy(int anisotropy, int most);
+
+    // Reads everything but the materials, where a mesh whose finer levels stay in the file reads them later as the options and the device read the first ones.
     void readShapes(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
     void readNodes(const gltf::Document& document);
     [[nodiscard]] static bool isSimulated(const gltf::Node& node);

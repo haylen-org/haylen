@@ -1000,7 +1000,6 @@ void Material3D::checkShare(float value, std::string_view name) {
     }
 }
 
-// A shader of a material holds the program of the surface contract or the program of a raw shader, and binds only flat, layered, cube and volume textures that a material sets.
 void Material3D::checkBlendEquation(const BlendEquation& equation) {
     using Factor = gpu::Device::BlendFactor;
     const std::array factors{equation.sourceColor, equation.destinationColor, equation.sourceAlpha, equation.destinationAlpha};
@@ -1010,6 +1009,7 @@ void Material3D::checkBlendEquation(const BlendEquation& equation) {
     }
 }
 
+// A shader of a material holds the program of the surface contract or the program of a raw shader, and binds only flat, layered, cube and volume textures that a material sets.
 void Material3D::checkShader(const graphics::Shader& shader) {
     const std::vector<std::string> programs = shader.getSourcePrograms();
     if (programs.size() != 1 || (programs.front() != kSurfaceProgram && programs.front() != kRawProgram)) {

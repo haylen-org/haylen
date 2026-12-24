@@ -1100,8 +1100,9 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     void holdScale(std::uint32_t place, const math::Mat4& value) noexcept;
     [[nodiscard]] static bool isSquare(math::Vec3 first, math::Vec3 second, float lengths) noexcept;
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
-    // Whether rays and frustums with the options reach the instance at a place.
     [[nodiscard]] bool isShown(std::uint32_t place) const noexcept;
+
+    // Whether rays and frustums with the options reach the instance at a place.
     [[nodiscard]] bool isReached(std::uint32_t place, const RaycastOptions& options) const noexcept;
 
     // The order of the hits of a ray, from its start, where hits at one distance come by the slot of their instance and by their copy.

@@ -124,9 +124,10 @@ void Particles2DPlugin::start(core::Engine& engine) {
     }, getLifetime());
     // clang-format on
 
-    // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     gpuSimulation = std::make_shared<GpuSimulation2D>(engine.getGraphics(), engine.getFrameComposer());
     particles = std::make_shared<ParticlesComponent2D>(engine.getTypes(), engine.getAssets(), engine.getJobs(), gpuSimulation);
+
+    // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(particles);
     }
