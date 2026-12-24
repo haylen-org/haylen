@@ -332,11 +332,13 @@ class WebChecks:
         "started": ["named the start of the engine", "named the steps of the loader in order", "ended every wait of the start before the engine started"],
         "heldRuntime": ["named the download", "stopped at the download"],
         "failedConfiguration": ["logged the failure"],
+        "unreadableRuntime": ["logged the failure"],
     }
     START_STEPS_BROWSERS: ClassVar[dict[str, str]] = {
         "started": "lets the app start",
         "heldRuntime": "never answers the download of the runtime",
         "failedConfiguration": "fails the download of the configuration",
+        "unreadableRuntime": "cannot read the runtime script",
     }
     SHELL_PAGE = "haylen.html"
     # The update check: two builds of one app at one address, whose files name the build that they come from, on a server that lets the browser keep every file but the page itself for a year.
@@ -520,11 +522,11 @@ class WebChecks:
             WebStartReport.check_splash(report, page)
         self.loading_shell(each)
         self.context.terminal.success(
-            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, and the console of the page named each step of its start, the download that a page stopped at and the failure of a configuration that did not download."
+            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, and the console of the page named each step of its start, the download that a page stopped at the failure of a configuration that did not download and the one of a runtime script that the browser could not read."
         )
 
     def start_steps(self, served: ServedSite, api: str) -> None:
-        """Opens the page of the template in a browser that lets the app start, in one that never answers the download of the runtime and in one that fails the download of the configuration, and follows the steps of the start that its console names."""
+        """Opens the page of the template in a browser that lets the app start, in one that never answers the download of the runtime, in one that fails the download of the configuration and in one that cannot read the runtime script, and follows the steps of the start that its console names."""
         for mode, steps in WebChecks.START_STEPS.items():
             browser = WebChecks.START_STEPS_BROWSERS[mode]
             self.context.terminal.step(f"Running the start steps check of the web in a headless browser that {browser}")
