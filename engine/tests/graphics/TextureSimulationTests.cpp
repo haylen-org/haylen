@@ -35,9 +35,10 @@ class TextureSimulationTest : public ::testing::Test {
         return {.shader = Shader::parse(test::MaterialShaders::read("simulation"), "shaders/simulation.shader"), .width = kSide, .height = kSide, .states = {{.name = "position"}, {.name = "velocity"}}};
     }
 
-    // Options whose programs compiled for a simulation before, which the simulations of one shader share. The programs of the null device decode on a worker, and the frames that wait for them also clear the states of the simulation that waits, so a test that counts the clears of a new one makes it with these.
+    // Compiles the programs that the simulations of one shader share, so a test counts the clears of a new simulation alone. The first simulation owes its images their clears until a frame renders, even once it is gone, and its programs may be ready before any frame, so one frame always renders.
     void compilePrograms(const TextureSimulation::Options& options) {
         const TextureSimulation first(composer, options);
+        fixture.frames(1);
         ASSERT_TRUE(fixture.frameUntil([&] { return first.isReady(composer); }));
     }
 
