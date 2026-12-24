@@ -246,16 +246,10 @@ The commands of `haylen` check the file against its schema before they build or 
 | `The "audio.mixWithOthers" option in "haylen.json" needs the "session" value "playback".` | The option `mixWithOthers` is `true` with another session. |
 | `The "debug.safeArea" in "haylen.json" is invalid. <reason>` | The simulated safe area is wrong, for the reason that follows. |
 | `The "debug.fold" in "haylen.json" is invalid. <reason>` | The simulated fold is wrong, for the reason that follows. |
-| `The "lua.reload" value "<value>" in "haylen.json" is unknown. It is "module" or "restart".` | The reload mode has another value. |
 | `The "localization.<key>" value "<value>" in "haylen.json" is no language tag. Write a language such as "en", "pt-BR" or "pt_BR".` | The `localization.fallback` or `localization.language` is not a language tag. |
 | `The "localization.fallback" of "haylen.json" needs a "localization.folder" that holds its language file.` | The fallback is set without the folder. |
 | `The folder "<folder>" of "localization.folder" in "haylen.json" holds no language file. Add a file such as "<folder>/en.json".` | The folder has no `.json` file. The app shows it on the error screen once it starts. |
 | `The "localization.fallback" of "haylen.json" names "<language>", whose file the folder "<folder>" lacks.` | The folder has no file of the fallback language. The app shows it on the error screen once it starts. |
-| `The value of "lua.autoloads" in "haylen.json" must be a list of module names.` | The autoloads are not a list of strings. |
-| `The "lua.autoloads" list in "haylen.json" has an empty module name.` | An autoload has an empty name. |
-| `The "lua.executionBudget" value in "haylen.json" must be a number of seconds from 0.1 to 600.` | The execution budget is not a number of seconds in its range. |
-| `The "lua.memoryBudget" value in "haylen.json" must be a number of megabytes from 16 to 4096.` | The memory budget is not a number of megabytes in its range. |
-| `The "lua.hashSeed" value in "haylen.json" must be a whole number from 0 to 4294967295.` | The seed of the hashes of strings is not a whole number in its range. |
 | `The "engine.add" list of "haylen.json" names the plugin "<id>", which the app has without it. Take it out of the list.` | The list `engine.add` names a plugin that is not off by default. |
 | `The "engine.add" list of "haylen.json" names the plugin "<id>", which is no plugin of the engine that is off by default. Name one that is, such as "haylen.gltf.draco", or take it out of the list.` | The list `engine.add` names a plugin that the engine does not have. |
 | `The "engine.add" list of "haylen.json" names the plugin "<id>", which the program of the app does not hold. Build the app again with "haylen app build".` | The app was built before `engine.add` named the plugin, or the list of `core::AppPlugins::getBuiltIns` of a C++ project leaves it out. |

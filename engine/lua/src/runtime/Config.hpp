@@ -14,7 +14,8 @@
 
 namespace haylen::core {
 struct AppConfig;
-}
+class JsonReader;
+} // namespace haylen::core
 
 namespace haylen::lua {
 
@@ -43,6 +44,9 @@ struct Config {
     // The section of `haylen.json` that holds the settings.
     static constexpr std::string_view kSection = "lua";
 
+    // The keys that the section takes.
+    static constexpr std::array<std::string_view, 5> kSectionKeys{"autoloads", "reload", "executionBudget", "memoryBudget", "hashSeed"};
+
     // The bounds of `lua.executionBudget` in seconds.
     static constexpr double kMinExecutionBudget = 0.1;
     static constexpr double kMaxExecutionBudget = 600.0;
@@ -59,7 +63,8 @@ struct Config {
     [[nodiscard]] haylen::core::Json toJson() const;
 
   private:
-    [[nodiscard]] static bool isWithin(const haylen::core::Json& value, double minimum, double maximum) noexcept;
+    [[nodiscard]] static std::string readModuleName(const haylen::core::JsonReader& reader);
+    [[nodiscard]] static double readWithin(const haylen::core::JsonReader& reader, double minimum, double maximum, std::string_view unit);
 };
 
 } // namespace haylen::lua

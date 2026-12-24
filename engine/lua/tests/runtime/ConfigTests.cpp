@@ -60,17 +60,17 @@ TEST_F(ConfigTest, ReadsTheLuaSectionOfTheApp) {
 }
 
 TEST_F(ConfigTest, RefusesWrongValuesWithTheirKey) {
-    EXPECT_EQ(refusal(R"({"autoload": ["state"]})"), "Unknown key \"autoload\" in the \"lua\" section of \"haylen.json\".");
-    EXPECT_EQ(refusal(R"({"autoloads": "state"})"), "The value of \"lua.autoloads\" in \"haylen.json\" must be a list of module names.");
-    EXPECT_EQ(refusal(R"({"autoloads": ["state.player", ""]})"), "The \"lua.autoloads\" list in \"haylen.json\" has an empty module name.");
-    EXPECT_EQ(refusal(R"({"reload": "always"})"), "The \"lua.reload\" value \"always\" in \"haylen.json\" is unknown. It is \"module\" or \"restart\".");
-    EXPECT_EQ(refusal(R"({"executionBudget": 0.05})"), "The \"lua.executionBudget\" value in \"haylen.json\" must be a number of seconds from 0.1 to 600.");
-    EXPECT_EQ(refusal(R"({"executionBudget": "5"})"), "The \"lua.executionBudget\" value in \"haylen.json\" must be a number of seconds from 0.1 to 600.");
-    EXPECT_EQ(refusal(R"({"memoryBudget": 8192})"), "The \"lua.memoryBudget\" value in \"haylen.json\" must be a number of megabytes from 16 to 4096.");
-    EXPECT_EQ(refusal(R"({"hashSeed": 4294967296})"), "The \"lua.hashSeed\" value in \"haylen.json\" must be a whole number from 0 to 4294967295.");
-    EXPECT_EQ(refusal(R"({"hashSeed": -1})"), "The \"lua.hashSeed\" value in \"haylen.json\" must be a whole number from 0 to 4294967295.");
-    EXPECT_EQ(refusal(R"({"hashSeed": 1.5})"), "The \"lua.hashSeed\" value in \"haylen.json\" must be a whole number from 0 to 4294967295.");
-    EXPECT_EQ(refusal("[]"), "Expected the \"lua\" section of \"haylen.json\" to be a JSON object.");
+    EXPECT_EQ(refusal(R"({"autoload": ["state"]})"), "The key \"lua\" of \"haylen.json\" has the unknown key \"autoload\". It takes \"autoloads\", \"reload\", \"executionBudget\", \"memoryBudget\" or \"hashSeed\".");
+    EXPECT_EQ(refusal(R"({"autoloads": "state"})"), "The key \"lua.autoloads\" of \"haylen.json\" needs a list, not \"state\".");
+    EXPECT_EQ(refusal(R"({"autoloads": ["state.player", ""]})"), "The key \"lua.autoloads[1]\" of \"haylen.json\" needs the name of a module, not \"\".");
+    EXPECT_EQ(refusal(R"({"reload": "always"})"), "The key \"lua.reload\" of \"haylen.json\" needs \"module\" or \"restart\", not \"always\".");
+    EXPECT_EQ(refusal(R"({"executionBudget": 0.05})"), "The key \"lua.executionBudget\" of \"haylen.json\" needs a number of seconds from 0.1 to 600, not 0.05.");
+    EXPECT_EQ(refusal(R"({"executionBudget": "5"})"), "The key \"lua.executionBudget\" of \"haylen.json\" needs a number, not \"5\".");
+    EXPECT_EQ(refusal(R"({"memoryBudget": 8192})"), "The key \"lua.memoryBudget\" of \"haylen.json\" needs a number of megabytes from 16 to 4096, not 8192.");
+    EXPECT_EQ(refusal(R"({"hashSeed": 4294967296})"), "The key \"lua.hashSeed\" of \"haylen.json\" needs a whole number from 0 to 4294967295, not 4294967296.");
+    EXPECT_EQ(refusal(R"({"hashSeed": -1})"), "The key \"lua.hashSeed\" of \"haylen.json\" needs a whole number from 0 to 4294967295, not -1.");
+    EXPECT_EQ(refusal(R"({"hashSeed": 1.5})"), "The key \"lua.hashSeed\" of \"haylen.json\" needs a whole number, not 1.5.");
+    EXPECT_EQ(refusal("[]"), "The key \"lua\" of \"haylen.json\" needs an object, not [].");
 }
 
 // A Lua app reads its section before the engine starts, so a wrong value fails the app with its reason, and scripts read the section with every default filled in.
