@@ -599,11 +599,35 @@ float haylen_filter_shadow(vec2 point, float depth, vec2 slope) {
     return lit / 144.0;
 }
 
+// Four lookups of the comparison weighted into a tent three texels wide around the point, each with the plane of the surface at its own place, for an edge as sharp as the map draws it without showing its texels. One lookup alone blends the texels of an edge but keeps their steps, which a surface that turns away from the light stretches into teeth.
+float haylen_filter_edge(vec2 point, float depth, vec2 slope) {
+    vec2 texels = point / haylen_shadow_atlas_texel.xy;
+    vec2 base = floor(texels + 0.5);
+    vec2 share = texels + 0.5 - base;
+    base = (base - 0.5) * haylen_shadow_atlas_texel.xy;
+    vec2 near_weights = 3.0 - 2.0 * share;
+    vec2 far_weights = 1.0 + 2.0 * share;
+    vec2 near_offsets = (2.0 - share) / near_weights - 1.0;
+    vec2 far_offsets = share / far_weights + 1.0;
+    float lit = 0.0;
+    for (int y = 0; y < 2; ++y) {
+        for (int x = 0; x < 2; ++x) {
+            vec2 offset = vec2(x == 0 ? near_offsets.x : far_offsets.x, y == 0 ? near_offsets.y : far_offsets.y);
+            float weight = (x == 0 ? near_weights.x : far_weights.x) * (y == 0 ? near_weights.y : far_weights.y);
+            vec2 place = base + offset * haylen_shadow_atlas_texel.xy;
+            float plane = depth + dot(slope, place - point);
+            lit += weight * textureLod(sampler2DShadow(haylen_shadow_atlas, haylen_shadow_sampler), vec3(place, plane), 0.0);
+        }
+    }
+    return lit / 16.0;
+}
+
 @include_block haylen_shadow_places3d
 // The search for the casters in front of a point of the percentage-closer filter: the point itself, four points at half the reach of the tent and four at its reach, in texels of the tile.
 const vec2 kHaylenContactSearch[9] = vec2[9](vec2(0.0, 0.0), vec2(1.25, 0.0), vec2(0.0, 1.25), vec2(-1.25, 0.0), vec2(0.0, -1.25), vec2(1.7678, 1.7678), vec2(-1.7678, 1.7678), vec2(-1.7678, -1.7678), vec2(1.7678, -1.7678));
 
-// The half width of the tent of the percentage-closer filter in texels, which the penumbra of a shadow reaches as it widens away from where its caster meets it.
+// The half widths of the two tents of the percentage-closer filter in texels, that of the sharp edge where a caster meets its shadow and the one that the penumbra reaches as it widens away from there.
+const float kHaylenEdgeReach = 1.5;
 const float kHaylenTentReach = 2.5;
 
 // The distance from the light of a depth of the tile: `b / (depth - a)` for the perspective of a spot or point light, and `(depth - a) / b` from the near plane of a cascade.
@@ -616,18 +640,18 @@ float haylen_penumbra(float receiver, float blocker, float texel, vec4 mode, boo
     return perspective ? mode.y * (receiver - blocker) / (max(blocker, 1e-4) * texel) : (receiver - blocker) * mode.y / texel;
 }
 
-// The share of light of a penumbra up to the reach of the tent: one hardware comparison, the bilinear blend of four texels, for a penumbra of about a texel, which keeps an edge sharp where its caster meets it, blended into the tent as the penumbra widens to it.
+// The share of light of a penumbra up to the reach of the wide tent: the narrow tent for a penumbra inside it, which keeps an edge sharp where its caster meets it, blended into the wide one as the penumbra widens to it.
 float haylen_filter_penumbra(vec2 point, float depth, vec2 slope, float penumbra) {
-    float hard = textureLod(sampler2DShadow(haylen_shadow_atlas, haylen_shadow_sampler), vec3(point, depth), 0.0);
-    float soft = smoothstep(0.5, kHaylenTentReach, penumbra);
-    if (soft <= 0.0) {
-        return hard;
+    float soft = smoothstep(kHaylenEdgeReach, kHaylenTentReach, penumbra);
+    if (soft >= 1.0) {
+        return haylen_filter_shadow(point, depth, slope);
     }
 
-    return mix(hard, haylen_filter_shadow(point, depth, slope), soft);
+    float sharp = haylen_filter_edge(point, depth, slope);
+    return soft > 0.0 ? mix(sharp, haylen_filter_shadow(point, depth, slope), soft) : sharp;
 }
 
-// The percentage-closer filter, which hardens where a caster meets the point: a search over the reach of the tent finds the casters in front of the point, whose mean distance from the light gives the penumbra that the size of the source of the light casts, from one texel at the contact to the tent away from it. A point without casters in reach takes all the light without the comparisons, and a light without a size casts a hard shadow at any distance.
+// The percentage-closer filter, which hardens where a caster meets the point: a search over the reach of the tent finds the casters in front of the point, whose mean distance from the light gives the penumbra that the size of the source of the light casts, from the narrow tent at the contact to the wide one away from it. A point without casters in reach takes all the light without the comparisons, and a light without a size casts a hard shadow at any distance.
 float haylen_filter_contact(vec2 point, float depth, vec2 slope, vec4 info, vec4 mode, vec4 rect) {
     if (mode.y <= 0.0) {
         return haylen_filter_penumbra(point, depth, slope, 0.0);

@@ -3558,14 +3558,63 @@ TEST_P(GpuRenderer3DTest, HardensTheShadowOfAnEdgeWhereItsCasterMeetsItsReceiver
     camera.samples = 1;
     const float contact = measureShadowEdge(0.2F);
     const float away = measureShadowEdge(5.0F);
-    EXPECT_GT(away, contact * 2.0F) << "The edge is " << contact << " pixels wide at the foot of the wall and " << away << " pixels wide 5 meters from it.";
+    EXPECT_GT(away, contact * 1.2F) << "The edge is " << contact << " pixels wide at the foot of the wall and " << away << " pixels wide 5 meters from it.";
 
     sun.sourceAngle = 0.0F;
     world->setLight(light, sun);
     const float hardContact = measureShadowEdge(0.2F);
     const float hardAway = measureShadowEdge(5.0F);
     EXPECT_LT(hardAway, hardContact + 1.0F) << "The edge of a sun without a size is " << hardContact << " pixels wide at the foot of the wall and " << hardAway << " pixels wide 5 meters from it.";
-    EXPECT_LT(hardAway * 2.0F, away) << "The edge of a sun without a size is " << hardAway << " pixels wide 5 meters from the wall, against " << away << " pixels for a sun of 0.05 radians.";
+    EXPECT_LT(hardAway * 1.2F, away) << "The edge of a sun without a size is " << hardAway << " pixels wide 5 meters from the wall, against " << away << " pixels for a sun of 0.05 radians.";
+}
+
+// The edge of the shadow of a slab turned by 20 degrees against the texels of its map runs evenly, though the sun has no size and its texels are larger than the pixels of the view: along each column of the view, which looks at the floor from under the slab and turns with its edge, the light keeps to one value without the steps of the texels.
+TEST_P(GpuRenderer3DTest, HidesTheTexelsOfASharpShadowEdge) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::Rgba16Float).render) {
+        GTEST_SKIP() << "The device draws no half floats, which keep the light of the edge apart from the steps of its colors.";
+    }
+
+    constexpr int kSide = 256;
+    constexpr float kSlab = 4.0F;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), 20.0F * math::Math::kPi / 180.0F);
+    addLit(makeCube(1.0F), math::Mat4::compose({0.0F, -0.05F, 0.0F}, math::Quat::identity(), {60.0F, 0.1F, 60.0F}));
+    addLit(makeCube(1.0F), math::Mat4::compose(turn.rotate({-15.0F, kSlab, 0.0F}), turn, {30.0F, 0.1F, 40.0F}));
+    camera.colorFormat = gpu::Device::PixelFormat::Rgba16Float;
+    camera.outputColorSpace = graphics::Texture::ColorSpace::Linear;
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 10.0F;
+    camera.position = {0.0F, 3.0F, 0.0F};
+    camera.rotation = math::Quat::lookRotation({0.0F, -1.0F, 0.0F}, turn.rotate(math::Vec3::forward()));
+    camera.samples = 1;
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowMapSize = 256, .shadowCascades = 1, .shadowDistance = 10.0F, .sourceAngle = 0.0F}));
+    test::ViewCapture3D::draw(*fixture, target, world, camera, 2, test::EngineFixture::kCompileTimeout);
+    const graphics::Device::TargetLight light = test::ViewCapture3D::readLight(*fixture, target);
+    ASSERT_EQ(light.values.size(), static_cast<std::size_t>(kSide * kSide * 4));
+
+    std::vector<float> means;
+    float unevenness = 0.0F;
+    for (int x = kSide / 4; x < kSide * 3 / 4; ++x) {
+        float sum = 0.0F;
+        float squares = 0.0F;
+        for (int y = kSide / 4; y < kSide * 3 / 4; ++y) {
+            const float value = light.values[static_cast<std::size_t>((y * kSide + x) * 4 + 1)];
+            sum += value;
+            squares += value * value;
+        }
+
+        const float mean = sum / static_cast<float>(kSide / 2);
+        means.push_back(mean);
+        unevenness = std::max(unevenness, std::sqrt(std::max(squares / static_cast<float>(kSide / 2) - mean * mean, 0.0F)));
+    }
+
+    ASSERT_GT(means.back(), 0.1F) << "The floor past the edge takes no light.";
+    EXPECT_LT(means.front(), means.back() * 0.01F) << "The floor under the slab takes light.";
+    EXPECT_LT(unevenness, means.back() * 0.1F) << "The light along the edge strays by " << unevenness << " around its mean, against a floor of " << means.back() << ".";
 }
 
 // A slab ends straight above the middle of a floor, under a sun and under a spot with a source of a medium and of a large size, and an orthographic view looks at the floor from under the slab. The penumbra runs evenly along the edge without grain, rises across it from full shadow to full light, and is as wide as the size of the source throws it from the height of the slab.
