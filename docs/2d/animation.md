@@ -11,7 +11,7 @@ An animation is only data: a list of frames. A player runs it over time and show
 | One character whose code picks its animations. | A `SpriteAnimator2D`, which plays named animations on its sprite, queues the next one and reports frames, events and the end of a one-shot animation. |
 | Many sprites of one texture, such as a crowd, bullets or coins. | An `AnimatedBatch`, which advances and draws every sprite in C++ with one call from Lua per frame. |
 | A character whose animation follows its state, such as idle, run, jump and fall. | A `StateGraph` of [`haylen.animation`](../core/animation.md) with a `StateGraphPlayer` for each character. It drives a sprite animator, a sprite of a batch, or an animator of a node or one of its layers, so only the changes of state reach Lua. |
-| A character made of parts, with smooth motion, aiming and equipment. | A `Skeleton2D` of a `.skeleton` file and a node for each character with the `animator2d` component, which plays clips on a pose with layers that mix them, crossfades, inverse kinematics, skins and events, and the `skeleton2d` component, which draws the pose. |
+| A character made of parts, with smooth motion, aiming and equipment. | A `Skeleton2D` of a `.skeleton` file and a node for each character with the `animator2d` component, which plays clips on a pose with layers that mix them, crossfades, limbs that reach a target, skins and events, and the `skeleton2d` component, which draws the pose. |
 | One clip of a skeleton played by hand, such as a scrubber or a mix that the app computes. | A `ClipPlayer2D`, which plays one clip with its own time and speed and samples it into any pose with a weight. |
 | Legs, arms, bodies, tails and tentacles moved by code alone, such as procedural creatures. | A `Chain`, which reaches a target from its root or follows its head. |
 
@@ -39,7 +39,7 @@ A sprite atlas is one image that packs many frames of different sizes, with a JS
 The JSON of an atlas carries more than the frames:
 
 - Frame tags become named animations, with the duration of each frame. Read one with `atlas:animation(name)`.
-- Slices with a center become nine-slices for panels and buttons. Read one with `atlas:slice(name)`.
+- Slices with a center become [nine-slices](graphics.md#nine-slices) for panels and buttons, images whose corners keep their size while the middle stretches. Read one with `atlas:slice(name)`.
 - Other slices become frame data, the boxes and points described below.
 
 Packers often trim the transparent border of each frame to save room. The atlas remembers where each trimmed frame sat in its original frame, so pivots stay still while the animation plays and the character does not shake.
@@ -112,6 +112,8 @@ The pivot of a frame keeps a character standing on the same spot. Frames without
 
 The events `frame`, `event` and `complete` of `animator:on` report each new frame, each event of a frame and the end of a one-shot animation, each as one [event table](../lua-api/animation.md#event-tables) with the frame counted from 1. Their listeners run inside `animator:update`, in order, even for the frames that a long update skips over.
 
+The name `attack` in this example is an [action](../input/input.md#the-action-map), which the app binds to its keys and buttons.
+
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
@@ -147,7 +149,7 @@ scene.push({
 
 Fighting and platform games run their logic in fixed steps, so a hit lands on the same frame on every machine. For them, an animation can count ticks instead of seconds: each frame lasts a whole number of fixed steps. Give `ticksPerFrame` to `animation2d.fromGrid`, or `ticks` to each frame of `animation2d.fromFrames`.
 
-Advance such an animation with `animator:step(ticks)` inside the fixed update of the scene, never with `animator:update(dt)`. Every frame of an animation counts ticks, or none does.
+Advance such an animation with `animator:step(ticks)` inside the [`fixedUpdate`](../core/lifecycle.md#fixed-steps) of the scene, which runs once for each fixed step, never with `animator:update(dt)`. Every frame of an animation counts ticks, or none does.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -199,7 +201,7 @@ scene.push({
 
 ## State graphs
 
-A [state graph](../core/animation.md#state-graphs) of `haylen.animation` picks the animation of a character from parameters that the game sets, such as its speed and the direction it faces. A player of the graph plays its states on a sprite animator, on one sprite of an animated batch with the option `sprite`, or on an `Animator2D` and on one of its layers with the option `layer`, where its transitions crossfade by their `fade`. A blend space of four or eight points gives a character of 2D one clip for each direction it faces, in screen coordinates where `{0, 1}` points down.
+A [state graph](../core/animation.md#state-graphs) of `haylen.animation` picks the animation of a character from parameters that the game sets, such as its speed and the direction it faces. A player of the graph plays its states on a sprite animator, on one sprite of an animated batch with the option `sprite`, or on an `Animator2D` and on one of its layers with the option `layer`, where its transitions crossfade, so one clip fades into the next over the seconds of their `fade`. A blend space of four or eight points gives a character of 2D one clip for each direction it faces, in screen coordinates where `{0, 1}` points down. In this example, the atlas names its animations after the clips of the graph, such as `idleDown` and `slash`.
 
 ```lua
 local animation = require('haylen.animation')
@@ -259,8 +261,20 @@ Four parts split the work, as in 3D:
 
 - A `Skeleton2D` is the shared hierarchy of a file: the bones, slots, skins, constraints and clips. It never changes once loaded, so many characters share one file.
 - A `Pose2D` is the state of one character: the transform of each bone, the attachment and color of each slot, the skin, the targets of inverse kinematics and the place of its root. It draws itself with `pose:draw`.
-- An animator is the `animator2d` [component](nodes.md#other-components) of a 2D node, and `animation2d.animator(component)` returns its `Animator2D` handle. It keeps a pose of its `skeleton` and plays the clip that its `clip` names on that pose in every frame. Layers mix more clips over it: `animator:addLayer(name, {clip, weight, loop, speed})` plays a clip of the skeleton with its own time, loop and weight, and later layers mix over earlier ones, so a walk as the clip and a wave as a layer mix into a walking wave. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the legs to the walk. A mask keeps a layer to some bones even when its clip keys the whole body: `{clip = 'shoot', mask = {upperArm = 1, forearm = 1, head = 0.5}}` plays the arms and half the head of a full-body clip over the walk, with the slots on those bones and the inverse kinematics constraints whose chains start at them. `animator:fadeLayer(name, weight, seconds)` moves the weight of a layer over some seconds, so a layer comes in and goes out smoothly. A layer with `sync = true` plays its clip at the share of one pass of the clip of the animator, so a run layer over a walk keeps the strides together, and a clip of `'once'`, of the animator or of a layer, holds its last pose once it ends unless its `holding` is `false`, which hands the parts it moved back to the rest pose and the layers under it. A layer with `mode = 'additive'` adds its clip over the layers under it instead of moving the parts toward it: a 2D clip keys its turns, moves and scales as differences from the rest pose, so a breath or a flinch adds its motion to whatever the walk does, by the weight and the mask of the layer.
+- An animator is the `animator2d` [component](nodes.md#other-components) of a 2D node, and `animation2d.animator(component)` returns its `Animator2D` handle. It keeps a pose of its `skeleton` and plays the clip that its `clip` names on that pose in every frame. Layers mix more clips over that one, as the section [Layers of an animator](#layers-of-an-animator) explains.
 - The `skeleton2d` component of the same node draws the pose of the animator of its node. The pose lies in the space of the node, so the node moves, turns, scales and tints the character, and the tree draws it in its order with the other drawables of its nodes.
+
+### Layers of an animator
+
+A layer plays one more clip of the skeleton over the clip of the animator, with its own time, loop and weight: `animator:addLayer(name, {clip, weight, loop, speed})`. Later layers mix over earlier ones, so a walk as the clip and a wave as a layer mix into a walking wave. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the legs to the walk.
+
+- **Mask.** A mask keeps a layer to some bones even when its clip keys the whole body. So `{clip = 'shoot', mask = {upperArm = 1, forearm = 1, head = 0.5}}` plays the arms and half the head of a full-body clip over the walk, with the slots on those bones and the inverse kinematics constraints whose chains start at them.
+- **Fades.** The method `animator:fadeLayer(name, weight, seconds)` moves the weight of a layer over some seconds, so a layer comes in and goes out smoothly.
+- **Sync.** A layer with `sync = true` plays its clip at the share of one pass of the clip of the animator, so a run layer over a walk keeps the strides together.
+- **Holding.** A clip of `'once'`, of the animator or of a layer, holds its last pose once it ends. With `holding = false` it hands the parts it moved back to the rest pose and the layers under it.
+- **Additive.** A layer with `mode = 'additive'` adds its clip over the layers under it instead of moving the parts toward it. A 2D clip keys its turns, moves and scales as differences from the rest pose, so a breath or a flinch adds its motion to whatever the walk does, by the weight and the mask of the layer.
+
+### Poses, constraints and events
 
 A `ClipPlayer2D` plays one clip without layers and samples it into any pose with a weight, for an app that mixes clips itself, scrubs through one or poses a character without nodes. A `BoneMask2D` of `animation2d.newBoneMask(skeleton, weights)` keeps such a sample to the bones it weighs, made once and used in every frame.
 
@@ -638,7 +652,7 @@ When it packs, the builder:
 - Bleeds the colors of an atlas with the `'linear'` filter into its transparent pixels, so edges stay clean.
 - Traces, when `outlineCorners` asks for it, the alpha of every frame into a convex outline of a few corners, which the sprites of the frame draw instead of their rectangles, as the [graphics guide](graphics.md#outlines-of-frames) explains.
 
-The method `builder:addAtlas` adds a whole atlas with its animations under a name prefix, and `atlas:subset(prefix)` gives back the part of one character. The method `builder:buildAsync` packs on the task pool without holding up the frame. Use a builder for art that the app combines while it runs, and pack fixed art ahead of time with an art tool.
+The method `builder:addAtlas` adds a whole atlas with its animations under a name prefix, and `atlas:subset(prefix)` gives back the part of one character. The method `builder:buildAsync` packs on worker threads without holding up the frame. Use a builder for art that the app combines while it runs, and pack fixed art ahead of time with an art tool.
 
 ```lua
 local animation2d = require('haylen.animation2d')

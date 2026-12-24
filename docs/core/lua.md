@@ -1,6 +1,6 @@
 # 🌙 Lua guide
 
-This guide is the first page to read after the [quick start](../../README.md#quick-start). It walks you through how a Haylen app is made in Lua: the app package, `haylen.json`, modules, scenes, owners, asynchronous code, errors and hot reload. Each section explains one idea with a short example and links to the reference for the details. The last sections cover performance and how a C++ project adds its own Lua modules.
+This guide is the first page to read after the [quick start](../../README.md#quick-start). It walks you through how a Haylen app is made in Lua: the app package, `haylen.json`, modules, scenes, owners, asynchronous code, errors and hot reload. Each section explains one idea with a short example and links to the reference for the details. Two words come back in all of them. A frame is one picture on the screen, and the engine makes a new one many times per second. The frame thread is the one thread that runs your scripts and draws the frames, so slow work there makes the app stutter. The last sections cover performance and how a C++ project adds its own Lua modules.
 
 Haylen apps are written in Lua 5.5. The engine runs them through [Varn](https://github.com/varn-org/varn), a Lua runtime with an event loop, worker threads and modules for the network and the file system. Every engine module has a reference page in the [Lua API reference](../lua-api/README.md), and the [architecture guide](architecture.md) explains what happens underneath.
 
@@ -217,7 +217,7 @@ return title
 
 Then `source/main.lua` shows it with `require('haylen.scene').push(require('scenes.title').new())`.
 
-A scene can also load what it needs in its `load` hook before it shows, with progress and an optional loading view. The [lifecycle guide](lifecycle.md#scene-lifecycle) explains the states of a scene and when each hook runs, and the [`haylen.scene`](../lua-api/scene.md) reference lists every hook, stack operation and transition. Gameplay reads input through the action map of the [input guide](../input/input.md), and menus and HUDs use the [UI guide](../ui/ui.md).
+A scene can also load what it needs in its `load` hook before it shows, with progress and an optional loading view. The [lifecycle guide](lifecycle.md#scene-lifecycle) explains the states of a scene and when each hook runs, and the [`haylen.scene`](../lua-api/scene.md) reference lists every hook, stack operation and transition. Gameplay reads input through the action map of the [input guide](../input/input.md), and menus and the readouts over a game, such as the health and the coins, use the [UI guide](../ui/ui.md).
 
 ## Autoloads
 

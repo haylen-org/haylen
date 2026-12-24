@@ -69,6 +69,14 @@ The asynchronous generators work on a copy of the `random` option, so the `Rando
 | The borders and corners of a painted or generated map | [Autotiling](#autotiling). |
 | Smooth height maps, clouds and terrain | The noise of [`haylen.math`](../lua-api/math.md#noise2d), with `noise:sampleGrid` for a whole map in one call. |
 
+A few words come back in the rest of this guide:
+
+- Poisson spacing places points at random and refuses each one that would come closer than a distance to another. So the points look natural and never clump.
+- Noise is a smooth random value for each place. Two places close together get values close together, so noise makes hills, clouds and forests instead of static.
+- A density map says how likely an object is at each place, from never at `0` to always at `1`.
+- A biome is a kind of land with content of its own, such as a cold north of pines or a coast of palms.
+- A Voronoi cell is the area that lies closer to one point than to every other point.
+
 The generators combine well. A cave can hold a scatter of crystals, a dungeon can hold a maze in one room, and Voronoi cells can each get a biome of their own.
 
 ## Maps are cell grids

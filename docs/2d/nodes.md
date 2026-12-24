@@ -1,6 +1,6 @@
 # 🌳 Nodes
 
-This guide explains node trees, the retained 2D objects of the module `haylen.nodes2d`. It is for developers who build objects made of parts, such as a tank with a turret, a hero with a sword or a unit with a health bar over its head. It covers when to use a tree, how a tree updates and draws, how to save and load parts of a tree, and how nodes work with physics, tweens, animation and particles. The [`haylen.nodes2d` reference](../lua-api/nodes2d.md) lists every function, option and error.
+This guide explains node trees of the module `haylen.nodes2d`, whose 2D objects the engine keeps from one frame to the next. It is for developers who build objects made of parts, such as a tank with a turret, a hero with a sword or a unit with a health bar over its head. It covers when to use a tree, how a tree updates and draws, how to save and load parts of a tree, and how nodes work with physics, tweens, animation and particles. The [`haylen.nodes2d` reference](../lua-api/nodes2d.md) lists every function, option and error.
 
 ## What a node tree is
 

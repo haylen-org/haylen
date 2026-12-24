@@ -1,6 +1,6 @@
 # ⚙️ Core
 
-The core runs an app: the engine and its plugins, the frame, the threads, the Lua runtime, scenes, events, timers, tweens, jobs and the type registry, and the values and services that every other module builds on.
+The core runs an app: the engine and its plugins, the frame, the threads, the Lua runtime, scenes, events, timers, tweens, jobs and the type registry, and the values and services that every other module builds on. If you are new to Haylen, read [Lua](lua.md) first and [Lifecycle](lifecycle.md) after it, then the guide of whatever your app needs next. The guides of the architecture, plugins, types, binding modules and language runtimes are for people who extend the engine.
 
 ## Guides
 

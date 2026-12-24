@@ -4,9 +4,9 @@ This guide explains how to light a 2D scene with the module `haylen.lighting2d`.
 
 ## A lit canvas
 
-Lighting happens in a lit canvas. A world canvas or a render target canvas of [`haylen.graphics2d`](../lua-api/graphics2d.md) becomes lit when you give it an `ambientLight` color. Canvases without it draw as usual, so a HUD on the screen canvas stays unlit while the world behind it is dark.
+Lighting happens in a lit canvas. A world canvas or a render target canvas of [`haylen.graphics2d`](../lua-api/graphics2d.md) becomes lit when you give it an `ambientLight` color. Canvases without it draw as usual, so the score and the menus of the screen canvas stay unlit while the world behind it is dark.
 
-The draws of a lit canvas fill four images at once: their colors, their glow, the surface they show and the masks and layer that lights test, as the [rendering guide](graphics.md#lighting) describes. Every draw blends all four with its own blend mode, as OpenGL and WebGL2 must. A draw that covers what lies below, with the blend `'alpha'`, `'premultiplied'` or `'opaque'`, writes its surface, masks and layer where it covers more than half of a pixel. A draw that adds to, multiplies or screens what lies below writes nothing into them, so the lights still reach what it lies over, and an additive glow brightens a lit wall instead of darkening it. A multiplying draw also leaves the glow alone. A canvas whose draws need none of the glow, the surfaces and the masks fills only the colors: no draw emits light, is unshaded, has a normal map or a material, and every light reaches every draw as it reaches the background. Its lights then light every pixel alike, which gives the same image for less work. A lit canvas also keeps a light map, an image of how much light reaches each pixel. The light map starts at the ambient color. Every light you draw then changes it, in the order you draw them. At the end, the canvas multiplies the colors of the scene by the light map and adds the glow of the draws that emit light.
+The engine draws the lights into an image of their own, the light map, which starts at the ambient color, and then multiplies the colors of the scene by it. So a light brightens what is there and never draws over it.
 
 So the ambient color sets the mood. White shows the scene as it is. A dark blue turns it into a night where only the lights show color.
 
@@ -298,6 +298,10 @@ Particle emitters of [`haylen.particles2d`](particles.md) carry lights of their 
 - Lights draw as instances of one buffer that the frame writes once. Neighbouring lights of one blend mode and texture cost one draw call, so hundreds of lights cost a few. Draw the lights of one kind together.
 - Shadow maps are cast on the CPU, in parallel on the task pool, into one atlas that the frame uploads once. Their cost grows with the number of shadowed lights times the occluder edges within their reach. Leave `castsShadows` off for small lights that do not need them.
 - Each lit canvas keeps its own render targets at the pixel size of the canvas. Light one world canvas and draw the HUD unlit.
+
+### The images of a lit canvas
+
+The draws of a lit canvas fill four images at once: their colors, their glow, the surface they show and the masks and layer that lights test, as the [rendering guide](graphics.md#lighting) describes. Every draw blends all four with its own blend mode, as OpenGL and WebGL2 must. A draw that covers what lies below, with the blend `'alpha'`, `'premultiplied'` or `'opaque'`, writes its surface, masks and layer where it covers more than half of a pixel. A draw that adds to, multiplies or screens what lies below writes nothing into them, so the lights still reach what it lies over, and an additive glow brightens a lit wall instead of darkening it. A multiplying draw also leaves the glow alone. A canvas whose draws need none of the glow, the surfaces and the masks fills only the colors: no draw emits light, is unshaded, has a normal map or a material, and every light reaches every draw as it reaches the background. Its lights then light every pixel alike, which gives the same image for less work. A lit canvas also keeps a light map, an image of how much light reaches each pixel. The light map starts at the ambient color. Every light you draw then changes it, in the order you draw them. At the end, the canvas multiplies the colors of the scene by the light map and adds the glow of the draws that emit light.
 
 ## From C++
 

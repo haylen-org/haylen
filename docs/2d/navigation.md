@@ -15,8 +15,8 @@ A unit usually does both. It plans a route once, when its goal changes, and it m
 
 | The game has | Use |
 | --- | --- |
-| A tile map and one unit at a time that plans a route, with terrain costs | [`grid:findPath`](../lua-api/navigation2d.md#gridfindpathstart-goal-options) of a `NavGrid`, with A\* by default and weighted A\* to trade length for speed. |
-| Large open grids where every cell costs the same | `grid:findPath` with jump point search. |
+| A tile map and one unit at a time that plans a route, with terrain costs | [`grid:findPath`](../lua-api/navigation2d.md#gridfindpathstart-goal-options) of a `NavGrid`, with [A\*](#how-a-search-works), the usual path search, by default and weighted A\* to trade length for speed. |
+| Large open grids where every cell costs the same | `grid:findPath` with [jump point search](#how-a-search-works). |
 | Many long searches on a large grid that changes a little at a time | [`grid:hierarchicalPathfinder`](../lua-api/navigation2d.md#gridhierarchicalpathfinderoptions), which plans over clusters and updates only the clusters that changed. |
 | Many units that head to the same goals, as in strategy and tower defense games | [`grid:flowField`](../lua-api/navigation2d.md#gridflowfieldgoals-options), which every unit reads in constant time. |
 | Monsters that chase or flee the player and weigh several goals | [`grid:dijkstraMap`](../lua-api/navigation2d.md#griddijkstramapsources-options), whose `map:flee` turns a chase into an escape. |
@@ -24,7 +24,7 @@ A unit usually does both. It plans a route once, when its goal changes, and it m
 | Open levels without a grid, with paths that hug corners and keep a radius clear, areas that cost more and obstacles that move | A [`NavMesh2D`](../lua-api/navigation2d.md#navmesh2d). |
 | Smooth motion of one character toward a target | A [`SteeringAgent2D`](../lua-api/navigation2d.md#steeringagent2d), with seek, flee, arrive, flocking, obstacle avoidance and wander. |
 | Hundreds or thousands of agents that walk a level together | A [`Crowd2D`](../lua-api/navigation2d.md#crowd2d) on a navigation mesh, which plans the path of every agent and keeps the agents apart. |
-| Hundreds or thousands of agents that must not overlap, guided by targets or a flow field | An [`Avoidance2D`](../lua-api/navigation2d.md#avoidance2d), which solves optimal reciprocal collision avoidance for every agent each step. |
+| Hundreds or thousands of agents that must not overlap, guided by targets or a flow field | An [`Avoidance2D`](../lua-api/navigation2d.md#avoidance2d), which picks for every agent in each step a velocity that hits no neighbor. |
 
 The choice between a grid, a graph and a mesh follows the shape of the world. A world made of tiles fits a grid, since its cells are the cells of the map. A world where only a few places matter, such as the stops of a bus line or the rooms of a house, fits a graph. A world of free shapes, such as a field with rocks and buildings, fits a mesh, whose paths are short and straight and keep large agents away from walls.
 
@@ -113,7 +113,7 @@ print(path and #path)
 
 ## Many units, one goal
 
-A path search answers one unit. When many units head to the same place, as the creeps of a tower defense game do, one search per unit wastes work. A field answers every unit at once: it is computed once for the whole grid, and each unit reads its own cell.
+A path search answers one unit. When many units head to the same place, as the enemies of a tower defense game do, one search per unit wastes work. A field answers every unit at once: it is computed once for the whole grid, and each unit reads its own cell.
 
 - A [flow field](../lua-api/navigation2d.md#flowfield) stores, for every cell, the step toward the nearest goal. A unit reads the direction of its cell and moves that way. A thousand units cost one field and a thousand reads.
 - A [Dijkstra map](../lua-api/navigation2d.md#dijkstramap) stores, for every cell, the cost of the walk to the nearest source. A unit steps downhill, toward lower values. Each source can carry a value, so a pile of gold that should pull harder than a lever gets a lower value.
@@ -208,7 +208,7 @@ A character joins the graph at the point closest to it, which [`graph:closestPoi
 
 A [`NavMesh2D`](../lua-api/navigation2d.md#navmesh2d) covers the walkable area of a level with triangles. It builds from a [`SourceGeometry2D`](../lua-api/navigation2d.md#sourcegeometry2d), the polygons, boxes and circles of the level, each with its area. The area `ground` is the default, the area `none` cuts a hole, such as a wall, a rock or a pond, and any other name, such as `road` or `swamp`, marks ground that a filter gives a cost. Polygons paint their areas in the order they are added, so a road added after the ground wins where they overlap, and a hole cuts every polygon added before it. The outlines come from anywhere: the collision objects of a Tiled map through [`map:objectOutlines`](../lua-api/tiled.md#mapobjectoutlineslayer), the shapes of physics bodies, or polygons that code makes.
 
-The mesh lies in square tiles of `tileSize` units. Each tile is a triangulation of its own, so tiles build side by side on the job system, and a change rebuilds only the tiles it touches. A large level builds in the background with [`navigation2d.buildNavMeshAsync`](../lua-api/navigation2d.md#navigation2dbuildnavmeshasyncgeometry-settings), and [`mesh:encode`](../lua-api/navigation2d.md#meshencode) writes the mesh into the bytes of a `.navmesh2d` file, which the asset type `navMesh2d` loads with the package, so a level that never changes ships its mesh instead of building it. The file keeps the triangles of every tile, so reading it triangulates nothing, and the reader checks every count, index, neighbor and area before it uses them.
+The mesh lies in square tiles of `tileSize` units. Each tile is a triangulation of its own, so tiles build side by side on the job system, the worker threads of the engine, and a change rebuilds only the tiles it touches. A large level builds in the background with [`navigation2d.buildNavMeshAsync`](../lua-api/navigation2d.md#navigation2dbuildnavmeshasyncgeometry-settings), and [`mesh:encode`](../lua-api/navigation2d.md#meshencode) writes the mesh into the bytes of a `.navmesh2d` file, which the asset type `navMesh2d` loads with the package, so a level that never changes ships its mesh instead of building it. The file keeps the triangles of every tile, so reading it triangulates nothing, and the reader checks every count, index, neighbor and area before it uses them.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')

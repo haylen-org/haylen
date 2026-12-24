@@ -4,6 +4,12 @@ This guide explains plugins: how a plugin describes itself in a definition, how 
 
 ## What a plugin is
 
+Three words come back on this page:
+
+- A service is a set of functions with a name, such as `haylen.storage.Preferences`. A plugin provides a service for others to call, requires one that it calls, or wraps one, which means that it stands in front of it and sees every call.
+- The host is the program that runs plugins, such as the player with its engine.
+- The kernel is the part of the host that hands a plugin the services it asks for.
+
 Every part of the engine is a plugin, and a plugin of an app, of a port or of a closed library is one in exactly the same way. A plugin reaches the engine through the plugin contract, a C interface whose version is `HAYLEN_CONTRACT_VERSION` of `haylen/contract/HaylenContract.h`, so a plugin built in C, C++ or any language that calls C works with every build of the engine of the same contract version.
 
 A plugin describes itself in a `HaylenPluginDefinition`:

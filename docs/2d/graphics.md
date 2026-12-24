@@ -2,6 +2,46 @@
 
 This guide explains how the 2D renderer of Haylen, `graphics2d::Renderer2D`, draws a frame. It is for app developers who want to know where their draws go, what each kind of draw costs and how to keep a busy scene fast. It covers canvases and their order, design units and the viewport, cameras, the draw order, batching, smooth edges, sprites, paths, lit canvases, post-processing and the effects of 2D. The [`haylen.graphics2d` reference](../lua-api/graphics2d.md) lists every function, the [rendering guide](../graphics/rendering.md) covers what every renderer shares, such as the GPU device, textures and render targets, and the [UI guide](../ui/ui.md) covers the interface that draws on top of the renderer.
 
+## Your first picture
+
+A scene draws in two functions. The function `render` draws the world, and `ui` draws what lies over it, such as a score. Each draw goes into a canvas, which the scene opens first. Save this as `source/main.lua` of an app, put an image at `content/sprites/hero.png` and start the app with `haylen app run`:
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local hero = graphics2d.newSprite(assets.texture('sprites/hero.png'), {x = 0, y = 0})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        hero:draw()
+    end,
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(nil, 'Score 120', 40, 40, {size = 48})
+    end,
+})
+```
+
+The camera looks at the point `(0, 0)` of the world, so the hero stands in the middle of the screen, while the text sits 40 units from its top left corner. The sections [Canvases](#canvases), [Cameras and parallax](#cameras-and-parallax) and [Draw order](#draw-order) are what a first game needs. The sections that tell how the engine draws each thing are for the day that a scene gets slow.
+
+These words come back on the whole page:
+
+| Word | Meaning |
+| --- | --- |
+| Texture | An image in the memory of the GPU, the graphics processor. Its pixels are called texels. |
+| Render target | A texture that the app draws into, such as a minimap. |
+| Draw call | One order to the GPU to draw. A frame of few draw calls is fast, whatever the number of its sprites. |
+| Batch | Draws that go to the GPU together in one draw call. |
+| Instance | One of the many copies of a simple form that a draw call draws, such as one sprite of a batch. |
+| Vertex | A corner of the triangles that every form is made of. |
+| Pass | A run of draws into one image. A canvas with effects needs several. |
+| Shader | A small program that the GPU runs for every vertex or every pixel. Its fragment stage is the part that colors the pixels. |
+| Premultiplied | A color whose red, green and blue are multiplied by its alpha already. |
+
 ## How a frame is drawn
 
 The renderer is `graphics2d::Renderer2D` (`engine/include/haylen/2d/graphics/Renderer2D.hpp`). An app does not draw on the GPU right away. It records draw commands into canvases, and the renderer keeps them until the frame ends. Then it sorts them, merges them into as few GPU draw calls as it can, uploads the data of the whole frame once and submits the frame.
@@ -15,50 +55,6 @@ A frame goes through these steps:
 
 Canvases only exist inside this window, so draws belong in `render` and `ui`, never in `update`. A draw without an open canvas raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        graphics2d.drawCircle(0, 0, 40, '#FFFFD040')
-    end,
-    ui = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawText(nil, 'Score 120', 40, 40, {size = 48})
-    end,
-})
-```
-
-## The shaders of the engine
-
-The shaders of 2D live in `engine/shaders/2d`, next to `engine/shaders/3d` of 3D, while the filter program of `engine/shaders/filter.glsl`, which the composition of the frame shares with every renderer, stays in `engine/shaders`. They are written in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language) and compiled by the Haylen shader compiler `haylen-shaderc` when the engine builds. A build keeps only the code of the shader languages of its own graphics APIs. Each source holds the programs of one kind of draw:
-
-| Source | Programs |
-| --- | --- |
-| `sprite.glsl` | The sprite program, and the batch programs `sprite_batch2`, `sprite_batch4` and `sprite_batch8` for batches of up to 2, 4 and 8 textures. |
-| `text.glsl` | The text program. |
-| `mesh.glsl` | The mesh program for meshes, polygons and strokes. |
-| `shape.glsl` | The program of [shapes](#shapes-and-smooth-edges). |
-| `box.glsl` | The program of [boxes](#boxes) and of their shadows, in a variant for each mix of the features a box shows. |
-| `recolor.glsl` | The program that [recolors sprites by parts](#recoloring-by-parts). |
-| `effect.glsl` | The program of [sprite effects](#sprite-effects). |
-| `blend.glsl` | The image blend patterns of scene transitions, groups and masks. |
-| `backdrop.glsl` | The program that draws the image of a group whose blend mixes with what lies below it. |
-| `glass.glsl` | The program of [glass](../graphics/effects.md#glass), which shades a shape with the image behind it. |
-| `progressive.glsl` | The two programs of [progressive blurs](../graphics/effects.md#progressive-blur), one whose radius follows a line or a distance and one whose radius follows an image. |
-| `metaball.glsl` | The surface of metaballs. |
-| `light.glsl` | The light pass. |
-| `composite.glsl` | The lighting and post-processing composite, and the filter program that shrinks and blurs images for bloom and blur. |
-| `particles2d.glsl` | The compute programs of the [GPU simulation of particles](particles.md#gpu-simulation), which move, spawn and draw the particles of an emitter on the GPU. |
-
-A modest phone fills its screen with these programs at a cost that matters, so the fragment stage of each draw does only the work that the draw needs. The renderer hands every draw the form of its texture and the count of the edges of its fade. A draw of the white texture, such as a rectangle, a line or a shape without a texture, skips its lookups, since every texel is 1. A texture of a single level, such as the atlas of text, a vector image, a render target or a texture without mipmaps, is read without the slopes that pick a level, and a glyph finds the texels of its source once for the five lookups of its distance field. A draw outside every fade skips the fade, and a fade of four edges or fewer reads only the first four. A shape measures its coverage once for each pixel, a circle measures it from its center, and shapes never take the flash of sprites. The values that hold across the quad of an instance, such as its color, its flash and the radii of a shape, reach the fragment stage flat, without the work of interpolating them. A modest GPU reads the textures that a branch on a uniform guards even where the branch does not run, so a step that reads textures and that many draws skip compiles into a variant of its own, such as the lighting and the effects of the composite and the lights with shadows. The [performance guidance](#performance-guidance) lists what a layer of each kind costs.
-
-The programs that draw into lit canvases compile a second time with `HAYLEN_LIT`. The box program adds sixteen variants of boxes and two of shadows, each also for lit canvases. Every program shares the shader library in `engine/shaders/include/haylen`, which the custom shaders of apps include too, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The renderer makes each program the first time a draw needs it. Some graphics APIs compile a program when the program is made, such as Metal. On those, the GPU device starts compiling every source on its queue of preparations when the renderer starts, as [shader load time](../graphics/shaders.md#load-time) explains.
-
 ## Canvases
 
 A canvas is a place that draws go into. Every draw goes into the canvas that is open. There are three kinds:
@@ -69,7 +65,7 @@ A canvas is a place that draws go into. Every draw goes into the canvas that is 
 | Screen | `beginScreen(options)` | Design units of `viewport.visibleRect()`. | No. |
 | Render target | `beginTarget(target, camera, options)` | World units through the camera. The view covers the camera viewport in pixels of the target, or the whole target. | Yes, composited into the target. |
 
-Use a world canvas for the game world and a screen canvas for the HUD and menus. Use a render target canvas for anything you want as a texture, such as a minimap or a mirror.
+Use a world canvas for the game world and a screen canvas for the menus and the HUD, the display of the score, the health and the like. Use a render target canvas for anything you want as a texture, such as a minimap or a mirror.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -1828,6 +1824,32 @@ void moveFlames(const Materials2DClient& materials, HaylenHandle flames, float t
     materials.set(flames, "time", value);
 }
 ```
+
+## The shaders of the engine
+
+The shaders of 2D live in `engine/shaders/2d`, next to `engine/shaders/3d` of 3D, while the filter program of `engine/shaders/filter.glsl`, which the composition of the frame shares with every renderer, stays in `engine/shaders`. They are written in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language) and compiled by the Haylen shader compiler `haylen-shaderc` when the engine builds. A build keeps only the code of the shader languages of its own graphics APIs. Each source holds the programs of one kind of draw:
+
+| Source | Programs |
+| --- | --- |
+| `sprite.glsl` | The sprite program, and the batch programs `sprite_batch2`, `sprite_batch4` and `sprite_batch8` for batches of up to 2, 4 and 8 textures. |
+| `text.glsl` | The text program. |
+| `mesh.glsl` | The mesh program for meshes, polygons and strokes. |
+| `shape.glsl` | The program of [shapes](#shapes-and-smooth-edges). |
+| `box.glsl` | The program of [boxes](#boxes) and of their shadows, in a variant for each mix of the features a box shows. |
+| `recolor.glsl` | The program that [recolors sprites by parts](#recoloring-by-parts). |
+| `effect.glsl` | The program of [sprite effects](#sprite-effects). |
+| `blend.glsl` | The image blend patterns of scene transitions, groups and masks. |
+| `backdrop.glsl` | The program that draws the image of a group whose blend mixes with what lies below it. |
+| `glass.glsl` | The program of [glass](../graphics/effects.md#glass), which shades a shape with the image behind it. |
+| `progressive.glsl` | The two programs of [progressive blurs](../graphics/effects.md#progressive-blur), one whose radius follows a line or a distance and one whose radius follows an image. |
+| `metaball.glsl` | The surface of metaballs. |
+| `light.glsl` | The light pass. |
+| `composite.glsl` | The lighting and post-processing composite, and the filter program that shrinks and blurs images for bloom and blur. |
+| `particles2d.glsl` | The compute programs of the [GPU simulation of particles](particles.md#gpu-simulation), which move, spawn and draw the particles of an emitter on the GPU. |
+
+A modest phone fills its screen with these programs at a cost that matters, so the fragment stage of each draw does only the work that the draw needs. The renderer hands every draw the form of its texture and the count of the edges of its fade. A draw of the white texture, such as a rectangle, a line or a shape without a texture, skips its lookups, since every texel is 1. A texture of a single level, such as the atlas of text, a vector image, a render target or a texture without mipmaps, is read without the slopes that pick a level, and a glyph finds the texels of its source once for the five lookups of its distance field. A draw outside every fade skips the fade, and a fade of four edges or fewer reads only the first four. A shape measures its coverage once for each pixel, a circle measures it from its center, and shapes never take the flash of sprites. The values that hold across the quad of an instance, such as its color, its flash and the radii of a shape, reach the fragment stage flat, without the work of interpolating them. A modest GPU reads the textures that a branch on a uniform guards even where the branch does not run, so a step that reads textures and that many draws skip compiles into a variant of its own, such as the lighting and the effects of the composite and the lights with shadows. The [performance guidance](#performance-guidance) lists what a layer of each kind costs.
+
+The programs that draw into lit canvases compile a second time with `HAYLEN_LIT`. The box program adds sixteen variants of boxes and two of shadows, each also for lit canvases. Every program shares the shader library in `engine/shaders/include/haylen`, which the custom shaders of apps include too, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The renderer makes each program the first time a draw needs it. Some graphics APIs compile a program when the program is made, such as Metal. On those, the GPU device starts compiling every source on its queue of preparations when the renderer starts, as [shader load time](../graphics/shaders.md#load-time) explains.
 
 ## Using the renderer from C++
 

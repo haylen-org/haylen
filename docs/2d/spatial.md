@@ -163,7 +163,7 @@ Every structure answers the same questions:
 | What are the closest few? | [`structure:kNearest`](../lua-api/spatial2d.md#structureknearestpoint-count-options-results) |
 | What is under the cursor or the finger? | [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) and [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointpoint-results) |
 
-The answers come in a fixed order. Area, circle and point queries list values in the order they were added, and ray and nearest queries list them by distance. So the same game state gives the same answer on every device and in every replay, which keeps lockstep multiplayer and replays in step.
+The answers come in a fixed order. Area, circle and point queries list values in the order they were added, and ray and nearest queries list them by distance. So the same game state gives the same answer on every device and in every replay. That keeps a replay in step with the match it shows, and it keeps the players of a multiplayer game in step when their devices send only their inputs.
 
 The function `accept` of `structure:nearest` finds the closest entity that passes a test. The search first sorts every entity within `maxDistance`, so give it the reach that the search needs. The function may also clean up the entities it skips.
 

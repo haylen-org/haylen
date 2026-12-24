@@ -10,6 +10,9 @@ Animation in 2D and in 3D uses the same words, so an app that animates sprites, 
 - A clip player plays one clip with its own time, speed and loop mode.
 - An animator holds clips and plays them on what it animates, such as a pose of a skeleton or the nodes of a tree.
 - A skeleton is the shared hierarchy of bones of a character, and a pose is the state of one character of it.
+- A track is one value that a clip changes over time, such as the turn of one bone, and a key is the value of a track at one moment.
+- The rest pose is the pose of a skeleton while no clip moves it.
+- A blend mixes clips by their weights, the share that each one gives to the pose. An additive clip holds a change instead of a pose, such as a breath, and adds it to what plays under it.
 - A state graph picks which clips an animator plays, and blends them, from the state of the character.
 
 Every one of these objects reports what it passes in the same way. A listener of `object:on('event', listener, {owner})` or `object:on('complete', listener, {owner})` receives one table with the `name` of the event or the clip, the `time` in the clip, the `data` of the event and, for a sprite, the `frame`. The listener ends with its owner, so nothing runs for a scene that is gone.
@@ -54,13 +57,58 @@ A character often has many clips, and the code that picks the right one grows me
 
 The `StateGraph` is the checked description, shared by every character. Each character gets its own `StateGraphPlayer`, which keeps its parameter values and its current state. The game sets parameters, and the player switches the clips of its target. The player never advances the target, so the app still updates its animator. The player evaluates conditions in C++, so only the changes of state reach Lua, through its `'stateChanged'` event.
 
+This graph lets a knight stand and run. The scene sets the speed and updates the player before the animator, so the new clip shows in the same frame:
+
+```lua
+local animation = require('haylen.animation')
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local graph = animation.newStateGraph({
+    parameters = {speed = 0},
+    states = {idle = {clip = 'idle'}, run = {clip = 'run'}},
+    initial = 'idle',
+    transitions = {
+        {from = 'idle', to = 'run', when = 'speed > 0.1'},
+        {from = 'run', to = 'idle', when = 'speed <= 0.1'},
+    },
+})
+
+local Field = {}
+
+function Field:enter()
+    local idle, run = assets.texture('sprites/knight/idle.png'), assets.texture('sprites/knight/run.png')
+    self.knight = graphics2d.newSprite(idle, {x = 400, y = 300})
+    self.animator = animation2d.newSpriteAnimator(self.knight)
+    self.animator:add('idle', animation2d.fromGrid(idle, {frameWidth = 192, frameHeight = 192, framesPerSecond = 8}))
+    self.animator:add('run', animation2d.fromGrid(run, {frameWidth = 192, frameHeight = 192, framesPerSecond = 12}))
+    self.player = graph:newPlayer(self.animator)
+    self.speed = 2
+end
+
+function Field:update(dt)
+    self.player:set('speed', self.speed)
+    self.player:update(dt)
+    self.animator:update(dt)
+end
+
+function Field:render()
+    graphics2d.beginScreen()
+    self.knight:draw()
+end
+
+scene.push(Field)
+```
+
 On each update, a player takes at most one transition. It tries the transitions of the higher `priority` first, then the transitions of an outer machine before those of a machine inside it, then the order of the description, and the first one that may fire wins. A transition may fire when:
 
 - It starts from the current state, from a machine that holds it, or from `'any'` state of its machine.
 - Its exit time has passed. The exit time is the share of one pass of the clip of the state that must have played, so an exit time of 2 on a looping clip waits for two passes. With `atEnd = true` the state waits for the end of its clip.
 - Its condition holds. A transition consumes the triggers its condition reads, so one press fires one attack.
 
-Conditions compare parameters with numbers and join them with `and`, `or` and `not`, which the player evaluates in C++ without a call of Lua. A condition that this grammar cannot express, such as whether a ray finds the ground, comes from a source of parameters: a listener of `player:on('update', ...)` that runs at the start of every update and sets a parameter that the condition reads. A source costs one call of Lua for each player in each update, never one for each clip, frame or bone, and it ends with its owner or its connection, so the conditions of the graph stay the fast path.
+Conditions compare parameters with numbers and join them with `and`, `or` and `not`, which the player evaluates in C++ without a call of Lua. The next example sets the parameter `grounded` from a ray that looks for the ground under the feet of a hero, where `player`, `world` and `hero` are the player, the physics world and the body of the scene. A condition that this grammar cannot express, such as whether a ray finds the ground, comes from a source of parameters: a listener of `player:on('update', ...)` that runs at the start of every update and sets a parameter that the condition reads. A source costs one call of Lua for each player in each update, never one for each clip, frame or bone, and it ends with its owner or its connection, so the conditions of the graph stay the fast path.
 
 ```lua
 local m = require('haylen.math')
