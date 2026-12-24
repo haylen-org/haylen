@@ -76,9 +76,9 @@ TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {
     EXPECT_EQ(sight.getVisible()[0], player);
     const ai::Perception& perception = *sight.getPerception();
     EXPECT_EQ(changesOf(perception), std::vector<ai::PerceptionChange>{ai::PerceptionChange::Perceived});
-    ASSERT_NE(perception.find(player.getId()), nullptr);
-    EXPECT_EQ(perception.find(player.getId())->team, kPlayers);
-    EXPECT_NEAR(perception.find(player.getId())->position.x, 200.0F, 0.1F);
+    ASSERT_NE(perception.findBody(player.getId()), nullptr);
+    EXPECT_EQ(perception.findBody(player.getId())->team, kPlayers);
+    EXPECT_NEAR(perception.findBody(player.getId())->position.x, 200.0F, 0.1F);
 
     // Behind the guard, and then in front of it behind a wall.
     player.setTransform({-200.0F, 0.0F}, 0.0F);
@@ -110,14 +110,14 @@ TEST_F(Senses2DTest, HearsMufflesAndBlocksNoises) {
     senses.reportNoise({.position = {300.0F, 0.0F}, .range = 100.0F, .loudness = 1.0F, .source = std::nullopt, .team = std::nullopt});
     world.step(kStep);
     ASSERT_EQ(perception.getEvents().size(), 1U);
-    EXPECT_NEAR(perception.find(player.getId())->strength, 0.5F, 1.0e-4F);
-    EXPECT_EQ(perception.find(player.getId())->team, kPlayers);
+    EXPECT_NEAR(perception.findBody(player.getId())->strength, 0.5F, 1.0e-4F);
+    EXPECT_EQ(perception.findBody(player.getId())->team, kPlayers);
 
     static_cast<void>(addWall(world, {100.0F, 0.0F}));
     hearing.setOcclusion(0.5F);
     senses.reportNoise({.position = {200.0F, 0.0F}, .range = 400.0F, .loudness = 1.0F, .source = player, .team = std::nullopt});
     world.step(kStep);
-    EXPECT_NEAR(perception.find(player.getId())->strength, 0.25F, 1.0e-4F);
+    EXPECT_NEAR(perception.findBody(player.getId())->strength, 0.25F, 1.0e-4F);
 
     hearing.setOcclusion(1.0F);
     senses.reportNoise({.position = {200.0F, 0.0F}, .range = 400.0F, .loudness = 1.0F, .source = player, .team = std::nullopt});

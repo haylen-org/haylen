@@ -105,6 +105,19 @@ TEST_F(PerceptionTest, PerceivesEverySoundAndKeepsSightOfATargetItHears) {
     EXPECT_TRUE(perception.find(5)->sensed);
 }
 
+// A body and a target of the app under one number are two targets.
+TEST_F(PerceptionTest, KeepsBodiesApartFromTheNumbersOfTheApp) {
+    Perception perception;
+    perception.report({.target = 6, .body = true, .sense = Sense::Touch, .position = {}});
+    perception.report({.target = 6, .sense = Sense::Hearing, .position = {}});
+    ASSERT_NE(perception.findBody(6), nullptr);
+    EXPECT_EQ(perception.findBody(6)->sense, Sense::Touch);
+    EXPECT_TRUE(perception.forgetBody(6));
+    EXPECT_EQ(perception.findBody(6), nullptr);
+    ASSERT_NE(perception.find(6), nullptr);
+    EXPECT_EQ(perception.find(6)->sense, Sense::Hearing);
+}
+
 TEST_F(PerceptionTest, ForgetsTheTargetSensedLongestAgoToMakeRoom) {
     Perception perception({.forgetAfter = 100.0F, .maxRecords = 2});
     perception.report(heard(1, 1.0F));

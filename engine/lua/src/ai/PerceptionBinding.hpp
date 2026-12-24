@@ -42,9 +42,15 @@ class PerceptionBinding final {
 
   private:
     [[nodiscard]] static haylen::ai::Perception& check(lua_State* L);
-    [[nodiscard]] static std::uint64_t readTarget(lua_State* L, int perceptionIndex, int index);
+    // A target that a script names: a whole number of the app, or a body by its id.
+    struct Target {
+        std::uint64_t number = 0;
+        bool body = false;
+    };
+
+    [[nodiscard]] static Target readTarget(lua_State* L, int perceptionIndex, int index);
     static void pushRecord(lua_State* L, int perceptionIndex, const haylen::ai::Perception::Record& record);
-    static void pushTarget(lua_State* L, int perceptionIndex, std::uint64_t target);
+    static void pushTarget(lua_State* L, int perceptionIndex, const haylen::ai::Perception::Record& record);
 
     static int create(lua_State* L);
     static int report(lua_State* L);

@@ -65,9 +65,9 @@ void PerceptionBinding::attach(lua_State* L, int perceptionIndex, int worldIndex
 }
 
 // A target is a body of the world of the perception, which its resolver numbers, or a whole number of the app.
-std::uint64_t PerceptionBinding::readTarget(lua_State* L, int perceptionIndex, int index) {
+PerceptionBinding::Target PerceptionBinding::readTarget(lua_State* L, int perceptionIndex, int index) {
     if (lua_isinteger(L, index)) {
-        return static_cast<std::uint64_t>(lua_tointeger(L, index));
+        return {.number = static_cast<std::uint64_t>(lua_tointeger(L, index))};
     }
 
     lua::Userdata::pushField(L, perceptionIndex, "resolve");
@@ -80,23 +80,23 @@ std::uint64_t PerceptionBinding::readTarget(lua_State* L, int perceptionIndex, i
     lua_call(L, 1, 1);
     const auto target = static_cast<std::uint64_t>(lua::ValueCheck::readInteger(L, -1));
     lua_pop(L, 1);
-    return target;
+    return {.number = target, .body = true};
 }
 
-void PerceptionBinding::pushTarget(lua_State* L, int perceptionIndex, std::uint64_t target) {
-    if (target == haylen::ai::Perception::kUnknownTarget) {
+void PerceptionBinding::pushTarget(lua_State* L, int perceptionIndex, const haylen::ai::Perception::Record& record) {
+    if (record.target == haylen::ai::Perception::kUnknownTarget) {
         lua_pushnil(L);
         return;
     }
 
-    lua::Userdata::pushField(L, perceptionIndex, "resolve");
-    if (lua_isnil(L, -1)) {
-        lua_pop(L, 1);
-        lua_pushinteger(L, static_cast<lua_Integer>(target));
+    const auto number = static_cast<lua_Integer>(record.target);
+    if (!record.body) {
+        lua_pushinteger(L, number);
         return;
     }
 
-    lua_pushinteger(L, static_cast<lua_Integer>(target));
+    lua::Userdata::pushField(L, perceptionIndex, "resolve");
+    lua_pushinteger(L, number);
     lua_call(L, 1, 1);
 }
 
@@ -104,7 +104,7 @@ void PerceptionBinding::pushRecord(lua_State* L, int perceptionIndex, const hayl
     const int perception = lua_absindex(L, perceptionIndex);
     const haylen::ai::Perception& owner = lua::Userdata::check<haylen::ai::Perception>(L, perception);
     lua_createtable(L, 0, 8);
-    pushTarget(L, perception, record.target);
+    pushTarget(L, perception, record);
     lua_setfield(L, -2, "target");
     lua::Stack::push(L, record.sense);
     lua_setfield(L, -2, "sense");
@@ -161,7 +161,9 @@ int PerceptionBinding::report(lua_State* L) {
     const lua::Options fields(L, 2, {kStimulusFields});
     haylen::ai::Perception::Stimulus stimulus{.target = 0, .sense = haylen::ai::Sense::Touch, .team = 0, .position = {}, .strength = 1.0F};
     lua_getfield(L, 2, "target");
-    stimulus.target = readTarget(L, 1, -1);
+    const Target target = readTarget(L, 1, -1);
+    stimulus.target = target.number;
+    stimulus.body = target.body;
     lua_pop(L, 1);
     fields.read("sense", stimulus.sense);
     fields.read("team", stimulus.team);
@@ -211,7 +213,9 @@ int PerceptionBinding::records(lua_State* L) {
 
 // Returns the record of a target with `find(target)`, or `nil`.
 int PerceptionBinding::find(lua_State* L) {
-    const haylen::ai::Perception::Record* record = check(L).find(readTarget(L, 1, 2));
+    const Target target = readTarget(L, 1, 2);
+    const haylen::ai::Perception& self = check(L);
+    const haylen::ai::Perception::Record* record = target.body ? self.findBody(target.number) : self.find(target.number);
     if (record == nullptr) {
         lua_pushnil(L);
         return 1;
@@ -235,7 +239,9 @@ int PerceptionBinding::strongest(lua_State* L) {
 }
 
 int PerceptionBinding::forget(lua_State* L) {
-    lua::Stack::push(L, check(L).forget(readTarget(L, 1, 2)));
+    const Target target = readTarget(L, 1, 2);
+    haylen::ai::Perception& self = check(L);
+    lua::Stack::push(L, target.body ? self.forgetBody(target.number) : self.forget(target.number));
     return 1;
 }
 

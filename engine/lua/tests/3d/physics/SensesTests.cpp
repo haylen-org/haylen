@@ -70,6 +70,11 @@ TEST_F(PhysicsSenses3DTest, HearsNoisesIntoAPerceptionThatSensesShare) {
     EXPECT_NE(lua("guard:addHearing({radius = 3})").find("Unknown option \"radius\"."), std::string::npos);
     EXPECT_NE(lua("world:reportNoise({0, 0, 0}, {loudness = 2})").find("The loudness of a noise must be a number from 0 to 1."), std::string::npos);
 
+    // The number that the app gives a target stays that number, beside a body whose id is the same, and a body goes in as a body.
+    fixture.runLua("for number = 1, 3 do memory:report({target = number, sense = 'hearing'}) end guard:addHearing({perception = memory}) memory:report({target = player}) world:step(1 / 60)");
+    EXPECT_EQ(lua("return memory:find(1).target .. ' ' .. memory:find(2).target .. ' ' .. memory:find(3).target .. ' ' .. memory:find(3).sense .. ' ' .. tostring(memory:find(player).target == player) .. ' ' .. memory:find(player).sense"), "1 2 3 hearing true touch");
+    EXPECT_EQ(lua("return tostring(memory:forget(player)) .. ' ' .. tostring(memory:find(player)) .. ' ' .. memory:find(2).target"), "true nil 2");
+
     // A perception serves the senses of one world.
     EXPECT_NE(lua("local otherPlace = nodes.newWorld() local other = physics3d.world(otherPlace) local body = other:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1})}) body:addSight({perception = memory})").find("A perception serves the senses of one physics world."), std::string::npos);
     EXPECT_EQ(lua("sight:destroy() return tostring(sight.valid)"), "false");

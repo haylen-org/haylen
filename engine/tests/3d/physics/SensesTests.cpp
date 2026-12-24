@@ -74,16 +74,16 @@ TEST_F(PhysicsSenses3DTest, SeesTheBodiesInItsConeWithAClearLine) {
     EXPECT_EQ(sight.getVisible()[0], player);
     const ai::Perception& perception = *sight.getPerception();
     EXPECT_EQ(changesOf(perception), std::vector<ai::PerceptionChange>{ai::PerceptionChange::Perceived});
-    ASSERT_NE(perception.find(player.getId()), nullptr);
-    EXPECT_EQ(perception.find(player.getId())->team, kPlayers);
-    EXPECT_EQ(perception.find(player.getId())->sense, ai::Sense::Sight);
+    ASSERT_NE(perception.findBody(player.getId()), nullptr);
+    EXPECT_EQ(perception.findBody(player.getId())->team, kPlayers);
+    EXPECT_EQ(perception.findBody(player.getId())->sense, ai::Sense::Sight);
 
     // Behind the guard, out of its cone of 90 degrees.
     player.setPosition({0.0F, 0.0F, 10.0F});
     world.step(kStep);
     EXPECT_TRUE(sight.getVisible().empty());
     EXPECT_EQ(changesOf(perception), std::vector<ai::PerceptionChange>{ai::PerceptionChange::Lost});
-    EXPECT_NEAR(perception.find(player.getId())->position.z, -10.0F, 1.0e-3F);
+    EXPECT_NEAR(perception.findBody(player.getId())->position.z, -10.0F, 1.0e-3F);
 
     // At the edge of the cone the player is in view, and just past it out of view.
     player.setPosition({9.0F, 0.0F, -10.0F});
@@ -139,7 +139,7 @@ TEST_F(PhysicsSenses3DTest, HearsNoisesWithinItsRangeAndTheirs) {
     senses.reportNoise({.position = {0.0F, 0.0F, 8.0F}, .range = 16.0F, .loudness = 0.8F, .source = player});
     world.step(kStep);
     ASSERT_EQ(changesOf(perception), std::vector<ai::PerceptionChange>{ai::PerceptionChange::Perceived});
-    const ai::Perception::Record* record = perception.find(player.getId());
+    const ai::Perception::Record* record = perception.findBody(player.getId());
     ASSERT_NE(record, nullptr);
     EXPECT_EQ(record->sense, ai::Sense::Hearing);
     EXPECT_NEAR(record->strength, 0.4F, 1.0e-4F);
@@ -171,8 +171,8 @@ TEST_F(PhysicsSenses3DTest, MufflesAndBlocksNoisesBehindWalls) {
 
     senses.reportNoise({.position = {0.0F, 0.0F, -10.0F}, .range = 20.0F, .loudness = 1.0F, .source = player});
     world.step(kStep);
-    ASSERT_NE(perception.find(player.getId()), nullptr);
-    EXPECT_NEAR(perception.find(player.getId())->strength, 0.25F, 1.0e-4F);
+    ASSERT_NE(perception.findBody(player.getId()), nullptr);
+    EXPECT_NEAR(perception.findBody(player.getId())->strength, 0.25F, 1.0e-4F);
 
     hearing.setOcclusion(1.0F);
     senses.reportNoise({.position = {0.0F, 0.0F, -10.0F}, .range = 20.0F, .loudness = 1.0F, .source = player});
@@ -190,13 +190,13 @@ TEST_F(PhysicsSenses3DTest, SharesOnePerceptionAndForgetsWithTheTimeOfTheWorld) 
     Hearing3D hearing(senses, {.body = guard, .perception = memory});
 
     world.step(kStep);
-    ASSERT_NE(memory->find(player.getId()), nullptr);
+    ASSERT_NE(memory->findBody(player.getId()), nullptr);
     sight.setEnabled(false);
     world.step(kStep);
     EXPECT_EQ(changesOf(*memory), std::vector<ai::PerceptionChange>{ai::PerceptionChange::Lost});
 
     int steps = 0;
-    while (memory->find(player.getId()) != nullptr && steps < 120) {
+    while (memory->findBody(player.getId()) != nullptr && steps < 120) {
         world.step(kStep);
         ++steps;
     }

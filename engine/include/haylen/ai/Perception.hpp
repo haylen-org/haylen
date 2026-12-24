@@ -33,9 +33,10 @@ class Perception final {
     // The target of what a sense perceives without knowing who made it, such as a noise without a body.
     static constexpr std::uint64_t kUnknownTarget = ~std::uint64_t{0};
 
-    // What a sense found: the target, by a number that its sense gives it, such as the id of a body, the team of the target, such as the category of a body, where it was and how strong the stimulus was, from 0 to 1.
+    // What a sense found: the target, by a number that the app gives it or the id of a body, the team of the target, such as the category of a body, where it was and how strong the stimulus was, from 0 to 1. The numbers of the app and the ids of the bodies of the world whose senses publish into the perception never meet, since `body` tells them apart.
     struct Stimulus {
         std::uint64_t target = 0;
+        bool body = false;
         Sense sense = Sense::Sight;
         std::uint64_t team = 0;
         math::Vec3 position;
@@ -45,6 +46,7 @@ class Perception final {
     // What the perception knows of a target: the last stimulus, the time of the perception when it came and whether sight sees the target right now.
     struct Record {
         std::uint64_t target = 0;
+        bool body = false;
         Sense sense = Sense::Sight;
         std::uint64_t team = 0;
         math::Vec3 position;
@@ -84,13 +86,16 @@ class Perception final {
     [[nodiscard]] std::span<const Record> getRecords() const noexcept {
         return records;
     }
+    // The record of a target that the app numbers, or of a body by its id, or nothing.
     [[nodiscard]] const Record* find(std::uint64_t target) const noexcept;
+    [[nodiscard]] const Record* findBody(std::uint64_t id) const noexcept;
 
     // The record of the strongest stimulus, of one sense or of any, where a stimulus sensed now beats one remembered and a newer one beats an older one of the same strength, or nothing.
     [[nodiscard]] const Record* findStrongest(std::optional<Sense> sense = std::nullopt) const noexcept;
 
     // Forgets a target at once, which the next update reports, and returns whether the perception knew it.
     bool forget(std::uint64_t target);
+    bool forgetBody(std::uint64_t id);
     void clear();
 
     // Moves the places of every record and event to an origin moved by the offset, so each position is smaller by it, as the world around the agent moves with the origin of a 3D node tree. The senses of a physics world move the perceptions that they publish into. Throws `std::invalid_argument` for an offset that is not finite.
@@ -107,7 +112,9 @@ class Perception final {
     // Gives the perception to the clock of the lifetime, and returns `false` while another clock that has not ended holds it.
     [[nodiscard]] bool takeClock(const core::Lifetime& keeper);
 
-    [[nodiscard]] Record* findRecord(std::uint64_t target) noexcept;
+    // The place of the record of a target, or the count of the records without one.
+    [[nodiscard]] std::size_t locate(std::uint64_t target, bool body) const noexcept;
+    bool forgetAt(std::size_t index);
     void remove(std::size_t index);
 
     Options options;
