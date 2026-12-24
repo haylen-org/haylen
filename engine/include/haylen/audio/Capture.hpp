@@ -42,7 +42,7 @@ class Capture final : public SinkProvider {
         float seconds = kDefaultSeconds;
     };
 
-    // Opens a recording of the input of the engine that closes when the owner ends. Throws `core::ContractError` with `unsupported` where no plugin provides the input and with the error of the input where it refuses, such as `denied` while the person has not granted the microphone, and `std::invalid_argument` for seconds outside the bounds.
+    // Opens a recording of the input of the engine that closes when the owner ends, and returns a closed one for an owner that ended already. Throws `core::ContractError` with `unsupported` where no plugin provides the input and with the error of the input where it refuses, such as `denied` while the person has not granted the microphone, and `std::invalid_argument` for seconds outside the bounds.
     [[nodiscard]] static std::shared_ptr<Capture> open(core::Engine& engine, const Options& options, const core::Lifetime& owner);
 
     explicit Capture(Passkey) noexcept {}

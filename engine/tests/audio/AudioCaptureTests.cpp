@@ -133,12 +133,18 @@ TEST_F(AudioCaptureTest, RecordsTheInputOfAPluginWhileItsOwnerLives) {
     EXPECT_EQ(microphone->sink.write(std::as_bytes(std::span(samples)).first(6)), 0U);
     EXPECT_FALSE(capture->getFailure().empty());
 
+    const core::Lifetime ended = owner.getLifetime();
     owner.end();
     EXPECT_FALSE(capture->isOpen());
     EXPECT_FALSE(microphone->recording.started);
     EXPECT_TRUE(microphone->recording.released);
     EXPECT_FALSE(session.getState().active);
     EXPECT_EQ(capture->getStream()->getBufferedFrames(), 160U);
+
+    // A scene that ended while the person answered the prompt of the microphone records nothing.
+    EXPECT_FALSE(Capture::open(engine, {}, ended)->isOpen());
+    EXPECT_FALSE(microphone->recording.started);
+    EXPECT_FALSE(session.getState().active);
 }
 
 // One such sample would stay in a filter or a reverb of the bus until the app ends, so no way into the mix takes it, and each one says so.

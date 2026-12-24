@@ -63,7 +63,11 @@ std::shared_ptr<Capture> Capture::open(core::Engine& engine, const Options& opti
         // clang-format on
     }
 
-    capture->recording.start();
+    // An owner that ended while the person answered the prompt of the microphone closed the capture, which never records then.
+    if (capture->isOpen()) {
+        capture->recording.start();
+    }
+
     return capture;
 }
 
