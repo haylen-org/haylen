@@ -18,12 +18,25 @@ class PoissonDisk2D::Grid final {
         cells[cellIndex(columnOf(point), rowOf(point))] = sampleIndex;
     }
 
+    [[nodiscard]] int getColumns() const noexcept {
+        return columns;
+    }
+    [[nodiscard]] int getRows() const noexcept {
+        return rows;
+    }
+
+    // Returns the point at a share of the sides of a cell, from 0 to 1.
+    [[nodiscard]] Vec2 pointIn(int column, int row, Vec2 share) const noexcept {
+        return area.getMin() + Vec2{static_cast<float>(column) + share.x, static_cast<float>(row) + share.y} * cellSize;
+    }
+
     // Returns how many cells away a sample may still be closer than the distance, which never exceeds the size of the grid.
     [[nodiscard]] int reachOf(float distance) const noexcept {
         return static_cast<int>(std::min(std::ceil(static_cast<double>(distance) / cellSize), static_cast<double>(std::max(columns, rows))));
     }
 
-    [[nodiscard]] bool isFarEnough(Vec2 point, float distance, int reach, const std::vector<Vec2>& samples, const std::vector<float>& distances) const {
+    // Tells whether the point lies at least `scale` times the larger of both distances away from every sample within the reach.
+    [[nodiscard]] bool isFarEnough(Vec2 point, float distance, int reach, const std::vector<Vec2>& samples, const std::vector<float>& distances, float scale = 1.0F) const {
         const int column = columnOf(point);
         const int row = rowOf(point);
 
@@ -35,7 +48,7 @@ class PoissonDisk2D::Grid final {
                 }
 
                 const auto index = static_cast<std::size_t>(sample);
-                const float limit = std::max(distance, distances[index]);
+                const float limit = std::max(distance, distances[index]) * scale;
                 if (Vec2::distanceSquared(samples[index], point) < limit * limit) {
                     return false;
                 }
@@ -129,6 +142,37 @@ std::vector<Vec2> PoissonDisk2D::sample(const Options& options, Random& random) 
         samples.push_back(point);
         distances.push_back(distance);
     };
+
+    // Grows outward from the active samples until none of them can place a neighbor.
+    const auto grow = [&] {
+        while (!active.empty()) {
+            const auto slot = static_cast<std::size_t>(random.range(0, static_cast<int>(active.size()) - 1));
+            const Vec2 origin = samples[active[slot]];
+            const float spacing = distances[active[slot]];
+            bool placed = false;
+
+            for (int attempt = 0; attempt < options.attempts; ++attempt) {
+                const float angle = random.range(0.0F, Math::kTau);
+                const float radius = random.range(spacing, spacing * kGrowth);
+                const Vec2 candidate = origin + Vec2::fromAngle(angle, radius);
+                if (!accepted(candidate)) {
+                    continue;
+                }
+
+                const float distance = distanceAt(candidate);
+                if (grid.isFarEnough(candidate, distance, reach, samples, distances)) {
+                    addSample(candidate, distance);
+                    placed = true;
+                    break;
+                }
+            }
+
+            if (!placed) {
+                active[slot] = active.back();
+                active.pop_back();
+            }
+        }
+    };
     // clang-format on
 
     // Seed the process with the first acceptable random point.
@@ -140,32 +184,29 @@ std::vector<Vec2> PoissonDisk2D::sample(const Options& options, Random& random) 
         }
     }
 
-    // Grow outward from active samples until no sample can place a neighbor.
-    while (!active.empty()) {
-        const auto slot = static_cast<std::size_t>(random.range(0, static_cast<int>(active.size()) - 1));
-        const Vec2 origin = samples[active[slot]];
-        const float spacing = distances[active[slot]];
-        bool placed = false;
+    grow();
 
-        for (int attempt = 0; attempt < options.attempts; ++attempt) {
-            const float angle = random.range(0.0F, Math::kTau);
-            const float radius = random.range(spacing, spacing * 2.0F);
-            const Vec2 candidate = origin + Vec2::fromAngle(angle, radius);
-            if (!accepted(candidate)) {
+    // A part of the area that no sample can grow into, such as the far bank of a river, takes a sample of its own to grow from.
+    const int nearReach = grid.reachOf(options.minimumDistance * kGrowth);
+    const int farReach = grid.reachOf(largest * kGrowth);
+    for (int row = 0; row < grid.getRows(); ++row) {
+        for (int column = 0; column < grid.getColumns(); ++column) {
+            const Vec2 center = grid.pointIn(column, row, {0.5F, 0.5F});
+            if (!grid.isFarEnough(center, options.minimumDistance, nearReach, samples, distances, kGrowth) || !accepted(center)) {
                 continue;
             }
 
-            const float distance = distanceAt(candidate);
-            if (grid.isFarEnough(candidate, distance, reach, samples, distances)) {
-                addSample(candidate, distance);
-                placed = true;
-                break;
+            if (variable && !grid.isFarEnough(center, distanceAt(center), farReach, samples, distances, kGrowth)) {
+                continue;
             }
-        }
 
-        if (!placed) {
-            active[slot] = active.back();
-            active.pop_back();
+            const Vec2 shifted = grid.pointIn(column, row, {random.nextFloat(), random.nextFloat()});
+            const Vec2 seed = accepted(shifted) ? shifted : center;
+            const float distance = distanceAt(seed);
+            if (grid.isFarEnough(seed, distance, reach, samples, distances)) {
+                addSample(seed, distance);
+                grow();
+            }
         }
     }
 

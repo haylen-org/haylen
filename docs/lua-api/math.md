@@ -775,7 +775,7 @@ Returns random points spread evenly inside an area, as a list of `Vec2`. No two 
 | `attempts` | integer | `30` | The candidates tried around each point before it stops growing, from `1` to `1000`. More attempts fill the area more tightly. |
 | `random` | Random | none | The generator to draw from, which advances as it draws. |
 | `seed` | integer | `0` | The seed of a generator of its own, used when `random` is absent. |
-| `accept` | function | none | Called with each candidate `Vec2`, it keeps only the candidates for which it returns a true value. |
+| `accept` | function | none | Called with each candidate `Vec2`, it keeps only the candidates for which it returns a true value. The points fill every part of the area that it accepts and that is at least `minimumDistance` wide, also parts far from each other, such as the two banks of a river. |
 
 These errors come from wrong options:
 

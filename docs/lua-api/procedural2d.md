@@ -85,7 +85,7 @@ Places points over a region and gives each one a type. It keeps the points out o
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `region` | region | required | The area to fill. |
-| `method` | string | `'random'` | How to place the points. The method `'random'` places the area times `density` points at random. The method `'grid'` places one point per cell of `spacing` size, moved at random by up to `jitter` times half the spacing. The method `'poisson'` keeps every point at least `spacing` away from the others. |
+| `method` | string | `'random'` | How to place the points. The method `'random'` places the area times `density` points at random. The method `'grid'` places one point per cell of `spacing` size, moved at random by up to `jitter` times half the spacing. The method `'poisson'` keeps every point at least `spacing` away from the others and fills every part of the region that is at least `spacing` wide, also parts that `exclude` keeps far from each other. |
 | `density` | number | `0.001` | Points per square unit for `'random'`. |
 | `spacing` | number | `32` | The cell size for `'grid'`, and the smallest distance between points for `'poisson'`. |
 | `maximumSpacing` | number | required with `'poisson'` and a density map | The largest distance for `'poisson'`, used where the density map is 0. It is at least `spacing`. |

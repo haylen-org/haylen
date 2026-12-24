@@ -299,6 +299,28 @@ TEST(PoissonDiskTest, KeepsMinimumDistanceAndPredicate) {
     }
 }
 
+TEST(PoissonDiskTest, FillsEveryPartOfAnAreaThatIsSplit) {
+    const Rect2D area{0.0F, 0.0F, 600.0F, 300.0F};
+    for (std::uint64_t seed = 0; seed < 20; ++seed) {
+        // A river far wider than the growth of a point keeps the two banks apart.
+        Random random(seed);
+        const std::vector<Vec2> banks = PoissonDisk2D::sample({.area = area, .minimumDistance = 20.0F, .accept = [](Vec2 point) { return point.x < 200.0F || point.x > 400.0F; }}, random);
+        const auto left = std::ranges::count_if(banks, [](Vec2 point) { return point.x < 200.0F; });
+        EXPECT_GT(left, 60);
+        EXPECT_GT(static_cast<std::ptrdiff_t>(banks.size()) - left, 60);
+
+        // A small clearing of a large area takes points whatever the first tries hit.
+        const std::vector<Vec2> clearing = PoissonDisk2D::sample({.area = area, .minimumDistance = 10.0F, .accept = [](Vec2 point) { return Vec2::distance(point, {500.0F, 80.0F}) < 15.0F; }}, random);
+        EXPECT_GE(clearing.size(), 2U);
+
+        for (std::size_t first = 0; first < banks.size(); ++first) {
+            for (std::size_t second = first + 1; second < banks.size(); ++second) {
+                EXPECT_GE(Vec2::distance(banks[first], banks[second]), 20.0F - 1e-3F);
+            }
+        }
+    }
+}
+
 TEST(PoissonDiskTest, RejectsDegenerateInput) {
     Random random(5);
     EXPECT_TRUE(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{}}, random).empty());
