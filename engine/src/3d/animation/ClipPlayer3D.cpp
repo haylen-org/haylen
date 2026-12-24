@@ -92,21 +92,22 @@ void ClipPlayer3D::follow(float share) {
 
 void ClipPlayer3D::report(bool completes) {
     resample();
-    const std::span<const std::size_t> passed = playhead.getPassed();
-    if (passed.empty() && !completes) {
+    if (playhead.getPassed().empty() && !completes) {
         return;
     }
 
-    // A listener may set another clip, so the events stay those of the clip that played them.
+    // A listener may set another clip, time or state, so the events and the end stay those of the clip that played them, read before the first listener runs.
     const std::shared_ptr<const Clip3D> played = clip;
+    const float end = playhead.getTime();
+    reporting.assign(playhead.getPassed().begin(), playhead.getPassed().end());
     emitting = true;
     try {
-        for (const std::size_t event : passed) {
+        for (const std::size_t event : reporting) {
             eventFired.emit(played->getEvents()[event]);
         }
 
         if (completes) {
-            completed.emit({.time = playhead.getTime(), .name = played->getName()});
+            completed.emit({.time = end, .name = played->getName()});
         }
     } catch (...) {
         emitting = false;

@@ -122,6 +122,20 @@ TEST_F(ClipPlayer3DTest, SetsTheTimeWithoutPassingEvents) {
     EXPECT_THROW(player.update(-1.0F), std::invalid_argument);
 }
 
+// A listener that takes the player back to a state it saved hears the other events and the end of the update all the same, at the time the clip ended.
+TEST_F(ClipPlayer3DTest, ReportsAnUpdateWholeWhenAListenerMovesThePlayer) {
+    ClipPlayer3D player(clip, {.loop = animation::Loop::Once});
+    listen(player);
+    const ClipPlayer3D::State start = player.save();
+    std::vector<float> ends;
+    player.eventFired.connect([&player, &start](const animation::Event&) { player.restore(start); });
+    player.completed.connect([&ends](const animation::Event& event) { ends.push_back(event.time); });
+    player.update(2.0F);
+    EXPECT_EQ(reported, (std::vector<std::string>{"start", "middle", "end", "complete"}));
+    EXPECT_EQ(ends, (std::vector<float>{1.0F}));
+    EXPECT_EQ(player.getTime(), 0.0F);
+}
+
 TEST_F(ClipPlayer3DTest, RefusesAnUpdateFromItsOwnEvent) {
     ClipPlayer3D player(clip);
     player.eventFired.connect([&player](const animation::Event&) { player.update(0.1F); });

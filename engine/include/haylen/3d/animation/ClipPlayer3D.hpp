@@ -136,6 +136,9 @@ class ClipPlayer3D final {
     animation::Playhead playhead;
     bool paused = false;
     bool emitting = false;
+
+    // The events that the running report hands its listeners, which the next one reuses.
+    std::vector<std::size_t> reporting;
     std::vector<float> values;
     std::vector<std::size_t> cursors;
 };
