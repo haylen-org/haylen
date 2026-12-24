@@ -149,11 +149,12 @@ TEST(BridgeTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
     EXPECT_EQ(fixture.lua("return summary"), "timeout|The platform call \"store.slow\" timed out.|closed|The store is closed.|30|cancelled|Island|7");
     EXPECT_EQ(fixture.device().getCancelledCalls(), (std::vector<std::uint64_t>{calls[2].id, calls[0].id}));
 
-    // A cancellation that was cancelled gives up a new call at once, the end of the owner of a call gives it up, and neither stops the app while nothing awaits them.
+    // A cancellation that was cancelled gives up a new call before it reaches native code, the end of the owner of a call gives it up, and neither stops the app while nothing awaits them.
     fixture.runLua("late = bridge.callAsync('store.late', nil, {cancel = cancellation}) owned = {} bridge.callAsync('store.owned', nil, {owner = owned}) owned = nil collectgarbage()");
-    ASSERT_EQ(calls.size(), 5U);
+    ASSERT_EQ(calls.size(), 4U);
+    EXPECT_EQ(calls[3].method, "store.owned");
     fixture.frames(2);
-    EXPECT_EQ(fixture.device().getCancelledCalls(), (std::vector<std::uint64_t>{calls[2].id, calls[0].id, calls[3].id, calls[4].id}));
+    EXPECT_EQ(fixture.device().getCancelledCalls(), (std::vector<std::uint64_t>{calls[2].id, calls[0].id, calls[3].id}));
     EXPECT_EQ(fixture.lua("return late:isDone()"), "true");
     EXPECT_EQ(fixture.engine().getPlatform().getPendingCallCount(), 0U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

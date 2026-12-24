@@ -37,7 +37,7 @@ The table `options` is optional:
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `owner` | owner | the default owner | The owner of the call, such as a scene. The call gives up when its owner ends, so no answer reaches an owner that is gone. A call without an owner, which a module makes at its top level in development, belongs to that module. |
-| `cancel` | [`Cancellation`](haylen.md#cancellation) | none | The cancellation that gives the call up when the app cancels it. A cancellation that was cancelled already gives the call up at once. |
+| `cancel` | [`Cancellation`](haylen.md#cancellation) | none | The cancellation that gives the call up when the app cancels it. A cancellation that was cancelled already gives the call up before it starts, so native code never hears of it. |
 | `timeout` | number | none | Seconds of real time after which the call fails with the code `timeout`. The time counts while the app is paused too, because the native side keeps working. |
 
 A call that gives up fails with the code `cancelled` at the start of the next frame, and the native handler hears that the app gave the call up, so it may stop its work. A call that fails with `cancelled` never stops the app, while a call that fails any other way while nothing awaits its promise stops the app, as an [unobserved rejection](../core/lua.md#asynchronous-code) does.

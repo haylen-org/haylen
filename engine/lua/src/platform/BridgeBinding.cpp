@@ -48,13 +48,24 @@ std::optional<std::chrono::steady_clock::duration> BridgeBinding::readTimeout(co
     return haylen::platform::Bridge::makeTimeout(*seconds, what);
 }
 
-// The call settles on the frame thread, and once it settled the end of its owner or its cancellation gives up nothing. Its owner and its cancellation are checked before it starts, so a wrong option never leaves a call of the platform running.
+// The call settles on the frame thread, and once it settled the end of its owner or its cancellation gives up nothing. It ties to its owner and its cancellation before it starts, so a wrong option leaves no call of the platform running and a cancellation that was cancelled already starts none.
 void BridgeBinding::pushCall(lua_State* L, int optionsIndex, const std::function<std::uint64_t(haylen::platform::Bridge::Callback)>& start, std::function<void(std::uint64_t)> giveUp) {
-    lua::Cancellation::check(L, optionsIndex);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     auto id = std::make_shared<std::uint64_t>(0);
-    auto call = std::make_shared<lua::Cancellation::Call>([giveUp = std::move(giveUp), id] { giveUp(*id); });
+    // clang-format off
+    auto call = std::make_shared<lua::Cancellation::Call>([giveUp = std::move(giveUp), id] {
+        if (*id != 0) {
+            giveUp(*id);
+        }
+    });
+    // clang-format on
+    lua::Cancellation::tie(L, optionsIndex, call);
+    if (!call->isConnected()) {
+        promise.rejectHandled(haylen::core::Failure{.code = std::string(haylen::core::Failure::kCancelled), .message = "The call was cancelled before it started."});
+        promise.push(L);
+        return;
+    }
 
     // clang-format off
     *id = start([promise, call](haylen::platform::Bridge::Result result) {
@@ -62,8 +73,6 @@ void BridgeBinding::pushCall(lua_State* L, int optionsIndex, const std::function
         promise.settle(checkDepth(std::move(result)), &pushPayload);
     });
     // clang-format on
-
-    lua::Cancellation::tie(L, optionsIndex, call);
     promise.push(L);
 }
 
