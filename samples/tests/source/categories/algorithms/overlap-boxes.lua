@@ -52,12 +52,18 @@ function OverlapBoxes:enter()
         self.fighters[index] = {id = self.world:add(), team = index % 2 + 1, x = self.random:range(-720, 720), depth = self.random:range(-300, 340), facing = 1, punch = 0, flash = 0, vx = self.random:range(-80, 80), vy = self.random:range(-30, 30)}
     end
     self.hits = 0
+    self.reaches = {}
     self:defineSets(12)
 end
 
--- Each team has a standing set and a punching set, and a new reach of the bodies defines them again.
+-- Each team has a standing set and a punching set for each reach of the bodies, which stay defined for when the slider comes back to it.
 function OverlapBoxes:defineSets(reach)
+    self.sets = self.reaches[reach]
+    if self.sets then
+        return
+    end
     self.sets = {}
+    self.reaches[reach] = self.sets
     for team, rule in ipairs(kTeams) do
         local body = {kind = 'body', x = -18, y = -78, width = 36, height = 78, layers = rule.layers, depth = reach}
         self.sets[team] = {
