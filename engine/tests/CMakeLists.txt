@@ -935,6 +935,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/MeshChecks3D.cpp
   support/NavMeshBackends2D.cpp
   support/NavMeshBackends3D.cpp
+  support/ArrivingShadersPackage.cpp
   support/ReadRecordingPackage.cpp
   support/RecordingNativeViews.cpp
   support/ShaderPackages.cpp
