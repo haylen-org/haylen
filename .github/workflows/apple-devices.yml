@@ -162,7 +162,7 @@ jobs:
       # The card of the mix of the day breaks its lines only on the narrow screen of the iPad mini, so its test skips every other device.
       - name: UI test of the featured card of Haylen Music
         if: ${{ !cancelled() && steps.samples.outcome == 'success' }}
-        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/music-streaming --target ios-simulator --device "iPad mini (A17 Pro)" --ui-test FeaturedCardTests
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/music-streaming --target ios-simulator --device "iPad mini (A20 Pro)" --ui-test FeaturedCardTests
       - name: Run the clipboard check of the web in Safari of the iOS simulator
         run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --target web --browser safari --device "iPhone 18 Pro"
       - name: Keep the results of the UI tests
