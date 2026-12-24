@@ -68,7 +68,7 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
         return world->add({.mesh = Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {Material3D::create(options)}, .transform = transform});
     }
 
-    // Draws the world in every frame until the image of the paths is done, and reads its light.
+    // Draws the world in every frame until the image of the paths is done, and reads its light. The first frame comes before the first question, which the image of the world before would answer for the same camera.
     [[nodiscard]] graphics::Device::TargetLight trace(const PathTracing3D& paths) {
         camera.pathTracing = paths;
         core::Engine& engine = fixture->engine();
@@ -85,6 +85,7 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
             return progress && (progress->state == PathTracing3D::State::Done || progress->state == PathTracing3D::State::Unsupported);
         };
         // clang-format on
+        fixture->frames(1);
         EXPECT_TRUE(fixture->frameUntil(isDone, std::chrono::minutes(2))) << "The image of the paths was never done.";
         EXPECT_EQ(reason, "");
         return readTargetLight();
@@ -261,7 +262,7 @@ TEST_P(GpuPathTracer3DTest, SumsTheReflectionsInAClosedRoom) {
     EXPECT_NEAR(captured->image.getPixel(20, 40).r, kGlow * 1.875F, 0.01F);
 }
 
-// The light of a lamp takes the color of a thin pane of glass whichever side of the pane faces the lamp.
+// The light of a lamp takes the color of a thin pane of glass whichever side of the pane faces the lamp. The pane reflects nothing, since the image of the lamp in it takes no color.
 TEST_P(GpuPathTracer3DTest, TintsTheLightOfALampThroughEitherSideOfAPane) {
     std::array<math::Vec3, 2> seen{};
     camera.position = {0.0F, 0.0F, 3.0F};
@@ -269,7 +270,7 @@ TEST_P(GpuPathTracer3DTest, TintsTheLightOfALampThroughEitherSideOfAPane) {
         world = std::make_shared<RenderWorld3D>();
         static_cast<void>(world->add({.mesh = makeQuad(8.0F), .materials = {Material3D::create({.roughness = 1.0F, .specular = 0.0F})}}));
         const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), side == 0 ? 0.0F : math::Math::kPi);
-        const Material3D glass = Material3D::create({.baseColor = {1.0F, 0.5F, 0.2F, 1.0F}, .roughness = 0.0F, .transmission = 1.0F, .doubleSided = true});
+        const Material3D glass = Material3D::create({.baseColor = {1.0F, 0.5F, 0.2F, 1.0F}, .roughness = 0.0F, .transmission = 1.0F, .specular = 0.0F, .doubleSided = true});
         static_cast<void>(world->add({.mesh = makeQuad(2.0F), .materials = {glass}, .transform = placedAt({0.0F, 0.0F, 1.0F}, turn)}));
         static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 8.0F, .position = {0.0F, 0.0F, 2.0F}, .castsShadows = true}));
         seen[side] = getMean(trace({.samples = 64, .bounces = 1, .denoise = false}), 24, 24, 16);
