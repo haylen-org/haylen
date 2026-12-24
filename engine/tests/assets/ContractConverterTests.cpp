@@ -17,6 +17,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -39,9 +40,9 @@ class ContractConverterTest : public ::testing::Test {
     }
 
     // The sentence of the failure of a load, or an empty text for a file that loads.
-    [[nodiscard]] std::string explain(std::string_view path) {
+    [[nodiscard]] std::string explain(std::string_view path, const core::Json& options = core::Json::object()) {
         try {
-            static_cast<void>(getAssets().load<graphics::Texture>("texture", path));
+            static_cast<void>(getAssets().load<graphics::Texture>("texture", path, options));
         } catch (const LoadError& failure) {
             return failure.what();
         }
@@ -74,9 +75,11 @@ TEST_F(ContractConverterTest, AConvertedFileLoadsAsATextureAndReloadsInPlace) {
     EXPECT_EQ(sign.getWidth(), 4);
     EXPECT_EQ(sign.getHeight(), 3);
 
+    // The texture that is loaded answers the loads of its own options, so the load that needs the converter names others.
     retire();
     EXPECT_EQ(sign.getWidth(), 4);
-    EXPECT_NE(explain("art/sign.dots").find("needs the converter of \".dots\" files"), std::string::npos) << explain("art/sign.dots");
+    const std::string refused = explain("art/sign.dots", {{"filter", "linear"}});
+    EXPECT_NE(refused.find("needs the converter of \".dots\" files"), std::string::npos) << refused;
 }
 
 // The converted model names the file of its points beside itself, which comes from the folder of the source file and reloads the model when it changes.
