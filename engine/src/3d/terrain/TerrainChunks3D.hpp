@@ -97,7 +97,7 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
         math::Vec4 customData{};
     };
 
-    // The material of the chunks of a terrain. One of the terrain surface shader is a copy of the material of the look that holds the images of the terrain and the viewers of the frame, and it remembers what it took of each.
+    // The material of the chunks of a terrain. One of the terrain surface shader is a copy of the material of the look that holds the weights of the terrain and the viewers of the frame, and it remembers what it took of each.
     struct Paint {
         std::shared_ptr<Terrain3D> terrain{};
         graphics3d::Material3D material{};

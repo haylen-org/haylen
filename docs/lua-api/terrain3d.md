@@ -510,7 +510,7 @@ print(land.tileCount) -- 0
 
 ## TerrainSurface3D
 
-A `TerrainSurface3D` paints a terrain with the terrain surface shader of [`graphics3d.surfaceShader('terrain')`](graphics3d.md#graphics3dsurfaceshadername), as the [terrain guide](../3d/terrain.md#surfaces) explains. It keeps the weights of up to 8 paint layers on the GPU and gives a material the uniforms of the surface, while the app gives the material the texture arrays `terrain_colors`, with the height of each layer in its alpha channel, and `terrain_normals`.
+A `TerrainSurface3D` paints a terrain with the terrain surface shader of [`graphics3d.surfaceShader('terrain')`](graphics3d.md#graphics3dsurfaceshadername), as the [terrain guide](../3d/terrain.md#surfaces) explains. It keeps the weights of up to 16 paint layers on the GPU, blends the 8 strongest ones at each point, and gives a material the uniforms of the surface, while the app gives the material the texture arrays `terrain_colors`, with the height of each layer in its alpha channel, and `terrain_normals`.
 
 ### terrain3d.newSurface(options)
 
@@ -518,14 +518,14 @@ Returns a new surface. The table `options` is optional and takes these keys:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `layers` | list | one layer | The look of each paint layer in order, tables `{tile, roughness, metallic, normalStrength}`: the size of its tile in meters, `4` by default, its roughness, `1` by default, its metallic share, `0` by default, and the strength of its normals, `1` by default, from 1 to 8 layers. |
+| `layers` | list | one layer | The look of each paint layer in order, tables `{tile, roughness, metallic, normalStrength}`: the size of its tile in meters, `4` by default, its roughness, `1` by default, its metallic share, `0` by default, and the strength of its normals, `1` by default, from 1 to 16 layers. |
 | `blendDepth` | number | `0.1` | How wide layers blend where they meet. Each layer counts as its weight plus its height, the alpha of its texture from 0 to 1, times this value, and the layers within this value of the highest one show together. `0` gives a hard edge without heights. |
 | `slopeStart`, `slopeFinish` | number | `0.6`, `0.9` | The slopes in radians where the textures along the axes of the world start and finish taking over. |
 | `farStart`, `farFinish` | number | `30`, `120` | The meters along the camera where the far tiles start and finish taking over. |
 | `farScale` | number | `4` | How many times larger the far tiles are, 1 or more. |
 | `stochasticCell` | number | `0` | The meters of a cell of stochastic tiling, 0 without it. |
 
-An unknown key raises `Unknown option "<key>".`, and values out of their ranges raise `A terrain surface describes from 1 to 8 paint layers.`, `A layer of a terrain surface needs a tile above 0 meters and a roughness, a metallic share and a normal strength from 0 to 1.`, `The numbers of a terrain surface must be finite.`, `The slopes of a terrain surface lie from 0 to a right angle in radians, with the finish above the start.` and `A terrain surface needs a blend depth of 0 or more, far distances of 0 or more with the finish at or above the start, a far scale of 1 or more and a stochastic cell of 0 or more.`
+An unknown key raises `Unknown option "<key>".`, and values out of their ranges raise `A terrain surface describes from 1 to 16 paint layers.`, `A layer of a terrain surface needs a tile above 0 meters and a roughness, a metallic share and a normal strength from 0 to 1.`, `The numbers of a terrain surface must be finite.`, `The slopes of a terrain surface lie from 0 to a right angle in radians, with the finish above the start.` and `A terrain surface needs a blend depth of 0 or more, far distances of 0 or more with the finish at or above the start, a far scale of 1 or more and a stochastic cell of 0 or more.`
 
 ```lua
 local terrain3d = require('haylen.terrain3d')
@@ -535,7 +535,7 @@ local surface = terrain3d.newSurface({layers = {{tile = 4}, {tile = 8, roughness
 
 ### surface:update(terrain, material)
 
-Writes the weights of the terrain into the images when the terrain changed since the last update or is another terrain, makes the images on the first update, and gives the material the images and the uniforms of the surface, with the color space of the texture that the material holds as `terrain_colors`. So a material that takes another texture needs an update after it. It allocates nothing once the images exist for a terrain of the same resolution. A material of another shader raises `Only a material with the terrain surface shader of "graphics3d.surfaceShader" takes a terrain surface.`, and a terrain with another count of paint layers raises `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.`
+Writes the weights of the terrain into a texture array when the terrain changed since the last update or is another terrain, makes the array on the first update, and gives the material the array and the uniforms of the surface, with the color space of the texture that the material holds as `terrain_colors`. So a material that takes another texture needs an update after it. It allocates nothing once the array exists for a terrain of the same resolution and paint layers. A material of another shader raises `Only a material with the terrain surface shader of "graphics3d.surfaceShader" takes a terrain surface.`, and a terrain with another count of paint layers raises `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.`
 
 ```lua
 function scene:update(dt)
@@ -555,11 +555,10 @@ surface:setOptions({farScale = 6})
 
 | Property | Type | Access | Description |
 | --- | --- | --- | --- |
-| `lowWeights` | `Texture` or `nil` | read | The image of the weights of the layers 1 to 4, `nil` before the first update. |
-| `highWeights` | `Texture` or `nil` | read | The image of the weights of the layers 5 to 8, `nil` before the first update. |
+| `weights` | `Texture` or `nil` | read | The texture array of the weights, with four paint layers in the channels of each of its layers, the paint layers 1 to 4 first, `nil` before the first update. |
 
 ```lua
-print(terrain3d.newSurface().lowWeights) -- nil
+print(terrain3d.newSurface().weights) -- nil
 ```
 
 ## Tileset3D
@@ -857,7 +856,7 @@ A `.tilemap3d` file is a JSON object that loads as the asset type `tileMap3d`. T
 | `The "loadRadius" of terrain tiles is a finite number of meters from 0 on, and their "unloadRadius" is at least as large.` | Raised by `terrain3d.newTiles`, as its section explains. |
 | `The terrain tiles do not wait for the tile at column <column> and row <row>, which is placed or was let go while it loaded.` | Raised by `tiles:newTile`, as its section explains. |
 | `Unknown option "<key>".` | Raised by `terrain3d.newSurface`, as its section explains. |
-| `A terrain surface describes from 1 to 8 paint layers.` | Raised by `terrain3d.newSurface`, as its section explains. |
+| `A terrain surface describes from 1 to 16 paint layers.` | Raised by `terrain3d.newSurface`, as its section explains. |
 | `A layer of a terrain surface needs a tile above 0 meters and a roughness, a metallic share and a normal strength from 0 to 1.` | Raised by `terrain3d.newSurface`, as its section explains. |
 | `The numbers of a terrain surface must be finite.` | Raised by `terrain3d.newSurface`, as its section explains. |
 | `The slopes of a terrain surface lie from 0 to a right angle in radians, with the finish above the start.` | Raised by `terrain3d.newSurface`, as its section explains. |

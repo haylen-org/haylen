@@ -1176,6 +1176,47 @@ TEST_P(GpuMaterial3DTest, LightsTheLayerOfATerrainAsAMaterialOfItsColor) {
     }
 }
 
+// A terrain of 16 layers shows the layers past the first ones, and a point where more layers meet than it blends shows the strongest ones: the first half of the layers is black and weighs less than the other half, whose gray lights the ground alone.
+TEST_P(GpuMaterial3DTest, ShowsTheStrongestLayersOfATerrainOfManyLayers) {
+    const math::Color gray = math::Color::fromHex(0x808080FFU);
+    const math::Vec3 toward{0.3F, 0.4F, 1.0F};
+    coverView({.baseColor = gray, .roughness = 1.0F});
+    addSun(toward);
+    addSky();
+    const graphics::Device::TargetLight expected = readLight(3);
+
+    graphics::Device& device = fixture->engine().getGraphics();
+    graphics3d::Material3D::Options options;
+    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("terrain");
+    graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    constexpr std::size_t kLayers = terrain3d::TerrainSurface3D::kMaxLayers;
+    std::array<std::uint8_t, kLayers * 4> colors{};
+    std::ranges::fill(std::span(colors).last<kLayers * 2>(), std::uint8_t{0x80});
+    const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(colors))};
+    graphics::Device::TextureData shape{.type = Device::TextureType::Array, .width = 1, .height = 1, .layers = static_cast<int>(kLayers)};
+    material.setTexture("terrain_normals", device.createTexture(shape, math::Color::white(), {.colorSpace = graphics::Texture::ColorSpace::Linear}));
+    shape.levels = levels;
+    material.setTexture("terrain_colors", device.createTexture(shape, {.mipmaps = false}));
+
+    const auto terrain = std::make_shared<terrain3d::Terrain3D>(terrain3d::Terrain3D::Options{.resolution = 17, .size = 64.0F, .position = {-32.0F, 0.0F, -32.0F}, .chunkCells = 8, .layers = static_cast<int>(kLayers)});
+    std::vector<std::uint8_t> weights(17U * 17U * kLayers);
+    for (std::size_t index = 0; index < weights.size(); ++index) {
+        weights[index] = index % kLayers < kLayers / 2 ? 10 : 20;
+    }
+
+    terrain->setWeights(weights);
+    terrain3d::TerrainSurface3D ground({.layers = std::vector<terrain3d::TerrainSurface3D::Layer>(kLayers, {.roughness = 1.0F, .normalStrength = 0.0F})});
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = makeQuad(20.0F), .materials = {material}, .transform = placedAt({})}));
+    addSun(toward);
+    addSky();
+    ground.update(device, terrain, material);
+    const graphics::Device::TargetLight drawn = readLight(3);
+    for (const std::array<int, 2>& pixel : kPixels) {
+        expectLight(getLight(drawn, pixel[0], pixel[1]), getLight(expected, pixel[0], pixel[1]), 0.002F, pixel[0], pixel[1], "The strongest layers of the terrain");
+    }
+}
+
 // A panorama whose light grows evenly along each axis shows the light of every direction, across the seam where its two edges meet behind the camera too. The rows nearest to the poles hold one light over half a texel, which the larger tolerance there covers.
 TEST_P(GpuMaterial3DTest, ShowsAPanoramaAroundTheWholeSphereWithoutASeam) {
     if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float).mipmaps) {

@@ -56,7 +56,7 @@ void TerrainSurface3D::writeWeights(const Terrain3D& terrain, int firstLayer, st
     const auto layers = static_cast<std::size_t>(terrain.getOptions().layers);
     const std::span<const std::uint8_t> weights = terrain.getWeights();
     for (std::size_t sample = 0; sample < samples; ++sample) {
-        for (std::size_t channel = 0; channel < kLayersPerImage; ++channel) {
+        for (std::size_t channel = 0; channel < kPaintLayers; ++channel) {
             const std::size_t layer = static_cast<std::size_t>(firstLayer) + channel;
             pixels[sample * 4 + channel] = layer < layers ? weights[sample * layers + layer] : 0;
         }
@@ -70,44 +70,46 @@ void TerrainSurface3D::update(graphics::Device& device, const std::shared_ptr<co
     }
 
     const int side = terrain->getOptions().resolution;
-    const bool fresh = side != weights->resolution;
+    const int layers = (terrain->getOptions().layers + kPaintLayers - 1) / kPaintLayers;
+    const bool fresh = side != weights->resolution || layers != weights->layers;
     if (fresh) {
-        const bool first = !weights->low.isValid();
-        weights->make(device, side);
+        const bool first = !weights->texture.isValid();
+        weights->make(device, side, layers);
         if (first) {
             device.follow(weights);
         }
     }
 
-    // The images take the weights again only when the terrain changed or another terrain takes the surface.
+    // The array takes the weights again only when the terrain changed or another terrain takes the surface.
     const std::weak_ptr<const Terrain3D>& written = weights->written;
     const bool same = !written.owner_before(terrain) && !terrain.owner_before(written) && !written.expired();
     if (fresh || !same || terrain->getRevision() != weights->revision) {
         weights->take(device, terrain);
     }
 
-    material.setTexture("terrain_weights_low", weights->low);
-    material.setTexture("terrain_weights_high", weights->high);
+    material.setTexture("terrain_weights", weights->texture);
     writeUniforms(*terrain, material);
 }
 
-void TerrainSurface3D::Weights::make(graphics::Device& device, int side) {
+void TerrainSurface3D::Weights::make(graphics::Device& device, int side, int count) {
     graphics::Texture::Options imageOptions;
     imageOptions.filter = graphics::Texture::Filter::Linear;
     imageOptions.mipmaps = false;
     imageOptions.colorSpace = graphics::Texture::ColorSpace::Linear;
     imageOptions.announcesLoss = false;
-    low = device.createDynamicTexture(side, side, math::Color{0.0F, 0.0F, 0.0F, 0.0F}, imageOptions);
-    high = device.createDynamicTexture(side, side, math::Color{0.0F, 0.0F, 0.0F, 0.0F}, imageOptions);
+    const graphics::Device::TextureData shape{.type = gpu::Device::TextureType::Array, .width = side, .height = side, .layers = count};
+    texture = device.createDynamicTexture(shape, math::Color{0.0F, 0.0F, 0.0F, 0.0F}, imageOptions);
     pixels.resize(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 4);
     resolution = side;
+    layers = count;
 }
 
 void TerrainSurface3D::Weights::take(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain) {
-    writeWeights(*terrain, 0, pixels);
-    device.updateTexture(low, pixels);
-    writeWeights(*terrain, kLayersPerImage, pixels);
-    device.updateTexture(high, pixels);
+    for (int layer = 0; layer < layers; ++layer) {
+        writeWeights(*terrain, layer * kPaintLayers, pixels);
+        device.updateTexture(texture, layer, pixels, {0, 0, resolution, resolution});
+    }
+
     written = terrain;
     revision = terrain->getRevision();
 }
@@ -118,14 +120,14 @@ void TerrainSurface3D::Weights::write(graphics::Device& device) {
     }
 }
 
-// The images cover the terrain from half a sample before its first sample to half a sample past its last, so the center of each pixel lies on its sample.
+// The array covers the terrain from half a sample before its first sample to half a sample past its last, so the center of each pixel lies on its sample.
 void TerrainSurface3D::writeUniforms(const Terrain3D& terrain, graphics3d::Material3D& material) const {
     const Terrain3D::Options& shape = terrain.getOptions();
     const float spacing = terrain.getSpacing();
     const float across = 1.0F / (static_cast<float>(shape.resolution) * spacing);
     material.set("terrain_area", std::array<float, 4>{shape.position.x - spacing * 0.5F, shape.position.z - spacing * 0.5F, across, across});
     material.set("terrain_place", std::array<float, 4>{shape.position.x, shape.position.y, shape.position.z, 0.0F});
-    material.set("terrain_settings", std::array<float, 4>{static_cast<float>(options.layers.size()), options.blendDepth, std::cos(options.slopeStart), std::cos(options.slopeFinish)});
+    material.set("terrain_settings", std::array<float, 4>{static_cast<float>(shape.layers), options.blendDepth, std::cos(options.slopeStart), std::cos(options.slopeFinish)});
     material.set("terrain_distance", std::array<float, 4>{options.farStart, options.farFinish, options.farScale, options.stochasticCell});
     material.set("terrain_textures", std::array<float, 4>{material.getTexture("terrain_colors").isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F});
 
@@ -143,7 +145,7 @@ void TerrainSurface3D::writeUniforms(const Terrain3D& terrain, graphics3d::Mater
 
 bool TerrainSurface3D::suits(const graphics3d::Material3D& material) noexcept {
     const graphics::Shader& shader = material.getOptions().shader;
-    return shader.isValid() && shader.findUniform("terrain_layers") != nullptr && shader.findTexture("terrain_weights_low") != nullptr;
+    return shader.isValid() && shader.findUniform("terrain_layers") != nullptr && shader.findTexture("terrain_weights") != nullptr;
 }
 
 void TerrainSurface3D::checkMaterial(const graphics3d::Material3D& material) {

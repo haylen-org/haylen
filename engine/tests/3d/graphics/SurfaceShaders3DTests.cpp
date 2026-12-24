@@ -82,7 +82,7 @@ class SurfaceShaders3DTest : public ::testing::Test {
         return Mesh3D::create(fixture.engine().getGraphics(), data);
     }
 
-    // The terrain reads the colors and normals of its layers from texture arrays, which an app always gives it, and the other textures of the surfaces take the white texture.
+    // The terrain reads the weights, the colors and the normals of its layers from texture arrays, which its surface and the app always give it, and the other textures of the surfaces take the white texture.
     [[nodiscard]] Material3D makeMaterial(std::string_view surface) {
         Material3D::Options options;
         options.shader = getShaders().getSurface(surface);
@@ -99,6 +99,7 @@ class SurfaceShaders3DTest : public ::testing::Test {
         if (surface == "terrain") {
             graphics::Device& device = fixture.engine().getGraphics();
             const graphics::Device::TextureData layers{.type = gpu::Device::TextureType::Array, .width = 4, .height = 4, .layers = 2};
+            material.setTexture("terrain_weights", device.createTexture(layers, math::Color::white()));
             material.setTexture("terrain_colors", device.createTexture(layers, math::Color::white()));
             material.setTexture("terrain_normals", device.createTexture(layers, math::Color{0.5F, 0.5F, 1.0F, 1.0F}));
         }
