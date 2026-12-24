@@ -37,10 +37,14 @@ void Animator3D::addClip(std::shared_ptr<const Clip3D> clip) {
     }
 
     target.animator.checkTracks(*clip);
-    const bool named = clip->getName() == target.animator.clip;
+    const bool starts = clip->getName() == target.animator.clip && !target.animator.player;
+    if (starts) {
+        target.animator.checkProperties(*clip);
+    }
+
     const std::string name = clip->getName();
     target.animator.clips.push_back(std::move(clip));
-    if (named && !target.animator.player) {
+    if (starts) {
         target.animator.start();
     }
     for (AnimatorComponent3D::Layer& layer : target.animator.layers) {

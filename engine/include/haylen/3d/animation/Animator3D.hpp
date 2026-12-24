@@ -173,7 +173,7 @@ class Animator3D final {
         return component;
     }
 
-    // Adds a clip by its name, and starts it when the animator names it and plays nothing. Throws `std::invalid_argument` for no clip, a clip without a name, a name the animator holds already and a track of a plugin that the clip keys with other values than one to four numbers.
+    // Adds a clip by its name, and starts it when the animator names it and plays nothing. Throws `std::invalid_argument` for no clip, a clip without a name, a name the animator holds already and a track of a plugin that the clip keys with other values than one to four numbers, and as `setClip` for the properties that a clip it starts keys.
     void addClip(std::shared_ptr<const Clip3D> clip);
 
     // Removes the clip of the name, or does nothing without one. The animator stops when it plays that clip, and keeps its name, so the clip plays again once a clip of the name returns.
@@ -184,7 +184,7 @@ class Animator3D final {
     // The name of the clip that plays, or that waits until the animator holds a clip of the name, which is empty when the animator plays nothing.
     [[nodiscard]] const std::string& getClip() const;
 
-    // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. Throws `std::invalid_argument` for a name that no clip of the animator has.
+    // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. Throws `std::invalid_argument` for a name that no clip of the animator has and for a clip that keys a property that a component of the subtree lacks or that takes no keys of its type, which leaves the animator as it was.
     void setClip(std::string_view name);
 
     // Plays the clip of the name while the clip that plays, or the clip that the crossfade names, fades out. Called again with the clips of the crossfade that goes on, it moves that crossfade to the times it names and allocates nothing, so a paused animator shows any moment between two clips. Throws `std::invalid_argument` for a name that no clip of the animator has, seconds that are not finite or below zero, elapsed seconds outside the fade and a time outside its clip, which leaves the animator as it was.

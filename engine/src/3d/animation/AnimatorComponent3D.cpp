@@ -403,6 +403,7 @@ std::shared_ptr<const Clip3D> AnimatorComponent3D::Animator::findClip(std::strin
 void AnimatorComponent3D::Animator::setClip(std::string value) {
     if (const std::shared_ptr<const Clip3D> named = findClip(value)) {
         checkTracks(*named);
+        checkProperties(*named);
     }
 
     clip = std::move(value);
@@ -477,6 +478,11 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
         checkTreeMask(value.get(), leaf->mask);
     }
     checkRoot(value.get(), rootMotion);
+    for (const std::unique_ptr<ClipPlayer3D>* played : {&player, &fading}) {
+        if (*played) {
+            checkProperties((*played)->getClip());
+        }
+    }
     if (value) {
         bindModifiers(*value);
     }
@@ -581,11 +587,12 @@ void AnimatorComponent3D::Animator::bindModifiers(const Skeleton3D& bound) const
     }
 }
 
-// The way the last clip played carries over to the next one, which starts at the time the animator was given or at its start. The tracks of plugins of the clip are checked before anything changes.
+// The way the last clip played carries over to the next one, which starts at the time the animator was given or at its start. The tracks of plugins and of properties of the clip are checked before anything changes.
 void AnimatorComponent3D::Animator::start() {
     std::shared_ptr<const Clip3D> playing = findClip(clip);
     if (playing) {
         checkTracks(*playing);
+        checkProperties(*playing);
     }
 
     if (player) {
@@ -628,6 +635,7 @@ void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Anima
         std::unique_ptr<ClipPlayer3D> leaving;
         std::shared_ptr<const Clip3D> source = named ? findClip(with.from) : (player ? player->getClipPointer() : nullptr);
         if (with.seconds > 0.0F && source) {
+            checkProperties(*source);
             leaving = std::make_unique<ClipPlayer3D>(std::move(source), ClipPlayer3D::Options{.loop = getLoop(), .speed = getSpeed()});
             if (!named) {
                 leaving->restore(player->save());
@@ -1342,6 +1350,14 @@ void AnimatorComponent3D::Animator::checkTracks(const Clip3D& played) const {
     for (const Track3D& track : played.getTracks()) {
         if (!partOf(track) && animation->hasTrack(track.getProperty())) {
             static_cast<void>(componentsOf(played, track));
+        }
+    }
+}
+
+void AnimatorComponent3D::Animator::checkProperties(const Clip3D& played) const {
+    for (const Track3D& track : played.getTracks()) {
+        if (track.getType() != Track3D::Type::Weights && !partOf(track) && !animation->hasTrack(track.getProperty())) {
+            static_cast<void>(bindProperty(played, track, 0));
         }
     }
 }

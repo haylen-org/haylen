@@ -104,6 +104,11 @@ TEST_F(Animator3DTest, WritesThePropertiesOfComponentsThatItsClipKeys) {
 
     fixture.runLua("animator:addClip(animation3d.newClip({name = 'dim', tracks = {animation3d.newTrack({target = 'Hips', property = 'glow.size', times = {0}, values = {1}})}}))");
     EXPECT_EQ(lua("local ok, message = pcall(function() animator.clip = 'dim' end) return message:match('The clip .*')"), "The clip \"dim\" keys the property \"size\" of the \"glow\" component of \"Hips\", which the component lacks.");
+
+    // The clip that played goes on after the refusal.
+    fixture.runLua("animator.paused = false");
+    fixture.frames(15);
+    EXPECT_EQ(lua("return animator.clip .. string.format(' %.2f', glow:get('level'))"), "shine 1.50");
 }
 
 // An animator joins the snapshots as a part, which takes its clip and its time back to a step.

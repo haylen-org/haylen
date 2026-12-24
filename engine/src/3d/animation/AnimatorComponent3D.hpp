@@ -305,6 +305,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Throws `std::invalid_argument` for a track of a plugin that the clip keys with other values than one to four numbers.
         void checkTracks(const Clip3D& played) const;
 
+        // Throws `std::invalid_argument` as `bindProperty` does for a track of the clip that names a property of a component of the subtree, before the clip starts to play.
+        void checkProperties(const Clip3D& played) const;
+
         // Pairs each track of a plugin of the playing clip with the one of the clip that fades out for the same target.
         void matchFading();
 
