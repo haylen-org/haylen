@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "3d/animation/SkeletonRest3D.hpp"
+#include "haylen/3d/animation/BoneChain3D.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -146,11 +147,7 @@ std::shared_ptr<TrackedHand3D> TrackedHand3D::read(const core::JsonReader& descr
 
     if (const std::optional<core::JsonReader> arm = description.find("arm")) {
         arm->requireObject({"upper", "middle", "pole"});
-        Arm reached{.upper = arm->at("upper").readText(), .middle = arm->at("middle").readText()};
-        if (const std::optional<core::JsonReader> pole = arm->find("pole")) {
-            reached.pole = pole->readVec3();
-        }
-        value.arm = std::move(reached);
+        value.arm = Arm{.upper = arm->at("upper").readText(), .middle = arm->at("middle").readText(), .pole = BoneChain3D::readPole(*arm)};
     }
 
     return std::make_shared<TrackedHand3D>(std::move(value));

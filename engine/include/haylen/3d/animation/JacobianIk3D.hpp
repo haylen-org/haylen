@@ -30,10 +30,13 @@ class JacobianIk3D final : public SkeletonModifier3D {
         // How much the steps hold back in meters, which trades the speed of the reach for its calm near a straight chain.
         float damping = 0.1F;
 
+        // The direction in the space of the skeleton that the joints bend toward, such as up for a spine, or zero to keep the bend of the pose.
+        math::Vec3 pole{};
+
         ChainLimits3D limits{};
     };
 
-    // Throws `std::invalid_argument` for no iterations or more than `BoneChain3D::kMaxIterations`, a tolerance that is not a finite number above zero and a damping below `kMinDamping`.
+    // Throws `std::invalid_argument` for no iterations or more than `BoneChain3D::kMaxIterations`, a tolerance that is not a finite number above zero, a pole that is no finite direction and a damping below `kMinDamping`.
     explicit JacobianIk3D(Settings value);
 
     [[nodiscard]] const Settings& getSettings() const noexcept {
@@ -43,7 +46,7 @@ class JacobianIk3D final : public SkeletonModifier3D {
     void bind(const Skeleton3D& skeleton) override;
     void apply(ModifierPose3D& pose) override;
 
-    // Reads the keys `root`, `tip`, `iterations`, `tolerance`, `damping` and `limits`, an object of limits by the names of bones, of a description.
+    // Reads the keys `root`, `tip`, `iterations`, `tolerance`, `damping`, `pole` and `limits`, an object of limits by the names of bones, of a description.
     [[nodiscard]] static std::shared_ptr<JacobianIk3D> read(const core::JsonReader& description);
 
   private:

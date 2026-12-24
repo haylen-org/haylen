@@ -25,6 +25,8 @@ JacobianIk3D::JacobianIk3D(Settings value) : settings(std::move(value)) {
     if (!std::isfinite(settings.damping) || settings.damping < kMinDamping) {
         throw std::invalid_argument("A chain of damped least squares needs a damping of at least 0.01 meters.");
     }
+
+    BoneChain3D::requirePole(settings.pole);
 }
 
 void JacobianIk3D::bind(const Skeleton3D& skeleton) {
@@ -35,6 +37,11 @@ void JacobianIk3D::bind(const Skeleton3D& skeleton) {
 void JacobianIk3D::apply(ModifierPose3D& pose) {
     const math::Vec3 goal = pose.resolve(getTarget()).position;
     const std::size_t tip = settings.chain.getBones().back();
+    if (!settings.pole.isZero()) {
+        settings.chain.bendTowardPole(pose, goal, settings.pole);
+        settings.limits.clamp(pose, settings.chain);
+    }
+
     for (std::size_t pass = 0; pass < settings.iterations; ++pass) {
         const math::Vec3 error = goal - pose.getModel(tip).position;
         if (error.getLength() <= settings.tolerance) {
@@ -75,11 +82,12 @@ void JacobianIk3D::step(ModifierPose3D& pose, math::Vec3 error) {
 }
 
 std::shared_ptr<JacobianIk3D> JacobianIk3D::read(const core::JsonReader& description) {
-    description.requireObject({"kind", "root", "tip", "iterations", "tolerance", "damping", "limits"});
+    description.requireObject({"kind", "root", "tip", "iterations", "tolerance", "damping", "pole", "limits"});
     Settings value{.chain = BoneChain3D::read(description)};
     value.iterations = description.readWhole<std::size_t>("iterations", value.iterations);
     value.tolerance = description.readFloat("tolerance", value.tolerance);
     value.damping = description.readFloat("damping", value.damping);
+    value.pole = BoneChain3D::readPole(description);
     value.limits = ChainLimits3D::read(description);
     return std::make_shared<JacobianIk3D>(std::move(value));
 }

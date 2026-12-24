@@ -19,6 +19,8 @@ CcdIk3D::CcdIk3D(Settings value) : settings(std::move(value)) {
     if (!std::isfinite(settings.tolerance) || settings.tolerance <= 0.0F) {
         throw std::invalid_argument("A chain of cyclic coordinate descent needs a tolerance above zero meters.");
     }
+
+    BoneChain3D::requirePole(settings.pole);
 }
 
 void CcdIk3D::bind(const Skeleton3D& skeleton) {
@@ -30,6 +32,11 @@ void CcdIk3D::apply(ModifierPose3D& pose) {
     const math::Vec3 goal = pose.resolve(getTarget()).position;
     const std::span<const std::size_t> bones = settings.chain.getBones();
     const std::size_t tip = bones.back();
+    if (!settings.pole.isZero()) {
+        settings.chain.bendTowardPole(pose, goal, settings.pole);
+        settings.limits.clamp(pose, settings.chain);
+    }
+
     for (std::size_t pass = 0; pass < settings.iterations; ++pass) {
         if ((pose.getModel(tip).position - goal).getLength() <= settings.tolerance) {
             return;
@@ -51,10 +58,11 @@ void CcdIk3D::apply(ModifierPose3D& pose) {
 }
 
 std::shared_ptr<CcdIk3D> CcdIk3D::read(const core::JsonReader& description) {
-    description.requireObject({"kind", "root", "tip", "iterations", "tolerance", "limits"});
+    description.requireObject({"kind", "root", "tip", "iterations", "tolerance", "pole", "limits"});
     Settings value{.chain = BoneChain3D::read(description)};
     value.iterations = description.readWhole<std::size_t>("iterations", value.iterations);
     value.tolerance = description.readFloat("tolerance", value.tolerance);
+    value.pole = BoneChain3D::readPole(description);
     value.limits = ChainLimits3D::read(description);
 
     return std::make_shared<CcdIk3D>(std::move(value));

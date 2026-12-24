@@ -36,6 +36,9 @@ class ChainLimits3D final {
     // Keeps the joint at a place of the chain within its limit, if it has one.
     void clamp(ModifierPose3D& pose, std::size_t index, std::size_t bone) const;
 
+    // Keeps every joint of a bound chain within its limit, from the root down.
+    void clamp(ModifierPose3D& pose, const BoneChain3D& chain) const;
+
     // Reads the key `limits`, an object of joint limits by the names of bones, of a description.
     [[nodiscard]] static ChainLimits3D read(const core::JsonReader& description);
 

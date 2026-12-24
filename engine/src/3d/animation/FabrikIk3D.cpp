@@ -19,6 +19,8 @@ FabrikIk3D::FabrikIk3D(Settings value) : settings(std::move(value)) {
     if (!std::isfinite(settings.tolerance) || settings.tolerance <= 0.0F) {
         throw std::invalid_argument("A chain of forward and backward reaching needs a tolerance above zero meters.");
     }
+
+    BoneChain3D::requirePole(settings.pole);
 }
 
 void FabrikIk3D::bind(const Skeleton3D& skeleton) {
@@ -28,6 +30,11 @@ void FabrikIk3D::bind(const Skeleton3D& skeleton) {
 }
 
 void FabrikIk3D::apply(ModifierPose3D& pose) {
+    const math::Vec3 goal = pose.resolve(getTarget()).position;
+    if (!settings.pole.isZero()) {
+        settings.chain.bendTowardPole(pose, goal, settings.pole);
+    }
+
     const std::span<const std::size_t> bones = settings.chain.getBones();
     for (std::size_t index = 0; index < bones.size(); ++index) {
         points[index] = pose.getModel(bones[index]).position;
@@ -37,7 +44,7 @@ void FabrikIk3D::apply(ModifierPose3D& pose) {
         lengths[index] = (points[index + 1] - points[index]).getLength();
     }
 
-    reach(pose.resolve(getTarget()).position);
+    reach(goal);
     settings.chain.aim(pose, points);
 }
 
@@ -76,10 +83,11 @@ math::Vec3 FabrikIk3D::place(math::Vec3 from, math::Vec3 toward, float length) {
 }
 
 std::shared_ptr<FabrikIk3D> FabrikIk3D::read(const core::JsonReader& description) {
-    description.requireObject({"kind", "root", "tip", "iterations", "tolerance"});
+    description.requireObject({"kind", "root", "tip", "iterations", "tolerance", "pole"});
     Settings value{.chain = BoneChain3D::read(description)};
     value.iterations = description.readWhole<std::size_t>("iterations", value.iterations);
     value.tolerance = description.readFloat("tolerance", value.tolerance);
+    value.pole = BoneChain3D::readPole(description);
     return std::make_shared<FabrikIk3D>(std::move(value));
 }
 

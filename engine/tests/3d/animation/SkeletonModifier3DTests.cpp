@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -263,6 +264,27 @@ TEST_F(SkeletonModifier3DTest, ReachesWithDampedLeastSquaresByTurningEveryJointA
     EXPECT_LE(limited.pose.getLocalTransforms()[1].rotation.getAngle(), 0.3F + 1e-3F);
 
     EXPECT_THROW(JacobianIk3D({.chain = BoneChain3D("Shoulder", "Tip"), .damping = 0.001F}), std::invalid_argument);
+}
+
+// No pass bends a chain that lies straight for a target on its line, so the pole picks the side, and a pole on the other side turns the bent chain over without moving its tip.
+TEST_F(SkeletonModifier3DTest, BendsAStraightChainTowardThePoleToReachATargetOnItsLine) {
+    // clang-format off
+    const std::array<std::pair<const char*, std::function<std::shared_ptr<SkeletonModifier3D>(math::Vec3)>>, 3> solvers{{
+        {"ccd", [](math::Vec3 pole) { return std::make_shared<CcdIk3D>(CcdIk3D::Settings{.chain = BoneChain3D("Shoulder", "Tip"), .pole = pole}); }},
+        {"fabrik", [](math::Vec3 pole) { return std::make_shared<FabrikIk3D>(FabrikIk3D::Settings{.chain = BoneChain3D("Shoulder", "Tip"), .pole = pole}); }},
+        {"jacobian", [](math::Vec3 pole) { return std::make_shared<JacobianIk3D>(JacobianIk3D::Settings{.chain = BoneChain3D("Shoulder", "Tip"), .pole = pole}); }},
+    }};
+    // clang-format on
+    for (const auto& [name, make] : solvers) {
+        SCOPED_TRACE(name);
+        Posed posed(arm());
+        for (const float side : {1.0F, -1.0F}) {
+            posed.run(*make({0.0F, side, 0.0F}), {1.5F, 0.0F, 0.0F});
+            expectNear(posed.positionOf(3), {1.5F, 0.0F, 0.0F}, 2e-3F);
+            EXPECT_GT(posed.positionOf(1).y * side, 0.5F);
+            EXPECT_GT(posed.positionOf(2).y * side, 0.5F);
+        }
+    }
 }
 
 TEST_F(SkeletonModifier3DTest, LaysAChainAlongACurveFromItsRootToTheTarget) {

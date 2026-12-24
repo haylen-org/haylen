@@ -90,10 +90,7 @@ std::shared_ptr<TwoBoneIk3D> TwoBoneIk3D::read(const core::JsonReader& descripti
 
 TwoBoneIk3D::Settings TwoBoneIk3D::readSettings(const core::JsonReader& description) {
     Settings value{.upper = description.at("upper").readText(), .middle = description.at("middle").readText(), .end = description.at("end").readText()};
-    if (const std::optional<core::JsonReader> pole = description.find("pole")) {
-        value.pole = pole->readVec3();
-    }
-
+    value.pole = BoneChain3D::readPole(description);
     value.matchRotation = description.readBool("matchRotation", false);
     return value;
 }

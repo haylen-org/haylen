@@ -44,6 +44,13 @@ void ChainLimits3D::clamp(ModifierPose3D& pose, std::size_t index, std::size_t b
     pose.setLocal(bone, local);
 }
 
+void ChainLimits3D::clamp(ModifierPose3D& pose, const BoneChain3D& chain) const {
+    const std::span<const std::size_t> bones = chain.getBones();
+    for (std::size_t index = 0; index + 1 < bones.size(); ++index) {
+        clamp(pose, index, bones[index]);
+    }
+}
+
 ChainLimits3D ChainLimits3D::read(const core::JsonReader& description) {
     std::map<std::string, JointLimit3D, std::less<>> value;
     if (const std::optional<core::JsonReader> limits = description.find("limits")) {
