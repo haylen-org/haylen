@@ -40,6 +40,10 @@ bool DeviceSupport3D::cullsCopies() const noexcept {
     return tier == Tier3D::Modern && capabilities.compute && capabilities.indirectBuffers && capabilities.maxComputeStorageBuffers >= 4;
 }
 
+bool DeviceSupport3D::listsLights() const noexcept {
+    return tier == Tier3D::Modern && capabilities.compute;
+}
+
 bool DeviceSupport3D::drawsMotion() const noexcept {
     return capabilities.getFormat(ViewEffect3D::kMotionFormat).render;
 }

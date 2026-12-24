@@ -941,6 +941,37 @@ struct Renderer3D::State {
     [[nodiscard]] bool waitsForShaders();
     [[nodiscard]] bool waitsForCaster(gpu::Device::Pipeline pipeline, std::uint32_t casterBits);
     void loadShaders();
+    void loadTiles();
+    void loadClusters();
+    void loadPreskinning();
+    void loadCulling();
+    void loadExposure();
+    void loadResolve();
+    void forgetReady();
+    void forgetScenes();
+    void forgetEdges();
+    void collectEdges();
+    void beginShadows();
+    void forgetShadows();
+    void endShadows();
+    void resizeAgain();
+    void forgetCaptures();
+    void dropEndedCaptures();
+    void finishSkyFace();
+    void forgetPicks();
+    void dropEndedPicks();
+    void forgetPreparations();
+    void dropEndedPreparations();
+    void dropQualityJobs();
+    void addQualityJob(const ViewState3D& view);
+    void beginCaps();
+    void beginDepths();
+    void forgetPairs();
+    void uploadDebugLines();
+    void fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn);
+    void showApp(bool shown);
+    [[nodiscard]] std::size_t addTransition(const Transition& transition);
+    void endTransitions();
     void loadLtcTable();
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
 
@@ -1432,8 +1463,7 @@ struct Renderer3D::State {
     DrawBinder3D binder;
     SurfacePipelines3D pipelines;
 
-    // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
-    bool computesClusters = false;
+    // The programs that list the lights of the clusters of the views on a device whose `DeviceSupport3D::listsLights` says so.
     std::optional<graphics::Shader> clustersShader;
 
     // The compute program that bends the skinned and morphed casters of the shadow maps once for every pose, on a device that `MeshDeformation3D::preskins` names while the app keeps the package `preskin3d`.
@@ -1586,6 +1616,8 @@ struct Renderer3D::State {
     bool pickSceneCleared = false;
     graphics::RenderTarget pickTarget;
     core::LifetimeSource reading;
+    core::LifetimeSource captureReads;
+    core::LifetimeSource pickReads;
 
     // The render targets whose depth a view of the frame wrote, which the first view of the frame clears, and the view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
     std::vector<graphics::RenderTarget> depthTargets;
@@ -1621,7 +1653,6 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
     };
     // clang-format on
     shared.device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = refill}, reading.getLifetime());
-    computesClusters = shared.deviceSupport.getTier() == Tier3D::Modern && shared.device.getGpu().getCapabilities().compute;
     startAdaptation();
 }
 
@@ -1640,13 +1671,12 @@ void Renderer3D::State::forgetImages() {
     }
 
     shared.buffers.clear();
-    readyPrograms.clear();
+    forgetReady();
     lightmapBakes.forget();
-    traceMeshes.reset();
-    meshEdges.clear();
+    forgetScenes();
+    forgetEdges();
     shadowCache.forgetDrawn();
-    shadowsHeld = 0;
-    pickSceneCleared = false;
+    forgetShadows();
     anchors.forgetMeasures();
     environments.forgetReads();
     decalAtlas.forgetCopies();
@@ -1656,6 +1686,46 @@ void Renderer3D::State::forgetImages() {
     radianceVolumes.forget();
     impostors.forget();
     sessions.forget();
+    forgetCaptures();
+    forgetPicks();
+    forgetPreparations();
+}
+
+void Renderer3D::State::forgetReady() {
+    readyPrograms.clear();
+}
+
+void Renderer3D::State::forgetScenes() {
+    traceMeshes.reset();
+}
+
+void Renderer3D::State::forgetEdges() {
+    meshEdges.clear();
+}
+
+void Renderer3D::State::collectEdges() {
+    meshEdges.collect(shared.frame);
+}
+
+void Renderer3D::State::beginShadows() {
+    localDrawn = false;
+    localShadowsWait = false;
+    preparedShadowsWait = false;
+}
+
+void Renderer3D::State::forgetShadows() {
+    shadowsHeld = 0;
+}
+
+void Renderer3D::State::endShadows() {
+    shadowsHeld = 0;
+}
+
+void Renderer3D::State::resizeAgain() {
+    shadowMapSize = 0;
+}
+
+void Renderer3D::State::forgetCaptures() {
     if (!captures.empty()) {
         CaptureJob& job = captures.front();
         job.step = CaptureStep::Measure;
@@ -1668,24 +1738,94 @@ void Renderer3D::State::forgetImages() {
     if (!skies.empty()) {
         skies.front().drawn = 0;
     }
+}
 
+void Renderer3D::State::dropEndedCaptures() {
+    std::erase_if(captures, [](const CaptureJob& job) { return job.owner.isEnded(); });
+    std::erase_if(skies, [](const SkyJob& job) { return job.owner.isEnded(); });
+}
+
+void Renderer3D::State::finishSkyFace() {
+    if (!skies.empty()) {
+        ++skies.front().drawn;
+    }
+}
+
+void Renderer3D::State::forgetPicks() {
+    pickSceneCleared = false;
     for (PickJob& job : picks) {
         if (job.step == PickStep::Reading) {
             job.step = PickStep::Drawing;
             job.number = ++shared.captureNumber;
         }
     }
+}
 
+void Renderer3D::State::dropEndedPicks() {
+    std::erase_if(picks, [](const PickJob& job) { return job.owner.isEnded(); });
+}
+
+void Renderer3D::State::forgetPreparations() {
     for (PreparationJob& job : preparations) {
         job.ready = 0;
     }
 
     // The programs that a change of the quality prepared went with the device, so its views prepare again.
     if (shared.qualityChange) {
-        std::erase_if(preparations, [](const PreparationJob& job) { return job.forQuality; });
+        dropQualityJobs();
         shared.qualityChange->collected = false;
         shared.qualityChange->programs.clear();
     }
+}
+
+void Renderer3D::State::dropEndedPreparations() {
+    std::erase_if(preparations, [](const PreparationJob& job) { return job.owner.isEnded(); });
+}
+
+void Renderer3D::State::dropQualityJobs() {
+    std::erase_if(preparations, [](const PreparationJob& job) { return job.forQuality; });
+}
+
+void Renderer3D::State::addQualityJob(const ViewState3D& view) {
+    PreparationJob job = makePreparation(view, gatherPrograms(*view.world, std::nullopt));
+    job.forQuality = true;
+    preparations.push_back(std::move(job));
+}
+
+void Renderer3D::State::beginCaps() {
+    capQuads.clear();
+}
+
+void Renderer3D::State::beginDepths() {
+    depthTargets.clear();
+}
+
+void Renderer3D::State::forgetPairs() {
+    eyePairs.clear();
+}
+
+void Renderer3D::State::uploadDebugLines() {
+    debugLines.begin();
+    for (std::size_t index = 0; index < shared.viewCount; ++index) {
+        gatherDebugLines(shared.views[index]);
+    }
+
+    debugLines.upload(shared.device);
+}
+
+void Renderer3D::State::showApp(bool shown) {
+    appShown = shown;
+}
+
+std::size_t Renderer3D::State::addTransition(const Transition& transition) {
+    transitions.push_back({.transition = transition, .area = shared.getDestination(shared.composer.getCurrentDestination())});
+    return transitions.size() - 1;
+}
+
+void Renderer3D::State::endTransitions() {
+    transitions.clear();
+    lensImages.resize(lenses.size());
+    lenses.clear();
 }
 
 // The face of a cap takes the record of its instance with the matrices of its quad, whose vertices no skin bends.
@@ -1953,19 +2093,37 @@ bool Renderer3D::State::waitsForCaster(gpu::Device::Pipeline pipeline, std::uint
 // The programs are made once the shader packages of 3D are read, before the first view draws, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
 void Renderer3D::State::loadShaders() {
     variants.loadSurfaces();
+    loadTiles();
+    loadClusters();
+    loadPreskinning();
+    loadCulling();
+    extensions.loadToneMappings();
+    loadExposure();
+    loadResolve();
+    loadLtcTable();
+}
+
+void Renderer3D::State::loadTiles() {
     tilesShader = shared.shaders.get("shadowtiles3d");
     tilesShader->prepare(shared.device);
-    if (computesClusters) {
+}
+
+void Renderer3D::State::loadClusters() {
+    if (shared.deviceSupport.listsLights()) {
         clustersShader = shared.shaders.get("clusters3d");
         clustersShader->prepare(shared.device);
     }
+}
 
+void Renderer3D::State::loadPreskinning() {
     if (MeshDeformation3D::preskins(shared.device.getGpu().getCapabilities()) && !shared.shaders.getFeatures().findMissingPackage(kPreskinProgram)) {
         graphics::Shader shader = shared.shaders.get(kPreskinProgram);
         shader.prepare(shared.device);
         preskinProgram.emplace(shared.device, std::move(shader), kPreskinProgram);
     }
+}
 
+void Renderer3D::State::loadCulling() {
     if (shared.deviceSupport.cullsCopies()) {
         graphics::Shader shader = shared.shaders.get("culling3d");
         shader.prepare(shared.device);
@@ -1973,16 +2131,18 @@ void Renderer3D::State::loadShaders() {
             cullingPrograms.emplace_back(shared.device, shader, name);
         }
     }
+}
 
+void Renderer3D::State::loadExposure() {
     exposureShader = shared.shaders.get("exposure3d");
-    extensions.loadToneMappings();
     exposureShader->prepare(shared.device);
+}
+
+void Renderer3D::State::loadResolve() {
     if (shared.device.getGpu().getCapabilities().multisampledTextures) {
         resolveShader = shared.shaders.get("resolve3d");
         resolveShader->prepare(shared.device);
     }
-
-    loadLtcTable();
 }
 
 // The table splits into its two layers of floats, the inverse matrices and the amplitudes, which lit surfaces blend between the cells themselves, so the table takes no texture unit of their own: a storage buffer on the modern tier, and the first rows of the data image of each view on the portable tier.
@@ -5568,7 +5728,7 @@ void Renderer3D::State::placeDepth(ViewState3D& view) const {
 // The frame thread owns the buffers and the programs of the GPU, so it makes them and asks whether they compiled before the views choose their lights on the workers.
 void Renderer3D::State::prepareLightCulling(ViewState3D& view) {
     view.culledLights = false;
-    if (!computesClusters || view.picks) {
+    if (!shared.deviceSupport.listsLights() || view.picks) {
         return;
     }
 
@@ -10932,7 +11092,7 @@ void Renderer3D::State::readCapture(CaptureJob& job) {
         const CaptureCallback done = std::move(running.done);
         captures.erase(captures.begin());
         done(std::move(capture));
-    }, reading.getLifetime());
+    }, captureReads.getLifetime());
     // clang-format on
 }
 
@@ -11396,9 +11556,7 @@ void Renderer3D::State::prepareQuality() {
         }
 
         shared.qualityChange->programs.push_back(programs);
-        PreparationJob job = makePreparation(view, gatherPrograms(*view.world, std::nullopt));
-        job.forQuality = true;
-        preparations.push_back(std::move(job));
+        addQualityJob(view);
     }
 }
 
@@ -11415,13 +11573,13 @@ void Renderer3D::State::finishQualityChange() {
     }
 
     const RendererState3D::QualityChange change = *std::exchange(shared.qualityChange, std::nullopt);
-    std::erase_if(preparations, [](const PreparationJob& job) { return job.forQuality; });
+    dropQualityJobs();
     if (ended) {
         return;
     }
 
     shared.quality = change.value;
-    shadowMapSize = 0;
+    resizeAgain();
     ++shared.qualityVersion;
     startAdaptation();
     if (change.done) {
@@ -12102,7 +12260,7 @@ void Renderer3D::State::renderPick(ViewState3D& view) {
     // clang-format off
     shared.device.readTargetLight(job.texels, [this, number = job.number](const core::Result<graphics::Device::TargetLight>& texels) {
         answerPick(number, texels);
-    }, reading.getLifetime());
+    }, pickReads.getLifetime());
     // clang-format on
 }
 
@@ -12171,12 +12329,10 @@ void Renderer3D::drawCaptures(bool appShown) {
         throw std::logic_error("The captures of 3D views draw only while the frame draws.");
     }
 
-    current.appShown = appShown;
-
-    std::erase_if(current.captures, [](const State::CaptureJob& job) { return job.owner.isEnded(); });
-    std::erase_if(current.skies, [](const State::SkyJob& job) { return job.owner.isEnded(); });
-    std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
-    std::erase_if(current.picks, [](const State::PickJob& job) { return job.owner.isEnded(); });
+    current.showApp(appShown);
+    current.dropEndedCaptures();
+    current.dropEndedPreparations();
+    current.dropEndedPicks();
     current.lightmapBakes.collect();
     current.lightmapBakes.deliver();
     const bool captures = isCapturing() || isCapturingProbes() || isBakingImpostors() || isBakingLightmaps();
@@ -12573,8 +12729,7 @@ void Renderer3D::drawTransition(const Transition& transition) {
         return;
     }
 
-    current.transitions.push_back({.transition = transition, .area = current.shared.getDestination(current.shared.composer.getCurrentDestination())});
-    current.shared.composer.addEntry(*this, State::kTransitionEntry + current.transitions.size() - 1, 0);
+    current.shared.composer.addEntry(*this, State::kTransitionEntry + current.addTransition(transition), 0);
 }
 
 void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options) {
@@ -12929,9 +13084,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
 void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->shared.drawing = true;
     state->waitedForShaders = false;
-    state->localDrawn = false;
-    state->localShadowsWait = false;
-    state->preparedShadowsWait = false;
+    state->beginShadows();
     state->binder.forgetParameters();
     state->shared.stats = {};
     state->shared.degradations.begin();
@@ -12947,7 +13100,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->impostors.collect();
     state->lightmapBakes.collect();
     state->variants.collectSubstitutes();
-    state->meshEdges.collect(state->shared.frame);
+    state->collectEdges();
 }
 
 void Renderer3D::closeEntry() {}
@@ -12956,7 +13109,7 @@ void Renderer3D::closeEntry() {}
 void Renderer3D::prepare(graphics::FrameComposer&) {
     State& current = *state;
     current.shared.drawing = false;
-    current.capQuads.clear();
+    current.beginCaps();
 
     // The parts of the worlds place their instances first, which may make meshes and write textures that the frame uploads next.
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
@@ -13200,13 +13353,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         }
     }
 
-    current.debugLines.begin();
-    for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
-        ViewState3D& view = current.shared.views[index];
-        current.gatherDebugLines(view);
-    }
-
-    current.debugLines.upload(current.shared.device);
+    current.uploadDebugLines();
 
     // The views of cells reach no destination of the frame, so their passes join the graph here, before those of every entry, and whatever draws their images in the frame shows them as they are now.
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
@@ -13600,7 +13747,7 @@ void Renderer3D::setQuality(const Quality3D& value, QualityCallback done, core::
     value.check(current.shared.shaders.getFeatures(), current.shared.lightBudget);
     const QualityCallback guarded = done ? owner.guard(std::move(done)) : QualityCallback();
     const std::optional<RendererState3D::QualityChange> replaced = std::exchange(current.shared.qualityChange, RendererState3D::QualityChange{.value = value, .done = guarded, .owner = std::move(owner)});
-    std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.forQuality; });
+    current.dropQualityJobs();
     if (replaced && replaced->done) {
         replaced->done(false);
     }
@@ -14016,20 +14163,15 @@ void Renderer3D::setDrawings(debug::DrawingsClient value) {
 }
 
 // A drawer whose owner ended leaves the drawings before they fill the views of the frame, and a capture draws no debug drawing.
-void Renderer3D::drawDebug(const DebugDrawer& mark) {
-    State& current = *state;
-    if (!current.shared.drawing) {
-        throw std::logic_error("The debug drawings of 3D views draw only while the frame draws.");
-    }
-
+void Renderer3D::State::fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn) {
     // clang-format off
-    std::erase_if(current.debugDrawers, [&current](const std::shared_ptr<State::DebugDrawerEntry>& entry) {
+    std::erase_if(debugDrawers, [this](const std::shared_ptr<DebugDrawerEntry>& entry) {
         if (!entry->owner.isEnded()) {
             return false;
         }
 
-        if (entry->handle != 0 && current.drawings.isPresent()) {
-            current.drawings.remove(std::exchange(entry->handle, 0));
+        if (entry->handle != 0 && drawings.isPresent()) {
+            drawings.remove(std::exchange(entry->handle, 0));
         }
 
         entry->state = nullptr;
@@ -14037,31 +14179,39 @@ void Renderer3D::drawDebug(const DebugDrawer& mark) {
     });
     // clang-format on
 
-    for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
-        ViewState3D& view = current.shared.views[index];
+    for (std::size_t index = 0; index < shared.viewCount; ++index) {
+        ViewState3D& view = shared.views[index];
         if (view.capture != 0) {
             continue;
         }
 
-        view.debug->append(debugDraw);
-        if (!current.drawings.isPresent()) {
+        view.debug->append(drawn);
+        if (!drawings.isPresent()) {
             continue;
         }
 
-        current.filling = view.debug.get();
+        filling = view.debug.get();
         try {
-            current.drawings.draw(view.debug->getClient());
+            drawings.draw(view.debug->getClient());
             if (mark) {
                 mark(*view.debug);
             }
         } catch (...) {
-            current.filling = nullptr;
+            filling = nullptr;
             throw;
         }
 
-        current.filling = nullptr;
-        current.postDebugLabels(view);
+        filling = nullptr;
+        postDebugLabels(view);
     }
+}
+
+void Renderer3D::drawDebug(const DebugDrawer& mark) {
+    if (!state->shared.drawing) {
+        throw std::logic_error("The debug drawings of 3D views draw only while the frame draws.");
+    }
+
+    state->fillDrawings(mark, debugDraw);
 }
 
 // The labels of a view on the screen go to the drawings at the point of the screen where the camera without jitter sees them, in design units, unless they lie behind the camera or outside the view.
@@ -14098,9 +14248,7 @@ void Renderer3D::endFrame() noexcept {
     current.sessions.endFrame(current.shared.frame);
     current.endMotion();
     current.shared.parameters.keepDrawn();
-    current.transitions.clear();
-    current.lensImages.resize(current.lenses.size());
-    current.lenses.clear();
+    current.endTransitions();
     current.prepareQuality();
     current.prepareComing();
     current.settling = false;
@@ -14123,8 +14271,8 @@ void Renderer3D::endFrame() noexcept {
             } else {
                 current.lightProbeGrids.finishFace(view.probeFace->index, waited);
             }
-        } else if (committed && view.skyFace && !current.skies.empty() && !view.waiting) {
-            ++current.skies.front().drawn;
+        } else if (committed && view.skyFace && !view.waiting) {
+            current.finishSkyFace();
         } else if (committed && view.prepares) {
             current.finishPreparedFrame(view);
         } else if (committed && view.capture != 0 && !view.picks && !current.captures.empty() && !view.waiting) {
@@ -14162,9 +14310,9 @@ void Renderer3D::endFrame() noexcept {
     current.shared.viewCount = 0;
     current.numberedViews = 0;
     current.waitingCells.clear();
-    current.eyePairs.clear();
-    current.depthTargets.clear();
-    current.shadowsHeld = 0;
+    current.forgetPairs();
+    current.beginDepths();
+    current.endShadows();
     for (WorldBuffer3D& buffer : current.shared.buffers) {
         buffer.drawn = false;
     }
