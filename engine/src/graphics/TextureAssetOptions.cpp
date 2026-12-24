@@ -8,6 +8,7 @@
 
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/graphics/UnsupportedError.hpp"
 
 namespace haylen::graphics {
 
@@ -96,7 +97,7 @@ std::optional<int> TextureAssetOptions::readAnisotropy(const core::Json& options
 
 void TextureAssetOptions::checkAnisotropy(int anisotropy, int most) {
     if (anisotropy < 1 || anisotropy > most) {
-        throw std::invalid_argument(std::format("The texture option \"anisotropy\" takes from 1 to {} samples on this device, not {}.", most, anisotropy));
+        throw UnsupportedError(std::format("The texture option \"anisotropy\" takes from 1 to {} samples on this device, not {}.", most, anisotropy));
     }
 }
 

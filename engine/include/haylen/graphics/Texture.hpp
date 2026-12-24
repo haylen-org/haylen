@@ -11,6 +11,10 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::graphics {
 
 class TextureResource;
@@ -124,6 +128,8 @@ class Texture final {
 
     // The name of a type of texture from `core::EnumNames<gpu::Device::TextureType>::kNames`: `flat`, `array`, `volume`, `cube` or `cubeArray`.
     [[nodiscard]] static std::string_view typeName(gpu::Device::TextureType value) noexcept;
+
+    static void describe(core::TypeBuilder<Texture>& type);
 
     [[nodiscard]] bool isValid() const noexcept {
         return resource != nullptr;

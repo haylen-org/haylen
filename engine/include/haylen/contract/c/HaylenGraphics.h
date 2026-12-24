@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b36f6f9b8b2342bdb80573e1a8afe5d7b8d6ed5457af2899518c0901a6fee2b6`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f08d08a5d7f4084444d113aa4764e80ff80bc100c38496678deb14f5a10dfd2b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenGpu.h"
 #include "haylen/contract/c/HaylenIo.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
@@ -138,6 +139,266 @@ typedef struct HaylenGraphicsPresenterFrame {
 
 // The id of the type of `HaylenGraphicsPresenterFrame`, the hash of `haylen.graphics.Presenter.Frame`.
 static const uint64_t HAYLEN_GRAPHICS_PRESENTER_FRAME_TYPE = 0xFECF4E4529CF3A7AULL;
+
+// How the pixels of a texture change.
+enum HaylenGraphicsTexturesUsage { HAYLEN_GRAPHICS_TEXTURES_USAGE_FIXED = 0, HAYLEN_GRAPHICS_TEXTURES_USAGE_DYNAMIC = 1, HAYLEN_GRAPHICS_TEXTURES_USAGE_STORAGE = 2 };
+
+// How a lookup reads a texture between its pixels.
+enum HaylenGraphicsTexturesFilter { HAYLEN_GRAPHICS_TEXTURES_FILTER_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_FILTER_NEAREST = 1, HAYLEN_GRAPHICS_TEXTURES_FILTER_LINEAR = 2 };
+
+// What a lookup reads outside a texture along an axis.
+enum HaylenGraphicsTexturesWrap { HAYLEN_GRAPHICS_TEXTURES_WRAP_CLAMP = 0, HAYLEN_GRAPHICS_TEXTURES_WRAP_REPEAT = 1, HAYLEN_GRAPHICS_TEXTURES_WRAP_MIRROR = 2, HAYLEN_GRAPHICS_TEXTURES_WRAP_BORDER = 3 };
+
+// The color that a lookup with the wrap `border` reads outside a texture.
+enum HaylenGraphicsTexturesBorderColor { HAYLEN_GRAPHICS_TEXTURES_BORDER_COLOR_TRANSPARENT_BLACK = 0, HAYLEN_GRAPHICS_TEXTURES_BORDER_COLOR_OPAQUE_BLACK = 1, HAYLEN_GRAPHICS_TEXTURES_BORDER_COLOR_OPAQUE_WHITE = 2 };
+
+// What the values of a texture are.
+enum HaylenGraphicsTexturesColorSpace { HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_SRGB = 1, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_DISPLAY_P3 = 2, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_LINEAR = 3 };
+
+// Whether a texture keeps smaller copies of itself, which a draw smaller than the texture samples.
+enum HaylenGraphicsTexturesMipmaps { HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_NONE = 1, HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_KEEP = 2 };
+
+// How the colors of a KTX2 file in a format of sRGB reach the shaders.
+enum HaylenGraphicsTexturesImageSampling { HAYLEN_GRAPHICS_TEXTURES_IMAGE_SAMPLING_ENCODED = 0, HAYLEN_GRAPHICS_TEXTURES_IMAGE_SAMPLING_DECODED = 1 };
+
+// How a decode ended.
+enum HaylenGraphicsTexturesOutcome { HAYLEN_GRAPHICS_TEXTURES_OUTCOME_COMPLETED = 0, HAYLEN_GRAPHICS_TEXTURES_OUTCOME_FAILED = 1 };
+
+// How the pixels of an imported frame reached the GPU.
+enum HaylenGraphicsTexturesImportState { HAYLEN_GRAPHICS_TEXTURES_IMPORT_STATE_SHARED = 0, HAYLEN_GRAPHICS_TEXTURES_IMPORT_STATE_COPIED = 1 };
+
+// How a texture samples and what the engine keeps of it. A struct of zeros is the default of the engine: hard pixels, clamped at the edges.
+typedef struct HaylenGraphicsTexturesSettings {
+    HaylenStruct header;
+    uint32_t filter;
+    uint32_t minFilter;
+    uint32_t mipFilter;
+    uint32_t wrapU;
+    uint32_t wrapV;
+    uint32_t wrapW;
+    uint32_t borderColor;
+    uint32_t mipmaps;
+    uint32_t anisotropy;
+    float lodBias;
+    float minLod;
+    float maxLod;
+    uint32_t colorSpace;
+    bool discardContent;
+    bool quietLoss;
+} HaylenGraphicsTexturesSettings;
+
+// The id of the type of `HaylenGraphicsTexturesSettings`, the hash of `haylen.graphics.Textures.Settings`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_SETTINGS_TYPE = 0xDEA39D6C5ADF3672ULL;
+
+// What a texture is made of. Levels fill it with pixels, and without levels every pixel takes the color `fill`.
+typedef struct HaylenGraphicsTexturesOptions {
+    HaylenStruct header;
+    uint32_t type;
+    uint32_t width;
+    uint32_t height;
+    uint32_t layers;
+    uint32_t depth;
+    uint32_t format;
+    const HaylenBytes* levels;
+    size_t levelsCount;
+    HaylenColor fill;
+    uint32_t usage;
+    HaylenGraphicsTexturesSettings settings;
+    HaylenString label;
+} HaylenGraphicsTexturesOptions;
+
+// The id of the type of `HaylenGraphicsTexturesOptions`, the hash of `haylen.graphics.Textures.Options`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_OPTIONS_TYPE = 0x5FA56D813DA772BBULL;
+
+// How `decode` makes a texture of an image file.
+typedef struct HaylenGraphicsTexturesDecodeOptions {
+    HaylenStruct header;
+    HaylenGraphicsTexturesSettings settings;
+    uint32_t sampling;
+    uint32_t usage;
+    HaylenHandle into;
+    HaylenString label;
+} HaylenGraphicsTexturesDecodeOptions;
+
+// The id of the type of `HaylenGraphicsTexturesDecodeOptions`, the hash of `haylen.graphics.Textures.DecodeOptions`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_DECODE_OPTIONS_TYPE = 0xEB15C278DFCD46B1ULL;
+
+// How a decode ended.
+typedef struct HaylenGraphicsTexturesDecoded {
+    HaylenStruct header;
+    uint32_t outcome;
+    HaylenHandle texture;
+    HaylenString message;
+} HaylenGraphicsTexturesDecoded;
+
+// The id of the type of `HaylenGraphicsTexturesDecoded`, the hash of `haylen.graphics.Textures.Decoded`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_DECODED_TYPE = 0xB74B77BF28F8FCB7ULL;
+
+// The range of a texture that a view shows.
+typedef struct HaylenGraphicsTexturesViewOptions {
+    HaylenStruct header;
+    uint32_t type;
+    uint32_t mipLevel;
+    uint32_t mipLevels;
+    uint32_t layer;
+    uint32_t layers;
+} HaylenGraphicsTexturesViewOptions;
+
+// The id of the type of `HaylenGraphicsTexturesViewOptions`, the hash of `haylen.graphics.Textures.ViewOptions`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_VIEW_OPTIONS_TYPE = 0x9237FC1595FB2104ULL;
+
+// New pixels for a region of one layer of a dynamic texture.
+typedef struct HaylenGraphicsTexturesUpdate {
+    HaylenStruct header;
+    uint32_t layer;
+    uint32_t x;
+    uint32_t y;
+    uint32_t width;
+    uint32_t height;
+    uint32_t rowBytes;
+    HaylenBytes pixels;
+} HaylenGraphicsTexturesUpdate;
+
+// The id of the type of `HaylenGraphicsTexturesUpdate`, the hash of `haylen.graphics.Textures.Update`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_UPDATE_TYPE = 0x68B22C673C9D86CEULL;
+
+// An image of pixels in `rgba8`.
+typedef struct HaylenGraphicsTexturesImage {
+    HaylenStruct header;
+    uint32_t width;
+    uint32_t height;
+    HaylenBytes pixels;
+} HaylenGraphicsTexturesImage;
+
+// The id of the type of `HaylenGraphicsTexturesImage`, the hash of `haylen.graphics.Textures.Image`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_IMAGE_TYPE = 0xDFAC495D65132804ULL;
+
+// The buffer of a frame that the engine let go of, which `importImage` reports.
+typedef struct HaylenGraphicsTexturesReleased {
+    HaylenStruct header;
+    uint64_t handle;
+} HaylenGraphicsTexturesReleased;
+
+// The id of the type of `HaylenGraphicsTexturesReleased`, the hash of `haylen.graphics.Textures.Released`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_RELEASED_TYPE = 0xDD9D617C42D13C10ULL;
+
+// What a texture is now.
+typedef struct HaylenGraphicsTexturesDescription {
+    HaylenStruct header;
+    uint32_t type;
+    uint32_t width;
+    uint32_t height;
+    uint32_t layers;
+    uint32_t depth;
+    uint32_t mipLevels;
+    uint32_t format;
+    uint32_t colorSpace;
+    uint32_t usage;
+    bool view;
+    bool emptied;
+    HaylenString label;
+} HaylenGraphicsTexturesDescription;
+
+// The id of the type of `HaylenGraphicsTexturesDescription`, the hash of `haylen.graphics.Textures.Description`.
+static const uint64_t HAYLEN_GRAPHICS_TEXTURES_DESCRIPTION_TYPE = 0xE29F59678A30B573ULL;
+
+// The values that a read returns.
+enum HaylenGraphicsReadbacksValues { HAYLEN_GRAPHICS_READBACKS_VALUES_BYTES = 0, HAYLEN_GRAPHICS_READBACKS_VALUES_LIGHT = 1 };
+
+// How a read ended.
+enum HaylenGraphicsReadbacksOutcome { HAYLEN_GRAPHICS_READBACKS_OUTCOME_COMPLETED = 0, HAYLEN_GRAPHICS_READBACKS_OUTCOME_FAILED = 1 };
+
+// The part of a texture that a read copies.
+typedef struct HaylenGraphicsReadbacksLayer {
+    HaylenStruct header;
+    uint32_t mipLevel;
+    uint32_t layer;
+    uint32_t values;
+} HaylenGraphicsReadbacksLayer;
+
+// The id of the type of `HaylenGraphicsReadbacksLayer`, the hash of `haylen.graphics.Readbacks.Layer`.
+static const uint64_t HAYLEN_GRAPHICS_READBACKS_LAYER_TYPE = 0xD3695227A6D57E0EULL;
+
+// How a read ended, with the pixels that it brought.
+typedef struct HaylenGraphicsReadbacksPixels {
+    HaylenStruct header;
+    uint32_t outcome;
+    uint32_t width;
+    uint32_t height;
+    uint32_t values;
+    HaylenBytes pixels;
+    HaylenString message;
+} HaylenGraphicsReadbacksPixels;
+
+// The id of the type of `HaylenGraphicsReadbacksPixels`, the hash of `haylen.graphics.Readbacks.Pixels`.
+static const uint64_t HAYLEN_GRAPHICS_READBACKS_PIXELS_TYPE = 0xDB090139BDFCEC44ULL;
+
+// How the samples of a depth become the one value of its texture.
+enum HaylenGraphicsRenderTargetsDepthResolve { HAYLEN_GRAPHICS_RENDER_TARGETS_DEPTH_RESOLVE_SAMPLE_ZERO = 0, HAYLEN_GRAPHICS_RENDER_TARGETS_DEPTH_RESOLVE_MIN = 1, HAYLEN_GRAPHICS_RENDER_TARGETS_DEPTH_RESOLVE_MAX = 2 };
+
+// What the handle of an image of the graphics API names.
+enum HaylenGraphicsRenderTargetsImageKind { HAYLEN_GRAPHICS_RENDER_TARGETS_IMAGE_KIND_TEXTURE = 0, HAYLEN_GRAPHICS_RENDER_TARGETS_IMAGE_KIND_CUBE = 1, HAYLEN_GRAPHICS_RENDER_TARGETS_IMAGE_KIND_FRAMEBUFFER = 2 };
+
+// The images of a render target.
+typedef struct HaylenGraphicsRenderTargetsOptions {
+    HaylenStruct header;
+    uint32_t width;
+    uint32_t height;
+    const uint32_t* colors;
+    size_t colorsCount;
+    bool depth;
+    uint32_t depthFormat;
+    bool depthTexture;
+    uint32_t depthResolve;
+    uint32_t samples;
+    bool memoryless;
+    bool quietLoss;
+    HaylenGraphicsTexturesSettings settings;
+} HaylenGraphicsRenderTargetsOptions;
+
+// The id of the type of `HaylenGraphicsRenderTargetsOptions`, the hash of `haylen.graphics.RenderTargets.Options`.
+static const uint64_t HAYLEN_GRAPHICS_RENDER_TARGETS_OPTIONS_TYPE = 0x6C304E5CC83594E3ULL;
+
+// An image of the graphics API that something outside the engine owns.
+typedef struct HaylenGraphicsRenderTargetsExternalImage {
+    HaylenStruct header;
+    uint32_t kind;
+    uint64_t handle;
+    uint32_t width;
+    uint32_t height;
+    uint32_t layer;
+    uint32_t layers;
+    uint32_t format;
+    uint64_t foveation;
+} HaylenGraphicsRenderTargetsExternalImage;
+
+// The id of the type of `HaylenGraphicsRenderTargetsExternalImage`, the hash of `haylen.graphics.RenderTargets.ExternalImage`.
+static const uint64_t HAYLEN_GRAPHICS_RENDER_TARGETS_EXTERNAL_IMAGE_TYPE = 0x00A2B051C35FA109ULL;
+
+// The images of an owner outside the engine that a target draws into.
+typedef struct HaylenGraphicsRenderTargetsExternal {
+    HaylenStruct header;
+    HaylenGraphicsRenderTargetsExternalImage color;
+    HaylenGraphicsRenderTargetsExternalImage depth;
+} HaylenGraphicsRenderTargetsExternal;
+
+// The id of the type of `HaylenGraphicsRenderTargetsExternal`, the hash of `haylen.graphics.RenderTargets.External`.
+static const uint64_t HAYLEN_GRAPHICS_RENDER_TARGETS_EXTERNAL_TYPE = 0xF1DF4DDF7047B5ECULL;
+
+// What a render target is now.
+typedef struct HaylenGraphicsRenderTargetsDescription {
+    HaylenStruct header;
+    uint32_t width;
+    uint32_t height;
+    uint32_t colors;
+    uint32_t samples;
+    bool depth;
+    bool depthTexture;
+    bool emptied;
+} HaylenGraphicsRenderTargetsDescription;
+
+// The id of the type of `HaylenGraphicsRenderTargetsDescription`, the hash of `haylen.graphics.RenderTargets.Description`.
+static const uint64_t HAYLEN_GRAPHICS_RENDER_TARGETS_DESCRIPTION_TYPE = 0xCE4EA0D288DA513BULL;
 
 // A renderer of a plugin that draws into the frames that the composer composes, as the 2D and the 3D renderers of the engine do. It adds entries while the app draws, such as the views of a renderer of its own, which the composer orders with the canvases of 2D and the views of 3D by their order, and it renders them when the composer asks, on the frame thread. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphicsFrameSourceTable {
@@ -279,6 +540,79 @@ typedef struct HaylenGraphicsVectorFormatsTable {
     // Removes a format, while the pictures that it opened stay with the images that hold them.
     HaylenResult (*remove)(void* self, HaylenHandle format, HaylenError* error);
 } HaylenGraphicsVectorFormatsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsTexturesTable`.
+static const char HAYLEN_GRAPHICS_TEXTURES_SERVICE[] = "haylen.graphics.Textures";
+
+// The textures of plugins, which the UI, 2D, the materials of 3D and the shaders sample as they sample any other texture. Each one lives until it is released or its owner ends, and as long as something that draws still holds it. Its handle stays valid when another GPU device replaces a lost one. A texture then comes back with the pixels it was made of, unless `discardContent` let go of them, while a dynamic texture and a storage texture come back empty. A plugin hears of it through the event `GraphicsRestored` of `haylen.core.Events` and asks `describe` whether its texture is `emptied`, which stays so until new pixels cover the whole texture.
+typedef struct HaylenGraphicsTexturesTable {
+    // Makes a texture. It fails with `unsupported` for a type, a size, a format, a filter or a usage that the device lacks, with a sentence that says what it lacks, with `invalid` for pixels of another count than the shape takes, and with `failed` when the device has no room for the texture.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphicsTexturesOptions* options, HaylenHandle* result, HaylenError* error);
+    // Reads the bytes of an image file on a worker thread, in every format that the engine and the plugins of `haylen.graphics.ImageDecoders` read, KTX2 files among them, and makes a texture of it. The callback runs once on the frame thread. The end of the owner gives the decode up and drops the callback.
+    HaylenResult (*decode)(void* self, varn_dataview* encoded, const HaylenGraphicsTexturesDecodeOptions* options, HaylenOwner owner, HaylenCallback decoded, HaylenError* error);
+    // Makes a texture that shows a range of the mip levels and layers of another one, with its settings, and keeps that texture alive. It fails with `unsupported` on a device without views, and with `invalid` for a type that the texture has no view of, for a range that it does not hold and for a view of a view.
+    HaylenResult (*createView)(void* self, HaylenOwner owner, HaylenHandle texture, const HaylenGraphicsTexturesViewOptions* options, HaylenHandle* result, HaylenError* error);
+    // Changes the pixels of a region of a dynamic texture from the pixels of the region alone, which the engine copies before the call returns. Every draw of the frame shows them, and the GPU receives only the regions that changed, each pixel once. It fails with `invalid` for a texture that is not dynamic or that shows a frame of `importImage`, for a layer or a region outside the texture and for pixels that end before the region does.
+    HaylenResult (*update)(void* self, HaylenHandle texture, const HaylenGraphicsTexturesUpdate* update, HaylenError* error);
+    // Gives a texture another image of any size, which everything that holds the texture shows from the next draw on. It fails with `invalid` for pixels of another count than the size takes, for a view, for a storage texture and for a texture of a render target.
+    HaylenResult (*replace)(void* self, HaylenHandle texture, const HaylenGraphicsTexturesImage* image, HaylenError* error);
+    // Shows a frame in a buffer of the platform, such as one of a camera, of a video decoder or of another renderer, in a flat dynamic texture, until an image of pixels replaces it. The texture takes the size of the frame, and the GPU converts the frame into the image of the texture in the next frame of the app, video of YUV included. The callback runs once on the frame thread when the GPU read the buffer, or at once when the call fails, so the plugin takes its buffer back only then. It fails with `invalid` for a texture that is not flat and dynamic, and with `unsupported` for a size that the device lacks and for a kind or a format that the graphics API does not import, with a sentence that names it.
+    HaylenResult (*importImage)(void* self, HaylenHandle texture, const HaylenGpuPlatformFrame* frame, HaylenCallback released, uint32_t* result, HaylenError* error);
+    // Returns what a texture is now.
+    HaylenResult (*describe)(void* self, HaylenHandle texture, HaylenGraphicsTexturesDescription* result, HaylenError* error);
+    // Returns the id of the GPU image behind a texture, which `haylen.gpu.NativeInterop` and the passes of a plugin take. The id holds while `update` and dispatches change the pixels. It ends when `replace`, `importImage` or a decode into the texture gives it another image, when a streamed texture loads or drops levels, when another GPU device replaces a lost one and once the last holder of the texture lets go, so a plugin asks again in each frame that uses it. The call allocates nothing.
+    HaylenResult (*getGpuImage)(void* self, HaylenHandle texture, uint64_t* result, HaylenError* error);
+    // Names a texture for the debug tools.
+    HaylenResult (*setLabel)(void* self, HaylenHandle texture, HaylenString label, HaylenError* error);
+    // Returns a texture as an object of the registered type `Texture`, which an event, a result of a method or a value of a module hands to scripts, where it is the texture of `haylen.graphics`. The object is valid while the handle is, and scripts keep the texture itself for as long as they need it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle texture, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a texture that C++ or a script handed over as an object of the registered type `Texture`, such as one of `haylen.graphics`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the texture takes its handle here. It fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a texture go, whose memory returns once nothing draws it.
+    HaylenResult (*release)(void* self, HaylenHandle texture, HaylenError* error);
+} HaylenGraphicsTexturesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsReadbacksTable`.
+static const char HAYLEN_GRAPHICS_READBACKS_SERVICE[] = "haylen.graphics.Readbacks";
+
+// The pixels of textures and render targets back on the CPU, such as for a file, a test or a network stream. A read copies what the frame that asks for it leaves in the image, and its callback runs on the frame thread in a later frame, once the GPU finished the copy, so no read holds a frame up.
+typedef struct HaylenGraphicsReadbacksTable {
+    // Reads one layer of one mip level of a texture. It fails with `invalid` for a level or a layer that the texture lacks and for a format that has no colors to read.
+    HaylenResult (*readTexture)(void* self, HaylenHandle texture, const HaylenGraphicsReadbacksLayer* layer, HaylenOwner owner, HaylenCallback read, HaylenError* error);
+    // Reads the first color of a render target. It fails with `invalid` for a target of `importImages`.
+    HaylenResult (*readTarget)(void* self, HaylenHandle target, uint32_t values, HaylenOwner owner, HaylenCallback read, HaylenError* error);
+} HaylenGraphicsReadbacksTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsRenderTargetsTable`.
+static const char HAYLEN_GRAPHICS_RENDER_TARGETS_SERVICE[] = "haylen.graphics.RenderTargets";
+
+// The render targets of plugins, images that passes draw into and that draws sample later, each with up to four colors and an optional depth. A target lives until it is released or its owner ends, and its textures as long as something still samples them. After another GPU device replaced a lost one, its handle stays valid and it comes back empty, as `describe` tells with `emptied` until something draws into it again.
+typedef struct HaylenGraphicsRenderTargetsTable {
+    // Makes a render target. It fails with `unsupported` for a size, a format, a count of samples or a resolve that the device lacks, with a sentence that says what it lacks, with `invalid` for attachments that no target combines, and with `failed` when the device has no room for the target.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphicsRenderTargetsOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes a render target that draws into images of the graphics API that the plugin owns, such as the images of a runtime that shows them itself. The target neither samples nor reads them, and the plugin keeps them until it released the target and the GPU finished the frames that drew into them. It fails with `unsupported` on a device that draws into no images of others and for a format or a size that it lacks.
+    HaylenResult (*importImages)(void* self, HaylenOwner owner, const HaylenGraphicsRenderTargetsExternal* images, HaylenHandle* result, HaylenError* error);
+    // Returns the texture of a color of a target, which draws sample as any other texture. It fails with `invalid` for a color that the target lacks and for a target of `importImages`.
+    HaylenResult (*getTexture)(void* self, HaylenHandle target, uint32_t color, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns the texture of the depth of a target. It fails with `invalid` for a target made without `depthTexture`.
+    HaylenResult (*getDepthTexture)(void* self, HaylenHandle target, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Fills the smaller levels of a target that keeps mipmaps from its first color, after a pass of the plugin drew into it. Canvases do this by themselves. A target without mipmaps takes nothing.
+    HaylenResult (*generateMipmaps)(void* self, HaylenHandle target, HaylenError* error);
+    // Returns what a target is now.
+    HaylenResult (*describe)(void* self, HaylenHandle target, HaylenGraphicsRenderTargetsDescription* result, HaylenError* error);
+    // Returns the id of the GPU image behind the texture of a color, which `haylen.gpu.NativeInterop` and the passes of a plugin sample, with the samples of each pixel resolved. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go. The call allocates nothing.
+    HaylenResult (*getGpuImage)(void* self, HaylenHandle target, uint32_t color, uint64_t* result, HaylenError* error);
+    // Returns the id of the GPU image that a pass of a plugin draws a color into: the samples of a target with several of them, which the pass resolves into the image of `getGpuImage`, and that image itself otherwise. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go.
+    HaylenResult (*getColorAttachment)(void* self, HaylenHandle target, uint32_t color, uint64_t* result, HaylenError* error);
+    // Returns the id of the GPU image that a pass of a plugin draws the depth of a target into, or 0 for a target without a depth. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go.
+    HaylenResult (*getDepthAttachment)(void* self, HaylenHandle target, uint64_t* result, HaylenError* error);
+    // Returns a render target as an object of the registered type `RenderTarget`, which an event, a result of a method or a value of a module hands to scripts, where it is the render target of `haylen.graphics`. The object is valid while the handle is, and scripts keep the render target itself for as long as they need it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle target, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a render target that C++ or a script handed over as an object of the registered type `RenderTarget`, such as one of `haylen.graphics`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render target takes its handle here. It fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a target go, whose memory returns once nothing draws it.
+    HaylenResult (*release)(void* self, HaylenHandle target, HaylenError* error);
+} HaylenGraphicsRenderTargetsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsVideoDecodersTable`.
 static const char HAYLEN_GRAPHICS_VIDEO_DECODERS_SERVICE[] = "haylen.graphics.VideoDecoders";

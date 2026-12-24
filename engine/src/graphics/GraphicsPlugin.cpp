@@ -17,6 +17,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameSourcesClient.hpp"
@@ -46,6 +47,9 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.provide(gpu::NativeInteropClient::kName, nativeInterop.getObject());
     definition.provide(FrameSourcesClient::kName, frameSources.getObject());
     definition.provide(OutputTapsClient::kName, outputTaps.getObject());
+    definition.provide(TexturesClient::kName, textures.getObject());
+    definition.provide(RenderTargetsClient::kName, renderTargets.getObject());
+    definition.provide(ReadbacksClient::kName, readbacks.getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.hook<&GraphicsPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&GraphicsPlugin::uploadExternalTextures>(core::Stages::kPreUpdate);
@@ -60,6 +64,11 @@ void GraphicsPlugin::start(core::Engine& engine) {
     nativeInterop.start(device);
     frameSources.start(core::LifetimesClient(lifetimesObject), engine.getFrameComposer());
     outputTaps.start(engine);
+    engine.getTypes().add<Texture>();
+    engine.getTypes().add<RenderTarget>();
+    textures.start(engine, imageDecoders);
+    renderTargets.start(engine, textures);
+    readbacks.start(engine, textures, renderTargets);
     device.follow({.refill = [this, &device] { externalTextures.refill(device); }}, getLifetime());
     addTextures(assets, device);
     addImages(assets);
@@ -83,6 +92,9 @@ void GraphicsPlugin::start(core::Engine& engine) {
 void GraphicsPlugin::stop(core::Engine& engine) {
     engine.getGraphics().finishPipelines();
     externalTextures.clear();
+    readbacks.stop();
+    renderTargets.stop();
+    textures.stop();
     outputTaps.stop();
     frameSources.stop();
     nativeInterop.stop();

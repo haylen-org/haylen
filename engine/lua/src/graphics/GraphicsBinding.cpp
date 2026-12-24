@@ -36,6 +36,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -1207,6 +1208,7 @@ void GraphicsBinding::install(lua_State* L) {
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Texture>>)
         .install();
     // clang-format on
+    lua::RegisteredObjects::add<haylen::graphics::Texture>(L);
     // clang-format off
     lua::ClassBuilder<haylen::graphics::RenderTarget>(L)
         .property("width", &lua::Binding::native<&targetWidth>)
@@ -1221,6 +1223,7 @@ void GraphicsBinding::install(lua_State* L) {
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::RenderTarget>>)
         .install();
     // clang-format on
+    lua::RegisteredObjects::add<haylen::graphics::RenderTarget>(L);
     lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &lua::Binding::native<&shaderName>).property("uniforms", &lua::Binding::native<&shaderUniforms>).property("textures", &lua::Binding::native<&shaderTextures>).property("storageBuffers", &lua::Binding::native<&shaderStorageBuffers>).property("readUniforms", &lua::Binding::native<&shaderReadUniforms>).property("properties", &lua::Binding::native<&shaderProperties>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Shader>>).install();
     lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &lua::Binding::native<&vectorWidth>).property("height", &lua::Binding::native<&vectorHeight>).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).function("areas", &lua::Binding::native<&vectorAreas>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::VectorImage>>).install();
     ComputeProgramBinding::install(L);

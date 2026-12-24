@@ -8,6 +8,10 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::graphics {
 
 struct RenderTargetResource;
@@ -37,6 +41,8 @@ class RenderTarget final {
     RenderTarget() = default;
     explicit RenderTarget(std::shared_ptr<RenderTargetResource> value) noexcept : resource(std::move(value)) {}
 
+    static void describe(core::TypeBuilder<RenderTarget>& type);
+
     [[nodiscard]] bool isValid() const noexcept {
         return resource != nullptr;
     }
@@ -59,6 +65,9 @@ class RenderTarget final {
 
     // Whether a pass into the target loses its samples once it ends, as a memoryless target with several samples does, so no later pass keeps what an earlier one drew there.
     [[nodiscard]] bool losesSamples() const noexcept;
+
+    // Whether the target draws into the images of an owner outside the engine, as `Device::importRenderTarget` makes it, whose texture no draw samples and no read copies.
+    [[nodiscard]] bool isImported() const noexcept;
     [[nodiscard]] int getWidth() const noexcept {
         return getTexture().getWidth();
     }

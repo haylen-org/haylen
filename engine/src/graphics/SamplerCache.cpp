@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/graphics/UnsupportedError.hpp"
 
 namespace haylen::graphics {
 
@@ -74,16 +75,16 @@ void SamplerCache::check(const Texture::Options& options) const {
     }
 
     if (options.lodBias != 0.0F && capabilities.maxLodBias == 0.0F) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device takes no bias of the level of detail.", api));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device takes no bias of the level of detail.", api));
     }
 
     if (!(std::abs(options.lodBias) <= capabilities.maxLodBias) && options.lodBias != 0.0F) {
-        throw std::invalid_argument(std::format("The bias of the level of detail of a texture lies within {} on this device, not {}.", capabilities.maxLodBias, options.lodBias));
+        throw UnsupportedError(std::format("The bias of the level of detail of a texture lies within {} on this device, not {}.", capabilities.maxLodBias, options.lodBias));
     }
 
     const bool border = options.wrapU == Texture::Wrap::Border || options.wrapV == Texture::Wrap::Border || options.wrapW == Texture::Wrap::Border;
     if (border && !capabilities.borderColors) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device reads no border color, so its textures take no wrap \"border\".", api));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device reads no border color, so its textures take no wrap \"border\".", api));
     }
 }
 

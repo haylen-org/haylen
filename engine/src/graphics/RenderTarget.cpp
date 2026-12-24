@@ -4,8 +4,14 @@
 #include <stdexcept>
 
 #include "graphics/RenderTargetResource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::graphics {
+
+void RenderTarget::describe(core::TypeBuilder<RenderTarget>& type) {
+    type.name("RenderTarget").validity<&RenderTarget::isValid>();
+    type.property<&RenderTarget::getWidth>("width", {.unit = "pixels"}).property<&RenderTarget::getHeight>("height", {.unit = "pixels"});
+}
 
 const Texture& RenderTarget::getTexture() const noexcept {
     static const Texture& kEmpty = *new const Texture();
@@ -44,6 +50,10 @@ gpu::Device::Image RenderTarget::getColorAttachment(std::size_t index) const {
 
 gpu::Device::Image RenderTarget::getDepthAttachment() const noexcept {
     return resource ? resource->getDepthAttachment() : gpu::Device::Image{};
+}
+
+bool RenderTarget::isImported() const noexcept {
+    return resource && resource->imported;
 }
 
 bool RenderTarget::losesSamples() const noexcept {

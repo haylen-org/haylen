@@ -3,12 +3,19 @@
 #include <algorithm>
 
 #include "gpu/ImageInfo.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
 
 std::string_view Texture::typeName(gpu::Device::TextureType value) noexcept {
     return core::EnumNames<gpu::Device::TextureType>::name(value);
+}
+
+void Texture::describe(core::TypeBuilder<Texture>& type) {
+    type.name("Texture").validity<&Texture::isValid>();
+    type.property<&Texture::getWidth>("width", {.unit = "pixels"}).property<&Texture::getHeight>("height", {.unit = "pixels"});
+    type.property<&Texture::getLayers>("layers").property<&Texture::getDepth>("depth").property<&Texture::getMipLevels>("mipLevels");
 }
 
 int Texture::getWidth() const noexcept {

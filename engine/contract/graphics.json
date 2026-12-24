@@ -594,6 +594,624 @@
       ]
     },
     {
+      "name": "Textures",
+      "kind": "singleton",
+      "documentation": "The textures of plugins, which the UI, 2D, the materials of 3D and the shaders sample as they sample any other texture. Each one lives until it is released or its owner ends, and as long as something that draws still holds it. Its handle stays valid when another GPU device replaces a lost one. A texture then comes back with the pixels it was made of, unless `discardContent` let go of them, while a dynamic texture and a storage texture come back empty. A plugin hears of it through the event `GraphicsRestored` of `haylen.core.Events` and asks `describe` whether its texture is `emptied`, which stays so until new pixels cover the whole texture.",
+      "lua": {"reason": "Scripts make, change and read textures with `graphics.newTexture`, `texture:update` and `graphics.readTextureAsync`, which reach the device itself."},
+      "enums": [
+        {
+          "name": "Usage",
+          "documentation": "How the pixels of a texture change.",
+          "values": [
+            {"name": "fixed", "documentation": "They stay as they were made."},
+            {"name": "dynamic", "documentation": "`update`, `importImage` and `replace` change them, such as the frames of a video or an atlas that fills."},
+            {"name": "storage", "documentation": "Dispatches of compute programs write them."}
+          ]
+        },
+        {
+          "name": "Filter",
+          "documentation": "How a lookup reads a texture between its pixels.",
+          "values": [
+            {"name": "automatic", "documentation": "The filter that the setting describes."},
+            {"name": "nearest", "documentation": "The nearest pixel, which keeps hard pixels."},
+            {"name": "linear", "documentation": "A blend of the pixels around it."}
+          ]
+        },
+        {
+          "name": "Wrap",
+          "documentation": "What a lookup reads outside a texture along an axis.",
+          "values": [
+            {"name": "clamp", "documentation": "The pixels of the edge."},
+            {"name": "repeat", "documentation": "The texture again."},
+            {"name": "mirror", "documentation": "The texture again, mirrored in every other repeat."},
+            {"name": "border", "documentation": "The border color, on a device that has border colors."}
+          ]
+        },
+        {
+          "name": "BorderColor",
+          "documentation": "The color that a lookup with the wrap `border` reads outside a texture.",
+          "values": [
+            {"name": "transparentBlack", "documentation": "Black without alpha."},
+            {"name": "opaqueBlack", "documentation": "Black."},
+            {"name": "opaqueWhite", "documentation": "White."}
+          ]
+        },
+        {
+          "name": "ColorSpace",
+          "documentation": "What the values of a texture are.",
+          "values": [
+            {"name": "automatic", "documentation": "Colors of sRGB for the formats `rgba8` and `bgra8` and for the formats of sRGB, and linear values for every other format."},
+            {"name": "srgb", "documentation": "Colors with the primaries and the curve of sRGB, as most images hold them."},
+            {"name": "displayP3", "documentation": "Colors with the primaries of Display P3 and the curve of sRGB, which only an image that `decode` reads holds."},
+            {"name": "linear", "documentation": "Values as they are, such as light, normals and masks."}
+          ]
+        },
+        {
+          "name": "Mipmaps",
+          "documentation": "Whether a texture keeps smaller copies of itself, which a draw smaller than the texture samples.",
+          "values": [
+            {"name": "automatic", "documentation": "A fixed texture keeps the levels it was made of, and one made of its first level alone keeps smaller ones when the filter that draws it smaller is linear and the GPU makes them in its format. A dynamic texture and a render target keep none."},
+            {"name": "none", "documentation": "Only the first level."},
+            {"name": "keep", "documentation": "Every level down to one pixel. The GPU makes those that the texture does not bring, in a format whose mipmaps it generates."}
+          ]
+        },
+        {
+          "name": "ImageSampling",
+          "documentation": "How the colors of a KTX2 file in a format of sRGB reach the shaders.",
+          "values": [
+            {"name": "encoded", "documentation": "With the curve of sRGB, as every other image and as 2D draws them."},
+            {"name": "decoded", "documentation": "As linear light, for a renderer that filters light."}
+          ]
+        },
+        {
+          "name": "Outcome",
+          "documentation": "How a decode ended.",
+          "values": [
+            {"name": "completed", "documentation": "The texture holds the image."},
+            {"name": "failed", "documentation": "The image does not decode, or the device takes no texture of it."}
+          ]
+        },
+        {
+          "name": "ImportState",
+          "documentation": "How the pixels of an imported frame reached the GPU.",
+          "values": [
+            {"name": "shared", "documentation": "The GPU reads the buffer of the platform itself, without a copy of its pixels on the CPU."},
+            {"name": "copied", "documentation": "The browser copied the frame into a texture, as WebGL2 does, which has no way to share it."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Settings",
+          "documentation": "How a texture samples and what the engine keeps of it. A struct of zeros is the default of the engine: hard pixels, clamped at the edges.",
+          "fields": [
+            {"name": "filter", "type": "enum<Filter>", "documentation": "The filter of a texture drawn at its size or larger, `nearest` for `automatic`."},
+            {"name": "minFilter", "type": "enum<Filter>", "documentation": "The filter of a texture drawn smaller than its size, the one of `filter` for `automatic`."},
+            {"name": "mipFilter", "type": "enum<Filter>", "documentation": "The filter between two mip levels, the one of `filter` for `automatic`."},
+            {"name": "wrapU", "type": "enum<Wrap>", "documentation": "What a lookup reads past the left and the right edge."},
+            {"name": "wrapV", "type": "enum<Wrap>", "documentation": "What a lookup reads past the top and the bottom edge."},
+            {"name": "wrapW", "type": "enum<Wrap>", "documentation": "What a lookup reads past the first and the last slice of a volume."},
+            {"name": "borderColor", "type": "enum<BorderColor>", "documentation": "The color of the wrap `border`."},
+            {"name": "mipmaps", "type": "enum<Mipmaps>", "documentation": "Whether the texture keeps smaller levels."},
+            {"name": "anisotropy", "type": "u32", "documentation": "The most samples along the longer side of a texture that tilts away, or 0 for the most of the device where every filter is linear and the texture keeps mipmaps, and one otherwise."},
+            {"name": "lodBias", "type": "f32", "documentation": "What each lookup adds to its level of detail, which a negative value sharpens, on a device that takes a bias."},
+            {"name": "minLod", "type": "f32", "documentation": "The lowest level of detail of a lookup."},
+            {"name": "maxLod", "type": "f32", "documentation": "The highest level of detail of a lookup, or 0 for every level."},
+            {"name": "colorSpace", "type": "enum<ColorSpace>", "documentation": "What the values of the texture are."},
+            {"name": "discardContent", "type": "bool", "documentation": "Whether the engine keeps no compressed copy of the pixels of a fixed texture, which saves memory and leaves the texture empty once another GPU device replaced a lost one."},
+            {"name": "quietLoss", "type": "bool", "documentation": "Whether the event `GraphicsRestored` leaves the texture out when it came back empty, for a texture that its plugin fills again by itself."}
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "What a texture is made of. Levels fill it with pixels, and without levels every pixel takes the color `fill`.",
+          "fields": [
+            {"name": "type", "type": "enum<gpu.TextureType>", "documentation": "The type of the texture."},
+            {"name": "width", "type": "u32", "documentation": "The width of the first level in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height of the first level in pixels."},
+            {"name": "layers", "type": "u32", "documentation": "The layers of an array, 6 for a cube and 6 for each cube of a cube array, and 0 for the layers that the type has by itself, 1 or the 6 faces of a cube."},
+            {"name": "depth", "type": "u32", "documentation": "The slices of a volume, and 0 or 1 for every other type."},
+            {"name": "format", "type": "enum<gpu.PixelFormat>", "documentation": "The format of the pixels, whose first value is `r8`, so a texture of colors names `rgba8`."},
+            {"name": "levels", "type": "list<bytes>", "documentation": "The pixels of each mip level from the largest, each with every layer or slice of its level one after another, the rows from the top without a gap between them, or the rows of blocks of a compressed format. A dynamic texture takes its first level alone, and a storage texture takes none."},
+            {"name": "fill", "type": "color", "documentation": "The color of a texture without levels in the formats `rgba8` and `rgba8Srgb`, transparent black by default. A texture without levels in any other format starts with zeros and takes no color. A storage texture ignores it, since its pixels hold no value until a dispatch writes them."},
+            {"name": "usage", "type": "enum<Usage>", "documentation": "How the pixels change."},
+            {"name": "settings", "type": "struct<Settings>", "documentation": "How the texture samples."},
+            {"name": "label", "type": "string", "documentation": "The name that the debug tools show, or an empty text."}
+          ]
+        },
+        {
+          "name": "DecodeOptions",
+          "documentation": "How `decode` makes a texture of an image file.",
+          "fields": [
+            {"name": "settings", "type": "struct<Settings>", "documentation": "How the texture samples. A KTX2 file with several levels brings its own mipmaps."},
+            {"name": "sampling", "type": "enum<ImageSampling>", "documentation": "How the colors of a KTX2 file in a format of sRGB reach the shaders."},
+            {"name": "usage", "type": "enum<Usage>", "documentation": "How the pixels change, `fixed` or `dynamic`. Only an image of bytes, such as a PNG file, makes a dynamic texture."},
+            {"name": "into", "type": "handle<Texture>", "documentation": "The texture that takes the image in place of its own, whose settings then stay, or 0 for a new texture."},
+            {"name": "label", "type": "string", "documentation": "The name that the debug tools and the failures show, such as the address the image came from, or an empty text."}
+          ]
+        },
+        {
+          "name": "Decoded",
+          "documentation": "How a decode ended.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How it ended."},
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The texture with the image, the one of `into` when the options named it, or 0 for a decode that did not complete."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a decode that did not complete, or an empty text."}
+          ]
+        },
+        {
+          "name": "ViewOptions",
+          "documentation": "The range of a texture that a view shows.",
+          "fields": [
+            {"name": "type", "type": "enum<gpu.TextureType>", "documentation": "The type that the view samples as: flat for one layer of a flat texture, an array or a cube, an array for layers of an array or faces of a cube, a cube for six faces, a cube array for whole cubes and a volume for every slice of a volume."},
+            {"name": "mipLevel", "type": "u32", "documentation": "The first mip level."},
+            {"name": "mipLevels", "type": "u32", "documentation": "The number of mip levels, 1 for 0."},
+            {"name": "layer", "type": "u32", "documentation": "The first layer."},
+            {"name": "layers", "type": "u32", "documentation": "The number of layers, or 0 for the 6 faces of a view of the type cube and for 1 of any other view."}
+          ]
+        },
+        {
+          "name": "Update",
+          "documentation": "New pixels for a region of one layer of a dynamic texture.",
+          "fields": [
+            {"name": "layer", "type": "u32", "documentation": "The layer of an array, the face of a cube or the slice of a volume."},
+            {"name": "x", "type": "u32", "documentation": "The first column of the region."},
+            {"name": "y", "type": "u32", "documentation": "The first row of the region, from the top."},
+            {"name": "width", "type": "u32", "documentation": "The width of the region in pixels, or 0 with a height of 0 for the whole layer."},
+            {"name": "height", "type": "u32", "documentation": "The height of the region in pixels, or 0 with a width of 0 for the whole layer."},
+            {"name": "rowBytes", "type": "u32", "documentation": "The bytes from the start of one row of the pixels to the start of the next, or 0 for rows without a gap between them."},
+            {"name": "pixels", "type": "bytes", "documentation": "The pixels of the region alone, its rows from the top, in the format of the texture."}
+          ]
+        },
+        {
+          "name": "Image",
+          "documentation": "An image of pixels in `rgba8`.",
+          "fields": [
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "pixels", "type": "bytes", "documentation": "The pixels, four bytes each, the rows from the top without a gap between them."}
+          ]
+        },
+        {
+          "name": "Released",
+          "documentation": "The buffer of a frame that the engine let go of, which `importImage` reports.",
+          "fields": [
+            {"name": "handle", "type": "u64", "documentation": "The handle of the frame that the plugin handed over."}
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a texture is now.",
+          "fields": [
+            {"name": "type", "type": "enum<gpu.TextureType>", "documentation": "The type."},
+            {"name": "width", "type": "u32", "documentation": "The width of the first level in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height of the first level in pixels."},
+            {"name": "layers", "type": "u32", "documentation": "The layers, with 6 for a cube and 1 for a volume."},
+            {"name": "depth", "type": "u32", "documentation": "The slices of a volume, and 1 for every other type."},
+            {"name": "mipLevels", "type": "u32", "documentation": "The mip levels."},
+            {"name": "format", "type": "enum<gpu.PixelFormat>", "documentation": "The format of the pixels."},
+            {"name": "colorSpace", "type": "enum<ColorSpace>", "documentation": "What the values are, `srgb` or `linear`."},
+            {"name": "usage", "type": "enum<Usage>", "documentation": "How the pixels change."},
+            {"name": "view", "type": "bool", "documentation": "Whether the texture is a view of another one."},
+            {"name": "emptied", "type": "bool", "documentation": "Whether its pixels went with a lost GPU device and nothing brought them back since."},
+            {"name": "label", "type": "string", "documentation": "The name that the debug tools show."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a texture. It fails with `unsupported` for a type, a size, a format, a filter or a usage that the device lacks, with a sentence that says what it lacks, with `invalid` for pixels of another count than the shape takes, and with `failed` when the device has no room for the texture.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale", "failed"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the texture, or 0 for one that stays until `release`."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The shape, the pixels and the settings."}
+          ],
+          "returns": {"type": "handle<Texture>", "documentation": "The handle of the texture."}
+        },
+        {
+          "name": "decode",
+          "documentation": "Reads the bytes of an image file on a worker thread, in every format that the engine and the plugins of `haylen.graphics.ImageDecoders` read, KTX2 files among them, and makes a texture of it. The callback runs once on the frame thread. The end of the owner gives the decode up and drops the callback.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale"],
+          "parameters": [
+            {"name": "encoded", "type": "view", "documentation": "The bytes of the file, which the engine holds until the decode ends."},
+            {"name": "options", "type": "struct<DecodeOptions>", "documentation": "How the texture is made."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the texture, or 0 for one that stays until `release`."},
+            {"name": "decoded", "type": "callback<Decoded>", "documentation": "The callback that receives the texture."}
+          ]
+        },
+        {
+          "name": "createView",
+          "documentation": "Makes a texture that shows a range of the mip levels and layers of another one, with its settings, and keeps that texture alive. It fails with `unsupported` on a device without views, and with `invalid` for a type that the texture has no view of, for a range that it does not hold and for a view of a view.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the view, or 0 for one that stays until `release`."},
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."},
+            {"name": "options", "type": "struct<ViewOptions>", "documentation": "The range."}
+          ],
+          "returns": {"type": "handle<Texture>", "documentation": "The handle of the view."}
+        },
+        {
+          "name": "update",
+          "documentation": "Changes the pixels of a region of a dynamic texture from the pixels of the region alone, which the engine copies before the call returns. Every draw of the frame shows them, and the GPU receives only the regions that changed, each pixel once. It fails with `invalid` for a texture that is not dynamic or that shows a frame of `importImage`, for a layer or a region outside the texture and for pixels that end before the region does.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."},
+            {"name": "update", "type": "struct<Update>", "documentation": "The region with its pixels."}
+          ]
+        },
+        {
+          "name": "replace",
+          "documentation": "Gives a texture another image of any size, which everything that holds the texture shows from the next draw on. It fails with `invalid` for pixels of another count than the size takes, for a view, for a storage texture and for a texture of a render target.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale", "failed"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."},
+            {"name": "image", "type": "struct<Image>", "documentation": "The image."}
+          ]
+        },
+        {
+          "name": "importImage",
+          "documentation": "Shows a frame in a buffer of the platform, such as one of a camera, of a video decoder or of another renderer, in a flat dynamic texture, until an image of pixels replaces it. The texture takes the size of the frame, and the GPU converts the frame into the image of the texture in the next frame of the app, video of YUV included. The callback runs once on the frame thread when the GPU read the buffer, or at once when the call fails, so the plugin takes its buffer back only then. It fails with `invalid` for a texture that is not flat and dynamic, and with `unsupported` for a size that the device lacks and for a kind or a format that the graphics API does not import, with a sentence that names it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale", "failed"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."},
+            {"name": "frame", "type": "struct<gpu.PlatformFrame>", "documentation": "The frame."},
+            {"name": "released", "type": "callback<Released>", "documentation": "The callback that hears when the engine let go of the buffer."}
+          ],
+          "returns": {"type": "enum<ImportState>", "documentation": "Whether the GPU reads the buffer itself or the pixels were copied."}
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a texture is now.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."}
+          ],
+          "returns": {"type": "struct<Description>", "documentation": "The description, whose text stays valid until the texture changes."}
+        },
+        {
+          "name": "getGpuImage",
+          "documentation": "Returns the id of the GPU image behind a texture, which `haylen.gpu.NativeInterop` and the passes of a plugin take. The id holds while `update` and dispatches change the pixels. It ends when `replace`, `importImage` or a decode into the texture gives it another image, when a streamed texture loads or drops levels, when another GPU device replaces a lost one and once the last holder of the texture lets go, so a plugin asks again in each frame that uses it. The call allocates nothing.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."}
+          ],
+          "returns": {"type": "u64", "documentation": "The id of the image."}
+        },
+        {
+          "name": "setLabel",
+          "documentation": "Names a texture for the debug tools.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."},
+            {"name": "label", "type": "string", "documentation": "The name."}
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a texture as an object of the registered type `Texture`, which an event, a result of a method or a value of a module hands to scripts, where it is the texture of `haylen.graphics`. The object is valid while the handle is, and scripts keep the texture itself for as long as they need it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a texture that C++ or a script handed over as an object of the registered type `Texture`, such as one of `haylen.graphics`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the texture takes its handle here. It fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<Texture>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a texture go, whose memory returns once nothing draws it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Texture>", "documentation": "The handle of the texture."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Readbacks",
+      "kind": "singleton",
+      "documentation": "The pixels of textures and render targets back on the CPU, such as for a file, a test or a network stream. A read copies what the frame that asks for it leaves in the image, and its callback runs on the frame thread in a later frame, once the GPU finished the copy, so no read holds a frame up.",
+      "lua": {"reason": "Scripts read pixels with `graphics.readTextureAsync` and `graphics.readTargetAsync`, whose promises resolve with an image."},
+      "enums": [
+        {
+          "name": "Values",
+          "documentation": "The values that a read returns.",
+          "values": [
+            {"name": "bytes", "documentation": "Colors of four bytes, red, green, blue and alpha. The colors of a render target come out straight, without the alpha that canvases multiply into them."},
+            {"name": "light", "documentation": "Four floats of 32 bits for each pixel as the format holds them, such as light above 1."}
+          ]
+        },
+        {
+          "name": "Outcome",
+          "documentation": "How a read ended.",
+          "values": [
+            {"name": "completed", "documentation": "The pixels are there."},
+            {"name": "failed", "documentation": "The pixels could not be read, such as those that went with a lost GPU device."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Layer",
+          "documentation": "The part of a texture that a read copies.",
+          "fields": [
+            {"name": "mipLevel", "type": "u32", "documentation": "The mip level."},
+            {"name": "layer", "type": "u32", "documentation": "The layer of an array, the face of a cube or the slice of a volume."},
+            {"name": "values", "type": "enum<Values>", "documentation": "The values that the callback receives."}
+          ]
+        },
+        {
+          "name": "Pixels",
+          "documentation": "How a read ended, with the pixels that it brought.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How it ended."},
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "values", "type": "enum<Values>", "documentation": "What the pixels hold."},
+            {"name": "pixels", "type": "bytes", "documentation": "The pixels, the rows from the top without a gap between them, which stay valid while the callback runs."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a read that did not complete, or an empty text."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "readTexture",
+          "documentation": "Reads one layer of one mip level of a texture. It fails with `invalid` for a level or a layer that the texture lacks and for a format that has no colors to read.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale"],
+          "parameters": [
+            {"name": "texture", "type": "handle<Textures.Texture>", "documentation": "The handle of the texture."},
+            {"name": "layer", "type": "struct<Layer>", "documentation": "What to read."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the callback, or 0 for none."},
+            {"name": "read", "type": "callback<Pixels>", "documentation": "The callback that receives the pixels."}
+          ]
+        },
+        {
+          "name": "readTarget",
+          "documentation": "Reads the first color of a render target. It fails with `invalid` for a target of `importImages`.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTargets.RenderTarget>", "documentation": "The handle of the target."},
+            {"name": "values", "type": "enum<Values>", "documentation": "The values that the callback receives."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the callback, or 0 for none."},
+            {"name": "read", "type": "callback<Pixels>", "documentation": "The callback that receives the pixels."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RenderTargets",
+      "kind": "singleton",
+      "documentation": "The render targets of plugins, images that passes draw into and that draws sample later, each with up to four colors and an optional depth. A target lives until it is released or its owner ends, and its textures as long as something still samples them. After another GPU device replaced a lost one, its handle stays valid and it comes back empty, as `describe` tells with `emptied` until something draws into it again.",
+      "lua": {"reason": "Scripts make render targets with `graphics.newRenderTarget` and read them with `graphics.readTargetAsync`, which reach the device itself."},
+      "enums": [
+        {
+          "name": "DepthResolve",
+          "documentation": "How the samples of a depth become the one value of its texture.",
+          "values": [
+            {"name": "sampleZero", "documentation": "The first sample."},
+            {"name": "min", "documentation": "The smallest sample, on a device that resolves by it."},
+            {"name": "max", "documentation": "The largest sample, on a device that resolves by it."}
+          ]
+        },
+        {
+          "name": "ImageKind",
+          "documentation": "What the handle of an image of the graphics API names.",
+          "values": [
+            {"name": "texture", "documentation": "A texture or a layer of an array of textures."},
+            {"name": "cube", "documentation": "A face of a cube texture, which the layer names."},
+            {"name": "framebuffer", "documentation": "A framebuffer of OpenGL, OpenGL ES or WebGL2 with the depth that its owner keeps."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "The images of a render target.",
+          "fields": [
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "colors", "type": "list<enum<gpu.PixelFormat>>", "documentation": "The format of each color, from one to four, or an empty list for one color of `rgba8`. Canvases draw into the first one."},
+            {"name": "depth", "type": "bool", "documentation": "Whether the target has a depth."},
+            {"name": "depthFormat", "type": "enum<gpu.PixelFormat>", "documentation": "The format of the depth, one of the depth formats, which only a target with `depth` reads."},
+            {"name": "depthTexture", "type": "bool", "documentation": "Whether the depth stays as a texture that draws sample."},
+            {"name": "depthResolve", "type": "enum<DepthResolve>", "documentation": "How several samples of the depth become the depth texture."},
+            {"name": "samples", "type": "u32", "documentation": "The samples of each pixel, which smooth the edges of what draws, or 0 for one."},
+            {"name": "memoryless", "type": "bool", "documentation": "Whether the samples and a depth without a texture live only inside each pass, which saves their memory on a GPU of tiles, so every pass into the target clears them."},
+            {"name": "quietLoss", "type": "bool", "documentation": "Whether the event `GraphicsRestored` leaves the target out when it came back empty, for a target that its plugin draws again by itself."},
+            {"name": "settings", "type": "struct<Textures.Settings>", "documentation": "How the textures of the target sample. With the mipmaps `keep`, a target of one color keeps smaller levels, which each canvas that draws into it fills."}
+          ]
+        },
+        {
+          "name": "ExternalImage",
+          "documentation": "An image of the graphics API that something outside the engine owns.",
+          "fields": [
+            {"name": "kind", "type": "enum<ImageKind>", "documentation": "What the handle names."},
+            {"name": "handle", "type": "u64", "documentation": "The image: the name of a texture or a framebuffer of OpenGL, OpenGL ES or WebGL2, an `id<MTLTexture>` of Metal, a `VkImage` of Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` of Direct3D or a `WGPUTexture` of WebGPU."},
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "layer", "type": "u32", "documentation": "The layer that passes draw into, or the face of a cube."},
+            {"name": "layers", "type": "u32", "documentation": "The layers of the texture, 1 for 0."},
+            {"name": "format", "type": "enum<gpu.PixelFormat>", "documentation": "The format of the image."},
+            {"name": "foveation", "type": "u64", "documentation": "The object of the graphics API by which passes shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` of Metal or the `VkImage` of a map of density of Vulkan, or 0 for none."}
+          ]
+        },
+        {
+          "name": "External",
+          "documentation": "The images of an owner outside the engine that a target draws into.",
+          "fields": [
+            {"name": "color", "type": "struct<ExternalImage>", "documentation": "The color."},
+            {"name": "depth", "type": "struct<ExternalImage>", "documentation": "The depth, whose handle is 0 for a target without one."}
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a render target is now.",
+          "fields": [
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "colors", "type": "u32", "documentation": "How many colors it has."},
+            {"name": "samples", "type": "u32", "documentation": "The samples of each pixel."},
+            {"name": "depth", "type": "bool", "documentation": "Whether it has a depth."},
+            {"name": "depthTexture", "type": "bool", "documentation": "Whether its depth stays as a texture."},
+            {"name": "emptied", "type": "bool", "documentation": "Whether its pixels went with a lost GPU device and nothing drew into it since."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a render target. It fails with `unsupported` for a size, a format, a count of samples or a resolve that the device lacks, with a sentence that says what it lacks, with `invalid` for attachments that no target combines, and with `failed` when the device has no room for the target.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale", "failed"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the target, or 0 for one that stays until `release`."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The images of the target."}
+          ],
+          "returns": {"type": "handle<RenderTarget>", "documentation": "The handle of the target."}
+        },
+        {
+          "name": "importImages",
+          "documentation": "Makes a render target that draws into images of the graphics API that the plugin owns, such as the images of a runtime that shows them itself. The target neither samples nor reads them, and the plugin keeps them until it released the target and the GPU finished the frames that drew into them. It fails with `unsupported` on a device that draws into no images of others and for a format or a size that it lacks.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "stale", "failed"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the target, or 0 for one that stays until `release`."},
+            {"name": "images", "type": "struct<External>", "documentation": "The images."}
+          ],
+          "returns": {"type": "handle<RenderTarget>", "documentation": "The handle of the target."}
+        },
+        {
+          "name": "getTexture",
+          "documentation": "Returns the texture of a color of a target, which draws sample as any other texture. It fails with `invalid` for a color that the target lacks and for a target of `importImages`.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the target."},
+            {"name": "color", "type": "u32", "documentation": "The color, from 0."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the texture, or 0 for one that stays until `Textures.release`."}
+          ],
+          "returns": {"type": "handle<Textures.Texture>", "documentation": "The handle of the texture, which `Textures.release` lets go."}
+        },
+        {
+          "name": "getDepthTexture",
+          "documentation": "Returns the texture of the depth of a target. It fails with `invalid` for a target made without `depthTexture`.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the target."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the texture, or 0 for one that stays until `Textures.release`."}
+          ],
+          "returns": {"type": "handle<Textures.Texture>", "documentation": "The handle of the texture, which `Textures.release` lets go."}
+        },
+        {
+          "name": "generateMipmaps",
+          "documentation": "Fills the smaller levels of a target that keeps mipmaps from its first color, after a pass of the plugin drew into it. Canvases do this by themselves. A target without mipmaps takes nothing.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the target."}
+          ]
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a target is now.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the target."}
+          ],
+          "returns": {"type": "struct<Description>", "documentation": "The description."}
+        },
+        {
+          "name": "getGpuImage",
+          "documentation": "Returns the id of the GPU image behind the texture of a color, which `haylen.gpu.NativeInterop` and the passes of a plugin sample, with the samples of each pixel resolved. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go. The call allocates nothing.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the target."},
+            {"name": "color", "type": "u32", "documentation": "The color, from 0."}
+          ],
+          "returns": {"type": "u64", "documentation": "The id of the image."}
+        },
+        {
+          "name": "getColorAttachment",
+          "documentation": "Returns the id of the GPU image that a pass of a plugin draws a color into: the samples of a target with several of them, which the pass resolves into the image of `getGpuImage`, and that image itself otherwise. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the target."},
+            {"name": "color", "type": "u32", "documentation": "The color, from 0."}
+          ],
+          "returns": {"type": "u64", "documentation": "The id of the image."}
+        },
+        {
+          "name": "getDepthAttachment",
+          "documentation": "Returns the id of the GPU image that a pass of a plugin draws the depth of a target into, or 0 for a target without a depth. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the target."}
+          ],
+          "returns": {"type": "u64", "documentation": "The id of the image, or 0 for none."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a render target as an object of the registered type `RenderTarget`, which an event, a result of a method or a value of a module hands to scripts, where it is the render target of `haylen.graphics`. The object is valid while the handle is, and scripts keep the render target itself for as long as they need it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the render target."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a render target that C++ or a script handed over as an object of the registered type `RenderTarget`, such as one of `haylen.graphics`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render target takes its handle here. It fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<RenderTarget>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a target go, whose memory returns once nothing draws it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "target", "type": "handle<RenderTarget>", "documentation": "The handle of the target."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "VideoDecoders",
       "kind": "registry",
       "documentation": "The decoders of video files, which every video of the engine opens its file through. A file whose first bytes a decoder of a plugin recognizes opens through it, the decoder added last first, and every other file opens through the decoders of the platform of `haylen.platform.SystemVideoDecoders`.",

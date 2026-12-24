@@ -118,3 +118,11 @@ class TextureImage final {
 };
 
 } // namespace haylen::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics::TextureImage::Sampling> : EnumTable<haylen::graphics::TextureImage::Sampling> {
+    static constexpr std::array<Entry, 2> kNames{{{"encoded", Value::Encoded}, {"decoded", Value::Decoded}}};
+};
+
+} // namespace haylen::core

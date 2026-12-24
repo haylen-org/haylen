@@ -44,7 +44,7 @@ void Device::validateSize(int width, int height, int limit) {
     }
 
     if (width > limit || height > limit) {
-        throw std::invalid_argument("Texture dimensions exceed the device limit.");
+        throw UnsupportedError("Texture dimensions exceed the device limit.");
     }
 }
 
@@ -70,7 +70,7 @@ void Device::validateBuffer(std::size_t size, bool data, const Buffer::Options& 
     const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
     const bool storage = capabilities.hasStorageBuffers() || capabilities.compute;
     if ((usage.storage && !storage) || (usage.indirect && !capabilities.indirectBuffers)) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" has no {} buffers.", getApiName(), usage.storage && !storage ? "storage" : "indirect"));
+        throw UnsupportedError(std::format("The graphics API \"{}\" has no {} buffers.", getApiName(), usage.storage && !storage ? "storage" : "indirect"));
     }
 
     if (usage.storage && (size % 4 != 0 || size > capabilities.maxStorageBufferSize)) {
@@ -103,18 +103,27 @@ void Device::validateBuffer(std::size_t size, bool data, const Buffer::Options& 
 void Device::validateBufferSize(std::size_t size) const {
     const std::size_t most = state->gpu->getCapabilities().maxBufferSize;
     if (size > most) {
-        throw std::invalid_argument(std::format("A buffer of {} bytes is larger than the graphics API \"{}\" of this device makes, at most {} bytes.", size, getApiName(), most));
+        throw UnsupportedError(std::format("A buffer of {} bytes is larger than the graphics API \"{}\" of this device makes, at most {} bytes.", size, getApiName(), most));
     }
 }
 
 // The sides multiply past the memory of any machine long before one of them reaches its own limit, so a filled texture checks its bytes before it makes a pixel.
-void Device::validateFill(const TextureData& shape) const {
+void Device::validateFill(const TextureData& shape, math::Color fill) const {
+    if (!isFilledWithColors(shape.format) && fill != math::Color::transparent()) {
+        throw std::invalid_argument(std::format("A color fills a texture of the format \"rgba8\" or \"rgba8Srgb\", and one of the format \"{}\" starts with zeros. Leave the color out, or bring the pixels of the texture.", core::EnumNames<gpu::Device::PixelFormat>::name(shape.format)));
+    }
+
     const std::uint64_t layers = static_cast<std::uint64_t>(DeviceState::getLayers(shape));
-    const std::uint64_t bytes = static_cast<std::uint64_t>(shape.width) * static_cast<std::uint64_t>(shape.height) * layers * 4;
+    const std::uint64_t rows = static_cast<std::uint64_t>(gpu::ImageInfo::getRowCount(shape.format, shape.height));
+    const std::uint64_t bytes = static_cast<std::uint64_t>(gpu::ImageInfo::getRowBytes(shape.format, shape.width)) * rows * layers;
     const std::size_t most = state->gpu->getCapabilities().maxBufferSize;
     if (bytes > most) {
-        throw std::invalid_argument(std::format("A texture of {} by {} pixels with {} layers or slices needs {} bytes to fill with a color, more than the {} bytes that the graphics API \"{}\" of this device uploads at once.", shape.width, shape.height, layers, bytes, most, getApiName()));
+        throw UnsupportedError(std::format("A texture of {} by {} pixels with {} layers or slices needs {} bytes to fill with a color, more than the {} bytes that the graphics API \"{}\" of this device uploads at once.", shape.width, shape.height, layers, bytes, most, getApiName()));
     }
+}
+
+bool Device::isFilledWithColors(gpu::Device::PixelFormat format) noexcept {
+    return format == gpu::Device::PixelFormat::Rgba8 || format == gpu::Device::PixelFormat::Rgba8Srgb;
 }
 
 void Device::validateRange(const Buffer& buffer, std::size_t offset, std::size_t size, std::string_view action, bool wholeWords) {
@@ -578,7 +587,7 @@ Texture Device::createTexture(const TextureImage& image, Texture::Options option
 
 Texture Device::createTexture(const TextureData& shape, math::Color fill, Texture::Options options) {
     validateShape(shape);
-    validateFill(shape);
+    validateFill(shape, fill);
     const std::vector<std::uint8_t> pixels = fillLayers(shape, fill);
     const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(pixels))};
     TextureData data = shape;
@@ -589,7 +598,7 @@ Texture Device::createTexture(const TextureData& shape, math::Color fill, Textur
 
 Texture Device::createDynamicTexture(const TextureData& shape, math::Color fill, Texture::Options options) {
     validateShape(shape);
-    validateFill(shape);
+    validateFill(shape, fill);
     const std::vector<std::uint8_t> pixels = fillLayers(shape, fill);
     const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(pixels))};
     TextureData data = shape;
@@ -597,11 +606,15 @@ Texture Device::createDynamicTexture(const TextureData& shape, math::Color fill,
     return createDynamicTexture(data, options);
 }
 
-// Every pixel of every layer of the first level takes the color in RGBA8.
+// Every pixel of every layer of the first level takes the color in a format of four bytes of color, and zeros in any other one.
 std::vector<std::uint8_t> Device::fillLayers(const TextureData& shape, math::Color fill) {
+    const auto layers = static_cast<std::size_t>(DeviceState::getLayers(shape));
+    if (!isFilledWithColors(shape.format)) {
+        return std::vector<std::uint8_t>(gpu::ImageInfo::getRegionBytes(shape.format, shape.width, shape.height) * layers);
+    }
+
     const Image layer(shape.width, shape.height, fill);
     const std::span<const std::uint8_t> one = layer.getPixels();
-    const auto layers = static_cast<std::size_t>(DeviceState::getLayers(shape));
     std::vector<std::uint8_t> pixels;
     pixels.reserve(one.size() * layers);
     for (std::size_t index = 0; index < layers; ++index) {
@@ -665,7 +678,7 @@ Texture Device::createStorageTexture(const TextureData& shape, Texture::Options 
 void Device::validateStorage(const TextureData& shape, Texture::Options options) const {
     const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
     if (!capabilities.compute) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device runs no compute programs, so it makes no storage textures. Check \"compute\" of \"graphics.capabilities()\" before making one.", getApiName()));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device runs no compute programs, so it makes no storage textures. Check \"compute\" of \"graphics.capabilities()\" before making one.", getApiName()));
     }
 
     const bool writable = shape.type == gpu::Device::TextureType::Flat || shape.type == gpu::Device::TextureType::Array || shape.type == gpu::Device::TextureType::Volume;
@@ -681,7 +694,7 @@ void Device::validateStorage(const TextureData& shape, Texture::Options options)
     const std::string_view format = core::EnumNames<gpu::Device::PixelFormat>::name(shape.format);
     const gpu::Device::FormatSupport& support = capabilities.getFormat(shape.format);
     if (!support.storage) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device writes no storage texture of the format \"{}\". Check \"storage\" of \"graphics.formatSupport()\" before making one.", getApiName(), format));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device writes no storage texture of the format \"{}\". Check \"storage\" of \"graphics.formatSupport()\" before making one.", getApiName(), format));
     }
 
     validateSampling(shape.format, options);
@@ -692,11 +705,11 @@ void Device::validateSampling(gpu::Device::PixelFormat format, Texture::Options 
     const std::string_view name = core::EnumNames<gpu::Device::PixelFormat>::name(format);
     const gpu::Device::FormatSupport& support = state->gpu->getCapabilities().getFormat(format);
     if (!support.sample) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples no texture of the format \"{}\". Make the texture in a format that the device samples, as its format support tells.", getApiName(), name));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device samples no texture of the format \"{}\". Make the texture in a format that the device samples, as its format support tells.", getApiName(), name));
     }
 
     if (!support.filter && options.filters()) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering. Give the texture the filter \"nearest\", also for \"minFilter\" and \"mipFilter\", or make it in a format that the device filters, as its format support tells.", getApiName(), name));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering. Give the texture the filter \"nearest\", also for \"minFilter\" and \"mipFilter\", or make it in a format that the device filters, as its format support tells.", getApiName(), name));
     }
 }
 
@@ -728,7 +741,7 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
 // A view keeps the type of its texture, or shows faces of a cube or a cube array as an array, within the mip levels and layers that the texture holds.
 void Device::validateView(const Texture& texture, const TextureView& view) const {
     if (!state->gpu->getCapabilities().imageViews) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device makes no views of textures. Check \"imageViews\" of \"graphics.capabilities()\" before making one.", getApiName()));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device makes no views of textures. Check \"imageViews\" of \"graphics.capabilities()\" before making one.", getApiName()));
     }
 
     const std::shared_ptr<TextureResource>& viewed = texture.getResource();
@@ -807,7 +820,7 @@ void Device::validateData(const TextureData& data, Texture::Options options) con
     }
 
     if (options.mipmaps.value_or(false) && data.levels.size() == 1 && most > 1 && !state->gpu->getCapabilities().getFormat(data.format).mipmaps) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device generates no mipmaps of the format \"{}\", so a texture of it brings each of its levels.", getApiName(), format));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device generates no mipmaps of the format \"{}\", so a texture of it brings each of its levels.", getApiName(), format));
     }
 
     for (std::size_t level = 0; level < data.levels.size(); ++level) {
@@ -843,14 +856,14 @@ void Device::validateShape(const TextureData& data) const {
     case gpu::Device::TextureType::Array:
         validateSize(data.width, data.height, capabilities.maxImageSize);
         if (data.layers < 1 || data.layers > capabilities.maxArrayLayers) {
-            throw std::invalid_argument(std::format("A texture of the kind \"array\" has from 1 to {} layers on this device, not {}.", capabilities.maxArrayLayers, data.layers));
+            throw UnsupportedError(std::format("A texture of the kind \"array\" has from 1 to {} layers on this device, not {}.", capabilities.maxArrayLayers, data.layers));
         }
 
         break;
     case gpu::Device::TextureType::Volume:
         validateSize(data.width, data.height, capabilities.maxVolumeSize);
         if (data.depth < 1 || data.depth > capabilities.maxVolumeSize) {
-            throw std::invalid_argument(std::format("A texture of the kind \"volume\" has from 1 to {} slices on this device, not {}.", capabilities.maxVolumeSize, data.depth));
+            throw UnsupportedError(std::format("A texture of the kind \"volume\" has from 1 to {} slices on this device, not {}.", capabilities.maxVolumeSize, data.depth));
         }
 
         break;
@@ -863,12 +876,17 @@ void Device::validateShape(const TextureData& data) const {
         break;
     case gpu::Device::TextureType::CubeArray:
         if (!capabilities.cubeArrays) {
-            throw std::invalid_argument(std::format("The graphics API \"{}\" of this device has no textures of the kind \"cubeArray\". Check \"cubeArrays\" of \"graphics.capabilities()\" before making one.", getApiName()));
+            throw UnsupportedError(std::format("The graphics API \"{}\" of this device has no textures of the kind \"cubeArray\". Check \"cubeArrays\" of \"graphics.capabilities()\" before making one.", getApiName()));
         }
 
         validateSize(data.width, data.height, capabilities.maxCubeSize);
         if (data.layers < 6 || data.layers % 6 != 0 || data.layers > capabilities.maxArrayLayers) {
-            throw std::invalid_argument(std::format("A texture of the kind \"cubeArray\" has 6 layers for each of its cubes, up to {} on this device, not {}.", capabilities.maxArrayLayers, data.layers));
+            const std::string refusal = std::format("A texture of the kind \"cubeArray\" has 6 layers for each of its cubes, up to {} on this device, not {}.", capabilities.maxArrayLayers, data.layers);
+            if (data.layers > capabilities.maxArrayLayers) {
+                throw UnsupportedError(refusal);
+            }
+
+            throw std::invalid_argument(refusal);
         }
 
         break;
@@ -877,7 +895,7 @@ void Device::validateShape(const TextureData& data) const {
 
 Texture Device::createTexture(int width, int height, math::Color fill, Texture::Options options) {
     validateSize(width, height, getMaxTextureSize());
-    validateFill({.width = width, .height = height});
+    validateFill({.width = width, .height = height}, fill);
     return createTexture(Image(width, height, fill), options);
 }
 
@@ -934,7 +952,7 @@ void Device::validateTargetMipmaps(const RenderTarget::Options& attachments) con
 
     const gpu::Device::PixelFormat format = attachments.colors.front();
     if (!state->gpu->getCapabilities().getFormat(format).mipmaps) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device generates no mipmaps of the format \"{}\". Make the render target without mipmaps or in a format whose \"mipmaps\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device generates no mipmaps of the format \"{}\". Make the render target without mipmaps or in a format whose \"mipmaps\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
     }
 }
 
@@ -953,12 +971,12 @@ RenderTarget Device::importRenderTarget(const RenderTarget::External& images) {
     const gpu::Device::ExternalImage& color = images.color;
     const bool framebuffer = color.kind == gpu::Device::ExternalImage::Kind::Framebuffer;
     if (!capabilities.externalImages || (framebuffer && !capabilities.externalFramebuffers)) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no images of an owner outside the engine.", getApiName()));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device draws into no images of an owner outside the engine.", getApiName()));
     }
 
-    validateSize(color.width, color.height, getMaxTextureSize());
+    validateExternal(color);
     if (gpu::ImageInfo::isDepth(color.format) || !capabilities.getFormat(color.format).render) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no color of the format \"{}\" of the image of an owner outside the engine.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(color.format)));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device draws into no color of the format \"{}\" of the image of an owner outside the engine.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(color.format)));
     }
 
     if (!images.depth) {
@@ -970,11 +988,32 @@ RenderTarget Device::importRenderTarget(const RenderTarget::External& images) {
         throw std::invalid_argument("The depth of the images of an owner outside the engine has the size of their color, and a framebuffer keeps its own depth.");
     }
 
+    validateExternal(depth);
     if (!gpu::ImageInfo::isDepth(depth.format) || !capabilities.getFormat(depth.format).render) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no depth of the format \"{}\" of the image of an owner outside the engine.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth.format)));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device draws into no depth of the format \"{}\" of the image of an owner outside the engine.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth.format)));
     }
 
     return state->importRenderTarget(images);
+}
+
+void Device::validateExternal(const gpu::Device::ExternalImage& image) const {
+    using Kind = gpu::Device::ExternalImage::Kind;
+    if (image.handle == 0) {
+        throw std::invalid_argument("The image of an owner outside the engine needs the handle of its graphics API.");
+    }
+
+    validateSize(image.width, image.height, getMaxTextureSize());
+    if (image.layers < 1 || image.layer < 0 || image.layer >= image.layers || (image.kind == Kind::Framebuffer && image.layers != 1)) {
+        throw std::invalid_argument(std::format("A pass draws into one of the layers of the image of an owner outside the engine, counted from 0, and a framebuffer has one, so the layer {} of {} is none.", image.layer, image.layers));
+    }
+
+    if (image.kind == Kind::Cube && (image.layers != 6 || image.width != image.height || gpu::ImageInfo::isDepth(image.format))) {
+        throw std::invalid_argument("A cube of an owner outside the engine has 6 square faces that hold colors.");
+    }
+
+    if (image.foveation != 0 && (!state->gpu->getCapabilities().foveatedImages || image.kind == Kind::Framebuffer)) {
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device shades no fewer pixels of the image of an owner outside the engine. Hand it over without a foveation.", getApiName()));
+    }
 }
 
 // Every color is a format that the device draws into and filters, the depth a depth format that it draws into, each of them takes the samples, and a kept depth is one the device samples, which a target of several samples resolves by a mode the device has from a format without stencil.
@@ -991,11 +1030,11 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
     for (const gpu::Device::PixelFormat format : attachments.colors) {
         const gpu::Device::FormatSupport& support = capabilities.getFormat(format);
         if (gpu::ImageInfo::isDepth(format) || !support.render) {
-            throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no color of the format \"{}\". Make the render target in a format whose \"render\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
+            throw UnsupportedError(std::format("The graphics API \"{}\" of this device draws into no color of the format \"{}\". Make the render target in a format whose \"render\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
         }
 
         if (!support.filter) {
-            throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
+            throw UnsupportedError(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
         }
 
         validateSamples(format, attachments.samples);
@@ -1011,7 +1050,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
 
     const gpu::Device::PixelFormat depth = *attachments.depthFormat;
     if (!gpu::ImageInfo::isDepth(depth) || !capabilities.getFormat(depth).render) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no depth of the format \"{}\". Name a depth format whose \"render\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device draws into no depth of the format \"{}\". Name a depth format whose \"render\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
     }
 
     validateSamples(depth, attachments.samples);
@@ -1020,7 +1059,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
     }
 
     if (!capabilities.getFormat(depth).sample) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples no depth of the format \"{}\", so a render target keeps no depth texture of it.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device samples no depth of the format \"{}\", so a render target keeps no depth texture of it.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
     }
 
     if (attachments.samples == 1) {
@@ -1032,13 +1071,13 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
     }
 
     if (!capabilities.hasDepthResolve(attachments.depthResolve)) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device resolves no depth by \"{}\". Name a \"depthResolve\" of the \"depthResolves\" of \"graphics.capabilities()\", or keep no depth texture.", getApiName(), getDepthResolveName(attachments.depthResolve)));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device resolves no depth by \"{}\". Name a \"depthResolve\" of the \"depthResolves\" of \"graphics.capabilities()\", or keep no depth texture.", getApiName(), getDepthResolveName(attachments.depthResolve)));
     }
 }
 
 void Device::validateSamples(gpu::Device::PixelFormat format, int samples) const {
     if (!state->gpu->getCapabilities().takesSamples(format, samples)) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device takes no {} samples of the format \"{}\". Use one of the \"sampleCounts\" of its format support.", getApiName(), samples, core::EnumNames<gpu::Device::PixelFormat>::name(format)));
+        throw UnsupportedError(std::format("The graphics API \"{}\" of this device takes no {} samples of the format \"{}\". Use one of the \"sampleCounts\" of its format support.", getApiName(), samples, core::EnumNames<gpu::Device::PixelFormat>::name(format)));
     }
 }
 
@@ -1057,6 +1096,8 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     if (resource->type != gpu::Device::TextureType::Flat || resource->viewed != nullptr) {
         throw std::invalid_argument("Only a flat texture that is no view takes the pixels of an image in place of its own.");
     }
+
+    validateReplaced(*resource);
 
     // The old image is released only once the new one exists, so a failed creation leaves the texture intact. A dynamic texture stays dynamic, and its new pixels reach the GPU with the next upload.
     std::size_t bytes = DeviceState::getImageBytes(image.getWidth(), image.getHeight(), gpu::Device::PixelFormat::Rgba8);
@@ -1092,25 +1133,30 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
 // The device imports the frame first, so a frame that it refuses leaves the texture as it was, and the image of the texture stays for the frames that follow at its size and format. The pixels that waited for an upload belong to the image that the frame replaces, so they go with it.
 void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame) {
     if (!core::FrameThread::isCurrent()) {
-        refuseFrame(frame, core::FrameThread::describeRefusal(kOwnedObjects));
+        releaseFrame(frame);
+        throw std::logic_error(core::FrameThread::describeRefusal(kOwnedObjects));
     }
 
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
     gpu::Device& gpu = *state->gpu;
     if (resource->type != gpu::Device::TextureType::Flat || resource->viewed != nullptr || !resource->dynamic) {
-        refuseFrame(frame, "Only a flat dynamic texture that is no view shows a frame of a buffer of the platform.");
+        releaseFrame(frame);
+        throw std::invalid_argument("Only a flat dynamic texture that is no view shows a frame of a buffer of the platform.");
     }
 
     if (frame.width <= 0 || frame.height <= 0 || frame.width > getMaxTextureSize() || frame.height > getMaxTextureSize()) {
-        refuseFrame(frame, std::format("A frame of a buffer of the platform must be from 1 to {} pixels on each side, the largest texture of this device.", getMaxTextureSize()));
+        releaseFrame(frame);
+        throw UnsupportedError(std::format("A frame of a buffer of the platform must be from 1 to {} pixels on each side, the largest texture of this device.", getMaxTextureSize()));
     }
 
     if (!gpu.getCapabilities().hasFrameImport(frame.kind)) {
-        refuseFrame(frame, getFrameRefusal(gpu.getApi(), frame.kind));
+        releaseFrame(frame);
+        throw UnsupportedError(getFrameRefusal(gpu.getApi(), frame.kind));
     }
 
     if ((getFrameFormats(gpu.getCapabilities()) & (1U << static_cast<unsigned>(frame.format))) == 0) {
-        refuseFrame(frame, getFrameRefusal(gpu.getApi(), frame.format));
+        releaseFrame(frame);
+        throw UnsupportedError(getFrameRefusal(gpu.getApi(), frame.format));
     }
 
     const gpu::Device::PixelFormat format = StreamFrames::getImageFormat(frame.format);
@@ -1150,13 +1196,18 @@ std::uint8_t Device::getFrameFormats(const gpu::Device::Capabilities& capabiliti
     return capabilities.frameFormats & static_cast<std::uint8_t>(~(1U << static_cast<unsigned>(gpu::FrameFormat::P010)));
 }
 
-void Device::refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message) {
+void Device::releaseFrame(gpu::Device::ExternalFrame& frame) {
     if (!frame.release.isEmpty()) {
         frame.release();
         frame.release.reset();
     }
+}
 
-    throw std::invalid_argument(message);
+// An image that takes the place of one that passes or dispatches write would leave them without the image that they write.
+void Device::validateReplaced(const TextureResource& texture) {
+    if (texture.target || texture.simulated) {
+        throw std::invalid_argument("The texture of a render target, of a simulation or of a compute program takes no image in place of its own, since the GPU draws it.");
+    }
 }
 
 // A prepared image of bytes replaces the pixels as an image does, and one of half floats takes the place of the image of a texture that keeps its pixels.
@@ -1172,6 +1223,8 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
         throw std::invalid_argument(std::format("Only a texture of the kind \"{}\" that is no view takes the levels of a file of that kind in place of its own.", Texture::typeName(image.getType())));
     }
 
+    validateReplaced(*resource);
+
     if (resource->dynamic) {
         throw std::invalid_argument("A dynamic texture changes its pixels in place, so it takes no image of half floats.");
     }
@@ -1184,7 +1237,7 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
     const Texture made = createTexture(image, resource->options);
     const std::shared_ptr<TextureResource>& replacement = made.getResource();
     if (resource->filterable && !replacement->filterable) {
-        throw std::invalid_argument(std::format("The image holds the format \"{}\", which this device samples only without filtering, so it replaces no image in a format that the device filters. Load it as a texture of its own, or keep the file in a format that the device filters.", core::EnumNames<gpu::Device::PixelFormat>::name(replacement->format)));
+        throw UnsupportedError(std::format("The image holds the format \"{}\", which this device samples only without filtering, so it replaces no image in a format that the device filters. Load it as a texture of its own, or keep the file in a format that the device filters.", core::EnumNames<gpu::Device::PixelFormat>::name(replacement->format)));
     }
 
     StreamedTexture::move(*replacement, resource);
@@ -1247,6 +1300,10 @@ void Device::readTargetLight(const RenderTarget& target, LightReadCallback done,
 void Device::validateReadTarget(const RenderTarget& target) {
     if (!target.isValid()) {
         throw std::invalid_argument("A read needs a valid render target.");
+    }
+
+    if (target.isImported()) {
+        throw std::invalid_argument("A read takes a render target of the engine, and this one draws into the images of an owner outside it, which reads them itself.");
     }
 }
 
@@ -1422,7 +1479,7 @@ Texture Device::createDynamicTexture(const Image& image, Texture::Options option
 
 Texture Device::createDynamicTexture(int width, int height, math::Color fill, Texture::Options options) {
     validateSize(width, height, getMaxTextureSize());
-    validateFill({.width = width, .height = height});
+    validateFill({.width = width, .height = height}, fill);
     return createDynamicTexture(Image(width, height, fill), options);
 }
 

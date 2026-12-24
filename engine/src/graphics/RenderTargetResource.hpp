@@ -19,6 +19,9 @@ struct RenderTargetResource {
     GpuObject<gpu::Device::Image> depth;
     RenderTarget::Options options;
 
+    // Whether the images belong to an owner outside the engine, which passes draw into while no draw samples or reads them.
+    bool imported = false;
+
     RenderTargetResource() = default;
     RenderTargetResource(const RenderTargetResource&) = delete;
     RenderTargetResource& operator=(const RenderTargetResource&) = delete;

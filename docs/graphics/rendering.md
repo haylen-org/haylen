@@ -723,6 +723,103 @@ async.spawn(function()
 end)
 ```
 
+## Textures of plugins of any language
+
+A plugin of any language that calls C makes images on the GPU through three services of the [plugin contract](../tools/contract.md), which the built-in plugin `haylen.graphics` provides:
+
+| Service | What it does |
+| --- | --- |
+| `haylen.graphics.Textures` | Makes textures from pixels, from the bytes of an image file or as a view of another texture, changes their pixels and shows buffers of the platform in them. |
+| `haylen.graphics.RenderTargets` | Makes images that passes draw into and that draws sample later, with up to four colors and a depth. |
+| `haylen.graphics.Readbacks` | Copies the pixels of a texture or a render target back to the CPU without holding a frame up. |
+
+They cover what `graphics::Texture` and `graphics::RenderTarget` cover in C++: flat textures, arrays, cubes and volumes, every format of the engine, the filters, the wraps and the mip levels, and the samples and the depth of a target. The [reference](../reference/contract.md) lists every field.
+
+This class of an engine part keeps a map of heat. It sends only the tiles that changed and reads the whole map back when the plugin asks for it:
+
+```cpp
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <utility>
+
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/gpu/PixelFormat.hpp"
+#include "haylen/graphics/ReadbacksClient.hpp"
+#include "haylen/graphics/TexturesClient.hpp"
+
+// A map of 64 by 64 pixels, whose tiles of 8 by 8 pixels change one by one.
+class HeatMap final {
+  public:
+    static constexpr std::uint32_t kSide = 64;
+    static constexpr std::uint32_t kTile = 8;
+
+    HeatMap(haylen::graphics::TexturesClient value, HaylenOwner owner) : textures(value) {
+        handle = textures.create(owner, {
+            .width = kSide,
+            .height = kSide,
+            .format = haylen::gpu::PixelFormat::Rgba8,
+            .usage = haylen::graphics::TexturesClient::Usage::Dynamic,
+            .settings = {.filter = haylen::graphics::TexturesClient::Filter::Linear, .quietLoss = true},
+            .label = "Heat map",
+        });
+    }
+
+    // The pixels hold one tile, row after row from the top.
+    void setTile(std::uint32_t column, std::uint32_t row, std::span<const std::uint32_t, kTile * kTile> pixels) {
+        textures.update(handle, {.x = column * kTile, .y = row * kTile, .width = kTile, .height = kTile, .pixels = std::as_bytes(pixels)});
+    }
+
+    // The callback runs in a later frame, and the pixels it receives live only while it runs.
+    void read(haylen::graphics::ReadbacksClient readbacks, HaylenOwner owner, std::function<void(const haylen::graphics::ReadbacksClient::Pixels&)> receive) {
+        readbacks.readTexture(handle, {}, owner, haylen::core::ContractCallback::make<haylen::graphics::ReadbacksClient::Pixels>(std::move(receive)));
+    }
+
+    // Asks after every event "GraphicsRestored" whether the tiles have to be sent again.
+    [[nodiscard]] bool isEmptied() const {
+        return textures.describe(handle).emptied;
+    }
+
+    // Hands the map to scripts, such as in the event of the plugin that says that it changed.
+    [[nodiscard]] HaylenInstance getInstance() const {
+        return textures.getInstance(handle);
+    }
+
+  private:
+    haylen::graphics::TexturesClient textures;
+    HaylenHandle handle = 0;
+};
+```
+
+A few rules hold for all of them:
+
+- **Handles.** A texture and a target live until `release` or the end of their owner. A call with a handle that ended fails with `stale` and a sentence. What still draws the texture, such as a sprite of the app, keeps the image itself, so nothing on the screen breaks.
+- **Scripts.** The method `getInstance` answers the texture as an object of the registered type `Texture`. An event, a result of a method or a field of a module hands it to Lua, where it is a texture of [`haylen.graphics`](../lua-api/graphics.md) that 2D, 3D and the UI draw. The method `fromInstance` goes the other way. The object that a script hands over is valid only during the call, so a plugin that keeps the texture takes its handle there.
+- **Updates.** Several updates of one frame reach the GPU together, each pixel once, so a plugin sends small regions as they change.
+- **A lost device.** When another GPU device replaces a [lost one](rhi.md#the-app-goes-on), every handle stays valid. A fixed texture comes back with its pixels, while a dynamic texture, a storage texture and a render target come back empty. A plugin listens to the event `GraphicsRestored` through `haylen.core.Events`, whose type `find` of `haylen.core.Types` answers, and fills what `describe` reports as `emptied`. The field `quietLoss` keeps its objects out of the lists that the app hears of.
+- **GPU images.** The method `getGpuImage` answers the id of the image behind a handle, which [native scopes](rhi.md#native-scopes) and the passes of a plugin take. The id changes when the texture gets another image, so a plugin asks for it in the frame that uses it.
+
+A device may lack something that a texture asks for. The call then fails with `unsupported` and a sentence that names what is missing, so a plugin takes another format or goes on without it:
+
+| What the device lacks | The sentence |
+| --- | --- |
+| A format | `The graphics API "webGl2" of this device samples no texture of the format "bc7". Make the texture in a format that the device samples, as its format support tells.` |
+| A filter of a format | `The graphics API "webGl2" of this device samples the format "rgba32Float" only without filtering. Give the texture the filter "nearest", also for "minFilter" and "mipFilter", or make it in a format that the device filters, as its format support tells.` |
+| Mipmaps of a format | `The graphics API "webGl2" of this device generates no mipmaps of the format "rgba32Float", so a texture of it brings each of its levels.` |
+| Layers or slices | `A texture of the kind "array" has from 1 to 256 layers on this device, not 300.` |
+| Arrays of cubes | `The graphics API "webGl2" of this device has no textures of the kind "cubeArray". Check "cubeArrays" of "graphics.capabilities()" before making one.` |
+| Views of textures | `The graphics API "webGl2" of this device makes no views of textures. Check "imageViews" of "graphics.capabilities()" before making one.` |
+| Storage textures | `The graphics API "webGl2" of this device runs no compute programs, so it makes no storage textures. Check "compute" of "graphics.capabilities()" before making one.` |
+| The wrap `border` | `The graphics API "webGl2" of this device reads no border color, so its textures take no wrap "border".` |
+| A bias of the level of detail | `The graphics API "webGl2" of this device takes no bias of the level of detail.` |
+| Samples of a target | `The graphics API "webGl2" of this device takes no 8 samples of the format "rgba16Float". Use one of the "sampleCounts" of its format support.` |
+| A color format of a target | `The graphics API "webGl2" of this device draws into no color of the format "rgba16Float". Make the render target in a format whose "render" its format support holds.` |
+| A resolve of the depth | `The graphics API "webGl2" of this device resolves no depth by "min". Name a "depthResolve" of the "depthResolves" of "graphics.capabilities()", or keep no depth texture.` |
+
+The names in the sentences are those of the device and of the call. The page of [`haylen.graphics`](../lua-api/graphics.md) lists the capabilities and the format support.
+
+A frame in a buffer of the platform, such as one of a camera, shows through `importImage`. Its answer is `shared` where the GPU reads the buffer itself, and `copied` on WebGL2, where the browser copies the pixels.
+
 ## GPU object pools
 
 The GPU device keeps the objects of each kind in a pool, and `debug.stats().pools` shows how many objects each pool holds and the room it has. The pools of the real devices grow as the app makes objects, while the null device of the headless platform bounds them with the sizes of `engine/src/gpu/NullDevice.hpp`, so the tests catch objects that pile up:

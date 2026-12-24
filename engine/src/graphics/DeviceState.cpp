@@ -250,6 +250,7 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
 // The images of an owner outside the engine take no memory of the engine and come back only as their owner hands them over again, and the depth is an attachment without a texture.
 RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& images) {
     auto resource = std::make_shared<RenderTargetResource>();
+    resource->imported = true;
     resource->options.colors = {images.color.format};
     resource->options.announcesLoss = false;
     if (images.depth) {

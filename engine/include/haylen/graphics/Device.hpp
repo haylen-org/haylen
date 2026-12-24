@@ -26,6 +26,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureCompression.hpp"
 #include "haylen/graphics/TextureImage.hpp"
+#include "haylen/graphics/UnsupportedError.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -142,7 +143,7 @@ class Device final {
     // Fills the smaller levels of a render target that keeps mipmaps from what its first color holds, outside a pass, which a renderer calls once a pass of its own into the target ended, as the canvases of 2D and the captures of the frame do by themselves. A target without mipmaps takes nothing.
     void generateMipmaps(const RenderTarget& target);
 
-    // Creates a render target over the images of an owner outside the engine, which passes draw into without owning them, so destroying the target leaves the images of their owner as they were. Throws `std::invalid_argument` for images that the device does not draw into, as `gpu::Device::Capabilities::externalImages` tells, a size it lacks, a format that it draws no attachment of, a depth of another size than the color, or a color in a depth format or a depth in a color format, with a sentence that names what is wrong and the graphics API.
+    // Creates a render target over the images of an owner outside the engine, which passes draw into without owning them, so destroying the target leaves the images of their owner as they were. Draws neither sample nor read them. Throws `UnsupportedError` for images that the device does not draw into, as `gpu::Device::Capabilities::externalImages` and `foveatedImages` tell, a size it lacks and a format that it draws no attachment of, and `std::invalid_argument` for an image without a handle, a layer that it lacks, a cube without six square faces and a depth of another size than the color, with a sentence that names what is wrong.
     [[nodiscard]] RenderTarget importRenderTarget(const RenderTarget::External& images);
 
     // Creates a buffer of the size, which starts with zeros, or one that starts with the data and takes its size, for what the options name. Throws `std::invalid_argument` for a buffer without a size or a usage, for usages that the device lacks or that no buffer combines, such as a uniform buffer that is also a vertex buffer, for an immutable buffer without data or that copies reach, and for a stream buffer that copies reach, with a sentence that names the buffer.
@@ -212,7 +213,7 @@ class Device final {
     [[nodiscard]] Texture createDynamicTexture(const Image& image, Texture::Options options = {});
     [[nodiscard]] Texture createDynamicTexture(int width, int height, math::Color fill, Texture::Options options = {});
 
-    // Creates a texture of the type and the size of the data, which brings no levels, with every pixel of every layer of one color, checking the shape against the device before any pixel exists. A texture keeps mipmaps as a texture of an image does, and a dynamic one when `mipmaps` is `true`, which the GPU generates.
+    // Creates a texture of the type and the size of the data, which brings no levels, with every pixel of every layer of one color in the formats `Rgba8` and `Rgba8Srgb` and with zeros in every other one, which takes no color, checking the shape against the device before any pixel exists. A texture keeps mipmaps as a texture of an image does, and a dynamic one when `mipmaps` is `true`, which the GPU generates.
     [[nodiscard]] Texture createTexture(const TextureData& shape, math::Color fill, Texture::Options options = {});
     [[nodiscard]] Texture createDynamicTexture(const TextureData& shape, math::Color fill, Texture::Options options = {});
 
@@ -518,7 +519,8 @@ class Device final {
     static void validateLayer(const Texture& texture, TextureLayer place, std::string_view use);
     void validateBuffer(std::size_t size, bool data, const Buffer::Options& options) const;
     void validateBufferSize(std::size_t size) const;
-    void validateFill(const TextureData& shape) const;
+    void validateFill(const TextureData& shape, math::Color fill) const;
+    [[nodiscard]] static bool isFilledWithColors(gpu::Device::PixelFormat format) noexcept;
     static void validateRange(const Buffer& buffer, std::size_t offset, std::size_t size, std::string_view action, bool wholeWords);
     static void validateDistances(int width, int height, std::span<const std::uint16_t> distances, int limit);
     void validateData(const TextureData& data, Texture::Options options) const;
@@ -528,6 +530,8 @@ class Device final {
     [[nodiscard]] static std::vector<std::uint8_t> fillLayers(const TextureData& shape, math::Color fill);
     void validateView(const Texture& texture, const TextureView& view) const;
     void validateAttachments(const RenderTarget::Options& attachments) const;
+    void validateExternal(const gpu::Device::ExternalImage& image) const;
+    static void validateReplaced(const TextureResource& texture);
     void validateTargetMipmaps(const RenderTarget::Options& attachments) const;
     void validateSamples(gpu::Device::PixelFormat format, int samples) const;
     [[nodiscard]] static std::string_view getDepthResolveName(gpu::Device::DepthResolve mode) noexcept;
@@ -547,8 +551,8 @@ class Device final {
     // Makes the views of a texture again over the image that took the place of its own. A view of levels or layers that the new image lacks keeps showing nothing.
     void renewViews(const TextureResource& resource);
 
-    // Runs the release of a frame that the device refuses, which the frame then no longer holds, and throws `std::invalid_argument` with the message.
-    [[noreturn]] static void refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message);
+    // Runs the release of a frame that the device refuses, which the frame then no longer holds.
+    static void releaseFrame(gpu::Device::ExternalFrame& frame);
 
     // The words for each kind of buffer of `gpu::FrameKind`, in its order, which the refusals of frames name.
     static constexpr std::array<std::string_view, 6> kFrameKindPhrases{"the pixel buffers of Apple platforms", "the IOSurfaces of Apple platforms", "the hardware buffers of Android", "the video frames of a web page", "the shared textures of Direct3D", "the DMA-BUFs of Linux"};

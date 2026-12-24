@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 325 of the contract.
+The engine follows version 326 of the contract.
 
 ## The context ai
 
@@ -2945,6 +2945,108 @@ The span of the values of the luma and chroma of a frame of video.
 | `video` | Luma from 16 to 235 and chroma from 16 to 240 in 8 bits, as video carries them. |
 | `full` | Every value of their bits, as cameras often write them. |
 
+#### The enum `PixelFormat` of gpu
+
+The formats of the images of the GPU device. The depth formats belong to the depth of render targets, and a device without `depth24Stencil8` gives `depth32FloatStencil8` its place. The formats of the BC, ETC2, EAC and ASTC families hold compressed blocks of pixels, which a device samples as they are and which no pass draws into. `Device.getCapabilities` tells which families a device samples.
+
+| Value | Description |
+| --- | --- |
+| `r8` | One channel of 8 bits. |
+| `rg8` | Two channels of 8 bits. |
+| `rgba8` | Red, green, blue and alpha of 8 bits. |
+| `rgba8Srgb` | Red, green, blue and alpha of 8 bits, whose colors the GPU decodes from the curve of sRGB as it samples them. |
+| `bgra8` | Blue, green, red and alpha of 8 bits. |
+| `rgb10A2` | Red, green and blue of 10 bits and alpha of 2. |
+| `rg11B10Float` | Red and green of 11 bits and blue of 10 as small floats without a sign. |
+| `r16Float` | One half float. |
+| `rg16Float` | Two half floats. |
+| `rgba16Float` | Four half floats. |
+| `r32Float` | One float of 32 bits. |
+| `rg32Float` | Two floats of 32 bits. |
+| `rgba32Float` | Four floats of 32 bits. |
+| `depth16` | A depth of 16 bits. |
+| `depth32Float` | A depth of a float of 32 bits. |
+| `depth24Stencil8` | A depth of 24 bits with a stencil of 8. |
+| `depth32FloatStencil8` | A depth of a float of 32 bits with a stencil of 8. |
+| `bc1` | Blocks of BC1, colors with one bit of alpha. |
+| `bc1Srgb` | Blocks of BC1 with colors of sRGB. |
+| `bc2` | Blocks of BC2, colors with an alpha of 4 bits. |
+| `bc2Srgb` | Blocks of BC2 with colors of sRGB. |
+| `bc3` | Blocks of BC3, colors with a smooth alpha. |
+| `bc3Srgb` | Blocks of BC3 with colors of sRGB. |
+| `bc4` | Blocks of BC4, one channel. |
+| `bc4Snorm` | Blocks of BC4 with a sign. |
+| `bc5` | Blocks of BC5, two channels. |
+| `bc5Snorm` | Blocks of BC5 with a sign. |
+| `bc6hUfloat` | Blocks of BC6H, light of high dynamic range without a sign. |
+| `bc6hFloat` | Blocks of BC6H, light of high dynamic range with a sign. |
+| `bc7` | Blocks of BC7, colors and alpha of the best quality of the family. |
+| `bc7Srgb` | Blocks of BC7 with colors of sRGB. |
+| `etc2Rgb8` | Blocks of ETC2, colors without alpha. |
+| `etc2Rgb8Srgb` | Blocks of ETC2 without alpha, with colors of sRGB. |
+| `etc2Rgb8A1` | Blocks of ETC2, colors with one bit of alpha. |
+| `etc2Rgb8A1Srgb` | Blocks of ETC2 with one bit of alpha and colors of sRGB. |
+| `etc2Rgba8` | Blocks of ETC2, colors with a smooth alpha. |
+| `etc2Rgba8Srgb` | Blocks of ETC2 with a smooth alpha and colors of sRGB. |
+| `eacR11` | Blocks of EAC, one channel. |
+| `eacR11Snorm` | Blocks of EAC of one channel with a sign. |
+| `eacRg11` | Blocks of EAC, two channels. |
+| `eacRg11Snorm` | Blocks of EAC of two channels with a sign. |
+| `astc4x4` | Blocks of ASTC of 4 by 4 pixels. |
+| `astc4x4Srgb` | Blocks of ASTC of 4 by 4 pixels with colors of sRGB. |
+| `astc4x4Hdr` | Blocks of ASTC of 4 by 4 pixels in the profile of high dynamic range. |
+| `astc5x4` | Blocks of ASTC of 5 by 4 pixels. |
+| `astc5x4Srgb` | Blocks of ASTC of 5 by 4 pixels with colors of sRGB. |
+| `astc5x4Hdr` | Blocks of ASTC of 5 by 4 pixels in the profile of high dynamic range. |
+| `astc5x5` | Blocks of ASTC of 5 by 5 pixels. |
+| `astc5x5Srgb` | Blocks of ASTC of 5 by 5 pixels with colors of sRGB. |
+| `astc5x5Hdr` | Blocks of ASTC of 5 by 5 pixels in the profile of high dynamic range. |
+| `astc6x5` | Blocks of ASTC of 6 by 5 pixels. |
+| `astc6x5Srgb` | Blocks of ASTC of 6 by 5 pixels with colors of sRGB. |
+| `astc6x5Hdr` | Blocks of ASTC of 6 by 5 pixels in the profile of high dynamic range. |
+| `astc6x6` | Blocks of ASTC of 6 by 6 pixels. |
+| `astc6x6Srgb` | Blocks of ASTC of 6 by 6 pixels with colors of sRGB. |
+| `astc6x6Hdr` | Blocks of ASTC of 6 by 6 pixels in the profile of high dynamic range. |
+| `astc8x5` | Blocks of ASTC of 8 by 5 pixels. |
+| `astc8x5Srgb` | Blocks of ASTC of 8 by 5 pixels with colors of sRGB. |
+| `astc8x5Hdr` | Blocks of ASTC of 8 by 5 pixels in the profile of high dynamic range. |
+| `astc8x6` | Blocks of ASTC of 8 by 6 pixels. |
+| `astc8x6Srgb` | Blocks of ASTC of 8 by 6 pixels with colors of sRGB. |
+| `astc8x6Hdr` | Blocks of ASTC of 8 by 6 pixels in the profile of high dynamic range. |
+| `astc8x8` | Blocks of ASTC of 8 by 8 pixels. |
+| `astc8x8Srgb` | Blocks of ASTC of 8 by 8 pixels with colors of sRGB. |
+| `astc8x8Hdr` | Blocks of ASTC of 8 by 8 pixels in the profile of high dynamic range. |
+| `astc10x5` | Blocks of ASTC of 10 by 5 pixels. |
+| `astc10x5Srgb` | Blocks of ASTC of 10 by 5 pixels with colors of sRGB. |
+| `astc10x5Hdr` | Blocks of ASTC of 10 by 5 pixels in the profile of high dynamic range. |
+| `astc10x6` | Blocks of ASTC of 10 by 6 pixels. |
+| `astc10x6Srgb` | Blocks of ASTC of 10 by 6 pixels with colors of sRGB. |
+| `astc10x6Hdr` | Blocks of ASTC of 10 by 6 pixels in the profile of high dynamic range. |
+| `astc10x8` | Blocks of ASTC of 10 by 8 pixels. |
+| `astc10x8Srgb` | Blocks of ASTC of 10 by 8 pixels with colors of sRGB. |
+| `astc10x8Hdr` | Blocks of ASTC of 10 by 8 pixels in the profile of high dynamic range. |
+| `astc10x10` | Blocks of ASTC of 10 by 10 pixels. |
+| `astc10x10Srgb` | Blocks of ASTC of 10 by 10 pixels with colors of sRGB. |
+| `astc10x10Hdr` | Blocks of ASTC of 10 by 10 pixels in the profile of high dynamic range. |
+| `astc12x10` | Blocks of ASTC of 12 by 10 pixels. |
+| `astc12x10Srgb` | Blocks of ASTC of 12 by 10 pixels with colors of sRGB. |
+| `astc12x10Hdr` | Blocks of ASTC of 12 by 10 pixels in the profile of high dynamic range. |
+| `astc12x12` | Blocks of ASTC of 12 by 12 pixels. |
+| `astc12x12Srgb` | Blocks of ASTC of 12 by 12 pixels with colors of sRGB. |
+| `astc12x12Hdr` | Blocks of ASTC of 12 by 12 pixels in the profile of high dynamic range. |
+
+#### The enum `TextureType` of gpu
+
+The types of textures.
+
+| Value | Description |
+| --- | --- |
+| `flat` | One image. |
+| `array` | Layers of one size, which a shader picks by their index. |
+| `volume` | Slices that a shader blends along the third axis. |
+| `cube` | The six faces of a cube, in the order positive x, negative x, positive y, negative y, positive z and negative z. |
+| `cubeArray` | Several cubes, with six faces each. |
+
 #### The struct `PlatformFrame` of gpu
 
 A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.
@@ -3495,6 +3597,390 @@ In Lua: Formats read files on the threads of the workers, where Lua never runs, 
 | --- | --- | --- | --- | --- |
 | `add(format: object<VectorFormat>, owner: owner)` | `handle<VectorFormat>` | `frame` | `invalid`, `stale` | Adds a format until its owner ends or it is removed. |
 | `remove(format: handle<VectorFormat>)` | Nothing | `frame` | `stale` | Removes a format, while the pictures that it opened stay with the images that hold them. |
+
+### `haylen.graphics.Textures`
+
+A singleton service. The textures of plugins, which the UI, 2D, the materials of 3D and the shaders sample as they sample any other texture. Each one lives until it is released or its owner ends, and as long as something that draws still holds it. Its handle stays valid when another GPU device replaces a lost one. A texture then comes back with the pixels it was made of, unless `discardContent` let go of them, while a dynamic texture and a storage texture come back empty. A plugin hears of it through the event `GraphicsRestored` of `haylen.core.Events` and asks `describe` whether its texture is `emptied`, which stays so until new pixels cover the whole texture. The C++ layer calls it through `graphics::TexturesClient` and implements it through `graphics::TexturesProvider`.
+
+In Lua: Scripts make, change and read textures with `graphics.newTexture`, `texture:update` and `graphics.readTextureAsync`, which reach the device itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Texture>` | `frame` | `invalid`, `unsupported`, `stale`, `failed` | Makes a texture. It fails with `unsupported` for a type, a size, a format, a filter or a usage that the device lacks, with a sentence that says what it lacks, with `invalid` for pixels of another count than the shape takes, and with `failed` when the device has no room for the texture. |
+| `decode(encoded: view, options: struct<DecodeOptions>, owner: owner, decoded: callback<Decoded>)` | Nothing | `frame` | `invalid`, `unsupported`, `stale` | Reads the bytes of an image file on a worker thread, in every format that the engine and the plugins of `haylen.graphics.ImageDecoders` read, KTX2 files among them, and makes a texture of it. The callback runs once on the frame thread. The end of the owner gives the decode up and drops the callback. |
+| `createView(owner: owner, texture: handle<Texture>, options: struct<ViewOptions>)` | `handle<Texture>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a texture that shows a range of the mip levels and layers of another one, with its settings, and keeps that texture alive. It fails with `unsupported` on a device without views, and with `invalid` for a type that the texture has no view of, for a range that it does not hold and for a view of a view. |
+| `update(texture: handle<Texture>, update: struct<Update>)` | Nothing | `frame` | `invalid`, `unsupported`, `stale` | Changes the pixels of a region of a dynamic texture from the pixels of the region alone, which the engine copies before the call returns. Every draw of the frame shows them, and the GPU receives only the regions that changed, each pixel once. It fails with `invalid` for a texture that is not dynamic or that shows a frame of `importImage`, for a layer or a region outside the texture and for pixels that end before the region does. |
+| `replace(texture: handle<Texture>, image: struct<Image>)` | Nothing | `frame` | `invalid`, `unsupported`, `stale`, `failed` | Gives a texture another image of any size, which everything that holds the texture shows from the next draw on. It fails with `invalid` for pixels of another count than the size takes, for a view, for a storage texture and for a texture of a render target. |
+| `importImage(texture: handle<Texture>, frame: struct<gpu.PlatformFrame>, released: callback<Released>)` | `enum<ImportState>` | `frame` | `invalid`, `unsupported`, `stale`, `failed` | Shows a frame in a buffer of the platform, such as one of a camera, of a video decoder or of another renderer, in a flat dynamic texture, until an image of pixels replaces it. The texture takes the size of the frame, and the GPU converts the frame into the image of the texture in the next frame of the app, video of YUV included. The callback runs once on the frame thread when the GPU read the buffer, or at once when the call fails, so the plugin takes its buffer back only then. It fails with `invalid` for a texture that is not flat and dynamic, and with `unsupported` for a size that the device lacks and for a kind or a format that the graphics API does not import, with a sentence that names it. |
+| `describe(texture: handle<Texture>)` | `struct<Description>` | `frame` | `stale` | Returns what a texture is now. |
+| `getGpuImage(texture: handle<Texture>)` | `u64` | `frame` | `stale` | Returns the id of the GPU image behind a texture, which `haylen.gpu.NativeInterop` and the passes of a plugin take. The id holds while `update` and dispatches change the pixels. It ends when `replace`, `importImage` or a decode into the texture gives it another image, when a streamed texture loads or drops levels, when another GPU device replaces a lost one and once the last holder of the texture lets go, so a plugin asks again in each frame that uses it. The call allocates nothing. |
+| `setLabel(texture: handle<Texture>, label: string)` | Nothing | `frame` | `stale` | Names a texture for the debug tools. |
+| `getInstance(texture: handle<Texture>)` | `instance` | `frame` | `stale` | Returns a texture as an object of the registered type `Texture`, which an event, a result of a method or a value of a module hands to scripts, where it is the texture of `haylen.graphics`. The object is valid while the handle is, and scripts keep the texture itself for as long as they need it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Texture>` | `frame` | `invalid`, `stale` | Returns a handle of a texture that C++ or a script handed over as an object of the registered type `Texture`, such as one of `haylen.graphics`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the texture takes its handle here. It fails with `invalid` for an object of another type. |
+| `release(texture: handle<Texture>)` | Nothing | `frame` | `stale` | Lets a texture go, whose memory returns once nothing draws it. |
+
+#### The enum `Textures.Usage` of graphics
+
+How the pixels of a texture change.
+
+| Value | Description |
+| --- | --- |
+| `fixed` | They stay as they were made. |
+| `dynamic` | `update`, `importImage` and `replace` change them, such as the frames of a video or an atlas that fills. |
+| `storage` | Dispatches of compute programs write them. |
+
+#### The enum `Textures.Filter` of graphics
+
+How a lookup reads a texture between its pixels.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | The filter that the setting describes. |
+| `nearest` | The nearest pixel, which keeps hard pixels. |
+| `linear` | A blend of the pixels around it. |
+
+#### The enum `Textures.Wrap` of graphics
+
+What a lookup reads outside a texture along an axis.
+
+| Value | Description |
+| --- | --- |
+| `clamp` | The pixels of the edge. |
+| `repeat` | The texture again. |
+| `mirror` | The texture again, mirrored in every other repeat. |
+| `border` | The border color, on a device that has border colors. |
+
+#### The enum `Textures.BorderColor` of graphics
+
+The color that a lookup with the wrap `border` reads outside a texture.
+
+| Value | Description |
+| --- | --- |
+| `transparentBlack` | Black without alpha. |
+| `opaqueBlack` | Black. |
+| `opaqueWhite` | White. |
+
+#### The enum `Textures.ColorSpace` of graphics
+
+What the values of a texture are.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | Colors of sRGB for the formats `rgba8` and `bgra8` and for the formats of sRGB, and linear values for every other format. |
+| `srgb` | Colors with the primaries and the curve of sRGB, as most images hold them. |
+| `displayP3` | Colors with the primaries of Display P3 and the curve of sRGB, which only an image that `decode` reads holds. |
+| `linear` | Values as they are, such as light, normals and masks. |
+
+#### The enum `Textures.Mipmaps` of graphics
+
+Whether a texture keeps smaller copies of itself, which a draw smaller than the texture samples.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | A fixed texture keeps the levels it was made of, and one made of its first level alone keeps smaller ones when the filter that draws it smaller is linear and the GPU makes them in its format. A dynamic texture and a render target keep none. |
+| `none` | Only the first level. |
+| `keep` | Every level down to one pixel. The GPU makes those that the texture does not bring, in a format whose mipmaps it generates. |
+
+#### The enum `Textures.ImageSampling` of graphics
+
+How the colors of a KTX2 file in a format of sRGB reach the shaders.
+
+| Value | Description |
+| --- | --- |
+| `encoded` | With the curve of sRGB, as every other image and as 2D draws them. |
+| `decoded` | As linear light, for a renderer that filters light. |
+
+#### The enum `Textures.Outcome` of graphics
+
+How a decode ended.
+
+| Value | Description |
+| --- | --- |
+| `completed` | The texture holds the image. |
+| `failed` | The image does not decode, or the device takes no texture of it. |
+
+#### The enum `Textures.ImportState` of graphics
+
+How the pixels of an imported frame reached the GPU.
+
+| Value | Description |
+| --- | --- |
+| `shared` | The GPU reads the buffer of the platform itself, without a copy of its pixels on the CPU. |
+| `copied` | The browser copied the frame into a texture, as WebGL2 does, which has no way to share it. |
+
+#### The struct `Textures.Settings` of graphics
+
+How a texture samples and what the engine keeps of it. A struct of zeros is the default of the engine: hard pixels, clamped at the edges.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `filter` | `enum<Filter>` | The filter of a texture drawn at its size or larger, `nearest` for `automatic`. |
+| `minFilter` | `enum<Filter>` | The filter of a texture drawn smaller than its size, the one of `filter` for `automatic`. |
+| `mipFilter` | `enum<Filter>` | The filter between two mip levels, the one of `filter` for `automatic`. |
+| `wrapU` | `enum<Wrap>` | What a lookup reads past the left and the right edge. |
+| `wrapV` | `enum<Wrap>` | What a lookup reads past the top and the bottom edge. |
+| `wrapW` | `enum<Wrap>` | What a lookup reads past the first and the last slice of a volume. |
+| `borderColor` | `enum<BorderColor>` | The color of the wrap `border`. |
+| `mipmaps` | `enum<Mipmaps>` | Whether the texture keeps smaller levels. |
+| `anisotropy` | `u32` | The most samples along the longer side of a texture that tilts away, or 0 for the most of the device where every filter is linear and the texture keeps mipmaps, and one otherwise. |
+| `lodBias` | `f32` | What each lookup adds to its level of detail, which a negative value sharpens, on a device that takes a bias. |
+| `minLod` | `f32` | The lowest level of detail of a lookup. |
+| `maxLod` | `f32` | The highest level of detail of a lookup, or 0 for every level. |
+| `colorSpace` | `enum<ColorSpace>` | What the values of the texture are. |
+| `discardContent` | `bool` | Whether the engine keeps no compressed copy of the pixels of a fixed texture, which saves memory and leaves the texture empty once another GPU device replaced a lost one. |
+| `quietLoss` | `bool` | Whether the event `GraphicsRestored` leaves the texture out when it came back empty, for a texture that its plugin fills again by itself. |
+
+#### The struct `Textures.Options` of graphics
+
+What a texture is made of. Levels fill it with pixels, and without levels every pixel takes the color `fill`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<gpu.TextureType>` | The type of the texture. |
+| `width` | `u32` | The width of the first level in pixels. |
+| `height` | `u32` | The height of the first level in pixels. |
+| `layers` | `u32` | The layers of an array, 6 for a cube and 6 for each cube of a cube array, and 0 for the layers that the type has by itself, 1 or the 6 faces of a cube. |
+| `depth` | `u32` | The slices of a volume, and 0 or 1 for every other type. |
+| `format` | `enum<gpu.PixelFormat>` | The format of the pixels, whose first value is `r8`, so a texture of colors names `rgba8`. |
+| `levels` | `list<bytes>` | The pixels of each mip level from the largest, each with every layer or slice of its level one after another, the rows from the top without a gap between them, or the rows of blocks of a compressed format. A dynamic texture takes its first level alone, and a storage texture takes none. |
+| `fill` | `color` | The color of a texture without levels in the formats `rgba8` and `rgba8Srgb`, transparent black by default. A texture without levels in any other format starts with zeros and takes no color. A storage texture ignores it, since its pixels hold no value until a dispatch writes them. |
+| `usage` | `enum<Usage>` | How the pixels change. |
+| `settings` | `struct<Settings>` | How the texture samples. |
+| `label` | `string` | The name that the debug tools show, or an empty text. |
+
+#### The struct `Textures.DecodeOptions` of graphics
+
+How `decode` makes a texture of an image file.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `settings` | `struct<Settings>` | How the texture samples. A KTX2 file with several levels brings its own mipmaps. |
+| `sampling` | `enum<ImageSampling>` | How the colors of a KTX2 file in a format of sRGB reach the shaders. |
+| `usage` | `enum<Usage>` | How the pixels change, `fixed` or `dynamic`. Only an image of bytes, such as a PNG file, makes a dynamic texture. |
+| `into` | `handle<Texture>` | The texture that takes the image in place of its own, whose settings then stay, or 0 for a new texture. |
+| `label` | `string` | The name that the debug tools and the failures show, such as the address the image came from, or an empty text. |
+
+#### The struct `Textures.Decoded` of graphics
+
+How a decode ended.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How it ended. |
+| `texture` | `handle<Texture>` | The texture with the image, the one of `into` when the options named it, or 0 for a decode that did not complete. |
+| `message` | `string` | The sentence of a decode that did not complete, or an empty text. |
+
+#### The struct `Textures.ViewOptions` of graphics
+
+The range of a texture that a view shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<gpu.TextureType>` | The type that the view samples as: flat for one layer of a flat texture, an array or a cube, an array for layers of an array or faces of a cube, a cube for six faces, a cube array for whole cubes and a volume for every slice of a volume. |
+| `mipLevel` | `u32` | The first mip level. |
+| `mipLevels` | `u32` | The number of mip levels, 1 for 0. |
+| `layer` | `u32` | The first layer. |
+| `layers` | `u32` | The number of layers, or 0 for the 6 faces of a view of the type cube and for 1 of any other view. |
+
+#### The struct `Textures.Update` of graphics
+
+New pixels for a region of one layer of a dynamic texture.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `layer` | `u32` | The layer of an array, the face of a cube or the slice of a volume. |
+| `x` | `u32` | The first column of the region. |
+| `y` | `u32` | The first row of the region, from the top. |
+| `width` | `u32` | The width of the region in pixels, or 0 with a height of 0 for the whole layer. |
+| `height` | `u32` | The height of the region in pixels, or 0 with a width of 0 for the whole layer. |
+| `rowBytes` | `u32` | The bytes from the start of one row of the pixels to the start of the next, or 0 for rows without a gap between them. |
+| `pixels` | `bytes` | The pixels of the region alone, its rows from the top, in the format of the texture. |
+
+#### The struct `Textures.Image` of graphics
+
+An image of pixels in `rgba8`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `pixels` | `bytes` | The pixels, four bytes each, the rows from the top without a gap between them. |
+
+#### The struct `Textures.Released` of graphics
+
+The buffer of a frame that the engine let go of, which `importImage` reports.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `handle` | `u64` | The handle of the frame that the plugin handed over. |
+
+#### The struct `Textures.Description` of graphics
+
+What a texture is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<gpu.TextureType>` | The type. |
+| `width` | `u32` | The width of the first level in pixels. |
+| `height` | `u32` | The height of the first level in pixels. |
+| `layers` | `u32` | The layers, with 6 for a cube and 1 for a volume. |
+| `depth` | `u32` | The slices of a volume, and 1 for every other type. |
+| `mipLevels` | `u32` | The mip levels. |
+| `format` | `enum<gpu.PixelFormat>` | The format of the pixels. |
+| `colorSpace` | `enum<ColorSpace>` | What the values are, `srgb` or `linear`. |
+| `usage` | `enum<Usage>` | How the pixels change. |
+| `view` | `bool` | Whether the texture is a view of another one. |
+| `emptied` | `bool` | Whether its pixels went with a lost GPU device and nothing brought them back since. |
+| `label` | `string` | The name that the debug tools show. |
+
+### `haylen.graphics.Readbacks`
+
+A singleton service. The pixels of textures and render targets back on the CPU, such as for a file, a test or a network stream. A read copies what the frame that asks for it leaves in the image, and its callback runs on the frame thread in a later frame, once the GPU finished the copy, so no read holds a frame up. The C++ layer calls it through `graphics::ReadbacksClient` and implements it through `graphics::ReadbacksProvider`.
+
+In Lua: Scripts read pixels with `graphics.readTextureAsync` and `graphics.readTargetAsync`, whose promises resolve with an image.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `readTexture(texture: handle<Textures.Texture>, layer: struct<Layer>, owner: owner, read: callback<Pixels>)` | Nothing | `frame` | `invalid`, `unsupported`, `stale` | Reads one layer of one mip level of a texture. It fails with `invalid` for a level or a layer that the texture lacks and for a format that has no colors to read. |
+| `readTarget(target: handle<RenderTargets.RenderTarget>, values: enum<Values>, owner: owner, read: callback<Pixels>)` | Nothing | `frame` | `invalid`, `stale` | Reads the first color of a render target. It fails with `invalid` for a target of `importImages`. |
+
+#### The enum `Readbacks.Values` of graphics
+
+The values that a read returns.
+
+| Value | Description |
+| --- | --- |
+| `bytes` | Colors of four bytes, red, green, blue and alpha. The colors of a render target come out straight, without the alpha that canvases multiply into them. |
+| `light` | Four floats of 32 bits for each pixel as the format holds them, such as light above 1. |
+
+#### The enum `Readbacks.Outcome` of graphics
+
+How a read ended.
+
+| Value | Description |
+| --- | --- |
+| `completed` | The pixels are there. |
+| `failed` | The pixels could not be read, such as those that went with a lost GPU device. |
+
+#### The struct `Readbacks.Layer` of graphics
+
+The part of a texture that a read copies.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mipLevel` | `u32` | The mip level. |
+| `layer` | `u32` | The layer of an array, the face of a cube or the slice of a volume. |
+| `values` | `enum<Values>` | The values that the callback receives. |
+
+#### The struct `Readbacks.Pixels` of graphics
+
+How a read ended, with the pixels that it brought.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How it ended. |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `values` | `enum<Values>` | What the pixels hold. |
+| `pixels` | `bytes` | The pixels, the rows from the top without a gap between them, which stay valid while the callback runs. |
+| `message` | `string` | The sentence of a read that did not complete, or an empty text. |
+
+### `haylen.graphics.RenderTargets`
+
+A singleton service. The render targets of plugins, images that passes draw into and that draws sample later, each with up to four colors and an optional depth. A target lives until it is released or its owner ends, and its textures as long as something still samples them. After another GPU device replaced a lost one, its handle stays valid and it comes back empty, as `describe` tells with `emptied` until something draws into it again. The C++ layer calls it through `graphics::RenderTargetsClient` and implements it through `graphics::RenderTargetsProvider`.
+
+In Lua: Scripts make render targets with `graphics.newRenderTarget` and read them with `graphics.readTargetAsync`, which reach the device itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<RenderTarget>` | `frame` | `invalid`, `unsupported`, `stale`, `failed` | Makes a render target. It fails with `unsupported` for a size, a format, a count of samples or a resolve that the device lacks, with a sentence that says what it lacks, with `invalid` for attachments that no target combines, and with `failed` when the device has no room for the target. |
+| `importImages(owner: owner, images: struct<External>)` | `handle<RenderTarget>` | `frame` | `invalid`, `unsupported`, `stale`, `failed` | Makes a render target that draws into images of the graphics API that the plugin owns, such as the images of a runtime that shows them itself. The target neither samples nor reads them, and the plugin keeps them until it released the target and the GPU finished the frames that drew into them. It fails with `unsupported` on a device that draws into no images of others and for a format or a size that it lacks. |
+| `getTexture(target: handle<RenderTarget>, color: u32, owner: owner)` | `handle<Textures.Texture>` | `frame` | `invalid`, `stale` | Returns the texture of a color of a target, which draws sample as any other texture. It fails with `invalid` for a color that the target lacks and for a target of `importImages`. |
+| `getDepthTexture(target: handle<RenderTarget>, owner: owner)` | `handle<Textures.Texture>` | `frame` | `invalid`, `stale` | Returns the texture of the depth of a target. It fails with `invalid` for a target made without `depthTexture`. |
+| `generateMipmaps(target: handle<RenderTarget>)` | Nothing | `frame` | `invalid`, `stale` | Fills the smaller levels of a target that keeps mipmaps from its first color, after a pass of the plugin drew into it. Canvases do this by themselves. A target without mipmaps takes nothing. |
+| `describe(target: handle<RenderTarget>)` | `struct<Description>` | `frame` | `stale` | Returns what a target is now. |
+| `getGpuImage(target: handle<RenderTarget>, color: u32)` | `u64` | `frame` | `invalid`, `stale` | Returns the id of the GPU image behind the texture of a color, which `haylen.gpu.NativeInterop` and the passes of a plugin sample, with the samples of each pixel resolved. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go. The call allocates nothing. |
+| `getColorAttachment(target: handle<RenderTarget>, color: u32)` | `u64` | `frame` | `invalid`, `stale` | Returns the id of the GPU image that a pass of a plugin draws a color into: the samples of a target with several of them, which the pass resolves into the image of `getGpuImage`, and that image itself otherwise. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go. |
+| `getDepthAttachment(target: handle<RenderTarget>)` | `u64` | `frame` | `stale` | Returns the id of the GPU image that a pass of a plugin draws the depth of a target into, or 0 for a target without a depth. The id ends when another GPU device replaces a lost one and once the last holder of the target lets go. |
+| `getInstance(target: handle<RenderTarget>)` | `instance` | `frame` | `stale` | Returns a render target as an object of the registered type `RenderTarget`, which an event, a result of a method or a value of a module hands to scripts, where it is the render target of `haylen.graphics`. The object is valid while the handle is, and scripts keep the render target itself for as long as they need it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<RenderTarget>` | `frame` | `invalid`, `stale` | Returns a handle of a render target that C++ or a script handed over as an object of the registered type `RenderTarget`, such as one of `haylen.graphics`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render target takes its handle here. It fails with `invalid` for an object of another type. |
+| `release(target: handle<RenderTarget>)` | Nothing | `frame` | `stale` | Lets a target go, whose memory returns once nothing draws it. |
+
+#### The enum `RenderTargets.DepthResolve` of graphics
+
+How the samples of a depth become the one value of its texture.
+
+| Value | Description |
+| --- | --- |
+| `sampleZero` | The first sample. |
+| `min` | The smallest sample, on a device that resolves by it. |
+| `max` | The largest sample, on a device that resolves by it. |
+
+#### The enum `RenderTargets.ImageKind` of graphics
+
+What the handle of an image of the graphics API names.
+
+| Value | Description |
+| --- | --- |
+| `texture` | A texture or a layer of an array of textures. |
+| `cube` | A face of a cube texture, which the layer names. |
+| `framebuffer` | A framebuffer of OpenGL, OpenGL ES or WebGL2 with the depth that its owner keeps. |
+
+#### The struct `RenderTargets.Options` of graphics
+
+The images of a render target.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `colors` | `list<enum<gpu.PixelFormat>>` | The format of each color, from one to four, or an empty list for one color of `rgba8`. Canvases draw into the first one. |
+| `depth` | `bool` | Whether the target has a depth. |
+| `depthFormat` | `enum<gpu.PixelFormat>` | The format of the depth, one of the depth formats, which only a target with `depth` reads. |
+| `depthTexture` | `bool` | Whether the depth stays as a texture that draws sample. |
+| `depthResolve` | `enum<DepthResolve>` | How several samples of the depth become the depth texture. |
+| `samples` | `u32` | The samples of each pixel, which smooth the edges of what draws, or 0 for one. |
+| `memoryless` | `bool` | Whether the samples and a depth without a texture live only inside each pass, which saves their memory on a GPU of tiles, so every pass into the target clears them. |
+| `quietLoss` | `bool` | Whether the event `GraphicsRestored` leaves the target out when it came back empty, for a target that its plugin draws again by itself. |
+| `settings` | `struct<Textures.Settings>` | How the textures of the target sample. With the mipmaps `keep`, a target of one color keeps smaller levels, which each canvas that draws into it fills. |
+
+#### The struct `RenderTargets.ExternalImage` of graphics
+
+An image of the graphics API that something outside the engine owns.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ImageKind>` | What the handle names. |
+| `handle` | `u64` | The image: the name of a texture or a framebuffer of OpenGL, OpenGL ES or WebGL2, an `id<MTLTexture>` of Metal, a `VkImage` of Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` of Direct3D or a `WGPUTexture` of WebGPU. |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `layer` | `u32` | The layer that passes draw into, or the face of a cube. |
+| `layers` | `u32` | The layers of the texture, 1 for 0. |
+| `format` | `enum<gpu.PixelFormat>` | The format of the image. |
+| `foveation` | `u64` | The object of the graphics API by which passes shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` of Metal or the `VkImage` of a map of density of Vulkan, or 0 for none. |
+
+#### The struct `RenderTargets.External` of graphics
+
+The images of an owner outside the engine that a target draws into.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `color` | `struct<ExternalImage>` | The color. |
+| `depth` | `struct<ExternalImage>` | The depth, whose handle is 0 for a target without one. |
+
+#### The struct `RenderTargets.Description` of graphics
+
+What a render target is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `colors` | `u32` | How many colors it has. |
+| `samples` | `u32` | The samples of each pixel. |
+| `depth` | `bool` | Whether it has a depth. |
+| `depthTexture` | `bool` | Whether its depth stays as a texture. |
+| `emptied` | `bool` | Whether its pixels went with a lost GPU device and nothing drew into it since. |
 
 ### `haylen.graphics.VideoDecoders`
 

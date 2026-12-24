@@ -618,9 +618,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/PixelMemory.cpp
   src/graphics/PlatformFrames.cpp
   src/graphics/Readbacks.cpp
+  src/graphics/ReadbacksService.cpp
   src/graphics/RenderGraph.cpp
   src/graphics/RenderTarget.cpp
   src/graphics/RenderTargetResource.cpp
+  src/graphics/RenderTargetsService.cpp
   src/graphics/ResourceGraveyard.cpp
   src/graphics/SamplerCache.cpp
   src/graphics/ScreenCanvas.cpp
@@ -645,6 +647,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/TextureStream.cpp
   src/graphics/TextureWriter.cpp
   src/graphics/TextureUploads.cpp
+  src/graphics/TexturesService.cpp
   src/graphics/VectorFormats.cpp
   src/graphics/VectorFormatsService.cpp
   src/graphics/VectorImage.cpp

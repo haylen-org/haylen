@@ -10,6 +10,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/BufferTests.cpp"
   "${haylen_tests_dir}/gpu/Cloth3DTests.cpp"
   "${haylen_tests_dir}/gpu/ComputeTests.cpp"
+  "${haylen_tests_dir}/gpu/ContractTexturesTests.cpp"
   "${haylen_tests_dir}/gpu/DebugDrawing3DTests.cpp"
   "${haylen_tests_dir}/gpu/DepthStencilTests.cpp"
   "${haylen_tests_dir}/gpu/DrawTests.cpp"
@@ -41,6 +42,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/TextureTests.cpp"
   "${haylen_tests_dir}/gpu/TraceScene3DTests.cpp"
   "${haylen_tests_dir}/gpu/XrSessionTests.cpp"
+  "${haylen_tests_dir}/data/contract/c-plugin/PicturesPlugin.c"
   "${haylen_tests_dir}/gpu/support/CompressedBlocks.cpp"
   "${haylen_tests_dir}/gpu/support/GpuFixture.cpp"
   "${haylen_tests_dir}/gpu/support/GraphicsFixture.cpp"
@@ -74,7 +76,8 @@ else()
 endif()
 # The scenes of the tests play with every optional plugin of the build, such as the 3D renderer and the physics whose determinism they check.
 target_link_libraries(haylen-gpu-tests PRIVATE haylen::engine haylen-built-in-plugins haylen::headless haylen::gpu haylen-harfbuzz ${HAYLEN_GPU_TEST_LIBRARIES} ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
-target_include_directories(haylen-gpu-tests PRIVATE "${haylen_tests_dir}" "${HAYLEN_ENGINE_DIR}/src")
+target_include_directories(haylen-gpu-tests PRIVATE "${haylen_tests_dir}" "${haylen_tests_dir}/data/contract/c-plugin" "${HAYLEN_ENGINE_DIR}/src")
+set_target_properties(haylen-gpu-tests PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 
 # The surfaces beyond the window are a `CAMetalLayer` on Apple platforms, a hidden window on Windows, a window of X11 on Linux, whose display server the tests reach when one runs, and a canvas of the page on the web.
 if(APPLE)
