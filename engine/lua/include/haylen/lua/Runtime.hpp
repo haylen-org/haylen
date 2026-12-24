@@ -27,7 +27,7 @@ class Task;
 // Runs Lua code for the engine and reaches the engine that owns a Lua state.
 class Runtime final {
   public:
-    // Returns the engine that owns the Lua state. Every engine module is installed into a state that has one.
+    // Returns the engine that owns the Lua state. Every engine module is installed into a state that has one. Throws `std::runtime_error` once the state closes, since the plugins of the engine stopped by then and what the finalizers of scripts would call is gone.
     [[nodiscard]] static haylen::core::Engine& getEngine(lua_State* L);
 
     // Returns the main thread of the state. Callbacks that outlive the call that registered them run on it, because the coroutine that registered them may be gone by then.
@@ -67,7 +67,9 @@ class Runtime final {
     friend class lua::development::ModuleGraph;
     friend class lua::development::Tracer;
 
+    // The engine that the functions of scripts reach, which the state loses as it closes, and the engine that hears the failures of the scripts, which stays until the end.
     static constexpr const char* kEngineKey = "haylen.engine";
+    static constexpr const char* kFailuresKey = "haylen.failures";
     static constexpr const char* kErrorType = "haylen.Error";
     static constexpr const char* kKeptFailureKey = "haylen.keptFailure";
     static constexpr const char* kSyntaxErrorsKey = "haylen.syntaxErrors";
@@ -86,6 +88,8 @@ class Runtime final {
         std::string_view name;
         int lineDefined = 0;
     };
+
+    [[nodiscard]] static haylen::core::Engine* findEngine(lua_State* L, const char* key);
 
     // The message handler of every protected call: it replaces the error value with an `core::AppError` userdata that holds the stack.
     static int handleMessage(lua_State* L);

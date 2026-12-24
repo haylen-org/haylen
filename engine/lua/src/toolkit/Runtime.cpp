@@ -16,15 +16,24 @@
 
 namespace haylen::lua {
 
-haylen::core::Engine& Runtime::getEngine(lua_State* L) {
-    lua_getfield(L, LUA_REGISTRYINDEX, kEngineKey);
+haylen::core::Engine* Runtime::findEngine(lua_State* L, const char* key) {
+    lua_getfield(L, LUA_REGISTRYINDEX, key);
     auto* owner = static_cast<haylen::core::Engine*>(lua_touserdata(L, -1));
     lua_pop(L, 1);
-    if (owner == nullptr) {
-        throw std::runtime_error("This Lua state is not bound to a Haylen engine.");
+    return owner;
+}
+
+haylen::core::Engine& Runtime::getEngine(lua_State* L) {
+    haylen::core::Engine* owner = findEngine(L, kEngineKey);
+    if (owner != nullptr) {
+        return *owner;
     }
 
-    return *owner;
+    if (findEngine(L, kFailuresKey) != nullptr) {
+        throw std::runtime_error("The app is stopping, so its scripts reach no part of the engine anymore. Let go of things before, such as in the \"stop\" of an autoload.");
+    }
+
+    throw std::runtime_error("This Lua state is not bound to a Haylen engine.");
 }
 
 lua_State* Runtime::getMainThread(lua_State* L) noexcept {
@@ -36,7 +45,7 @@ lua_State* Runtime::getMainThread(lua_State* L) noexcept {
 
 // An exception of native code that Lua code reached may carry the position of that code in its text.
 void Runtime::reportError(lua_State* L, const std::exception& exception) {
-    haylen::core::Engine& engine = getEngine(L);
+    haylen::core::Engine& engine = *findEngine(L, kFailuresKey);
     if (dynamic_cast<const haylen::core::AppError*>(&exception) != nullptr) {
         engine.reportError(exception);
         return;

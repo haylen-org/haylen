@@ -457,9 +457,16 @@ void Environment::restrictDebug(lua_State* L) {
     lua_pop(L, 1);
 }
 
-void Environment::install(haylen::core::Engine& engine, lua_State* L) {
-    lua_pushlightuserdata(L, &engine);
+void Environment::withdrawEngine(lua_State* L) noexcept {
+    lua_pushnil(L);
     lua_setfield(L, LUA_REGISTRYINDEX, Runtime::kEngineKey);
+}
+
+void Environment::install(haylen::core::Engine& engine, lua_State* L) {
+    for (const char* key : {Runtime::kEngineKey, Runtime::kFailuresKey}) {
+        lua_pushlightuserdata(L, &engine);
+        lua_setfield(L, LUA_REGISTRYINDEX, key);
+    }
 
     // Only preloaded native modules and package modules can be required, besides the modules that the searchers of plugins find once the script plugin adds its searcher, so an app behaves the same from a folder, a zip or the browser.
     ModuleLoader::install(L, &searchPackage);

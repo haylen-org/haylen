@@ -81,6 +81,10 @@ void ScriptPlugin::releaseObjects() noexcept {
     autoloads.reset();
     modules.clear();
     addedModules->detach();
+    if (runtime != nullptr) {
+        Environment::withdrawEngine(runtime->luaState());
+    }
+
     runtime.reset();
 
     if (const std::shared_ptr<development::ExecutionBudget> budget = getBudget()) {

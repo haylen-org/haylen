@@ -33,6 +33,8 @@ When the app stops, the engine does these steps in order:
 3. It stops the autoloads from the last to the first.
 4. It stops the plugins in reverse order.
 
+An app saves what it has to keep in these hooks, such as `exit` of a scene or `stop` of an autoload, and never in a `__gc` metamethod, since a finalizer that runs as the Lua state closes gets an error from every function that needs the engine.
+
 A restart stops the app the same way, even in the middle of a load. Then it creates a new engine with a fresh Lua state that runs the whole start again. A hot reload of an edited `haylen.json` is such a restart. A hot reload of an edited Lua module runs none of this: the module reloads in place, and the modules that require it, the autoloads, the scenes of the stack and the objects of its classes hear the `reloaded` hook, as [`haylen.hotReload`](../lua-api/hot-reload.md) describes.
 
 An app restarts in the state that the platform holds it in:

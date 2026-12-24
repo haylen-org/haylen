@@ -76,6 +76,29 @@ TEST(CoreTest, QuitsWithAnExitStatus) {
     EXPECT_EQ(fixture.engine().getExitStatus(), 3);
 }
 
+TEST(CoreTest, RefusesTheEngineToAFinalizerThatRunsAsTheAppEnds) {
+    test::LuaFixture fixture;
+    std::vector<std::string> warnings;
+    // clang-format off
+    test::LogListener listener([&warnings](haylen::core::Log::Level level, std::string_view line) {
+        if (level == haylen::core::Log::Level::Warning && line.find("Lua warning:") != std::string_view::npos) {
+            warnings.emplace_back(line);
+        }
+    });
+    fixture.runLua(R"(
+        local system = require('haylen.system')
+        kept = setmetatable({}, {__gc = function() system.battery() end})
+        require('haylen').quit({status = 3})
+    )");
+    // clang-format on
+
+    haylen::platform::Player::stop();
+    listener.stop();
+    EXPECT_EQ(haylen::platform::Player::getExitStatus(), 3);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_NE(warnings[0].find("The app is stopping, so its scripts reach no part of the engine anymore."), std::string::npos) << warnings[0];
+}
+
 TEST(CoreTest, LaunchesAnotherAppPackageOnceTheFrameEnds) {
     test::TemporaryDirectory guest;
     guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})");
