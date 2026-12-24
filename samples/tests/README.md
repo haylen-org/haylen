@@ -442,7 +442,7 @@ The scene stack with every transition effect, custom effects, loading with progr
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
-| `SCN-001` | Transition gallery | Every built-in effect, with pickers for the direction, the easing, the duration and the color. |  |
+| `SCN-001` | Transition gallery | Every built-in effect, with pickers for the direction, the easing, the duration and the color, and bars that the app adds as an effect with a name. |  |
 | `SCN-002` | Custom effect | A transition effect written in Lua that draws both scenes itself. |  |
 | `SCN-003` | Loading and errors | A fade as the loading screen, a custom loading view with progress, preloading and a failing load routed by a listener of "sceneLoadFailed". |  |
 | `SCN-004` | Stack and hooks | Push, pop, replace and "popTo" with the stack and every scene hook, from "load" to "unload", shown on screen. |  |
@@ -810,10 +810,10 @@ The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `INP-001` | Keyboard | Keys held, pressed and released, modifiers, key events with repeats and the text typed with the layout of the platform. |  |
-| `INP-002` | Mouse | Buttons, the wheel and the trackpad with their units and the scroll speed, the movement of a frame, cursor shapes, the modes of the mouse with their refusals, the raw movement of a locked mouse and a finger acting as the mouse. | tvos |
+| `INP-002` | Mouse | Buttons, the wheel and the trackpad with their units and the scroll speed, the movement of a frame, cursor shapes, the modes of the mouse with their refusals, the raw movement of a locked mouse, an aim that holds the mouse and its crosshair for a while and a finger acting as the mouse. | tvos |
 | `INP-003` | Touch | Up to ten fingers drawn with their id, phase, trail and time on the screen, and the mouse acting as a finger. | tvos |
 | `INP-004` | Gestures | Taps, double taps, long presses and swipes, and pinches that zoom, turn and move a picture, with their thresholds. | tvos |
-| `INP-005` | Gamepads | Eight live controllers with sticks, triggers and buttons labeled as each controller labels them, their connections, rumbles of both motors and the dead zone. |  |
+| `INP-005` | Gamepads | Eight live controllers with sticks, triggers and buttons labeled as each controller labels them or as the player picks by its USB ids, their connections, rumbles of both motors and the dead zone. |  |
 | `INP-006` | Action map | Button, axis and vector actions bound to keys, mouse, gamepads and touch controls, and the last device used. |  |
 | `INP-007` | Remapping | Rebinding the controls with key captures, kept in the preferences for the next launch. |  |
 | `INP-008` | Touch controls | A touch stick in its fixed, floating and following modes and touch buttons that drive virtual inputs of the action map. |  |
@@ -915,17 +915,17 @@ Tweens of fields, colors, angles and text, every easing curve, timelines, playba
 | --- | --- | --- | --- |
 | `TWN-001` | To, from, by and fromTo | The four ways a tween picks its start and end values. |  |
 | `TWN-002` | Nested and several fields | Paths into nested tables and vectors, and many fields in one tween. |  |
-| `TWN-003` | Colors in RGB and HSV | The same color change blended through RGB and through hue, saturation and value. |  |
+| `TWN-003` | Colors in RGB and HSV | The same color change blended through RGB, through hue, saturation and value and in the steps of an interpolator that the app adds. |  |
 | `TWN-004` | Shortest-path angles | Angles that turn the short way around the circle, next to plain numbers. |  |
 | `TWN-005` | Counters and typewriter | Whole-number score counters and text revealed one character at a time. |  |
 | `TWN-006` | Easing gallery | Every easing family with its parameters, steps, cubic Bezier curves and curves by points. |  |
-| `TWN-007` | Custom easing | Easing curves written as Lua functions. |  |
+| `TWN-007` | Custom easing | Easing curves written as Lua functions, one of them added under a name that every tween takes. |  |
 | `TWN-008` | Timelines | Append, join, insert, labels, pauses and callbacks placed in time. |  |
 | `TWN-009` | Nested timelines | Timelines inside a timeline that repeats and turns back as a whole. |  |
 | `TWN-010` | Repeat modes | Restart, ping-pong and incremental loops with a delay between them. |  |
 | `TWN-011` | Playback controls | Play, pause, resume, restart, reverse, seek, complete and cancel from buttons. |  |
 | `TWN-012` | Time scale | The speed of one tween and of a whole group of tweens by tag. |  |
-| `TWN-013` | Ready-made tweens | Move, scale, rotate, fade, tint, jump, path, Bezier, blink, shake and punch on sprites. |  |
+| `TWN-013` | Ready-made tweens | Move, scale, rotate, fade, tint, jump, path, Bezier, blink, shake and punch on sprites, and a loop by a motion that the app adds. |  |
 | `TWN-014` | Stagger | One tween on many targets, started from the start, the end or the center. |  |
 | `TWN-015` | Overwrite mode | A new tween on the same fields takes them over, or fights the old one. |  |
 | `TWN-016` | Scene and target lifetime | Tweens that end with the scene that owns them and with a target that is collected. |  |
@@ -1133,7 +1133,7 @@ The orientation of the screen with its events and its lock, a layout that adapts
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `ORI-001` | Orientation and its event | The orientation of the screen, the size of the window and the events that announce every turn. |  |
-| `ORI-002` | Locking the orientation | Locking the screen in portrait, in landscape or letting it turn, and where each platform allows it. |  |
+| `ORI-002` | Locking the orientation | Locking the screen in portrait, in landscape or letting it turn, a map that holds landscape over that lock while it shows, and where each platform allows it. |  |
 | `ORI-003` | Adaptive layout | A screen that stacks its parts in portrait and places them side by side in landscape. |  |
 | `ORI-004` | Design resolution and scaling | How "fit", "fill", "stretch", "expand", "pixelPerfect", "fitWidth" and "none" map the design resolution onto screens of every shape. |  |
 | `ORI-005` | Folds and dual screens | A map and its instruments laid out around the fold of a book, a tabletop, a fold opened flat or the hinge of a dual screen. |  |
@@ -1148,7 +1148,7 @@ The anchors of the interface against the safe area and the whole screen, drawing
 | `SAF-002` | Edge to edge | The app draws under the notch, the rounded corners and the home indicator while the controls stay in the safe area. |  |
 | `SAF-003` | Debug overlay | The debug view that shades what lies outside the safe area and prints its insets. |  |
 | `SAF-004` | Device simulations | An iPhone with a notch or a dynamic island, an iPad, an Android phone with a gesture bar, a TV and custom insets, switched while the app runs. |  |
-| `SAF-005` | Status bar | The status bar of phones and tablets shown with automatic, light or dark content, a color painted behind it and the safe area below it. |  |
+| `SAF-005` | Status bar | The status bar of phones and tablets shown with automatic, light or dark content, a color painted behind it, a film that hides it while it plays and the safe area below it. |  |
 | `SAF-006` | System gestures | The swipes at the edges of phones and tablets acting at once, deferred to a second swipe or with the home indicator hidden until a touch, and the swipes that reached the app. |  |
 
 ### System
@@ -1255,13 +1255,13 @@ What the window and the device report, "haylen.system", every event of the platf
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
-| `PLT-003` | Window and device | Platform, graphics API, safe area, orientation, pointer, fullscreen, keeping the screen on, the on-screen keyboard and the network. |  |
+| `PLT-003` | Window and device | Platform, graphics API, safe area, orientation, pointer, fullscreen, keeping the screen on, the on-screen keyboard and the network, and a film that asks for fullscreen and the screen kept on while it plays. |  |
 | `PLT-004` | System | What "haylen.system" tells about the device, its theme, battery, power saving, thermal state and time zone with their changes, and a copy to the clipboard and a read of it. |  |
 | `PLT-006` | Event checklist | Every event that comes from the platform, marked live as it fires, and the events this platform never sends with the reason. |  |
 | `PLT-007` | Launching apps | A small app package that the test writes into its storage and launches in place of the project, which shows the single press it heard last and whose quit or return hold starts the project again. |  |
 | `PLT-008` | Displays | Every display where it sits with its id, scale, rate and modes, the window moved to another display, fullscreen on it and in its lowest mode, the window resized, and the events of the displays. |  |
 | `PLT-009` | Second display | A scoreboard on a display other than the one of the window, drawn into the target of an output every frame, with its preview, its events and the clicks on its window, or a GUI on a surface of the output with a button that counts its presses and a native view. |  |
-| `PLT-011` | Frame rate | The app aiming for every refresh of the display or for 120, 60, 30 or 24 frames per second, with or without the wait for the refresh of the display, with the frames it played in the last second, a ball that swings by the real time and a mark for each frame. |  |
+| `PLT-011` | Frame rate | The app aiming for every refresh of the display or for 120, 60, 30 or 24 frames per second, with or without the wait for the refresh of the display and with a film that asks for a rate of its own, with the frames it played in the last second, a ball that swings by the real time and a mark for each frame. |  |
 | `PLT-012` | Pixel density | The framebuffer capped at 2, 1.5, 1 or 0.5 pixels in each point or taking every pixel of the display, with its size and scale, the points of the window that stay the same, and rings, hairlines and text that soften as the cap lowers. |  |
 | `PLT-013` | Redraw | The app drawing in every frame or only in the frames that something changed in, with the frames it drew in the last second, a mark for each one, a box that a tween slides and a dial whose own code asks for its frames. |  |
 | `PLT-014` | Input age | The time from the moment the platform read the input of a frame until the display showed it, where the graphics API reports it, against the bound of three frames of the display. |  |
@@ -1367,7 +1367,7 @@ The standard modules that every Lua app requires by name, such as "async", "http
 | `VRN-011` | Zip archives | Files packed, listed with their sizes and extracted, and the archives refused before anything is written because an entry would leave its folder. |  |
 | `VRN-012` | Crypto | Digests and HMAC against published vectors, random bytes, codecs, UUIDs and encryption. |  |
 | `VRN-013` | Dates and times | A live clock, ISO-8601 with offsets, calendar arithmetic, differences and boundaries. |  |
-| `VRN-014` | Log and platform | Leveled lines with structured fields in the log of the engine, and what Varn knows about the device. |  |
+| `VRN-014` | Log and platform | Leveled lines with structured fields in the log of the engine, a sink of the app that hears its warnings, and what Varn knows about the device. |  |
 | `VRN-015` | Processes | Commands with their output, errors and exit codes, a deadline that kills one, and the environment. | ios, tvos, web |
 | `VRN-016` | C with ffi | C declarations, calls into the C library, structs with methods, buffers, pointers and a Lua function that C calls back. | web |
 

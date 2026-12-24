@@ -4,6 +4,7 @@ local engineLog = require('haylen.log')
 local haylen = require('haylen')
 local log = require('log')
 local platform = require('platform')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local ModuleTest = require('categories.standard-modules.module-test')
@@ -12,7 +13,7 @@ local LogPlatform = haylen.class('LogPlatform', ModuleTest)
 
 LogPlatform.tones = {debug = 'neutral', info = 'information', warning = 'warning', error = 'danger'}
 
-LogPlatform.hint = 'The lesson reads its own lines back from "debug.recentLog", which keeps the recent lines of the app, the engine and Varn. Run again repeats the lesson.'
+LogPlatform.hint = 'The lesson reads its own lines back from "debug.recentLog", which keeps the recent lines of the app, the engine and Varn, and a sink of the app hears each warning as it is written. Run again repeats the lesson.'
 
 LogPlatform.excerpts = {
     {'Log', [[
@@ -22,6 +23,7 @@ log.debug('Below the level, so dropped.')
 log.setLevel('warn')
 log.info('Dropped while the level is "warn".')
 log.setLevel('info')
+engineLog.addSink(function(lines) show(lines[1].message) end, {owner = self, level = 'warning'})
 for _, line in ipairs(debug.recentLog(10)) do
     print(line.level, line.text)
 end]]},
@@ -59,8 +61,15 @@ function LogPlatform:showLines()
 end
 
 function LogPlatform:run()
+    self.heard = {}
+    local sink = engineLog.addSink(function(lines)
+        for _, line in ipairs(lines) do
+            self.heard[#self.heard + 1] = line
+        end
+    end, {owner = self, level = 'warning'})
     self:logLines()
     self:system()
+    self:hearSink(sink)
 end
 
 -- Writes at fixed levels and restores the level of the app at the end, which "haylen.log.setLevel" sets for the engine and Varn alike.
@@ -83,6 +92,18 @@ function LogPlatform:logLines()
     self:check('levels', 'Levels', tide ~= nil and tide.level == 'warning' and tide.text:find('depth=2', 1, true) ~= nil, string.format('The line of "log.warn" arrived at the level "%s" of the engine.', tide and tide.level or 'none'))
     self:check('debug', 'Below the level', self:find('Below the level, so dropped.') == nil, 'The function "log.debug" wrote nothing, since the level was "info".')
     self:check('raised', 'Raising the level', self:find('Dropped while the level is') == nil and self:find('Written again at the level') ~= nil, 'The function "log.info" wrote nothing while the level was "warn", and wrote again once it was back at "info".')
+end
+
+-- The sink hears the lines of a frame together in the next one, and only those from its level up.
+function LogPlatform:hearSink(sink)
+    timer.waitAsync(0.1):await()
+    sink:disconnect()
+    local tide, chest = false, false
+    for _, line in ipairs(self.heard) do
+        tide = tide or line.level == 'warning' and line.message:find('Low tide', 1, true) ~= nil
+        chest = chest or line.message:find('Chest opened', 1, true) ~= nil
+    end
+    self:check('sink', 'A sink of the app', tide and not chest, 'The sink of "haylen.log.addSink" heard the warning of the low tide a frame later and not the chest, which lies below its level.')
 end
 
 -- Returns the newest line of the recent log that contains `text`.

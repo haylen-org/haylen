@@ -16,6 +16,7 @@ print(haylen.platform, haylen.graphicsApi, window.orientation(), window.hasPoint
 local safe = viewport.safeRect()  -- The visible area minus notches, bars and rounded corners.
 window.setFullscreenAsync(true) window.setKeepScreenOnAsync(true) window.setKeyboardVisible(true)
 viewport.setSafeAreaSimulation('iphoneNotch')
+window.addFullscreen(true, {owner = film}) window.addKeepScreenOn({owner = film})  -- Until the film ends.
 events.on('keyboardShown', function(frame) print(frame.y, frame.height) end, {owner = self})
 events.on('networkOffline', function() showOffline() end, {owner = self})]]
 
@@ -83,6 +84,7 @@ function Window:enter()
         controls = {
             ui.toggle{id = 'fullscreen', text = 'Fullscreen', checked = self.fullscreen, onChange = function(event) window.setFullscreenAsync(event.checked) end},
             ui.toggle{id = 'screenOn', text = 'Keep the screen on', checked = self.screenKeptOn, onChange = function(event) window.setKeepScreenOnAsync(event.checked) end},
+            ui.toggle{id = 'film', text = 'A film plays and asks for both', onChange = function(event) self:playFilm(event.checked) end},
             ui.button{id = 'showKeyboard', text = 'Show the keyboard', onClick = function() window.setKeyboardVisible(true) end},
             ui.button{id = 'hideKeyboard', text = 'Hide the keyboard', onClick = function() window.setKeyboardVisible(false) end},
             ui.formField{label = 'A text field opens the keyboard too', ui.textField{id = 'typing', placeholder = 'Type here'}},
@@ -121,7 +123,16 @@ function Window:enter()
     self:showValues()
 end
 
+-- A part of the app, such as a film, asks for the whole screen and keeps it on only while it plays. Once its requests end, the window goes back to what the two toggles say.
+function Window:playFilm(playing)
+    for _, request in ipairs(self.film or {}) do
+        request:disconnect()
+    end
+    self.film = playing and {window.addFullscreen(true, {owner = self}), window.addKeepScreenOn({owner = self})} or nil
+end
+
 function Window:exit()
+    self:playFilm(false)
     window.setKeyboardVisible(false)
     window.setFullscreenAsync(self.fullscreen)
     window.setKeepScreenOnAsync(self.screenKeptOn)

@@ -14,7 +14,8 @@ local StatusBar = haylen.class('StatusBar', Test)
 StatusBar.code = [[
 window.setStatusBar('light')  -- Or "hidden", "auto" and "dark", which "window.statusBar" of "haylen.json" sets at start.
 window.setStatusBarColor('#FF1E2A44')  -- Painted behind it, since the app draws under it.
-print(window.statusBar(), viewport.safeRect().y)  -- The safe area starts below it.]]
+print(window.statusBar(), viewport.safeRect().y)  -- The safe area starts below it.
+local film = window.addStatusBar('hidden', {owner = self})  -- Until the film ends.]]
 
 -- The background "none" has no color, so the engine paints nothing behind the status bar.
 StatusBar.colors = {night = '#FF1E2A44', paper = '#FFF4EFE3', leaf = '#FF4C8B3F'}
@@ -57,6 +58,7 @@ function StatusBar:enter()
                         self.bar = event.value
                         window.setStatusBar(event.value)
                     end},
+                    ui.toggle{id = 'film', text = 'A film hides the bar while it plays', onChange = function(event) self:playFilm(event.checked) end},
                     ui.sectionTitle{text = 'Background', margin = {12, 0, 0, 0}},
                     ui.row{gap = 12, children = self:backgroundButtons()},
                 },
@@ -89,7 +91,19 @@ function StatusBar:pickBackground(id)
     end
 end
 
+-- A part of the app, such as a film, hides the bar while it plays, over what the app chose, which shows again once the request ends.
+function StatusBar:playFilm(playing)
+    if self.film then
+        self.film:disconnect()
+        self.film = nil
+    end
+    if playing then
+        self.film = window.addStatusBar('hidden', {owner = self})
+    end
+end
+
 function StatusBar:exit()
+    self:playFilm(false)
     for _, background in ipairs(StatusBar.backgrounds) do
         ui.removeImage('@swatch-' .. background.id)
     end
@@ -118,7 +132,7 @@ function StatusBar:render()
     local width = height * 0.49
     local x, y = bounds.x + bounds.width / 2, bounds.y + bounds.height / 2
     Device.draw{kind = 'island', x = x, y = y, width = width, height = height, wallpaper = self.wallpaper}
-    if self.bar == 'hidden' then
+    if window.statusBar() == 'hidden' then
         return
     end
     local screenWidth, screenHeight = Device.screenSize('island', width, height)

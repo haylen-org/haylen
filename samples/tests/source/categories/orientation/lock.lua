@@ -14,7 +14,8 @@ local Lock = haylen.class('Lock', Test)
 Lock.code = [[
 window.setFullscreenAsync(true)  -- Browsers usually lock only a fullscreen page.
 local _, refusal = window.lockOrientationAsync('portrait'):await()  -- Or "landscape" and "any", which lets the screen turn.
-print(refusal or window.orientation())]]
+print(refusal or window.orientation())
+local map = window.addOrientationLock('landscape', {owner = self})  -- Over the lock of the app until it ends.]]
 
 Lock.platforms = {
     {'Android', 'Locks the activity with "setRequestedOrientation" on a phone, and refuses the lock on a large screen, whose windows Android turns and resizes.'},
@@ -32,6 +33,7 @@ function Lock:init(entry)
     self.answer = 'No lock asked yet.'
     self.fullscreen = window.fullscreen()
     self.phone = {angle = Lock.angles.landscape}
+    self.shown = 'landscape'
 end
 
 function Lock:enter()
@@ -50,8 +52,9 @@ function Lock:enter()
                         local _, refusal = window.lockOrientationAsync(event.value):await()
                         self.answer = refusal or 'The system took the lock.'
                     end, {owner = self})
-                    tween.to(self.phone, 0.45, {angle = Lock.angles[event.value]}, {ease = 'backOut', owner = self, overwrite = true})
+                    self:turnPhone()
                 end},
+                ui.toggle{id = 'map', text = 'A map holds the screen in landscape', onChange = function(event) self:holdMap(event.checked) end},
                 ui.toggle{id = 'fullscreen', text = 'Fullscreen', checked = self.fullscreen, onChange = function(event)
                     window.setFullscreenAsync(event.checked)
                 end},
@@ -63,7 +66,26 @@ function Lock:enter()
     }
 end
 
+-- A part of the app, such as a map, holds the orientation while it shows. Its request goes before the lock of the app, which comes back once the request ends.
+function Lock:holdMap(held)
+    if self.map then
+        self.map:disconnect()
+        self.map = nil
+    end
+    if held then
+        self.map = window.addOrientationLock('landscape', {owner = self})
+    end
+    self:turnPhone()
+end
+
+-- Turns the phone of the preview to the lock that decides now.
+function Lock:turnPhone()
+    self.shown = self.map and 'landscape' or self.lock
+    tween.to(self.phone, 0.45, {angle = Lock.angles[self.shown]}, {ease = 'backOut', owner = self, overwrite = true})
+end
+
 function Lock:exit()
+    self:holdMap(false)
     window.lockOrientationAsync('landscape')
     window.setFullscreenAsync(self.fullscreen)
     Lock.super.exit(self)
@@ -71,7 +93,8 @@ end
 
 function Lock:update(dt)
     Lock.super.update(self, dt)
-    self:status(string.format('The lock is "%s" and the screen shows in %s. %s', self.lock, window.orientation(), self.answer))
+    local held = self.map and 'the map holds "landscape" over it' or 'nothing holds the screen over it'
+    self:status(string.format('The lock of the app is "%s", %s, and the screen shows in %s. %s', self.lock, held, window.orientation(), self.answer))
 end
 
 -- The preview holds a phone turned the way the lock keeps it, with a padlock that closes for portrait and landscape and opens for any.
@@ -85,7 +108,7 @@ function Lock:render()
     local height = math.min(bounds.height * 0.95, bounds.width * 0.5)
     local x, y = bounds.x + bounds.width * 0.42, bounds.y + bounds.height / 2
     Device.draw{kind = 'island', x = x, y = y, width = height * 0.49, height = height, angle = self.phone.angle, wallpaper = self.wallpaper}
-    self:drawPadlock(bounds.x + bounds.width * 0.78, y, height * 0.28, self.lock == 'any')
+    self:drawPadlock(bounds.x + bounds.width * 0.78, y, height * 0.28, self.shown == 'any')
 end
 
 -- A padlock of the art style: a gold body with its keyhole under a steel shackle that lifts when it opens.

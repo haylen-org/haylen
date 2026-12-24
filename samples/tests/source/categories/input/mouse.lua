@@ -4,6 +4,7 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
@@ -19,7 +20,8 @@ local dx, dy = input.mouseDelta()  -- With {raw = true}, the counts of a locked 
 local scrollX, scrollY = input.mouseScroll()
 if input.mousePressed('left') and not input.pointerCaptured() then fire(x, y) end
 window.setCursor('pointingHand')
-local _, refusal = window.setMouseModeAsync('locked', {raw = true}):await()  -- Hides the cursor and reports only the movement.]]
+local _, refusal = window.setMouseModeAsync('locked', {raw = true}):await()  -- Hides the cursor and reports only the movement.
+window.addMouseMode('confined', {owner = aim}) window.addCursor('crosshair', {owner = aim})  -- While the aim lasts.]]
 
 local kButtons = {'left', 'middle', 'right'}
 local kCursors = {'default', 'arrow', 'iBeam', 'crosshair', 'pointingHand', 'resizeHorizontal', 'resizeVertical', 'resizeDiagonalDown', 'resizeDiagonalUp', 'resizeAll', 'notAllowed'}
@@ -27,6 +29,8 @@ local kCursorNames = {default = 'Default', arrow = 'Arrow', iBeam = 'Text beam',
 local kModes = {{id = 'normal', text = 'Normal'}, {id = 'hidden', text = 'Hidden'}, {id = 'locked', text = 'Locked'}, {id = 'lockedRaw', text = 'Locked with the raw movement'}, {id = 'confined', text = 'Confined'}, {id = 'confinedHidden', text = 'Confined and hidden'}}
 local kMouse = {220, 330}
 local kFlash = 0.3
+-- How long the aim of the test holds the mouse, in seconds.
+local kAim = 4
 
 function Mouse:enter()
     self:hearInput({'mouseDown', 'mouseUp', 'mouseScroll', 'mouseEnter', 'mouseLeave'}, Mouse.logMouse)
@@ -51,6 +55,7 @@ function Mouse:enter()
             ui.sectionTitle{text = 'Mouse mode'},
             ui.radioGroup{id = 'mode', items = kModes, selected = 'normal', onChange = function(event) self:setMode(event.value) end},
             ui.label{text = 'A locked mouse stays hidden and reports only its movement, which moves the white crosshair, and a click frees it. With the raw movement it also reports the counts of the device, without the acceleration of the system. A confined mouse stays inside the window.', color = 'textMuted', font = 'caption'},
+            ui.button{id = 'aim', text = 'Aim for 4 seconds', onClick = function() self:aim() end},
             ui.button{id = 'reset', text = 'Reset the wheel totals', onClick = function() self.scrollX, self.scrollY = 0, 0 end},
             ui.label{text = 'Scroll speed', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'scrollSpeed', accessibilityLabel = 'Scroll speed', value = self.scrollSpeed, min = 0.25, max = 3, step = 0.25, showValue = true, onChange = function(event) input.setScrollSpeed(event.value) end},
@@ -88,6 +93,22 @@ function Mouse:setMode(choice)
             return
         end
         self.journal:add(string.format('The mouse is in the mode "%s"%s.', mode, raw and ' with its raw movement' or ''), Test.green)
+    end, {owner = self})
+end
+
+-- A part of the app, such as an aim, asks for the crosshair and keeps the mouse inside the window while it lasts, whatever card the mouse hovers. The mode and the cursor of the app come back once its requests end.
+function Mouse:aim()
+    if self.aiming then
+        return
+    end
+    self.aiming = {window.addMouseMode('confined', {owner = self}), window.addCursor('crosshair', {owner = self})}
+    self.journal:add('The aim holds the mouse and shows the crosshair.', Test.warm)
+    timer.after(kAim, function()
+        for _, request in ipairs(self.aiming) do
+            request:disconnect()
+        end
+        self.aiming = nil
+        self.journal:add('The aim ended, and the mouse is free.', Test.green)
     end, {owner = self})
 end
 

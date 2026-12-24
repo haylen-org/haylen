@@ -31,7 +31,7 @@ return {
         {code = 'VRN-011', dimension = '2d', title = 'Zip archives', description = 'Files packed, listed with their sizes and extracted, and the archives refused before anything is written because an entry would leave its folder.', module = 'zip'},
         {code = 'VRN-012', dimension = '2d', title = 'Crypto', description = 'Digests and HMAC against published vectors, random bytes, codecs, UUIDs and encryption.', module = 'crypto'},
         {code = 'VRN-013', dimension = '2d', title = 'Dates and times', description = 'A live clock, ISO-8601 with offsets, calendar arithmetic, differences and boundaries.', module = 'dates'},
-        {code = 'VRN-014', dimension = '2d', title = 'Log and platform', description = 'Leveled lines with structured fields in the log of the engine, and what Varn knows about the device.', module = 'log-platform'},
+        {code = 'VRN-014', dimension = '2d', title = 'Log and platform', description = 'Leveled lines with structured fields in the log of the engine, a sink of the app that hears its warnings, and what Varn knows about the device.', module = 'log-platform'},
         {code = 'VRN-015', dimension = '2d', title = 'Processes', description = 'Commands with their output, errors and exit codes, a deadline that kills one, and the environment.', module = 'processes',
             platforms = {'macos', 'windows', 'linux', 'android', 'headless'},
             unsupported = {

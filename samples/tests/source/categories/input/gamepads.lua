@@ -18,7 +18,9 @@ local x, y = input.gamepadStick('left', 2)
 local jump = input.gamepadPressed('south', 2)
 local brake = input.gamepadAxis('leftTrigger', 2)
 input.rumble(2, {low = 0.7, high = 0.7, seconds = 0.4})
-input.setGamepadDeadzone(0.2)]]
+input.setGamepadDeadzone(0.2)
+local ids = input.gamepadIds(2)  -- The USB ids, or `nil` when the system tells none.
+input.addGamepadMapping({vendor = ids.vendor, product = ids.product, labels = 'shapes', owner = self})]]
 
 local kButtons = {'south', 'east', 'west', 'north', 'leftShoulder', 'rightShoulder', 'leftStick', 'rightStick', 'back', 'start', 'guide', 'dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight'}
 local kFace = {north = {0, -1}, south = {0, 1}, west = {-1, 0}, east = {1, 0}}
@@ -29,11 +31,8 @@ local kIdle = '#FF3A4258'
 local kCard = '#FF1F2433'
 local kGroove = '#FF15172A'
 local kPads = 8
-local kLabels = {
-    letters = {south = 'A', east = 'B', west = 'X', north = 'Y'},
-    swappedLetters = {south = 'B', east = 'A', west = 'Y', north = 'X'},
-    shapes = {south = 'Cross', east = 'Circle', west = 'Square', north = 'Triangle'},
-}
+-- The labels that a player picks for the gamepad in hand, over those that the system tells.
+local kChoices = {{id = 'system', text = 'As the system tells'}, {id = 'letters', text = 'Letters, A at the bottom'}, {id = 'swappedLetters', text = 'Letters, B at the bottom'}, {id = 'shapes', text = 'Shapes'}}
 local kRumbles = {{id = 'low', text = 'Low motor', low = 1, high = 0}, {id = 'high', text = 'High motor', low = 0, high = 1}, {id = 'both', text = 'Both motors', low = 0.7, high = 0.7}}
 
 function Gamepads:enter()
@@ -61,10 +60,30 @@ function Gamepads:enter()
                 input.setGamepadDeadzone(event.value)
             end}},
             ui.label{text = 'Movement inside the dead zone reads 0 and does not make the gamepad the last device. The rest is rescaled to the full range, and sticks apply it to their radius, which keeps diagonals smooth.', color = 'textMuted', font = 'caption'},
+            ui.formField{label = 'Labels of the gamepad in hand', ui.combo{id = 'labels', items = kChoices, selected = 'system', onChange = function(event) self:mapLabels(event.value) end}},
             ui.label{text = 'Rumble every connected gamepad', font = 'caption', color = 'textMuted'},
             ui.column{gap = 8, alignItems = 'stretch', children = self:rumbleButtons()},
         },
     })
+end
+
+-- Names the labels of the gamepad that pressed a button last by its USB ids, so every gamepad of the same product shows them, or gives them back to the system.
+function Gamepads:mapLabels(labels)
+    if self.mapping then
+        self.mapping:disconnect()
+        self.mapping = nil
+    end
+    if labels == 'system' then
+        return
+    end
+    local ids = self.inHand and input.gamepadIds(self.inHand)
+    if not ids then
+        self.journal:add(self.inHand and 'The system tells no USB ids of gamepad ' .. self.inHand .. ', so its labels stay.' or 'Press a button of a gamepad first.', Test.red)
+        self:set('labels', {selected = 'system'})
+        return
+    end
+    self.mapping = input.addGamepadMapping({vendor = ids.vendor, product = ids.product, labels = labels, owner = self})
+    self.journal:add(string.format('Gamepads %04X:%04X show the labels "%s".', ids.vendor, ids.product, labels), Test.accent)
 end
 
 function Gamepads:rumbleButtons()
@@ -111,7 +130,12 @@ function Gamepads:update(dt)
             connected = connected + 1
             local flashes = self.flashes[index]
             for _, button in ipairs(kButtons) do
-                flashes[button] = input.gamepadPressed(button, index) and kFlash or math.max(0, (flashes[button] or 0) - dt)
+                if input.gamepadPressed(button, index) then
+                    flashes[button] = kFlash
+                    self.inHand = index
+                else
+                    flashes[button] = math.max(0, (flashes[button] or 0) - dt)
+                end
             end
         end
     end

@@ -14,9 +14,33 @@ local Transitions = haylen.class('Transitions', SceneTest)
 Transitions.code = [[
 scene.push(card, {effect = 'pageTurn', direction = 'left', ease = 'cubicInOut', duration = 0.8})
 scene.pop({effect = 'pageTurn', direction = 'right', ease = 'cubicInOut', duration = 0.8})
-scene.push(card, {effect = 'iris', duration = 0.8, color = '#000000'})  -- Fades and irises pass through the color.]]
+scene.push(card, {effect = 'iris', duration = 0.8, color = '#000000'})  -- Fades and irises pass through the color.
+scene.addEffect('bars', function(options) return {render = drawBars(options)} end, {owner = self})  -- Then named like the others.]]
 
 Transitions.effects = {'fade', 'crossFade', 'moveIn', 'slideIn', 'push', 'shrinkGrow', 'flipX', 'flipY', 'zoomFlip', 'rotoZoom', 'jumpZoom', 'splitColumns', 'splitRows', 'turnOffTiles', 'fadeTiles', 'pageTurn', 'radialClockwise', 'radialCounterclockwise', 'wipe', 'inOut', 'outIn', 'iris', 'dissolve', 'pixelate'}
+-- The bars that the app adds under the name `bars`: they close over the scene that leaves, from the side that the direction names and in the color of the change, and open over the one that comes.
+Transitions.barCount = 8
+function Transitions.bars(options)
+    local sideways = options.direction == 'left' or options.direction == 'right'
+    return {render = function(_, progress, outgoing, incoming)
+        graphics2d.beginScreen()
+        local area = graphics2d.canvasBounds()
+        graphics2d.draw(progress < 0.5 and outgoing or incoming, area.x, area.y, {pivotX = 0, pivotY = 0, width = area.width, height = area.height})
+        local cover = 1 - math.abs(progress * 2 - 1)
+        local length, breadth = sideways and area.width or area.height, (sideways and area.height or area.width) / Transitions.barCount
+        for bar = 0, Transitions.barCount - 1 do
+            -- Every other bar comes from the far side, and past the middle each one goes on across the screen.
+            local far = (options.direction == 'right' or options.direction == 'down') ~= (bar % 2 == 1) ~= (progress >= 0.5)
+            local start = far and length * (1 - cover) or 0
+            if sideways then
+                graphics2d.drawRect({area.x + start, area.y + bar * breadth, length * cover, breadth}, options.color)
+            else
+                graphics2d.drawRect({area.x + bar * breadth, area.y + start, breadth, length * cover}, options.color)
+            end
+        end
+    end}
+end
+
 Transitions.directions = {'left', 'right', 'up', 'down', 'upLeft', 'upRight', 'downLeft', 'downRight'}
 Transitions.opposite = {left = 'right', right = 'left', up = 'down', down = 'up', upLeft = 'downRight', upRight = 'downLeft', downLeft = 'upRight', downRight = 'upLeft'}
 Transitions.eases = {'linear', 'sineInOut', 'quadOut', 'cubicInOut', 'expoInOut', 'backOut', 'elasticOut', 'bounceOut'}
@@ -52,6 +76,7 @@ end
 
 function Transitions:enter()
     ui.setImage(Transitions.preview.image, self.previewTarget)
+    scene.addEffect('bars', Transitions.bars, {owner = self})
     local options = self.options
     local buttons = {}
     for index, effect in ipairs(Transitions.effects) do
@@ -70,6 +95,7 @@ function Transitions:enter()
                     ui.label{text = 'Up next', font = 'caption', color = 'textMuted'},
                     ui.label{id = 'next', text = ''},
                 },
+                ui.button{id = 'bars', text = 'Bars, an effect of the app', onClick = function() self:play('bars') end},
             },
         },
         controls = {
@@ -85,7 +111,7 @@ function Transitions:enter()
                 options.duration = event.value
                 self:describeNext()
             end}},
-            ui.formField{label = 'Color of fades and irises', ui.colorField{id = 'color', value = options.color, alpha = false, onChange = function(event)
+            ui.formField{label = 'Color of fades, irises and bars', ui.colorField{id = 'color', value = options.color, alpha = false, onChange = function(event)
                 options.color = event.value
             end}},
         },

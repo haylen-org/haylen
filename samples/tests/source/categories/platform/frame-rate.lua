@@ -17,7 +17,8 @@ FrameRate.code = [[
 window.setFrameRate(30)  -- A calm screen saves battery.
 window.setFrameRate(0)   -- Every refresh of the display.
 window.setVsync(false)   -- Shows a frame without the wait for the refresh.
-print(window.frameRate(), display.current().refreshRate)]]
+print(window.frameRate(), display.current().refreshRate)
+local film = window.addFrameRate(60, {owner = self})  -- The fastest of the requests wins until this one ends.]]
 
 function FrameRate:enter()
     self.previous = window.frameRate()
@@ -33,6 +34,7 @@ function FrameRate:enter()
                 window.setFrameRate(tonumber(event.value))
                 self.frames = {}
             end}},
+            ui.toggle{id = 'film', text = 'A film asks for 60', onChange = function(event) self:playFilm(event.checked) end},
             ui.toggle{id = 'vsync', text = 'Wait for the refresh', checked = self.previousVsync, onChange = function(event)
                 window.setVsync(event.checked)
                 self.frames = {}
@@ -41,7 +43,20 @@ function FrameRate:enter()
     }
 end
 
+-- A part of the app asks for a rate of its own while it lasts, and the fastest rate that anything asks for wins, so the film plays smoothly over a calm screen of 24.
+function FrameRate:playFilm(playing)
+    if self.film then
+        self.film:disconnect()
+        self.film = nil
+    end
+    if playing then
+        self.film = window.addFrameRate(60, {owner = self})
+    end
+    self.frames = {}
+end
+
 function FrameRate:exit()
+    self:playFilm(false)
     window.setFrameRate(self.previous)
     window.setVsync(self.previousVsync)
     FrameRate.super.exit(self)
