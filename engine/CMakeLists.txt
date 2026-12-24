@@ -2129,6 +2129,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ShadowVolume3D.cpp
     src/3d/graphics/ShieldHits3D.cpp
     src/3d/graphics/SkyDrawer3D.cpp
+    src/3d/graphics/SkyLights3D.cpp
     src/3d/graphics/Smaa3D.cpp
     src/3d/graphics/SkyBodies3D.cpp
     src/3d/graphics/SkyShader3D.cpp
