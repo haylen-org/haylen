@@ -586,6 +586,80 @@ context.on("appErrorRaised") { fields in
 }
 ```
 
+### What an app opened
+
+The native part of a plugin belongs to the process or to the page, while the app that uses it may restart, such as after an error or with `haylen.requestRestart()`. So a banner, a camera, a connection or a timer that the app opened through the plugin would go on under the next app, which knows nothing of it. The engine sends the event `appStopping` as each app stops, before the next one starts, and the native part ends there everything that the app opened. The next app then starts with nothing open and opens what it needs again.
+
+In Swift:
+
+```swift
+func start(with context: HaylenPluginContext) {
+    context.on("appStopping") { [unowned self] _ in
+        self.stopCapture()
+        self.hideBanner()
+    }
+}
+```
+
+In Objective-C:
+
+```objc
+- (void)startWithContext:(HaylenPluginContext*)context {
+    [context on:@"appStopping" handler:^(NSDictionary* fields) {
+        [self stopCapture];
+        [self hideBanner];
+    }];
+}
+```
+
+In Kotlin:
+
+```kotlin
+override fun start(context: HaylenPluginContext) {
+    context.on("appStopping") {
+        stopCapture()
+        hideBanner()
+    }
+}
+```
+
+In Java:
+
+```java
+@Override
+public void start(HaylenPluginContext context) {
+    context.on("appStopping", fields -> {
+        stopCapture();
+        hideBanner();
+    });
+}
+```
+
+In JavaScript:
+
+```js
+start(context) {
+    context.on("appStopping", () => {
+        this.stopCapture();
+        this.hideBanner();
+    });
+}
+```
+
+The engine part of a plugin needs no event. Every engine makes a part of its own, which the engine stops with the app, so the part ends what it opened in the `stop` of its definition:
+
+```cpp
+void MyPluginEngine::stop(void* self) {
+    auto* plugin = static_cast<MyPluginEngine*>(self);
+    plugin->stopCapture();
+    plugin->hideBanner();
+}
+```
+
+- **Calls that still wait.** A permission prompt or a connection may answer after the app stopped. The bridge [gives up the calls](platform-bridge.md#timeouts-and-cancellation) of an app that stops, so a handler that waited checks its call before it opens anything: `try Task.checkCancellation()` in Swift, the `signal` of the call in JavaScript and `reply.onCancel` on Android.
+- **What goes on by design.** A plugin may keep something for the next app, such as music that plays on in the background, a purchase or the last error of the app. Say so in its README, and send what the next app has to hear as a [retained event](#retained-and-batched-events).
+- **The end of the plugin.** The method `stop` of a plugin class is another moment. The runtime calls it once, when the app ends for good on Android or the page goes away, and never for a restart.
+
 ### Native crashes
 
 The engine catches native crashes itself and writes a report that the next start of the app reads, as the [debug reference](../lua-api/debug.md#crashes-and-breadcrumbs) describes. It handles the fatal signals on macOS, iOS, iPadOS, tvOS, Mac Catalyst, Linux and Android, and the unhandled exceptions on Windows. A crash reporter of a plugin receives every crash too, whichever of the two installs its handlers first.
@@ -700,7 +774,7 @@ The field `handle.native` and the `native` field of `bridge.plugins()` come from
 - On Android, the plugins whose class the engine library created and loaded.
 - On every platform, the plugins whose [engine part](#engine-parts) joined the plugin set of the engine.
 
-The native part belongs to the process, so `handle.native` stays `true` for every app that the process runs after it. The listeners that the Lua API of a plugin connects with `handle:on` belong to the app instead, and they end when the app ends or restarts. So the Lua API connects them again in every app.
+The native part belongs to the process, so `handle.native` stays `true` for every app that the process runs after it, and it ends [what an app opened](#what-an-app-opened) when that app stops. The listeners that the Lua API of a plugin connects with `handle:on` belong to the app instead, and they end when the app ends or restarts. So the Lua API connects them again in every app.
 
 ## Plugin screens
 
@@ -1956,6 +2030,7 @@ export default class BannerKit {
         context.addHandler("hideBanner", () => this.hideBanner());
         context.addHandler("showInterstitial", () => this.showInterstitial());
         context.on("appErrorRaised", (fields) => console.warn("The app failed: " + fields.message));
+        context.on("appStopping", () => this.hideBanner());
     }
 
     showBanner(params) {
@@ -2326,7 +2401,7 @@ It also simulates the SDKs that real plugins bring, with the same APIs alone: a 
 | File | What it shows |
 | --- | --- |
 | [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, the parameters with their defaults, and the frameworks of the Apple part, such as `UserNotifications.framework` and `AVFoundation.framework`. It declares `${urlScheme}` in a `urlScheme` contribution, and puts `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `engine` part is the plugin of the engine contract in `engine/`, its `apple.appExtension` contribution brings the widget of `widget/`, and its `fileType` contribution declares the notes that open the app. |
-| [`source/init.lua`](../../samples/tests/plugins/native-demo/source/init.lua) | The Lua API on the plugin handle and the `start` call that tells the native part of every new app. |
+| [`source/init.lua`](../../samples/tests/plugins/native-demo/source/init.lua) | The Lua API on the plugin handle and the `start` call that asks the native part for the error of the app before. |
 | [`apple/`](../../samples/tests/plugins/native-demo/apple) | `NativeDemoPlugin.swift`, the plugin class and the delegate of the notification center, which also draws its image, asks the system for the camera, the microphone, the location and notifications before it uses them, schedules notifications and checks its requirements. `NativeDemoScene.swift` draws the picture of the plugin with CoreGraphics, an island with a palm under the sun in a sea with waves, for the image and the video. `NativeDemoBanner.swift`, `NativeDemoScreen.swift`, `NativeDemoPicker.swift` and `NativeDemoConfirm.swift` serve both UIKit and AppKit. `NativeDemoConfirmView.swift` is the SwiftUI screen. `NativeDemoVideo.swift` and `NativeDemoTone.swift` feed the streams from dispatch queues. The simulations of SDKs are `NativeDemoCamera.swift` and `NativeDemoMicrophone.swift`, for the camera and the microphone, `NativeDemoDevice.swift`, for the location, the map, sharing and other apps, with `NativeDemoSharing.swift` for the share picker of macOS, `NativeDemoStore.swift`, for the store, the ads and the sign-in, and `NativeDemoSheet.swift`, the alert and the sheet of their screens. |
 | [`android/`](../../samples/tests/plugins/native-demo/android) | The library module with its manifest and its dependencies on `dev.haylen:haylen-plugin-api` and `dev.haylen:haylen-links`. `NativeDemoPlugin.kt` is the plugin class, which also draws its image and schedules notifications, and `NativeDemoAccess.kt` asks Android for the camera, the microphone, the location and notifications through screens of the plugin. `NativeDemoScene.kt` draws the same picture with a `Canvas`. `NativeDemoBanner.kt`, `NativeDemoScreen.kt`, `NativeDemoConfirm.kt` and `NativeDemoConfirmActivity.kt` hold the views, the contract and the AndroidX activity of the confirm screen. `NativeDemoNotifier.kt` posts the notifications. `NativeDemoVideo.kt` and `NativeDemoTone.kt` feed the streams from threads of their own. The simulations of SDKs are `NativeDemoDevice.kt`, for the camera, the microphone, the location, sharing and other apps, `NativeDemoMap.kt`, the drawn map, and `NativeDemoStore.kt`, for the store, the ads and the sign-in. |
 | [`web/`](../../samples/tests/plugins/native-demo/web) | `native-demo.js`, the web module, `simulations.js`, the simulations of SDKs, `demo-shared.js`, what both share, and `screen.html`, the confirm page of its popup and redirect screens. |
@@ -2340,7 +2415,7 @@ It also simulates the SDKs that real plugins bring, with the same APIs alone: a 
 
 The file `source/init.lua` wraps every method and event of the plugin in a function of its own, so apps never write method names. It reads `handle.native` to tell whether the native part runs. Apple platforms, Android and the web load their native parts before any Lua runs. The desktop player and the Windows and Linux apps run the desktop half of its engine part, which adds its handlers as the engine starts it wherever no native part in the language of the platform answers the plugin, while the macOS app built from the Apple template runs the Swift part instead.
 
-The module then sends `start`. Every native part answers it by ending what an earlier app of the process left running, the ticks and the banner, and by sending the error that stopped that app as the retained event `lastError`. The engine restarts apps inside one process, so a plugin that needs to know when a new app starts uses such a call.
+The module then sends `start`, and every native part answers it by sending the error that stopped the app before it in the process, if any, as the retained event `lastError`. The native parts end [what an app opened](#what-an-app-opened), such as the ticks, the streams and the banner, when that app stops.
 
 ### Calls
 
