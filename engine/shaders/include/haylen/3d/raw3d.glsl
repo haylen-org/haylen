@@ -61,7 +61,7 @@ vec4 haylen_raw_custom_data() {
     return haylen_instance_custom_data;
 }
 
-// The time of the world in seconds, and the position of the camera of the pass, or of the light of a shadow map.
+// The time of the world in seconds, and the position of the camera of the view, which a shadow map takes from the view that it is drawn for.
 float haylen_raw_time() {
     return haylen_view_time;
 }
@@ -128,7 +128,7 @@ layout(location=0) out vec4 haylen_frag_transmittance;
 float haylen_raw_moved_depth = 0.0;
 #endif
 
-// The time of the world in seconds, and the position of the camera of the pass, or of the light of a shadow map.
+// The time of the world in seconds, and the position of the camera of the view, which a shadow map takes from the view that it is drawn for.
 float haylen_raw_time() {
     return haylen_draw_time;
 }
