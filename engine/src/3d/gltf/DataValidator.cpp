@@ -335,14 +335,7 @@ void DataValidator::validateMerges(std::size_t mesh, const std::vector<std::uint
         merged.insert(merged.end(), part.begin(), part.end());
     }
 
-    std::vector<std::array<double, AccessorView::kMaxComponents>> positions;
-    const AccessorView view(document, *found.manifold->primitive.findAttribute("POSITION"));
-    // clang-format off
-    view.forEach([&positions](std::uint64_t, const std::array<double, AccessorView::kMaxComponents>& values) {
-        positions.push_back(values);
-    });
-    // clang-format on
-
+    const std::vector<double> positions = AccessorReader::readDoubles(document, *found.manifold->primitive.findAttribute("POSITION"));
     const std::vector<std::uint64_t> places = readIntegers(*found.manifold->mergeIndices);
     const std::vector<std::uint64_t> vertices = readIntegers(*found.manifold->mergeValues);
     for (std::size_t merge = 0; merge < places.size(); ++merge) {
@@ -352,7 +345,9 @@ void DataValidator::validateMerges(std::size_t mesh, const std::vector<std::uint
         }
 
         std::uint64_t& replaced = merged[static_cast<std::size_t>(place)];
-        if (positions[static_cast<std::size_t>(replaced)] != positions[static_cast<std::size_t>(vertices[merge])]) {
+        const auto from = positions.begin() + static_cast<std::ptrdiff_t>(replaced * 3);
+        const auto to = positions.begin() + static_cast<std::ptrdiff_t>(vertices[merge] * 3);
+        if (!std::equal(from, from + 3, to)) {
             diagnostics.invalid(Problem::InvalidValue, owner + " join vertex " + std::to_string(replaced) + " to vertex " + std::to_string(vertices[merge]) + " at another position");
         }
 
