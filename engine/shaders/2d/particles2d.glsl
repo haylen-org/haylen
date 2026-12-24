@@ -906,8 +906,8 @@ void write_records(int sub, uint first, uint count, Particle2D particle, float l
 }
 
 // Fires the sub-emitter for the particle at the index in the phase and gives in `total` how many records the firings ask for, writing them from the place on when `write` holds.
-void fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool write, out uint total) {
-    Firing firing = begin_firing(sub, particle.flags, particle.age, particle.lifetime, index, phase);
+void fire(int sub, Particle2D particle, float since_birth, uint index, uint phase, uint first, bool write, out uint total) {
+    Firing firing = begin_firing(sub, particle.flags, particle.age, particle.lifetime, since_birth, index, phase);
     total = 0u;
     for (uint repeat = 0u; repeat < firing.times && total < firing.capacity; ++repeat) {
         uint count = next_firing(firing, sub);
@@ -920,10 +920,10 @@ void fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool
 }
 
 // Returns how many records the firings of the sub-emitter for the particle at the index ask for in the phase, or none for an index past the particles.
-uint fire_count(bool valid, int sub, Particle2D particle, uint index, uint phase) {
+uint fire_count(bool valid, int sub, Particle2D particle, float since_birth, uint index, uint phase) {
     uint total = 0u;
     if (valid) {
-        fire(sub, particle, index, phase, 0u, false, total);
+        fire(sub, particle, since_birth, index, phase, 0u, false, total);
     }
 
     return total;
@@ -1079,7 +1079,7 @@ void main() {
 
     int subs = int(setting_word(kSubEmitters));
     for (int sub = 0; sub < subs; ++sub) {
-        total = sum_workgroup(fire_count(valid, sub, particle, index, kPhaseStep));
+        total = sum_workgroup(fire_count(valid, sub, particle, 0.0, index, kPhaseStep));
         if (gl_LocalInvocationID.x == 0u) {
             state_words[block_of(sub + 1, group)] = total;
         }
@@ -1147,10 +1147,10 @@ void main() {
 
     int subs = int(setting_word(kSubEmitters));
     for (int sub = 0; sub < subs; ++sub) {
-        uint count = fire_count(valid, sub, particle, index, kPhaseStep);
+        uint count = fire_count(valid, sub, particle, 0.0, index, kPhaseStep);
         uint first = scan_workgroup(count, total) + state_words[block_of(sub + 1, group)];
         if (count > 0u) {
-            fire(sub, particle, index, kPhaseStep, first, true, count);
+            fire(sub, particle, 0.0, index, kPhaseStep, first, true, count);
         }
     }
 }
@@ -1260,13 +1260,13 @@ void main() {
     for (int sub = 0; sub < subs; ++sub) {
         bool hits = setting_word(int(setting_word(kSubEmitters + 1)) + sub * kSubEmitterWords) == kTriggerCollision;
         Particle2D source = hits ? placed : particle;
-        uint fired = fire_count(valid, sub, source, index, kPhaseBirth);
+        uint fired = fire_count(valid, sub, source, lived, index, kPhaseBirth);
         uint total;
         uint first = scan_workgroup(fired, total);
         if (!records && gl_LocalInvocationID.x == 0u) {
             state_words[block_of(sub + 1, group)] = total;
         } else if (records && fired > 0u) {
-            fire(sub, source, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true, fired);
+            fire(sub, source, lived, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true, fired);
         }
     }
 }
@@ -1358,13 +1358,13 @@ void main() {
 
     int subs = int(setting_word(kSubEmitters));
     for (int sub = 0; sub < subs; ++sub) {
-        uint fired = fire_count(valid, sub, particle, index, kPhaseBirth);
+        uint fired = fire_count(valid, sub, particle, lived, index, kPhaseBirth);
         uint total;
         uint first = scan_workgroup(fired, total);
         if (!records && gl_LocalInvocationID.x == 0u) {
             state_words[block_of(sub + 1, group)] = total;
         } else if (records && fired > 0u) {
-            fire(sub, particle, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true, fired);
+            fire(sub, particle, lived, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true, fired);
         }
     }
 }

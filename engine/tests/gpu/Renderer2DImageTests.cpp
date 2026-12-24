@@ -778,9 +778,27 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         }
     }
 
+    // A particle that the bounds end in the update that it was born in leaves its spark where it was born.
+    const auto birth = std::make_shared<particles2d::EmitterConfig2D>(particles2d::EmitterConfig2D{.texture = dot, .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {0.0F, 0.0F}, .startSize = {6.0F, 6.0F}, .endSize = {6.0F, 6.0F}});
+    particles2d::EmitterConfig2D brief{.texture = dot, .rate = 8.0F, .maxParticles = 8, .lifetime = {1.0F, 1.0F}, .speed = {120.0F, 120.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect2D{-4.0F, -4.0F, 8.0F, 8.0F}, .subEmitters = {{.config = birth, .trigger = particles2d::EmitterConfig2D::SubEmitter::Trigger::Birth}}};
+    particles2d::ParticleEmitter2D briefCpu(brief, 7);
+    brief.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
+    particles2d::ParticleEmitter2D briefGpu(brief, 7, plugin.getGpuSimulation());
+    briefCpu.position = {4.0F, 5.0F};
+    briefGpu.position = {68.0F, 5.0F};
+    for (particles2d::ParticleEmitter2D* emitter : {&briefCpu, &briefGpu}) {
+        emitter->update(0.0F);
+        emitter->position.x += 16.0F;
+        emitter->update(0.25F);
+        emitter->emitting = false;
+        for (int step = 0; step < 6; ++step) {
+            emitter->update(1.0F / 60.0F);
+        }
+    }
+
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("gpu-particles", [&cpu, &gpu, &mirroredCpu, &mirroredGpu, &wrappingCpu, &wrappingGpu, &stirredCpu, &stirredGpu, &tiltedCpu, &tiltedGpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+    readScene("gpu-particles", [&cpu, &gpu, &mirroredCpu, &mirroredGpu, &wrappingCpu, &wrappingGpu, &stirredCpu, &stirredGpu, &tiltedCpu, &tiltedGpu, &briefCpu, &briefGpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x0B0F1AFFU)});
         cpu.draw(renderer);
         gpu.draw(renderer);
@@ -792,6 +810,8 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         stirredGpu.draw(renderer);
         tiltedCpu.draw(renderer);
         tiltedGpu.draw(renderer);
+        briefCpu.draw(renderer);
+        briefGpu.draw(renderer);
     }, image);
     // clang-format on
     ASSERT_TRUE(image.has_value());

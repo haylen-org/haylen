@@ -187,8 +187,8 @@ struct Firing {
     uint seed;
 };
 
-// Begins the firings of the sub-emitter for the particle at the index in the phase: a hit, every firing of the life of a particle that the step spreads along the way it went, and a death in the step, or a birth. The seed of each particle and sub-emitter is the same in both dispatches of a phase.
-Firing begin_firing(int sub, uint flags, float age, float lifetime, uint index, uint phase) {
+// Begins the firings of the sub-emitter for the particle at the index in the phase: a hit, every firing of the life of a particle that the step spreads along the way it went, and a death in the step, or a birth, which was the given seconds ago whatever age a hit or the bounds gave the particle since then. The seed of each particle and sub-emitter is the same in both dispatches of a phase.
+Firing begin_firing(int sub, uint flags, float age, float lifetime, float since_birth, uint index, uint phase) {
     int at = int(setting_word(kSubEmitters + 1)) + sub * kSubEmitterWords;
     uint kind = setting_word(at);
     Firing firing;
@@ -201,7 +201,7 @@ Firing begin_firing(int sub, uint flags, float age, float lifetime, uint index, 
         // A newborn particle that hit a surface since it was born fires its hit too, since the next step forgets it.
         bool hit = kind == kTriggerCollision && (flags & kHit) != 0u;
         firing.times = kind == kTriggerBirth || hit ? 1u : 0u;
-        firing.lived = hit ? 0.0 : age;
+        firing.lived = hit ? 0.0 : since_birth;
     } else if (kind == kTriggerCollision) {
         firing.times = (flags & kHit) != 0u ? 1u : 0u;
     } else if (kind == kTriggerDeath) {
