@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <format>
+#include <functional>
 #include <stdexcept>
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "platform/ContractScreen.hpp"
@@ -30,14 +32,17 @@ void WindowRequestsService::stop() noexcept {
     }
 }
 
+// Every request with an answer holds it before anything can refuse the request, so a refused one releases it too.
 HaylenHandle WindowRequestsService::addFullscreen(const WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) {
+    std::function<void(SystemAnswer value)> held = ContractAnswers::hold(answer);
     Window& target = requireWindow();
     const HaylenHandle handle = open(request.owner);
-    attach(handle, target.addFullscreen(request.fullscreen, core::Lifetime(), ContractAnswers::hold(answer)));
+    attach(handle, target.addFullscreen(request.fullscreen, core::Lifetime(), std::move(held)));
     return handle;
 }
 
 HaylenHandle WindowRequestsService::addMouseMode(const WindowRequestsClient::MouseModeRequest& request, HaylenCallback answer) {
+    std::function<void(SystemAnswer value)> held = ContractAnswers::hold(answer);
     Window& target = requireWindow();
     const Window::MouseMode mode = ContractWindow::read(request.mode);
     const Window::MouseModeOptions options{.raw = request.raw};
@@ -48,7 +53,7 @@ HaylenHandle WindowRequestsService::addMouseMode(const WindowRequestsClient::Mou
     }
 
     const HaylenHandle handle = open(request.owner);
-    attach(handle, target.addMouseMode(mode, options, core::Lifetime(), ContractAnswers::hold(answer)));
+    attach(handle, target.addMouseMode(mode, options, core::Lifetime(), std::move(held)));
     return handle;
 }
 
@@ -60,9 +65,10 @@ HaylenHandle WindowRequestsService::addCursor(const WindowRequestsClient::Cursor
 }
 
 HaylenHandle WindowRequestsService::addOrientationLock(const WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) {
+    std::function<void(SystemAnswer value)> held = ContractAnswers::hold(answer);
     Window& target = requireWindow();
     const HaylenHandle handle = open(request.owner);
-    attach(handle, target.addOrientationLock(ContractScreen::read(request.orientation), core::Lifetime(), ContractAnswers::hold(answer)));
+    attach(handle, target.addOrientationLock(ContractScreen::read(request.orientation), core::Lifetime(), std::move(held)));
     return handle;
 }
 
@@ -74,9 +80,10 @@ HaylenHandle WindowRequestsService::addStatusBar(const WindowRequestsClient::Sta
 }
 
 HaylenHandle WindowRequestsService::addKeepScreenOn(const WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) {
+    std::function<void(SystemAnswer value)> held = ContractAnswers::hold(answer);
     Window& target = requireWindow();
     const HaylenHandle handle = open(request.owner);
-    attach(handle, target.addKeepScreenOn(core::Lifetime(), ContractAnswers::hold(answer)));
+    attach(handle, target.addKeepScreenOn(core::Lifetime(), std::move(held)));
     return handle;
 }
 
