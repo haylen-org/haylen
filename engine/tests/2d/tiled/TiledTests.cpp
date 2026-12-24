@@ -20,6 +20,7 @@
 #include "haylen/2d/tiled/TiledWorld2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/Failure.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TiledHelper.hpp"
 #include "support/TiledMaps.hpp"
@@ -113,16 +114,9 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
 }
 
 TEST(MapTest, RejectsBrokenData) {
-    const auto parse = [](haylen::core::Json document) { return Map2D::parse(document, "maps/broken.tmj", test::TiledMaps::reader()); };
     // clang-format off
-    const auto failure = [&parse](const haylen::core::Json& document) {
-        try {
-            static_cast<void>(parse(document));
-        } catch (const std::invalid_argument& error) {
-            return std::string(error.what());
-        }
-
-        return std::string("no error");
+    const auto failure = [](const haylen::core::Json& document) {
+        return test::Failure::describe([&document] { static_cast<void>(Map2D::parse(document, "maps/broken.tmj", test::TiledMaps::reader())); });
     };
     // clang-format on
     haylen::core::Json map = test::TiledMaps::orthogonalMap();
@@ -155,7 +149,7 @@ TEST(MapTest, RejectsBrokenData) {
 
     map = test::TiledMaps::orthogonalMap();
     map["layers"][0]["compression"] = "zstd";
-    EXPECT_THROW(static_cast<void>(parse(map)), std::runtime_error);
+    EXPECT_EQ(failure(map), R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" could not be decompressed.)");
 
     // A layer that claims far more cells than its compressed data holds fails without allocating them.
     for (const std::string compression : {"zlib", "zstd"}) {
@@ -165,7 +159,8 @@ TEST(MapTest, RejectsBrokenData) {
         map["layers"][0]["compression"] = compression;
         map["layers"][0]["data"] = test::TiledMaps::encodeTiles({1, 2, 3}, compression);
         const test::AllocationTracker allocations;
-        EXPECT_THROW(static_cast<void>(parse(map)), std::runtime_error);
+        const std::string reason = failure(map);
+        EXPECT_EQ(reason, R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" could not be decompressed.)");
         EXPECT_LT(allocations.getLargest(), std::size_t{1} << 20U);
     }
 
@@ -257,11 +252,11 @@ TEST(MapTest, RejectsBrokenData) {
     map["properties"].back()["value"] = haylen::core::Json::array({haylen::core::Json{{"type", "list"}, {"value", items}}});
     EXPECT_EQ(failure(map), "The list properties of a Tiled map nest deeper than 64 levels.");
 
-    // Every layer may hold the most cells a layer holds, but the map refuses more cells in all before it decompresses them.
+    // Every layer may hold the most cells a layer holds, but the map refuses more cells in all before it decompresses them, so the last layer never gets to say that its data is broken.
     const std::string zeros = test::TiledMaps::encodeTiles(std::vector<std::uint32_t>(static_cast<std::size_t>(Map2D::kMaxCells), 0), "zstd");
     map = test::TiledMaps::orthogonalMap();
     for (int index = 0; index < 4; ++index) {
-        map["layers"].push_back(haylen::core::Json{{"id", 300 + index}, {"name", "large"}, {"type", "tilelayer"}, {"width", 4096}, {"height", 4096}, {"encoding", "base64"}, {"compression", "zstd"}, {"data", zeros}});
+        map["layers"].push_back(haylen::core::Json{{"id", 300 + index}, {"name", "large"}, {"type", "tilelayer"}, {"width", 4096}, {"height", 4096}, {"encoding", "base64"}, {"compression", "zstd"}, {"data", index < 3 ? zeros : "!!!!"}});
     }
 
     EXPECT_EQ(failure(map), "The tile layers of the Tiled map \"maps/broken.tmj\" hold more than the 67108864 cells that a map holds in all.");
