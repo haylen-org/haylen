@@ -741,7 +741,7 @@ Makes a liquid without particles. The optional table `options` takes these keys,
 | `viscosity` | number | `0.02` | The share of the difference between the speeds of neighbors that a step evens out, from 0 for water to 1 for honey. |
 | `friction` | number | `0` | The share of its speed along a surface that a particle loses in a step that touches it, from 0 to 1. |
 | `restitution` | number | `0` | The share of its speed into a surface that a particle bounces back with, from 0 to 1. |
-| `gravity` | [Vec3](math.md) | `{0, -9.81, 0}` | The acceleration of every particle. |
+| `gravity` | [Vec3](math.md) | `{0, -m.standardGravity, 0}` | The acceleration of every particle, [standard gravity](math.md#mstandardgravity) by default. |
 | `maxSpeed` | number | `20` | The fastest speed of a particle. |
 | `maxParticles` | integer | `65536` | The most particles, from 1 to 1048576. |
 | `maxTriangles` | integer | by the box | The most triangles of the surface, from 1 to 1048576. Triangles past it stay out, and the log says so once. |
@@ -831,7 +831,7 @@ Makes a cloth of a [`MeshData3D`](graphics3d.md#meshdata3d) of at most 262144 ve
 | `foldStiffness` | number | `0.1` | The share of its folds that a step flattens, from 0 for silk to 1 for a sheet that hardly bends. |
 | `damping` | number | `0.01` | The share of its speed that a step takes away, from 0 to 1. |
 | `drag` | number | `3` | How hard the air pushes the cloth, about 0.6 divided by the kilograms of a square meter of it. |
-| `gravity` | [Vec3](math.md) | `{0, -9.81, 0}` | The acceleration of the cloth. |
+| `gravity` | [Vec3](math.md) | `{0, -m.standardGravity, 0}` | The acceleration of the cloth, [standard gravity](math.md#mstandardgravity) by default. |
 | `wind` | [Vec3](math.md) | `{0, 0, 0}` | The speed of the air. |
 | `gusts` | number | `0.3` | The share of the wind that its gusts sway to the sides, from 0 to 1. Half as much blows up and down and along the wind. |
 | `gustLength` | number | `2` | The length of a gust. Shorter ones make smaller and faster waves. |

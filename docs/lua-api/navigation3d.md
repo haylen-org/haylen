@@ -1308,7 +1308,7 @@ Creates an arc. Every option is a property of the same name.
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `speed` | `8` | The speed of the throw in meters per second, above 0. |
-| `gravity` | `9.81` | The gravity in meters per second squared, 0 or more. |
+| `gravity` | `m.standardGravity` | The gravity in meters per second squared, 0 or more, [standard gravity](math.md#mstandardgravity) by default. |
 | `maxSeconds` | `2` | The longest flight in seconds, above 0. |
 | `segments` | `32` | The segments of the flight, from 1 to 256. |
 | `maxSlope` | `0.7` | The steepest surface that the person stands on, in radians from 0 to a right angle. |

@@ -14,6 +14,7 @@
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -56,7 +57,7 @@ class Cloth3D final {
 
         // The push of the air for each meter that it blows through, about 0.6 over the kilograms of a square meter of the cloth.
         float drag = 3.0F;
-        math::Vec3 gravity{0.0F, -9.81F, 0.0F};
+        math::Vec3 gravity{0.0F, -math::Math::kStandardGravity, 0.0F};
 
         // The speed of the air, the share of it that its gusts sway to the sides, and the length of a gust in meters.
         math::Vec3 wind{};

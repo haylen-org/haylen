@@ -6,6 +6,7 @@
 
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -18,7 +19,7 @@ class TeleportArc3D final {
     // The speed of the throw in meters per second, the gravity that pulls it down in meters per second squared, the longest flight in seconds, the segments that the flight casts, the steepest surface in radians from level that the person stands on, and the farthest that the landing may lie from the nearest point of a navigation mesh in meters.
     struct Options {
         float speed = 8.0F;
-        float gravity = 9.81F;
+        float gravity = math::Math::kStandardGravity;
         float maxSeconds = 2.0F;
         int segments = 32;
         float maxSlope = 0.7F;

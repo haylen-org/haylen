@@ -11,6 +11,7 @@
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/3d/navigation/TeleportArc3D.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "support/NavMeshBackends3D.hpp"
@@ -46,7 +47,7 @@ class TeleportArc3DTest : public ::testing::Test {
 
     // How far a throw along the level aim from the height flies before it falls to the ground.
     [[nodiscard]] static float reach(float speed, float height) {
-        return speed * std::sqrt(2.0F * height / 9.81F);
+        return speed * std::sqrt(2.0F * height / math::Math::kStandardGravity);
     }
 
     const math::Ray3D aim{.origin = {0.0F, 1.5F, 0.0F}, .direction = {0.0F, 0.0F, -1.0F}};

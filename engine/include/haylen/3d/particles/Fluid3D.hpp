@@ -18,6 +18,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
@@ -57,7 +58,7 @@ class Fluid3D final {
         // The share of its speed along a surface that a particle loses in a step that touches it, and the share of the speed into the surface that it bounces back with.
         float friction = 0.0F;
         float restitution = 0.0F;
-        math::Vec3 gravity{0.0F, -9.81F, 0.0F};
+        math::Vec3 gravity{0.0F, -math::Math::kStandardGravity, 0.0F};
 
         // The fastest speed of a particle in meters per second.
         float maxSpeed = 20.0F;
