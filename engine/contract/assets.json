@@ -35,6 +35,7 @@
             {
               "name": "file",
               "type": "object<io.PackageReader>",
+              "taken": true,
               "documentation": "The source file, which the converter reads in ranges during the call and releases once it is done with it."
             },
             {

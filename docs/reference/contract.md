@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 337 of the contract.
+The engine follows version 338 of the contract.
 
 ## The context ai
 
@@ -552,7 +552,7 @@ In Lua: Converters run on the threads of the workers, where Lua never runs, and 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `convert(file: object<io.PackageReader>, request: struct<Asset.Request>, chunks: sink<Chunk>)` | Nothing | `worker` | `invalid`, `failed`, `unsupported` | Writes the bytes of the converted file into the sink, in order, failing with `invalid` for options that it does not take and with `failed` for a file that does not convert. The converted file holds at most as many bytes as a whole read of the package, and the reader of the asset type checks them as it checks any file. The files that it names beside itself, such as the images of a model, resolve from the folder of the source file. |
+| `convert(file: taken object<io.PackageReader>, request: struct<Asset.Request>, chunks: sink<Chunk>)` | Nothing | `worker` | `invalid`, `failed`, `unsupported` | Writes the bytes of the converted file into the sink, in order, failing with `invalid` for options that it does not take and with `failed` for a file that does not convert. The converted file holds at most as many bytes as a whole read of the package, and the reader of the asset type checks them as it checks any file. The files that it names beside itself, such as the images of a model, resolve from the folder of the source file. |
 
 #### The struct `Converter.Chunk` of assets
 
