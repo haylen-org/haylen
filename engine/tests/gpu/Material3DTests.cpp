@@ -569,11 +569,28 @@ TEST_P(GpuMaterial3DTest, GlowsWithTheDiffuseLightThatPassesFromBehind) {
     // clang-format on
 }
 
+// A white scattering surface sends back exactly the light that it gets, from an even sky and from one sun on each side, whether it is a sheet without a thickness or a slab that keeps most of the light on the side where it came in.
+TEST_P(GpuMaterial3DTest, KeepsTheEnergyOfAScatteringSurface) {
+    for (const float thickness : {0.0F, 0.004F, 0.1F}) {
+        for (const float passed : {0.0F, 0.4F}) {
+            const graphics3d::Material3D::Options wax{.roughness = 1.0F, .thickness = thickness, .specular = 0.0F, .diffuseTransmission = passed, .subsurface = 1.0F, .subsurfaceRadius = 0.01F};
+            coverView(wax);
+            addSky();
+            expectModel("The wax under the sky", [](const Reflection&) { return makeGray(1.0F); }, 0.0F, math::Vec3::up());
+
+            coverView(wax);
+            addSun({0.0F, 0.0F, 1.0F});
+            addSun({0.0F, 0.0F, -1.0F});
+            expectModel("The wax between two suns", [](const Reflection&) { return makeGray(1.0F); }, 0.0F, math::Vec3::up());
+        }
+    }
+}
+
 // The light that a scattering surface passes on to its other side leaves the light that wanders under it, so both never add up to more than arrives.
 TEST_P(GpuMaterial3DTest, KeepsTheLightThatPassesFromWhatScattersUnderASurface) {
     constexpr float kShare = 0.7F;
     // clang-format off
-    expectUnderSun("The wax", {.roughness = 1.0F, .specular = 0.0F, .diffuseTransmission = kShare, .subsurface = 1.0F, .subsurfaceColor = math::Color::white()}, {0.3F, 0.2F, 1.0F}, [](const Reflection& reflection) {
+    expectUnderSun("The wax", {.roughness = 1.0F, .thickness = 1.0F, .specular = 0.0F, .diffuseTransmission = kShare, .subsurface = 1.0F, .subsurfaceRadius = 0.01F}, {0.3F, 0.2F, 1.0F}, [](const Reflection& reflection) {
         return makeGray((1.0F - kShare) * reflection.normalLight);
     });
     // clang-format on

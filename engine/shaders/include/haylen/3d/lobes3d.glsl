@@ -264,12 +264,13 @@ HaylenLobes haylen_make_lobes(vec3 n, vec3 v, vec3 base, float metallic, float r
     float through = (1.0 + layers.transmission_scatter_anisotropy) * 0.5;
     lobes.transmitted_color = layers.diffuse_transmission_color * (layers.diffuse_transmission * (1.0 - metallic) * (1.0 - transmission)) + layers.transmission_scatter_color * (scattered * through);
 
-    // The subsurface takes its share of the diffuse light that stays on the front, and the light under it wraps past the edge between light and shadow by as much as its radius spans of the curve of the surface.
+    // The subsurface takes its share of the diffuse light that stays on the front, and the light under it wraps past the edge between light and shadow by as much as its radius spans of the curve of the surface. What passes through the thickness leaves on the other side, so both sides together send out as much as arrives, half each for a surface without a thickness.
+    lobes.scatter_radius = max(layers.subsurface_radius, vec3(1e-5));
     lobes.scatter_color = base * layers.subsurface_color * (layers.subsurface * (1.0 - layers.diffuse_transmission) * (1.0 - metallic) * (1.0 - transmission));
+    lobes.scatter_color /= 1.0 + exp(-layers.subsurface_thickness / lobes.scatter_radius);
     lobes.diffuse_color *= (1.0 - layers.subsurface) * (1.0 - layers.diffuse_transmission);
     lobes.diffuse_color += layers.transmission_scatter_color * (scattered * (1.0 - through));
     lobes.scatter_wrap = clamp(layers.subsurface_radius * layers.subsurface_curvature, 0.0, 1.0);
-    lobes.scatter_radius = max(layers.subsurface_radius, vec3(1e-5));
     lobes.scatter_anisotropy = layers.subsurface_anisotropy;
     lobes.scatter_thickness = layers.subsurface_thickness;
     lobes.shading = layers.shading;
