@@ -401,7 +401,6 @@ void EnvironmentBaker3D::bakeEntry(Entry& entry, std::uint64_t frame) {
     }
 
     if (entry.bakesSky) {
-        entry.missingLevels = askLevels(entry);
         drawSky(entry, frame);
         for (int level = 0; level < entry.levels; ++level) {
             for (int face = 0; face < 6; ++face) {
@@ -520,8 +519,9 @@ void EnvironmentBaker3D::blendIrradiance(Entry& entry, std::uint64_t frame) noex
     }
 }
 
-// Draws the faces of the sky of an entry, as it is now, with their mip levels.
+// Draws the faces of the sky of an entry, as it is now, with their mip levels, and counts the levels that its streamed textures still lack.
 void EnvironmentBaker3D::drawSky(Entry& entry, std::uint64_t frame) {
+    entry.missingLevels = askLevels(entry);
     AirTables3D::Sky sky;
     if (entry.baked.sky == lighting3d::Environment3D::Sky::Atmosphere) {
         sky = airTables.request(entry.baked.atmosphere, entry.sight, frame);
