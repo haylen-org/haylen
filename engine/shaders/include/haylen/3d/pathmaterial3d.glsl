@@ -344,8 +344,7 @@ PathSurface path_find_surface(PathPoint point, vec3 view) {
     layers.clearcoat_normal = point.normal;
     vec4 coat_normal = path_map(point, 2u, vec4(-1.0));
     if (coat_normal.a > -0.5) {
-        vec3 tilted = coat_normal.rgb * 2.0 - 1.0;
-        layers.clearcoat_normal = path_map_normal(point, point.normal, vec3(tilted.xy * coat.z, tilted.z));
+        layers.clearcoat_normal = path_map_normal(point, point.normal, path_untilt(path_material(material, kPathMapRows + 4u), path_material(material, kPathMapRows + 5u), coat_normal.rgb, coat.z));
     }
     layers.sheen_color = sheen.rgb * haylen_decode_srgb(path_map(point, 3u, vec4(1.0)).rgb);
     layers.sheen_roughness = sheen.w * path_map(point, 4u, vec4(1.0)).a;
