@@ -47,7 +47,9 @@ return {
     player = {speed = 5.4, carrySpeed = 3.9, swimSpeed = 2.3, jump = 5.2, slope = 52, hearts = 5, mercy = 1.4, rest = 14, strikeReach = 2.1, strikeTime = 0.5, strikeHit = 0.24, reach = 2.2, swimDepth = 0.9},
     boat = {thrust = 7800, boarding = 3.4, landing = 5, limit = 86},
     beacon = {reach = 2.9, light = 15},
-    crabs = {most = 8, perIsland = {5, 4, 5, 4}, interval = 6, speed = 3.1, chase = 17, reach = 1.35, windUp = 0.45, recover = 0.9, health = 2, damage = 1},
+
+    -- The crabs at once on each island on the first night, how many more every night brings and the most of all, the seconds between two and how much faster every night and every lit beacon make them come. A strike hits after its wind-up, when the claws of the clip are down.
+    crabs = {perIsland = {7, 4, 5, 4}, morePerNight = 0.3, most = 9, interval = 1.65, fasterPerNight = 0.025, fasterPerBeacon = 0.04, speed = 3.1, chase = 17, reach = 1.35, windUp = 0.65, recover = 0.7, health = 2, damage = 1},
 
     -- Long gentle swells with a short chop across them, low enough that the sea never climbs over the dock.
     waves = {

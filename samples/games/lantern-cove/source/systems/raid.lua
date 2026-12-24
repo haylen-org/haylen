@@ -100,12 +100,14 @@ end
 -- Brings a crab from time to time while the night lasts, more often on later nights and with more of the beacons lit.
 function Raid:bring(dt)
     self.wait = self.wait - dt
+    local crabs, nights = config.crabs, self.cove.cycle.day - 1
     local island = Shape.nearestIsland(self.cove.player.position.x, self.cove.player.position.z)
-    if self.wait > 0 or self:count() >= config.crabs.perIsland[island] or not self:isPlayerInReach() then
+    local most = math.min(crabs.most, math.floor(crabs.perIsland[island] + crabs.morePerNight * nights))
+    if self.wait > 0 or self:count() >= most or not self:isPlayerInReach() then
         return
     end
     if self:summon() then
-        self.wait = config.crabs.interval / (1 + 0.15 * (self.cove.cycle.day - 1) + 0.2 * self.cove:litCount())
+        self.wait = crabs.interval / (1 + crabs.fasterPerNight * nights + crabs.fasterPerBeacon * self.cove:litCount())
     else
         self.wait = 0.3
     end
