@@ -8,7 +8,7 @@
 #include "haylen/contract/c/HaylenUi.h"
 
 // The services that the plugin requires.
-enum { STUDIO_REQUIREMENTS = 3 };
+enum { STUDIO_REQUIREMENTS = 4 };
 
 // What the plugin keeps for one engine, which its definition points to: the services that it provides and requires and the owner of everything that it adds.
 typedef struct StudioState {
@@ -17,7 +17,12 @@ typedef struct StudioState {
     HaylenObject lifetimes;
     HaylenObject icons;
     HaylenObject themes;
+    HaylenObject editors;
     HaylenOwner owner;
+
+    // The fields of the cell that the property editor showed last, which stay valid until its next call.
+    HaylenString shownKey;
+    HaylenVariant shownValue;
 } StudioState;
 
 static HaylenString studioText(const char* text) {
@@ -49,6 +54,84 @@ static HaylenResult studioAddTheme(const StudioState* state, HaylenError* error)
     return themes->add(state->themes.self, studioText("{\"name\": \"studio\", \"colors\": {\"accent\": \"#FF102030\"}}"), studioText("light"), state->owner, &added, error);
 }
 
+static HaylenVariant studioNumber(double number) {
+    HaylenVariant value;
+    memset(&value, 0, sizeof value);
+    value.kind = HAYLEN_VARIANT_NUMBER;
+    value.value.number = number;
+    return value;
+}
+
+static HaylenVariant studioString(const char* text) {
+    HaylenVariant value;
+    memset(&value, 0, sizeof value);
+    value.kind = HAYLEN_VARIANT_STRING;
+    value.value.string = studioText(text);
+    return value;
+}
+
+static HaylenVariant studioMap(const HaylenString* keys, const HaylenVariant* values, size_t count) {
+    HaylenVariant value;
+    memset(&value, 0, sizeof value);
+    value.kind = HAYLEN_VARIANT_MAP;
+    value.value.map.keys = keys;
+    value.value.map.values = values;
+    value.value.map.count = count;
+    return value;
+}
+
+static HaylenResult gainAccepts(void* self, const HaylenUiPropertyEditorField* field, HaylenVariant value, bool* result, HaylenError* error) {
+    (void)self;
+    (void)field;
+    (void)error;
+    *result = value.kind == HAYLEN_VARIANT_NUMBER;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult gainShow(void* self, const HaylenUiPropertyEditorField* field, HaylenVariant value, HaylenVariant* result, HaylenError* error) {
+    StudioState* state = (StudioState*)self;
+    (void)field;
+    (void)error;
+    state->shownKey = studioText("percent");
+    state->shownValue = studioNumber(value.value.number * 100.0);
+    *result = studioMap(&state->shownKey, &state->shownValue, 1);
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult gainRead(void* self, const HaylenUiPropertyEditorField* field, HaylenVariant current, HaylenString changed, HaylenVariant value, HaylenVariant* result, HaylenError* error) {
+    (void)self;
+    (void)field;
+    (void)current;
+    (void)changed;
+    if (value.kind != HAYLEN_VARIANT_NUMBER) {
+        error->write(error->user, studioText("The gain takes a percentage."), studioText(""));
+        return HAYLEN_RESULT_INVALID;
+    }
+
+    *result = studioNumber(value.value.number / 100.0);
+    return HAYLEN_RESULT_OK;
+}
+
+// The keys of a map cross in ascending order.
+static HaylenResult studioAddEditor(StudioState* state, HaylenError* error) {
+    static const HaylenUiPropertyEditorTable gainTable = {gainAccepts, gainShow, gainRead};
+    const HaylenUiPropertyEditorsTable* editors = (const HaylenUiPropertyEditorsTable*)state->editors.table;
+    const HaylenString bindKey = studioText("value");
+    const HaylenVariant bindValue = studioString("percent");
+    const HaylenString cellKeys[3] = {studioText("bind"), studioText("kind"), studioText("max")};
+    const HaylenVariant cellValues[3] = {studioMap(&bindKey, &bindValue, 1), studioString("slider"), studioNumber(100.0)};
+    HaylenUiPropertyEditorsMatch match;
+    HaylenObject gain;
+    HaylenHandle added = 0;
+    memset(&match, 0, sizeof match);
+    match.header.type = HAYLEN_UI_PROPERTY_EDITORS_MATCH_TYPE;
+    match.type = studioText("");
+    match.property = studioText("gain");
+    gain.table = &gainTable;
+    gain.self = state;
+    return editors->add(state->editors.self, &match, studioMap(cellKeys, cellValues, 3), gain, state->owner, &added, error);
+}
+
 // Adds every entry under an owner of the plugin, which ends when the plugin stops or retires them.
 static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     StudioState* state = (StudioState*)self;
@@ -66,6 +149,10 @@ static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenEr
 
     if (result == HAYLEN_RESULT_OK) {
         result = studioAddTheme(state, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK) {
+        result = studioAddEditor(state, error);
     }
 
     return result;
@@ -104,6 +191,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_studio(const HaylenKernel* ker
     state->requirements[1].resolved = &state->icons;
     state->requirements[2].service = studioText(HAYLEN_UI_THEMES_SERVICE);
     state->requirements[2].resolved = &state->themes;
+    state->requirements[3].service = studioText(HAYLEN_UI_PROPERTY_EDITORS_SERVICE);
+    state->requirements[3].resolved = &state->editors;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

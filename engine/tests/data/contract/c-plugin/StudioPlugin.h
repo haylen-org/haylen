@@ -17,7 +17,7 @@ typedef struct TestStudioTable {
     void (*retire)(void* self);
 } TestStudioTable;
 
-// The entry of the plugin `c-studio`, a plugin of the engine written in C11 that adds one entry to each registry of what text, images and editors show: the icon `studio-badge` of rich text, the image `studio/badge.png` of the app, and the theme `studio`, the theme `light` with an accent of its own.
+// The entry of the plugin `c-studio`, a plugin of the engine written in C11 that adds one entry to each registry of what text, images and editors show: the icon `studio-badge` of rich text, the image `studio/badge.png` of the app, the theme `studio`, the theme `light` with an accent of its own, and the editor of the property `gain`, a slider of percents.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_studio(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
 #ifdef __cplusplus

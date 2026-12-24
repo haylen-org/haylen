@@ -1676,6 +1676,149 @@
       ]
     },
     {
+      "name": "PropertyEditor",
+      "documentation": "An editor that tools, such as the `inspector`, show a value with in the row of its property. The tool builds the cell that the editor was added with, puts the fields that `show` returns into the nodes that bind them, and hands `read` each field that the person changes.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "structs": [
+        {
+          "name": "Field",
+          "documentation": "The property whose value the editor edits.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the property."
+            },
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The type of the value: a kind of value, such as `number` or `color`, `choice` for one of a set of names, a value of a style, such as `paint`, or a type that a plugin names."
+            },
+            {
+              "name": "readOnly",
+              "type": "bool",
+              "documentation": "Whether the person may only read the value."
+            },
+            {
+              "name": "minimum",
+              "type": "f64",
+              "documentation": "The smallest value of a number. Ends that are both 0 are no range."
+            },
+            {
+              "name": "maximum",
+              "type": "f64",
+              "documentation": "The largest value of a number."
+            },
+            {
+              "name": "step",
+              "type": "f64",
+              "documentation": "The distance between the values of a number, or 0 for any value between the ends."
+            },
+            {
+              "name": "unit",
+              "type": "string",
+              "documentation": "The unit of the value, or empty."
+            },
+            {
+              "name": "choices",
+              "type": "list<string>",
+              "documentation": "The names that a value of the type `choice` takes."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "accepts",
+          "documentation": "Tells whether the editor shows a value, so one that cannot show a form of the value leaves it to the editor that was added before it.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "field",
+              "type": "struct<Field>",
+              "documentation": "What the editor edits."
+            },
+            {
+              "name": "value",
+              "type": "variant",
+              "documentation": "The value, or null for a property without one."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the editor shows the value."
+          }
+        },
+        {
+          "name": "show",
+          "documentation": "Returns the fields that the nodes of the cell bind for a value, a map by their names, such as `{\"percent\": 40}`.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "field",
+              "type": "struct<Field>",
+              "documentation": "What the editor edits."
+            },
+            {
+              "name": "value",
+              "type": "variant",
+              "documentation": "The value."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The map of the fields."
+          }
+        },
+        {
+          "name": "read",
+          "documentation": "Returns the value that a change of one field makes of the current one. A change that makes no value, such as text that is no number, fails with `invalid`, and the property keeps its value.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "field",
+              "type": "struct<Field>",
+              "documentation": "What the editor edits."
+            },
+            {
+              "name": "current",
+              "type": "variant",
+              "documentation": "The value before the change."
+            },
+            {
+              "name": "changed",
+              "type": "string",
+              "documentation": "The name of the field that the person changed."
+            },
+            {
+              "name": "value",
+              "type": "variant",
+              "documentation": "What the field holds now."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The new value of the property."
+          }
+        }
+      ]
+    },
+    {
       "name": "TextInputSession",
       "documentation": "A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts.",
       "lua": {
@@ -3655,6 +3798,85 @@
               "name": "provider",
               "type": "handle<AccessibilityProvider>",
               "documentation": "The handle of the provider."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PropertyEditors",
+      "kind": "registry",
+      "documentation": "The editors that tools, such as the `inspector`, show the values of properties with, those of the engine for every kind of value and every value of a style and those that apps and plugins add. The editor of the name of a property answers before the editors of its type, and among the editors that match, the one added last that accepts the value answers.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "structs": [
+        {
+          "name": "Match",
+          "documentation": "What an editor edits, by either its type or its name.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The type of the values, such as `color` or a type that a plugin names, or empty for an editor of a property."
+            },
+            {
+              "name": "property",
+              "type": "string",
+              "documentation": "The name of the property whose values the editor edits whatever their type, or empty for an editor of a type."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an editor until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "match",
+              "type": "struct<Match>",
+              "documentation": "What the editor edits."
+            },
+            {
+              "name": "cell",
+              "type": "variant",
+              "documentation": "The nodes that show the value: a map with the `kind` of the root, its properties and its `children`, as the template of a cell of a collection, whose `bind` maps the properties of a node to the fields of `show`, such as `{\"kind\": \"slider\", \"max\": 100, \"bind\": {\"value\": \"percent\"}}`. The fields `label`, `hint`, `unit`, `hasUnit` and `editable` belong to the row of the tool."
+            },
+            {
+              "name": "editor",
+              "type": "object<PropertyEditor>",
+              "documentation": "The editor, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the editor, or 0 for an editor that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<PropertyEditor>",
+            "documentation": "The handle of the editor, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an editor.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "editor",
+              "type": "handle<PropertyEditor>",
+              "documentation": "The handle of the editor."
             }
           ]
         }

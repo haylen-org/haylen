@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c5f80b84abb35072c01a7fbc73794e752668d82997a8a0217d5d72829419f292`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `22641973d87e8b7193c58be75028c3053262309fe5c5d6fad39a41446b10d39d`.
 #pragma once
 
 #include <array>
@@ -189,6 +189,8 @@
 #include "haylen/lua/ui/PainterClientBinding.hpp"
 #include "haylen/lua/ui/PresentationStyleClientBinding.hpp"
 #include "haylen/lua/ui/PresentationStylesClientBinding.hpp"
+#include "haylen/lua/ui/PropertyEditorClientBinding.hpp"
+#include "haylen/lua/ui/PropertyEditorsClientBinding.hpp"
 #include "haylen/lua/ui/ScreenClientBinding.hpp"
 #include "haylen/lua/ui/TextInputSessionClientBinding.hpp"
 #include "haylen/lua/ui/TextInputSessionsClientBinding.hpp"
@@ -384,6 +386,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::ComponentKindsClientBinding::kMetatable, haylen::lua::ui::ComponentKindsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::LayersClientBinding::kMetatable, haylen::lua::ui::LayersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityProvidersClientBinding::kMetatable, haylen::lua::ui::AccessibilityProvidersClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::PropertyEditorsClientBinding::kMetatable, haylen::lua::ui::PropertyEditorsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::TextInputSessionsClientBinding::kMetatable, haylen::lua::ui::TextInputSessionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::LanguageProvidersClientBinding::kMetatable, haylen::lua::ui::LanguageProvidersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::PainterClientBinding::kMetatable, haylen::lua::ui::PainterClientBinding::getMethods());
@@ -397,6 +400,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::LayerClientBinding::kMetatable, haylen::lua::ui::LayerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityElementsClientBinding::kMetatable, haylen::lua::ui::AccessibilityElementsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityProviderClientBinding::kMetatable, haylen::lua::ui::AccessibilityProviderClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::PropertyEditorClientBinding::kMetatable, haylen::lua::ui::PropertyEditorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::TextInputSessionClientBinding::kMetatable, haylen::lua::ui::TextInputSessionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::LanguageProviderClientBinding::kMetatable, haylen::lua::ui::LanguageProviderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::viewport::ViewportClientBinding::kMetatable, haylen::lua::viewport::ViewportClientBinding::getMethods());
@@ -522,6 +526,9 @@ class ContractClients final {
         if (registry == "haylen.ui.AccessibilityProviders") {
             return Contribution{.parameters = kUiAccessibilityProviders, .owner = 2};
         }
+        if (registry == "haylen.ui.PropertyEditors") {
+            return Contribution{.parameters = kUiPropertyEditors, .owner = 3};
+        }
         if (registry == "haylen.ui.TextInputSessions") {
             return Contribution{.parameters = kUiTextInputSessions, .owner = 2};
         }
@@ -575,6 +582,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 4> kUiComponentKinds{"kind", "description", "component", "owner"};
     static constexpr std::array<std::string_view, 3> kUiLayers{"layer", "order", "owner"};
     static constexpr std::array<std::string_view, 3> kUiAccessibilityProviders{"label", "provider", "owner"};
+    static constexpr std::array<std::string_view, 4> kUiPropertyEditors{"match", "cell", "editor", "owner"};
     static constexpr std::array<std::string_view, 3> kUiTextInputSessions{"field", "session", "owner"};
     static constexpr std::array<std::string_view, 4> kUiLanguageProviders{"language", "provider", "capabilities", "owner"};
     static constexpr std::array<std::string_view, 2> kXrRuntimes{"runtime", "owner"};

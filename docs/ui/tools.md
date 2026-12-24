@@ -293,6 +293,48 @@ ui.addPropertyEditor{property = 'volume',
     end}
 ```
 
+### Property editors of plugins
+
+A plugin of any language adds an editor with the service `haylen.ui.PropertyEditors` of the [plugin contract](../reference/contract.md). The call names the type or the property that it edits, the cell as a variant map in the form of a node of a GUI file, and the object `haylen.ui.PropertyEditor` that converts the values. The function `accepts` says whether the editor takes a value, so a value of another kind goes to the next editor. The function `show` returns the fields that the cell binds as a variant map, and `read` returns the value that a change makes or fails with `invalid` and the sentence that says why. The editor leaves once the plugin removes it or its owner ends, and the inspectors that show it change editors at once.
+
+```cpp
+#include "haylen/ui/PropertyEditorProvider.hpp"
+#include "haylen/ui/PropertyEditorsClient.hpp"
+
+// Shows the property "volume", a number from 0 to 1, as a slider of percents.
+class VolumeEditor final : public haylen::ui::PropertyEditorProvider {
+    using Field = haylen::ui::PropertyEditorClient::Field;
+    using Variant = haylen::core::Variant;
+
+  public:
+    [[nodiscard]] bool accepts(const Field&, const Variant& value) override {
+        return value.getKind() == Variant::Kind::Number;
+    }
+
+    [[nodiscard]] const Variant& show(const Field&, const Variant& value) override {
+        shown = Variant::fromMap({{"percent", Variant::fromNumber(value.getNumber() * 100.0)}});
+        return shown;
+    }
+
+    [[nodiscard]] const Variant& read(const Field&, const Variant&, std::string_view, const Variant& value) override {
+        made = Variant::fromNumber(value.getNumber() / 100.0);
+        return made;
+    }
+
+  private:
+    // The values that the last calls returned, which stay valid until the next ones.
+    Variant shown;
+    Variant made;
+};
+
+const auto cell = Variant::fromMap({
+    {"kind", Variant::fromString("slider")},
+    {"max", Variant::fromNumber(100.0)},
+    {"bind", Variant::fromMap({{"value", Variant::fromString("percent")}})},
+});
+editors.add({.property = "volume"}, cell, volume.getClient(), owner);
+```
+
 ## Media views
 
 Media views show what a tool or an app looks at closely with the engine itself, so a file browser, an asset editor or a debug window previews its files without a native viewer.

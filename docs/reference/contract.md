@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 312 of the contract.
+The engine follows version 313 of the contract.
 
 ## The context ai
 
@@ -13292,6 +13292,33 @@ In Lua: the module `haylen.plugins` reaches it.
 | `describe(elements: object<AccessibilityElements>)` | Nothing | `frame` | `failed` | Adds the elements of this frame, which the UI asks for only while the platform or the app wants the tree and compares with those of the last frame, so the platform hears only what changed. |
 | `perform(element: u64, action: enum<platform.Accessibility.Action>)` | `bool` | `frame` | `failed` | Performs an action that a screen reader asked of an element of the provider, and returns whether it did. |
 
+### `haylen.ui.PropertyEditor`
+
+An interface. An editor that tools, such as the `inspector`, show a value with in the row of its property. The tool builds the cell that the editor was added with, puts the fields that `show` returns into the nodes that bind them, and hands `read` each field that the person changes. The C++ layer calls it through `ui::PropertyEditorClient` and implements it through `ui::PropertyEditorProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `accepts(field: struct<Field>, value: variant)` | `bool` | `frame` | `failed`, `unsupported` | Tells whether the editor shows a value, so one that cannot show a form of the value leaves it to the editor that was added before it. |
+| `show(field: struct<Field>, value: variant)` | `variant` | `frame` | `failed`, `unsupported` | Returns the fields that the nodes of the cell bind for a value, a map by their names, such as `{"percent": 40}`. |
+| `read(field: struct<Field>, current: variant, changed: string, value: variant)` | `variant` | `frame` | `failed`, `invalid`, `unsupported` | Returns the value that a change of one field makes of the current one. A change that makes no value, such as text that is no number, fails with `invalid`, and the property keeps its value. |
+
+#### The struct `PropertyEditor.Field` of ui
+
+The property whose value the editor edits.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the property. |
+| `type` | `string` | The type of the value: a kind of value, such as `number` or `color`, `choice` for one of a set of names, a value of a style, such as `paint`, or a type that a plugin names. |
+| `readOnly` | `bool` | Whether the person may only read the value. |
+| `minimum` | `f64` | The smallest value of a number. Ends that are both 0 are no range. |
+| `maximum` | `f64` | The largest value of a number. |
+| `step` | `f64` | The distance between the values of a number, or 0 for any value between the ends. |
+| `unit` | `string` | The unit of the value, or empty. |
+| `choices` | `list<string>` | The names that a value of the type `choice` takes. |
+
 ### `haylen.ui.TextInputSession`
 
 An interface. A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts. The C++ layer calls it through `ui::TextInputSessionClient` and implements it through `ui::TextInputSessionProvider`.
@@ -13779,6 +13806,26 @@ In Lua: the module `haylen.plugins` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(label: string, provider: object<AccessibilityProvider>, owner: owner)` | `handle<AccessibilityProvider>` | `frame` | `invalid`, `stale` | Adds a provider under an owner whose end removes it, whose elements join the tree of the UI as a group. |
 | `remove(provider: handle<AccessibilityProvider>)` | Nothing | `frame` | `stale` | Removes a provider. |
+
+### `haylen.ui.PropertyEditors`
+
+A registry service. The editors that tools, such as the `inspector`, show the values of properties with, those of the engine for every kind of value and every value of a style and those that apps and plugins add. The editor of the name of a property answers before the editors of its type, and among the editors that match, the one added last that accepts the value answers. The C++ layer calls it through `ui::PropertyEditorsClient` and implements it through `ui::PropertyEditorsProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(match: struct<Match>, cell: variant, editor: object<PropertyEditor>, owner: owner)` | `handle<PropertyEditor>` | `frame` | `invalid`, `stale`, `unsupported` | Adds an editor until its owner ends or it is removed. |
+| `remove(editor: handle<PropertyEditor>)` | Nothing | `frame` | `stale` | Removes an editor. |
+
+#### The struct `PropertyEditors.Match` of ui
+
+What an editor edits, by either its type or its name.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `string` | The type of the values, such as `color` or a type that a plugin names, or empty for an editor of a property. |
+| `property` | `string` | The name of the property whose values the editor edits whatever their type, or empty for an editor of a type. |
 
 ### `haylen.ui.TextInputSessions`
 

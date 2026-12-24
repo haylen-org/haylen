@@ -587,6 +587,7 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 | `haylen.ui.MessageStyles` | Styles of messages. | `ui.addMessageStyle`, `contributes` | [`haylen.ui`](../lua-api/ui.md#uiaddmessagestylename-style-options) |
 | `haylen.ui.NavigationEffects` | Effects of the transitions of screens. | `ui.addNavigationEffect`, `contributes` | [`haylen.ui`](../lua-api/ui.md#uiaddnavigationeffectname-pose-options) |
 | `haylen.ui.PresentationStyles` | Styles of presentations. | `ui.addPresentationStyle`, `contributes` | [`haylen.ui`](../lua-api/ui.md#uiaddpresentationstylename-style-options) |
+| `haylen.ui.PropertyEditors` | Editors of the properties in an inspector. | `ui.addPropertyEditor`, `contributes` | [Property editors of plugins](../ui/tools.md#property-editors-of-plugins) |
 | `haylen.ui.TextInputSessions` | Text fields that a plugin draws itself. | `contributes` | [Below](#a-text-field-of-a-plugin) |
 | `haylen.ui.Themes` | Themes of the UI by name. | `ui.addTheme` | [Themes of plugins](../ui/ui.md#themes-of-plugins) |
 

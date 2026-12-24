@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `170099ca0ec046e31845059e8aacd706f94c618d157f32529a0457d558d1e11e`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ddb87f7bf7afc2cabd88a5c8c60d1a11c9eef5d545a4407d52e2d8cf3c384068`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -185,6 +185,23 @@ typedef struct HaylenUiLayerAction {
 
 // The id of the type of `HaylenUiLayerAction`, the hash of `haylen.ui.Layer.Action`.
 static const uint64_t HAYLEN_UI_LAYER_ACTION_TYPE = 0x46D6C1A26379A1DDULL;
+
+// The property whose value the editor edits.
+typedef struct HaylenUiPropertyEditorField {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenString type;
+    bool readOnly;
+    double minimum;
+    double maximum;
+    double step;
+    HaylenString unit;
+    const HaylenString* choices;
+    size_t choicesCount;
+} HaylenUiPropertyEditorField;
+
+// The id of the type of `HaylenUiPropertyEditorField`, the hash of `haylen.ui.PropertyEditor.Field`.
+static const uint64_t HAYLEN_UI_PROPERTY_EDITOR_FIELD_TYPE = 0xC907C8775B58B34CULL;
 
 // A service that a provider may offer.
 enum HaylenUiLanguageProviderService { HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_SUGGESTIONS = 0, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_HOVER = 1, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_SIGNATURE = 2, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_ACTIONS = 3, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_FORMATTING = 4, HAYLEN_UI_LANGUAGE_PROVIDER_SERVICE_DIAGNOSTICS = 5 };
@@ -496,6 +513,16 @@ typedef struct HaylenUiComponentKindsDescription {
 // The id of the type of `HaylenUiComponentKindsDescription`, the hash of `haylen.ui.ComponentKinds.Description`.
 static const uint64_t HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE = 0xF079A1390B5E2AD4ULL;
 
+// What an editor edits, by either its type or its name.
+typedef struct HaylenUiPropertyEditorsMatch {
+    HaylenStruct header;
+    HaylenString type;
+    HaylenString property;
+} HaylenUiPropertyEditorsMatch;
+
+// The id of the type of `HaylenUiPropertyEditorsMatch`, the hash of `haylen.ui.PropertyEditors.Match`.
+static const uint64_t HAYLEN_UI_PROPERTY_EDITORS_MATCH_TYPE = 0xD7335F28AD0FB34CULL;
+
 // What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it.
 typedef struct HaylenUiPainterTable {
     // Fills a rectangle whose corners round by a radius.
@@ -633,6 +660,16 @@ typedef struct HaylenUiAccessibilityProviderTable {
     // Performs an action that a screen reader asked of an element of the provider, and returns whether it did.
     HaylenResult (*perform)(void* self, uint64_t element, uint32_t action, bool* result, HaylenError* error);
 } HaylenUiAccessibilityProviderTable;
+
+// An editor that tools, such as the `inspector`, show a value with in the row of its property. The tool builds the cell that the editor was added with, puts the fields that `show` returns into the nodes that bind them, and hands `read` each field that the person changes.
+typedef struct HaylenUiPropertyEditorTable {
+    // Tells whether the editor shows a value, so one that cannot show a form of the value leaves it to the editor that was added before it.
+    HaylenResult (*accepts)(void* self, const HaylenUiPropertyEditorField* field, HaylenVariant value, bool* result, HaylenError* error);
+    // Returns the fields that the nodes of the cell bind for a value, a map by their names, such as `{"percent": 40}`.
+    HaylenResult (*show)(void* self, const HaylenUiPropertyEditorField* field, HaylenVariant value, HaylenVariant* result, HaylenError* error);
+    // Returns the value that a change of one field makes of the current one. A change that makes no value, such as text that is no number, fails with `invalid`, and the property keeps its value.
+    HaylenResult (*read)(void* self, const HaylenUiPropertyEditorField* field, HaylenVariant current, HaylenString changed, HaylenVariant value, HaylenVariant* result, HaylenError* error);
+} HaylenUiPropertyEditorTable;
 
 // A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts.
 typedef struct HaylenUiTextInputSessionTable {
@@ -810,6 +847,17 @@ typedef struct HaylenUiAccessibilityProvidersTable {
     // Removes a provider.
     HaylenResult (*remove)(void* self, HaylenHandle provider, HaylenError* error);
 } HaylenUiAccessibilityProvidersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiPropertyEditorsTable`.
+static const char HAYLEN_UI_PROPERTY_EDITORS_SERVICE[] = "haylen.ui.PropertyEditors";
+
+// The editors that tools, such as the `inspector`, show the values of properties with, those of the engine for every kind of value and every value of a style and those that apps and plugins add. The editor of the name of a property answers before the editors of its type, and among the editors that match, the one added last that accepts the value answers.
+typedef struct HaylenUiPropertyEditorsTable {
+    // Adds an editor until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, const HaylenUiPropertyEditorsMatch* match, HaylenVariant cell, HaylenObject editor, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an editor.
+    HaylenResult (*remove)(void* self, HaylenHandle editor, HaylenError* error);
+} HaylenUiPropertyEditorsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiTextInputSessionsTable`.
 static const char HAYLEN_UI_TEXT_INPUT_SESSIONS_SERVICE[] = "haylen.ui.TextInputSessions";

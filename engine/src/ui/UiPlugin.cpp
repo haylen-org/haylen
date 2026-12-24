@@ -39,6 +39,7 @@
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/NavigationEffectsClient.hpp"
 #include "haylen/ui/PresentationStylesClient.hpp"
+#include "haylen/ui/PropertyEditorsClient.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/ThemesClient.hpp"
@@ -54,6 +55,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.provide(NavigationClient::kName, navigationService.getObject());
     definition.provide(NavigationEffectsClient::kName, navigationEffectsService.getObject());
     definition.provide(PresentationStylesClient::kName, presentationStylesService.getObject());
+    definition.provide(PropertyEditorsClient::kName, propertyEditorsService.getObject());
     definition.provide(MessageStylesClient::kName, messageStylesService.getObject());
     definition.provide(ComponentKindsClient::kName, componentKindsService.getObject());
     definition.provide(LayersClient::kName, layersService.getObject());
@@ -89,6 +91,7 @@ void UiPlugin::start(core::Engine& engine) {
     navigationService.start(engine.getKernel().getLifetimes());
     navigationEffectsService.start(engine);
     presentationStylesService.start(engine);
+    propertyEditorsService.start(engine);
     messageStylesService.start(engine);
     themesService.start(engine);
     componentKindsService.start(engine);

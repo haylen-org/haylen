@@ -756,6 +756,7 @@ set(HAYLEN_TEST_SOURCES
   ui/PolygonNodeTests.cpp
   ui/PopupPlacementTests.cpp
   ui/PopupTests.cpp
+  ui/PropertyEditorsServiceTests.cpp
   ui/PropertyReaderTests.cpp
   ui/RichTextComponentTests.cpp
   ui/RichTextEditorTests.cpp
