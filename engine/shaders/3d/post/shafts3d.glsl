@@ -121,7 +121,7 @@ void main() {
     vec4 light = texelFetch(haylen_layer_sampler(light_image, light_sampler), haylen_layer_texel(ivec2(gl_FragCoord.xy)), 0);
     vec3 shafts = textureLod(haylen_layer_sampler(shafts_image, shafts_sampler), haylen_layer_point(gl_FragCoord.xy * settings.yz), 0.0).rgb;
     vec3 color = settings.x > 0.5 ? haylen_expand_light(light.rgb) : light.rgb;
-    color += shafts;
+    color = min(color + shafts, vec3(kHaylenBrightestLight));
     if (settings.x > 0.5) {
         color = color / (1.0 + color);
     }

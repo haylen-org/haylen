@@ -149,7 +149,7 @@ void main() {
     vec4 light = texelFetch(haylen_layer_sampler(light_image, light_sampler), haylen_layer_texel(pixel), 0);
     vec3 flares = texelFetch(haylen_layer_sampler(flares_image, flares_sampler), haylen_layer_texel(pixel), 0).rgb;
     vec3 color = settings.x > 0.5 ? haylen_expand_light(light.rgb) : light.rgb;
-    color += flares;
+    color = min(color + flares, vec3(kHaylenBrightestLight));
     if (settings.x > 0.5) {
         color = color / (1.0 + color);
     }

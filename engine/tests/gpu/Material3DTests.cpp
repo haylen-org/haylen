@@ -1176,6 +1176,27 @@ TEST_P(GpuMaterial3DTest, LightsTheLayerOfATerrainAsAMaterialOfItsColor) {
     }
 }
 
+// A lamp brighter than the image of a view holds stays a light with an end: the bloom and the temporal antialiasing spread its glow, and no pixel turns into a number without end, which the curve of the view would show as a hole. A spark as bright that adds its light in front of the lamp keeps it so.
+TEST_P(GpuMaterial3DTest, KeepsTheGlowOfALightPastTheBrightestOneOfTheImageFinite) {
+    using Material = graphics3d::Material3D;
+    camera.antialiasing = "temporal";
+    camera.post.effects = {{"bloom"}};
+    const Material::Options lamp{.baseColor = math::Color::black(), .emissiveColor = math::Color::white(), .emissiveStrength = 1e6F};
+    coverView(lamp, 0.0F, 1.0F);
+
+    Material::Options spark = lamp;
+    spark.alphaMode = Material::AlphaMode::Blend;
+    spark.blend = Material::Blend::Additive;
+    for (const bool sparks : {false, true}) {
+        if (sparks) {
+            static_cast<void>(world->add({.mesh = makeQuad(0.5F), .materials = {Material::create(spark)}, .transform = placedAt({0.0F, 0.0F, 0.1F}, math::Quat::identity())}));
+        }
+        const graphics::Device::TargetLight light = readLight(4);
+        EXPECT_TRUE(std::ranges::all_of(light.values, [](float value) { return std::isfinite(value); })) << (sparks ? "The lamp behind a spark" : "The lamp");
+        EXPECT_GT(getLight(light, kSize / 2, kSize / 2).x, 100.0F);
+    }
+}
+
 // A terrain of 16 layers shows the layers past the first ones, and a point where more layers meet than it blends shows the strongest ones: the first half of the layers is black and weighs less than the other half, whose gray lights the ground alone.
 TEST_P(GpuMaterial3DTest, ShowsTheStrongestLayersOfATerrainOfManyLayers) {
     const math::Color gray = math::Color::fromHex(0x808080FFU);

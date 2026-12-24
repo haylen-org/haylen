@@ -14,7 +14,7 @@
 // The light of a texel of the background image. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, and 1 for an image of sRGB values that the sampler does not decode. The fourth number of the pixels is 1 for a view whose format holds no light below 0. The image draws premultiplied by its alpha over the clear color.
 vec4 sky3d_light(vec4 texel, vec4 settings, vec4 pixels) {
     vec3 light = settings.w > 0.5 ? haylen_decode_srgb(texel.rgb) : texel.rgb;
-    light *= settings.x;
+    light = min(light * settings.x, vec3(kHaylenBrightestLight));
     if (pixels.w > 0.5) {
         light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
     }
@@ -59,7 +59,7 @@ layout(binding=0) uniform sampler environment_sampler;
 // The light of the sky along a direction of the world, which the quaternion turns into the cube, with the settings of `sky3d_environment_fs`.
 vec4 sky3d_cube_light(vec3 direction, vec4 turn, vec4 settings) {
     vec3 turned = direction + 2.0 * cross(turn.xyz, cross(turn.xyz, direction) + turn.w * direction);
-    vec3 light = textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb * settings.x;
+    vec3 light = min(textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb * settings.x, vec3(kHaylenBrightestLight));
     if (settings.w > 0.5) {
         light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
     }
@@ -480,8 +480,7 @@ void main() {
         disks += star_light(direction, pixel) * above;
     }
 
-    // The image of the view holds light up to 65504, which the disk of a sun in lux passes at the exposure of a dark scene, so it stays at the brightest light that the image holds.
-    light = min(light * glow + disks * through, vec3(65504.0));
+    light = min(light * glow + disks * through, vec3(kHaylenBrightestLight));
     if (settings.w > 0.5) {
         light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
     }

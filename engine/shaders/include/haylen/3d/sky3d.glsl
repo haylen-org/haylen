@@ -145,14 +145,14 @@ void main() {
 #if defined(HAYLEN_SKY_BAKE)
     // The cubes of an environment hold the sky without its rotation.
     vec3 direction = haylen_cube_face_direction(int(haylen_sky_settings.w), gl_FragCoord.xy, haylen_sky_side);
-    haylen_frag_light = vec4(haylen_sky(haylen_sky_at(direction)) * haylen_sky_settings.x, 1.0);
+    haylen_frag_light = vec4(min(haylen_sky(haylen_sky_at(direction)) * haylen_sky_settings.x, vec3(kHaylenBrightestLight)), 1.0);
 #elif defined(HAYLEN_SKY_MOTION)
     vec3 before = haylen_sky_before(haylen_sky_at(haylen_sky_seen()), haylen_sky_time_before);
     vec4 previous = haylen_sky_previous * vec4(before, 1.0);
     haylen_frag_surface = vec4(0.0);
     haylen_frag_motion = vec4((haylen_sky_point - previous.xy / previous.w) * vec2(0.5, -0.5) * haylen_sky_size, 0.0, 0.0);
 #else
-    vec3 light = haylen_sky(haylen_sky_at(haylen_sky_seen())) * haylen_sky_settings.x;
+    vec3 light = min(haylen_sky(haylen_sky_at(haylen_sky_seen())) * haylen_sky_settings.x, vec3(kHaylenBrightestLight));
     if (haylen_sky_settings.z > 0.5) {
         light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
     }
