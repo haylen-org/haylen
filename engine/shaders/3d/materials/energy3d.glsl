@@ -90,9 +90,10 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     if (net_strength > 0.0) {
         float size = max(net_size, 1e-4);
         vec3 facing = abs(cross(across, down));
+        facing /= max(max(facing.x, max(facing.y, facing.z)), 1e-20);
         vec3 weights = facing * facing;
         weights *= weights;
-        weights /= max(weights.x + weights.y + weights.z, 1e-30);
+        weights /= max(weights.x + weights.y + weights.z, 1e-20);
         float footprint = span / size;
         float net = energy3d_net(place.zy / size, footprint) * weights.x + energy3d_net(place.xz / size, footprint) * weights.y + energy3d_net(place.xy / size, footprint) * weights.z;
         light += net * net_strength * (0.25 + 0.75 * turned);
