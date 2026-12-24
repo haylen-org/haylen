@@ -140,19 +140,17 @@ VolumeBaker3D::Space VolumeBaker3D::makeSpace(const SourceGeometry3D& source, co
 }
 
 math::Box3D VolumeBaker3D::getNodeBox(const Space& space, Voxel min, int level) noexcept {
-    const float size = static_cast<float>(std::uint32_t{1} << static_cast<std::uint32_t>(level)) * space.cellSize;
-    const math::Vec3 low = space.origin + math::Vec3{static_cast<float>(min[0]), static_cast<float>(min[1]), static_cast<float>(min[2])} * space.cellSize;
-    return {low, low + math::Vec3{size, size, size}};
+    const std::uint32_t size = std::uint32_t{1} << static_cast<std::uint32_t>(level);
+    const math::Vec3 low{static_cast<float>(min[0]), static_cast<float>(min[1]), static_cast<float>(min[2])};
+    const math::Vec3 high{static_cast<float>(std::min(min[0] + size, space.extent[0])), static_cast<float>(std::min(min[1] + size, space.extent[1])), static_cast<float>(std::min(min[2] + size, space.extent[2]))};
+    return {space.origin + low * space.cellSize, space.origin + high * space.cellSize};
 }
 
 VolumeBaker3D::Node VolumeBaker3D::bakeNode(const Space& space, Part& part, Voxel min, int level, std::pair<std::size_t, std::size_t> triangles, std::pair<std::size_t, std::size_t> prisms) {
-    const std::uint32_t size = std::uint32_t{1} << static_cast<std::uint32_t>(level);
-    bool partial = false;
     for (std::size_t axis = 0; axis < 3; ++axis) {
         if (min[axis] >= space.extent[axis]) {
             return {.kind = NodeKind::Closed, .area = 0, .index = 0};
         }
-        partial = partial || min[axis] + size > space.extent[axis];
     }
 
     // The triangles and volumes that reach this node, on top of the stacks of the part, which the children read and which go once the node is baked.
@@ -179,9 +177,9 @@ VolumeBaker3D::Node VolumeBaker3D::bakeNode(const Space& space, Part& part, Voxe
     if (level == 0) {
         const std::uint8_t area = touching.first != touching.second ? SourceGeometry3D::kNoneArea : getVoxelArea(space, part, min, marking);
         leaf = Node{.kind = area == SourceGeometry3D::kNoneArea ? NodeKind::Closed : NodeKind::Open, .area = area, .index = 0};
-    } else if (!partial && touching.first == touching.second && marking.first == marking.second) {
+    } else if (touching.first == touching.second && marking.first == marking.second) {
         leaf = Node{.kind = NodeKind::Open, .area = NavVolume3D::kOpenArea, .index = 0};
-    } else if (!partial && touching.first == touching.second) {
+    } else if (touching.first == touching.second) {
         // The last volume that reaches the node wins, so a node inside it takes its area whole.
         const Prism& last = space.prisms[part.prisms[marking.second - 1]];
         const bool holds = last.bottom <= box.min.y && box.max.y <= last.top && contains(last, {box.min.x, box.min.z}) && contains(last, {box.max.x, box.min.z}) && contains(last, {box.min.x, box.max.z}) && contains(last, {box.max.x, box.max.z});
@@ -197,7 +195,7 @@ VolumeBaker3D::Node VolumeBaker3D::bakeNode(const Space& space, Part& part, Voxe
 
     const std::size_t first = part.nodes.size();
     part.nodes.resize(first + 8);
-    const std::uint32_t half = size >> 1U;
+    const std::uint32_t half = std::uint32_t{1} << static_cast<std::uint32_t>(level - 1);
     for (std::uint32_t child = 0; child < 8; ++child) {
         const Voxel childMin{min[0] + (child & 1U) * half, min[1] + ((child >> 1U) & 1U) * half, min[2] + ((child >> 2U) & 1U) * half};
         const Node baked = bakeNode(space, part, childMin, level - 1, touching, marking);

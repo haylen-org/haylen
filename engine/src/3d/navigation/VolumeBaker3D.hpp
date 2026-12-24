@@ -64,6 +64,7 @@ class VolumeBaker3D final {
     static constexpr int kPartDepth = 2;
 
     [[nodiscard]] static Space makeSpace(const SourceGeometry3D& source, const NavVolume3D::Settings& settings, NavVolume3D::State& state);
+    // The box of a node, which ends where the space does.
     [[nodiscard]] static math::Box3D getNodeBox(const Space& space, Voxel min, int level) noexcept;
 
     // Bakes the node of a part, with the triangles and volumes from the ranges of the stacks of the part that may reach it, and returns it, adding the nodes below it to the part.

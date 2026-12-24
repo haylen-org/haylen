@@ -99,6 +99,25 @@ TEST_F(NavVolume3DTest, KeepsOpenSkyInLargeCellsAndEveryCellClearOfTheGeometry) 
     EXPECT_GT(large, std::size_t{100});
 }
 
+TEST_F(NavVolume3DTest, KeepsAnEmptySkyInAFewCellsWhateverItsSize) {
+    NavVolume3D::Settings sky = settings({{0.0F, 0.0F, 0.0F}, {1001.0F, 199.0F, 777.0F}});
+    sky.cellSize = 1.0F;
+    const NavVolume3D volume = NavVolume3D::build(SourceGeometry3D{}, sky);
+
+    // The cells at the largest sides end at the bounds instead of splitting down to voxels along them.
+    EXPECT_LT(volume.getCellCount(), std::size_t{100});
+    for (const NavVolume3D::Cell& cell : volume.getCells()) {
+        EXPECT_TRUE(volume.getBounds().contains(cell.box));
+    }
+
+    const NavVolume3D::Path path = volume.findPath({1.0F, 1.0F, 1.0F}, {1000.0F, 198.0F, 776.0F});
+    EXPECT_EQ(path.status, NavVolume3D::Path::Status::Complete);
+    EXPECT_EQ(path.points.size(), 2U);
+    const std::optional<math::RayHit3D> wall = volume.raycast({990.0F, 100.0F, 100.0F}, {1010.0F, 100.0F, 100.0F});
+    ASSERT_TRUE(wall.has_value());
+    EXPECT_NEAR(wall->point.x, 1001.0F, 1.0e-2F);
+}
+
 TEST_F(NavVolume3DTest, FliesStraightAcrossOpenSpace) {
     const NavVolume3D volume = NavVolume3D::build(walledRoom(), settings({{-20.0F, 0.0F, -20.0F}, {20.0F, 16.0F, 20.0F}}));
 

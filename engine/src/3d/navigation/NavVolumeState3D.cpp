@@ -23,14 +23,14 @@ std::uint8_t NavVolume3D::State::getArea(std::string_view name) const {
 
 math::Box3D NavVolume3D::State::getCellBox(std::uint32_t cell) const noexcept {
     const CellData& data = cells[cell];
-    const float size = static_cast<float>(std::uint32_t{1} << data.level) * settings.cellSize;
-    const math::Vec3 min = origin + math::Vec3{static_cast<float>(data.min[0]), static_cast<float>(data.min[1]), static_cast<float>(data.min[2])} * settings.cellSize;
-    return {min, min + math::Vec3{size, size, size}};
+    const Voxel end = getCellEnd(data);
+    const math::Vec3 low{static_cast<float>(data.min[0]), static_cast<float>(data.min[1]), static_cast<float>(data.min[2])};
+    const math::Vec3 high{static_cast<float>(end[0]), static_cast<float>(end[1]), static_cast<float>(end[2])};
+    return {origin + low * settings.cellSize, origin + high * settings.cellSize};
 }
 
 std::optional<std::uint32_t> NavVolume3D::State::locate(Voxel voxel) const noexcept {
-    const std::uint32_t side = getSide();
-    if (voxel[0] >= side || voxel[1] >= side || voxel[2] >= side) {
+    if (voxel[0] >= extent[0] || voxel[1] >= extent[1] || voxel[2] >= extent[2]) {
         return std::nullopt;
     }
 
@@ -133,7 +133,7 @@ NavVolume3D::State::Trace NavVolume3D::State::trace(math::Vec3 start, math::Vec3
     float travelled = 0.0F;
     while (true) {
         const CellData& data = cells[*cell];
-        const std::uint32_t size = std::uint32_t{1} << data.level;
+        const Voxel cellEnd = getCellEnd(data);
 
         // The fraction of the line where it leaves the cell, and the axes it leaves through there.
         float exit = std::numeric_limits<float>::infinity();
@@ -143,7 +143,7 @@ NavVolume3D::State::Trace NavVolume3D::State::trace(math::Vec3 start, math::Vec3
                 continue;
             }
 
-            const std::uint32_t face = delta[axis] > 0.0F ? data.min[axis] + size : data.min[axis];
+            const std::uint32_t face = delta[axis] > 0.0F ? cellEnd[axis] : data.min[axis];
             const float fraction = std::max((static_cast<float>(face) - begin[axis]) / delta[axis], travelled);
             if (fraction < exit) {
                 exit = fraction;
@@ -165,14 +165,14 @@ NavVolume3D::State::Trace NavVolume3D::State::trace(math::Vec3 start, math::Vec3
         for (std::size_t axis = 0; axis < 3; ++axis) {
             const std::uint32_t low = data.min[axis];
             if (leaving[axis]) {
-                inner[axis] = delta[axis] > 0.0F ? low + size - 1U : low;
-                next[axis] = delta[axis] > 0.0F ? low + size : low - 1U;
+                inner[axis] = delta[axis] > 0.0F ? cellEnd[axis] - 1U : low;
+                next[axis] = delta[axis] > 0.0F ? cellEnd[axis] : low - 1U;
                 crossed = axis;
                 ++leavingCount;
                 continue;
             }
 
-            inner[axis] = std::clamp(voxelOf(begin[axis] + delta[axis] * exit, delta[axis], side), low, low + size - 1U);
+            inner[axis] = std::clamp(voxelOf(begin[axis] + delta[axis] * exit, delta[axis], side), low, cellEnd[axis] - 1U);
             next[axis] = inner[axis];
         }
 

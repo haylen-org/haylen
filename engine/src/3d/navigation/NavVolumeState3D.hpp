@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +17,7 @@
 
 namespace haylen::navigation3d {
 
-// What a navigation volume holds once baked: the octree of its voxels, whose leaves are open or closed, the open leaves as cells with their areas, and the cells that each cell shares a face with. Coordinates count voxels from the smallest corner of the volume, and a node of level `n` spans `2^n` voxels on each side.
+// What a navigation volume holds once baked: the octree of its voxels, whose leaves are open or closed, the open leaves as cells with their areas, and the cells that each cell shares a face with. Coordinates count voxels from the smallest corner of the volume, and a node of level `n` spans `2^n` voxels on each side, of which only those within the `extent` of the volume belong to it, so a cell at its largest sides ends there.
 struct NavVolume3D::State {
     enum class NodeKind : std::uint8_t {
         Branch,
@@ -67,6 +68,12 @@ struct NavVolume3D::State {
 
     [[nodiscard]] std::uint32_t getSide() const noexcept {
         return std::uint32_t{1} << static_cast<std::uint32_t>(levels);
+    }
+
+    // The voxel past the largest corner of a cell.
+    [[nodiscard]] Voxel getCellEnd(const CellData& cell) const noexcept {
+        const std::uint32_t size = std::uint32_t{1} << cell.level;
+        return {std::min(cell.min[0] + size, extent[0]), std::min(cell.min[1] + size, extent[1]), std::min(cell.min[2] + size, extent[2])};
     }
     [[nodiscard]] math::Box3D getCellBox(std::uint32_t cell) const noexcept;
 
