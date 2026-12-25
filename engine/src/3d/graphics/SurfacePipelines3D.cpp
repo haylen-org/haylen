@@ -169,6 +169,14 @@ gpu::Device::Pipeline SurfacePipelines3D::getMeshPipeline(const graphics::Shader
     return binder.keepPipeline(shader, key, program, std::move(made));
 }
 
+bool SurfacePipelines3D::compilesAhead(core::FunctionRef<gpu::Device::Pipeline()> make) {
+    const bool patient = shared.pipelineWaits.getQueue() != nullptr;
+    shared.pipelineWaits.setPatient(true);
+    const gpu::Device::Pipeline pipeline = make();
+    shared.pipelineWaits.setPatient(patient);
+    return shared.device.getGpu().getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling;
+}
+
 bool SurfacePipelines3D::isMeshPipelineReady(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view) {
     const gpu::Device::Pipeline found = shader.findPipeline(getMeshKey(meshState, bits, view, getMeshRender(meshState, bits, view)));
     return found.isValid() && shared.device.getGpu().getPipelineState(found) == gpu::Device::PipelineState::Ready;

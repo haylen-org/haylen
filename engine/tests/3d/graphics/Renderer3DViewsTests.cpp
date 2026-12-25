@@ -1021,6 +1021,54 @@ TEST_F(Renderer3DViewsTest, BringsAnObjectInWholeOnceItsProgramsCompiled) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// An object on the screen that takes a material with other programs, or whose material changes into one, goes on with the one before in every pass, its shadow too, until the programs compiled, and then changes at once. A material whose programs drew before changes in the same frame.
+TEST_F(Renderer3DViewsTest, KeepsTheMaterialOfAnObjectUntilTheProgramsOfTheNextOneCompiled) {
+    using AlphaMode = Material3D::AlphaMode;
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    const Material3D worn = Material3D::create();
+    const MeshInstance3D wall = addAt({0.0F, 0.0F, 0.0F}, worn);
+    ASSERT_TRUE(showsWorld());
+    fixture.frames(1);
+    const int surfaces = countDraws("haylen-surfaces3d");
+    const int shadows = countDraws("haylen-shadows3d");
+    const auto drawnMode = [this] { return world->getInstances().materials.front().front().getOptions().alphaMode; };
+
+    // clang-format off
+    const auto expectKept = [&](const Material3D& next, AlphaMode before, AlphaMode after) {
+        for (int frame = 0; frame < 6; ++frame) {
+            fixture.frames(1);
+            EXPECT_EQ(drawnMode(), before) << "The object changed before the programs of its material compiled.";
+            EXPECT_EQ(countDraws("haylen-shadows3d"), shadows) << "The shadow of the object left.";
+            EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces) << "The object left the view.";
+            EXPECT_TRUE(fixture.engine().isFrameComplete());
+            EXPECT_TRUE(world->isAwaitingPipelines(wall));
+            EXPECT_EQ(world->getMaterials(wall).front(), next);
+        }
+
+        getGpu().holdPipelines(false);
+        ASSERT_TRUE(fixture.frameUntil([this, wall] { return !world->isAwaitingPipelines(wall); }));
+        EXPECT_EQ(drawnMode(), after);
+        ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+    };
+    // clang-format on
+
+    getGpu().holdPipelines(true);
+    const Material3D masked = Material3D::create({.alphaMode = AlphaMode::Mask});
+    world->setMaterials(wall, {masked});
+    expectKept(masked, AlphaMode::Opaque, AlphaMode::Mask);
+
+    getGpu().holdPipelines(true);
+    world->setMaterials(wall, {worn});
+    fixture.frames(1);
+    EXPECT_FALSE(world->isAwaitingPipelines(wall)) << "A material that drew before waited.";
+    EXPECT_EQ(drawnMode(), AlphaMode::Opaque);
+
+    Material3D changing = worn;
+    changing.setOptions({.alphaMode = AlphaMode::Blend, .doubleSided = true});
+    expectKept(worn, AlphaMode::Opaque, AlphaMode::Blend);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The first shadows of a view change the programs of every surface, so the surfaces draw on without them until those programs compiled.
 TEST_F(Renderer3DViewsTest, BringsTheFirstShadowsOnceTheProgramsOfEverySurfaceCompiled) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));

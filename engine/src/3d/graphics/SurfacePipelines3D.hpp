@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
 
@@ -40,6 +41,9 @@ class SurfacePipelines3D final {
 
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, bool contourNormals = false) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view);
+
+    // Starts a pipeline that a view will draw through once it is ready, in the background for a view that shows too, and tells whether it still compiles. The view goes on with what it has until then, such as the level of detail or the program of a surface before.
+    [[nodiscard]] bool compilesAhead(core::FunctionRef<gpu::Device::Pipeline()> make);
 
     // Whether the pipeline that a mesh would draw through was made before and is ready.
     [[nodiscard]] bool isMeshPipelineReady(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view);

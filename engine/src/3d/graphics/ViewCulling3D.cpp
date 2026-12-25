@@ -543,8 +543,6 @@ void ViewCulling3D::answerLevels(ViewState3D& view) {
         }
     }
 
-    // The levels ask ahead of their draws, so their programs compile in the background for a view that shows too.
-    shared.pipelineWaits.setPatient(true);
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const std::uint64_t surfaceBits = ViewState3D::getViewBits(view) | (view.motion.isValid() ? SurfaceBits3D::kMotionBit : 0U);
     std::vector<std::string_view> features;
@@ -563,19 +561,18 @@ void ViewCulling3D::answerLevels(ViewState3D& view) {
         const bool cutsSurface = !(drawsSurface || drawsDepth) || variants.findNearestVariant(shader, (surface | SurfaceBits3D::kMaskBit | surfaceBits) & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), SurfaceVariants3D::Pass::Surfaces, features).has_value();
         level.refused = level.refused || !cuts || !cutsSurface;
 
-        const gpu::Device& gpu = shared.device.getGpu();
         for (const std::uint64_t mask : {std::uint64_t{0}, std::uint64_t{SurfaceBits3D::kMaskBit}}) {
             if (mask != 0 && level.refused) {
                 continue;
             }
 
-            level.waits = gpu.getPipelineState(pipelines.getMeshPipeline(shader, meshState, color | mask, mesh, view)) == gpu::Device::PipelineState::Compiling || level.waits;
+            level.waits = pipelines.compilesAhead([&] { return pipelines.getMeshPipeline(shader, meshState, color | mask, mesh, view); }) || level.waits;
             if (drawsSurface) {
-                level.waits = gpu.getPipelineState(pipelines.getSurfacePipeline(shader, surface | mask | surfaceBits, mesh, view, false, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
+                level.waits = pipelines.compilesAhead([&] { return pipelines.getSurfacePipeline(shader, surface | mask | surfaceBits, mesh, view, false, false, render); }) || level.waits;
             }
 
             if (drawsDepth) {
-                level.waits = gpu.getPipelineState(pipelines.getSurfacePipeline(shader, surface | mask | ViewState3D::getViewBits(view), mesh, view, true, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
+                level.waits = pipelines.compilesAhead([&] { return pipelines.getSurfacePipeline(shader, surface | mask | ViewState3D::getViewBits(view), mesh, view, true, false, render); }) || level.waits;
             }
         }
 
@@ -586,7 +583,6 @@ void ViewCulling3D::answerLevels(ViewState3D& view) {
     }
 
     leader.lodPrograms.answer();
-    shared.pipelineWaits.setPatient(!view.shows);
 }
 
 // What picks the programs of the opaque surfaces of a view besides their meshes and materials.

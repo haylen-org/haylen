@@ -229,15 +229,10 @@ gpu::Device::Pipeline SurfaceDrawer3D::choosePipeline(const ViewState3D& view, c
     const bool shows = shared.pipelineWaits.getQueue() == nullptr;
     const bool reached = (bits & SurfaceBits3D::kWorldEffectsBit) != 0;
     const std::uint64_t other = bits ^ SurfaceBits3D::kWorldEffectsBit;
-    if ((!shows && reached) || pipelines.isMeshPipelineReady(shader, meshState, bits, view) || !pipelines.isMeshPipelineReady(shader, meshState, other, view)) {
-        return pipelines.getMeshPipeline(shader, meshState, bits, mesh, view);
-    }
-
-    shared.pipelineWaits.setPatient(true);
-    const gpu::Device::Pipeline wanted = pipelines.getMeshPipeline(shader, meshState, bits, mesh, view);
-    shared.pipelineWaits.setPatient(!shows);
-    if (shared.device.getGpu().getPipelineState(wanted) == gpu::Device::PipelineState::Ready) {
-        return wanted;
+    const auto getWanted = [&] { return pipelines.getMeshPipeline(shader, meshState, bits, mesh, view); };
+    const bool settled = (!shows && reached) || pipelines.isMeshPipelineReady(shader, meshState, bits, view) || !pipelines.isMeshPipelineReady(shader, meshState, other, view);
+    if (settled || !pipelines.compilesAhead(getWanted)) {
+        return getWanted();
     }
 
     // The draws left out ask for the frame that shows the program once it is ready, while the picture is whole without it.

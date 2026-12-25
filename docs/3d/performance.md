@@ -436,11 +436,12 @@ if (renderer.isCompilingPipelines()) {
 A view that shows a picture never goes blank for a pipeline. What comes to it waits, and the view goes on with what it had:
 
 - An object that joins the world, or becomes visible, with a material whose programs nothing drew before stays out of every pass until they compiled, its shadow and its depth too. It then comes in whole. An object whose programs are known, such as an enemy with a copy of a material, shows in the same frame. So does an object that [`graphics3d.prepareAsync`](../lua-api/graphics3d.md#graphics3dprepareasyncworld-camera-options) prepared, as [the next section](#a-world-that-is-ready-before-it-shows) shows.
+- An object that shows and takes a material with other programs, such as a wall that gets a surface shader, or whose material changes into one, such as a character that turns blended to fade out, goes on with the material that it had, in every pass and in its shadow, until the programs of the new one compiled. It then changes in one frame. A material that needs no new program, such as one with another color, changes in the same frame, and so does one that `prepareAsync` prepared.
 - A camera that names another effect, antialiasing, upscaling, count of samples, format or tone mapping keeps those that the view shows, and takes all the new ones in one frame once their programs compiled. The rest of the camera, such as its place and its exposure, moves on at once. Programs that were ready once come back at once.
 - The first shadows of a view change the programs of every surface, so the view draws without them until those programs compiled.
 - The first fog, decal, probe, area light, cookie or light profile of a view needs [larger programs](rendering.md#two-programs-for-the-effects-of-the-world), so the view draws without those effects until the programs compiled, and then shows them all in one frame. A light that gets a cookie or a profile, or a sun whose clouds start to cast a shadow, shines on without it meanwhile, and only an area light waits. An object that such an effect reaches later goes on without it until its own program compiled.
 
-The renderer compiles what comes in a small hidden view that draws one instance for each new program, so its cost follows the programs and never the count of the instances. The frames stay complete meanwhile, and an app that [redraws on change](../core/architecture.md#redraw-on-change) gets the frames that it needs until everything is in. The function `isAwaitingPipelines` of `graphics3d::RenderWorld3D` and the property `awaitingPipelines` of the instance in Lua tell whether an instance still waits, while `isVisible` keeps the answer of the app. A device that has each pipeline ready as it is made holds nothing back.
+The renderer compiles what comes in a small hidden view that draws one instance for each new program, so its cost follows the programs and never the count of the instances. The frames stay complete meanwhile, and an app that [redraws on change](../core/architecture.md#redraw-on-change) gets the frames that it needs until everything is in. The function `isAwaitingPipelines` of `graphics3d::RenderWorld3D` and the property `awaitingPipelines` of the instance in Lua tell whether an instance still waits, to come in or for its next material, while `isVisible` and the materials of the instance keep the answers of the app. A capture of a world waits until nothing in it does, so it shows the new material. A device that has each pipeline ready as it is made holds nothing back.
 
 ```cpp
 // An enemy joins a level on the screen. The level draws on, and the enemy shows once its programs are ready.
@@ -450,7 +451,7 @@ if (world->isAwaitingPipelines(enemy)) {
 }
 ```
 
-A material on the screen that the app changes into one with other programs, such as an opaque one that turns blended to fade out, compiles inside the frame, since its object never disappears. Prepare such a material ahead with [`graphics3d.prepareAsync`](../lua-api/graphics3d.md#graphics3dprepareasyncworld-camera-options).
+A material that has to change at a certain moment, such as the first frame of a fade, needs its programs before that moment. Prepare a hidden object that wears it ahead with [`graphics3d.prepareAsync`](../lua-api/graphics3d.md#graphics3dprepareasyncworld-camera-options).
 
 ## A world that is ready before it shows
 

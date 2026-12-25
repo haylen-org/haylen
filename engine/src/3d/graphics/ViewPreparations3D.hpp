@@ -15,8 +15,11 @@
 #include "3d/graphics/ViewState3D.hpp"
 #include "3d/graphics/WorldBuffer3D.hpp"
 #include "3d/graphics/WorldRecords3D.hpp"
+#include "3d/graphics/WornMaterials3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/ClipGroup3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -50,6 +53,7 @@ class ViewPreparations3D final {
     void prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, Renderer3D::PrepareCallback done, core::Lifetime owner);
     void finishPreparedFrame(const ViewState3D& view);
     void prepareComing();
+    void keepMaterials();
     void takeArrivals(WorldBuffer3D& buffer, std::size_t index);
     void drawPreparations(graphics::FrameSource& source);
 
@@ -66,7 +70,10 @@ class ViewPreparations3D final {
 
     // A world with one instance for each of the programs that the places draw through, or for every one of the world without places, and the lights that pick programs, so a preparation costs what its programs cost whatever the count of the instances of the world.
     [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(const RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);
-    static void copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
+    static void copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place, const std::vector<Material3D>& materials);
+    [[nodiscard]] bool isShown(std::size_t buffer) const;
+    [[nodiscard]] static bool awaitArrival(WorldBuffer3D& buffer, RenderWorld3D& world, MeshInstance3D instance, std::uint64_t signature, std::uint64_t number);
+    void followMaterials(std::span<const Material3D> materials);
 
     // A group of one plane stands for the clip groups of an instance, since the programs follow whether planes cut it and what closes the cut, never where they lie.
     [[nodiscard]] static ClipGroup3D copyClips(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
@@ -79,6 +86,9 @@ class ViewPreparations3D final {
     CameraChecks3D& cameraChecks;
     ViewReadiness3D& readiness;
     ViewPlanner3D& viewPlanner;
+
+    // The materials that the instances of the worlds wear, as they were in the last frame.
+    WornMaterials3D wornMaterials;
 
     // The preparations in the order they were asked for.
     std::vector<ViewReadiness3D::PreparationJob> preparations;

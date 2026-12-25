@@ -125,21 +125,27 @@ bool ViewReadiness3D::isReady(const WorldBuffer3D& buffer, std::size_t index, st
     // clang-format on
 }
 
-void ViewReadiness3D::showArrivals(RenderWorld3D& world, std::span<const WorldBuffer3D::Arrival> arrivals) {
+void ViewReadiness3D::showArrivals(RenderWorld3D& world, std::span<const WorldBuffer3D::Arrival> arrivals, std::span<const WorldBuffer3D::Arrival> waiting) {
     for (const WorldBuffer3D::Arrival& arrival : arrivals) {
-        if (world.contains(arrival.instance)) {
+        const bool redressed = std::ranges::find(world.getRedressed(), arrival.instance) != world.getRedressed().end();
+        const bool waits = redressed || std::ranges::find(waiting, arrival.instance, &WorldBuffer3D::Arrival::instance) != waiting.end();
+        if (world.contains(arrival.instance) && !waits) {
             world.setAwaitsPipelines(arrival.instance, false);
         }
     }
 }
 
-std::uint64_t ViewReadiness3D::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place) {
+std::uint64_t ViewReadiness3D::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, const std::vector<Material3D>& materials) {
     std::uint64_t signature = DrawItem3D::getInstanceTraits(instances, place);
-    for (const Material3D& material : instances.materials[place]) {
+    for (const Material3D& material : materials) {
         signature = ViewState3D::fold(signature, getSignature(instances.meshes[place], material));
     }
 
     return signature;
+}
+
+std::uint64_t ViewReadiness3D::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place) {
+    return getSignature(instances, place, instances.materials[place]);
 }
 
 std::uint64_t ViewReadiness3D::followSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, std::optional<std::uint32_t> before, std::uint64_t signature) {
@@ -150,28 +156,50 @@ std::uint64_t ViewReadiness3D::followSignature(const RenderWorld3D::Instances& i
 
 std::uint64_t ViewReadiness3D::getSignature(const Mesh3D& mesh, const Material3D& material) {
     const Material3D::Options& options = material.getOptions();
-    const graphics::Shader& shader = variants.getSurfaceShader(material);
-    core::Fnv1a<std::uint64_t> signature(pipelines.getStateKey(SurfaceVariants3D::getPipelineBits(mesh, material, true, Material3D::isTransmissive(options)), RenderState3D::of(options)));
-    signature.mix(shader.getName());
-    for (const std::uint64_t part : {static_cast<std::uint64_t>(shader.getVersion()), static_cast<std::uint64_t>(options.alphaMode), static_cast<std::uint64_t>(options.model), static_cast<std::uint64_t>(planner.getCast(material)), std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, false)}, std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, true)}}) {
-        signature.mix(part);
-    }
+    core::Fnv1a<std::uint64_t> signature(getMaterialKey(material));
+    signature.mix(SurfaceVariants3D::getPipelineBits(mesh, material, true, Material3D::isTransmissive(options)));
+    signature.mix(std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, false)});
+    signature.mix(std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, true)});
+    signature.mix(material.hasContour() && mesh.getContourNormals().isValid() ? std::uint64_t{1} : std::uint64_t{0});
 
     const Material3D* const cap = material.findClipCap();
-    for (const bool trait : {options.doubleSided, options.singlePass, options.reactive, options.overlay, ViewState3D::isUntoned(material), DrawItem3D::isSoft(material), DrawItem3D::writesDepth(options), DrawItem3D::focusesCaustics(material), material.hasCaster(), material.hasContour(), material.hasContour() && mesh.getContourNormals().isValid(), material.hasWireframe(), material.drawsSurface(), material.hasExtensions(), material.hasExtendedAlpha(), material.getShells() > 0, !options.clipPlanes.empty(), options.clipShadows, cap != nullptr}) {
-        signature.mix(trait ? std::uint64_t{1} : std::uint64_t{0});
-    }
-
-    // The passes of the views pick the surfaces that they draw by these names.
-    for (const std::string& tag : options.tags) {
-        signature.mix(tag);
-    }
-
     if (cap != nullptr && cap != &material) {
         signature.mix(getSignature(mesh, *cap));
     }
 
     return signature.getValue();
+}
+
+std::uint64_t ViewReadiness3D::getMaterialKey(const Material3D& material) {
+    const Material3D::Options& options = material.getOptions();
+    const graphics::Shader& shader = variants.getSurfaceShader(material);
+    core::Fnv1a<std::uint64_t> key(pipelines.getStateKey(0, RenderState3D::of(options)));
+    key.mix(shader.getName());
+    for (const std::uint64_t part : {static_cast<std::uint64_t>(shader.getVersion()), static_cast<std::uint64_t>(options.alphaMode), static_cast<std::uint64_t>(options.model), static_cast<std::uint64_t>(options.shadowFaces), static_cast<std::uint64_t>(options.projection), static_cast<std::uint64_t>(planner.getCast(material))}) {
+        key.mix(part);
+    }
+
+    const Material3D* const cap = material.findClipCap();
+    for (const bool trait : {options.doubleSided, options.singlePass, options.reactive, options.overlay, ViewState3D::isUntoned(material), DrawItem3D::isSoft(material), DrawItem3D::writesDepth(options), DrawItem3D::focusesCaustics(material), material.hasCaster(), material.hasContour(), material.hasWireframe(), material.drawsSurface(), material.hasExtensions(), material.hasExtendedAlpha(), material.getShells() > 0, !options.clipPlanes.empty(), options.clipShadows, cap != nullptr}) {
+        key.mix(trait ? std::uint64_t{1} : std::uint64_t{0});
+    }
+
+    // The textures and the layers reach the programs only on a mesh that has the attributes for them.
+    const bool stretched = options.anisotropy > 0.0F || options.model == Material3D::Model::Hair;
+    for (const bool trait : {options.baseColorTexture.isValid(), options.normalTexture.isValid(), options.mapTexture.isValid(), material.hasSurfaceTextures(), material.isDisplaced(), options.flakes > 0.0F, stretched, Material3D::isTransmissive(options), Material3D::isDisplay(options)}) {
+        key.mix(trait ? std::uint64_t{1} : std::uint64_t{0});
+    }
+
+    // The passes of the views pick the surfaces that they draw by these names.
+    for (const std::string& tag : options.tags) {
+        key.mix(tag);
+    }
+
+    if (cap != nullptr && cap != &material) {
+        key.mix(getMaterialKey(*cap));
+    }
+
+    return key.getValue();
 }
 
 SurfaceTraits3D ViewReadiness3D::getSurfaceTraits(const ViewState3D& view) noexcept {

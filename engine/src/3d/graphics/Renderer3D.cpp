@@ -280,11 +280,12 @@ void Renderer3D::State::forgetImages() {
     shared.viewCount = 0;
     shared.capMesh = {};
 
-    // The first views of the new device wait for every pipeline, so no instance waits out of sight any more.
+    // The first views of the new device wait for every pipeline, so no instance waits out of sight or goes on with other materials any more.
     for (WorldBuffer3D& buffer : shared.buffers) {
         const std::vector<WorldBuffer3D::Arrival> arrivals = std::exchange(buffer.arrivals, {});
         if (const std::shared_ptr<RenderWorld3D> world = buffer.world.lock()) {
-            ViewReadiness3D::showArrivals(*world, arrivals);
+            ViewReadiness3D::showArrivals(*world, arrivals, {});
+            world->setShown(false);
         }
     }
 
@@ -1303,6 +1304,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.viewLights.prepareLightCulling(view);
     }
 
+    current.viewPreparations.keepMaterials();
     for (std::size_t index = 0; index < current.shared.buffers.size(); ++index) {
         if (current.shared.buffers[index].drawn) {
             current.viewPreparations.takeArrivals(current.shared.buffers[index], index);
@@ -2046,6 +2048,12 @@ void Renderer3D::endFrame() noexcept {
         // A view settled once it draws, without jitter, the image that its effects and antialiasing keep, which the frames after it draw again while nothing changes. The exposure that its camera adapts moves on the GPU, which the frame never waits for, so it plays no part.
         if (view.stillFrames > 0 && !view.jittered && !view.settling && !DetailLevels3D::changesLevels(view)) {
             ++current.shared.stats.settledViews;
+        }
+
+        // From here on an instance of the world goes on with its materials until those that the app gives it are ready.
+        const bool onScreen = view.capture == 0 && !view.probeFace && !view.skyFace && !view.impostor && !view.cells && !view.picks;
+        if (committed && view.world && onScreen && view.drawnFrame == current.shared.frame && current.shared.pipelineWaits.hasWaited()) {
+            view.world->setShown(true);
         }
 
         view.world.reset();

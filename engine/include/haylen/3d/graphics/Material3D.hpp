@@ -543,6 +543,9 @@ class Material3D final {
 
     [[nodiscard]] bool hasContour() const noexcept;
 
+    // How often the options or the values of any material changed, or a material ended, since the process started, so what follows materials looks at them again only when one did.
+    [[nodiscard]] static std::uint32_t getChanges() noexcept;
+
     // How often the width or the unit of the contour of any material changed since the process started, so a world measures the lines of its instances again only when one did.
     [[nodiscard]] static std::uint32_t getContourChanges() noexcept;
 
@@ -599,6 +602,22 @@ class Material3D final {
   private:
     struct State;
 
+  public:
+    // Refers to a material without keeping it, so what follows the materials of an app never holds the textures of one that the app let go.
+    class Weak final {
+      public:
+        explicit Weak(const Material3D& material) noexcept : state(material.state) {}
+
+        // The material, or an invalid one once nothing keeps it.
+        [[nodiscard]] Material3D lock() const noexcept {
+            return Material3D(state.lock());
+        }
+
+      private:
+        std::weak_ptr<State> state;
+    };
+
+  private:
     explicit Material3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     // Declares one option as a property that tools read and change through `getOption` and `setOption`, kept and shown, and animated when it is a number or a color.
@@ -617,6 +636,7 @@ class Material3D final {
     static void checkWireframe(const Options& options);
     void followWireframe() const;
     void takeOptions(const Options& value);
+    void noteChange() noexcept;
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
     [[nodiscard]] static bool declares(const graphics::Shader& shader, std::string_view feature);
 

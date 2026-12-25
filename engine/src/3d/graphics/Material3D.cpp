@@ -20,6 +20,13 @@ namespace haylen::graphics3d {
 
 // The options of a material, the version of its last change and its number, and the values of the uniforms and textures of its surface shader by name, so a reloaded shader takes the ones that still fit it, with their bytes as the blocks of the shader lay them out, packed again once the values or the version of the shader changed.
 struct Material3D::State {
+    State() = default;
+    State(const State&) = delete;
+    State& operator=(const State&) = delete;
+    ~State() {
+        changes.fetch_add(1, std::memory_order_relaxed);
+    }
+
     Options options;
     std::uint32_t id = 0;
     std::uint32_t version = 1;
@@ -46,10 +53,14 @@ struct Material3D::State {
 
     // The changes of the contours of materials so far, from any thread that changes one.
     static std::atomic<std::uint32_t> contourChanges;
+
+    // The changes of materials so far and the materials that ended, from any thread.
+    static std::atomic<std::uint32_t> changes;
 };
 
 std::atomic<std::uint32_t> Material3D::State::lastId{0};
 std::atomic<std::uint32_t> Material3D::State::contourChanges{0};
+std::atomic<std::uint32_t> Material3D::State::changes{0};
 
 void Material3D::State::pack() {
     const graphics::Shader& shader = options.shader;
@@ -312,9 +323,14 @@ void Material3D::takeOptions(const Options& value) {
     }
 
     state->options = value;
-    ++state->version;
+    noteChange();
     state->traits.store(0, std::memory_order_relaxed);
     followWireframe();
+}
+
+void Material3D::noteChange() noexcept {
+    ++state->version;
+    State::changes.fetch_add(1, std::memory_order_relaxed);
 }
 
 void Material3D::assign(const Material3D& source) {
@@ -406,6 +422,10 @@ bool Material3D::staysOpen() const noexcept {
 
 bool Material3D::hasContour() const noexcept {
     return state->options.contourWidth > 0.0F;
+}
+
+std::uint32_t Material3D::getChanges() noexcept {
+    return State::changes.load(std::memory_order_relaxed);
 }
 
 std::uint32_t Material3D::getContourChanges() noexcept {
@@ -576,7 +596,7 @@ void Material3D::set(std::string_view name, math::Vec3 value) {
 void Material3D::set(std::string_view name, math::Color value) {
     Parameters3D::checkMaterialUniform(getValuedShader(), name);
     if (state->values.set(getValuedShader(), name, value)) {
-        ++state->version;
+        noteChange();
     }
 }
 
@@ -587,13 +607,13 @@ void Material3D::set(std::string_view name, const math::Mat4& value) {
 void Material3D::set(std::string_view name, std::span<const float> values) {
     Parameters3D::checkMaterialUniform(getValuedShader(), name);
     if (state->values.set(getValuedShader(), name, values)) {
-        ++state->version;
+        noteChange();
     }
 }
 
 void Material3D::setTexture(std::string_view name, graphics::Texture texture) {
     if (state->values.setTexture(getValuedShader(), name, std::move(texture))) {
-        ++state->version;
+        noteChange();
     }
 }
 

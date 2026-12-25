@@ -2316,6 +2316,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/WorldPointers3D.cpp
     src/3d/graphics/Wind3D.cpp
     src/3d/graphics/WorldRecords3D.cpp
+    src/3d/graphics/WornMaterials3D.cpp
     src/3d/graphics/WrittenCopies3D.cpp
     src/3d/graphics/XrControllers3D.cpp
     src/3d/graphics/XrHands3D.cpp

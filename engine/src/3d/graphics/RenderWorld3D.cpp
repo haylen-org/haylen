@@ -572,6 +572,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     const std::uint32_t place = instanceSlots.getPlace(instance.slot);
     const auto last = static_cast<std::uint32_t>(meshes.size() - 1);
     lodGroups.leave(instance.slot);
+    comingMaterials.erase(instance.slot);
     outlinedCount -= outlines[place] ? 1U : 0U;
     splatsCount -= splats[place] ? 1U : 0U;
     attributesVersion += attributed.list.empty() ? 0U : 1U;
@@ -791,6 +792,44 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
     }
 
     checkMaterials(value);
+    if (getOwnMaterials(place) == value) {
+        return;
+    }
+
+    if (shown && drawn[place] != 0 && !joined.contains(place) && materials[place] != value) {
+        redress(place, std::move(value));
+        return;
+    }
+
+    // An instance that waits to come in waits for the pipelines of its new materials.
+    if (comingMaterials.erase(instance.slot) != 0) {
+        awaitsPipelines[place] = 0;
+    } else if (awaitsPipelines[place] != 0 && materials[place] != value && !joined.contains(place)) {
+        joined.add(place);
+    }
+
+    wear(place, std::move(value));
+}
+
+void RenderWorld3D::redress(std::uint32_t place, std::vector<Material3D> value) {
+    const std::uint32_t slot = instanceSlots.slotOfPlace[place];
+    ComingMaterials& coming = comingMaterials[slot];
+    if (coming.materials == value && coming.fresh) {
+        return;
+    }
+
+    if (coming.materials != value) {
+        ++materialsVersion;
+    }
+
+    coming.materials = std::move(value);
+    if (!coming.fresh) {
+        coming.fresh = true;
+        redressed.push_back({.slot = slot, .generation = instanceSlots.generationOfSlot[slot]});
+    }
+}
+
+void RenderWorld3D::wear(std::uint32_t place, std::vector<Material3D> value) {
     if (materials[place] != value) {
         ++materialsVersion;
         reshown.add(place);
@@ -798,6 +837,68 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
 
     materials[place] = std::move(value);
     contours[place] = measureContours(materials[place]);
+}
+
+void RenderWorld3D::wearComing(std::uint32_t place) {
+    if (auto coming = comingMaterials.extract(instanceSlots.slotOfPlace[place])) {
+        wear(place, std::move(coming.mapped().materials));
+    }
+}
+
+void RenderWorld3D::setShown(bool value) {
+    checkThread();
+    shown = value;
+    if (shown || comingMaterials.empty()) {
+        return;
+    }
+
+    for (auto& [slot, coming] : comingMaterials) {
+        const std::uint32_t place = instanceSlots.getPlace(slot);
+        awaitsPipelines[place] = 0;
+        wear(place, std::move(coming.materials));
+    }
+
+    comingMaterials.clear();
+    redressed.clear();
+}
+
+void RenderWorld3D::clearRedressed() noexcept {
+    for (const MeshInstance3D instance : redressed) {
+        if (const auto coming = comingMaterials.find(instance.slot); coming != comingMaterials.end()) {
+            coming->second.fresh = false;
+        }
+    }
+
+    redressed.clear();
+}
+
+// An instance that joined or waits to come in has shown no material yet, so it waits for the pipelines of the changed one instead.
+void RenderWorld3D::keepMaterial(const Material3D& material, const Material3D& before) {
+    checkThread();
+    for (std::uint32_t place = 0; place < materials.size(); ++place) {
+        const std::vector<Material3D>& own = getOwnMaterials(place);
+        const bool wears = std::ranges::find(own, material) != own.end();
+        const bool shows = std::ranges::find(materials[place], material) != materials[place].end();
+        if (!wears && !shows) {
+            continue;
+        }
+
+        if (drawn[place] == 0 || joined.contains(place)) {
+            if (awaitsPipelines[place] != 0 && !joined.contains(place)) {
+                joined.add(place);
+            }
+
+            continue;
+        }
+
+        std::vector<Material3D> kept = materials[place];
+        std::ranges::replace(kept, material, before);
+        if (wears) {
+            redress(place, own);
+        }
+
+        wear(place, std::move(kept));
+    }
 }
 
 void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
@@ -930,14 +1031,30 @@ void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
     }
 
     visible[place] = value ? 1 : 0;
-    show(drawn, place, static_cast<std::uint8_t>(value && awaitsPipelines[place] == 0 ? 1 : 0));
+
+    // An instance that shows nothing has nothing to go on with, so it takes its materials and waits for them once it shows again.
+    if (!value && comingMaterials.contains(instance.slot)) {
+        awaitsPipelines[place] = 0;
+        wearComing(place);
+    }
+
+    show(drawn, place, static_cast<std::uint8_t>(isDrawn(place) ? 1 : 0));
 }
 
 void RenderWorld3D::setAwaitsPipelines(MeshInstance3D instance, bool value) {
     checkThread();
     const std::uint32_t place = placeOf(instance);
     awaitsPipelines[place] = value ? 1 : 0;
-    show(drawn, place, static_cast<std::uint8_t>(!value && visible[place] != 0 ? 1 : 0));
+    if (!value) {
+        wearComing(place);
+    }
+
+    show(drawn, place, static_cast<std::uint8_t>(isDrawn(place) ? 1 : 0));
+}
+
+// An instance that waits for other materials goes on with those that it showed.
+bool RenderWorld3D::isDrawn(std::uint32_t place) const noexcept {
+    return visible[place] != 0 && (awaitsPipelines[place] == 0 || comingMaterials.contains(instanceSlots.slotOfPlace[place]));
 }
 
 bool RenderWorld3D::isAwaitingPipelines(MeshInstance3D instance) const {
@@ -1119,6 +1236,7 @@ void RenderWorld3D::setSplats(MeshInstance3D instance, const Splats3D& value) {
     }
 
     setMesh(instance, value.getMesh());
+    comingMaterials.erase(instance.slot);
     materials[place] = {value.getMaterial()};
     ++materialsVersion;
     contours[place] = {};
@@ -1434,7 +1552,7 @@ ClipPlanes3D RenderWorld3D::gatherClip(std::uint32_t place, std::uint32_t submes
 const Material3D& RenderWorld3D::getSurface(std::uint32_t place, std::uint32_t submesh) const noexcept {
     const std::span<const MeshData3D::Submesh> submeshes = meshes[place].getSubmeshes();
     const std::size_t slot = submesh < submeshes.size() ? submeshes[submesh].material : 0;
-    const std::vector<Material3D>& worn = materials[place];
+    const std::vector<Material3D>& worn = getOwnMaterials(place);
     return worn[std::min(slot, worn.size() - 1)];
 }
 
@@ -1445,7 +1563,7 @@ ClipOwners3D RenderWorld3D::getClipOwners(std::uint32_t place, std::uint32_t sub
 // An instance whose shader draws it away from its sphere is never cut away by it.
 bool RenderWorld3D::isCutAway(std::uint32_t place, const math::Sphere3D& sphere, const Camera3D* camera) const {
     // clang-format off
-    return culled[place] != 0 && std::ranges::all_of(materials[place], [this, place, camera, &sphere](const Material3D& material) {
+    return culled[place] != 0 && std::ranges::all_of(getOwnMaterials(place), [this, place, camera, &sphere](const Material3D& material) {
         const ClipOwners3D owners(camera, clips, clipGroups[place], material);
         return owners.cuts() && owners.gather().classify(sphere) == ClipPlanes3D::Side::Cut;
     });
@@ -1457,7 +1575,16 @@ const Mesh3D& RenderWorld3D::getMesh(MeshInstance3D instance) const {
 }
 
 const std::vector<Material3D>& RenderWorld3D::getMaterials(MeshInstance3D instance) const {
-    return materials[placeOf(instance)];
+    return getOwnMaterials(placeOf(instance));
+}
+
+const std::vector<Material3D>& RenderWorld3D::getOwnMaterials(std::uint32_t place) const noexcept {
+    if (comingMaterials.empty()) {
+        return materials[place];
+    }
+
+    const auto coming = comingMaterials.find(instanceSlots.slotOfPlace[place]);
+    return coming != comingMaterials.end() ? coming->second.materials : materials[place];
 }
 
 const math::Mat4& RenderWorld3D::getTransform(MeshInstance3D instance) const {

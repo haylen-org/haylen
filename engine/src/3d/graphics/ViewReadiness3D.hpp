@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <unordered_set>
+#include <vector>
 
 #include "3d/graphics/CameraChecks3D.hpp"
 #include "3d/graphics/RendererState3D.hpp"
@@ -86,11 +87,17 @@ class ViewReadiness3D final {
 
     // Takes the programs of a job, whose last frame drew them all without waiting, as ready.
     void keepReady(const PreparationJob& job, const ViewState3D& view);
-    static void showArrivals(RenderWorld3D& world, std::span<const WorldBuffer3D::Arrival> arrivals);
+
+    // Brings in the instances whose programs are ready, besides those that took other materials meanwhile and wait among the others.
+    static void showArrivals(RenderWorld3D& world, std::span<const WorldBuffer3D::Arrival> arrivals, std::span<const WorldBuffer3D::Arrival> waiting);
 
     // A number that tells the programs that an instance draws through from those of another one.
     [[nodiscard]] std::uint64_t getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place);
+    [[nodiscard]] std::uint64_t getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, const std::vector<Material3D>& materials);
     [[nodiscard]] std::uint64_t getSignature(const Mesh3D& mesh, const Material3D& material);
+
+    // A number that tells the programs that a material may draw through on any mesh from those of another one.
+    [[nodiscard]] std::uint64_t getMaterialKey(const Material3D& material);
 
     // The signature of an instance that comes after another one, whose signature it takes where nothing that picks a program differs, so thousands of copies cost one signature and a short comparison each.
     [[nodiscard]] std::uint64_t followSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, std::optional<std::uint32_t> before, std::uint64_t signature);
