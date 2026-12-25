@@ -199,7 +199,7 @@ if(VARN_ENABLE_TLS AND NOT HAYLEN_PORT_PLATFORM)
   # The headers of the system that usrsctp reaches: only the SDK of macOS holds the routes of Apple platforms, whose socket addresses carry their length.
   if(WIN32)
     foreach(target IN ITEMS haylen-juice haylen-datachannel)
-      target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+      target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
     endforeach()
     target_link_libraries(haylen-usrsctp PRIVATE ws2_32 iphlpapi)
     target_link_libraries(haylen-juice PRIVATE ws2_32 bcrypt)

@@ -21,11 +21,16 @@ class SilencedWarningsTest:
         "esLint": re.compile(r"eslint-disable|@ts-(?:ignore|expect-error|nocheck)"),
         "shellCheck": re.compile(r"shellcheck\s+disable"),
     }
+    # The flags and the defines of a build that turn a warning of a compiler off.
+    FLAG = re.compile(r"(?<![\w-])(?:-Wno-(?!error\b)[a-z]|-w(?=[\s)])|[/-]wd\d{4}\b|[/-]W0\b)|\b_SILENCE_\w+|\b_(?:CRT_SECURE|CRT_NONSTDC|SCL_SECURE|WINSOCK_DEPRECATED)_NO_\w+")
+    BUILDS = ("CMakeLists.txt", "*/CMakeLists.txt", "*.cmake", "*.gradle", "*.gradle.kts", "*.yml", "tools/haylen/*.py", "tools/haylen/*.json")
     SOURCES = ("*.c", "*.h", "*.cpp", "*.hpp", "*.m", "*.mm", "*.java", "*.kt", "*.kts", "*.swift", "*.js", "*.mjs", "*.ts", "*.sh", "*.xml", "*.in")
     # C11 names every parameter of a function definition, so the C plugins of the tests discard a parameter without use with a cast.
     C_SOURCES = (".c",)
-    # The marks that the tables of `docs/tools/build.md` list, with their count in each file: the warning C4702 of MSVC around the headers of Clipper2, the deprecated calls of the Android SDK that the SDK offers no replacement for, and the exported services of the plugins of the samples that the car host of Android or Google Play services bind to.
+    # The marks that the tables of `docs/tools/build.md` list, with their count in each file: the switches that turn the warnings of a dependency off, the define for the deprecated functions of libdatachannel, the warning C4702 of MSVC around the headers of Clipper2, the deprecated calls of the Android SDK that the SDK offers no replacement for, and the exported services of the plugins of the samples that the car host of Android or Google Play services bind to.
     LISTED: ClassVar[dict[tuple[str, str], int]] = {
+        ("engine/cmake/haylen-warnings.cmake", "flag"): 2,
+        ("engine/cmake/haylen-dependencies.cmake", "flag"): 1,
         ("engine/src/math/Clipper2.hpp", "pragma"): 3,
         ("engine/platform/android/haylen/src/main/java/dev/haylen/HaylenActivity.java", "suppress"): 1,
         ("engine/platform/android/haylen/src/main/java/dev/haylen/HaylenGamepads.java", "suppress"): 1,
@@ -56,4 +61,9 @@ class SilencedWarningsTest:
             for kind, lines in SilencedWarningsTest.marks(name, (Repository.ROOT / name).read_text(encoding="utf-8")).items():
                 if SilencedWarningsTest.LISTED.get((name, kind)) != len(lines):
                     wrong.extend(f"{name}:{line}: {kind}" for line in lines)
+        for name in TrackedFiles.names(*SilencedWarningsTest.BUILDS):
+            source = (Repository.ROOT / name).read_text(encoding="utf-8")
+            lines = [source.count("\n", 0, match.start()) + 1 for match in SilencedWarningsTest.FLAG.finditer(source)]
+            if len(lines) != SilencedWarningsTest.LISTED.get((name, "flag"), 0):
+                wrong.extend(f"{name}:{line}: flag" for line in lines)
         assert wrong == []
