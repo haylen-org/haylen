@@ -50,7 +50,7 @@ function Rooms:enter()
         code = Rooms.code,
         hint = 'The rope of the trapdoor lets go and holds again by itself, or with the button. Drag balls, crates and lanterns: a crate goes dark as it wakes and lights once it rests. R or the X button rebuilds.',
         controls = {
-            ui.button{id = 'rope', text = 'Let the rope go or hold it', onClick = function() self:hold(not self.rope.enabled) end},
+            ui.button{id = 'rope', text = 'Let the rope go or hold it', onClick = function() self.rope.enabled = not self.rope.enabled end},
             ui.toggle{id = 'auto', text = 'The rope by itself', checked = true, onChange = function(event) self.automatic = event.checked end},
             ui.button{id = 'crate', text = 'Drop a crate', onClick = function() self:dropCrate() end},
             ui.toggle{id = 'shelter', text = 'Shelter from the wind', checked = true, onChange = function(event) self:protect(event.checked) end},
@@ -69,7 +69,7 @@ function Rooms:enter()
 
     timer.every(4, function()
         if self.automatic then
-            self:hold(not self.rope.enabled)
+            self.rope.enabled = not self.rope.enabled
         end
     end, {owner = self})
     timer.every(0.7, function() self:dropBall() end, {owner = self})
@@ -114,11 +114,6 @@ function Rooms:buildDoor()
 
     -- The spring of the rope takes up the pull as it holds the open door again, so the door closes without a jerk.
     self.rope = self.world:addJoint('distance', self.yard, self.door, {point = {door.right - 8, door.anchor}, secondPoint = {door.right - 8, door.y - 44}, spring = {frequency = 3, damping = 0.9}})
-end
-
-function Rooms:hold(value)
-    self.rope.enabled = value
-    self.door.awake = true
 end
 
 function Rooms:dropBall()
