@@ -351,10 +351,11 @@ void Context::createDevice(DeviceRequestList& requests) {
     std::uint32_t familyCount = queueFamily + 1;
     vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
     timestampBits = families[queueFamily].timestampValidBits;
-    const bool sparseTiles = supported.features.sparseBinding == VK_TRUE && supported.features.sparseResidencyImage2D == VK_TRUE && properties.sparseProperties.residencyStandard2DBlockShape == VK_TRUE;
+    const bool sparseTiles = supported.features.sparseBinding == VK_TRUE && supported.features.sparseResidencyImage2D == VK_TRUE && supported.features.shaderResourceMinLod == VK_TRUE && properties.sparseProperties.residencyStandard2DBlockShape == VK_TRUE;
     sparseImages = sparseTiles && (families[queueFamily].queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) != 0;
     enabledFeatures.sparseBinding = sparseImages ? VK_TRUE : VK_FALSE;
     enabledFeatures.sparseResidencyImage2D = enabledFeatures.sparseBinding;
+    enabledFeatures.shaderResourceMinLod = enabledFeatures.sparseBinding;
     VkPhysicalDeviceVulkan12Features enabledVulkan12{};
     enabledVulkan12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
     enabledVulkan12.drawIndirectCount = drawIndirectCount ? VK_TRUE : VK_FALSE;

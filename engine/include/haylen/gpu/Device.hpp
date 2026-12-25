@@ -441,7 +441,7 @@ class Device {
         // The side in pixels of the square tiles whose shading rates an image of `ImageKind::ShadingRate` holds, a power of two, or 0 on a device without variable rate shading by an image, which only Direct3D 12 of the second tier of it and Vulkan with `VK_KHR_fragment_shading_rate` have.
         int shadingRateTile = 0;
 
-        // Whether images of `ImageKind::Sparse` take their memory tile by tile from a tile pool, which Vulkan with sparse residency on its graphics queue, Direct3D 12 from the second tier of tiled resources on and Metal from the family Apple 6 on do. The formats that take it are the ones with `FormatSupport::sparse`.
+        // Whether images of `ImageKind::Sparse` take their memory tile by tile from a tile pool, and programs limit the level of a lookup to the tiles that are there, which Vulkan with sparse residency on its graphics queue and `shaderResourceMinLod`, Direct3D 12 from the second tier of tiled resources on and Metal from the family Apple 6 on do. The formats that take it are the ones with `FormatSupport::sparse`.
         bool sparseImages = false;
 
         // The most bytes of one uniform block of a program, which a uniform buffer feeds or `applyUniforms` takes.

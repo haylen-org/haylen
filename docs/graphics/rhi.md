@@ -540,7 +540,7 @@ device.writeImages({&write, 1});
 
 | Device | Sparse images |
 | --- | --- |
-| Vulkan | `vkQueueBindSparse` on a GPU with sparse residency of flat images in the standard tiles, whose graphics queue binds them. |
+| Vulkan | `vkQueueBindSparse` on a GPU with sparse residency of flat images in the standard tiles, whose graphics queue binds them and whose programs limit the level of a lookup, as `shaderResourceMinLod` tells. |
 | Direct3D 12 | `UpdateTileMappings` on a GPU of the second tier of tiled resources. |
 | Metal | A sparse heap on a GPU from the family Apple 6 on. |
 | Direct3D 11, OpenGL, OpenGL ES, WebGL2 and WebGPU | None. |
