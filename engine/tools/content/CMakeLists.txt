@@ -12,7 +12,6 @@ add_library(haylen-content-tool STATIC
   ReleaseStager.cpp
   SecureRandom.cpp
   ShaderStripper.cpp
-  ShaderSurvey.cpp
 )
 target_include_directories(haylen-content-tool PUBLIC "${HAYLEN_ENGINE_DIR}/tools" "${HAYLEN_ENGINE_DIR}/src" "${HAYLEN_ENGINE_DIR}/lua/src")
 target_link_libraries(haylen-content-tool PUBLIC haylen-content-writer haylen-lua haylen-plugins haylen-tool-common PRIVATE libzstd_static)
