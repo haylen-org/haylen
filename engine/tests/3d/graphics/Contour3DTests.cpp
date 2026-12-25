@@ -133,7 +133,7 @@ TEST_F(Contour3DTest, RefusesTheContoursThatNoSurfaceShows) {
     EXPECT_EQ(refuse({.baseColorTexture = colors, .alphaMode = AlphaMode::Mask, .contourWidth = 2.0F, .contourUnit = Material3D::ContourUnit::Points}), "");
     EXPECT_EQ(refuse({.contourWidth = -0.1F}), "The contour width of a material must be a finite number of 0 or more.");
     EXPECT_EQ(refuse({.contourWidth = std::numeric_limits<float>::infinity()}), "The contour width of a material must be a finite number of 0 or more.");
-    EXPECT_NE(refuse({.contourColor = {.r = std::nanf(""), .g = 0.0F, .b = 0.0F, .a = 1.0F}}).find("contour color"), std::string::npos);
+    EXPECT_EQ(refuse({.contourColor = {.r = std::nanf(""), .g = 0.0F, .b = 0.0F, .a = 1.0F}}), R"(The "contourColor" of a material must be a color of finite numbers.)");
     EXPECT_NE(refuse({.alphaMode = AlphaMode::Blend, .contourWidth = 0.02F}).find("only a solid material takes one"), std::string::npos);
     EXPECT_NE(refuse({.contourWidth = 0.02F, .transmission = 0.5F}).find("only a solid material takes one"), std::string::npos);
     EXPECT_NE(refuse({.projection = Material3D::Projection::World, .alphaMode = AlphaMode::Mask, .contourWidth = 0.02F}).find("cut by the alpha of its base color texture"), std::string::npos);
