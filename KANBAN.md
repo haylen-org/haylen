@@ -24595,7 +24595,7 @@ As revisões de dezembro deixaram acertos pequenos em notas, cada um com o lugar
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)
-- **Progress:** O conserto da view que muda de câmera está na `main`, com 296 testes de GPU verdes no Metal sem nada em cache. Os da web, com um teste novo para os índices, passam no Metal e esperam a rodada da web no CI.
+- **Progress:** Na `main`: o limite de splats contado em 64 bits, a view que muda de câmera e os testes de GPU que devolvem a vez à página. No CI da web os testes vermelhos caem de 79 para 31 de 1.097. Fica fora da `main` a leitura dos índices no WebGL2: a vista de arame já aparece certa, e o navegador ainda acusa um erro. Dos outros vermelhos, a maioria espera a GPU por software compilar, e a troca de nível de um terreno no WebGPU muda pixels de verdade.
 
 #### Description
 
