@@ -45,6 +45,10 @@ class PluginsApp final : public haylen::core::Application {
             dropTheBall(engine);
         }
 
+        void fixedUpdate(haylen::core::Engine&, float stepSeconds) override {
+            world->step(stepSeconds);
+        }
+
         void update(haylen::core::Engine& engine, float deltaSeconds) override {
             elapsed += deltaSeconds;
             if (elapsed > kFallSeconds) {
@@ -126,11 +130,12 @@ class PluginsApp final : public haylen::core::Application {
         void dropTheBall(haylen::core::Engine& engine) {
             using haylen::physics2d::Body2D;
             using haylen::physics2d::CollisionShape2D;
-            const std::shared_ptr<haylen::physics2d::PhysicsWorld2D> world = engine.getService<haylen::physics2d::Physics2DPlugin>().getWorld(*getWorld());
+            world = engine.getService<haylen::physics2d::Physics2DPlugin>().getWorld(*getWorld());
             static_cast<void>(world->addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{kFloorSize}), .position = kFloor}));
             ball = world->addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{kRadius})});
         }
 
+        std::shared_ptr<haylen::physics2d::PhysicsWorld2D> world;
         haylen::physics2d::Body2D ball;
         float elapsed = 0.0F;
     };
