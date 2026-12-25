@@ -137,8 +137,8 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_open_file(const char* name, const std::uint
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::OpenedFiles::open(name, buffers, count); });
 }
 
-EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(double element, int action, int selectionStart, int selectionEnd, const char* text) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action), .selectionStart = static_cast<std::uint32_t>(selectionStart), .selectionEnd = static_cast<std::uint32_t>(selectionEnd), .text = text}); });
+EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(std::uint64_t element, int action, int selectionStart, int selectionEnd, const char* text) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = element, .action = static_cast<haylen::platform::AccessibilityElement::Action>(action), .selectionStart = static_cast<std::uint32_t>(selectionStart), .selectionEnd = static_cast<std::uint32_t>(selectionEnd), .text = text}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_resolve(double call, int ok, const char* json, const std::uint32_t* buffers, int count) {
