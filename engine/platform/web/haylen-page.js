@@ -1578,16 +1578,15 @@ class HaylenAccessibilityRecords {
     }
 
     number(size) {
-        let value = 0;
-        if (size === 1) {
-            value = this.view.getUint8(this.offset);
-        } else if (size === 4) {
-            value = this.view.getUint32(this.offset, true);
-        } else {
-            value = Number(this.view.getBigUint64(this.offset, true));
-        }
-
+        const value = size === 1 ? this.view.getUint8(this.offset) : this.view.getUint32(this.offset, true);
         this.offset += size;
+        return value;
+    }
+
+    // An id takes all of its 64 bits, more than a number of JavaScript holds exactly, so it stays a `BigInt` on its way through the page and back to the engine.
+    id() {
+        const value = this.view.getBigUint64(this.offset, true);
+        this.offset += 8;
         return value;
     }
 
@@ -1604,11 +1603,11 @@ class HaylenAccessibilityRecords {
         return value;
     }
 
-    list(size) {
+    list(read) {
         const count = this.number(4);
         const values = [];
         for (let index = 0; index < count; ++index) {
-            values.push(this.number(size));
+            values.push(read());
         }
 
         return values;
@@ -1616,8 +1615,8 @@ class HaylenAccessibilityRecords {
 
     readChanges() {
         const replaces = this.number(1) !== 0;
-        const focused = this.number(8);
-        const removed = this.list(8);
+        const focused = this.id();
+        const removed = this.list(() => this.id());
         const count = this.number(4);
         const elements = [];
         for (let index = 0; index < count; ++index) {
@@ -1628,8 +1627,8 @@ class HaylenAccessibilityRecords {
     }
 
     readElement() {
-        const id = this.number(8);
-        const parent = this.number(8);
+        const id = this.id();
+        const parent = this.id();
         const order = this.number(4);
         const bounds = [this.decimal(), this.decimal(), this.decimal(), this.decimal()];
         const offset = [this.decimal(), this.decimal()];
@@ -1638,14 +1637,14 @@ class HaylenAccessibilityRecords {
         const actions = this.number(1);
         const live = HaylenAccessibilityMirror.kLive[this.number(1)];
         const clipsChildren = this.number(1) !== 0;
-        const nativeView = this.number(8);
+        const nativeView = this.id();
         const roleDescription = this.text();
         const label = this.text();
         const value = this.text();
         const hint = this.text();
-        const characterStarts = this.list(4);
-        const wordStarts = this.list(4);
-        const lineStarts = this.list(4);
+        const characterStarts = this.list(() => this.number(4));
+        const wordStarts = this.list(() => this.number(4));
+        const lineStarts = this.list(() => this.number(4));
         const selectionStart = this.number(4);
         const selectionEnd = this.number(4);
         return { id, parent, order, bounds, offset, role, states, actions, live, clipsChildren, nativeView, roleDescription, label, value, hint, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd };
@@ -1695,13 +1694,13 @@ class HaylenAccessibilityMirror {
         this.assertive = null;
         this.nodes = new Map();
         this.scale = 0;
-        this.focused = 0;
+        this.focused = 0n;
         // The text that each live region is about to say.
         this.announcements = new Map();
     }
 
     act(id, action, selectionStart = 0, selectionEnd = 0, text = "") {
-        this.page.callEngine("haylen_web_accessibility_action", ["number", "number", "number", "number", "string"], [id, action, selectionStart, selectionEnd, text]);
+        this.page.callEngine("haylen_web_accessibility_action", ["bigint", "number", "number", "number", "string"], [id, action, selectionStart, selectionEnd, text]);
     }
 
     // The place in UTF-16 units of the value where a character starts, where the count of the characters is the end of the value.
@@ -1891,7 +1890,7 @@ class HaylenAccessibilityMirror {
         set(node, "aria-disabled", element.states & states.disabled ? "true" : null);
         set(node, "aria-busy", element.states & states.busy ? "true" : null);
         set(node, "tabindex", element.actions & HaylenAccessibilityMirror.kActions.focus && !editable ? -1 : null);
-        set(node, "aria-owns", element.nativeView !== 0 ? HaylenNativeViews.wrapperId(element.nativeView) : null);
+        set(node, "aria-owns", element.nativeView !== 0n ? HaylenNativeViews.wrapperId(element.nativeView) : null);
         if (editable) {
             this.describeField(node, element);
         } else if (node.haylenField !== null) {
@@ -1942,7 +1941,11 @@ class HaylenAccessibilityMirror {
     static compare(node, other) {
         const element = node.haylenElement;
         const sibling = other.haylenElement;
-        return element.order !== sibling.order ? element.order - sibling.order : element.id - sibling.id;
+        if (element.order !== sibling.order) {
+            return element.order - sibling.order;
+        }
+
+        return element.id < sibling.id ? -1 : 1;
     }
 
     // The positions of a longest run of growing ranks among the positions given in their order, found by patience sorting.
@@ -1999,7 +2002,7 @@ class HaylenAccessibilityMirror {
 
     // Puts the children of a parent in their order with the elements that join it and moves only the children that must move, so the child with the focus of the page stays where it is and the browser keeps the focus without the mirror giving it again. The children of the root lie in the layer past its live regions, and the children of an element in its content box, where a child that leaves for another parent stays until that parent takes it.
     arrange(parentId, joining) {
-        const holder = parentId === 0 ? this.layer : this.nodes.get(parentId).haylenContent;
+        const holder = parentId === 0n ? this.layer : this.nodes.get(parentId).haylenContent;
         const children = [];
         for (let child = holder.firstChild; child !== null; child = child.nextSibling) {
             if (child.haylenElement !== undefined && child.haylenElement.parent === parentId) {
@@ -2108,7 +2111,7 @@ class HaylenAccessibilityMirror {
         this.layer = null;
         this.nodes.clear();
         this.scale = 0;
-        this.focused = 0;
+        this.focused = 0n;
     }
 
     // Texts that come together are said together, while a text that interrupts takes the place of the one before it.
