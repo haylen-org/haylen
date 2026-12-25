@@ -238,6 +238,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/TextMesher3DTests.cpp
   3d/graphics/TextPath3DTests.cpp
   3d/graphics/MeshLevels3DTests.cpp
+  3d/graphics/TexturePatches3DTests.cpp
   3d/graphics/TextureLevels3DTests.cpp
   3d/graphics/TimeOfDayComponent3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp

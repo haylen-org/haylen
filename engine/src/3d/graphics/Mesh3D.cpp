@@ -22,6 +22,7 @@
 #include "3d/graphics/MeshStream3D.hpp"
 #include "3d/graphics/RepeatSizes3D.hpp"
 #include "3d/graphics/ShadowVolume3D.hpp"
+#include "3d/graphics/TexturePatches3D.hpp"
 #include "3d/graphics/VertexLayout3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
@@ -61,6 +62,7 @@ struct Mesh3D::State final : graphics::Device::Content {
     std::uint64_t boundsChange = 0;
     bool placed = false;
     RepeatSizes3D repeatSizes;
+    TexturePatches3D texturePatches;
     std::optional<DrawRange> drawRange;
     std::unique_ptr<MeshPicking3D> picking;
 
@@ -162,6 +164,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     std::tie(state->box, state->sphere) = options.bounds ? measureBox(*options.bounds) : MeshData3D::computeBounds(data.positions);
     if (!options.dynamic) {
         state->repeatSizes = RepeatSizes3D(data);
+        state->texturePatches = TexturePatches3D(data);
     }
 
     const Mesh3D mesh(state);
@@ -750,6 +753,10 @@ float Mesh3D::getRepeatSize(std::uint32_t material, int set) const noexcept {
     return state->repeatSizes.find(material, set);
 }
 
+std::span<const TexturePatch3D> Mesh3D::getTexturePatches(std::uint32_t material) const noexcept {
+    return state->texturePatches.find(material);
+}
+
 bool Mesh3D::isSkinned() const noexcept {
     return state->deformation.jointCount > 0;
 }
@@ -819,6 +826,7 @@ void Mesh3D::exchange(const Mesh3D& other, std::uint32_t level) const {
     std::swap(state->submeshes, theirs.submeshes);
     std::swap(state->lods, theirs.lods);
     std::swap(state->repeatSizes, theirs.repeatSizes);
+    std::swap(state->texturePatches, theirs.texturePatches);
     std::swap(state->contourNormals, theirs.contourNormals);
     std::swap(state->barycentrics, theirs.barycentrics);
     std::swap(state->deformation, theirs.deformation);

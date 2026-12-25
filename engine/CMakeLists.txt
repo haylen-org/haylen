@@ -2236,6 +2236,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TargetDepth3D.cpp
     src/3d/graphics/TemporalAntialiasing3D.cpp
     src/3d/graphics/Text3D.cpp
+    src/3d/graphics/TexturePatches3D.cpp
     src/3d/graphics/TextComponent3D.cpp
     src/3d/graphics/TextMesher3D.cpp
     src/3d/graphics/TextPath3D.cpp

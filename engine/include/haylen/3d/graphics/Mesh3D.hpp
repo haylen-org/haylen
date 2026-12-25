@@ -13,6 +13,7 @@
 
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/TexturePatch3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
@@ -272,6 +273,9 @@ class Mesh3D final {
 
     // How many meters one repeat of a set of texture coordinates, 0 or 1, covers on the triangles of a material slot, within which nine tenths of their area stay as the mesh was made. The size tells how many pixels of the screen a texture covers, such as for `graphics::Device::requestLevels`. It is infinite where the triangles show one point of a texture, for a slot or a set that the mesh lacks and for a dynamic mesh, whose vertices change.
     [[nodiscard]] float getRepeatSize(std::uint32_t material, int set) const noexcept;
+
+    // The runs of triangles of a material slot of the first level, with their places in the space of the mesh as it was made and in its texture coordinates, or none for a slot or texture coordinates that the mesh lacks and for a dynamic mesh.
+    [[nodiscard]] std::span<const TexturePatch3D> getTexturePatches(std::uint32_t material) const noexcept;
 
     [[nodiscard]] bool isSkinned() const noexcept;
     [[nodiscard]] bool hasMorphTargets() const noexcept;
