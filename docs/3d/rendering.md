@@ -73,7 +73,7 @@ Unlit and lit surfaces with their base color texture and their normals belong to
 
 ### Two programs for the effects of the world
 
-Most surfaces show no fog, no decal and no probe, and the code of these effects is more than half of the program of a lit surface, which a modest phone pays for in every pixel. So each surface has two programs, and the renderer picks one for each draw:
+Most surfaces show no fog, no decal and no probe, and the code of these effects is more than half of the program of a lit surface, which a modest phone pays for in every pixel. So most surfaces have two programs, and the renderer picks one for each draw:
 
 - The smaller program draws a surface that none of the effects of `worldEffects` reaches. It reads the lights, the shadows, the sky and the light of the screen, and holds nothing of those effects.
 - The larger program, the variant of `worldeffects`, draws a surface in a view with fog, with a volume of fog or with air, and a lit surface whose bounds a decal, a probe, a rectangle or disk light, or a light with a profile or a cookie reaches.
@@ -82,7 +82,9 @@ The instances that an effect reaches draw apart from those that it does not, so 
 
 A game that runs never waits for the larger program. The first effect of a view shows once its programs compiled, and the view goes on without it until then, with every other light still shining, as [what comes to a view on the screen](performance.md#what-comes-to-a-view-on-the-screen) describes. Preparing a world that holds the effects with [`graphics3d.prepareAsync`](../lua-api/graphics3d.md#graphics3dprepareasyncworld-camera-options) compiles them ahead.
 
-The second program makes about twice as many variants of the passes that draw color, and none of the G-buffer, the shadows, the outlines and the revealage. The shader of the standard materials holds 61412 variants with every feature, of which 29792 come with `worldEffects`, and an app that lists `shadows` and `materialTextures` carries 17 of them, or 31 with `worldEffects`. An app that shows none of these effects leaves the feature out of its list.
+Two kinds of surfaces keep one program, which always holds the effects. The [transmissive surfaces](materials.md#transmission-and-refraction) pay most of their cost for the light behind them, so a smaller program would save them little, and the light that a surface [adds over 2D](#views-and-2d-canvases) draws in few views.
+
+The second program adds variants to the passes that draw color, and none to the G-buffer, the shadows, the outlines and the revealage. The shader of the standard materials holds 49092 variants with every feature, of which 17472 come with `worldEffects`, and an app that lists `shadows` and `materialTextures` carries 17 of them, or 31 with `worldEffects`. An app that shows none of these effects leaves the feature out of its list.
 
 ### The shaders of an app
 

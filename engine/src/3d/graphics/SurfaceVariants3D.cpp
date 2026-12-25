@@ -581,7 +581,8 @@ std::uint64_t SurfaceVariants3D::getColorBits(const ViewState3D& view, const Dra
         bits |= SurfaceBits3D::kSoftBit;
     }
 
-    if (readsWorldEffects(view, draw, material, bits)) {
+    const bool holdsEffects = adds || (bits & SurfaceBits3D::kTransmissionBit) != 0;
+    if (!holdsEffects && readsWorldEffects(view, draw, material, bits)) {
         bits |= SurfaceBits3D::kWorldEffectsBit;
     }
 
@@ -592,7 +593,7 @@ std::uint64_t SurfaceVariants3D::getColorBits(const ViewState3D& view, const Dra
     return bits;
 }
 
-// The fog lies in front of every surface whose material takes it, and the other effects of the world reach the lit surfaces alone. A view that prepares draws every surface through the larger programs, and one whose effects left keeps them until the others are ready. A raw shader holds the fog in all of its programs.
+// The fog lies in front of every surface whose material takes it, and the other effects of the world reach the lit surfaces alone. A view that prepares draws every surface through the larger programs, and one whose effects left keeps them until the others are ready. A raw shader holds the fog in all of its programs, and the programs of the added light and of the transmissive surfaces hold every effect.
 bool SurfaceVariants3D::readsWorldEffects(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, std::uint64_t bits) const {
     if (material.hasRawShader()) {
         return false;

@@ -1337,7 +1337,7 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
     }
     vec4 light_color = haylen_light_color(index);
     vec3 cookie = vec3(1.0);
-    if (HAYLEN_WORLD_EFFECTS) {
+    if (kHaylenWorldEffects) {
         if (type == 1 && extra.x > 0.5) {
             fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, direction.xyz, extra.y);
         }
@@ -1657,7 +1657,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 
         if (haylen_light_type(direction) == 0) {
             vec3 color = haylen_light_color(index).rgb;
-            if (HAYLEN_WORLD_EFFECTS) {
+            if (kHaylenWorldEffects) {
                 color *= haylen_light_cookie(direction, p);
             }
             HaylenLobes widened = lobes;
@@ -1731,7 +1731,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 
             lobes.highlight = details.x;
             if (haylen_light_type(direction) >= 5) {
-                if (HAYLEN_WORLD_EFFECTS) {
+                if (kHaylenWorldEffects) {
                     direct += haylen_light_area(light, lobes, n, v, p);
                 }
             } else {
@@ -1755,7 +1755,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
     }
 #ifndef HAYLEN_SIMPLE
-    if (HAYLEN_WORLD_EFFECTS) {
+    if (kHaylenWorldEffects) {
         if (haylen_environment.w > 0.5) {
             sky = haylen_cover_sky(sky, p, reflected, roughness);
 #ifdef HAYLEN_LAYERS
@@ -1769,7 +1769,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
 
     // The light of the probes around the point takes the place of the ambient light by the share of their grids.
-    if (HAYLEN_WORLD_EFFECTS) {
+    if (kHaylenWorldEffects) {
         if (haylen_screen_light.z > 0.5) {
             vec3 probes_front;
             vec3 probes_back;

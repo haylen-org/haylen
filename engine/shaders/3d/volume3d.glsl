@@ -107,6 +107,7 @@ layout(binding=2) uniform texture2D volume3d_transfer;
 @sampler_type volume3d_texel_sampler nonfiltering
 layout(binding=1) uniform sampler volume3d_texel_sampler;
 
+@include_block haylen_world_effects3d
 @include_block haylen_shadings3d
 @include_block haylen_view3d
 @include_block haylen_gamut3d
@@ -388,7 +389,7 @@ vec3 volume_light(vec3 p, vec3 v) {
             lit = mix(lit, haylen_sample_sun_shadow(shadow, p, -direction.xyz, -direction.xyz, 1.0), color.a);
         }
 #endif
-        if (HAYLEN_WORLD_EFFECTS) {
+        if (kHaylenWorldEffects) {
             color.rgb *= haylen_light_cookie(direction, p);
         }
         direct += haylen_direct_light(lobes, volume_normal, v, -direction.xyz, color.rgb, lit);
@@ -418,7 +419,7 @@ vec3 volume_light(vec3 p, vec3 v) {
             vec3 toward = haylen_light_position(light).xyz - p;
             toward /= max(length(toward), 0.0001);
             if (haylen_light_type(direction) >= 5) {
-                if (HAYLEN_WORLD_EFFECTS) {
+                if (kHaylenWorldEffects) {
                     direct += haylen_light_area(light, lobes, toward, v, p);
                 }
             } else {
@@ -434,7 +435,7 @@ vec3 volume_light(vec3 p, vec3 v) {
     }
 
     // The light of the grids of light probes around the point takes the place of the light of the sky by their share.
-    if (HAYLEN_WORLD_EFFECTS) {
+    if (kHaylenWorldEffects) {
         vec3 before;
         vec3 behind;
         float left = haylen_grid_light(cluster, p, vec3(0.0), volume_normal, before, behind);
@@ -581,7 +582,7 @@ void main() {
 
     // The fog of the view lies in front of the mean of the places that show, so it stays even along a deep volume and between two clouds behind each other.
     vec4 fogged = vec4(light, covered);
-    if (HAYLEN_WORLD_EFFECTS) {
+    if (kHaylenWorldEffects) {
         fogged = haylen_fog_surface(fogged, volume_world_place.xyz + ray.direction * centered, 1.0);
     }
     haylen_frag_color = vec4(haylen_view_light(fogged.rgb) * fogged.a, fogged.a);
@@ -598,6 +599,6 @@ void main() {
 // A volume blends over what lies behind it and reads the depth of the opaque surfaces, so it draws lit or unlit in the views, in those whose camera clears only its depth with `additive`, and in the mask of outlines, which a pick draws too.
 @variants surface3d (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
 @variants surface3d (coverage) (fragdepth) (soft) [logdepth] [worldeffects]
-@variants surface3d (additive) (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
-@variants surface3d (additive) (coverage) (fragdepth) (soft) [logdepth] [worldeffects]
+@variants surface3d (additive) (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
+@variants surface3d (additive) (coverage) (fragdepth) (soft) [logdepth]
 @variants surface3d (outline) (coverage) (fragdepth) [logdepth]

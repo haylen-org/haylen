@@ -22,6 +22,6 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 @variants surface3d [normal] [uv] [soft] [worldeffects]
-@variants surface3d (lit) (normal) [uv] (shadows) (occlusion) (transmission) [worldeffects]
+@variants surface3d (lit) (normal) [uv] (shadows) (occlusion) (transmission)
 @variants surface3d (gbuffer) [normal] [uv] [motion]
 @variants surface3d (caster) [uv]

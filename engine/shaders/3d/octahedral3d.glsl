@@ -225,8 +225,8 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 // The impostor takes texture coordinates and normals, writes the depth of the point it shows in every pass, and cuts its outline by its mask in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends, and a blended impostor draws with the variants of `additive` in a view whose camera clears only its depth. A surface that writes its depth draws the two eyes of a headset one after the other, so no variant takes `stereo`.
 @variants surface3d (lit) (normal) (uv) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] (fragdepth) [worldeffects]
 @variants surface3d (uv) [mask] [logdepth] (fragdepth) [worldeffects]
-@variants surface3d (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] (fragdepth) [worldeffects]
-@variants surface3d (additive) (uv) [logdepth] (fragdepth) [worldeffects]
+@variants surface3d (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] (fragdepth)
+@variants surface3d (additive) (uv) [logdepth] (fragdepth)
 @variants surface3d (gbuffer) (normal) (uv) [mask] [motion] [logdepth] (fragdepth)
 @variants surface3d (caster) (uv) [mask] [depthmoments] (fragdepth)
 @variants surface3d (caster) (transmittance) (uv) (fragdepth)

@@ -101,14 +101,14 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 // The points blend over what lies behind them, so they take the variants of the view, lit or unlit, those of `additive` in a view whose camera clears only its depth, the revealage, the mask of outlines, which a pick draws too, and the transmittance map of the shadows, and those of the views of two eyes that a pass draws at once with `stereo`.
 @variants surface3d (coverage) (lit) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
 @variants surface3d (coverage) (uv) (color) [logdepth] [worldeffects]
-@variants surface3d (additive) (coverage) (lit) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
-@variants surface3d (additive) (coverage) (uv) (color) [logdepth] [worldeffects]
+@variants surface3d (additive) (coverage) (lit) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
+@variants surface3d (additive) (coverage) (uv) (color) [logdepth]
 @variants surface3d (coverage) (reveal) (uv) (color) [logdepth]
 @variants surface3d (coverage) (outline) (uv) (color) [logdepth]
 @variants surface3d (coverage) (caster) (transmittance) (uv) (color)
 @variants surface3d (stereo) (coverage) (lit) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
 @variants surface3d (stereo) (coverage) (uv) (color) [logdepth] [worldeffects]
-@variants surface3d (stereo) (additive) (coverage) (lit) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
-@variants surface3d (stereo) (additive) (coverage) (uv) (color) [logdepth] [worldeffects]
+@variants surface3d (stereo) (additive) (coverage) (lit) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
+@variants surface3d (stereo) (additive) (coverage) (uv) (color) [logdepth]
 @variants surface3d (stereo) (coverage) (reveal) (uv) (color) [logdepth]
 @variants surface3d (stereo) (coverage) (outline) (uv) (color) [logdepth]

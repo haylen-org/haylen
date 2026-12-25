@@ -46,6 +46,6 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 
 // The lines draw unlit and blended in the views alone, on skinned and morphed characters too, and leave the depth, the G-buffer and the shadows to the surface.
 @variants surface3d (barycentric) [mask] [logdepth] [skin] [morph] [worldeffects]
-@variants surface3d (additive) (barycentric) [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (additive) (barycentric) [logdepth] [skin] [morph]
 @variants surface3d (stereo) (barycentric) [mask] [logdepth] [skin] [morph] [worldeffects]
-@variants surface3d (stereo) (additive) (barycentric) [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (stereo) (additive) (barycentric) [logdepth] [skin] [morph]
