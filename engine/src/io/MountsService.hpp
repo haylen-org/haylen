@@ -5,13 +5,10 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/io/MountsProvider.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageClient.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::io {
 
@@ -20,7 +17,7 @@ class MountedPackage;
 // The provider of `haylen.io.Mounts`, which mounts the packages of plugins over the package of the app that an engine plays. A mount ends once it is removed or its owner ends, and every mount ends with the service.
 class MountsService final : public MountsProvider {
   public:
-    MountsService(MountedPackage& target, const core::LifetimesService& owners);
+    MountsService(MountedPackage& target, const core::Owners& value);
 
     HaylenHandle add(std::string_view name, PackageClient files, HaylenOwner owner) override;
     HaylenHandle addPath(std::string_view path, HaylenOwner owner) override;
@@ -28,7 +25,7 @@ class MountsService final : public MountsProvider {
 
   private:
     MountedPackage& package;
-    const core::LifetimesService& lifetimes;
+    core::Owners owners;
     core::OwnedEntries<std::shared_ptr<const Package>> entries;
 };
 

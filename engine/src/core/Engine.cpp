@@ -187,8 +187,8 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.snapshotsService = std::make_unique<SnapshotsService>(current.snapshots, lifetimes);
     current.snapshotStoresService = std::make_unique<SnapshotStoresService>(current.events, lifetimes);
     current.filesService = std::make_unique<io::FilesService>(current.package);
-    current.mountsService = std::make_unique<io::MountsService>(current.package, lifetimes);
-    current.fileSystemsService = std::make_unique<io::FileSystemsService>(current.package, lifetimes);
+    current.mountsService = std::make_unique<io::MountsService>(current.package, Owners(current.kernel));
+    current.fileSystemsService = std::make_unique<io::FileSystemsService>(current.package, Owners(current.kernel));
     current.assetTypesService = std::make_unique<assets::TypesService>(*current.assets, Owners(current.kernel));
     current.assetsService = std::make_unique<assets::AssetsService>(*current.assets, Owners(current.kernel));
     current.packSourcesService = std::make_unique<content::PackSourcesService>(*current.content, *current.jobs, Owners(current.kernel));

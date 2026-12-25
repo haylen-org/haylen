@@ -6,15 +6,15 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "io/ContractPackage.hpp"
 #include "io/MountedPackage.hpp"
 
 namespace haylen::io {
 
-FileSystemsService::FileSystemsService(MountedPackage& target, const core::LifetimesService& owners) : package(target), lifetimes(owners), entries([&target](const std::shared_ptr<const Package>& fileSystem) { target.unmountFileSystem(*fileSystem); }) {}
+FileSystemsService::FileSystemsService(MountedPackage& target, const core::Owners& value) : package(target), owners(value), entries([&target](const std::shared_ptr<const Package>& fileSystem) { target.unmountFileSystem(*fileSystem); }) {}
 
 HaylenHandle FileSystemsService::add(std::string_view scheme, std::string_view name, PackageClient files, HaylenOwner owner) {
     if (name.empty()) {
@@ -28,7 +28,7 @@ HaylenHandle FileSystemsService::add(std::string_view scheme, std::string_view n
     }
 
     // The engine takes the file system only once the mount cannot fail, so a refused one stays with its plugin.
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const core::Lifetime lifetime = owners.toLifetime(owner);
     auto fileSystem = std::make_shared<const ContractPackage>(files, std::string(name));
     package.mountFileSystem(std::string(scheme), fileSystem);
     return entries.add(std::move(fileSystem), lifetime);

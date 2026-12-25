@@ -7,22 +7,22 @@
 #include <system_error>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "io/ContractPackage.hpp"
 #include "io/MountedPackage.hpp"
 
 namespace haylen::io {
 
-MountsService::MountsService(MountedPackage& target, const core::LifetimesService& owners) : package(target), lifetimes(owners), entries([&target](const std::shared_ptr<const Package>& layer) { target.unmount(*layer); }) {}
+MountsService::MountsService(MountedPackage& target, const core::Owners& value) : package(target), owners(value), entries([&target](const std::shared_ptr<const Package>& layer) { target.unmount(*layer); }) {}
 
 HaylenHandle MountsService::add(std::string_view name, PackageClient files, HaylenOwner owner) {
     if (name.empty()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A mounted package needs a name, which messages about its files name, such as \"castle-mod\".");
     }
 
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const core::Lifetime lifetime = owners.toLifetime(owner);
     auto layer = std::make_shared<const ContractPackage>(files, std::string(name));
     package.mount(layer);
     return entries.add(std::move(layer), lifetime);
@@ -39,7 +39,7 @@ HaylenHandle MountsService::addPath(std::string_view path, HaylenOwner owner) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No package is at \"{}\". Mount a folder or a zip file with the files of a package, such as \"content/textures/hero.png\".", path));
     }
 
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const core::Lifetime lifetime = owners.toLifetime(owner);
     std::shared_ptr<const Package> layer = Package::openForeign(place);
     package.mount(layer);
     return entries.add(std::move(layer), lifetime);
