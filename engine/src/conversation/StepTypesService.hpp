@@ -1,16 +1,14 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/conversation/StepTypeClient.hpp"
 #include "haylen/conversation/StepTypesProvider.hpp"
 #include "haylen/core/Connection.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::conversation {
 class Extensions;
@@ -24,8 +22,8 @@ class StepTypesService final : public StepTypesProvider {
     explicit StepTypesService(Extensions& target) noexcept : extensions(target) {}
 
     // Takes the owners of the kernel, which turn the owners of the contract into the owners of the kinds of steps, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(std::string_view key, StepTypeClient type, HaylenOwner owner) override;
@@ -33,7 +31,7 @@ class StepTypesService final : public StepTypesProvider {
 
   private:
     Extensions& extensions;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::map<HaylenHandle, core::Connection> added;
     HaylenHandle next = 1;
 };

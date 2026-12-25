@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -15,6 +14,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::conversation {
 
@@ -164,7 +164,7 @@ std::shared_ptr<const Conversation> ConversationsService::read(std::string_view 
 // The walks whose owners ended leave with every new one, so the handles never pile up.
 HaylenHandle ConversationsService::add(std::shared_ptr<ConversationState> state, HaylenOwner owner) {
     std::erase_if(walks, [](const auto& entry) { return entry.second->owner.isEnded(); });
-    auto walk = std::make_unique<Walk>(Walk{.state = std::move(state), .owner = engine->getKernel().getLifetimes().toLifetime(owner), .commands = {}});
+    auto walk = std::make_unique<Walk>(Walk{.state = std::move(state), .owner = core::Owners(engine->getKernel()).toLifetime(owner), .commands = {}});
     Walk& added = *walk;
 
     // The walk holds the state, so the listener never outlives what it writes into.

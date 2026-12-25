@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/conversation/Extensions.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -22,7 +21,7 @@ HaylenHandle StepTypesService::add(std::string_view key, StepTypeClient type, Ha
 
     core::Connection connection;
     try {
-        connection = extensions.addStepType(key, std::move(runner), lifetimes->toLifetime(owner));
+        connection = extensions.addStepType(key, std::move(runner), owners->toLifetime(owner));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }

@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/conversation/Extensions.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -30,7 +29,7 @@ HaylenHandle FunctionsService::add(std::string_view name, FunctionClient functio
 
     core::Connection connection;
     try {
-        connection = extensions.addFunction(name, std::move(answer), lifetimes->toLifetime(owner));
+        connection = extensions.addFunction(name, std::move(answer), owners->toLifetime(owner));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
