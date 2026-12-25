@@ -7,7 +7,7 @@
 
 namespace haylen::platform {
 
-RuntimePlugin::RuntimePlugin(std::string_view runtime, RuntimeCapabilities& value) : id(std::format("haylen.platform.{}", runtime)), capabilities(value) {}
+RuntimePlugin::RuntimePlugin(std::string_view runtime, RuntimeCapabilities& kept, core::LifetimesClient process) : id(std::format("haylen.platform.{}", runtime)), capabilities(kept), lifetimes(process) {}
 
 void RuntimePlugin::define(core::PluginDefinition& definition) {
     definition.setId(id);

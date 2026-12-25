@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -29,7 +30,7 @@ class CrashReportsServiceTest : public ::testing::Test {
     }
 
     [[nodiscard]] CrashReportsClient launch() {
-        auto runtime = std::make_unique<RuntimePlugin>("port", capabilities);
+        auto runtime = std::make_unique<RuntimePlugin>("port", capabilities, kernel.getLifetimes().getClient());
         CrashReportsService::install(*runtime);
         core::PluginSet set(kernel);
         set.addBuiltIn(std::move(runtime));

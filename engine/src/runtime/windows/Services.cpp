@@ -104,7 +104,7 @@ void Services::provide(RuntimePlugin& runtime) {
         .frameOnMain = true});
     // clang-format on
     runtime.provide(port::Provision::of(mainThread));
-    runtime.provide(port::Provision::of(std::make_shared<sdl::windows::Messages>(Process::getCurrent().getKernel().getLifetimes().getClient())));
+    runtime.provide(port::Provision::of(std::make_shared<sdl::windows::Messages>(runtime.getLifetimes())));
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
     runtime.provide(port::Provision::of(displays));
@@ -125,7 +125,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
     openxr::Runtime::provide(runtime, {});
 
-    const auto makers = std::make_shared<NativeViewMakersService>(Process::getCurrent().getKernel().getLifetimes().getClient());
+    const auto makers = std::make_shared<NativeViewMakersService>(runtime.getLifetimes());
     const auto children = std::make_shared<ChildWindows>();
     // clang-format off
     const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{

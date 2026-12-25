@@ -962,7 +962,14 @@ target_include_directories(haylen-test-support PUBLIC "${CMAKE_CURRENT_LIST_DIR}
 haylen_enable_warnings(haylen-test-support)
 haylen_enable_coverage(haylen-test-support)
 
-add_executable(haylen-tests ${HAYLEN_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/HeldModifiers.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Window.cpp")
+add_executable(haylen-tests ${HAYLEN_TEST_SOURCES})
+# On Linux the tests start a process with the services of the platform, so they link the runtime of Linux whole but its entry, which holds the `main` of the apps. The other systems compile the parts of the platform layer that the tests reach.
+if(HAYLEN_PLATFORM STREQUAL "linux")
+  target_sources(haylen-tests PRIVATE "$<FILTER:$<TARGET_OBJECTS:haylen-runtime>,EXCLUDE,/runtime/linux/Main\\.cpp>")
+  haylen_link_runtime_platform(haylen-tests PRIVATE)
+else()
+  target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/HeldModifiers.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Window.cpp")
+endif()
 set_target_properties(haylen-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 # The tests export the variables that the drivers of a laptop with two GPUs read, like the player and the apps.
 if(WIN32)
@@ -1014,8 +1021,7 @@ if(WIN32)
 endif()
 # On Linux the tests also find the fonts of the system through fontconfig, where the system has it, tell the changes of the accessible elements as the assistive technologies of AT-SPI hear them, drive the desktop of a Wayland session on the compositor that "HAYLEN_TEST_WAYLAND_DISPLAY" names and run the decoder of GStreamer on the clip made for the tests in `data/video`, where the system has GStreamer and the plugins of the clip.
 if(HAYLEN_PLATFORM STREQUAL "linux")
-  target_sources(haylen-tests PRIVATE runtime/linux/FontsTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/linux/Fonts.cpp" runtime/linux/ToldElementsTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/linux/ToldElements.cpp" runtime/sdl/linux/WaylandDesktopTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDesktop.cpp" runtime/linux/VideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/runtime/linux/Gstreamer.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/linux/Signal.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/linux/VideoDecoder.cpp")
-  target_link_libraries(haylen-tests PRIVATE ${CMAKE_DL_LIBS})
+  target_sources(haylen-tests PRIVATE runtime/linux/FontsTests.cpp runtime/linux/ServicesTests.cpp runtime/linux/ToldElementsTests.cpp runtime/sdl/linux/WaylandDesktopTests.cpp runtime/linux/VideoDecoderTests.cpp)
 endif()
 # On Apple platforms the tests also read the list of the plugins of an app, find the fonts of the system through CoreText, turn the text of apps into strings of Foundation, format numbers, dates and lists through Foundation and push the frames of a plugin through its video stream, and on macOS they type into the view that edits the fields of the UI, which opens no window.
 if(APPLE)

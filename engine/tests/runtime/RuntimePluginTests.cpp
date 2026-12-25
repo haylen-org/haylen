@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -58,7 +59,7 @@ class RuntimePluginTest : public ::testing::Test {
 };
 
 TEST_F(RuntimePluginTest, ProvidesTheServicesOfTheCapabilitiesOfTheRuntime) {
-    auto runtime = std::make_unique<RuntimePlugin>("tests", capabilities);
+    auto runtime = std::make_unique<RuntimePlugin>("tests", capabilities, kernel.getLifetimes().getClient());
     runtime->provide(crashReports);
     const Reporter& reporter = launch(std::move(runtime));
 
@@ -70,7 +71,7 @@ TEST_F(RuntimePluginTest, ProvidesTheServicesOfTheCapabilitiesOfTheRuntime) {
 }
 
 TEST_F(RuntimePluginTest, LeavesACapabilityThatTheRuntimeLacksToTheSentenceOfItsDescription) {
-    const Reporter& reporter = launch(std::make_unique<RuntimePlugin>("tests", capabilities));
+    const Reporter& reporter = launch(std::make_unique<RuntimePlugin>("tests", capabilities, kernel.getLifetimes().getClient()));
     const CrashReportsClient reports = reporter.getReports();
 
     EXPECT_FALSE(kernel.provides("haylen.platform.CrashReports"));

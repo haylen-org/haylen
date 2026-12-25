@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/port/Provision.hpp"
 #include "runtime/RuntimeCapabilities.hpp"
@@ -23,8 +24,8 @@ class RuntimePlugin final : public core::Plugin {
         std::function<void()> end;
     };
 
-    // Keeps the instances of the capabilities of the runtime in those of its process.
-    RuntimePlugin(std::string_view runtime, RuntimeCapabilities& capabilities);
+    // Keeps the instances of the capabilities of the runtime in those of its process, whose lifetimes it hands the services.
+    RuntimePlugin(std::string_view runtime, RuntimeCapabilities& capabilities, core::LifetimesClient lifetimes);
 
     void define(core::PluginDefinition& definition) override;
     void stopProcess(core::Kernel& kernel) override;
@@ -37,6 +38,11 @@ class RuntimePlugin final : public core::Plugin {
     }
 
     [[nodiscard]] bool provides(std::string_view service) const noexcept;
+
+    // The lifetimes of the process, through which a registry that the runtime provides ends the entries of an owner. A runtime provides its services while the process starts, before `Process::getCurrent` finds it, so it takes them from here.
+    [[nodiscard]] core::LifetimesClient getLifetimes() const noexcept {
+        return lifetimes;
+    }
 
     // Keeps the instance of a capability for the process, which the calls of the system without a data pointer reach through `Process::getCapabilities`.
     template <typename T> void addCapability(std::shared_ptr<T> capability) {
@@ -55,6 +61,7 @@ class RuntimePlugin final : public core::Plugin {
 
     std::string id;
     RuntimeCapabilities& capabilities;
+    core::LifetimesClient lifetimes;
     std::vector<port::Provision> provisions;
     std::vector<std::unique_ptr<SystemObserver>> observers;
     Phases phases;

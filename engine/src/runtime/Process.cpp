@@ -45,7 +45,7 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
         throw std::logic_error("A process of the player runs already. Start one process at a time.");
     }
 
-    auto plugin = std::make_unique<RuntimePlugin>(value.name, capabilities);
+    auto plugin = std::make_unique<RuntimePlugin>(value.name, capabilities, kernel.getLifetimes().getClient());
     plugin->provide(systemState);
     plugin->provide(eventQueue);
     plugin->provide(nativeReplies);

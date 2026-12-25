@@ -141,7 +141,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     runtime.provide(port::Provision::of(audioRoute));
     openxr::Runtime::provide(runtime, {});
 
-    const auto makers = std::make_shared<NativeViewMakersService>(Process::getCurrent().getKernel().getLifetimes().getClient());
+    const auto makers = std::make_shared<NativeViewMakersService>(runtime.getLifetimes());
     const auto children = std::make_shared<X11ChildWindows>();
     // clang-format off
     const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{
