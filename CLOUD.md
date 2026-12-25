@@ -5,13 +5,13 @@
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
 | 🟢 | 🔶 AWS EC2 | One spot Windows machine of 32 vCPU, by the word of the owner of 2026-12-24, and nothing after it until January | About US$296 with US$36 of tax (Cost Explorer of 2026-12-23) | US$310 | 🟡 |
-| 🟢 | 🔷 Azure | The prepared Windows machine haylen-batch-windows, with main under MSVC and its tests | US$0.20 before the batch of today (the disk, estimate) | US$10 | 🟢 |
+| ⚪ | 🔷 Azure | None, the prepared Windows machine is deallocated | About US$5.80 (the disk and the batch of 529 minutes, estimate) | US$10 | 🟡 |
 | 🟢 | 🏠 Own Machines | The Mac, with the small checks of the streams | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | A Linux machine of 32 vCPU for one night, and the M4 Mac haylen-batch-mac3, at work since 2026-12-23 11:50 with the builds of main and of the branches, the engine and GPU tests, the captures and the shaders of the lines | €97.20 before tax: €26.10 for haylen-mac-1, €47.30 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-24 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-25 02:34, with the Linux machine, the spot Windows machine and the queue of the Windows laptop
+Last updated: 2026-12-25 05:08, with the end of the Azure batch and the matches between the Linux machine and the M4
 
 ## 🏃 Running Now
 
@@ -26,13 +26,13 @@ Last updated: 2026-12-25 02:34, with the Linux machine, the spot Windows machine
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day. Once the lines stop it runs a queue of about 110 jobs alone until 2026-12-28, each with a log of its own, by the word of the owner of 2026-12-24 | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the comparison of the GPU calls of the 3D renderer before and after its split, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
-| 🟢 | haylen-batch-linux | 🐧 Linux | POP2-HC-32C-64G with a volume of 400 GB | Hourly, by the word of the owner of 2026-12-24 | fr-par-2 | 2026-12-25 02:19 | 2026-12-25 10:19, by a timer that deletes it with its volume and address | The quick start on a clean machine, main and the branch of the UI in Debug, the consumers of KB-537, the sanitizers, the fuzzers, Release and the GPU tests on Mesa | €0.85 | €7 at most with its volume, estimate |
+| 🟢 | haylen-batch-linux | 🐧 Linux | POP2-HC-32C-64G with a volume of 400 GB | Hourly, by the word of the owner of 2026-12-24 | fr-par-2 | 2026-12-25 02:19 | 2026-12-25 10:19, by a timer that deletes it with its volume and address | The quick start on a clean machine, main and the branch of the UI in Debug, the consumers of KB-537, the nine matches of KB-578 with the M4, green, the sanitizers, the fuzzers, Release and the GPU tests on Mesa | €0.85 | €7 at most with its volume, estimate |
 
 ### 🔷 Azure
 
 | Status | Session | Platform | Machine type | Market | Region | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1 | On demand, the prepared VM | eastus2 | 2026-12-24 19:41 | 2026-12-25 03:43, by its own timer, extended once by two hours, and at most 12 hours in all with extensions | main `adff4e3d57` under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D 12, Direct3D 11, Vulkan and OpenGL, the tests of the tooling, then the window and UI tests, the installers of KB-537 and the benchmarks | US$0.64 | US$0.10 (estimate) |
+| ⚪ | None | | | | | | | | | |
 
 ### 🏠 Own Machines
 
@@ -73,7 +73,7 @@ Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner s
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | About US$296 with US$36 of tax | Cost Explorer of 2026-12-23 | About US$14 | No batch until January | About US$298 with the disks that stay |
-| 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate), without the batch of today | The disk of the deallocated VM | US$9.80 | A cap of 12 hours of the Windows machine, about US$7.70 | About US$9 with the disk |
+| 🟡 | 🔷 Azure | US$10 | About US$5.80 (estimate) | The disk and the 529 minutes of the batch of 2026-12-24 at US$0.64 an hour | About US$4.20 | At most 5 hours of the Windows machine | About US$7 with the disk |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟡 | Cache bucket | None set, the owner decides | About US$36 (estimate): US$10 for the 693 GB of today and US$26 for 5.8 million written objects | The size and the count of the bucket on 2026-12-24 at the list prices of Cloudflare R2 | | Runs of CI alone add to it | About US$36, and less in January, since the objects expire after 30 days |
@@ -110,6 +110,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟠 | 2026-12-24 19:41 | haylen-batch-windows | 🔷 Azure | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620 | 529 min | US$5.64 (estimate) | ✅ main under MSVC, 🟠 on Direct3D 12 only the suites without 3D, since its shaders of 3D were not compiled, 🟠 Vulkan whole with 656 passed, 52 skipped and 10 failed, 🟠 OpenGL but for the last tests that the end of the machine cut, ✅ on Direct3D 11 the path tracer, the bakes, the probes, the voxels, the volumes and the clouds after two fixes of their loops, ❌ on Vulkan the sky of a shader and the sky in tiles, ❌ on OpenGL a pass of two views that starts after layer 0, whose fix waits for the next AMD run | Local cache | ✅ deallocated, with no public address and no rule left, checked on 2026-12-25 04:34 |
 | 🟠 | 2026-12-22 | windows-laptop-main | 🏠 Own Machines | 🪟 Windows, 🎮 GPU | The Windows laptop, NVIDIA MX110 | About two days | US$0 | ✅ the GPU tests of 2D of `d2e2a2d52f` on four APIs, ❌ the last build of main stopped at 315 of 1960 without an error, since the processor held about a fifth of its speed | Local cache | not needed |
 | 🟠 | 2026-12-24 12:15 | ci-by-hand-c36 | ⚙️ CI | 🐧 Linux, 🤖 Android | GitHub | Not measured | Public repository | ✅ Clang-Tidy Rules, ✅ glTF Models, ❌ failures of other jobs of the runs 51582897321, 51582909426 and 51582915049, whose causes are fixed on main | Compiler cache of the bucket | not needed |
 | 🟠 | 2026-12-18 09:03 | haylen-batch-mac4 | 🟣 Scaleway | 🍎 macOS 27 | M2-M hourly | About 114 hours | About €19.30 | ✅ two self-hosted runners for the macOS jobs of the trains, ❌ it stood idle from 2026-12-20 02:03 to 2026-12-23 02:14 beside haylen-batch-mac3, about €28 for both, and its last job, the macOS tests of main, failed on the unused value of lighting3d.glsl that KB-764 fixes | | ✅ both runners unregistered, the server deleted on 2026-12-23 02:42 and the list of servers shows haylen-batch-mac3 alone |
