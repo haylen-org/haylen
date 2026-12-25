@@ -28,6 +28,21 @@ class SparseTiles final {
     // Throws `ContractError` of the rule `ImageWrite` for a region that cuts a tile or reaches one without memory. A level of the tail takes its pixels whole.
     void checkWrite(const Device::ImageWrite& write) const;
 
+    // Calls `visit` with the mip level, the column and the row of each tile that holds memory, and of the tail as `Device::TileBinding` names it.
+    template <typename Visit> void visitBound(const Visit& visit) const {
+        for (std::size_t level = 0; level < levels.size(); ++level) {
+            const Level& tiles = levels[level];
+            const bool tail = static_cast<int>(level) == layout.tailLevel;
+            const int columns = tail ? 1 : tiles.columns;
+            const int rows = tail ? 1 : tiles.rows;
+            for (int place = 0; place < columns * rows; ++place) {
+                if (bound[tiles.first + static_cast<std::size_t>(place)]) {
+                    visit(static_cast<int>(level), place % columns, place / columns);
+                }
+            }
+        }
+    }
+
     // How many tiles of the pool the image holds.
     [[nodiscard]] int getBoundCount() const noexcept {
         return boundCount;

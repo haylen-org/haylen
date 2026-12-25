@@ -88,6 +88,21 @@ struct Device::Native {
         BufferRules::Description description{};
     };
 
+    // An image that was destroyed while its tiles held memory, which the next binding of the pool takes back.
+    struct LeavingImage {
+        id<MTLTexture> texture = nil;
+        SparseTiles tiles;
+    };
+
+    // A sparse heap with how many of its tiles its images hold, which Metal does not tell and past which it leaves a tile without memory in silence. The images hold on to it once the pool itself is destroyed.
+    struct TilePoolEntry {
+        id<MTLHeap> heap = nil;
+        int tiles = 0;
+        int bound = 0;
+        std::size_t images = 0;
+        std::vector<LeavingImage> leaving;
+    };
+
     // An array view of the layers that a pass of several views draws into from a layer of a mip level.
     struct LayeredView {
         int mipLevel = 0;
@@ -106,6 +121,8 @@ struct Device::Native {
         std::vector<LayeredView> layered{};
         HaylenFrameHold* frame = nil;
         id<MTLTexture> chroma = nil;
+        std::optional<SparseTiles> tiles{};
+        std::shared_ptr<TilePoolEntry> pool{};
     };
 
     struct BlockSlot {
@@ -289,6 +306,13 @@ struct Device::Native {
     [[nodiscard]] static std::string checkWorkgroup(id<MTLComputePipelineState> state, MTLSize threads, std::string_view label);
     [[nodiscard]] static std::string describeFailure(NSError* error);
 
+    [[nodiscard]] id<MTLHeap> makeTileHeap(int tiles) const;
+    [[nodiscard]] static TileLayout readLayout(id<MTLTexture> texture, MTLSize tile);
+    [[nodiscard]] MTLSize getTileSize(PixelFormat format) const;
+    void mapTile(id<MTLResourceStateCommandEncoder> mapping, id<MTLTexture> texture, int mipLevel, int x, int y, bool bound) const;
+    void takeBack(id<MTLResourceStateCommandEncoder> mapping, TilePoolEntry& pool);
+    void retireImage(ImageEntry& entry) noexcept;
+    void letGo(std::shared_ptr<TilePoolEntry>& pool) noexcept;
     void releaseRetired(std::uint64_t completed);
     void collectQueries(bool failed);
     [[nodiscard]] CVMetalTextureCacheRef getTextureCache();
@@ -326,6 +350,10 @@ struct Device::Native {
     HandleTable<ProgramEntry> programs{"program"};
     HandleTable<PipelineEntry> pipelines{"pipeline"};
     HandleTable<QuerySetEntry> querySets{"set of queries"};
+    HandleTable<std::shared_ptr<TilePoolEntry>> tilePools{"tile pool"};
+
+    // The heap whose textures tell the layouts of sparse images, which hold no memory.
+    id<MTLHeap> layoutHeap = nil;
     std::shared_ptr<Compilations> compilations = std::make_shared<Compilations>();
     // The pipelines that the last landing took, whose storage the next landing reuses.
     std::vector<CompiledPipeline> landing;
@@ -485,6 +513,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     }
 
     const bool astcHdr = [metal supportsFamily:MTLGPUFamilyApple6];
+    made.sparseImages = [metal supportsFamily:MTLGPUFamilyApple6];
     const bool floats = [metal supportsFamily:MTLGPUFamilyApple7] || !apple;
     const bool floatFiltering = metal.supports32BitFloatFiltering;
     for (std::size_t index = 0; index < made.formats.size(); ++index) {
@@ -495,6 +524,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
             support.sample = compression == ImageInfo::Compression::Bc ? bc : apple && (compression != ImageInfo::Compression::AstcHdr || astcHdr);
             support.filter = support.sample;
             support.blockCopies = support.sample;
+            support.sparse = made.sparseImages && support.sample;
             continue;
         }
 
@@ -507,6 +537,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
         support.storage = !depth && (format != PixelFormat::Rgba8Srgb || apple);
         support.mipmaps = support.filter;
         support.compareFilter = depth;
+        support.sparse = made.sparseImages && !depth;
         support.sampleCounts = !wide || floatFiltering || !apple ? counts : std::uint8_t{1};
         support.sampledCounts = depth ? std::uint8_t{0} : static_cast<std::uint8_t>(support.sampleCounts & ~1U);
     }
@@ -1316,7 +1347,13 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
     Native::ImageEntry entry{.texture = nil, .description = ImageRules::check(desc, native->capabilities), .views = {}};
     @autoreleasepool {
-        entry.texture = [native->device newTextureWithDescriptor:native->describeImage(desc)];
+        MTLTextureDescriptor* described = native->describeImage(desc);
+        if (desc.kind == ImageKind::Sparse) {
+            entry.pool = native->tilePools.get(desc.tilePool.id);
+            entry.texture = [entry.pool->heap newTextureWithDescriptor:described];
+        } else {
+            entry.texture = [native->device newTextureWithDescriptor:described];
+        }
     }
 
     if (entry.texture == nil) {
@@ -1329,6 +1366,13 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
     if (desc.kind == ImageKind::Storage && desc.mipLevels > 1) {
         entry.levels = Native::makeLevels(entry.texture);
+    }
+
+    // The room of the images that leave holds every image of the pool, so none asks for memory as it goes.
+    if (entry.pool != nullptr) {
+        entry.tiles.emplace(entry.description, Native::readLayout(entry.texture, native->getTileSize(desc.format)));
+        entry.pool->leaving.reserve(entry.pool->leaving.size() + entry.pool->images + 1);
+        ++entry.pool->images;
     }
 
     RetireQueue<id>::Hold room = native->retired.hold(entry.levels == nil ? 1 : 2);
@@ -1496,12 +1540,112 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     return {view};
 }
 
-gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
-    return {};
+// Metal places the tail of an image itself and tells its place only of a texture, so the device makes one without memory.
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc& desc) const {
+    if (isLost() || desc.type != TextureType::Flat || !native->capabilities.getFormat(desc.format).sparse) {
+        return {};
+    }
+
+    if (native->layoutHeap == nil) {
+        native->layoutHeap = native->makeTileHeap(1);
+    }
+
+    @autoreleasepool {
+        const id<MTLTexture> texture = [native->layoutHeap newTextureWithDescriptor:native->describeImage(desc)];
+        return texture == nil ? TileLayout{} : Native::readLayout(texture, native->getTileSize(desc.format));
+    }
 }
 
-gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
-    SparseTiles::refuse();
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc& desc) {
+    if (isLost()) {
+        return {native->tilePools.reserve()};
+    }
+
+    SparseTiles::checkPool(desc, native->capabilities);
+    auto pool = std::make_shared<Native::TilePoolEntry>(Native::TilePoolEntry{.heap = native->makeTileHeap(desc.tiles), .tiles = desc.tiles, .leaving = {}});
+    if (pool->heap == nil) {
+        throw std::runtime_error(std::format("The GPU has no memory for the {} tiles of \"{}\".", desc.tiles, desc.label));
+    }
+
+    if (native->labels && !desc.label.empty()) {
+        pool->heap.label = Native::toText(desc.label);
+    }
+
+    RetireQueue<id>::Hold room = native->retired.hold();
+    const TilePool made{native->tilePools.add(std::move(pool), desc.kept.id)};
+    room.keep();
+    return made;
+}
+
+void Device::destroy(TilePool pool) noexcept {
+    if (std::optional<std::shared_ptr<Native::TilePoolEntry>> entry = native->tilePools.remove(pool.id)) {
+        native->letGo(*entry);
+    }
+}
+
+// The heap follows the hazards of its textures, so a tile that moves from one image to another waits for the draws that read it.
+id<MTLHeap> Device::Native::makeTileHeap(int tiles) const {
+    @autoreleasepool {
+        MTLHeapDescriptor* described = [MTLHeapDescriptor new];
+        described.type = MTLHeapTypeSparse;
+        described.storageMode = MTLStorageModePrivate;
+        described.hazardTrackingMode = MTLHazardTrackingModeTracked;
+        described.sparsePageSize = MTLSparsePageSize64;
+        described.size = static_cast<NSUInteger>(tiles) * kTileBytes;
+        return [device newHeapWithDescriptor:described];
+    }
+}
+
+MTLSize Device::Native::getTileSize(PixelFormat format) const {
+    return [device sparseTileSizeWithTextureType:MTLTextureType2D pixelFormat:Formats::toPixelFormat(format) sampleCount:1 sparsePageSize:MTLSparsePageSize64];
+}
+
+gpu::Device::TileLayout Device::Native::readLayout(id<MTLTexture> texture, MTLSize tile) {
+    const NSUInteger levels = texture.mipmapLevelCount;
+    const NSUInteger tail = std::min(texture.firstMipmapInTail, levels);
+    const int tiles = tail < levels ? static_cast<int>((texture.tailSizeInBytes + kTileBytes - 1) / kTileBytes) : 0;
+    return {.tileWidth = static_cast<int>(tile.width), .tileHeight = static_cast<int>(tile.height), .tailLevel = static_cast<int>(tail), .tailTiles = tiles};
+}
+
+void Device::Native::mapTile(id<MTLResourceStateCommandEncoder> mapping, id<MTLTexture> texture, int mipLevel, int x, int y, bool bound) const {
+    const MTLSparseTextureMappingMode mode = bound ? MTLSparseTextureMappingModeMap : MTLSparseTextureMappingModeUnmap;
+    const MTLRegion region = MTLRegionMake2D(static_cast<NSUInteger>(x), static_cast<NSUInteger>(y), 1, 1);
+    [mapping updateTextureMapping:texture mode:mode region:region mipLevel:static_cast<NSUInteger>(mipLevel) slice:0];
+}
+
+// The tiles of the images that were destroyed go back to the heap before others take them, since their textures live until the frames in flight finished.
+void Device::Native::takeBack(id<MTLResourceStateCommandEncoder> mapping, TilePoolEntry& pool) {
+    for (LeavingImage& image : pool.leaving) {
+        image.tiles.visitBound([&](int mipLevel, int x, int y) { mapTile(mapping, image.texture, mipLevel, x, y, false); });
+        retired.retire(image.texture, frameNumber);
+    }
+
+    pool.leaving.clear();
+}
+
+void Device::Native::retireImage(ImageEntry& entry) noexcept {
+    --entry.pool->images;
+    if (entry.tiles->getBoundCount() == 0) {
+        retired.retire(entry.texture, frameNumber);
+    } else {
+        entry.pool->bound -= entry.tiles->getBoundCount();
+        entry.pool->leaving.push_back({.texture = entry.texture, .tiles = std::move(*entry.tiles)});
+    }
+
+    letGo(entry.pool);
+}
+
+// The last one to hold a pool lets go of its heap and of the images whose tiles nothing takes any more.
+void Device::Native::letGo(std::shared_ptr<TilePoolEntry>& pool) noexcept {
+    if (pool.use_count() == 1) {
+        for (const LeavingImage& image : pool->leaving) {
+            retired.retire(image.texture, frameNumber);
+        }
+
+        retired.retire(pool->heap, frameNumber);
+    }
+
+    pool.reset();
 }
 
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
@@ -1809,11 +1953,12 @@ void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
     native->programs.continueAfter(losses, slots);
     native->pipelines.continueAfter(losses, slots);
     native->querySets.continueAfter(losses, slots);
+    native->tilePools.continueAfter(losses, slots);
     native->bundles.continueAfter(losses, slots);
 }
 
 std::size_t Device::getLastSlot() const noexcept {
-    return std::max({native->buffers.getLastSlot(), native->images.getLastSlot(), native->samplers.getLastSlot(), native->programs.getLastSlot(), native->pipelines.getLastSlot(), native->querySets.getLastSlot(), native->bundles.getLastSlot()});
+    return std::max({native->buffers.getLastSlot(), native->images.getLastSlot(), native->samplers.getLastSlot(), native->programs.getLastSlot(), native->pipelines.getLastSlot(), native->querySets.getLastSlot(), native->tilePools.getLastSlot(), native->bundles.getLastSlot()});
 }
 
 void Device::destroy(Buffer buffer) noexcept {
@@ -1826,6 +1971,11 @@ void Device::destroy(Buffer buffer) noexcept {
 void Device::destroy(Image image) noexcept {
     std::optional<Native::ImageEntry> entry = native->images.remove(image.id);
     if (!entry) {
+        return;
+    }
+
+    if (entry->tiles) {
+        native->retireImage(*entry);
         return;
     }
 
@@ -1863,8 +2013,6 @@ void Device::destroy(Sampler sampler) noexcept {
         native->retired.retire(entry->state, native->frameNumber);
     }
 }
-
-void Device::destroy(TilePool) noexcept {}
 
 void Device::destroy(QuerySet queries) noexcept {
     if (std::optional<Native::QuerySetEntry> entry = native->querySets.remove(queries.id)) {
@@ -1967,8 +2115,40 @@ void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, in
     }
 }
 
-void Device::bindTiles(std::span<const TileBinding>) {
-    SparseTiles::refuse();
+// The mappings run in the command buffer of the frame, so the frames before it read the tiles that they were recorded with. A binding that breaks the contract keeps the ones before it.
+void Device::bindTiles(std::span<const TileBinding> bindings) {
+    if (isLost()) {
+        return;
+    }
+
+    native->rules.bindTiles();
+    if (bindings.empty()) {
+        return;
+    }
+
+    openFrame();
+    @autoreleasepool {
+        const id<MTLResourceStateCommandEncoder> encoder = [native->commands resourceStateCommandEncoder];
+        try {
+            for (const TileBinding& binding : bindings) {
+                Native::ImageEntry& image = native->images.get(binding.image.id);
+                if (!image.tiles) {
+                    SparseTiles::refuse();
+                }
+
+                Native::TilePoolEntry& pool = *image.pool;
+                const int taken = image.tiles->change(binding, pool.tiles - pool.bound);
+                native->takeBack(encoder, pool);
+                native->mapTile(encoder, image.texture, binding.mipLevel, binding.x, binding.y, binding.bound);
+                pool.bound += taken;
+            }
+        } catch (...) {
+            [encoder endEncoding];
+            throw;
+        }
+
+        [encoder endEncoding];
+    }
 }
 
 // Every image goes into the upload arena of the frame before the blit copies any of them, and the blit runs before the first pass and the first mip generation of the frame. A layer of a volume is a slice of Metal at the depth of its origin, and every other layer a slice of the texture.
@@ -1981,7 +2161,11 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
     openFrame();
 
     for (const ImageWrite& write : writes) {
-        ImageRules::checkWrite(native->requireImage(write.image).description, write);
+        const Native::ImageEntry& image = native->requireImage(write.image);
+        ImageRules::checkWrite(image.description, write);
+        if (image.tiles) {
+            image.tiles->checkWrite(write);
+        }
     }
 
     native->rules.checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return native->requireImage(image).description; });

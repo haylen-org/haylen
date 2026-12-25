@@ -474,6 +474,75 @@ TEST_P(GpuTextureTest, SamplesTheBasisTexturesThatItTranscodesForTheDevice) {
     }
 }
 
+// A sparse image shows the pixels of the tiles that hold memory, keeps them while other tiles come and go, and hands its tiles to the next image once it is destroyed.
+TEST_P(GpuTextureTest, SamplesTheTilesOfASparseImageThatHoldMemory) {
+    if (!capabilities().sparseImages) {
+        GTEST_SKIP() << "This device has no sparse images.";
+    }
+
+    constexpr int kWidth = 1024;
+    constexpr int kHeight = 512;
+    const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
+    const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
+    const math::Color blue{0.0F, 0.0F, 1.0F, 1.0F};
+    Device::ImageDesc desc{.width = kWidth, .height = kHeight, .mipLevels = 11, .kind = Device::ImageKind::Sparse, .label = "haylen-test-sparse"};
+    const Device::TileLayout layout = device().getTileLayout(desc);
+    ASSERT_TRUE(layout.isValid());
+    EXPECT_EQ(static_cast<std::size_t>(layout.tileWidth) * static_cast<std::size_t>(layout.tileHeight) * 4, Device::kTileBytes);
+    ASSERT_GT(layout.tailLevel, 1);
+    ASSERT_LT(layout.tailLevel, desc.mipLevels);
+
+    const Device::TilePool pool = device().makeTilePool({.tiles = layout.tailTiles + 2, .label = "haylen-test-tiles"});
+    desc.tilePool = pool;
+    const Device::Sampler sampler = makeSampler(kNearest);
+    // clang-format off
+    const auto fill = [&](Device::Image image, int level, int x, int y, math::Color color) {
+        const bool tail = level >= layout.tailLevel;
+        const int width = tail ? kWidth >> level : layout.tileWidth;
+        const int height = tail ? kHeight >> level : layout.tileHeight;
+        const std::array<std::byte, 4> texel{std::byte{toByte(color.r)}, std::byte{toByte(color.g)}, std::byte{toByte(color.b)}, std::byte{toByte(color.a)}};
+        std::vector<std::byte> pixels;
+        for (int count = 0; count < width * height; ++count) {
+            pixels.insert(pixels.end(), texel.begin(), texel.end());
+        }
+
+        const Device::ImageWrite write{.image = image, .mipLevel = level, .region = {.x = x * width, .y = y * height, .width = width, .height = height}, .pixels = pixels};
+        device().writeImages({&write, 1});
+        device().commit();
+    };
+    const auto look = [&](Device::Image image, int level, int x, int y) {
+        const Pixels pixels = sample("textured", image, sampler, {static_cast<float>(level), 0.0F, 0.0F, 1.0F}, kWidth >> level, kHeight >> level);
+        const bool tail = level >= layout.tailLevel;
+        return pixels.at(tail ? 0 : (x * layout.tileWidth) + layout.tileWidth - 1, tail ? 0 : (y * layout.tileHeight) + layout.tileHeight - 1);
+    };
+    // clang-format on
+
+    const Device::Image image = device().makeImage(desc);
+    device().bindTiles(std::array<Device::TileBinding, 3>{{{.image = image, .mipLevel = layout.tailLevel}, {.image = image, .x = 3, .y = 1}, {.image = image, .mipLevel = 1, .x = 1}}});
+    fill(image, 0, 3, 1, red);
+    fill(image, 1, 1, 0, green);
+    fill(image, layout.tailLevel + 1, 0, 0, blue);
+    EXPECT_TRUE(isNear(look(image, 0, 3, 1), red));
+    EXPECT_TRUE(isNear(look(image, 1, 1, 0), green));
+    EXPECT_TRUE(isNear(look(image, layout.tailLevel + 1, 0, 0), blue));
+
+    // The pool is full, so the tile that comes takes the memory of the one that goes in the same batch.
+    device().bindTiles(std::array<Device::TileBinding, 2>{{{.image = image, .x = 3, .y = 1, .bound = false}, {.image = image, .x = 6, .y = 2}}});
+    fill(image, 0, 6, 2, blue);
+    EXPECT_TRUE(isNear(look(image, 0, 6, 2), blue));
+    EXPECT_TRUE(isNear(look(image, 1, 1, 0), green));
+
+    device().destroy(image);
+    const Device::Image next = device().makeImage(desc);
+    device().destroy(pool);
+    device().bindTiles(std::array<Device::TileBinding, 3>{{{.image = next, .mipLevel = layout.tailLevel}, {.image = next}, {.image = next, .x = 7, .y = 3}}});
+    fill(next, 0, 0, 0, green);
+    fill(next, 0, 7, 3, red);
+    EXPECT_TRUE(isNear(look(next, 0, 0, 0), green));
+    EXPECT_TRUE(isNear(look(next, 0, 7, 3), red));
+    device().destroy(next);
+}
+
 // Every color format that the device marks filterable blends its texels with a linear filter. A row of an empty texel and a texel of the color, drawn four pixels wide, takes three quarters of the color at its third pixel, while the channels the format lacks keep their defaults.
 TEST_P(GpuTextureTest, FiltersEveryFormatTheDeviceFilters) {
     ASSERT_TRUE(capabilities().getFormat(Device::PixelFormat::Rgba8).filter) << "Every device filters the format Rgba8, which the capabilities must mark.";
