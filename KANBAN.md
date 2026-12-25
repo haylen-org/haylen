@@ -24695,7 +24695,7 @@ O fuzzer das imagens achou no CI um arquivo KTX2 com blocos HDR de 6 por 6 cujos
 - **Priority:** high
 - **Complexity:** 4
 - **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
-- **Progress:** O primeiro hash está na `main`. Uma máquina Linux escreve a lista inteira com o cache vazio. As duas falhas da verificação do `samples/apps/smart-home` ainda não têm causa.
+- **Progress:** Na `main`: a lista de hashes inteira, escrita por um Gradle com o cache vazio, com a versão final de um app novo compilada e verificada com ela, a `libnativewindow.so` fora das bibliotecas da engine e a classe das vistas de dados na biblioteca que os plugins usam. Faltam a assinatura do app do relógio, as duas falhas do projeto de testes e o teste da conversão de modelos.
 
 #### Description
 
@@ -24704,12 +24704,15 @@ As rodadas do workflow Android Devices de 25 de dezembro mostram falhas que só 
 - A lista de hashes do projeto gerado não tem todos os arquivos que o Gradle baixa num cache vazio, como o `kotlin-stdlib-jdk7-1.8.0.pom` e o `profileinstaller-1.3.1.module`, então a versão final de um app novo para na verificação das dependências.
 - A verificação do app `samples/apps/smart-home` diz que a engine liga a `libnativewindow.so` sem usar nenhum símbolo dela, num app que tira plugins da engine.
 - A mesma verificação diz que a chave do app não assina o app do relógio que vai com ele.
+- A versão final de `samples/tests` passa no Gradle e para na verificação: a licença da Space Mono, que é da engine e do conteúdo, conta como um arquivo sem proteção, e os símbolos nomeiam a pasta de compilação por `engine/tests/native/NativeTestPlugin.cpp`.
+- O teste da conversão de modelos do tooling falha de vez em quando, porque um arquivo salvo no mesmo instante em que a conversão começa conta como salvo durante ela.
 
 #### Acceptance criteria
 
-- [ ] A lista de hashes do modelo dos apps e a dos projetos da engine saem de um Gradle com o cache vazio, nas versões de desenvolvimento e final.
+- [x] A lista de hashes do modelo dos apps e a dos projetos da engine saem de um Gradle com o cache vazio, nas versões de desenvolvimento e final.
 - [ ] A verificação aceita um app que tira plugins da engine e ainda acusa uma biblioteca que nenhum app usa.
 - [ ] O app do relógio sai assinado com a chave do app nas duas versões, também numa máquina sem uma chave de desenvolvimento.
+- [ ] A versão final de `samples/tests` passa na verificação, e a conversão de um modelo dá a mesma resposta em qualquer relógio.
 
 #### Testes pendentes
 
