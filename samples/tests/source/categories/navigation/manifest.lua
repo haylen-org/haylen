@@ -2,7 +2,7 @@
 return {
     prefix = 'NAV',
     title = 'Navigation and senses',
-    description = 'Agents that fly and swim through the open space of a world, and guards that see and hear what physics lets them.',
+    description = 'Agents that fly and swim through the open space of a world, villagers that walk around what the person puts in their way, and guards that see and hear what physics lets them.',
     tests = {
         {code = 'NAV-001', dimension = '3d', title = 'Flying and swimming', description = 'A bird and a fish find their way through a navigation volume, the bird over a ridge and under a floating rock, the fish only through the water, in 3D.', module = 'flight'},
         {code = 'NAV-002', dimension = '2d', title = 'Sight and hearing', description = 'Guards that see the thief in their cones past the walls, hear the noise of a run, search where they lost it and forget it in time.', module = 'senses'},
@@ -16,5 +16,6 @@ return {
         {code = 'NAV-010', dimension = '3d', title = 'Spatial structures', description = 'Three hundred floating boxes stored in a spatial hash, a loose octree, an AABB tree, a BVH or a k-d tree, asked by a box, a sphere, the frustum of a small camera, a ray or the nearest boxes around a probe that the person drags, with boxes that drift and the time of each query, in 3D.', module = 'spatial-structures'},
         {code = 'NAV-011', dimension = '3d', title = 'Mesh BVH', description = 'A hilly terrain built in Lua under a bounding volume hierarchy of its triangles: a laser that stops on the exact surface and lights the triangle it hits with its normal, a ball that finds the closest point and the triangles it touches with a sphere or a box, a line of sight that hills block and the cells of a voxel grid that the beam crosses, with the height and the detail of the hills that build the hierarchy again, in 3D.', module = 'mesh-bvh'},
         {code = 'NAV-012', dimension = '3d', title = 'Waypoints at any height', description = 'Landing pads at different heights joined by the lanes of a drone, one of them one way, and the cheapest path to the pad closest to a goal that the person drags or taps, which takes another way once the tall pad closes or the low one gets busy, in 3D.', module = 'pads'},
+        {code = 'NAV-013', dimension = '2d', title = 'Agents and obstacles of nodes', description = 'Villagers whose nodes walk a navigation mesh by themselves through the gaps of a wall, one of them toward an island that no way reaches, with a crate that the person drags and a gate that the person closes in their way.', module = 'village'},
     },
 }
