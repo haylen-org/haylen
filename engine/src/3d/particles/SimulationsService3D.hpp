@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "3d/procedural/MeshInputs3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Meshes3DClient.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
@@ -19,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -117,7 +117,7 @@ template <typename Types> class SimulationsService3D : public Types::Provider {
     }
 
     [[nodiscard]] HaylenHandle add(std::shared_ptr<Simulation> simulation, HaylenOwner owner) {
-        return simulations.add(std::move(simulation), engine->getKernel().getLifetimes().toLifetime(owner));
+        return simulations.add(std::move(simulation), core::Owners(engine->getKernel()).toLifetime(owner));
     }
 
     Particles3DPlugin& plugin;
