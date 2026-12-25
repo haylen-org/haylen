@@ -21,6 +21,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -110,7 +111,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
     manager.addKind<std::shared_ptr<Skeleton2D>, Skeleton2D>("skeleton2d", engine.getTypes(), [](Skeleton2D& skeleton, const assets::Manager::Request&) { return skeleton.shared_from_this(); });
     // clang-format on
 
-    skeletonModifiersService->start(engine.getKernel().getLifetimes());
+    skeletonModifiersService->start(core::Owners(engine.getKernel()));
     animators->start(engine);
     skeletons->start(engine);
     atlases->start(engine);

@@ -6,7 +6,6 @@
 
 #include "animation/ContractStateGraphTarget.hpp"
 #include "animation/ContractStateGraphs.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -14,6 +13,7 @@
 #include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::animation {
 
@@ -31,7 +31,7 @@ HaylenHandle StateGraphPlayersService::makePlayer(HaylenHandle graph, StateGraph
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A state graph player needs a target that plays the clips of its states.");
     }
 
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     return ContractStateGraphs::makePlayer(*engine, graph, std::make_shared<ContractStateGraphTarget>(target, lifetime), owner);
 }
 
@@ -129,7 +129,7 @@ void StateGraphPlayersService::listen(HaylenHandle player, StateGraphPlayersClie
 
     const Client::Event kind = core::ContractEnums::check(event, "event of a state graph player");
     const std::shared_ptr<StateGraphPlayer> played = players.get(player);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     if (kind == Client::Event::Update) {

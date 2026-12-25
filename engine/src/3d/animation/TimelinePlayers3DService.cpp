@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Timeline3D.hpp"
 #include "haylen/3d/animation/Timelines3DClient.hpp"
@@ -20,6 +19,7 @@
 #include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 
@@ -115,7 +115,7 @@ void TimelinePlayers3DService::listen(HaylenHandle player, TimelinePlayers3DClie
 
     const Client::Event kind = core::ContractEnums::check(event, "event of a timeline player");
     const std::shared_ptr<TimelinePlayer3D> playing = players.get(player);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
 
     // The slots belong to the signals of the player, so the player outlives every call of them.

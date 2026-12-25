@@ -2,12 +2,12 @@
 
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -15,6 +15,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::animation {
 
@@ -24,8 +25,8 @@ template <typename Types> class ModifierKindsService : public Types::Provider {
     explicit ModifierKindsService(typename Types::Registry& target) noexcept : kinds(target) {}
 
     // Takes the owners of the kernel, which turn the owners of the kinds into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     // Lets go of every kind once the plugin stops.
@@ -34,7 +35,7 @@ template <typename Types> class ModifierKindsService : public Types::Provider {
     }
 
     HaylenHandle add(std::string_view name, typename Types::Client modifier, HaylenOwner owner) override {
-        const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+        const core::Lifetime lifetime = owners->toLifetime(owner);
         Entry entry{.presence = std::make_shared<core::LifetimeSource>()};
         // clang-format off
         auto factory = [modifier, present = entry.presence->getLifetime()](const core::JsonReader& description) {
@@ -63,7 +64,7 @@ template <typename Types> class ModifierKindsService : public Types::Provider {
     }
 
     typename Types::Registry& kinds;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::OwnedEntries<Entry> added{&ModifierKindsService::leave};
 };
 

@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/animation/AnimatorLayer.hpp"
 #include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/Loop.hpp"
@@ -21,6 +20,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/StateParts.hpp"
 #include "haylen/core/Variant.hpp"
@@ -133,7 +133,7 @@ template <typename Types> class AnimatorsService : public Types::Provider {
     }
 
     [[nodiscard]] core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) override {
-        return parts.keep(find(tree, node), engine->getKernel().getLifetimes().toLifetime(owner));
+        return parts.keep(find(tree, node), core::Owners(engine->getKernel()).toLifetime(owner));
     }
 
   protected:

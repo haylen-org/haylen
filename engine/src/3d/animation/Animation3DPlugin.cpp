@@ -45,6 +45,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -81,7 +82,7 @@ void Animation3DPlugin::start(core::Engine& engine) {
     types.add(animator);
     types.add(boneAttachment);
     addBuiltInModifiers();
-    skeletonModifiersService->start(engine.getKernel().getLifetimes());
+    skeletonModifiersService->start(core::Owners(engine.getKernel()));
     engine.getTypes().add<Skeleton3D>();
     engine.getTypes().add<Clip3D>();
     engine.getTypes().add<Timeline3D>();
