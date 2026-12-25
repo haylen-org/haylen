@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, at work since 2026-12-23 11:50 with the builds of main and of the branches, the engine and GPU tests, the captures and the shaders of the lines | €97.20 before tax: €26.10 for haylen-mac-1, €47.30 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-24 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-24 19:50, with the Windows batch on Azure and the runs of CI
+Last updated: 2026-12-25 01:03, with the first extension of the Windows batch on Azure and the queue that the M4 Mac runs without anybody there until Monday
 
 ## 🏃 Running Now
 
@@ -25,13 +25,13 @@ Last updated: 2026-12-24 19:50, with the Windows batch on Azure and the runs of 
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the comparison of the GPU calls of the 3D renderer before and after its split, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
+| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day. From 2026-12-25 to 2026-12-28 it runs a queue of 99 jobs alone, each with a log of its own, by the word of the owner of 2026-12-24 | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the comparison of the GPU calls of the 3D renderer before and after its split, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
 
 ### 🔷 Azure
 
 | Status | Session | Platform | Machine type | Market | Region | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1 | On demand, the prepared VM | eastus2 | 2026-12-24 19:41 | 2026-12-25 01:43, by its own timer, and at most 12 hours in all with extensions | main `adff4e3d57` under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D 12, Direct3D 11, Vulkan and OpenGL, the tests of the tooling, then the window and UI tests, the installers of KB-537 and the benchmarks | US$0.64 | US$0.10 (estimate) |
+| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1 | On demand, the prepared VM | eastus2 | 2026-12-24 19:41 | 2026-12-25 03:43, by its own timer, extended once by two hours, and at most 12 hours in all with extensions | main `adff4e3d57` under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D 12, Direct3D 11, Vulkan and OpenGL, the tests of the tooling, then the window and UI tests, the installers of KB-537 and the benchmarks | US$0.64 | US$0.10 (estimate) |
 
 ### 🏠 Own Machines
 
