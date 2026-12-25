@@ -23814,7 +23814,7 @@ Um nó 3D anda sozinho pela malha de navegação com o componente `agent3d` e ab
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-tests`, as suítes `AgentComponent2DTest`, `ObstacleComponent2DTest`, `NavMeshes2DServiceTest` e as de navegação 2D e 3D. Em `haylen-lua-tests`, a suíte `Navigation2DTest`. Esperado: Um agente anda até o destino com o seu nó, para onde nenhum caminho chega, segue o nó que o app move, e um obstáculo recorta a malha enquanto o seu nó anda.
+- [x] **Qualquer desktop:** `haylen engine test`. Em `haylen-tests`, as suítes `AgentComponent2DTest`, `ObstacleComponent2DTest`, `NavMeshes2DServiceTest` e as de navegação 2D e 3D. Em `haylen-lua-tests`, a suíte `Navigation2DTest`. Esperado: Um agente anda até o destino com o seu nó, para onde nenhum caminho chega, segue o nó que o app move, e um obstáculo recorta a malha enquanto o seu nó anda.
 - [ ] **Qualquer desktop:** `haylen engine consumers --mode package`. Esperado: O plugin de navegação 2D ainda compila só contra os cabeçalhos do SDK instalado e passa os seus testes.
 - [ ] **Navegador, WebGPU e WebGL2:** Abrir a página `NAV-013` do projeto de testes, da branch `nav2d-scene`, e fotografar no começo, com o caixote arrastado na passagem e com o portão fechado. Esperado: Os aldeões passam pelos vãos do muro, dão a volta quando um vão fecha, e o que quer ir à ilha para na margem. Nada fica por baixo do cabeçalho nem do cartão, e a página entra na `main` depois das fotos aceitas.
 
@@ -24008,7 +24008,7 @@ O que um mundo de física recebe pertence a ele, como os corpos e as juntas, nas
 
 #### Testes pendentes
 
-- [ ] **Testes do motor no Mac M4, `haylen-tests` e `haylen-lua-tests`:** Rodar `haylen engine test` com `PerceptionTest.*`, `*Senses*`, `PhysicsHelperLifetime3DTest.*`, `Physics2DTest.*`, `PhysicsFeatures2DTest.*` e `ReferenceTest.*`. Esperado: Tudo passa, com `KeepsSensesAndHelpersActingWhileTheAppHoldsNone` e `EndsWhatDependsOnABodyWithTheBody` nas duas dimensões.
+- [x] **Testes do motor no Mac M4, `haylen-tests` e `haylen-lua-tests`:** Rodar `haylen engine test` com `PerceptionTest.*`, `*Senses*`, `PhysicsHelperLifetime3DTest.*`, `Physics2DTest.*`, `PhysicsFeatures2DTest.*` e `ReferenceTest.*`. Esperado: Tudo passa, com `KeepsSensesAndHelpersActingWhileTheAppHoldsNone` e `EndsWhatDependsOnABodyWithTheBody` nas duas dimensões.
 - [x] **Projeto de testes no player sem janela:** Rodar as categorias physics-2d, physics-3d, tiled, lighting-2d e navigation. Esperado: Nenhum erro, e o teste dos sentidos mostra os guardas que veem, ouvem e perdem o ladrão.
 - [ ] **Jogo da cidade:** Jogar cinco minutos sem guardar os sentidos dos robôs em campos. Esperado: Os robôs veem e ouvem do começo ao fim, e um robô destruído deixa de ver no mesmo passo.
 
@@ -24161,7 +24161,7 @@ Um plugin nativo acrescenta tipos de componente, mas não cria um nó, não põe
 
 #### Testes pendentes
 
-- [ ] **Mac M4, na próxima compilação do `main` a partir de 0756e8012b:** `haylen engine test` com `HAYLEN_WARNINGS_AS_ERRORS` ligado, que compila também `BuilderPlugin.c` e `PilotPlugin.c`. Esperado: Tudo compila sem aviso. Até agora só a sintaxe passou no Mac.
+- [x] **Mac M4, na próxima compilação do `main` a partir de 0756e8012b:** `haylen engine test` com `HAYLEN_WARNINGS_AS_ERRORS` ligado, que compila também `BuilderPlugin.c` e `PilotPlugin.c`. Esperado: Tudo compila sem aviso. Até agora só a sintaxe passou no Mac.
 - [x] **Mac M4, `haylen-tests`:** SceneNodesTest, TreesServiceTest e PrefabTest. Esperado: Um plugin em C cria, acha, move e destrói nós 2D e 3D, monta um prefab com um tipo próprio, e mover e ler muitos nós numa chamada não aloca memória.
 - [x] **Mac M4, `haylen-tests`:** ActionMapsServiceTest, ContractActionsTest, ActionMapTest, ActionSequencesTest, UsersTest e InputPluginTest. Esperado: Um plugin em C faz um mapa com as suas teclas, lê o estado de uma ação e ouve quando ela desce e sobe. O plugin também grava um passo, traz a gravação de volta dos bytes e a repete no mapa. O mapa 0 é o do app, e o mapa de um usuário chega pelo número dele.
 - [x] **Mac M4, `haylen-lua-tests`:** InputTest (com `AMapTellsThePressesAndTheReleasesOfItsActions` e `AMapOfAScriptComesBackFromThePluginThatKeptIt`), RecordingTest, ReferenceTest, PluginModulesTest, ScriptedPluginTest e as suítes de `haylen.nodes`, `nodes2d`, `nodes3d` e `haylen.scene`. Esperado: `map:on` chama a função uma vez por descida e por subida, para quando o dono acaba, um mapa que o script entrega a um plugin volta como o mesmo mapa, um objeto de outro tipo é recusado, e nenhuma página da referência fica sem um campo dos módulos.
