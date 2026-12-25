@@ -57,7 +57,7 @@ end
 function InspectorCommands:columns()
     return layout.columns{
         layout.section('Component "inspector"', {grow = 1, align = 'stretch',
-            ui.inspector{id = 'inspector', height = layout.grown(440), labelWidth = layout.grown(140), properties = InspectorCommands.properties, values = self:startValues(), onEdit = function(event)
+            ui.inspector{id = 'inspector', height = layout.grown(440), labelWidth = 140 * math.max(ui.textScale(), 1), properties = InspectorCommands.properties, values = self:startValues(), onEdit = function(event)
                 self:edited(event)
             end},
         }),

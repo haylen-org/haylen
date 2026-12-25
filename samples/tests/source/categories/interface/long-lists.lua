@@ -77,7 +77,7 @@ function LongLists:columns()
                 self:set('picked', {text = 'You picked island ' .. LongLists.number(event.index) .. '.'})
             end},
         }),
-        layout.section('Scroll to an entry', {grow = 1, align = 'stretch',
+        layout.section('Scroll to an entry', {grow = 1, minWidth = layout.grown(300), align = 'stretch',
             ui.scroll{grow = 1, height = 0, fill = true, ui.column{gap = 12,
                 ui.numberField{id = 'target', accessibilityLabel = 'Entry to scroll to', value = self.target, min = 1, max = LongLists.count, onChange = function(event) self.target = event.value end},
                 ui.segmentedControl{id = 'align', accessibilityLabel = 'Place of the entry', items = {{id = 'start', text = 'Start'}, {id = 'center', text = 'Center'}, {id = 'end', text = 'End'}}, selected = self.align, onChange = function(event)

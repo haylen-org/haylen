@@ -95,19 +95,19 @@ function DataGrids:columns()
     return layout.columns{
         layout.section('Component "dataGrid"', {grow = 4, align = 'stretch',
             ui.dataGrid{id = 'voyages', height = 360, selection = 'single', scrollbar = true, columns = {
-                {key = 'voyage', text = 'Voyage', width = 150, align = 'end'},
+                {key = 'voyage', text = 'Voyage', width = 120, align = 'end'},
                 {key = 'captain', text = 'Captain'},
-                {key = 'days', text = 'Days', width = 130, align = 'end'},
-                {key = 'fish', text = 'Fish', width = 120, align = 'end'},
+                {key = 'days', text = 'Days', width = 100, align = 'end'},
+                {key = 'fish', text = 'Fish', width = 100, align = 'end'},
             }, onSort = function(event) self:sort(event) end, onSelect = function(event)
                 self:status(string.format('The grid selected the voyage "%s", row %d of %d.', event.item, event.index, #self.voyages))
             end},
         }),
         layout.section('Component "treeTable"', {grow = 3, align = 'stretch',
             ui.treeTable{id = 'stores', height = 360, selection = 'single', expanded = {'tools'}, items = DataGrids.stores, columns = {
-                {key = 'name', text = 'Store'},
-                {key = 'count', text = 'Count', width = 130, align = 'end'},
-                {key = 'weight', text = 'Kilograms', width = 180, align = 'end'},
+                {key = 'name', text = 'Store', minWidth = 190},
+                {key = 'count', text = 'Count', width = 95, align = 'end'},
+                {key = 'weight', text = 'Kilograms', width = 135, align = 'end'},
             }, onToggle = function(event)
                 self:status(string.format('The store "%s" %s.', event.item, event.expanded and 'opened' or 'closed'))
             end, onSelect = function(event)

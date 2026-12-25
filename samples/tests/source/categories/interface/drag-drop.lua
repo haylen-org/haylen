@@ -114,8 +114,8 @@ function DragDrop:enter()
         focus = 'stall',
         content = {layout.columns{
             justify = 'center',
-            layout.section('Stall', {width = 280, ui.list{id = 'stall', draggable = true, minHeight = listHeight, items = self:items('stall'), onDrop = move}}),
-            layout.section('Basket', {width = 280, ui.list{id = 'basket', draggable = true, minHeight = listHeight, items = self:items('basket'), onDrop = move}}),
+            layout.section('Stall', {width = layout.grown(280), ui.list{id = 'stall', draggable = true, minHeight = listHeight, items = self:items('stall'), onDrop = move}}),
+            layout.section('Basket', {width = layout.grown(280), ui.list{id = 'basket', draggable = true, minHeight = listHeight, items = self:items('basket'), onDrop = move}}),
             layout.section('Crate', {ui.slotGrid{id = 'crate', columns = 3, slots = self:slots(), onDrop = move}}),
             layout.section('Yard', {ui.column{gap = 16,
                 ui.card{id = 'bin', width = layout.grown(200), minHeight = layout.grown(96), accepts = {'item'}, accessibilityLabel = 'Bin', style = {dropTarget = {background = 'dangerBackground'}}, onDrop = function(event)
