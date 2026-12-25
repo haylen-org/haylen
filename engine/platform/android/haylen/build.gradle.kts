@@ -1,6 +1,6 @@
 import com.android.build.api.variant.DeviceTestBuilder
 
-// Android side of the Haylen runtime: the activity with its splash screen, the platform bridge, the implementation of the plugin API and the provider that starts the plugins, the Kotlin transport of the Varn HTTP client and the Java class of Varn data views. Its manifest declares only what every app needs, so permissions and the components of plugins and links come from the app and from the libraries that need them.
+// Android side of the Haylen runtime: the activity with its splash screen, the platform bridge, the implementation of the plugin API, the provider that starts the plugins and the Kotlin transport of the Varn HTTP client. Its manifest declares only what every app needs, so permissions and the components of plugins and links come from the app and from the libraries that need them.
 // The command `haylen sdk build --target android` publishes this library as `dev.haylen:haylen` to the local Maven repository of the SDK, and every app loads the engine from its own native library, `haylen-app`, which links the SDK of each ABI.
 plugins {
     id("com.android.library")
@@ -62,7 +62,7 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
 
-// Only the HTTP transport and the data views of the Varn Android library run inside a Haylen app, because the engine links Varn into the library of the app and registers their natives from it.
+// Only the HTTP transport and the data views of the Varn Android library run inside a Haylen app, because the engine links Varn into the library of the app and registers their natives from it. The data views come with the `haylen-plugin-api` library.
 abstract class VarnSourceTask : DefaultTask() {
     @get:InputFile
     abstract val source: RegularFileProperty
@@ -86,15 +86,9 @@ val varnTransport = tasks.register<VarnSourceTask>("copyVarnTransport") {
     destination.set("com/varn/VarnHttp.kt")
 }
 
-val varnDataView = tasks.register<VarnSourceTask>("copyVarnDataView") {
-    source.set(File(varnSourceDir, "android/varn/src/main/java/com/varn/VarnDataView.java"))
-    destination.set("com/varn/VarnDataView.java")
-}
-
 androidComponents {
     onVariants { variant ->
         variant.sources.kotlin?.addGeneratedSourceDirectory(varnTransport, VarnSourceTask::outputDir)
-        variant.sources.java?.addGeneratedSourceDirectory(varnDataView, VarnSourceTask::outputDir)
         val deviceTest = variant.deviceTests[DeviceTestBuilder.ANDROID_TEST_TYPE] ?: return@onVariants
         if (testLibraries != null) {
             deviceTest.sources.jniLibs?.addStaticSourceDirectory(testLibraries)

@@ -1,7 +1,10 @@
-// The plugin API of Haylen on Android, published as `dev.haylen:haylen-plugin-api`: the faces that the native part of a plugin speaks, `HaylenPlugin` and its `HaylenPluginContext` with the types they hand out, in the package `dev.haylen.plugin`. It holds interfaces and plain classes, which the `haylen` library implements, so a plugin module depends on this library alone and the app brings the runtime.
+// The plugin API of Haylen on Android, published as `dev.haylen:haylen-plugin-api`: the faces that the native part of a plugin speaks, `HaylenPlugin` and its `HaylenPluginContext` with the types they hand out, in the package `dev.haylen.plugin`, and `com.varn.VarnDataView`, the data views that a plugin shares with the app. It holds interfaces and plain classes, which the `haylen` library implements, so a plugin module depends on this library alone and the app brings the runtime.
 plugins {
     id("com.android.library")
 }
+
+val varnSourceDir = providers.gradleProperty("haylenVarnSourceDir").orNull
+    ?: error("Pass \"-PhaylenVarnSourceDir\" with the Varn source folder. The command \"haylen sdk build --target android\" resolves it from the native build.")
 
 android {
     namespace = "dev.haylen.plugin"
@@ -23,6 +26,13 @@ android {
 
     publishing {
         singleVariant("release")
+    }
+}
+
+// The Java folder of the Varn Android library holds the class of the data views alone.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.java?.addStaticSourceDirectory("$varnSourceDir/android/varn/src/main/java")
     }
 }
 

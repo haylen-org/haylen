@@ -12,7 +12,7 @@ from haylen.platforms.android.java_class_file import JavaClassFile
 
 @dataclass(frozen=True)
 class AndroidNativeMethods:
-    """The native methods that the Java and Kotlin classes of the engine declare, read from the compiled classes of the Android libraries in the local Maven repository of an engine SDK, with the JNI names by which the virtual machine looks them up in the library of an app. The classes of the engine, those of the package `dev.haylen`, resolve their natives by these names, while the classes of Varn that the `haylen` library carries resolve theirs in the objects of Varn that the runtime reaches."""
+    """The native methods that the Java and Kotlin classes of the engine declare, read from the compiled classes of the Android libraries in the local Maven repository of an engine SDK, with the JNI names by which the virtual machine looks them up in the library of an app. The classes of the engine, those of the package `dev.haylen`, resolve their natives by these names, while the classes of Varn that these libraries carry resolve theirs in the objects of Varn that the runtime reaches."""
 
     @dataclass(frozen=True)
     class Native:
