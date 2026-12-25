@@ -6294,7 +6294,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Todas as partes da água estão na `main`: as ondas, a esteira, a correnteza, os reflexos, a luz no fundo, a vista debaixo da água, os volumes sem água e a espuma. A página `G3D-067` está conferida em WebGPU e WebGL2, menos o mergulho depois da última correção. Falta entrar na `main` uma correção pronta, a dos quadrados que o WebGL2 desenha na água perto da câmera, e as conferências abaixo.
+- **Progress:** Todas as partes da água estão na `main`: as ondas, a esteira, a correnteza, os reflexos, a luz no fundo, a vista debaixo da água, os volumes sem água e a espuma. A página `G3D-067` está conferida em WebGPU e WebGL2, menos o mergulho depois da última correção. Duas correções prontas esperam juntas os testes da placa de vídeo: os quadrados que o WebGL2 desenha na água perto da câmera, e as ondulações, a espuma e a correnteza, que seguem o tempo da água e continuam exatas depois de dias.
 
 #### Description
 
@@ -24394,6 +24394,7 @@ A compilação de um app do Windows roda numa máquina Windows, que tem o mesmo 
 - **Priority:** high
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Progress:** Escrito, lido e provado num Linux: o teste passa com a correção, e sem ela o programa encerra com a frase da tampa. Entra na `main` logo depois do conjunto do [KB-793](#kb-793), em que se apoia.
 
 #### Description
 
@@ -24517,6 +24518,7 @@ O 3D ganhou recursos que o 2D ainda não tem, e quem faz um jogo 2D espera as me
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
+- **Progress:** Na `main`, sem rodar ainda: o app ouve `filesDropped` com os arquivos e o ponto em que caíram no macOS, no Windows, no Linux e na web, na página e no modo Worker, e o navegador não abre mais o arquivo no lugar do app. O guia do ciclo de vida tem o exemplo, e a página é a `PLT-018`. Em trabalho: o iPad e o Android com tela grande.
 
 #### Description
 
@@ -24533,6 +24535,8 @@ O arquivo solto segue o caminho que a engine já tem para os arquivos que abrem 
 #### Testes pendentes
 
 - [ ] **Desktops e web:** Soltar dois arquivos sobre a página do projeto de testes. Esperado: Os dois aparecem com o nome, o tamanho e o ponto em que caíram.
+- [ ] **Web, WebGPU e WebGL2, na página e no modo Worker:** `haylen engine test --target web`, a verificação da área de transferência, que solta dois arquivos no canvas. Esperado: O app ouve os dois arquivos juntos com o ponto, e a página não sai do app.
+- [ ] **Navegador, imagens da página nova:** Fotografar a `PLT-018` ao abrir e depois de soltar dois arquivos. Esperado: Nada fica sob o cabeçalho nem sob o cartão, e os arquivos aparecem com nome, tamanho e ponto.
 
 #### Attachments
 
@@ -24546,6 +24550,7 @@ O arquivo solto segue o caminho que a engine já tem para os arquivos que abrem 
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
+- **Progress:** Na `main`: a confirmação do endereço no servidor WebTransport sob ataque e o lampião da `G3D-070`, que é o farol refletido nas ondas. Escritos e lidos em branches: o tempo da água, a borda de uma área que rola quando cai entre duas linhas, 89 testes no programa do núcleo e o teste dos arquivos pequenos num só pacote. As cenas de referência esperam as suas imagens. Faltam a permissão do Apple TV e os outros testes que não usam Lua.
 
 #### Description
 
