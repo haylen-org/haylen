@@ -30,13 +30,13 @@ class KernelTest : public ::testing::Test {
     // A plugin of the process that writes each of its steps into the record of the test, and asks to end the process in the step that the test names.
     class Recorder final : public Plugin {
       public:
-        Recorder(std::string pluginId, std::vector<std::string>& record) : id(std::move(pluginId)), steps(record) {}
+        Recorder(std::string pluginId, std::vector<std::string>& record, PluginDefinition::Order order) : id(std::move(pluginId)), steps(record), earlyOrder(std::move(order)) {}
 
         void define(PluginDefinition& definition) override {
             definition.setId(id);
             definition.setScope(PluginDefinition::Scope::Process);
             definition.require(ProcessClient::kName, process);
-            definition.hookLaunch<&Recorder::early>(PluginDefinition::kEarly);
+            definition.hookLaunch<&Recorder::early>(PluginDefinition::kEarly, earlyOrder);
             definition.hookLaunch<&Recorder::platform>(PluginDefinition::kPlatform);
             definition.hookLaunch<&Recorder::ready>(PluginDefinition::kReady);
         }
@@ -70,11 +70,13 @@ class KernelTest : public ::testing::Test {
 
         std::string id;
         std::vector<std::string>& steps;
+        PluginDefinition::Order earlyOrder;
         HaylenObject process{};
     };
 
-    Recorder& add(std::string id) {
-        auto plugin = std::make_unique<Recorder>(std::move(id), steps);
+    // Adds a recorder whose hook of the early phase takes the order.
+    Recorder& add(std::string id, PluginDefinition::Order early = {}) {
+        auto plugin = std::make_unique<Recorder>(std::move(id), steps, std::move(early));
         Recorder& added = *plugin;
         set.add(std::move(plugin));
         return added;
@@ -85,15 +87,16 @@ class KernelTest : public ::testing::Test {
     PluginSet set{kernel};
 };
 
+// The hooks of a phase run by their before and after, and otherwise in the order of the plugins.
 TEST_F(KernelTest, RunsEachLaunchPhaseOnceAndInOrder) {
     add("test.first");
-    add("test.second");
+    add("test.second", {.before = {"test.first"}, .after = {}});
     kernel.configure(std::move(set));
 
     kernel.launch(Kernel::Phase::Platform);
     kernel.launch(Kernel::Phase::Early);
 
-    EXPECT_EQ(steps, (std::vector<std::string>{"test.first startProcess", "test.second startProcess", "test.first early", "test.second early", "test.first platform", "test.second platform"}));
+    EXPECT_EQ(steps, (std::vector<std::string>{"test.first startProcess", "test.second startProcess", "test.second early", "test.first early", "test.first platform", "test.second platform"}));
     EXPECT_TRUE(kernel.isLaunched(Kernel::Phase::Platform));
     EXPECT_FALSE(kernel.isLaunched(Kernel::Phase::Ready));
 
