@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "core/ParentMode.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/PropertyTrack.hpp"
@@ -42,7 +41,7 @@ HaylenHandle TweensService::animateTrack(TweenTrackClient track, HaylenCallback 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A tween of a track takes its values from the track, so \"from\", \"to\", \"interpolator\" and \"motion\" stay empty.");
     }
 
-    written->setTarget(lifetimes->toLifetime(options.target));
+    written->setTarget(owners->toLifetime(options.target));
     try {
         auto tween = std::make_shared<core::PropertyTween>(options.duration);
         tween->addTrack(std::move(written));
@@ -234,7 +233,7 @@ std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDe
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A tween needs the owner of its object in \"target\", so it never writes into an object that is gone.");
     }
 
-    const core::Lifetime target = lifetimes->toLifetime(options.target);
+    const core::Lifetime target = owners->toLifetime(options.target);
     try {
         core::TweenProperty value = toProperty(options);
         const bool showsStart = value.getMode() == core::TweenProperty::Mode::From;
@@ -263,7 +262,7 @@ void TweensService::configure(core::PropertyTween& tween, const TweensClient::Op
     tween.setParentMode(std::move(parentMode));
     tween.setTimeSource(options.unscaled ? core::Tween::TimeSource::Unscaled : core::Tween::TimeSource::Scaled);
     tween.setTag(std::string(options.tag));
-    tween.setOwner(lifetimes->toLifetime(options.owner));
+    tween.setOwner(owners->toLifetime(options.owner));
 }
 
 // The tween is held while the call acts on it, since a tween that is cancelled may leave the manager inside the call.

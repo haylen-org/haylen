@@ -2,18 +2,16 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/InterpolatorRegistry.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/tweens/InterpolatorClient.hpp"
 #include "haylen/tweens/InterpolatorsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::tweens {
 
@@ -23,8 +21,8 @@ class InterpolatorsService final : public InterpolatorsProvider {
     explicit InterpolatorsService(core::InterpolatorRegistry& registry) noexcept : interpolators(registry) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(const core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(std::string_view name, InterpolatorClient interpolator, HaylenOwner owner) override;
@@ -39,7 +37,7 @@ class InterpolatorsService final : public InterpolatorsProvider {
     };
 
     core::InterpolatorRegistry& interpolators;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::map<HaylenHandle, Entry> added;
     HaylenHandle next = 1;
 };

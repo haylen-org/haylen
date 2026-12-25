@@ -2,18 +2,16 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/MotionRegistry.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/tweens/MotionFactoryClient.hpp"
 #include "haylen/tweens/MotionsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::tweens {
 
@@ -23,8 +21,8 @@ class MotionsService final : public MotionsProvider {
     explicit MotionsService(core::MotionRegistry& registry) noexcept : motions(registry) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(const core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(std::string_view name, MotionFactoryClient factory, HaylenOwner owner) override;
@@ -39,7 +37,7 @@ class MotionsService final : public MotionsProvider {
     };
 
     core::MotionRegistry& motions;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::map<HaylenHandle, Entry> added;
     HaylenHandle next = 1;
 };

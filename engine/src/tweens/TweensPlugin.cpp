@@ -1,9 +1,9 @@
 #include "tweens/TweensPlugin.hpp"
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/tweens/EasingsClient.hpp"
@@ -30,7 +30,7 @@ void TweensPlugin::define(core::PluginDefinition& definition) {
 }
 
 void TweensPlugin::start(core::Engine& engine) {
-    const core::LifetimesService& owners = engine.getKernel().getLifetimes();
+    const core::Owners owners(engine.getKernel());
     tweensService.start(engine.getTypes(), owners);
     easingsService.start(owners);
     interpolatorsService.start(owners);

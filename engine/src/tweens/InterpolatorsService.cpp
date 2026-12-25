@@ -4,13 +4,12 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::tweens {
 
 HaylenHandle InterpolatorsService::add(std::string_view name, InterpolatorClient interpolator, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     auto removal = std::make_unique<core::LifetimeSource>();
     const core::Lifetime removed = removal->getLifetime();
     std::string interpolatorName(name);

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <unordered_map>
 
@@ -11,6 +12,7 @@
 #include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/InterpolatorRegistry.hpp"
 #include "haylen/core/MotionRegistry.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/Tween.hpp"
 #include "haylen/core/TweenManager.hpp"
@@ -21,7 +23,6 @@
 #include "haylen/tweens/TweensProvider.hpp"
 
 namespace haylen::core {
-class LifetimesService;
 class TypeDescriptor;
 class TypeRegistry;
 } // namespace haylen::core
@@ -34,9 +35,9 @@ class TweensService final : public TweensProvider {
     TweensService(core::TweenManager& manager, const core::EasingRegistry& curves, const core::InterpolatorRegistry& blends, const core::MotionRegistry& shapes) noexcept : tweens(manager), easings(curves), interpolators(blends), motions(shapes) {}
 
     // Takes the types of the engine and the owners of the kernel once the engine starts the plugin.
-    void start(const core::TypeRegistry& engineTypes, const core::LifetimesService& owners) noexcept {
+    void start(const core::TypeRegistry& engineTypes, const core::Owners& value) noexcept {
         types = &engineTypes;
-        lifetimes = &owners;
+        owners = value;
     }
 
     [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) override;
@@ -85,7 +86,7 @@ class TweensService final : public TweensProvider {
     const core::InterpolatorRegistry& interpolators;
     const core::MotionRegistry& motions;
     const core::TypeRegistry* types = nullptr;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::unordered_map<HaylenHandle, Played> started;
     HaylenHandle next = 1;
 };

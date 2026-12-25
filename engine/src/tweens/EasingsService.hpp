@@ -2,6 +2,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -9,12 +10,9 @@
 #include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/tweens/EasingClient.hpp"
 #include "haylen/tweens/EasingsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::tweens {
 
@@ -24,8 +22,8 @@ class EasingsService final : public EasingsProvider {
     explicit EasingsService(core::EasingRegistry& registry) noexcept : easings(registry) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(const core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(std::string_view name, EasingClient easing, HaylenOwner owner) override;
@@ -42,7 +40,7 @@ class EasingsService final : public EasingsProvider {
     [[nodiscard]] static float apply(const EasingClient& easing, const core::Lifetime& owner, const core::Lifetime& removal, const std::string& name, float progress);
 
     core::EasingRegistry& easings;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::map<HaylenHandle, Entry> added;
     HaylenHandle next = 1;
 };
