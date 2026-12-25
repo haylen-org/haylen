@@ -123,7 +123,7 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
         platform::NativeViewClient::Frame frame = makeFrame(entry.placement);
         frame.layer = static_cast<std::uint32_t>(layer);
         touchRegions.clear();
-        const bool covered = frame.visible && !entry.placement.picture && collectCovers(entry);
+        const bool covered = frame.visible && !entry.placement.picture && collectCovers(entry, backend);
         frame.touchRegions = touchRegions;
         moved = moved || (!entry.placement.picture && view->moves(frame));
         view->update(frame);
@@ -187,21 +187,16 @@ platform::NativeViewClient::Frame NativeViewCompositor::makeFrame(const Placemen
     return frame;
 }
 
-bool NativeViewCompositor::collectCovers(const Placed& entry) {
-    const Noted& own = lists[entry.list];
-    const std::span<const DisplayList::Entry> entries = own.list->getEntries();
-    const math::Rect2D shown = own.list->getShownRect(entries[entry.placement.entry]);
+bool NativeViewCompositor::collectCovers(const Placed& entry, const Backend& backend) {
+    const DisplayList& own = *lists[entry.list].list;
+    const math::Rect2D shown = own.getShownRect(own.getEntries()[entry.placement.entry]);
     bool covered = false;
-    for (std::size_t index = entry.placement.entry + 1; index < entries.size(); ++index) {
-        if (!isInside(*own.list, index, entry.placement.entry)) {
-            covered = addCover(entry, own, index, shown) || covered;
-        }
-    }
-
-    for (std::size_t later = entry.list + 1; later < lists.size(); ++later) {
-        const std::size_t count = lists[later].list->getEntries().size();
-        for (std::size_t index = 0; index < count; ++index) {
-            covered = addCover(entry, lists[later], index, shown) || covered;
+    for (std::size_t list = 0; list < lists.size(); ++list) {
+        const std::span<const DisplayList::Entry> entries = lists[list].list->getEntries();
+        for (std::size_t index = 0; index < entries.size(); ++index) {
+            if (isOver(entry, list, index, entries[index].pane, backend) && !(list == entry.list && isInside(own, index, entry.placement.entry))) {
+                covered = addCover(entry, lists[list], index, shown) || covered;
+            }
         }
     }
 
@@ -210,6 +205,16 @@ bool NativeViewCompositor::collectCovers(const Placed& entry) {
     }
 
     return covered;
+}
+
+// The nodes of one pane lie over the view in the order they drew, while a pane that stacks over the one of the view lies over it whatever drew first, such as the menu of a button that drew before the view.
+bool NativeViewCompositor::isOver(const Placed& entry, std::size_t list, std::size_t index, std::optional<Panes::Id> pane, const Backend& backend) noexcept {
+    const Panes::Id own = entry.placement.cut.pane;
+    if (pane && *pane != own) {
+        return backend.isPaneOver(*pane, own);
+    }
+
+    return list > entry.list || (list == entry.list && index > entry.placement.entry);
 }
 
 // A node that takes the pointer over the view keeps the part it covers for the GUI, while a node that lets the pointer through leaves it to the view. A view that keeps every pointer, because it is exclusive or the platform stacks its views over everything, leaves nothing to the GUI.

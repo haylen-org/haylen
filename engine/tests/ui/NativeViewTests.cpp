@@ -37,7 +37,9 @@
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
@@ -213,6 +215,28 @@ TEST_F(NativeViewTest, LeavesThePartsThatContentCoversToTheGuiUnlessTheViewIsExc
     gui->set("map", {{"exclusive", true}});
     frames(2);
     EXPECT_TRUE(view.getTouchRegions().empty());
+}
+
+TEST_F(NativeViewTest, LeavesTheMenuOfAButtonThatDrewBeforeTheViewToTheGui) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "gap": 0, "align": "start", "children": [
+        {"kind": "menuButton", "id": "file", "text": "File", "items": [{"id": "new", "text": "New"}, {"id": "open", "text": "Open"}]},
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 600, "height": 400}
+    ]})");
+    // clang-format on
+    frames(2);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    EXPECT_TRUE(view.getTouchRegions().empty());
+
+    click(*gui, "file");
+    frames(kSettleFrames);
+    ASSERT_EQ(view.getTouchRegions().size(), 1U);
+    const HaylenRect& region = view.getTouchRegions().front();
+    ASSERT_EQ(getUi().getFocus().getOverlays().getEntries().size(), 1U);
+    const math::Rect2D menu = getUi().getFocus().getOverlays().getEntries().front().frame;
+    EXPECT_EQ(math::Rect2D(region.x, region.y, region.width, region.height), toPixels(menu.intersection(getBounds(*gui, "map"))));
+    ASSERT_EQ(getViews().getOverlays().size(), 1U);
+    EXPECT_TRUE(getViews().getOverlays().front()->getFrame().visible);
 }
 
 TEST_F(NativeViewTest, DrawsTheContentOverAViewIntoAnOverlayRightOverItWhileContentCoversIt) {

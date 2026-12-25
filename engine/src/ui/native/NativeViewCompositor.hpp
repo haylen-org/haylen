@@ -145,8 +145,9 @@ class NativeViewCompositor final {
     [[nodiscard]] math::Rect2D toPixels(const math::Rect2D& rect) const noexcept;
     [[nodiscard]] platform::NativeViewClient::Frame makeFrame(const Placement& placement) const;
 
-    // Gathers the parts of the view that the nodes drawn after it cover, from the entry of the view on, into the touch regions of the frame, and returns whether any node draws over it.
-    [[nodiscard]] bool collectCovers(const Placed& entry);
+    // Gathers the parts of the view that the nodes over it cover into the touch regions of the frame, and returns whether any node draws over it.
+    [[nodiscard]] bool collectCovers(const Placed& entry, const Backend& backend);
+    [[nodiscard]] static bool isOver(const Placed& entry, std::size_t list, std::size_t index, std::optional<Panes::Id> pane, const Backend& backend) noexcept;
     [[nodiscard]] bool addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown);
     [[nodiscard]] bool addLayerCover(const Placed& entry, const math::Rect2D& covered);
 

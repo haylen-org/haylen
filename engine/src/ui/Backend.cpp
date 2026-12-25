@@ -607,6 +607,11 @@ Backend::Cut Backend::getCut() const {
     return {.pane = pane->id, .command = pane->commands.size()};
 }
 
+bool Backend::isPaneOver(Panes::Id pane, Panes::Id under) const noexcept {
+    const auto lower = std::ranges::find(drawnPanes, under);
+    return lower != drawnPanes.end() && std::find(std::next(lower), drawnPanes.end(), pane) != drawnPanes.end();
+}
+
 // The commands before the cut balance their pushes and pops, so the pushes that are still open at the cut open again first and the pops after the cut close them. The panes go by their ids, since a pane that begins later may move the storage of the panes.
 void Backend::replayFrom(graphics2d::Renderer2D& renderer, const Cut& cut) {
     const auto first = std::ranges::find(drawnPanes, cut.pane);
