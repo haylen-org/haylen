@@ -48,12 +48,12 @@ class GpuContractScenes3DTest : public ::testing::TestWithParam<gpu::Api> {
         // clang-format on
         try {
             fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice, .appPlugins = {{.id = "c-scene", .entry = &haylen_plugin_c_scene}}});
-        } catch (const std::runtime_error& error) {
+        } catch (const std::runtime_error& failure) {
             if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << core::EnumNames<gpu::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+                FAIL() << "The device of \"" << core::EnumNames<gpu::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << failure.what();
             }
 
-            GTEST_SKIP() << "The device of \"" << core::EnumNames<gpu::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
+            GTEST_SKIP() << "The device of \"" << core::EnumNames<gpu::Api>::name(GetParam()) << "\" cannot start on this machine: " << failure.what();
         }
 
         ASSERT_TRUE(fixture->readShaders3D());

@@ -308,12 +308,12 @@ TEST_F(ModelPreparerTest, SplitsLargeCloudsOfPointsIntoOctrees) {
         for (const graphics3d::PointOctree3D::Node& node : octree.getNodes()) {
             const math::Box3D cube = math::Box3D{node.corner, node.corner + math::Vec3{node.size, node.size, node.size}}.expanded(1e-5F);
             for (std::size_t point = node.firstPoint; point < std::size_t{node.firstPoint} + node.count; ++point) {
-                mistakes += cube.contains(math::Vec3{places[point * 3], places[point * 3 + 1], places[point * 3 + 2]}) ? 0 : 1;
+                mistakes += cube.contains(math::Vec3{places[point * 3], places[point * 3 + 1], places[point * 3 + 2]}) ? 0U : 1U;
             }
         }
 
         for (std::size_t value = 0; value < places.size(); ++value) {
-            mistakes += std::abs(places[value] - (tints[value] * 4.0F - 2.0F)) < 1e-3F && facings[value] == (value % 3 == 1 ? 1.0F : 0.0F) ? 0 : 1;
+            mistakes += std::abs(places[value] - (tints[value] * 4.0F - 2.0F)) < 1e-3F && facings[value] == (value % 3 == 1 ? 1.0F : 0.0F) ? 0U : 1U;
         }
 
         EXPECT_EQ(mistakes, 0U);

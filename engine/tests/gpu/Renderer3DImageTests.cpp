@@ -3493,7 +3493,7 @@ TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
         GTEST_SKIP() << kNoShadows;
     }
 
-    using Filter = lighting3d::Light3D::ShadowFilter;
+    using ShadowFilter = lighting3d::Light3D::ShadowFilter;
     using Type = lighting3d::Light3D::Type;
     target = fixture->engine().getGraphics().createRenderTarget(kFilterSide, kFilterSide);
     addFilterScene();
@@ -3508,7 +3508,7 @@ TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
         const graphics3d::LightInstance3D light = world->addLight(options);
         const graphics::Image plain = readScene();
         std::map<Filter, int> softened;
-        for (const Filter filter : {Filter::Pcf, Filter::Pcss, Filter::Vsm, Filter::Evsm}) {
+        for (const ShadowFilter filter : {ShadowFilter::Pcf, ShadowFilter::Pcss, ShadowFilter::Vsm, ShadowFilter::Evsm}) {
             options.castsShadows = true;
             options.shadowFilter = filter;
             world->setLight(light, options);
@@ -3519,9 +3519,9 @@ TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
             softened[filter] = countPenumbra(image, plain);
         }
 
-        EXPECT_GT(softened[Filter::Pcss], softened[Filter::Pcf]) << "with a light of type " << static_cast<int>(type);
-        EXPECT_GT(softened[Filter::Vsm], softened[Filter::Pcf]) << "with a light of type " << static_cast<int>(type);
-        EXPECT_GT(softened[Filter::Evsm], softened[Filter::Pcf]) << "with a light of type " << static_cast<int>(type);
+        EXPECT_GT(softened[ShadowFilter::Pcss], softened[ShadowFilter::Pcf]) << "with a light of type " << static_cast<int>(type);
+        EXPECT_GT(softened[ShadowFilter::Vsm], softened[ShadowFilter::Pcf]) << "with a light of type " << static_cast<int>(type);
+        EXPECT_GT(softened[ShadowFilter::Evsm], softened[ShadowFilter::Pcf]) << "with a light of type " << static_cast<int>(type);
         world->removeLight(light);
     }
 }
@@ -3576,10 +3576,10 @@ TEST_P(GpuRenderer3DTest, MatchesTheReferenceImageOfEachShadowFilter) {
         GTEST_SKIP() << kNoShadows;
     }
 
-    using Filter = lighting3d::Light3D::ShadowFilter;
+    using ShadowFilter = lighting3d::Light3D::ShadowFilter;
     target = fixture->engine().getGraphics().createRenderTarget(kFilterSide, kFilterSide);
     addFilterScene();
-    for (const Filter filter : {Filter::Pcf, Filter::Pcss, Filter::Vsm, Filter::Evsm}) {
+    for (const ShadowFilter filter : {ShadowFilter::Pcf, ShadowFilter::Pcss, ShadowFilter::Vsm, ShadowFilter::Evsm}) {
         const graphics3d::LightInstance3D sun = world->addLight({.intensity = 2.0F, .direction = math::Vec3{0.5F, -1.0F, -0.3F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowFilter = filter, .sourceAngle = 0.08F});
         const graphics3d::LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 20.0F * math::Math::kPi, .position = {-1.0F, 4.0F, 1.0F}, .direction = math::Vec3{0.25F, -1.0F, -0.25F}.getNormalized(), .range = 20.0F, .outerConeAngle = 1.0F, .castsShadows = true, .shadowFilter = filter, .sourceRadius = 0.3F});
         test::ImageComparison::expectReference(readScene(), std::format("3d/shadows-{}", core::EnumNames<Filter>::name(filter)), kFilterTolerance);

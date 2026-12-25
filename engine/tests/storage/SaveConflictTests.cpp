@@ -333,6 +333,6 @@ TEST_P(SaveConflictTest, TakesTheChoiceThatReachedTheBackendBeforeTheDeviceStopp
     EXPECT_EQ(levelOf(phone), 3);
 }
 
-INSTANTIATE_TEST_SUITE_P(Backends, SaveConflictTest, ::testing::Bool(), [](const auto& info) { return info.param ? "ThatCompareInOneStep" : "ThatOnlyStore"; });
+INSTANTIATE_TEST_SUITE_P(Backends, SaveConflictTest, ::testing::Bool(), [](const auto& test) { return test.param ? "ThatCompareInOneStep" : "ThatOnlyStore"; });
 
 } // namespace haylen::storage
