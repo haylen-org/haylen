@@ -608,8 +608,38 @@ Backend::Cut Backend::getCut() const {
 }
 
 bool Backend::isPaneOver(Panes::Id pane, Panes::Id under) const noexcept {
+    const std::span<const Panes::Id> over = getPanesOver(under);
+    return std::ranges::find(over, pane) != over.end();
+}
+
+std::span<const Panes::Id> Backend::getPanesOver(Panes::Id under) const noexcept {
     const auto lower = std::ranges::find(drawnPanes, under);
-    return lower != drawnPanes.end() && std::find(std::next(lower), drawnPanes.end(), pane) != drawnPanes.end();
+    return lower == drawnPanes.end() ? std::span<const Panes::Id>() : std::span(std::next(lower), drawnPanes.end());
+}
+
+bool Backend::isPaintingIn(Panes::Id pane, const math::Rect2D& area) const {
+    const Panes::Pane* drawn = panes.find(pane);
+    if (drawn == nullptr) {
+        return false;
+    }
+
+    // clang-format off
+    return std::ranges::any_of(drawn->commands, [this, &area](const Panes::Command& command) {
+        if (command.kind != Panes::Command::Kind::Segment) {
+            return false;
+        }
+
+        const DrawListPlayer::Segment& segment = player.getSegment(command.index);
+        const math::Rect2D clip = DrawListPlayer::mapClip(segment, command.clip);
+        return !DrawListPlayer::getPainted(segment).intersection(clip).intersection(area).isEmpty();
+    });
+    // clang-format on
+}
+
+math::Rect2D Backend::getTakenArea(Panes::Id pane) const noexcept {
+    const Panes::Pane* drawn = panes.find(pane);
+    const bool takes = drawn != nullptr && drawn->input && drawn->stack != Panes::Stack::Base;
+    return takes ? drawn->area : math::Rect2D{};
 }
 
 // The commands before the cut balance their pushes and pops, so the pushes that are still open at the cut open again first and the pops after the cut close them. The panes go by their ids, since a pane that begins later may move the storage of the panes.

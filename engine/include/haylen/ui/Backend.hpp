@@ -132,6 +132,15 @@ class Backend final {
     // Whether the paint of a pane lies over the paint of another one in this frame, which holds once both drew.
     [[nodiscard]] bool isPaneOver(Panes::Id pane, Panes::Id under) const noexcept;
 
+    // The panes whose paint lies over the paint of a pane in this frame, from the bottom, which holds once all of them drew.
+    [[nodiscard]] std::span<const Panes::Id> getPanesOver(Panes::Id under) const noexcept;
+
+    // Whether a pane paints anything in an area in UI coordinates, whichever node or part of the UI painted it, such as a tooltip or the row that the pointer drags.
+    [[nodiscard]] bool isPaintingIn(Panes::Id pane, const math::Rect2D& area) const;
+
+    // The area that a floating window, a popup or a message keeps from the pointer of what lies under it, and an empty one for a pane without input and for the panes of the GUIs, whose nodes take the pointer.
+    [[nodiscard]] math::Rect2D getTakenArea(Panes::Id pane) const noexcept;
+
     // Draws the panes of a group that have not drawn yet in the order they stack, such as the GUIs of a scene that leaves through a transition into an image of its own, the GUIs of no scene above a transition or the GUIs of the debug tools in the debug layer.
     void renderPanes(graphics2d::Renderer2D& renderer, const void* group);
 

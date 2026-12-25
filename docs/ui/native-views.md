@@ -90,7 +90,7 @@ A layered view is a view of the system, which the GPU of the app cannot draw ove
 
 | Stacking | What shows over a view |
 | --- | --- |
-| `overlays` | The platform lays a transparent overlay right over each view that content covers. The engine draws into it everything that lies over the view, the nodes that draw after its node, the menus, sheets and windows whichever node opened them and the layers of the UI, clipped to the part of the view that shows, so a menu, a badge or a sheet over a map looks the same as over any other node. |
+| `overlays` | The platform lays a transparent overlay right over each view that content covers. The engine draws into it everything that lies over the view, the nodes that draw after its node, the menus, sheets and windows whichever node opened them, the tooltips, the messages, what the pointer drags and the layers of the UI, clipped to the part of the view that shows, so a menu, a badge or a sheet over a map looks the same as over any other node. |
 | `above` | Nothing. The views lie over every GUI and keep every pointer over them, and in development the log names the first node that draws over a view. |
 | `cutouts` | Everything drawn after the node. The views lie under the canvas of the window, and the node of each view erases its shape, with its rounded corners, from what the GUIs drew under it, so the view shows through that hole and the content drawn after the node draws over it as over any other node. What the GUIs drew under a view never shows through the transparent pixels of the view. |
 
@@ -106,7 +106,7 @@ The property `interaction` says who takes the pointer over the view:
 | `nativeFirst` | The view takes every pointer that lands on it. |
 | `none` | The view takes no pointer, so the GUI under it does. |
 
-Content of the GUI that draws after the node and takes the pointer, such as a menu or a button over a map, covers a part of the view. The engine sends those parts with every frame as the touch regions of the view, and the platform hands a pointer that lands there to the GUI. A view with `exclusive = true` keeps every pointer, so nothing covers it. In development, the log names the first node that draws over an exclusive view, since that node takes no pointer there.
+Content of the GUI that lies over the view and takes the pointer, such as a menu, a message or a button over a map, covers a part of the view. A tooltip and what the pointer drags take no pointer, so the view keeps its clicks under them. The engine sends those parts with every frame as the touch regions of the view, and the platform hands a pointer that lands there to the GUI. A view with `exclusive = true` keeps every pointer, so nothing covers it. In development, the log names the first node that draws over an exclusive view, since that node takes no pointer there.
 
 ## The focus
 

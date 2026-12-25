@@ -190,7 +190,7 @@ platform::NativeViewClient::Frame NativeViewCompositor::makeFrame(const Placemen
 bool NativeViewCompositor::collectCovers(const Placed& entry, const Backend& backend) {
     const DisplayList& own = *lists[entry.list].list;
     const math::Rect2D shown = own.getShownRect(own.getEntries()[entry.placement.entry]);
-    bool covered = false;
+    bool covered = addPaneCovers(entry, shown, backend);
     for (std::size_t list = 0; list < lists.size(); ++list) {
         const std::span<const DisplayList::Entry> entries = lists[list].list->getEntries();
         for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -200,11 +200,33 @@ bool NativeViewCompositor::collectCovers(const Placed& entry, const Backend& bac
         }
     }
 
+    // A layer over the GUIs takes the pointer where it paints over the view, unless the view keeps every pointer.
     for (const math::Rect2D& painted : layerCovers) {
-        covered = addLayerCover(entry, painted.intersection(shown)) || covered;
+        const math::Rect2D taken = painted.intersection(shown);
+        if (!taken.isEmpty() && !keepsPointers(entry)) {
+            addTouchRegion(toPixels(taken));
+        }
     }
 
     return covered;
+}
+
+// A pane that stacks over the one of the view covers it wherever it paints, also with paint that belongs to no node, such as a tooltip, a message, the row that the pointer drags or the shade behind a dialog. Only a pane that takes the pointer keeps its area for the GUI, so the view keeps its clicks under a tooltip.
+bool NativeViewCompositor::addPaneCovers(const Placed& entry, const math::Rect2D& shown, const Backend& backend) {
+    bool covered = false;
+    for (const Panes::Id pane : backend.getPanesOver(entry.placement.cut.pane)) {
+        covered = covered || backend.isPaintingIn(pane, shown);
+        const math::Rect2D taken = backend.getTakenArea(pane).intersection(shown);
+        if (!taken.isEmpty() && !keepsPointers(entry)) {
+            addTouchRegion(toPixels(taken));
+        }
+    }
+
+    return covered;
+}
+
+bool NativeViewCompositor::keepsPointers(const Placed& entry) const noexcept {
+    return entry.placement.exclusive || stacking == platform::NativeViewsClient::Stacking::Above;
 }
 
 // The nodes of one pane lie over the view in the order they drew, while a pane that stacks over the one of the view lies over it whatever drew first, such as the menu of a button that drew before the view.
@@ -217,7 +239,7 @@ bool NativeViewCompositor::isOver(const Placed& entry, std::size_t list, std::si
     return list > entry.list || (list == entry.list && index > entry.placement.entry);
 }
 
-// A node that takes the pointer over the view keeps the part it covers for the GUI, while a node that lets the pointer through leaves it to the view. A view that keeps every pointer, because it is exclusive or the platform stacks its views over everything, leaves nothing to the GUI.
+// A node that takes the pointer over the view keeps the part it covers for the GUI, while a node that lets the pointer through leaves it to the view. A view that keeps every pointer leaves nothing to the GUI.
 bool NativeViewCompositor::addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown) {
     const DisplayList::Entry& cover = noted.list->getEntries()[index];
     const math::Rect2D covered = noted.list->getShownRect(cover).intersection(shown);
@@ -229,7 +251,7 @@ bool NativeViewCompositor::addCover(const Placed& entry, const Noted& noted, std
         return true;
     }
 
-    if (entry.placement.exclusive || stacking == platform::NativeViewsClient::Stacking::Above) {
+    if (keepsPointers(entry)) {
         logCover(entry, noted, index);
         return true;
     }
@@ -244,19 +266,6 @@ void NativeViewCompositor::addTouchRegion(const math::Rect2D& pixels) {
     if (std::ranges::none_of(touchRegions, holds)) {
         touchRegions.push_back(core::ContractValues::toC(pixels));
     }
-}
-
-// A layer over the GUIs takes the pointer where it paints over the view, unless the view keeps every pointer.
-bool NativeViewCompositor::addLayerCover(const Placed& entry, const math::Rect2D& covered) {
-    if (covered.isEmpty()) {
-        return false;
-    }
-
-    if (!entry.placement.exclusive && stacking != platform::NativeViewsClient::Stacking::Above) {
-        addTouchRegion(toPixels(covered));
-    }
-
-    return true;
 }
 
 // The overlay spans the whole pixels of the part of the view that shows, and its canvas maps the units of the UI onto those pixels as the window does.

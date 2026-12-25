@@ -39,6 +39,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -237,6 +238,51 @@ TEST_F(NativeViewTest, LeavesTheMenuOfAButtonThatDrewBeforeTheViewToTheGui) {
     EXPECT_EQ(math::Rect2D(region.x, region.y, region.width, region.height), toPixels(menu.intersection(getBounds(*gui, "map"))));
     ASSERT_EQ(getViews().getOverlays().size(), 1U);
     EXPECT_TRUE(getViews().getOverlays().front()->getFrame().visible);
+}
+
+// What the UI shows over the GUIs without a node of its own shows over a view too, where the platform stacks its views with overlays. A tooltip and a row that the mouse drags leave the clicks to the view, while a message keeps those that land on it.
+TEST_F(NativeViewTest, ShowsATooltipADraggedRowAndAMessageOverAView) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "gap": 0, "children": [
+        {"kind": "button", "id": "save", "text": "Save", "tooltip": "Saves the place", "width": 200, "height": 40},
+        {"kind": "list", "id": "places", "width": 200, "draggable": true, "items": [{"id": "harbor", "text": "Harbor"}]},
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "grow": 1}
+    ]})");
+    // clang-format on
+    frames(2);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    const math::Rect2D map = getBounds(*gui, "map");
+    const auto isOverlaid = [this] { return !getViews().getOverlays().empty() && getViews().getOverlays().front()->getFrame().visible; };
+    EXPECT_FALSE(isOverlaid());
+
+    const math::Rect2D places = getBounds(*gui, "places");
+    pointer(platform::Event::Type::MouseMove, {places.getCenter().x, places.y + getMetric(Theme::Metric::ListRowHeight) * 0.5F});
+    frames();
+    pointer(platform::Event::Type::MouseDown, {places.getCenter().x, places.y + getMetric(Theme::Metric::ListRowHeight) * 0.5F});
+    frames(2);
+    pointer(platform::Event::Type::MouseMove, map.getCenter());
+    frames(2);
+    EXPECT_TRUE(isOverlaid()) << "The dragged row shows over the view.";
+    EXPECT_TRUE(view.getTouchRegions().empty());
+    pointer(platform::Event::Type::MouseUp, map.getCenter());
+    pointer(platform::Event::Type::MouseMove, {map.getCenter().x, map.getBottom() - 1.0F});
+    frames(kSettleFrames);
+    EXPECT_FALSE(isOverlaid());
+
+    gui->set("places", {{"visible", false}});
+    frames(2);
+    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "save").getCenter());
+    frames(static_cast<int>(getMetric(Theme::Metric::TooltipDelay) * 60.0F) + 5);
+    EXPECT_TRUE(isOverlaid()) << "The tooltip of the button shows over the view.";
+    EXPECT_TRUE(view.getTouchRegions().empty());
+    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "map").getCenter());
+    frames(kSettleFrames);
+    EXPECT_FALSE(isOverlaid());
+
+    static_cast<void>(getUi().getNavigation().showMessage({{"text", "Saved"}, {"duration", 0}}));
+    frames(kSettleFrames);
+    EXPECT_TRUE(isOverlaid()) << "The message shows over the view.";
+    EXPECT_EQ(view.getTouchRegions().size(), 1U);
 }
 
 TEST_F(NativeViewTest, DrawsTheContentOverAViewIntoAnOverlayRightOverItWhileContentCoversIt) {

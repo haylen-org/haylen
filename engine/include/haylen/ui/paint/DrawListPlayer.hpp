@@ -106,6 +106,9 @@ class DrawListPlayer final {
     // Returns where a clip of the place of a segment lies in UI coordinates.
     [[nodiscard]] static math::Rect2D mapClip(const Segment& segment, const math::Rect2D& clip) noexcept;
 
+    // Returns the area that the list of a segment and the layers of its node paint in UI coordinates, before any clip, and an empty rectangle for a segment that paints nothing.
+    [[nodiscard]] static math::Rect2D getPainted(const Segment& segment);
+
     // Notes that the renderer reached a segment at its place among the meshes, whether or not its clip shows any of it.
     void take(std::size_t index);
 

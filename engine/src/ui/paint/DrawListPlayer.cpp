@@ -20,6 +20,18 @@ math::Rect2D DrawListPlayer::mapClip(const Segment& segment, const math::Rect2D&
     return transformRect(segment.clipMap, clip);
 }
 
+math::Rect2D DrawListPlayer::getPainted(const Segment& segment) {
+    math::Rect2D painted = segment.list->getBounds();
+    for (const DrawList& layer : segment.layers) {
+        const math::Rect2D bounds = layer.getBounds();
+        if (!bounds.isEmpty()) {
+            painted = painted.isEmpty() ? bounds : painted.merged(bounds);
+        }
+    }
+
+    return painted.isEmpty() ? painted : transformRect(segment.transform, painted);
+}
+
 math::Rect2D DrawListPlayer::transformRect(const math::Transform2D& transform, const math::Rect2D& rect) noexcept {
     const math::Vec2 first = transform.apply(rect.getMin());
     const math::Vec2 second = transform.apply(rect.getMax());

@@ -145,11 +145,14 @@ class NativeViewCompositor final {
     [[nodiscard]] math::Rect2D toPixels(const math::Rect2D& rect) const noexcept;
     [[nodiscard]] platform::NativeViewClient::Frame makeFrame(const Placement& placement) const;
 
-    // Gathers the parts of the view that the nodes over it cover into the touch regions of the frame, and returns whether any node draws over it.
+    // Gathers the parts of the view that the content over it keeps from the pointer into the touch regions of the frame, and returns whether anything draws over it.
     [[nodiscard]] bool collectCovers(const Placed& entry, const Backend& backend);
     [[nodiscard]] static bool isOver(const Placed& entry, std::size_t list, std::size_t index, std::optional<Panes::Id> pane, const Backend& backend) noexcept;
     [[nodiscard]] bool addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown);
-    [[nodiscard]] bool addLayerCover(const Placed& entry, const math::Rect2D& covered);
+    [[nodiscard]] bool addPaneCovers(const Placed& entry, const math::Rect2D& shown, const Backend& backend);
+
+    // Whether the view keeps every pointer, because it is exclusive or the platform stacks its views over everything.
+    [[nodiscard]] bool keepsPointers(const Placed& entry) const noexcept;
 
     // Adds a part of the view that the GUI keeps, in pixels, unless a part of the view that holds it is there already.
     void addTouchRegion(const math::Rect2D& pixels);
