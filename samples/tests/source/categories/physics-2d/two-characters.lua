@@ -17,7 +17,7 @@ TwoCharacters.code = [[
 local hero = world:addRigidCharacter({shape = standing, position = {-700, 0}, mass = 70})
 hero.velocity = {vx, hero.velocity.y}  -- The solver moves it, and a heavy ball throws it.
 local fits = hero:switchShape(standing)  -- Stays "false" under a low ceiling.
-local walker = world:addCharacter({position = {-700, -32}, radius = 18, height = 64})
+local walker = world:addCharacter({shape = standing, position = {-700, 0}})  -- And its own "switchShape".
 velocity = walker:clip(velocity)
 walker:move(velocity * step)  -- Goes only where the app moves it.
 print(hero:ground().state)  -- "onGround", "onSteepGround" or "inAir", of both.]]
@@ -33,7 +33,8 @@ TwoCharacters.gravity = 1600
 TwoCharacters.speed, TwoCharacters.jump = 240, 640
 -- The change of its speed that the rigid character asks for in each second, on the ground and in the air, so what throws it keeps its part.
 TwoCharacters.grip, TwoCharacters.drift = 1400, 500
-TwoCharacters.radius, TwoCharacters.height, TwoCharacters.crouched = 18, 64, 40
+TwoCharacters.height, TwoCharacters.crouched = 64, 40
+-- Both shapes stand above their origin, so the feet of a character stay at its position as it crouches.
 TwoCharacters.standingShape = physics2d.newCapsule({0, -46}, {0, -18}, 18)
 TwoCharacters.crouchedShape = physics2d.newCapsule({0, -22}, {0, -18}, 18)
 TwoCharacters.start = -720
@@ -116,9 +117,9 @@ function TwoCharacters:build()
 
     local above, below = self.courses[1], self.courses[2]
     self.velocity = {x = 0, y = 0}
-    self:placeWalker(TwoCharacters.start, above.floor, TwoCharacters.height)
+    self.walker = above.world:addCharacter({shape = TwoCharacters.standingShape, position = {TwoCharacters.start, above.floor}, floorDistance = 12, strength = 60000})
     self.rigid = below.world:addRigidCharacter({shape = TwoCharacters.standingShape, position = {TwoCharacters.start, below.floor}, mass = 70, friction = 0.9})
-    self.gripping, self.rigidLow = true, false
+    self.gripping, self.low = true, {false, false}
 end
 
 function TwoCharacters:buildCourse(floor)
@@ -139,34 +140,18 @@ function TwoCharacters:buildCourse(floor)
     return course
 end
 
--- Makes the kinematic character with its feet at a place, since its height is fixed once it is made.
-function TwoCharacters:placeWalker(x, feet, height)
-    if self.walker and self.walker.valid then
-        self.walker:destroy()
+-- Crouches a character or stands it up, which it refuses while something hangs over it, so it stays low until it walks out.
+function TwoCharacters:crouch(index, character, crouching)
+    if crouching ~= self.low[index] and character:switchShape(crouching and TwoCharacters.crouchedShape or TwoCharacters.standingShape) then
+        self.low[index] = crouching
     end
-    self.walker = self.courses[1].world:addCharacter({position = {x, feet - height / 2}, radius = TwoCharacters.radius, height = height, floorDistance = 12, strength = 60000})
-end
-
--- The kinematic character crouches as another character with its feet in the same place, and stands up only where the standing shape meets nothing.
-function TwoCharacters:crouchWalker(crouching)
-    local walker = self.walker
-    local height = crouching and TwoCharacters.crouched or TwoCharacters.height
-    if walker.height == height then
-        return
-    end
-    local feet = walker.y + walker.height / 2
-    -- The query looks a little above the feet, so the ground under them does not count.
-    if not crouching and #self.courses[1].world:overlapShape(TwoCharacters.standingShape, {walker.x, feet - 4}, {ignore = walker.body}) > 0 then
-        return
-    end
-    self:placeWalker(walker.x, feet, height)
 end
 
 -- Throws the same ball at both characters, down from their right.
 function TwoCharacters:throw()
-    local places = {{self.walker.x, self.walker.y}, {self.rigid.x, self.rigid.y - TwoCharacters.height / 2}}
+    local places = {self.walker.position, self.rigid.position}
     for index, course in ipairs(self.courses) do
-        local ball = course.world:addBody({shape = physics2d.newCircle(26), density = 220, restitution = 0.2, position = {math.min(places[index][1] + 190, 750), places[index][2] - 90}, linearVelocity = {-760, 190}})
+        local ball = course.world:addBody({shape = physics2d.newCircle(26), density = 220, restitution = 0.2, position = {math.min(places[index].x + 190, 750), places[index].y - TwoCharacters.height / 2 - 90}, linearVelocity = {-760, 190}})
         Look.dress(ball, 'iron', {spin = true})
         course.balls[#course.balls + 1] = ball
         if #course.balls > TwoCharacters.maxBalls then
@@ -186,7 +171,6 @@ function TwoCharacters:update(dt)
     self.jumping = self.jumping or input.pressed('jump')
 
     self.standing = {self.walker:ground(), self.rigid:ground()}
-    self.low = {self.walker.height == TwoCharacters.crouched, self.rigidLow}
     self.courses[1].hero:update(dt, self.velocity.x, self.walker.onGround)
     self.courses[2].hero:update(dt, self.rigid.velocity.x - self.standing[2].velocity.x, self.rigid.onGround)
     self:status(string.format('The kinematic character is "%s"%s, and the rigid one is "%s"%s.', self.standing[1].state, self.low[1] and ' and crouched' or '', self.standing[2].state, self.low[2] and ' and crouched' or ''))
@@ -202,11 +186,9 @@ function TwoCharacters:fixedUpdate(step)
         course.lift:moveTo({lift.x, course.floor + lift.height / 2 - rise}, 0)
     end
 
-    self:crouchWalker(crouching)
+    self:crouch(1, self.walker, crouching)
+    self:crouch(2, self.rigid, crouching)
     self:moveWalker(move, jump, step)
-    if crouching ~= self.rigidLow and self.rigid:switchShape(crouching and TwoCharacters.crouchedShape or TwoCharacters.standingShape) then
-        self.rigidLow = crouching
-    end
     self:moveRigid(move, jump, step)
     for _, course in ipairs(self.courses) do
         self:simulate(course.world, step)
@@ -256,7 +238,7 @@ function TwoCharacters:draw(area)
     end
     self:label('A kinematic character', -600, TwoCharacters.floors[1] - 330)
     self:label('A rigid character', -620, TwoCharacters.floors[2] - 280)
-    self:drawHero(1, self.walker.x, self.walker.y + self.walker.height / 2)
+    self:drawHero(1, self.walker.x, self.walker.y)
     self:drawHero(2, self.rigid.x, self.rigid.y)
 end
 

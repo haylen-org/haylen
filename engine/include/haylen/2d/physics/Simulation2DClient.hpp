@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `1616e7f2fec98f539960a6f57f9b5b5b5a07981db426527cb2e0f2e13055c315`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `afd2a12cc06e132be4036e2ccbb4ccd0910ee9e1d2437bd9230d815d7cdf4c17`.
 #pragma once
 
 #include <array>
@@ -968,11 +968,10 @@ class Simulation2DClient final {
         }
     };
 
-    // The capsule of a new character around its kinematic body, which the character checked.
+    // A new character around its kinematic body, which the character checked.
     struct CharacterOptions {
+        HaylenHandle shape{};
         haylen::math::Vec2 position{};
-        float radius{};
-        float height{};
         float maxSlopeAngle{};
         float stepHeight{};
         float floorDistance{};
@@ -984,9 +983,8 @@ class Simulation2DClient final {
             HaylenPhysics2DSimulation2DCharacterOptions result{};
             result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_CHARACTER_OPTIONS_TYPE;
             result.header.next = value.next;
+            result.shape = value.shape;
             result.position = haylen::core::ContractValues::toC(value.position);
-            result.radius = value.radius;
-            result.height = value.height;
             result.maxSlopeAngle = value.maxSlopeAngle;
             result.stepHeight = value.stepHeight;
             result.floorDistance = value.floorDistance;
@@ -996,9 +994,8 @@ class Simulation2DClient final {
         }
         [[nodiscard]] static CharacterOptions fromC(const HaylenPhysics2DSimulation2DCharacterOptions& value) noexcept {
             CharacterOptions result;
+            result.shape = value.shape;
             result.position = haylen::core::ContractValues::fromC(value.position);
-            result.radius = value.radius;
-            result.height = value.height;
             result.maxSlopeAngle = value.maxSlopeAngle;
             result.stepHeight = value.stepHeight;
             result.floorDistance = value.floorDistance;

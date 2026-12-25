@@ -3,12 +3,15 @@
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics2d {
 
@@ -23,12 +26,44 @@ void Character2D::describe(core::TypeBuilder<Character2D>& type) {
     type.property<&Character2D::isOnCeiling>("onCeiling", {.flags = shown});
 }
 
-// The capsule that collides runs from the top of the character down to the step height above its feet, and its body follows the motion that the simulation makes for it.
-Character2D::Character2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings), position(settings.position) {
-    if (!(options.radius / world.getPixelsPerMeter() > kMinRadiusMeters) || !(options.stepHeight >= 0.0F) || !(options.height - options.stepHeight >= options.radius * 2.0F)) {
-        throw std::invalid_argument("A character needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.");
+CollisionShape2D::Capsule Character2D::readCapsule(const CollisionShape2D* shape) {
+    if (shape != nullptr && shape->getKind() == CollisionShape2D::Kind::Circle) {
+        return {.radius = std::get<CollisionShape2D::Circle>(shape->getGeometry()).radius};
     }
 
+    if (shape == nullptr || shape->getKind() != CollisionShape2D::Kind::Capsule) {
+        throw std::invalid_argument("A 2D character takes a circle or an upright capsule as its shape.");
+    }
+
+    CollisionShape2D::Capsule capsule = std::get<CollisionShape2D::Capsule>(shape->getGeometry());
+    if (capsule.first.x != 0.0F || capsule.second.x != 0.0F) {
+        throw std::invalid_argument("The capsule of a 2D character stands upright, with both ends on the vertical line through its origin.");
+    }
+
+    if (capsule.first.y > capsule.second.y) {
+        std::swap(capsule.first, capsule.second);
+    }
+
+    return capsule;
+}
+
+std::shared_ptr<const CollisionShape2D> Character2D::makeBodyShape(const CollisionShape2D& shape, float stepHeight) {
+    CollisionShape2D::Capsule capsule = readCapsule(&shape);
+    capsule.second.y -= stepHeight;
+    return CollisionShape2D::make(capsule);
+}
+
+void Character2D::checkShape(const CollisionShape2D* value) const {
+    const CollisionShape2D::Capsule capsule = readCapsule(value);
+    const float height = capsule.second.y - capsule.first.y + capsule.radius * 2.0F;
+    if (!(capsule.radius / world.getPixelsPerMeter() > kMinRadiusMeters) || !(options.stepHeight >= 0.0F) || !(height - options.stepHeight >= capsule.radius * 2.0F)) {
+        throw std::invalid_argument("A character needs a radius of more than 0.01 meters, a step height of zero or more and a shape that leaves twice its radius above the step height.");
+    }
+}
+
+// The part that collides runs from the top of the character down to the step height above its feet, and its body follows the motion that the simulation makes for it.
+Character2D::Character2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings), position(settings.position) {
+    checkShape(options.shape.get());
     if (!(options.strength >= 0.0F)) {
         throw std::invalid_argument("A character needs a strength of zero or more.");
     }
@@ -36,10 +71,7 @@ Character2D::Character2D(PhysicsWorld2D& owner, const Options& settings) : world
     setMaxSlopeAngle(options.maxSlopeAngle);
     setFloorDistance(options.floorDistance);
 
-    const float top = -options.height * 0.5F + options.radius;
-    const float bottom = options.height * 0.5F - options.stepHeight - options.radius;
-    const std::shared_ptr<const CollisionShape2D> capsule = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, top}, .second = {0.0F, bottom}, .radius = options.radius});
-    body = world.addBody({.type = Body2D::Type::Kinematic, .shape = capsule, .filter = options.filter, .events = {.contact = false, .hit = false}, .position = position, .locks = {.rotation = true}});
+    body = world.addBody({.type = Body2D::Type::Kinematic, .shape = makeBodyShape(*options.shape, options.stepHeight), .filter = options.filter, .events = {.contact = false, .hit = false}, .position = position, .locks = {.rotation = true}});
     try {
         motion = world.changeSimulation().createCharacter(body.getId(), options);
     } catch (...) {
@@ -147,6 +179,17 @@ void Character2D::setPosition(math::Vec2 value) {
     world.restartMotion(body.getId());
 }
 
+bool Character2D::setShape(std::shared_ptr<const CollisionShape2D> value) {
+    CharacterMotion2D& moving = changeMotion();
+    checkShape(value.get());
+    if (!moving.setShape(value, CharacterMotion2D::Fit::Checked)) {
+        return false;
+    }
+
+    options.shape = std::move(value);
+    return true;
+}
+
 CharacterGround2D Character2D::getGround() const {
     if (!motion || !body.isValid()) {
         return {};
@@ -162,6 +205,8 @@ CharacterGround2D Character2D::getGround() const {
 }
 
 void Character2D::saveState(std::vector<std::byte>& bytes) const {
+    const CollisionShape2D::Capsule capsule = readCapsule(options.shape.get());
+    StateBytes2D::write(bytes, math::Vec3{capsule.first.y, capsule.second.y, capsule.radius});
     StateBytes2D::write(bytes, options.maxSlopeAngle);
     StateBytes2D::write(bytes, options.floorDistance);
     StateBytes2D::write(bytes, position);
@@ -171,8 +216,24 @@ void Character2D::saveState(std::vector<std::byte>& bytes) const {
     motion->saveState(bytes);
 }
 
-// A character leaves the world as it is destroyed, so a character that restores always has its motion.
+// A character leaves the world as it is destroyed, so a character that restores always has its motion. The parts of the simulation came back before it, so a shape that differs reaches the motion without a look at what stands around it.
 bool Character2D::restoreState(std::span<const std::byte>& bytes) {
+    math::Vec3 saved;
+    if (!StateBytes2D::read(bytes, saved)) {
+        return false;
+    }
+
+    const CollisionShape2D::Capsule capsule = readCapsule(options.shape.get());
+    if (saved != math::Vec3{capsule.first.y, capsule.second.y, capsule.radius}) {
+        if (saved.x == 0.0F && saved.y == 0.0F) {
+            options.shape = CollisionShape2D::make(CollisionShape2D::Circle{.radius = saved.z});
+        } else {
+            options.shape = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, saved.x}, .second = {0.0F, saved.y}, .radius = saved.z});
+        }
+
+        static_cast<void>(motion->setShape(options.shape, CharacterMotion2D::Fit::Forced));
+    }
+
     const bool settled = StateBytes2D::read(bytes, options.maxSlopeAngle) && StateBytes2D::read(bytes, options.floorDistance) && StateBytes2D::read(bytes, position);
     if (!settled || !StateBytes2D::read(bytes, grounded) || !StateBytes2D::read(bytes, onWall) || !StateBytes2D::read(bytes, onCeiling)) {
         return false;
@@ -187,7 +248,8 @@ void Character2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 }
 
 void Character2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
-    StateBytes2D::mix(hash, {options.maxSlopeAngle, options.floorDistance, position.x, position.y});
+    const CollisionShape2D::Capsule capsule = readCapsule(options.shape.get());
+    StateBytes2D::mix(hash, {capsule.first.y, capsule.second.y, capsule.radius, options.maxSlopeAngle, options.floorDistance, position.x, position.y});
     hash.mix((grounded ? 1U : 0U) | (onWall ? 2U : 0U) | (onCeiling ? 4U : 0U));
     motion->hashState(hash);
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `29845aa590e4f4d634081dae69cea2073073b4379a305381c1e98d480da5ab3a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ea62b81c7510c5825db754df68851b8967becdf0523f45da7b3eac132e15346b`.
 #pragma once
 
 #include <cstddef>
@@ -44,6 +44,7 @@ class CharacterMotion2DProvider {
 
     [[nodiscard]] virtual CharacterMotion2DClient::State move(haylen::math::Vec2 delta) noexcept = 0;
     [[nodiscard]] virtual CharacterMotion2DClient::State setPosition(haylen::math::Vec2 value) noexcept = 0;
+    [[nodiscard]] virtual bool setShape(HaylenHandle shape, CharacterMotion2DClient::Fit fit) = 0;
     [[nodiscard]] virtual haylen::math::Vec2 clip(haylen::math::Vec2 velocity) noexcept = 0;
     virtual void leaveGround() noexcept = 0;
     [[nodiscard]] virtual CharacterMotion2DClient::Ground getGround() noexcept = 0;
@@ -63,6 +64,10 @@ class CharacterMotion2DProvider {
 
     static void setPositionEntry(void* self, HaylenVec2 value, HaylenPhysics2DCharacterMotion2DState* result) noexcept {
         haylen::core::ContractGuard::call([&]() noexcept { *result = CharacterMotion2DClient::State::toC(static_cast<CharacterMotion2DProvider*>(self)->setPosition(haylen::core::ContractValues::fromC(value))); });
+    }
+
+    static HaylenResult setShapeEntry(void* self, HaylenHandle shape, uint32_t fit, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<CharacterMotion2DProvider*>(self)->setShape(shape, static_cast<CharacterMotion2DClient::Fit>(fit)); });
     }
 
     static HaylenVec2 clipEntry(void* self, HaylenVec2 velocity) noexcept {
@@ -103,7 +108,7 @@ class CharacterMotion2DProvider {
     }
 
     [[nodiscard]] static const HaylenPhysics2DCharacterMotion2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DCharacterMotion2DTable table{.move = &CharacterMotion2DProvider::moveEntry, .setPosition = &CharacterMotion2DProvider::setPositionEntry, .clip = &CharacterMotion2DProvider::clipEntry, .leaveGround = &CharacterMotion2DProvider::leaveGroundEntry, .getGround = &CharacterMotion2DProvider::getGroundEntry, .configure = &CharacterMotion2DProvider::configureEntry, .saveState = &CharacterMotion2DProvider::saveStateEntry, .restoreState = &CharacterMotion2DProvider::restoreStateEntry, .hashState = &CharacterMotion2DProvider::hashStateEntry, .release = &CharacterMotion2DProvider::releaseEntry};
+        static constexpr HaylenPhysics2DCharacterMotion2DTable table{.move = &CharacterMotion2DProvider::moveEntry, .setPosition = &CharacterMotion2DProvider::setPositionEntry, .setShape = &CharacterMotion2DProvider::setShapeEntry, .clip = &CharacterMotion2DProvider::clipEntry, .leaveGround = &CharacterMotion2DProvider::leaveGroundEntry, .getGround = &CharacterMotion2DProvider::getGroundEntry, .configure = &CharacterMotion2DProvider::configureEntry, .saveState = &CharacterMotion2DProvider::saveStateEntry, .restoreState = &CharacterMotion2DProvider::restoreStateEntry, .hashState = &CharacterMotion2DProvider::hashStateEntry, .release = &CharacterMotion2DProvider::releaseEntry};
         return table;
     }
 };

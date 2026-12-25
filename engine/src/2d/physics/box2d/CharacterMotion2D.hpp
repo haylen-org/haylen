@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -24,6 +25,7 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
 
     [[nodiscard]] State move(math::Vec2 delta) override;
     [[nodiscard]] State setPosition(math::Vec2 value) override;
+    [[nodiscard]] bool setShape(const std::shared_ptr<const CollisionShape2D>& shape, Fit fit) override;
     [[nodiscard]] math::Vec2 clip(math::Vec2 velocity) const override;
     void leaveGround() override;
     [[nodiscard]] Ground getGround() const override;
@@ -62,6 +64,15 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     static constexpr float kTolerance = 0.01F;
     static constexpr float kSkin = 0.005F;
 
+    // How far in meters a new shape may reach into what the character touches, since a character at rest stands on its ground.
+    static constexpr float kFitMargin = 0.02F;
+
+    // What a look for the room of a new shape found.
+    struct Room {
+        const CharacterMotion2D* motion = nullptr;
+        bool blocked = false;
+    };
+
     // The capsule that collides runs from the top of the character down to the step height above its feet.
     [[nodiscard]] b2Capsule makeCapsule(math::Vec2 center) const noexcept;
 
@@ -71,6 +82,9 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     // A one-way platform holds the character only on its open side: a surface whose normal leans toward that side, which the character moves into or touches without being inside the platform. A character that drops through platforms passes them all.
     [[nodiscard]] bool passesOneWay(b2ShapeId shape, math::Vec2 normal, bool holding) const;
 
+    // Whether the capsule overlaps nothing where the character stands. The character passes through one-way platforms that it is inside of, so they leave room.
+    [[nodiscard]] bool fits(const CollisionShape2D::Capsule& next) const;
+    static bool findBlock(b2ShapeId shape, void* context);
     static bool addPlane(b2ShapeId shape, const b2PlaneResult* result, void* context);
     static float addHit(b2ShapeId shape, b2Pos point, b2Vec2 normal, float fraction, void* context);
     [[nodiscard]] static b2Vec2 toVector(math::Vec2 value) noexcept;
@@ -100,6 +114,9 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     Simulation2D& simulation;
     std::uint64_t id;
     Character2D::Options options;
+
+    // The shape of the character in world units, from which its feet lie one radius under the second end.
+    CollisionShape2D::Capsule capsule;
     float scale;
     math::Vec2 position{};
     std::array<Plane, kPlaneCapacity> planes{};

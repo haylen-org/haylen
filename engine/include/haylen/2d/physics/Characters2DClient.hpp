@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `dddbc5f996db52a702b59cb9859f23df95929c753fb0960c308d4b435d007e5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `16eafff23027b1c033339c60b286a38b5295eccf4b05ae80cfda1c8554b30a1b`.
 #pragma once
 
 #include <cstdint>
@@ -14,7 +14,7 @@
 
 namespace haylen::physics2d {
 
-// The client of the service `haylen.physics2d.Characters2D`, which calls the table of its provider. The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.
+// The client of the service `haylen.physics2d.Characters2D`, which calls the table of its provider. The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule or a circle that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.
 class Characters2DClient final {
   public:
     // A new rigid character, whose every option counts as it is.

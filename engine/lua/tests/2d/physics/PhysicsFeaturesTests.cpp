@@ -373,12 +373,26 @@ TEST_F(PhysicsFeatures2DTest, ChangesBodiesAndJointsWhileRunning) {
     EXPECT_NE(lua("world:addBody({spin = 1})").find("Unknown option \"spin\""), std::string::npos);
 }
 
+TEST_F(PhysicsFeatures2DTest, KeepsACharacterLowUnderACeiling) {
+    // clang-format off
+    fixture.runLua(R"(
+        upright = physics2d.newCapsule({0, -52}, {0, -12}, 12)
+        crouched = physics2d.newCapsule({0, -20}, {0, -12}, 12)
+        world:addBody({type = 'static', position = {200, -70}, shape = physics2d.newBox({100, 60})})
+        hero = world:addCharacter({shape = upright, position = {0, 0}})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("local low = hero:switchShape(crouched) hero.position = {200, 0} return tostring(low) .. ' ' .. tostring(hero:switchShape(upright)) .. ' ' .. tostring(hero.shape == crouched) .. ' ' .. hero.y"), "true false true 0.0");
+    EXPECT_EQ(lua("hero.position = {0, 0} return tostring(hero:switchShape(upright)) .. ' ' .. tostring(hero.shape == upright)"), "true true");
+    EXPECT_NE(lua("hero:switchShape(physics2d.newBox({20, 20}))").find("A 2D character takes a circle or an upright capsule as its shape."), std::string::npos);
+}
+
 TEST_F(PhysicsFeatures2DTest, MovesCharactersAndDragsBodies) {
     // clang-format off
     fixture.runLua(R"(
         ground = world:addBody({type = 'static', position = {0, 100}, shape = physics2d.newBox({2000, 20})})
         step = world:addBody({type = 'static', position = {300, 82}, shape = physics2d.newBox({200, 16})})
-        hero = world:addCharacter({position = {0, 60}, radius = 12, height = 48, stepHeight = 20, floorDistance = 8, maxSlopeAngle = 0.8, strength = 1000})
+        hero = world:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12), position = {0, 60}, stepHeight = 20, floorDistance = 8, maxSlopeAngle = 0.8, strength = 1000})
         velocity = {x = 0, y = 0}
         for i = 1, 60 do
             velocity = hero:clip({300, velocity.y + 980 / 60})
@@ -388,12 +402,12 @@ TEST_F(PhysicsFeatures2DTest, MovesCharactersAndDragsBodies) {
     )");
     // clang-format on
     EXPECT_EQ(lua("local ground = hero:ground() return tostring(hero.onGround) .. ' ' .. tostring(hero.x > 250) .. ' ' .. math.floor(hero.y + 0.5) .. ' ' .. ground.state .. ' ' .. ground.normal.y .. ' ' .. tostring(ground.body == step)"), "true true 50 onGround -1.0 true");
-    EXPECT_EQ(lua("return hero.radius .. ' ' .. hero.height .. ' ' .. hero.stepHeight .. ' ' .. hero.floorDistance .. ' ' .. hero.strength .. ' ' .. tostring(hero.onWall) .. ' ' .. tostring(hero.onCeiling) .. ' ' .. hero.body.type .. ' ' .. hero:ground().velocity.x"), "12.0 48.0 20.0 8.0 1000.0 false false kinematic 0.0");
+    EXPECT_EQ(lua("return hero.shape.radius .. ' ' .. hero.stepHeight .. ' ' .. hero.floorDistance .. ' ' .. hero.strength .. ' ' .. tostring(hero.onWall) .. ' ' .. tostring(hero.onCeiling) .. ' ' .. hero.body.type .. ' ' .. hero:ground().velocity.x"), "12.0 20.0 8.0 1000.0 false false kinematic 0.0");
     EXPECT_EQ(lua("hero.position = {0, 60} hero.maxSlopeAngle = 0.5 hero.floorDistance = 4 return hero.position.x .. ' ' .. hero.maxSlopeAngle .. ' ' .. hero.floorDistance"), "0.0 0.5 4.0");
     EXPECT_EQ(lua("local moved = hero:move({10, 0}) return math.floor(moved.x + 0.5)"), "10");
     EXPECT_EQ(lua("hero:dropThrough() hero:dropThrough(0.5) return tostring(hero.onGround) .. ' ' .. hero:ground().state"), "false inAir");
     EXPECT_NE(lua("hero:dropThrough(-1)").find("for a finite time of zero or more"), std::string::npos);
-    EXPECT_NE(lua("world:addCharacter({radius = 0})").find("A character needs"), std::string::npos);
+    EXPECT_NE(lua("world:addCharacter({position = {0, 0}})").find("A 2D character needs the option \"shape\""), std::string::npos);
     EXPECT_NE(lua("hero.maxSlopeAngle = 2").find("A character needs a slope"), std::string::npos);
     EXPECT_EQ(lua("hero:destroy() return tostring(hero.valid)"), "false");
     EXPECT_NE(lua("hero:move({1, 0})").find("The character was destroyed."), std::string::npos);

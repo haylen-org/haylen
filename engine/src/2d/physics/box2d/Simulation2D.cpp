@@ -1208,6 +1208,38 @@ void Simulation2D::setJointLimits(JointId id, float lower, float upper) {
     Joints2D::setLimits(*this, id, lower, upper);
 }
 
+void Simulation2D::setCharacterShape(BodyId id, std::shared_ptr<const CollisionShape2D> shape) {
+    const auto& capsule = std::get<CollisionShape2D::Capsule>(shape->getGeometry());
+    const float scale = getScale();
+    const b2Capsule made{.center1 = Converter2D::toMeters(capsule.first, scale), .center2 = Converter2D::toMeters(capsule.second, scale), .radius = capsule.radius / scale};
+    bodyShapes.at(id).shape = std::move(shape);
+
+    // Box2D takes a capsule whose ends meet as a circle around their middle.
+    const b2ShapeId part = BodyParts2D::read(id).front();
+    if (b2Distance(made.center1, made.center2) <= Converter2D::kLinearSlop) {
+        const b2Circle round{.center = b2Lerp(made.center1, made.center2, 0.5F), .radius = made.radius};
+        const bool same = b2Shape_GetType(part) == b2_circleShape && isSame(b2Shape_GetCircle(part), round);
+        if (!same) {
+            b2Shape_SetCircle(part, &round);
+        }
+
+        return;
+    }
+
+    if (b2Shape_GetType(part) != b2_capsuleShape || !isSame(b2Shape_GetCapsule(part), made)) {
+        b2Shape_SetCapsule(part, &made);
+    }
+}
+
+bool Simulation2D::isSame(const b2Circle& first, const b2Circle& second) noexcept {
+    return first.center.x == second.center.x && first.center.y == second.center.y && first.radius == second.radius;
+}
+
+bool Simulation2D::isSame(const b2Capsule& first, const b2Capsule& second) noexcept {
+    const bool ends = first.center1.x == second.center1.x && first.center1.y == second.center1.y && first.center2.x == second.center2.x && first.center2.y == second.center2.y;
+    return ends && first.radius == second.radius;
+}
+
 std::unique_ptr<physics2d::CharacterMotion2D> Simulation2D::createCharacter(BodyId body, const Character2D::Options& options) {
     return std::make_unique<CharacterMotion2D>(*this, body, options);
 }

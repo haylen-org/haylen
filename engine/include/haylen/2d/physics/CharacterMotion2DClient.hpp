@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4c9796a2986fcdecd7b8771acf20b98b02d3803bb22bddf6ddbf68eeea195e90`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ba96555d5579bbbd6ddbf6dbdf21dcf2d48d69f08a9b1ac5b0b1a2e44f57cf41`.
 #pragma once
 
 #include <array>
@@ -24,6 +24,12 @@ class CharacterMotion2DClient final {
         OnGround,
         OnSteepGround,
         InAir,
+    };
+
+    // Whether a new shape needs room.
+    enum class Fit : std::uint32_t {
+        Checked,
+        Forced,
     };
 
     // Where the character stands after a move or a teleport, and what it touches.
@@ -130,6 +136,9 @@ class CharacterMotion2DClient final {
         if (table->setPosition == nullptr) {
             return "the function \"setPosition\"";
         }
+        if (table->setShape == nullptr) {
+            return "the function \"setShape\"";
+        }
         if (table->clip == nullptr) {
             return "the function \"clip\"";
         }
@@ -167,6 +176,14 @@ class CharacterMotion2DClient final {
         HaylenPhysics2DCharacterMotion2DState result{};
         table->setPosition(self, haylen::core::ContractValues::toC(value), &result);
         return CharacterMotion2DClient::State::fromC(result);
+    }
+
+    [[nodiscard]] bool setShape(HaylenHandle shape, CharacterMotion2DClient::Fit fit) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setShape(self, shape, static_cast<std::uint32_t>(fit), &result, failure.getError());
+        failure.check(code, kName, "setShape");
+        return result;
     }
 
     [[nodiscard]] haylen::math::Vec2 clip(haylen::math::Vec2 velocity) const noexcept {
@@ -224,6 +241,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::physics2d::CharacterMotion2DClient::GroundState> : EnumTable<haylen::physics2d::CharacterMotion2DClient::GroundState> {
     static constexpr std::array<Entry, 3> kNames{{{"onGround", Value::OnGround}, {"onSteepGround", Value::OnSteepGround}, {"inAir", Value::InAir}}};
+};
+
+template <> struct EnumNames<haylen::physics2d::CharacterMotion2DClient::Fit> : EnumTable<haylen::physics2d::CharacterMotion2DClient::Fit> {
+    static constexpr std::array<Entry, 2> kNames{{{"checked", Value::Checked}, {"forced", Value::Forced}}};
 };
 
 } // namespace haylen::core

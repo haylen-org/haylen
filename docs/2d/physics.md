@@ -388,7 +388,7 @@ local function rollBack(from, present)
 end
 ```
 
-The state of a world holds every body with its place, turn, velocities and sleep, every part, contact and joint with the impulses that the solver starts the next step from, the islands and trees of the broad phase, the settings of the world and the time that each body still drops through one-way platforms. It comes from the snapshot API of Box2D itself, which writes the whole world into one block of memory and reads it back in place, so the handles of bodies and joints stay valid. A restore needs the same bodies, shapes and joints that the world held when it saved, made in the same order. A body added or destroyed, a joint that broke, or a body whose material, filter, sensor flag or events changed since the save makes the restore fail with a sentence that says so, and the world stays as it was. The helpers of the world join its state too: the controls of every vehicle, the settings of every force field that its setters change, the particles of every fluid and the place, the ground and the touched surfaces of every character, which also join the state hash. So a restore needs the same helpers, made in the same order, and a fluid may hold another count of particles. A save writes into the memory that its state kept from an earlier save, Box2D included, and a restore reads the state back into the memory that the world already holds, so a game that saves in every step and rolls back often allocates nothing once its states and its world grew.
+The state of a world holds every body with its place, turn, velocities and sleep, every part, contact and joint with the impulses that the solver starts the next step from, the islands and trees of the broad phase, the settings of the world and the time that each body still drops through one-way platforms. It comes from the snapshot API of Box2D itself, which writes the whole world into one block of memory and reads it back in place, so the handles of bodies and joints stay valid. A restore needs the same bodies, shapes and joints that the world held when it saved, made in the same order. A body added or destroyed, a joint that broke, or a body whose material, filter, sensor flag or events changed since the save makes the restore fail with a sentence that says so, and the world stays as it was. The helpers of the world join its state too: the controls of every vehicle, the settings of every force field that its setters change, the particles of every fluid and the place, the ground, the touched surfaces and the shape of every character that walks, which also join the state hash. So a restore brings a character back crouched when it crouched at the save, while a rigid character takes its shape as any body does, and a switch of it between the save and the restore makes the restore fail. So a restore needs the same helpers, made in the same order, and a fluid may hold another count of particles. A save writes into the memory that its state kept from an earlier save, Box2D included, and a restore reads the state back into the memory that the world already holds, so a game that saves in every step and rolls back often allocates nothing once its states and its world grew.
 
 ## Sleeping
 
@@ -755,7 +755,7 @@ local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local ledge = world:addBody({type = 'static', position = {0, 0}, shape = physics2d.newBox({200, 8}), oneWay = {0, -1}})
 local crate = world:addBody({position = {-60, -40}, locks = {rotation = true}, shape = physics2d.newBox({24, 24})})
-local hero = world:addCharacter({position = {60, -40}})
+local hero = world:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12), position = {60, -40}})
 -- Called when the player presses down while standing on the ledge.
 crate:dropThrough()
 hero:dropThrough()
@@ -770,9 +770,11 @@ A dynamic body with friction makes a poor character:
 - It needs a jump for every small step.
 - The solver pushes it around when crates press on it.
 
-The method [`world:addCharacter`](../lua-api/physics2d.md#worldaddcharacteroptions) makes a kinematic `Character2D` instead, with the words of the 3D character. It is an upright capsule that moves by the distance the app asks for and slides along what it hits. It stands still on slopes up to `maxSlopeAngle` and walks up them at full speed. It steps onto ledges up to `stepHeight`. It sticks to the floor over crests and down slopes within `floorDistance`. It stops at walls and ceilings, jumps up through one-way platforms and lands on them, and pushes crates with at most its `strength`.
+The method [`world:addCharacter`](../lua-api/physics2d.md#worldaddcharacteroptions) makes a kinematic `Character2D` instead, with the words of the 3D character. It is an upright capsule, or a circle, that moves by the distance the app asks for and slides along what it hits. It stands still on slopes up to `maxSlopeAngle` and walks up them at full speed. It steps onto ledges up to `stepHeight`. It sticks to the floor over crests and down slopes within `floorDistance`. It stops at walls and ceilings, jumps up through one-way platforms and lands on them, and pushes crates with at most its `strength`.
 
 The app keeps the velocity. In each fixed step it adds gravity, clips the velocity with `character:clip`, moves with `character:move` and clips again. The properties `onGround`, `onWall` and `onCeiling` and the method `character:ground()` tell what the character touched. The reference shows the whole loop.
+
+A shape that stands above its origin puts the feet of the character at its position. So a hero crouches with `character:switchShape` and a lower capsule over the same origin, and its feet stay where they are. The method answers `false` and changes nothing where the new shape has no room, such as under the ceiling of a low passage, so the hero stays low until it walks out.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -780,7 +782,11 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local hero = world:addCharacter({radius = 14, height = 56, maxSlopeAngle = math.rad(45), stepHeight = 20, floorDistance = 10})
+local standing = physics2d.newCapsule({0, -42}, {0, -14}, 14)
+local crouched = physics2d.newCapsule({0, -18}, {0, -14}, 14)
+local hero = world:addCharacter({shape = standing, maxSlopeAngle = math.rad(45), stepHeight = 20, floorDistance = 10})
+hero:switchShape(crouched)
+print(hero:switchShape(standing)) -- true, since nothing hangs over the hero.
 ```
 
 A hero that the world should throw around, such as one that an explosion lifts, a crate pushes or a current carries, is a [`RigidCharacter2D`](../lua-api/physics2d.md#rigidcharacter2d) of `world:addRigidCharacter` instead. It is a dynamic body that never turns over. The app sets its velocity, the solver does the rest, and it tells the ground under it with the same words. It climbs no steps and leaves the floor over a crest, so a hero of a platformer usually stays a `Character2D`.
@@ -1443,7 +1449,7 @@ static HaylenResult lampHang(LampState* state, HaylenHandle world, HaylenHandle 
 }
 ```
 
-The service `haylen.physics2d.Characters2D` makes [characters](#characters-on-slopes-and-steps) that walk. A plugin asks for a character with `create` and moves it once in each step with `move`, normally from a step hook. The function `clip` then takes the speed into the ground, the walls and the ceilings out of the velocity, `getState` tells where the character stands and what it touches, and `dropThrough` lets it fall through a one-way platform. Every option of a character counts as it is, so a plugin takes the options from `getDefaultOptions` and changes what it needs. A character goes with `release`, with its owner or with its world, and its state joins the saved states of the world, so it rolls back with it. The function `createRigid` makes the [rigid character](../lua-api/physics2d.md#rigidcharacter2d) that the world throws around, with a shape of `haylen.physics2d.Shapes2D` and the options of `getDefaultRigidOptions`. The solver moves it, so a plugin sets its velocity with `setVelocity` instead of calling `move`, and `setShape` lets it crouch and stand up where it fits. The function `isRigid` tells the two kinds apart, and a function that the kind of a character lacks fails with `invalid`.
+The service `haylen.physics2d.Characters2D` makes [characters](#characters-on-slopes-and-steps) that walk. A plugin asks for a character with `create` and moves it once in each step with `move`, normally from a step hook. The function `clip` then takes the speed into the ground, the walls and the ceilings out of the velocity, `getState` tells where the character stands and what it touches, and `dropThrough` lets it fall through a one-way platform. Every option of a character counts as it is, so a plugin takes the options from `getDefaultOptions` and changes what it needs. A character goes with `release`, with its owner or with its world, and its state joins the saved states of the world, so it rolls back with it. The function `createRigid` makes the [rigid character](../lua-api/physics2d.md#rigidcharacter2d) that the world throws around, with a shape of `haylen.physics2d.Shapes2D` and the options of `getDefaultRigidOptions`. The solver moves it, so a plugin sets its velocity with `setVelocity` instead of calling `move`. The function `setShape` lets a character of either kind crouch and stand up where it fits. The function `isRigid` tells the two kinds apart, and a function that the kind of a character lacks fails with `invalid`.
 
 The characters that the scripts and the C++ code of the app made are the same to a plugin. The function `listCharacters` writes every character of a world, `findOfBody` finds the one whose body a ray hit, and `fromInstance` takes the one that a script hands over, as an object of the registered type `Character2D` or `RigidCharacter2D`, which `getInstance` returns for any character. A character has one handle for as long as it lives, however a plugin reached it.
 

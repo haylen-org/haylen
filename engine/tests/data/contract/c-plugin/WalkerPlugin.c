@@ -7,7 +7,7 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenPhysics2D.h"
 
-enum { WALKER_REQUIREMENTS = 3 };
+enum { WALKER_REQUIREMENTS = 4 };
 
 // What the plugin keeps for one engine, which its definition points to.
 typedef struct WalkerState {
@@ -16,6 +16,7 @@ typedef struct WalkerState {
     HaylenObject lifetimes;
     HaylenObject worlds;
     HaylenObject characters;
+    HaylenObject shapes;
     HaylenOwner owner;
     HaylenHandle character;
     HaylenVec2 velocity;
@@ -57,11 +58,25 @@ static HaylenResult walkerSpawn(void* self, uint64_t tree, HaylenVec2 position, 
     WalkerState* state = (WalkerState*)self;
     const HaylenPhysics2DWorlds2DTable* worlds = (const HaylenPhysics2DWorlds2DTable*)state->worlds.table;
     const HaylenPhysics2DCharacters2DTable* characters = (const HaylenPhysics2DCharacters2DTable*)state->characters.table;
+    const HaylenPhysics2DShapes2DTable* shapes = (const HaylenPhysics2DShapes2DTable*)state->shapes.table;
     const HaylenObject hook = {&hookTable, state};
+    HaylenPhysics2DShapes2DOptions capsule;
     HaylenPhysics2DSimulation2DCharacterOptions options;
     HaylenHandle world = 0;
+    HaylenHandle shape = 0;
     HaylenHandle added = 0;
     HaylenResult result = worlds->getOfTree(state->worlds.self, tree, &world, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    memset(&capsule, 0, sizeof capsule);
+    capsule.header.type = HAYLEN_PHYSICS2D_SHAPES2D_OPTIONS_TYPE;
+    capsule.kind = HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_KIND_CAPSULE;
+    capsule.radius = 12.0F;
+    capsule.first.y = -12.0F;
+    capsule.second.y = 12.0F;
+    result = shapes->create(state->shapes.self, state->owner, &capsule, &shape, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }
@@ -69,8 +84,7 @@ static HaylenResult walkerSpawn(void* self, uint64_t tree, HaylenVec2 position, 
     memset(&options, 0, sizeof options);
     options.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_CHARACTER_OPTIONS_TYPE;
     options.position = position;
-    options.radius = 12.0F;
-    options.height = 48.0F;
+    options.shape = shape;
     options.maxSlopeAngle = 0.87F;
     options.stepHeight = 10.0F;
     options.floorDistance = 8.0F;
@@ -141,6 +155,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_walker(const HaylenKernel* ker
     state->requirements[1].resolved = &state->worlds;
     state->requirements[2].service = walkerText(HAYLEN_PHYSICS2D_CHARACTERS2D_SERVICE);
     state->requirements[2].resolved = &state->characters;
+    state->requirements[3].service = walkerText(HAYLEN_PHYSICS2D_SHAPES2D_SERVICE);
+    state->requirements[3].resolved = &state->shapes;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

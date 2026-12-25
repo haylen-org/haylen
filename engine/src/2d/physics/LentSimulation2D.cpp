@@ -384,9 +384,10 @@ void LentSimulation2D::setJointLimits(HaylenHandle joint, float lower, float upp
 }
 
 CharacterMotion2DClient LentSimulation2D::createCharacter(HaylenHandle body, const Simulation2DClient::CharacterOptions& options) {
-    const Character2D::Options received = ContractTypes2D::fromContract(options);
+    Character2D::Options received = ContractTypes2D::fromContract(options);
+    received.shape = shapes.find(options.shape);
     std::unique_ptr<CharacterMotion2D> motion = core::ContractError::asInvalidResult([this, body, &received] { return simulation->createCharacter(body, received); });
-    return LentCharacterMotion2D::lend(std::move(motion));
+    return LentCharacterMotion2D::lend(std::move(motion), shapes);
 }
 
 Simulation2DClient::Hit LentSimulation2D::castRay(const Simulation2DClient::Ray& ray, Simulation2DClient::Collect collect, const Simulation2DClient::QueryFilter& filter) {

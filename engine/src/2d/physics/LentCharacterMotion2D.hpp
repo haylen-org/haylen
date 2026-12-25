@@ -14,14 +14,17 @@
 
 namespace haylen::physics2d {
 
+class Shapes2DService;
+
 // The motion of a character of a backend of the engine lent through `haylen.physics2d.CharacterMotion2D`, such as the motion of the built-in backend that a backend of a plugin wraps, which keeps the motion until the receiver releases it.
 class LentCharacterMotion2D final : public CharacterMotion2DProvider {
   public:
     // Lends the motion and returns the client of the lent object, which the receiver releases once.
-    [[nodiscard]] static CharacterMotion2DClient lend(std::unique_ptr<CharacterMotion2D> motion);
+    [[nodiscard]] static CharacterMotion2DClient lend(std::unique_ptr<CharacterMotion2D> motion, Shapes2DService& shapes);
 
     [[nodiscard]] CharacterMotion2DClient::State move(math::Vec2 delta) noexcept override;
     [[nodiscard]] CharacterMotion2DClient::State setPosition(math::Vec2 value) noexcept override;
+    [[nodiscard]] bool setShape(HaylenHandle shape, CharacterMotion2DClient::Fit fit) override;
     [[nodiscard]] math::Vec2 clip(math::Vec2 velocity) noexcept override;
     void leaveGround() noexcept override;
     [[nodiscard]] CharacterMotion2DClient::Ground getGround() noexcept override;
@@ -32,9 +35,10 @@ class LentCharacterMotion2D final : public CharacterMotion2DProvider {
     void release() noexcept override;
 
   private:
-    explicit LentCharacterMotion2D(std::unique_ptr<CharacterMotion2D> lent) noexcept;
+    LentCharacterMotion2D(std::unique_ptr<CharacterMotion2D> lent, Shapes2DService& lender) noexcept;
 
     std::unique_ptr<CharacterMotion2D> motion;
+    Shapes2DService& shapes;
     std::vector<std::byte> saved;
 };
 

@@ -16,7 +16,8 @@ local Scenery = require('categories.physics-2d.scenery')
 local SlopesSteps = haylen.class('SlopesSteps', PhysicsTest)
 
 SlopesSteps.code = [[
-local hero = world:addCharacter({position = {240, 80}, radius = 20, height = 92, stepHeight = 20})
+local shape = physics2d.newCapsule({0, -26}, {0, 26}, 20)
+local hero = world:addCharacter({shape = shape, position = {240, 80}, stepHeight = 20})
 hero.maxSlopeAngle = math.rad(50)  -- The steepest slope it walks.
 local velocity = hero:clip({move * 320, vy + 1800 * step})
 hero:move(velocity * step)  -- Stands on slopes and climbs steps.
@@ -106,7 +107,7 @@ function SlopesSteps:build()
     local reach = SlopesSteps.height / 2 - SlopesSteps.radius
     local capsule = physics2d.newCapsule({0, -reach}, {0, reach}, SlopesSteps.radius)
     self.capsule = left.world:addBody({shape = capsule, friction = 0, position = {left.origin - 160, 80}, locks = {rotation = true}, sleepEnabled = false})
-    self.character = right.world:addCharacter({position = {right.origin - 160, 80}, radius = SlopesSteps.radius, height = SlopesSteps.height, stepHeight = 20, floorDistance = 20, maxSlopeAngle = self.maxSlope})
+    self.character = right.world:addCharacter({shape = capsule, position = {right.origin - 160, 80}, stepHeight = 20, floorDistance = 20, maxSlopeAngle = self.maxSlope})
     self.velocity = {x = 0, y = 0}
 end
 

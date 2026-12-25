@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 498 of the contract.
+The engine follows version 499 of the contract.
 
 ## The context ai
 
@@ -12595,6 +12595,7 @@ In Lua: The motion of a character runs inside its simulation on the thread that 
 | --- | --- | --- | --- | --- |
 | `move(delta: vec2)` | `struct<State>` | `any` | None | Moves the character by the delta, pushes the dynamic bodies it walks into and moves its body after it. |
 | `setPosition(value: vec2)` | `struct<State>` | `any` | None | Teleports the character and its body and finds the ground under it. |
+| `setShape(shape: handle<Shapes2D.Shape>, fit: enum<Fit>)` | `bool` | `any` | `invalid` | Gives the character and its body another shape around the same place, keeping the ground and the surfaces of the last move. The part of the body above the step height stays the same part, so a state saved before the change restores after it. A shape that the character has already changes nothing. |
 | `clip(velocity: vec2)` | `vec2` | `any` | None | Takes out of a velocity what walls, ceilings and ground stop. |
 | `leaveGround()` | Nothing | `any` | None | Forgets the ground, as the character starts to drop through the platform it stands on. |
 | `getGround()` | `struct<Ground>` | `any` | None | Returns the ground under the feet. |
@@ -12613,6 +12614,15 @@ What a character stands on.
 | `onGround` | Ground that the character stands on. |
 | `onSteepGround` | Ground too steep to stand on. |
 | `inAir` | No ground. |
+
+#### The enum `CharacterMotion2D.Fit` of physics2d
+
+Whether a new shape needs room.
+
+| Value | Description |
+| --- | --- |
+| `checked` | The character takes the shape only where it overlaps nothing. |
+| `forced` | The character takes the shape always, as a restored state asks. |
 
 #### The struct `CharacterMotion2D.State` of physics2d
 
@@ -13211,18 +13221,17 @@ A new joint between two bodies, or between a body and the world, whose chain car
 
 #### The struct `Simulation2D.CharacterOptions` of physics2d
 
-The capsule of a new character around its kinematic body, which the character checked.
+A new character around its kinematic body, which the character checked.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `position` | `vec2` | Where the character stands. |
-| `radius` | `f32` | The radius of the capsule. |
-| `height` | `f32` | The height of the capsule. |
+| `shape` | `handle<Shapes2D.Shape>` | The shape in `Shapes2D`, a circle or an upright capsule, which stays lent while the character has it. |
+| `position` | `vec2` | Where the origin of the shape stands. |
 | `maxSlopeAngle` | `f32` | The steepest ground in radians that the character stands on. |
 | `stepHeight` | `f32` | The highest step that the character walks up. |
 | `floorDistance` | `f32` | How far below the feet the character finds the ground. |
 | `strength` | `f32` | The force that the character pushes dynamic bodies with. |
-| `filter` | `struct<Filter>` | The filter of the capsule. |
+| `filter` | `struct<Filter>` | The filter of the character. |
 
 #### The struct `Simulation2D.Ray` of physics2d
 
@@ -13425,13 +13434,13 @@ How a force or an impulse acts, whose zero value pushes the center of mass and w
 
 ### `haylen.physics2d.Characters2D`
 
-A singleton service. The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world. The C++ layer calls it through `physics2d::Characters2DClient` and implements it through `physics2d::Characters2DProvider`.
+A singleton service. The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule or a circle that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world. The C++ layer calls it through `physics2d::Characters2DClient` and implements it through `physics2d::Characters2DProvider`.
 
 In Lua: Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter` and reach them through the `Character2D` and `RigidCharacter2D` objects of `haylen.physics2d`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getDefaultOptions()` | `struct<Simulation2D.CharacterOptions>` | `frame` | None | Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`. |
+| `getDefaultOptions()` | `struct<Simulation2D.CharacterOptions>` | `frame` | None | Returns the options that a character of a script has by default, whose filter meets every category, without a shape, which a plugin changes before `create`. |
 | `getDefaultRigidOptions()` | `struct<RigidOptions>` | `frame` | None | Returns the options that a rigid character of a script has by default, without a shape, which a plugin changes before `createRigid`. |
 | `create(world: handle<Worlds2D.World>, owner: owner, options: struct<Simulation2D.CharacterOptions>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a character in a world. Every option counts as it is, so a plugin takes them from `getDefaultOptions` and changes what it needs. The errors of the values are those of the characters of scripts. |
 | `createRigid(world: handle<Worlds2D.World>, owner: owner, options: struct<RigidOptions>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a rigid character in a world. The errors of the values are those of the rigid characters of scripts. |
@@ -13447,7 +13456,7 @@ In Lua: Scripts make their characters with `world:addCharacter` and `world:addRi
 | `setPosition(character: handle<Character>, position: vec2)` | Nothing | `frame` | `invalid`, `stale` | Places a character and its body at once. |
 | `getState(character: handle<Character>)` | `struct<CharacterMotion2D.State>` | `frame` | `invalid`, `stale` | Returns where a character that walks stands and what it touches since its last move. The place of a rigid character is that of its body. |
 | `getGround(character: handle<Character>)` | `struct<CharacterMotion2D.Ground>` | `frame` | `invalid`, `stale` | Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps. A rigid character stands on what the last step left it on. |
-| `setShape(character: handle<Character>, shape: handle<Shapes2D.Shape>)` | `bool` | `frame` | `invalid`, `stale` | Gives a rigid character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. The mass stays. |
+| `setShape(character: handle<Character>, shape: handle<Shapes2D.Shape>)` | `bool` | `frame` | `invalid`, `stale` | Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. Its place, its velocity and its mass stay. A character that walks takes a circle or an upright capsule. |
 | `getBody(character: handle<Character>)` | `handle<Simulation2D.Body>` | `frame` | `invalid`, `stale` | Returns the body of a character: the kinematic body that follows one that walks, which the queries that look around the character ignore, or the dynamic body that a rigid character is. |
 | `configure(character: handle<Character>, options: struct<CharacterMotion2D.Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the steepest slope that a character walks up and how far below its feet it sticks to the floor. |
 | `configureRigid(character: handle<Character>, options: struct<RigidSettings>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the steepest slope of a rigid character, while its other settings are those of its body. |

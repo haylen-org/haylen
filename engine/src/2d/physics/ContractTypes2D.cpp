@@ -256,8 +256,6 @@ Simulation2D::QueryFilter ContractTypes2D::fromContract(const Simulation2DClient
 Simulation2DClient::CharacterOptions ContractTypes2D::toContract(const Character2D::Options& value) noexcept {
     return {
         .position = value.position,
-        .radius = value.radius,
-        .height = value.height,
         .maxSlopeAngle = value.maxSlopeAngle,
         .stepHeight = value.stepHeight,
         .floorDistance = value.floorDistance,
@@ -269,8 +267,6 @@ Simulation2DClient::CharacterOptions ContractTypes2D::toContract(const Character
 Character2D::Options ContractTypes2D::fromContract(const Simulation2DClient::CharacterOptions& value) noexcept {
     return {
         .position = value.position,
-        .radius = value.radius,
-        .height = value.height,
         .maxSlopeAngle = value.maxSlopeAngle,
         .stepHeight = value.stepHeight,
         .floorDistance = value.floorDistance,

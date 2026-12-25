@@ -21,7 +21,9 @@ platform:setTransform({x, y}, rotation)  -- A teleport slides out from under the
 local riding = character:ground().body == platform  -- A character rides it too.]]
 
 MovingPlatforms.gravity = 1600
-MovingPlatforms.radius, MovingPlatforms.height = 20, 90
+MovingPlatforms.height = 90
+-- The capsule stands above its origin, so the feet of the hero are at its position.
+MovingPlatforms.heroShape = physics2d.newCapsule({0, -70}, {0, -20}, 20)
 MovingPlatforms.ground = 360
 MovingPlatforms.wallShape = physics2d.newBox({20, 140})
 MovingPlatforms.groundShape = physics2d.newCompound({{shape = physics2d.newBox({800, 60})}, {shape = MovingPlatforms.wallShape, position = {-390, -100}}, {shape = MovingPlatforms.wallShape, position = {390, -100}}})
@@ -72,7 +74,7 @@ function MovingPlatforms:build()
     self.time = 0
     self:drop()
     local right = self.halves[2]
-    self.character = right.world:addCharacter({position = {right.origin - 150, -240}, radius = MovingPlatforms.radius, height = MovingPlatforms.height, floorDistance = 12})
+    self.character = right.world:addCharacter({shape = MovingPlatforms.heroShape, position = {right.origin - 150, -195}, floorDistance = 12})
     self.velocity = {x = 0, y = 0}
 end
 
@@ -204,7 +206,7 @@ function MovingPlatforms:draw(area)
         Look.block(x, MovingPlatforms.ground - 100, x == 0 and 40 or 20, 140, 'stone', 0)
     end
 
-    self.hero:draw(self.character.x, self.character.y + MovingPlatforms.height / 2, 3)
+    self.hero:draw(self.character.x, self.character.y, 3)
 end
 
 return MovingPlatforms

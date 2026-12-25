@@ -3,16 +3,17 @@
 #include <utility>
 
 #include "2d/physics/ContractTypes2D.hpp"
+#include "2d/physics/Shapes2DService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::physics2d {
 
-LentCharacterMotion2D::LentCharacterMotion2D(std::unique_ptr<CharacterMotion2D> lent) noexcept : motion(std::move(lent)) {}
+LentCharacterMotion2D::LentCharacterMotion2D(std::unique_ptr<CharacterMotion2D> lent, Shapes2DService& lender) noexcept : motion(std::move(lent)), shapes(lender) {}
 
 // The receiver owns the lent object from here on and ends it with `release`.
-CharacterMotion2DClient LentCharacterMotion2D::lend(std::unique_ptr<CharacterMotion2D> motion) {
-    auto* lent = new LentCharacterMotion2D(std::move(motion));
+CharacterMotion2DClient LentCharacterMotion2D::lend(std::unique_ptr<CharacterMotion2D> motion, Shapes2DService& shapes) {
+    auto* lent = new LentCharacterMotion2D(std::move(motion), shapes);
     return lent->getClient();
 }
 
@@ -22,6 +23,11 @@ CharacterMotion2DClient::State LentCharacterMotion2D::move(math::Vec2 delta) noe
 
 CharacterMotion2DClient::State LentCharacterMotion2D::setPosition(math::Vec2 value) noexcept {
     return ContractTypes2D::toContract(motion->setPosition(value));
+}
+
+bool LentCharacterMotion2D::setShape(HaylenHandle shape, CharacterMotion2DClient::Fit fit) {
+    const std::shared_ptr<const CollisionShape2D> next = shapes.require(shape);
+    return core::ContractError::asInvalidResult([this, &next, fit] { return motion->setShape(next, ContractTypes2D::toEnum<CharacterMotion2D::Fit>(fit)); });
 }
 
 math::Vec2 LentCharacterMotion2D::clip(math::Vec2 velocity) noexcept {

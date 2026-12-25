@@ -196,7 +196,7 @@ TEST_F(PhysicsWorldState2DTest, BringsTheHelpersBackWithTheBodies) {
     ForceField2D fan(scene.world, {.kind = ForceField2D::Kind::Directional, .position = {0.0F, 300.0F}, .size = {300.0F, 200.0F}, .strength = 50.0F});
     Fluid2D water(scene.world, {.maxParticles = 300});
     ASSERT_GT(water.fill({.x = -560.0F, .y = 300.0F, .width = 60.0F, .height = 60.0F}), 0U);
-    Character2D walker(scene.world, {.position = {-120.0F, 370.0F}});
+    Character2D walker(scene.world, {.shape = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -12.0F}, .second = {0.0F, 12.0F}, .radius = 12.0F}), .position = {-120.0F, 370.0F}});
     // clang-format off
     const auto play = [&](int steps) {
         for (int step = 0; step < steps; ++step) {

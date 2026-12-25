@@ -14,12 +14,12 @@
 
 namespace haylen::physics2d::box2d {
 
-CharacterMotion2D::CharacterMotion2D(Simulation2D& owner, std::uint64_t body, const Character2D::Options& settings) : simulation(owner), id(body), options(settings), scale(owner.getScale()), position(settings.position) {}
+CharacterMotion2D::CharacterMotion2D(Simulation2D& owner, std::uint64_t body, const Character2D::Options& settings) : simulation(owner), id(body), options(settings), capsule(Character2D::readCapsule(settings.shape.get())), scale(owner.getScale()), position(settings.position) {}
 
 b2Capsule CharacterMotion2D::makeCapsule(math::Vec2 center) const noexcept {
-    const b2Vec2 top = Converter2D::toMeters(center + math::Vec2{0.0F, -options.height * 0.5F + options.radius}, scale);
-    const b2Vec2 bottom = Converter2D::toMeters(center + math::Vec2{0.0F, options.height * 0.5F - options.stepHeight - options.radius}, scale);
-    return {.center1 = top, .center2 = bottom, .radius = options.radius / scale};
+    const b2Vec2 top = Converter2D::toMeters(center + capsule.first, scale);
+    const b2Vec2 bottom = Converter2D::toMeters(center + math::Vec2{0.0F, capsule.second.y - options.stepHeight}, scale);
+    return {.center1 = top, .center2 = bottom, .radius = capsule.radius / scale};
 }
 
 bool CharacterMotion2D::ignores(b2ShapeId shape) const noexcept {
@@ -79,8 +79,8 @@ bool CharacterMotion2D::isWalkable(math::Vec2 normal) const noexcept {
 
 void CharacterMotion2D::gatherPlanes(bool flattenSteep) {
     planeCount = 0;
-    const b2Capsule capsule = makeCapsule(position);
-    b2World_CollideMover(simulation.getWorld(), b2Pos_zero, &capsule, Converter2D::toQueryFilter(options.filter), &addPlane, this);
+    const b2Capsule mover = makeCapsule(position);
+    b2World_CollideMover(simulation.getWorld(), b2Pos_zero, &mover, Converter2D::toQueryFilter(options.filter), &addPlane, this);
 
     if (!flattenSteep) {
         return;
@@ -95,8 +95,8 @@ void CharacterMotion2D::gatherPlanes(bool flattenSteep) {
 
 CharacterMotion2D::Probe CharacterMotion2D::cast(math::Vec2 from, math::Vec2 translation) const {
     Search search{.motion = this, .direction = translation};
-    const b2Capsule capsule = makeCapsule(from);
-    const b2ShapeProxy proxy = b2MakeProxy(&capsule.center1, 2, capsule.radius);
+    const b2Capsule mover = makeCapsule(from);
+    const b2ShapeProxy proxy = b2MakeProxy(&mover.center1, 2, mover.radius);
     b2World_CastShape(simulation.getWorld(), b2Pos_zero, &proxy, Converter2D::toMeters(translation, scale), Converter2D::toQueryFilter(options.filter), &addHit, &search);
     return search.probe;
 }
@@ -104,8 +104,8 @@ CharacterMotion2D::Probe CharacterMotion2D::cast(math::Vec2 from, math::Vec2 tra
 // On a slope the round bottom of the capsule stands farther above the ground under its center, so the ray reaches the steepest walkable ground too.
 CharacterMotion2D::Probe CharacterMotion2D::castGround(float reach) const {
     Search search{.motion = this, .direction = {0.0F, 1.0F}};
-    const math::Vec2 origin = position + math::Vec2{0.0F, options.height * 0.5F - options.stepHeight - options.radius};
-    const float length = options.stepHeight + options.radius / math::Math::cos(options.maxSlopeAngle) + reach;
+    const math::Vec2 origin = position + math::Vec2{0.0F, capsule.second.y - options.stepHeight};
+    const float length = options.stepHeight + capsule.radius / math::Math::cos(options.maxSlopeAngle) + reach;
     b2World_CastRay(simulation.getWorld(), Converter2D::toMeters(origin, scale), {0.0F, length / scale}, Converter2D::toQueryFilter(options.filter), &addHit, &search);
     return search.probe;
 }
@@ -144,8 +144,8 @@ void CharacterMotion2D::stand(bool snap) {
     groundShape = ground.shape;
     groundPoint = ground.point;
     if (grounded) {
-        const float bottom = position.y + options.height * 0.5F - options.stepHeight - options.radius;
-        const float clearance = options.stepHeight + options.radius / -ground.normal.y + kSkin * scale;
+        const float bottom = position.y + capsule.second.y - options.stepHeight;
+        const float clearance = options.stepHeight + capsule.radius / -ground.normal.y + kSkin * scale;
         float lift = ground.point.y * scale - clearance - bottom;
         if (lift < 0.0F) {
             lift *= cast(position, {0.0F, lift}).fraction;
@@ -187,7 +187,7 @@ void CharacterMotion2D::push(math::Vec2 delta) {
     }
 
     const b2Vec2 wanted = Converter2D::toMeters(delta, scale);
-    const b2Vec2 middle = Converter2D::toMeters(position, scale);
+    const b2Vec2 middle = Converter2D::toMeters(position + (capsule.first + capsule.second) * 0.5F, scale);
     for (const Plane& plane : std::span(planes.data(), planeCount)) {
         const b2BodyId pushed = b2Shape_GetBody(b2LoadShapeId(plane.shape));
         const float into = -(wanted.x * plane.normal.x + wanted.y * plane.normal.y);
@@ -237,6 +237,38 @@ CharacterMotion2D::State CharacterMotion2D::setPosition(math::Vec2 value) {
     simulation.setBodyTransform(id, {.position = position, .rotation = 0.0F});
     stand(false);
     return getState();
+}
+
+bool CharacterMotion2D::setShape(const std::shared_ptr<const CollisionShape2D>& shape, Fit fit) {
+    const CollisionShape2D::Capsule next = Character2D::readCapsule(shape.get());
+    if (fit == Fit::Checked && !fits(next)) {
+        return false;
+    }
+
+    capsule = next;
+    options.shape = shape;
+    simulation.setCharacterShape(id, Character2D::makeBodyShape(*shape, options.stepHeight));
+    return true;
+}
+
+bool CharacterMotion2D::fits(const CollisionShape2D::Capsule& next) const {
+    const float radius = next.radius / scale;
+    const std::array<b2Vec2, 2> ends{Converter2D::toMeters(position + next.first, scale), Converter2D::toMeters(position + math::Vec2{0.0F, next.second.y - options.stepHeight}, scale)};
+    const b2ShapeProxy proxy = b2MakeProxy(ends.data(), static_cast<int>(ends.size()), radius - std::min(kFitMargin, radius * 0.5F));
+    Room room{.motion = this};
+    b2World_OverlapShape(simulation.getWorld(), b2Pos_zero, &proxy, Converter2D::toQueryFilter(options.filter), &findBlock, &room);
+    return !room.blocked;
+}
+
+bool CharacterMotion2D::findBlock(b2ShapeId shape, void* context) {
+    // clang-format off
+    return platform::BoundaryGuard::run(__func__, false, [&]() -> bool {
+        auto& room = *static_cast<Room*>(context);
+        const bool passes = room.motion->ignores(shape) || room.motion->simulation.getOneWayShapes().contains(b2StoreShapeId(shape));
+        room.blocked = room.blocked || !passes;
+        return !room.blocked;
+    });
+    // clang-format on
 }
 
 math::Vec2 CharacterMotion2D::clip(math::Vec2 velocity) const {

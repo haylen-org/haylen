@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <memory>
 #include <numbers>
 #include <stdexcept>
 #include <vector>
@@ -31,11 +32,12 @@ class Character2DTest : public ::testing::Test {
     box2d::Backend2D backend;
     PhysicsWorld2D world{{}, backend};
     math::Vec2 velocity{};
+    std::shared_ptr<const CollisionShape2D> capsule = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -12.0F}, .second = {0.0F, 12.0F}, .radius = 12.0F});
 };
 
 TEST_F(Character2DTest, StandsAndWalksOnTheGround) {
     floor({0.0F, 100.0F}, {2000.0F, 20.0F});
-    Character2D character(world, {.position = {0.0F, 0.0F}, .radius = 12.0F, .height = 48.0F});
+    Character2D character(world, {.shape = capsule});
     walk(character, 0.0F, 1.0F);
     EXPECT_TRUE(character.isOnGround());
     EXPECT_NEAR(character.getPosition().y, 66.0F, 1.0F);
@@ -49,15 +51,15 @@ TEST_F(Character2DTest, StandsAndWalksOnTheGround) {
     // Once the character stands still its body stops with it instead of drifting on.
     walk(character, 0.0F, 1.0F);
     EXPECT_NEAR(character.getBody().getPosition().x, character.getPosition().x, 0.01F);
-    EXPECT_THROW(Character2D(world, {.radius = 0.0F}), std::invalid_argument);
-    EXPECT_THROW(Character2D(world, {.radius = 20.0F, .height = 30.0F}), std::invalid_argument);
+    EXPECT_THROW(Character2D(world, {.shape = CollisionShape2D::make(CollisionShape2D::Circle{.radius = 0.5F})}), std::invalid_argument);
+    EXPECT_THROW(Character2D(world, {.shape = capsule, .stepHeight = 30.0F}), std::invalid_argument);
 }
 
 TEST_F(Character2DTest, SlidesAlongWallsAndClimbsSteps) {
     floor({0.0F, 100.0F}, {2000.0F, 20.0F});
     floor({300.0F, 82.0F}, {200.0F, 16.0F});
     floor({-300.0F, 40.0F}, {40.0F, 100.0F});
-    Character2D character(world, {.position = {0.0F, 60.0F}, .stepHeight = 20.0F});
+    Character2D character(world, {.shape = capsule, .position = {0.0F, 60.0F}, .stepHeight = 20.0F});
     walk(character, 0.0F, 0.5F);
 
     // A step lower than the step height is climbed, and a wall stops the character.
@@ -76,8 +78,8 @@ TEST_F(Character2DTest, StandsOnSlopesUnderItsLimit) {
     const float steep = std::numbers::pi_v<float> / 3.0F;
     floor({0.0F, 0.0F}, {600.0F, 20.0F}, gentle);
     floor({2000.0F, 0.0F}, {600.0F, 20.0F}, steep);
-    Character2D standing(world, {.position = {0.0F, -60.0F}});
-    Character2D sliding(world, {.position = {2000.0F, -80.0F}});
+    Character2D standing(world, {.shape = capsule, .position = {0.0F, -60.0F}});
+    Character2D sliding(world, {.shape = capsule, .position = {2000.0F, -80.0F}});
     walk(standing, 0.0F, 0.5F);
     const math::Vec2 rest = standing.getPosition();
     walk(standing, 0.0F, 2.0F);
@@ -95,7 +97,7 @@ TEST_F(Character2DTest, SnapsToTheGroundOverCrests) {
     // Running over a crest and down a 30 degree slope keeps the character on the ground at every step.
     const float slope = std::numbers::pi_v<float> / 6.0F;
     static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{-600.0F, 0.0F}, {0.0F, 0.0F}, {600.0F * std::cos(slope), 600.0F * std::sin(slope)}}})}));
-    Character2D character(world, {.position = {-300.0F, -24.0F}, .floorDistance = 12.0F});
+    Character2D character(world, {.shape = capsule, .position = {-300.0F, -24.0F}, .floorDistance = 12.0F});
     walk(character, 0.0F, 0.3F);
     int airborne = 0;
     for (int step = 0; step < 90; ++step) {
@@ -109,7 +111,7 @@ TEST_F(Character2DTest, SnapsToTheGroundOverCrests) {
 
 TEST_F(Character2DTest, KeepsItsBodyWhenTheGameStopsMovingIt) {
     // A game that stops calling "move", as in a pause or a cutscene, leaves the body where the character stands.
-    Character2D character(world, {});
+    Character2D character(world, {.shape = capsule});
     character.move({5.0F, 0.0F});
     for (int step = 0; step < 60; ++step) {
         world.step(1.0F / 60.0F);
@@ -126,7 +128,7 @@ TEST_F(Character2DTest, KeepsItsBodyWhenTheGameStopsMovingIt) {
 
 TEST_F(Character2DTest, TellsTheWallAtItsSideWhileItRises) {
     floor({30.0F, 0.0F}, {20.0F, 1000.0F});
-    Character2D character(world, {});
+    Character2D character(world, {.shape = capsule});
     character.move({20.0F, 1.0F});
     EXPECT_TRUE(character.isOnWall());
 
@@ -139,7 +141,7 @@ TEST_F(Character2DTest, TellsTheWallAtItsSideWhileItRises) {
 TEST_F(Character2DTest, RidesMovingPlatforms) {
     // A character standing on a kinematic platform keeps its place on it while the platform moves.
     const Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 20.0F}}), .position = {0.0F, 100.0F}, .linearVelocity = {100.0F, -40.0F}});
-    Character2D character(world, {.position = {0.0F, 60.0F}});
+    Character2D character(world, {.shape = capsule, .position = {0.0F, 60.0F}});
     walk(character, 0.0F, 0.2F);
     const math::Vec2 offset = character.getPosition() - platform.getPosition();
     walk(character, 0.0F, 2.0F);
@@ -151,7 +153,7 @@ TEST_F(Character2DTest, RidesMovingPlatforms) {
 TEST_F(Character2DTest, PushesCratesAndStopsAtCeilings) {
     floor({0.0F, 100.0F}, {2000.0F, 20.0F});
     const Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .material = {.friction = 0.3F}, .position = {80.0F, 74.0F}});
-    Character2D character(world, {.position = {0.0F, 60.0F}});
+    Character2D character(world, {.shape = capsule, .position = {0.0F, 60.0F}});
     walk(character, 200.0F, 1.5F);
     EXPECT_GT(crate.getPosition().x, 200.0F);
 
@@ -175,7 +177,7 @@ TEST_F(Character2DTest, JumpsUpThroughOneWayPlatformsAndDropsDown) {
     // A character jumps up through a one-way platform from below, lands on it and drops through it back to the floor.
     floor({0.0F, 100.0F}, {2000.0F, 20.0F});
     const Body2D ledge = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 10.0F}}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {0.0F, 20.0F}});
-    Character2D character(world, {.position = {0.0F, 66.0F}});
+    Character2D character(world, {.shape = capsule, .position = {0.0F, 66.0F}});
     walk(character, 0.0F, 0.2F);
     ASSERT_TRUE(character.isOnGround());
     velocity = {0.0F, -700.0F};
@@ -194,6 +196,46 @@ TEST_F(Character2DTest, JumpsUpThroughOneWayPlatformsAndDropsDown) {
     walk(character, 0.0F, 1.0F);
     EXPECT_NEAR(character.getPosition().y, 66.0F, 1.0F);
     EXPECT_THROW(character.dropThrough(-1.0F), std::invalid_argument);
+}
+
+TEST_F(Character2DTest, CrouchesUnderACeilingAndComesBackToItAcrossTheRollback) {
+    // The shapes stand above their origin, so the feet stay in place, and the passage leaves 40 units over a floor whose top lies at 0.
+    const auto upright = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -52.0F}, .second = {0.0F, -12.0F}, .radius = 12.0F});
+    const auto crouched = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -20.0F}, .second = {0.0F, -12.0F}, .radius = 12.0F});
+    floor({0.0F, 10.0F}, {2000.0F, 20.0F});
+    floor({150.0F, -70.0F}, {100.0F, 60.0F});
+    Character2D character(world, {.shape = upright, .position = {0.0F, -1.0F}});
+    const Body2D body = character.getBody();
+    walk(character, 0.0F, 0.3F);
+    const math::Vec2 feet = character.getPosition();
+    ASSERT_TRUE(character.setShape(crouched));
+    EXPECT_EQ(character.getPosition(), feet);
+    EXPECT_TRUE(character.isOnGround());
+
+    walk(character, 300.0F, 0.5F);
+    EXPECT_NEAR(character.getPosition().x, 150.0F, 8.0F);
+    EXPECT_FALSE(character.setShape(upright));
+    PhysicsWorld2D::State low;
+    world.save(low);
+    const std::uint64_t saved = world.computeStateHash();
+
+    walk(character, 300.0F, 0.5F);
+    ASSERT_TRUE(character.setShape(upright));
+    walk(character, 0.0F, 0.2F);
+    EXPECT_TRUE(character.isOnGround());
+    EXPECT_NEAR(character.getPosition().y, feet.y, 0.5F);
+
+    // The state of the crouch comes back with the low shape, so the ceiling still stops it from standing up.
+    const std::uint64_t later = world.computeStateHash();
+    world.restore(low);
+    EXPECT_EQ(world.computeStateHash(), saved);
+    EXPECT_EQ(character.getBody(), body);
+    EXPECT_FALSE(character.setShape(upright));
+    walk(character, 300.0F, 0.5F);
+    ASSERT_TRUE(character.setShape(upright));
+    walk(character, 0.0F, 0.2F);
+    EXPECT_EQ(world.computeStateHash(), later);
+    EXPECT_THROW(static_cast<void>(character.setShape(CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}))), std::invalid_argument);
 }
 
 } // namespace haylen::physics2d

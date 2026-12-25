@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `24e348526642c2f1d4923eb860ab9ae28ae052be5291e94d36838d774df4576f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `476cf4f66063f1ba69057b86662339d976d5a0af7960b1d3e5727fbeab1f98cd`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,7 @@ class FakePhysics2DCharacterMotion2D final : public haylen::physics2d::Character
     struct Answers {
         std::function<haylen::physics2d::CharacterMotion2DClient::State(haylen::math::Vec2 delta)> move;
         std::function<haylen::physics2d::CharacterMotion2DClient::State(haylen::math::Vec2 value)> setPosition;
+        std::function<bool(HaylenHandle shape, haylen::physics2d::CharacterMotion2DClient::Fit fit)> setShape;
         std::function<haylen::math::Vec2(haylen::math::Vec2 velocity)> clip;
         std::function<void()> leaveGround;
         std::function<haylen::physics2d::CharacterMotion2DClient::Ground()> getGround;
@@ -40,6 +41,14 @@ class FakePhysics2DCharacterMotion2D final : public haylen::physics2d::Character
         calls.emplace_back("setPosition");
         if (answers.setPosition) {
             return answers.setPosition(value);
+        }
+        return {};
+    }
+
+    [[nodiscard]] bool setShape(HaylenHandle shape, haylen::physics2d::CharacterMotion2DClient::Fit fit) override {
+        calls.emplace_back("setShape");
+        if (answers.setShape) {
+            return answers.setShape(shape, fit);
         }
         return {};
     }

@@ -83,7 +83,7 @@ TEST_F(ContractCharacters2DTest, APluginWalksACharacterToAWallAndTakesItAway) {
 
 // A character of the C++ code of the app is the same to a plugin: the list of its world, the search by its body and the object of the app name one handle, and the plugin moves it and takes it away.
 TEST_F(ContractCharacters2DTest, APluginReachesTheCharacterOfTheApp) {
-    const auto hero = std::make_shared<Character2D>(*world, Character2D::Options{.position = {0.0F, 200.0F}});
+    const auto hero = std::make_shared<Character2D>(*world, Character2D::Options{.shape = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -12.0F}, .second = {0.0F, 12.0F}, .radius = 12.0F}), .position = {0.0F, 200.0F}});
     const auto characters = app.engine().getClient<Characters2DClient>();
     const HaylenHandle asked = app.engine().getClient<Worlds2DClient>().getOfTree(tree);
     std::vector<HaylenHandle> found;
@@ -132,7 +132,8 @@ TEST_F(ContractCharacters2DTest, APluginDrivesARigidCharacterByItsVelocity) {
 TEST_F(ContractCharacters2DTest, ACharacterGoesWithItsWorld) {
     const auto characters = app.engine().getClient<Characters2DClient>();
     const HaylenHandle asked = app.engine().getClient<Worlds2DClient>().getOfTree(tree);
-    const HaylenHandle character = characters.create(asked, 0, {.position = {0.0F, 200.0F}, .radius = 12.0F, .height = 48.0F, .filter = {.category = 1, .mask = ~std::uint32_t{0}}});
+    const HaylenHandle ball = app.engine().getClient<Shapes2DClient>().create(0, {.kind = Shapes2DClient::ShapeKind::Circle, .radius = 12.0F});
+    const HaylenHandle character = characters.create(asked, 0, {.shape = ball, .position = {0.0F, 200.0F}, .filter = {.category = 1, .mask = ~std::uint32_t{0}}});
     EXPECT_EQ(characters.getState(character).position, (math::Vec2{0.0F, 200.0F}));
 
     world->destroy();

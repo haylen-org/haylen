@@ -23,7 +23,7 @@ class Character2DBinding final {
     static void pushGround(lua_State* L, int worldIndex, const haylen::physics2d::CharacterGround2D& standing);
 
   private:
-    static constexpr std::array<std::string_view, 10> kFields{"position", "radius", "height", "maxSlopeAngle", "stepHeight", "floorDistance", "strength", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 9> kFields{"shape", "position", "maxSlopeAngle", "stepHeight", "floorDistance", "strength", "category", "mask", "group"};
 
     [[nodiscard]] static haylen::physics2d::Character2D& check(lua_State* L);
 
@@ -39,8 +39,8 @@ class Character2DBinding final {
     static int isOnWall(lua_State* L);
     static int isOnCeiling(lua_State* L);
     static int getBody(lua_State* L);
-    static int getRadius(lua_State* L);
-    static int getHeight(lua_State* L);
+    static int switchShape(lua_State* L);
+    static int getShape(lua_State* L);
     static int getMaxSlopeAngle(lua_State* L);
     static int setMaxSlopeAngle(lua_State* L);
     static int getStepHeight(lua_State* L);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `67ae392cdd20280a5ef18a8ea4eb394cc7369343626737ec2c36f0ac54066f3a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `016e72da0131fe37eed82c98fa64dd6706429e72f54e06908cf46971a69608af`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -81,6 +81,9 @@ static const uint64_t HAYLEN_PHYSICS2D_CONTACT_FILTER2D_CONTACT_MATERIAL_TYPE = 
 
 // What a character stands on.
 enum HaylenPhysics2DCharacterMotion2DGroundState { HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_GROUND_STATE_ON_GROUND = 0, HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_GROUND_STATE_ON_STEEP_GROUND = 1, HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_GROUND_STATE_IN_AIR = 2 };
+
+// Whether a new shape needs room.
+enum HaylenPhysics2DCharacterMotion2DFit { HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_FIT_CHECKED = 0, HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_FIT_FORCED = 1 };
 
 // Where the character stands after a move or a teleport, and what it touches.
 typedef struct HaylenPhysics2DCharacterMotion2DState {
@@ -492,12 +495,11 @@ typedef struct HaylenPhysics2DSimulation2DJointOptions {
 // The id of the type of `HaylenPhysics2DSimulation2DJointOptions`, the hash of `haylen.physics2d.Simulation2D.JointOptions`.
 static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_OPTIONS_TYPE = 0xDA0B073B821EB2ACULL;
 
-// The capsule of a new character around its kinematic body, which the character checked.
+// A new character around its kinematic body, which the character checked.
 typedef struct HaylenPhysics2DSimulation2DCharacterOptions {
     HaylenStruct header;
+    HaylenHandle shape;
     HaylenVec2 position;
-    float radius;
-    float height;
     float maxSlopeAngle;
     float stepHeight;
     float floorDistance;
@@ -1034,6 +1036,8 @@ typedef struct HaylenPhysics2DCharacterMotion2DTable {
     void (*move)(void* self, HaylenVec2 delta, HaylenPhysics2DCharacterMotion2DState* result);
     // Teleports the character and its body and finds the ground under it.
     void (*setPosition)(void* self, HaylenVec2 value, HaylenPhysics2DCharacterMotion2DState* result);
+    // Gives the character and its body another shape around the same place, keeping the ground and the surfaces of the last move. The part of the body above the step height stays the same part, so a state saved before the change restores after it. A shape that the character has already changes nothing.
+    HaylenResult (*setShape)(void* self, HaylenHandle shape, uint32_t fit, bool* result, HaylenError* error);
     // Takes out of a velocity what walls, ceilings and ground stop.
     HaylenVec2 (*clip)(void* self, HaylenVec2 velocity);
     // Forgets the ground, as the character starts to drop through the platform it stands on.
@@ -1398,9 +1402,9 @@ typedef struct HaylenPhysics2DBodies2DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DCharacters2DTable`.
 static const char HAYLEN_PHYSICS2D_CHARACTERS2D_SERVICE[] = "haylen.physics2d.Characters2D";
 
-// The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.
+// The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule or a circle that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.
 typedef struct HaylenPhysics2DCharacters2DTable {
-    // Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`.
+    // Returns the options that a character of a script has by default, whose filter meets every category, without a shape, which a plugin changes before `create`.
     void (*getDefaultOptions)(void* self, HaylenPhysics2DSimulation2DCharacterOptions* result);
     // Returns the options that a rigid character of a script has by default, without a shape, which a plugin changes before `createRigid`.
     void (*getDefaultRigidOptions)(void* self, HaylenPhysics2DCharacters2DRigidOptions* result);
@@ -1432,7 +1436,7 @@ typedef struct HaylenPhysics2DCharacters2DTable {
     HaylenResult (*getState)(void* self, HaylenHandle character, HaylenPhysics2DCharacterMotion2DState* result, HaylenError* error);
     // Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps. A rigid character stands on what the last step left it on.
     HaylenResult (*getGround)(void* self, HaylenHandle character, HaylenPhysics2DCharacterMotion2DGround* result, HaylenError* error);
-    // Gives a rigid character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. The mass stays.
+    // Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. Its place, its velocity and its mass stay. A character that walks takes a circle or an upright capsule.
     HaylenResult (*setShape)(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error);
     // Returns the body of a character: the kinematic body that follows one that walks, which the queries that look around the character ignore, or the dynamic body that a rigid character is.
     HaylenResult (*getBody)(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error);

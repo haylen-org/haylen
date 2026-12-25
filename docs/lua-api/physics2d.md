@@ -2887,7 +2887,7 @@ A `Character2D`, named `haylen.Character2D` in messages, is a kinematic characte
 
 ### world:addCharacter(options)
 
-Creates a `Character2D`: an upright capsule that moves by the distances the app asks for, and slides along what it hits, without the solver pushing it around. It does all of this:
+Creates a `Character2D`: an upright capsule or a circle that moves by the distances the app asks for, and slides along what it hits, without the solver pushing it around. It does all of this:
 
 - It stands still on slopes up to `maxSlopeAngle` and keeps its speed along them.
 - It steps onto ledges up to `stepHeight`.
@@ -2897,22 +2897,22 @@ Creates a `Character2D`: an upright capsule that moves by the distances the app 
 - It passes [one-way platforms](#one-way-platforms) from their closed side and lands on their open side, like bodies do.
 - It pushes the dynamic bodies it walks into with its `strength`.
 
-The capsule that collides covers the character above its step height. A ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the character, so other bodies collide with it too. The character passes through sensors. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+The part that collides covers the character above its step height. A ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that part follows the character, so other bodies collide with it too. The character passes through sensors. The table `options` needs `shape`, and an unknown key raises `Unknown option "<key>".`. Without a shape it raises `A 2D character needs the option "shape", such as "physics2d.newCapsule({0, -12}, {0, 12}, 12)".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `position` | Vec2 | `{0, 0}` | Center of the character. |
-| `radius` | number | `12` | Radius of the capsule. |
-| `height` | number | `48` | Height from the feet to the top of the head. |
+| `shape` | CollisionShape2D | required | A circle, or a capsule whose ends lie on the vertical line through its origin. A capsule that stands above its origin puts the feet of the character at its position. |
+| `position` | Vec2 | `{0, 0}` | Where the origin of the shape stands. |
 | `maxSlopeAngle` | number | `0.87` | Steepest ground in radians that the character stands on and walks up, about 50 degrees. |
-| `stepHeight` | number | `0` | Highest ledge the character steps onto. |
+| `stepHeight` | number | `0` | Highest ledge the character steps onto, counted from the lowest point of the shape. |
 | `floorDistance` | number | `8` | How far below its feet the character sticks to the floor, while it does not move up. |
 | `strength` | number | `20000` | The most force in world units with which the character pushes the dynamic bodies it walks into, at the height of its middle. |
 | `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the character and of its body. |
 
 These errors can happen:
 
-- A radius of 0.01 meters or less, a negative step height, or a height that leaves less than twice the radius above the step height raise `A character needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.`.
+- Another kind of shape raises `A 2D character takes a circle or an upright capsule as its shape.`, and a capsule that leans or stands beside its origin raises `The capsule of a 2D character stands upright, with both ends on the vertical line through its origin.`.
+- A radius of 0.01 meters or less, a negative step height, or a shape that leaves less than twice its radius above the step height raise `A character needs a radius of more than 0.01 meters, a step height of zero or more and a shape that leaves twice its radius above the step height.`.
 - A negative strength raises `A character needs a strength of zero or more.`.
 - A bad `maxSlopeAngle` or `floorDistance` raises the errors of [Character2D properties](#character2d-properties).
 
@@ -2932,7 +2932,7 @@ scene.push({
         ground = world:addBody({type = 'static', shape = physics2d.newChain({{-800, 300}, {0, 300}, {300, 150}, {800, 150}})})
         ledge = world:addBody({type = 'static', position = {-300, 292}, shape = physics2d.newBox({100, 16})})
         shelf = world:addBody({type = 'static', position = {-500, 180}, shape = physics2d.newBox({160, 8}), oneWay = {0, -1}})
-        hero = world:addCharacter({position = {-600, 260}, radius = 14, height = 56, stepHeight = 20, maxSlopeAngle = math.rad(50)})
+        hero = world:addCharacter({shape = physics2d.newCapsule({0, -14}, {0, 14}, 14), position = {-600, 260}, stepHeight = 20, maxSlopeAngle = math.rad(50)})
         camera = graphics2d.newCamera()
         self.velocity = {x = 0, y = 0}
         self.jump = false
@@ -2975,7 +2975,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local floor = world:addBody({type = 'static', position = {0, 100}, shape = physics2d.newBox({800, 20})})
-local hero = world:addCharacter({position = {0, 60}})
+local hero = world:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12), position = {0, 60}})
 local moved = hero:move({40, 10})
 print(moved.x, moved.y, hero.onGround)
 ```
@@ -2991,7 +2991,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local floor = world:addBody({type = 'static', position = {0, 100}, shape = physics2d.newBox({800, 20})})
-local hero = world:addCharacter({position = {0, 60}})
+local hero = world:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12), position = {0, 60}})
 hero:move({0, 20})
 local velocity = hero:clip({120, 400})
 print(velocity.x, velocity.y) -- The fall stops on the floor.
@@ -3016,10 +3016,28 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local platform = world:addBody({type = 'kinematic', position = {0, 100}, linearVelocity = {60, 0}, shape = physics2d.newBox({200, 20})})
-local hero = world:addCharacter({position = {0, 60}})
+local hero = world:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12), position = {0, 60}})
 hero:move({0, 10})
 local ground = hero:ground()
 print(ground.state, ground.body == platform, ground.velocity.x)
+```
+
+### character:switchShape(shape)
+
+Switches to another shape around the same position unless the new shape overlaps the geometry around the character, and returns whether it switched, so a character that crouched under a low ceiling stays crouched until it walks out from under it. The velocity, the ground, a drop through a platform and the body stay, and a [saved state](../2d/physics.md#snapshots-and-rollback) brings the shape back that the character had. One-way platforms leave room for the new shape. A shape that a character does not take raises the errors of [`world:addCharacter`](#worldaddcharacteroptions).
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local standing = physics2d.newCapsule({0, -42}, {0, -14}, 14)
+local crouched = physics2d.newCapsule({0, -18}, {0, -14}, 14)
+local world = physics2d.world(nodes.newWorld())
+local ceiling = world:addBody({type = 'static', position = {200, -70}, shape = physics2d.newBox({100, 60})})
+local hero = world:addCharacter({shape = standing})
+print(hero:switchShape(crouched)) -- true
+hero.position = {200, 0}
+print(hero:switchShape(standing)) -- false, the ceiling hangs over the hero.
 ```
 
 ### character:dropThrough(seconds)
@@ -3033,7 +3051,7 @@ local input = require('haylen.input')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local hero = world:addCharacter()
+local hero = world:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12)})
 if input.keyPressed('down') and hero.onGround then
     hero:dropThrough(0.25)
 end
@@ -3049,7 +3067,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local hero = world:addCharacter()
+local hero = world:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12)})
 hero:destroy()
 print(hero.valid) -- false
 ```
@@ -3058,12 +3076,13 @@ print(hero.valid) -- false
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `position` | Vec2 | read and write | The center of the character. Writing takes a `Vec2` or `{x, y}` and teleports the character and its body. |
-| `x`, `y` | number | read | The center of the character. |
+| `position` | Vec2 | read and write | Where the origin of the shape stands. Writing takes a `Vec2` or `{x, y}` and teleports the character and its body. |
+| `x`, `y` | number | read | The position as numbers. |
 | `onGround` | boolean | read | Whether the character stands on ground it can climb. |
 | `onWall`, `onCeiling` | boolean | read | Whether the character touches a wall or a ceiling. |
 | `body` | Body2D | read | The kinematic body that follows the character. |
-| `radius`, `height`, `stepHeight` | number | read | The size of the character. |
+| `shape` | CollisionShape2D | read | The shape, which `switchShape` changes. |
+| `stepHeight` | number | read | The highest ledge the character steps onto. |
 | `maxSlopeAngle` | number | read and write | The steepest walkable ground in radians. |
 | `floorDistance` | number | read and write | How far below its feet the character sticks to the floor. |
 | `strength` | number | read | The most force with which the character pushes dynamic bodies. |
@@ -3082,10 +3101,10 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local hero = world:addCharacter({position = {100, 0}, radius = 14, height = 56})
+local hero = world:addCharacter({shape = physics2d.newCapsule({0, -14}, {0, 14}, 14), position = {100, 0}})
 hero.position = {200, 50}
 hero.maxSlopeAngle = math.rad(40)
-print(hero.x, hero.y, hero.radius, hero.height, hero.stepHeight, hero.onWall, hero:ground().body)
+print(hero.x, hero.y, hero.shape.radius, hero.stepHeight, hero.onWall, hero:ground().body)
 ```
 
 ## RigidCharacter2D
@@ -4927,7 +4946,10 @@ Invalid input raises Lua errors with these messages.
 | `A physics body needs a finite mass, center of mass and inertia of zero or more.` | The property `body.mass`, `body.inertia` or `body.centerOfMass` got a negative or infinite value. |
 | `A physics body moves to a target over a positive time.` | The method `body:moveTo()` got a time that is not positive. |
 | `A physics body drops through one-way platforms for a finite time of zero or more.` | The method `body:dropThrough()` or `character:dropThrough()` got a negative or infinite time. |
-| `A character needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.` | The method `world:addCharacter()` got a bad size. |
+| `A 2D character needs the option "shape", such as "physics2d.newCapsule({0, -12}, {0, 12}, 12)".` | The method `world:addCharacter()` got no shape. |
+| `A 2D character takes a circle or an upright capsule as its shape.` | The method `world:addCharacter()` or `character:switchShape()` got another kind of shape. |
+| `The capsule of a 2D character stands upright, with both ends on the vertical line through its origin.` | The method `world:addCharacter()` or `character:switchShape()` got a capsule that leans or stands beside its origin. |
+| `A character needs a radius of more than 0.01 meters, a step height of zero or more and a shape that leaves twice its radius above the step height.` | The method `world:addCharacter()` or `character:switchShape()` got a bad size. |
 | `A character moves by a vector of two finite numbers.` | The method `character:move()` got a distance that is not finite. |
 | `A character needs a strength of zero or more.` | The method `world:addCharacter()` got a negative strength. |
 | `A character needs a slope of zero or more and below half pi radians.` | The method `world:addCharacter()` or the property `character.maxSlopeAngle` got a bad slope. |

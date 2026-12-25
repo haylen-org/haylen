@@ -499,7 +499,7 @@ TEST(Physics2DTest, SharesItsVehiclesCharactersAndRagdollsWithPlugins) {
         physics2d = require('haylen.physics2d')
         world = physics2d.world(require('haylen.nodes').newWorld(), {gravity = {0, 0}})
         car = world:addTopDownVehicle({position = {0, 0}})
-        hero = world:addCharacter({position = {500, 0}})
+        hero = world:addCharacter({shape = physics2d.newCircle(12), position = {500, 0}})
         doll = world:addRagdoll({position = {1000, 0}})
     )");
     // clang-format on

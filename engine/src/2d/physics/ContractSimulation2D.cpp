@@ -519,9 +519,19 @@ void ContractSimulation2D::setJointLimits(JointId id, float lower, float upper) 
 
 std::unique_ptr<CharacterMotion2D> ContractSimulation2D::createCharacter(BodyId body, const Character2D::Options& options) {
     require(capabilities.characters, Simulation2DClient::kWithoutCharacters);
-    const Simulation2DClient::CharacterOptions crossing = ContractTypes2D::toContract(options);
-    const CharacterMotion2DClient motion = core::ContractError::asInvalidArgument([this, body, &crossing] { return client.createCharacter(body, crossing); });
-    return std::make_unique<ContractCharacterMotion2D>(motion);
+    Simulation2DClient::CharacterOptions crossing = ContractTypes2D::toContract(options);
+    crossing.shape = shapes.lend(options.shape);
+    try {
+        const CharacterMotion2DClient motion = core::ContractError::asInvalidArgument([this, body, &crossing] { return client.createCharacter(body, crossing); });
+        return std::make_unique<ContractCharacterMotion2D>(motion, *this, shapes, crossing.shape, body, options.stepHeight);
+    } catch (...) {
+        shapes.endLoan(crossing.shape);
+        throw;
+    }
+}
+
+void ContractSimulation2D::keepBodyShape(BodyId id, std::shared_ptr<const CollisionShape2D> shape) {
+    bodies.at(id).shape.shape = std::move(shape);
 }
 
 std::optional<Simulation2D::Hit> ContractSimulation2D::castRay(const math::Ray2D& ray, Collect collect, const QueryFilter& filter) const {

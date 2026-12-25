@@ -123,6 +123,9 @@ class ContractSimulation2D final : public Simulation2D {
     [[nodiscard]] std::optional<BodyId> castLine(math::Vec2 from, math::Vec2 to, std::uint32_t mask, BodyId skipped, BodyId alsoSkipped) const override;
     [[nodiscard]] std::uint32_t getBodyCategory(BodyId id) const override;
 
+    // Keeps the shape that the motion of a character gave its body.
+    void keepBodyShape(BodyId id, std::shared_ptr<const CollisionShape2D> shape);
+
   private:
     // The shape of a body with the handle that lends it to the plugin.
     struct LentBody {

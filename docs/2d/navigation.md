@@ -602,7 +602,7 @@ local function follow(self, seconds)
     self.node.worldPosition = self.hero.position
 end
 
-self.hero = self.physics:addCharacter({position = m.vec2(-400, 0)})
+self.hero = self.physics:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12), position = m.vec2(-400, 0)})
 self.node = nodes2d.tree(world):add({x = -400, y = 0})
 self.agent = navigation2d.agent(self.node:addComponent('agent2d', {movesNode = false}))
 self.agent:walkTo(m.vec2(400, 0))

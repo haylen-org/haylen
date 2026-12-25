@@ -2,10 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <vector>
 
 #include "haylen/2d/physics/CharacterGround2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -42,6 +44,15 @@ class CharacterMotion2D {
 
     // Teleports the character and its body and finds the ground under it.
     [[nodiscard]] virtual State setPosition(math::Vec2 value) = 0;
+
+    // Whether a new shape of a character takes the place of the old one only where it overlaps nothing, or always, as a restored state asks.
+    enum class Fit : std::uint8_t {
+        Checked,
+        Forced,
+    };
+
+    // Gives the character and the body that follows it another shape around the same position, keeping the ground and the surfaces of the last move, and returns whether it did. A shape that is already in use changes nothing.
+    [[nodiscard]] virtual bool setShape(const std::shared_ptr<const CollisionShape2D>& shape, Fit fit) = 0;
 
     [[nodiscard]] virtual math::Vec2 clip(math::Vec2 velocity) const = 0;
 

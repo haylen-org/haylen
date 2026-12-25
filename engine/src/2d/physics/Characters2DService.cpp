@@ -81,7 +81,9 @@ Characters2DClient::RigidOptions Characters2DService::getDefaultRigidOptions() n
 }
 
 HaylenHandle Characters2DService::create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) {
-    return keep<Character2D>(world, owner, ContractTypes2D::fromContract(options));
+    Character2D::Options made = ContractTypes2D::fromContract(options);
+    made.shape = shapes.require(options.shape);
+    return keep<Character2D>(world, owner, made);
 }
 
 HaylenHandle Characters2DService::createRigid(HaylenHandle world, HaylenOwner owner, const Characters2DClient::RigidOptions& options) {
@@ -177,9 +179,8 @@ CharacterMotion2DClient::Ground Characters2DService::getGround(HaylenHandle char
 }
 
 bool Characters2DService::setShape(HaylenHandle character, HaylenHandle shape) {
-    RigidCharacter2D& changed = requireRigid(character);
     const std::shared_ptr<const CollisionShape2D> next = shapes.require(shape);
-    return physics::WorldCalls::run([&] { return changed.setShape(next); });
+    return visit(character, [&next](auto* changed) { return changed->setShape(next); });
 }
 
 HaylenHandle Characters2DService::getBody(HaylenHandle character) {

@@ -11,6 +11,7 @@
 #include "haylen/2d/physics/CharacterGround2D.hpp"
 #include "haylen/2d/physics/CharacterMotion2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/WorldHelper2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -22,14 +23,13 @@ namespace haylen::physics2d {
 
 class PhysicsWorld2D;
 
-// A kinematic character of a 2D world: an upright capsule that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes it can climb, keeps its speed along them, steps onto ledges up to its step height, sticks to the floor over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies with its strength. The capsule that collides covers the character above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the character, so other bodies collide with it too. The character owns that body, and the end of its world destroys it.
+// A kinematic character of a 2D world: an upright capsule or a circle that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes it can climb, keeps its speed along them, steps onto ledges up to its step height, sticks to the floor over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies with its strength. The part that collides covers the character above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that part follows the character, so other bodies collide with it too. The character owns that body, and the end of its world destroys it.
 class Character2D final : public WorldHelper2D, public std::enable_shared_from_this<Character2D> {
   public:
-    // The position is the center of the character and the height runs from its feet to the top of its head. The slope is the steepest angle in radians it stands on and walks up, and the floor distance how far below its feet it sticks to the floor while it does not move up. The strength, in world units, is the most force it pushes the dynamic bodies it walks into with.
+    // The shape is a circle or a capsule whose ends lie on the vertical line through its origin, and the position is where that origin stands, so a capsule that stands above its origin puts the feet of the character at its position. The step height counts from the lowest point of the shape. The slope is the steepest angle in radians it stands on and walks up, and the floor distance how far below its feet it sticks to the floor while it does not move up. The strength, in world units, is the most force it pushes the dynamic bodies it walks into with.
     struct Options {
+        std::shared_ptr<const CollisionShape2D> shape{};
         math::Vec2 position{};
-        float radius = 12.0F;
-        float height = 48.0F;
         float maxSlopeAngle = 0.87F;
         float stepHeight = 0.0F;
         float floorDistance = 8.0F;
@@ -39,7 +39,13 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
 
     static void describe(core::TypeBuilder<Character2D>& type);
 
-    // Throws `std::invalid_argument` for a radius of 0.01 meters or less, a height that leaves less than twice the radius above the step height, a slope that is negative or not below half pi radians, or a negative step height, floor distance or strength.
+    // Returns the shape as the capsule that the queries of a character move, whose first end is the upper one, and a circle as a capsule whose ends meet. Throws `std::invalid_argument` for no shape and for any other one.
+    [[nodiscard]] static CollisionShape2D::Capsule readCapsule(const CollisionShape2D* shape);
+
+    // Returns the shape of the body that follows a character, the capsule above the step height.
+    [[nodiscard]] static std::shared_ptr<const CollisionShape2D> makeBodyShape(const CollisionShape2D& shape, float stepHeight);
+
+    // Throws `std::invalid_argument` for a shape that is no circle and no upright capsule, a radius of 0.01 meters or less, a shape that leaves less than twice its radius above the step height, a slope that is negative or not below half pi radians, or a negative step height, floor distance or strength.
     Character2D(PhysicsWorld2D& owner, const Options& settings);
     ~Character2D();
 
@@ -59,6 +65,12 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
     void setPosition(math::Vec2 value);
     [[nodiscard]] math::Vec2 getPosition() const noexcept {
         return position;
+    }
+
+    // Switches to another shape around the same position unless the new shape overlaps the geometry around the character, such as standing up under a low ceiling, and tells whether it switched. The velocity, the ground, a drop through a platform and the body stay. Throws as the options do for the shape, and `std::logic_error` once the character was destroyed.
+    bool setShape(std::shared_ptr<const CollisionShape2D> value);
+    [[nodiscard]] const std::shared_ptr<const CollisionShape2D>& getShape() const noexcept {
+        return options.shape;
     }
 
     // The ground under the feet, whose velocity a jump from a moving platform keeps. A destroyed character stands in the air.
@@ -107,8 +119,10 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
   private:
     static constexpr std::string_view kStateKind = "character2d";
 
-    // The capsule of a character has a radius of more than this many meters.
+    // The shape of a character has a radius of more than this many meters.
     static constexpr float kMinRadiusMeters = 0.01F;
+
+    void checkShape(const CollisionShape2D* value) const;
 
     // Returns the motion of a live character after the rays of every batch ended. Throws `std::logic_error` once the character was destroyed.
     [[nodiscard]] CharacterMotion2D& changeMotion();

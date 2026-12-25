@@ -266,6 +266,20 @@
               "documentation": "No ground."
             }
           ]
+        },
+        {
+          "name": "Fit",
+          "documentation": "Whether a new shape needs room.",
+          "values": [
+            {
+              "name": "checked",
+              "documentation": "The character takes the shape only where it overlaps nothing."
+            },
+            {
+              "name": "forced",
+              "documentation": "The character takes the shape always, as a restored state asks."
+            }
+          ]
         }
       ],
       "structs": [
@@ -376,6 +390,30 @@
           "returns": {
             "type": "struct<State>",
             "documentation": "Where the character stands."
+          }
+        },
+        {
+          "name": "setShape",
+          "documentation": "Gives the character and its body another shape around the same place, keeping the ground and the surfaces of the last move. The part of the body above the step height stays the same part, so a state saved before the change restores after it. A shape that the character has already changes nothing.",
+          "thread": "any",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "shape",
+              "type": "handle<Shapes2D.Shape>",
+              "documentation": "The shape, a circle or an upright capsule, which stays lent while the character has it."
+            },
+            {
+              "name": "fit",
+              "type": "enum<Fit>",
+              "documentation": "Whether the shape needs room."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the character took the shape."
           }
         },
         {
@@ -1639,22 +1677,17 @@
         },
         {
           "name": "CharacterOptions",
-          "documentation": "The capsule of a new character around its kinematic body, which the character checked.",
+          "documentation": "A new character around its kinematic body, which the character checked.",
           "fields": [
+            {
+              "name": "shape",
+              "type": "handle<Shapes2D.Shape>",
+              "documentation": "The shape in `Shapes2D`, a circle or an upright capsule, which stays lent while the character has it."
+            },
             {
               "name": "position",
               "type": "vec2",
-              "documentation": "Where the character stands."
-            },
-            {
-              "name": "radius",
-              "type": "f32",
-              "documentation": "The radius of the capsule."
-            },
-            {
-              "name": "height",
-              "type": "f32",
-              "documentation": "The height of the capsule."
+              "documentation": "Where the origin of the shape stands."
             },
             {
               "name": "maxSlopeAngle",
@@ -1679,7 +1712,7 @@
             {
               "name": "filter",
               "type": "struct<Filter>",
-              "documentation": "The filter of the capsule."
+              "documentation": "The filter of the character."
             }
           ]
         },
@@ -4594,7 +4627,7 @@
     {
       "name": "Characters2D",
       "kind": "singleton",
-      "documentation": "The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.",
+      "documentation": "The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule or a circle that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.",
       "lua": {
         "reason": "Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter` and reach them through the `Character2D` and `RigidCharacter2D` objects of `haylen.physics2d`."
       },
@@ -4666,7 +4699,7 @@
       "functions": [
         {
           "name": "getDefaultOptions",
-          "documentation": "Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`.",
+          "documentation": "Returns the options that a character of a script has by default, whose filter meets every category, without a shape, which a plugin changes before `create`.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
@@ -4959,7 +4992,7 @@
             {
               "name": "position",
               "type": "vec2",
-              "documentation": "The center of the character."
+              "documentation": "Where the origin of its shape stands."
             }
           ]
         },
@@ -5005,7 +5038,7 @@
         },
         {
           "name": "setShape",
-          "documentation": "Gives a rigid character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. The mass stays.",
+          "documentation": "Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. Its place, its velocity and its mass stay. A character that walks takes a circle or an upright capsule.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5015,7 +5048,7 @@
             {
               "name": "character",
               "type": "handle<Character>",
-              "documentation": "The rigid character."
+              "documentation": "The character."
             },
             {
               "name": "shape",

@@ -227,7 +227,7 @@ class PhysicsServices2DTest : public ::testing::Test {
         static_cast<void>(world.addBody({.shape = box({40.0F, 30.0F}), .material = {.density = 0.6F}, .position = {-1600.0F, 100.0F}, .rotation = 0.2F}));
         static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({200.0F, 8.0F}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {-800.0F, 300.0F}}));
         Body2D hero = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F}), .position = {-800.0F, 260.0F}, .locks = {.rotation = true}});
-        Character2D walker(world, {.position = {-300.0F, 360.0F}});
+        Character2D walker(world, {.shape = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -12.0F}, .second = {0.0F, 12.0F}, .radius = 12.0F}), .position = {-300.0F, 360.0F}});
 
         Outcome outcome;
         PhysicsWorld2D::State saved;

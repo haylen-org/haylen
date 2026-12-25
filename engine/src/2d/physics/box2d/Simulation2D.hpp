@@ -132,6 +132,9 @@ class Simulation2D final : public physics2d::Simulation2D {
     void setJointMotor(JointId id, const Joint2D::Motor& value) override;
     void setJointLimits(JointId id, float lower, float upper) override;
 
+    // Gives the one part of the body of a character another capsule. The part stays the same one and the layout of the world with it, so a state saved before the change restores after it, and a part that has the capsule already, as after a restore, stays untouched.
+    void setCharacterShape(BodyId id, std::shared_ptr<const CollisionShape2D> shape);
+
     [[nodiscard]] std::unique_ptr<physics2d::CharacterMotion2D> createCharacter(BodyId body, const Character2D::Options& options) override;
 
     [[nodiscard]] std::optional<Hit> castRay(const math::Ray2D& ray, Collect collect, const QueryFilter& filter) const override;
@@ -263,6 +266,8 @@ class Simulation2D final : public physics2d::Simulation2D {
     };
 
     static bool addPart(b2ShapeId shape, void* context);
+    [[nodiscard]] static bool isSame(const b2Circle& first, const b2Circle& second) noexcept;
+    [[nodiscard]] static bool isSame(const b2Capsule& first, const b2Capsule& second) noexcept;
 
     b2WorldId world{};
     b2BodyId ground{};
