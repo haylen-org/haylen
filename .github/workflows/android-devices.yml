@@ -185,10 +185,10 @@ jobs:
           targets: android
       - name: UI test of the engine part on its binaries on the emulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test build/tests-prebuilt --target android --ui-test EnginePartTests
-      # The suite of the sample runs also after a suite before it failed, so one run shows every failure.
+      # The suite of the sample runs also after a suite before it failed, so one run shows every failure. It names the class of the phone alone, since the tests of the Wear OS app need a watch paired with the phone, which no job has.
       - name: UI test of Haylen Home on the emulator
         if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/smart-home --target android
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/smart-home --target android --ui-test HomeStateTests
       # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into `build/logs`, with the screenshots of the UI tests.
       - name: Keep the logs and the results
         if: failure()

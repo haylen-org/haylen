@@ -111,6 +111,8 @@ jobs:
         uses: ./.github/actions/android-emulator
         with:
           image: android-automotive
+          # The newest release whose image of Android Automotive OS for x86-64 the Android SDK holds.
+          release: android-36.1
           name: haylen-car-tests
           device: automotive_1024p_landscape
       - name: UI tests of the music app
