@@ -78,7 +78,7 @@ Both devices keep the bytecode that they made with `D3DCompile` [for the next st
 
 A few programs take the compiler of Direct3D more than a minute, such as those of [path tracing](../3d/path-tracing.md). So the release of a Windows app carries the bytecode of its shaders next to their HLSL, and the device takes it as it is, without compiling anything, from the first start on. A Release build on Windows makes it with the same `d3dcompiler_47.dll` and the same optimization as the device, for the packages of 3D that the app keeps and for the shaders of the app and of its plugins alike. The packages of 2D and the others that the engine embeds carry theirs from an SDK that a Windows machine built in the Release configuration.
 
-The app needs one thing for it, the list of the features of 3D that it draws with, or an empty list for an app without 3D:
+The shaders of the app and of its plugins always get their bytecode. The packages of 3D of the engine need one thing for it, the list of the features of 3D that the app draws with:
 
 ```json
 {
@@ -88,12 +88,16 @@ The app needs one thing for it, the list of the features of 3D that it draws wit
 }
 ```
 
-An app without the list carries every variant of the shaders of 3D, more than twelve thousand stages, whose bytecode would take a build many hours, so its release keeps the HLSL alone. An app that lists its features carries a few hundred of them, or somewhat more than a thousand with many features. The first Release build still compiles each of these, which can take many minutes, on all the processors of the machine. The compiler keeps the bytecode in the [folder of stages](../tools/build.md#the-shader-compiler) of the apps, so a later build compiles only what changed.
+An app without the list carries every variant of the shaders of 3D, more than twelve thousand stages, whose bytecode would take a build many hours, so those packages keep the HLSL alone and the build says so in a note. An app that lists its features carries a few hundred of them, or somewhat more than a thousand with many features. The first Release build compiles each of these once, on all the processors of the machine, which takes from a few minutes to about an hour.
+
+A shader of an app has few stages, 15 for a material of 2D and at most about forty for a surface of 3D. A [material graph](../3d/material-graphs.md) of a lit surface is the exception, with some six hundred in an app that carries every variant, so list the features of 3D in the app or in the `features` of the graph.
+
+The compiler keeps the bytecode in the [folder of stages](../tools/build.md#the-shader-compiler) of the apps, so a later build compiles only what changed.
 
 The device still compiles HLSL in these cases, and it keeps the result for the next start:
 
 - A Debug build, whose shaders change while the app runs.
-- An app that does not list its features of 3D. The build says so in a note.
+- The packages of 3D of the engine in an app that does not list its features of 3D.
 - A release that another system built, such as `content publish` on Linux, since only Windows has the compiler. The build says so in a note.
 - An SDK whose engine was built in the Debug configuration, for the packages that the engine embeds.
 

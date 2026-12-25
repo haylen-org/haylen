@@ -25,22 +25,18 @@ class HlslBytecodeTest:
         HlslBytecode(recorded.context).add(AppManifest.load(ToolingFixture(tmp_path).app(document)), package)
         return recorded, package
 
-    def test_every_shader_package_of_the_release_gets_its_bytecode_in_its_place(self, tmp_path, monkeypatch):
-        recorded, package = HlslBytecodeTest.add(tmp_path, monkeypatch, "windows", {"graphics3d": {"features": ["shadows"]}})
-
-        expected = [["haylen-shaderc", str(package / name), "--output", str(package / name), "--hlsl-bytecode"] for name in HlslBytecodeTest.PACKAGES]
-        assert [command[:5] for command in recorded.commands] == expected
-        assert all("--cache" in command for command in recorded.commands)
-
     @pytest.mark.parametrize(
-        ("system", "document", "reason"),
+        ("system", "document", "compiled", "note"),
         [
-            ("linux", {"graphics3d": {"features": []}}, "which only a build on Windows makes"),
-            ("windows", {}, 'List the features of 3D it draws with in "graphics3d.features"'),
+            ("windows", {"graphics3d": {"features": ["shadows"]}}, PACKAGES, HlslBytecode.STEP_NOTE),
+            ("windows", {}, (PACKAGES[0], PACKAGES[2]), 'List the features of 3D it draws with in "graphics3d.features"'),
+            ("linux", {"graphics3d": {"features": ["shadows"]}}, (), "which only a build on Windows makes"),
         ],
     )
-    def test_a_release_without_the_bytecode_says_why(self, tmp_path, monkeypatch, system, document, reason):
-        recorded, _ = HlslBytecodeTest.add(tmp_path, monkeypatch, system, document)
+    def test_a_release_gives_its_shader_packages_the_bytecode_in_their_place_and_says_which_go_without_it(self, tmp_path, monkeypatch, system, document, compiled, note):
+        recorded, package = HlslBytecodeTest.add(tmp_path, monkeypatch, system, document)
 
-        assert recorded.commands == []
-        assert reason in " ".join(recorded.output.getvalue().split())
+        expected = [["haylen-shaderc", str(package / name), "--output", str(package / name), "--hlsl-bytecode"] for name in compiled]
+        assert [command[:5] for command in recorded.commands] == expected
+        assert all("--cache" in command for command in recorded.commands)
+        assert " ".join(note.split()) in " ".join(recorded.output.getvalue().split())
