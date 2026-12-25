@@ -3351,6 +3351,9 @@ TEST_F(Renderer3DTest, DrawsTheEyesOfAPhoneViewerBehindItsLenses) {
 
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
     ASSERT_EQ(frame.passes.size(), 7U);
+    // Each eye draws its view and resolves it, and its picture then reaches the image that its lens shows.
+    EXPECT_EQ(frame.passes[2].draws, 1);
+    EXPECT_EQ(frame.passes[5].draws, 1);
     EXPECT_TRUE(frame.passes[6].swapchain);
     EXPECT_EQ(frame.passes[6].draws, 2);
     EXPECT_EQ(getRenderer().getStats().views, 2U);

@@ -117,7 +117,7 @@ void ImageTransitions3D::drawLens(Renderer3D& renderer, const std::shared_ptr<Re
     through.scissor.reset();
     const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
     const ViewSight3D sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, shared.depth.depthRange, shared.depth.reversedDepth), .area = whole, .eye = eye, .feedsWorld = options.feedsWorld, .without = ViewState3D::getWithout(options)};
-    shared.captureInto(image, math::Color::black(), [&] { shared.composer.addEntry(renderer, viewPlanner.addView(world, sight, whole, placed.samples, placed.format), std::nullopt); });
+    shared.captureInto(image, math::Color::black(), [&] { shared.composer.addEntry(renderer, viewPlanner.addView(world, sight, whole, placed.samples, placed.format), 0); });
 
     draw.image = image;
     lenses.push_back(std::move(draw));
