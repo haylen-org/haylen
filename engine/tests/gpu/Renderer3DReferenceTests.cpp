@@ -457,20 +457,24 @@ TEST_P(GpuRenderer3DReferenceTest, WritesTheLinearLightOfAViewIntoATargetOfHalfF
     test::ImageComparison::expectLightReference(readLight(3), "3d/linear-light", {.relative = 0.01F, .allowedPixels = kSize * kSize / 100});
 }
 
-// A white surface cut by the alpha of a texture that fades across it, turned so its cut runs at a slant. The fade takes one step of alpha in each of its 256 texels, so a texel spans about a pixel and the weights of the filter, which a GPU rounds to as few as 16 steps between two texels, move the cut by far less than a pixel.
+// A white surface cut by the alpha of a texture that fades across it, turned so its cut runs at a slant. A texel of its 256 spans about a pixel, so the weights of the filter, which a GPU rounds to as few as 16 steps between two texels, move the cut by far less than a pixel.
 TEST_P(GpuRenderer3DReferenceTest, CutsAMaskedSurfaceAtItsAlpha) {
     constexpr int kSteps = 256;
+    constexpr float kMiddle = 127.5F;
+
+    // The alpha falls by five 255ths in each texel, so a GPU that filters in 8 bits and rounds down moves the cut by a fifth of a texel at most.
+    constexpr float kSlope = 5.0F;
     graphics::Image ramp(kSteps, 1, math::Color::white());
     for (int x = 0; x < kSteps; ++x) {
-        const float alpha = static_cast<float>(kSteps - 1 - x) / static_cast<float>(kSteps - 1);
-        ramp.setPixel(x, 0, {1.0F, 1.0F, 1.0F, alpha});
+        const float alpha = 0.5F + kSlope * (kMiddle - static_cast<float>(x)) / 255.0F;
+        ramp.setPixel(x, 0, {1.0F, 1.0F, 1.0F, std::clamp(alpha, 0.0F, 1.0F)});
     }
     const graphics::Texture texture = fixture->engine().getGraphics().createTexture(ramp, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const graphics3d::Material3D cut = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = texture, .alphaMode = graphics3d::Material3D::AlphaMode::Mask, .alphaCutoff = 0.5F});
     static_cast<void>(world->add({.mesh = makeQuad(20.0F), .materials = {cut}, .transform = placedAt({}, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.4F))}));
 
     // The surface keeps its flat color, and only the pixels whose centers lie where the filtered alpha meets the cutoff may fall on the other side of the cut.
-    expectScene("alpha-mask", {.channel = 1, .allowedPixels = kSize / 2});
+    expectScene("alpha-mask", {.channel = 1, .allowedPixels = kSize / 4});
 }
 
 // A white leaf that covers a third of each pixel by its hashed alpha, which temporal antialiasing averages over the frames into a third of its light.
