@@ -110,7 +110,7 @@ class BackendRegistry:
 
     @staticmethod
     def type_prefix(backend: str) -> str:
-        """The name of a backend in camelCase, which the contribution types of the backend take in front, such as `testPort` for `test-port`."""
+        """The name of a backend in camelCase, which the contribution types of the backend take in front, such as `appCar` for `app-car`."""
         first, *others = backend.split("-")
         return first + "".join(word.capitalize() for word in others)
 
