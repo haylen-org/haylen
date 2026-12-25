@@ -85,8 +85,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         private volatile boolean backCaptured = true;
     }
 
-    private final HaylenSplash splash = new HaylenSplash(this);
-    private final HaylenAccessibility accessibility = new HaylenAccessibility(this);
+    private HaylenSplash splash;
+    private HaylenAccessibility accessibility;
     private HaylenAccessibilityTree accessibilityTree;
     private HaylenRuntimeRequirements requirements;
     private HaylenOverlayLayer overlays;
@@ -107,7 +107,9 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        splash = new HaylenSplash(this);
         splash.install();
+        accessibility = new HaylenAccessibility(this);
         requirements = new HaylenRuntimeRequirements(this, "The engine");
         HaylenBridge.attach(this);
         String[] arguments = getIntent().getStringArrayExtra(ARGUMENTS_EXTRA);
