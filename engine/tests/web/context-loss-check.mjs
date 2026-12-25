@@ -152,9 +152,9 @@ class ContextLossCheck {
         }
     }
 
-    // Fails the check on every call that WebGL refused, on the page and in its workers, since the device must touch none of the objects that the context lost.
+    // Fails the check on every call that WebGL refused, on the page and in its workers, since the device must touch none of the objects that the context lost. The log of the page also holds what its workers write to the console, such as the log of the app in the Worker mode, whose source is the worker and never the rendering of the browser.
     static async followRefusedCalls(session) {
-        session.listen("Log.entryAdded", (params) => session.fail(ContextLossCheck.kRefusedCall.test(params.entry.text) ? params.entry.text : null));
+        session.listen("Log.entryAdded", ({ entry }) => session.fail(entry.source === "rendering" && ContextLossCheck.kRefusedCall.test(entry.text) ? entry.text : null));
         session.listen("Target.attachedToTarget", (params) => session.send("Log.enable", {}, params.sessionId));
         await session.send("Log.enable");
     }
