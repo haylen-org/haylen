@@ -7,11 +7,11 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -52,7 +52,7 @@ HaylenHandle ComponentTypesService::add(std::string_view name, const ComponentTy
 
     auto type = std::make_shared<ContractComponentType>(types.at(description.type), std::move(definition), component, *objects2D, *objects3D);
     try {
-        core::Connection connection = plugin.addComponentType(std::move(type), engine->getKernel().getLifetimes().toLifetime(owner));
+        core::Connection connection = plugin.addComponentType(std::move(type), core::Owners(engine->getKernel()).toLifetime(owner));
         return handles.add(std::move(connection));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());

@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -17,6 +16,7 @@
 #include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodeSerializer.hpp"
@@ -203,7 +203,7 @@ void TreesService::listen(std::uint64_t tree, std::uint64_t node, NodeEvent even
     const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     const Node target = NodeKeys::require(*found, node);
     const auto kind = core::ContractEnums::convert<NodeEvent>(event, "event of a node");
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     target.on(kind, [held, tree, node, kind](const Node& subject) {
@@ -220,7 +220,7 @@ void TreesService::listenComponent(std::uint64_t tree, std::uint64_t node, std::
     }
 
     const Component component = NodeKeys::requireComponent(*engine, tree, node, NodeKeys::requireType(plugin, type));
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     core::ContractError::asInvalidResult([&] {
@@ -233,7 +233,7 @@ void TreesService::listenComponent(std::uint64_t tree, std::uint64_t node, std::
 }
 
 core::SnapshotPartClient TreesService::makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) {
-    return parts.watch(NodeKeys::requireTree(plugin, tree), engine->getKernel().getLifetimes().toLifetime(owner));
+    return parts.watch(NodeKeys::requireTree(plugin, tree), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 void TreesService::write(const std::vector<Node>& nodes, HaylenSink sink) {

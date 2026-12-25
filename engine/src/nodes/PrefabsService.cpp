@@ -4,10 +4,10 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/Prefab.hpp"
@@ -32,7 +32,7 @@ HaylenHandle PrefabsService::instantiateAsync(std::uint64_t tree, const PrefabsC
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The function \"Prefabs.instantiateAsync\" needs the callback that hears how the build ended.");
     }
 
-    const core::Lifetime holder = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime holder = core::Owners(engine->getKernel()).toLifetime(owner);
     asked.options.owner = build->running.getLifetime();
     // clang-format off
     core::ContractError::asInvalidResult([&] {

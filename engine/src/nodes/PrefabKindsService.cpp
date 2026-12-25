@@ -4,16 +4,16 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 
 namespace haylen::nodes {
 
 HaylenHandle PrefabKindsService::add(std::string_view assetType, PrefabKindClient kind, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     auto added = std::make_shared<ContractPrefabKind>(*engine, plugin, std::string(assetType), kind);
     core::Connection place = core::ContractError::asInvalidResult([&] { return plugin.getPrefabKinds().add(ContractPrefabKind::makeKind(added)); });
     return kinds.add({.kind = std::move(added), .place = std::move(place)}, lifetime);

@@ -3,10 +3,10 @@
 #include <format>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -19,7 +19,7 @@ void WorldsService::start(core::Engine& owner) {
 }
 
 HaylenHandle WorldsService::create(HaylenOwner owner, const WorldsClient::Options& options) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     std::shared_ptr<World> world = plugin.createWorld();
     world->setPaused(options.paused);
     return entries.add({.world = std::move(world), .made = true}, lifetime);
@@ -59,7 +59,7 @@ HaylenHandle WorldsService::fromInstance(HaylenInstance instance, HaylenOwner ow
         throw core::ContractError(HAYLEN_RESULT_STALE, "The world is destroyed, so nothing can share it anymore. Use the world of a scene that runs, or make a new one.");
     }
 
-    return entries.add({.world = world.shared_from_this(), .made = false}, engine->getKernel().getLifetimes().toLifetime(owner));
+    return entries.add({.world = world.shared_from_this(), .made = false}, core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 World& WorldsService::require(HaylenHandle world) const {
