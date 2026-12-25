@@ -3119,8 +3119,9 @@ TEST_P(GpuRenderer3DTest, KeepsTheShadowsWhileTheTexelsOfTheirMapsChange) {
     camera.position = {0.0F, 6.0F, 6.0F};
     camera.lookAt({0.0F, 0.0F, 0.0F});
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
-    const math::Vec3 underOpaque = camera.project({-1.5F, 0.0F, 0.0F}, destination);
-    const math::Vec3 underGlass = camera.project({1.5F, 0.0F, 0.0F}, destination);
+    // The points lie more than two texels of the smallest map inside the shadows, past the reach of their sharp edges.
+    const math::Vec3 underOpaque = camera.project({-1.65F, 0.0F, 0.0F}, destination);
+    const math::Vec3 underGlass = camera.project({1.65F, 0.0F, 0.0F}, destination);
     const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return image.getPixel(static_cast<int>(point.x), static_cast<int>(point.y)).getLinear(); };
 
     auto& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
