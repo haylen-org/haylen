@@ -452,10 +452,10 @@ TEST_F(GuiLayerTest, AMouseAtRestHoversWhatComesToLieUnderIt) {
         {"A scroll during a press", [&](Gui& gui) { pointer(platform::Event::Type::MouseDown, getBounds(gui, "first").getCenter()); scroll(gui, 200); }, "e", "", ""}
     };
     for (const Case& entry : cases) {
-        auto gui = mount(R"({"kind": "scroll", "id": "area", "width": 300, "height": 300, "children": [{"kind": "column", "id": "rows", "gap": 0, "children": [
+        auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "area", "width": 300, "height": 300, "children": [{"kind": "column", "id": "rows", "gap": 0, "children": [
             {"kind": "hoverProbe", "id": "first", "width": 300, "height": 100}, {"kind": "hoverProbe", "id": "second", "width": 300, "height": 100},
             {"kind": "hoverProbe", "id": "third", "width": 300, "height": 100}, {"kind": "spacer", "height": 900}
-        ]}]})");
+        ]}]}]})");
         // clang-format on
         const math::Vec2 place = getBounds(*gui, "first").getCenter();
         pointer(platform::Event::Type::MouseMove, place);

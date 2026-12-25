@@ -58,7 +58,7 @@ TEST_F(RichTextComponentTest, ReportsLinksAndTheirHover) {
     EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", false}}));
 }
 
-// A text that changes under the pointer takes its links along, so the app hears that the pointer left the one it was on.
+// A text that changes under the pointer takes its links along, so the app hears at once that the pointer left the one it was on, and of the link that comes to lie under the mouse at rest once it rests there.
 TEST_F(RichTextComponentTest, ReportsThatThePointerLeftALinkWhoseTextChanged) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "[url=go]Go on now[/url]"}]})");
     pointer(platform::Event::Type::MouseMove, getBounds(*gui, "story").getCenter());
@@ -68,7 +68,7 @@ TEST_F(RichTextComponentTest, ReportsThatThePointerLeftALinkWhoseTextChanged) {
     EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", false}}));
 
     gui->set("story", core::Json{{"text", "[url=on]Go on now[/url]"}});
-    frames(2);
+    frames(12);
     EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "on"}, {"hovered", true}}));
 }
 
