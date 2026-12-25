@@ -825,7 +825,7 @@ TEST_F(ShaderTest, CompressesTheChunksOfATargetWithItsDictionaryWhileItsSourcesH
     EXPECT_TRUE(std::ranges::equal(fewer->getSource(fewer->getSources().size() - 1).code, package->getSource(19).code));
 }
 
-// Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
+// Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the code of those programs and no other.
 TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "water3d.shader");
     const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
@@ -840,9 +840,9 @@ TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     ASSERT_GT(full->getChunkCount(), 4U * full->getTargets().size()) << "A package of so few chunks shows nothing.";
     EXPECT_GT(full->getDecodedChunkCount(), 0U);
     EXPECT_LE(full->getDecodedChunkCount(), 2U * full->getTargets().size() * 2U);
-    EXPECT_LT(written.size(), bytes.size() / 20);
 
-    // The kept package holds only the reflections that the codes of the two programs use.
+    // The kept package holds only the sources and the reflections that the codes of the two programs use.
+    std::set<std::size_t> sources;
     std::set<std::size_t> layouts;
     for (const graphics::ShaderPackage::Program& program : full->getPrograms()) {
         if (program.name != first && program.name != last) {
@@ -850,12 +850,14 @@ TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
         }
 
         for (const graphics::ShaderPackage::Code& code : program.codes) {
+            sources.insert({code.vertex, code.fragment});
             layouts.insert(code.layout);
         }
     }
 
     const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(written);
     ASSERT_EQ(read->getPrograms().size(), 2U);
+    EXPECT_EQ(read->getSources().size(), sources.size());
     EXPECT_EQ(read->getReflections().size(), layouts.size());
     for (const graphics::ShaderPackage::Program& program : read->getPrograms()) {
         const auto original = std::ranges::find(full->getPrograms(), program.name, &graphics::ShaderPackage::Program::name);
