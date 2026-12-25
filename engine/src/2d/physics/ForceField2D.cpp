@@ -5,7 +5,6 @@
 #include <stdexcept>
 
 #include "2d/physics/ValueValidator2D.hpp"
-#include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
@@ -64,6 +63,23 @@ void ForceField2D::check() const {
     const bool drags = options.linearDrag >= 0.0F && options.angularDrag >= 0.0F && options.airDrag >= 0.0F && options.density >= 0.0F && options.minDistance >= 0.0F;
     if (!shaped || !convex || !drags || options.direction.isZero() || (options.falloff == Falloff::InverseSquare && options.minDistance <= 0.0F)) {
         throw std::invalid_argument("A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, and a minimum distance for an inverse square falloff.");
+    }
+
+    checkExclusions(options.exclusions);
+}
+
+void ForceField2D::checkExclusions(const std::vector<Exclusion>& exclusions) const {
+    for (const Exclusion& exclusion : exclusions) {
+        ValueValidator2D::checkFinite(exclusion.position, kFiniteMessage);
+        ValueValidator2D::checkFinite(exclusion.size, kFiniteMessage);
+        ValueValidator2D::checkFinite(exclusion.rotation, kFiniteMessage);
+        if (exclusion.size.x <= 0.0F || exclusion.size.y <= 0.0F) {
+            throw std::invalid_argument("An exclusion of a force field needs a size above zero on both axes.");
+        }
+
+        if (exclusion.body && (exclusion.body->getWorld() != &world || !exclusion.body->isValid())) {
+            throw std::invalid_argument("An exclusion of a force field moves with a live body of its own world.");
+        }
     }
 }
 
@@ -127,6 +143,17 @@ void ForceField2D::setLift(float value) {
     change(options.lift, ValueValidator2D::checkFinite(value, kFiniteMessage));
 }
 
+void ForceField2D::setExclusions(std::vector<Exclusion> value) {
+    // clang-format off
+    std::erase_if(value, [this](const Exclusion& exclusion) {
+        return exclusion.body && !exclusion.body->isValid() && std::ranges::any_of(options.exclusions, [&exclusion](const Exclusion& held) { return held.body == exclusion.body; });
+    });
+    // clang-format on
+    checkExclusions(value);
+    options.exclusions = std::move(value);
+    wake();
+}
+
 math::Rect2D ForceField2D::getBounds() const {
     if (options.radius > 0.0F) {
         return {options.position.x - options.radius, options.position.y - options.radius, options.radius * 2.0F, options.radius * 2.0F};
@@ -145,6 +172,27 @@ bool ForceField2D::contains(math::Vec2 point) const {
     }
 
     return math::Geometry2D::contains(area, local);
+}
+
+bool ForceField2D::isExcluded(const Body2D& body) const {
+    if (options.exclusions.empty()) {
+        return false;
+    }
+
+    const math::Vec2 center = body.getWorldCenter();
+    for (const Exclusion& exclusion : options.exclusions) {
+        if (exclusion.body && (!exclusion.body->isValid() || *exclusion.body == body)) {
+            continue;
+        }
+
+        const math::Vec2 placed = exclusion.body ? world.getSimulation().toLocalPoint(exclusion.body->getId(), center) : center;
+        const math::Vec2 local = (placed - exclusion.position).rotated(-exclusion.rotation);
+        if (std::abs(local.x) <= exclusion.size.x * 0.5F && std::abs(local.y) <= exclusion.size.y * 0.5F) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 float ForceField2D::fade(float distance) const noexcept {
@@ -192,18 +240,25 @@ void ForceField2D::update(float) {
 
     gather();
 
+    bool excluded = false;
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const Body2D body(&world, targets[index].body);
+        const bool firstPart = index == 0 || targets[index - 1].body != targets[index].body;
+        if (firstPart) {
+            excluded = isExcluded(body);
+            bodyCount += excluded ? 0 : 1;
+        }
+
+        if (excluded) {
+            continue;
+        }
+
         if (options.kind == Kind::Buoyancy) {
             floatShape(body, targets[index]);
         } else if (options.kind == Kind::Wind) {
             blowShape(targets[index]);
-        } else if (index == 0 || targets[index - 1].body != targets[index].body) {
+        } else if (firstPart) {
             push(body);
-        }
-
-        if (index == 0 || targets[index - 1].body != targets[index].body) {
-            ++bodyCount;
         }
     }
 }
@@ -345,7 +400,7 @@ std::vector<math::Vec2> ForceField2D::clip(std::vector<math::Vec2> polygon) cons
     return polygon;
 }
 
-// The area, the kind and the filter never change, so the state holds what the setters change and the count of the last step.
+// The area, the kind, the filter and the bodies of the exclusions belong to the layout, so the state holds what the setters change besides them and the count of the last step.
 void ForceField2D::saveState(std::vector<std::byte>& bytes) const {
     StateBytes2D::write(bytes, options.enabled);
     StateBytes2D::write(bytes, options.position);
@@ -355,6 +410,12 @@ void ForceField2D::saveState(std::vector<std::byte>& bytes) const {
         StateBytes2D::write(bytes, value);
     }
 
+    for (const Exclusion& exclusion : options.exclusions) {
+        StateBytes2D::write(bytes, exclusion.position);
+        StateBytes2D::write(bytes, exclusion.rotation);
+        StateBytes2D::write(bytes, exclusion.size);
+    }
+
     StateBytes2D::write(bytes, static_cast<std::uint64_t>(bodyCount));
 }
 
@@ -362,8 +423,18 @@ bool ForceField2D::restoreState(std::span<const std::byte>& bytes) {
     const bool placed = StateBytes2D::read(bytes, options.enabled) && StateBytes2D::read(bytes, options.position) && StateBytes2D::read(bytes, options.direction) && StateBytes2D::read(bytes, options.flow);
     const bool strengths = placed && StateBytes2D::read(bytes, options.strength) && StateBytes2D::read(bytes, options.density) && StateBytes2D::read(bytes, options.linearDrag);
     const bool drags = strengths && StateBytes2D::read(bytes, options.angularDrag) && StateBytes2D::read(bytes, options.airDrag) && StateBytes2D::read(bytes, options.lift);
+    if (!drags) {
+        return false;
+    }
+
+    for (Exclusion& exclusion : options.exclusions) {
+        if (!StateBytes2D::read(bytes, exclusion.position) || !StateBytes2D::read(bytes, exclusion.rotation) || !StateBytes2D::read(bytes, exclusion.size)) {
+            return false;
+        }
+    }
+
     std::uint64_t count = 0;
-    if (!drags || !StateBytes2D::read(bytes, count)) {
+    if (!StateBytes2D::read(bytes, count)) {
         return false;
     }
 
@@ -373,11 +444,19 @@ bool ForceField2D::restoreState(std::span<const std::byte>& bytes) {
 
 void ForceField2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
     hash.mix(kStateKind);
+    hash.mix(static_cast<std::uint64_t>(options.exclusions.size()));
+    for (const Exclusion& exclusion : options.exclusions) {
+        hash.mix(static_cast<std::uint64_t>(exclusion.body && exclusion.body->isValid() ? world.getSimulation().getBodySlot(exclusion.body->getId()) : 0));
+    }
 }
 
 void ForceField2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
     StateBytes2D::mix(hash, {options.position.x, options.position.y, options.direction.x, options.direction.y, options.flow.x, options.flow.y});
     StateBytes2D::mix(hash, {options.strength, options.density, options.linearDrag, options.angularDrag, options.airDrag, options.lift});
+    for (const Exclusion& exclusion : options.exclusions) {
+        StateBytes2D::mix(hash, {exclusion.position.x, exclusion.position.y, exclusion.rotation, exclusion.size.x, exclusion.size.y});
+    }
+
     hash.mix(options.enabled ? 1U : 0U);
     hash.mix(static_cast<std::uint64_t>(bodyCount));
 }

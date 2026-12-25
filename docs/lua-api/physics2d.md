@@ -4342,6 +4342,7 @@ The area is a circle of `radius` around the position when the radius is positive
 | `airDrag` | number | `1` | Share of the speed of a body that the air of a wind field resists. At 1 a body that moves as fast as the wind feels none of it, and at 0 the wind pushes a moving body as hard as a still one. |
 | `lift` | number | `0` | Share of the push of a wind field that turns across the wind, which makes plates and leaves sail. |
 | `flow` | Vec2 | `{0, 0}` | Velocity that the drag pulls bodies toward, such as a current or the wind of a drag field. |
+| `exclusions` | list | none | Rectangles that the field never reaches, tables `{body, position, rotation, size}`, such as the hold of a boat below the water line or a shelter from the wind, so the field leaves alone a body whose center of mass lies inside. A rectangle with a `body` moves with it in its space, and never shields that body itself. |
 | `category`, `mask`, `group` | integer | `1`, all bits, `0` | The bodies the field pushes, chosen like the shapes that would collide with a shape of this filter, as [collision filtering](#collision-filtering) describes. |
 | `enabled` | boolean | `true` | Whether the field pushes. |
 
@@ -4355,6 +4356,8 @@ Bad options raise `A force field needs a circle, a rectangle or a polygon of at 
 - An inverse square falloff without a minimum distance.
 
 A number that is not finite raises `The values of a force field must be finite numbers.`.
+
+An exclusion without a `size` on both axes raises `An exclusion of a force field needs a size above zero on both axes.`, and one whose `body` is destroyed or of another world raises `An exclusion of a force field moves with a live body of its own world.`.
 
 An unknown kind or falloff raises a bad argument error with `unknown value '<name>'`.
 
@@ -4391,6 +4394,24 @@ scene.push({
         world:step(step)
     end,
 })
+```
+
+The hold of a boat stays dry through an exclusion that moves with the boat, so the cargo rests on its floor instead of floating on water that is not there.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.world(nodes.newWorld())
+local hull = physics2d.newCompound({
+    {shape = physics2d.newBox({200, 10}), position = {0, 40}},
+    {shape = physics2d.newBox({10, 80}), position = {-95, 0}},
+    {shape = physics2d.newBox({10, 80}), position = {95, 0}},
+})
+local boat = world:addBody({position = {0, 0}, shape = hull, density = 0.8})
+local cargo = world:addBody({position = {0, 20}, shape = physics2d.newBox({20, 20}), density = 0.2})
+local sea = world:addForceField({kind = 'buoyancy', position = {0, 300}, size = {2000, 600}, linearDrag = 1, exclusions = {{body = boat, size = {180, 80}}}})
+print(#sea.exclusions) -- 1
 ```
 
 A planet is a radial field with an inverse square falloff whose minimum distance is its radius, in a world without gravity. A body launched at the speed `math.sqrt(strength * minDistance ^ 2 / distance)` orbits it in a circle.
@@ -4445,6 +4466,7 @@ print(field.valid) -- false
 | `density` | number | read and write | The density of the water. |
 | `linearDrag`, `angularDrag` | number | read and write | The drags of the field. |
 | `airDrag`, `lift` | number | read and write | The drag and the lift of the air of a wind field. |
+| `exclusions` | list | read and write | The rectangles that the field never reaches, a new list of the tables of the option, without those whose body was destroyed. Writing takes a whole list, so a change of one rectangle writes the list back. |
 | `bounds` | Rect | read | The bounds of the area. |
 | `bodyCount` | integer | read | The bodies the field pushed in the last step. |
 | `valid` | boolean | read | The value is `false` once the field was destroyed. |
@@ -4826,6 +4848,8 @@ Invalid input raises Lua errors with these messages.
 | `A force field needs a direction that is not zero.` | The property `field.direction` got a zero vector. |
 | `A force field needs a density of zero or more.` | The property `field.density` got a negative value. |
 | `A force field needs drags of zero or more.` | The property `field.linearDrag` or `field.angularDrag` got a negative value. |
+| `An exclusion of a force field needs a size above zero on both axes.` | The `exclusions` of a force field hold one without a size. |
+| `An exclusion of a force field moves with a live body of its own world.` | The `body` of an exclusion was destroyed or belongs to another world. |
 | `The force field was destroyed.` | A destroyed force field was used. |
 | `The terrain was destroyed.` | A destroyed terrain was used. |
 | `The fluid was destroyed.` | A destroyed fluid was used. |

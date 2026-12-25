@@ -441,6 +441,7 @@ TEST_F(PhysicsFeatures2DTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {
     EXPECT_NE(lua("breeze.lift = 0 / 0").find("The values of a force field must be finite numbers."), std::string::npos);
     EXPECT_EQ(lua("magnet:destroy() return tostring(magnet.valid)"), "false");
     EXPECT_NE(lua("return magnet.strength").find("The force field was destroyed."), std::string::npos);
+    EXPECT_EQ(lua("local boat = space:addBody({position = {0, 9000}, shape = physics2d.newBox({40, 40})}) water.exclusions = {{body = boat, position = {0, 5}, rotation = 0.5, size = {30, 20}}, {size = {10, 10}}} local list = water.exclusions return #list .. ' ' .. tostring(list[1].body == boat) .. ' ' .. list[1].size.x .. ' ' .. list[1].rotation .. ' ' .. tostring(list[2].body)"), "2 true 30.0 0.5 nil");
     EXPECT_NE(lua("space:addForceField({kind = 'tornado', radius = 10})").find("unknown value 'tornado'"), std::string::npos);
     EXPECT_NE(lua("space:addForceField({kind = 'buoyancy', radius = 10})").find("A force field needs"), std::string::npos);
 

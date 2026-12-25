@@ -1003,7 +1003,7 @@ A force applied from Lua to every body in an area costs one call per body per st
 - A `'buoyancy'` field is water. It floats each shape by the area it has under the surface. So bodies lighter than the water float with the right share under it, and heavier ones sink.
 - A `'wind'` field is air. It pushes each shape by the size it shows the wind and by how fast the air passes it, so a light board flies away while an iron ball of the same size barely moves, and a body that already moves with the wind feels little of it. Its `lift` turns part of the push across the wind, so tilted plates and leaves sail and flags flutter. A shape that is very light for the area it shows the wind shakes, as the [reference](../lua-api/physics2d.md#worldaddforcefieldoptions) explains.
 
-The strength is an acceleration, the same for every body, unless `acceleration` is `false`, which pushes light bodies further. A field can fade with distance, with a `'linear'` falloff or an `'inverseSquare'` one, which works like gravity. Drags slow bodies toward a `flow`, for currents and air resistance. A field never wakes the bodies it pushes, so floating bodies fall asleep.
+The strength is an acceleration, the same for every body, unless `acceleration` is `false`, which pushes light bodies further. A field can fade with distance, with a `'linear'` falloff or an `'inverseSquare'` one, which works like gravity. Drags slow bodies toward a `flow`, for currents and air resistance. A field never wakes the bodies it pushes, so floating bodies fall asleep. The `exclusions` of a field are rectangles that it never reaches, such as the dry hold of a boat, which moves with the boat, or a wall that shelters what stands behind it from the wind.
 
 ```lua
 local nodes = require('haylen.nodes')

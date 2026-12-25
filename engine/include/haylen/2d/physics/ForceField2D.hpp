@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/WorldHelper2D.hpp"
@@ -19,7 +20,6 @@
 
 namespace haylen::physics2d {
 
-class Body2D;
 class PhysicsWorld2D;
 
 // An area of a world that pushes the dynamic bodies inside it every step, in C++ without a call per body: radial fields pull toward their center, like magnets, attractors and the gravity of planets, or push away with a negative strength, directional fields push one way like wind and conveyors of air, vortex fields swirl, buoyancy fields are water that floats bodies by the area they have under the surface and drags them toward its flow, and wind fields are air that pushes each shape by the size it shows the wind and by how fast the air passes it. Applying a field never wakes a body, so floating and resting bodies fall asleep, and changing the field wakes the bodies in it, while moving it also wakes those that it leaves. The field acts every step of its world until it is destroyed, so it must go before its world.
@@ -40,6 +40,14 @@ class ForceField2D final : public WorldHelper2D {
         InverseSquare,
     };
 
+    // A rectangle that the field never reaches, such as the hold of a boat below the water line or a shelter from the wind, so it leaves alone the bodies whose center of mass lies inside. A rectangle with a body moves with that body, in its space, and never shields that body itself.
+    struct Exclusion {
+        std::optional<Body2D> body{};
+        math::Vec2 position{};
+        float rotation = 0.0F;
+        math::Vec2 size{};
+    };
+
     // The area is a circle of `radius` around the position when the radius is positive, a rectangle of `size` centered on it when the size is not zero, and otherwise the polygon of `points` around it. The strength is an acceleration in world units per second squared, the same for every body, or a force when `acceleration` is false, which pushes light bodies further. Radial fields pull toward the center and vortex fields turn clockwise on screen with a positive strength. Drag slows bodies toward the flow by that share of their speed every second. Buoyancy fields float bodies with the density of their water in kilograms per square meter and need a convex area whose top is the surface. The strength of a wind field is the speed of its air in world units per second along the direction. Its air resists the motion of a body by the share `airDrag` of the speed of the body, so a body that moves with the wind feels none at 1, and turns the share `lift` of its push across the wind, which makes plates and leaves sail.
     struct Options {
         Kind kind = Kind::Radial;
@@ -58,11 +66,12 @@ class ForceField2D final : public WorldHelper2D {
         float airDrag = 1.0F;
         float lift = 0.0F;
         math::Vec2 flow{};
+        std::vector<Exclusion> exclusions{};
         CollisionFilter2D filter{};
         bool enabled = true;
     };
 
-    // Throws `std::invalid_argument` for an area without size, a polygon with fewer than three points, a buoyancy area that is not convex, a zero direction, negative drags, density or minimum distance, a number that is not finite, or an inverse square falloff without a minimum distance.
+    // Throws `std::invalid_argument` for an area without size, a polygon with fewer than three points, a buoyancy area that is not convex, a zero direction, negative drags, density or minimum distance, a number that is not finite, an inverse square falloff without a minimum distance, or an exclusion without a size or with a body that is not a live body of the world.
     ForceField2D(PhysicsWorld2D& owner, const Options& settings);
     ~ForceField2D();
 
@@ -82,6 +91,9 @@ class ForceField2D final : public WorldHelper2D {
     void setAngularDrag(float value);
     void setAirDrag(float value);
     void setLift(float value);
+
+    // Takes a whole list in place of the one it has and wakes the bodies in the field. An exclusion that the field already held leaves once its body was destroyed. Throws as the constructor does.
+    void setExclusions(std::vector<Exclusion> value);
 
     // Stops the field for good, which also happens when it is destroyed.
     void destroy();
@@ -109,10 +121,12 @@ class ForceField2D final : public WorldHelper2D {
     static constexpr int kRoundSteps = 8;
 
     void check() const;
+    void checkExclusions(const std::vector<Exclusion>& exclusions) const;
 
     // Sets a setting and wakes the bodies in the field when the value is another one.
     template <typename Value> void change(Value& setting, const Value& value);
     [[nodiscard]] bool contains(math::Vec2 point) const;
+    [[nodiscard]] bool isExcluded(const Body2D& body) const;
     [[nodiscard]] float fade(float distance) const noexcept;
     // Lists the dynamic shapes whose bounds overlap the area.
     void gather();

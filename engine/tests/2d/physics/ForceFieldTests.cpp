@@ -146,4 +146,30 @@ TEST_F(ForceField2DTest, BuoyancyFloatsBodiesAtTheirDensity) {
     EXPECT_GT(cork.getPosition().y, 100.0F);
 }
 
+// A ball in the hold of a boat stays while the same ball outside drifts off, until the hold moves away with the boat. The field keeps its other rectangles once the boat is gone.
+TEST_F(ForceField2DTest, LeavesAloneWhatLiesInItsExclusions) {
+    PhysicsWorld2D sea({.gravity = {}}, backend);
+    const auto wall = [](math::Vec2 size, math::Vec2 position) { return CollisionShape2D::Child{.shape = CollisionShape2D::make(CollisionShape2D::Box{size}), .position = position}; };
+    Body2D boat = sea.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Compound{{wall({200.0F, 10.0F}, {0.0F, 45.0F})}}), .linearVelocity = {120.0F, 0.0F}});
+    const Body2D dry = ball(sea, {0.0F, 20.0F});
+    const Body2D wet = ball(sea, {0.0F, 200.0F});
+    const Body2D sheltered = ball(sea, {-300.0F, 0.0F});
+    ForceField2D current(sea, {.kind = ForceField2D::Kind::Directional, .size = {4000.0F, 4000.0F}, .strength = 300.0F, .direction = {0.0F, -1.0F}, .exclusions = {{.body = boat, .position = {0.0F, 10.0F}, .size = {400.0F, 60.0F}}, {.position = {-300.0F, 0.0F}, .rotation = 0.5F, .size = {80.0F, 80.0F}}}});
+    simulate(sea, 1.0F);
+    EXPECT_EQ(dry.getPosition(), (math::Vec2{0.0F, 20.0F}));
+    EXPECT_EQ(sheltered.getPosition(), (math::Vec2{-300.0F, 0.0F}));
+    EXPECT_LT(wet.getPosition().y, 100.0F);
+    EXPECT_EQ(current.getBodyCount(), 1U);
+
+    // The boat sailed on, so the current reaches where its hold was.
+    simulate(sea, 1.0F);
+    EXPECT_LT(dry.getPosition().y, 10.0F);
+
+    boat.destroy();
+    current.setExclusions(current.getOptions().exclusions);
+    EXPECT_EQ(current.getOptions().exclusions.size(), 1U);
+    EXPECT_THROW(current.setExclusions({{.position = {0.0F, 0.0F}}}), std::invalid_argument);
+    EXPECT_THROW(current.setExclusions({{.body = boat, .size = {10.0F, 10.0F}}}), std::invalid_argument);
+}
+
 } // namespace haylen::physics2d
