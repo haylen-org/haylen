@@ -4,8 +4,10 @@
 #include <chrono>
 #include <utility>
 
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "support/EventLoop.hpp"
 
 namespace haylen::test {
 
@@ -25,11 +27,12 @@ void GraphicsFixture::TearDown() {
 
 graphics::Image GraphicsFixture::readPixels(const graphics::Texture& texture, graphics::Device::TextureLayer place) {
     std::optional<graphics::Image> read;
+    const core::LifetimeSource reading;
     // clang-format off
     wrapped->readTexture(texture, place, [&read](core::Result<graphics::Image> image) {
         EXPECT_TRUE(image.isOk()) << image.getFailure().message;
         read = image.isOk() ? std::move(image).getValue() : graphics::Image(1, 1, math::Color::transparent());
-    });
+    }, reading.getLifetime());
     // clang-format on
     finish(read);
     return read.value_or(graphics::Image(1, 1, math::Color::transparent()));
@@ -37,11 +40,12 @@ graphics::Image GraphicsFixture::readPixels(const graphics::Texture& texture, gr
 
 std::vector<float> GraphicsFixture::readLight(const graphics::Texture& texture, graphics::Device::TextureLayer place) {
     std::optional<std::vector<float>> read;
+    const core::LifetimeSource reading;
     // clang-format off
     wrapped->readTextureLight(texture, place, [&read](core::Result<graphics::Device::TargetLight> light) {
         EXPECT_TRUE(light.isOk()) << light.getFailure().message;
         read = light.isOk() ? std::move(light).getValue().values : std::vector<float>{};
-    });
+    }, reading.getLifetime());
     // clang-format on
     finish(read);
     return read.value_or(std::vector<float>{});
@@ -64,6 +68,7 @@ void GraphicsFixture::playUntil(const std::function<bool()>& isDone) {
         device().commit();
         wrapped->processReads(graphicsJobs);
         graphicsJobs.poll(std::chrono::milliseconds(1));
+        EventLoop::yield();
     }
 }
 
