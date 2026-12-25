@@ -56,7 +56,7 @@ void main() {
 
         // Every cell keeps a little of the paths, so light that falls between the lookups still arrives.
         sum += max(dot(light, vec3(0.2126, 0.7152, 0.0722)) * 0.25, 0.0) + 1e-6;
-        sums[cell % 4] = sum;
+        sums = vec4(sums.yzw, sum);
         if (cell % 4 == 3) {
             path_sky_sums[cell / 4] = sums;
         }

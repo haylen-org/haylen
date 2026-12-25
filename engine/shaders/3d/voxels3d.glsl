@@ -196,6 +196,7 @@ bool voxel_find(vec3 center, float farthest, out HaylenTraceHit near) {
     bool inside = false;
     int outside = 0;
     uint instance = 0u;
+    // The compiler of HLSL drops the writes to the stacks of a walk whose turns end early with "continue", which then never ends, so each turn picks one of its cases instead.
     while (top > 0) {
         // The nodes of a mesh wait above the entries of the world, so the walk is back in the world once none of them is left.
         if (inside && top == outside) {
@@ -207,11 +208,16 @@ bool voxel_find(vec3 center, float farthest, out HaylenTraceHit near) {
         --top;
         uint entry = waiting[top];
         float entered = entries[top];
-        if (entered >= near.distance) {
-            continue;
+        bool reaches = entered < near.distance;
+        bool placed = (entry & kHaylenTraceInstance) != 0u;
+        uint link = 0u;
+        uint count = 0u;
+        if (reaches && !placed) {
+            link = haylen_trace_boxes[entry * 2u].w;
+            count = haylen_trace_boxes[entry * 2u + 1u].w;
         }
 
-        if ((entry & kHaylenTraceInstance) != 0u) {
+        if (reaches && placed) {
             instance = entry & ~kHaylenTraceInstance;
             inside = true;
             outside = top;
@@ -221,12 +227,7 @@ bool voxel_find(vec3 center, float farthest, out HaylenTraceHit near) {
             waiting[top] = entry;
             entries[top] = voxel_reach_box(entry, place) * scale;
             top += (path_instance_flags(instance) & kPathShadowOnly) == 0u ? 1 : 0;
-            continue;
-        }
-
-        uint link = haylen_trace_boxes[entry * 2u].w;
-        uint count = haylen_trace_boxes[entry * 2u + 1u].w;
-        if (count == 0u) {
+        } else if (reaches && count == 0u) {
             // The child that lies closer goes on the stack last, so the walk takes it first.
             uint child = entry + 1u;
             float first = voxel_reach_box(child, place) * scale;
@@ -237,31 +238,27 @@ bool voxel_find(vec3 center, float farthest, out HaylenTraceHit near) {
             waiting[top + 1] = swapped ? link : child;
             entries[top + 1] = swapped ? second : first;
             top += 2;
-            continue;
-        }
-
-        if (!inside) {
+        } else if (reaches && !inside) {
             for (uint next = 0u; next < count; ++next) {
                 waiting[top] = (link + next) | kHaylenTraceInstance;
                 entries[top] = entered;
                 ++top;
             }
-            continue;
-        }
-
-        for (uint next = 0u; next < count; ++next) {
-            vec3 corner;
-            vec3 across;
-            vec3 along;
-            voxel_find_corners(instance, link + next, corner, across, along);
-            HaylenTraceHit met;
-            met.corners = voxel_closest(center, corner, across, along);
-            met.distance = distance(center, corner + across * met.corners.x + along * met.corners.y);
-            met.instance = instance;
-            met.triangle = link + next;
-            if (met.distance < near.distance && voxel_accepts(met)) {
-                near = met;
-                found = true;
+        } else if (reaches) {
+            for (uint next = 0u; next < count; ++next) {
+                vec3 corner;
+                vec3 across;
+                vec3 along;
+                voxel_find_corners(instance, link + next, corner, across, along);
+                HaylenTraceHit met;
+                met.corners = voxel_closest(center, corner, across, along);
+                met.distance = distance(center, corner + across * met.corners.x + along * met.corners.y);
+                met.instance = instance;
+                met.triangle = link + next;
+                if (met.distance < near.distance && voxel_accepts(met)) {
+                    near = met;
+                    found = true;
+                }
             }
         }
     }

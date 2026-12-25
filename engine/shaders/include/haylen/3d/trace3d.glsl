@@ -86,6 +86,7 @@ bool haylen_trace(vec3 origin, vec3 direction, float farthest, bool any_hit, out
     bool inside = false;
     int outside = 0;
     uint instance = 0u;
+    // The compiler of HLSL drops the writes to the stacks of a walk whose turns end early with "continue", which then never ends, so each turn picks one of its cases instead.
     while (top > 0) {
         // The nodes of a mesh wait above the entries of the world, so the walk is back in the world once none of them is left.
         if (inside && top == outside) {
@@ -97,11 +98,16 @@ bool haylen_trace(vec3 origin, vec3 direction, float farthest, bool any_hit, out
 
         --top;
         uint entry = waiting[top];
-        if (entries[top] > hit.distance) {
-            continue;
+        bool reaches = entries[top] <= hit.distance;
+        bool placed = (entry & kHaylenTraceInstance) != 0u;
+        uint link = 0u;
+        uint count = 0u;
+        if (reaches && !placed) {
+            link = haylen_trace_boxes[entry * 2u].w;
+            count = haylen_trace_boxes[entry * 2u + 1u].w;
         }
 
-        if ((entry & kHaylenTraceInstance) != 0u) {
+        if (reaches && placed) {
             instance = entry & ~kHaylenTraceInstance;
             inside = true;
             outside = top;
@@ -112,12 +118,7 @@ bool haylen_trace(vec3 origin, vec3 direction, float farthest, bool any_hit, out
             entries[top] = haylen_trace_enter(entry, ray_origin, ray_inverse, hit.distance);
             waiting[top] = entry;
             top += entries[top] >= 0.0 ? 1 : 0;
-            continue;
-        }
-
-        uint link = haylen_trace_boxes[entry * 2u].w;
-        uint count = haylen_trace_boxes[entry * 2u + 1u].w;
-        if (count == 0u) {
+        } else if (reaches && count == 0u) {
             // The child that the ray enters first goes on the stack last, so the walk takes it first.
             uint child = entry + 1u;
             float first = haylen_trace_enter(child, ray_origin, ray_inverse, hit.distance);
@@ -136,42 +137,38 @@ bool haylen_trace(vec3 origin, vec3 direction, float farthest, bool any_hit, out
                 entries[top] = sooner;
                 ++top;
             }
-            continue;
-        }
-
-        if (!inside) {
+        } else if (reaches && !inside) {
             for (uint place = 0u; place < count; ++place) {
                 waiting[top] = (link + place) | kHaylenTraceInstance;
                 entries[top] = 0.0;
                 ++top;
             }
-            continue;
-        }
+        } else if (reaches) {
+            for (uint place = 0u; place < count; ++place) {
+                uvec4 corners = haylen_trace_corners[link + place];
+                vec3 corner = uintBitsToFloat(haylen_trace_points[corners.x].xyz);
+                vec3 across = uintBitsToFloat(haylen_trace_points[corners.y].xyz) - corner;
+                vec3 along = uintBitsToFloat(haylen_trace_points[corners.z].xyz) - corner;
+                vec3 turned = cross(ray_direction, along);
+                float volume = dot(across, turned);
+                if (volume == 0.0) {
+                    continue;
+                }
 
-        for (uint place = 0u; place < count; ++place) {
-            uvec4 corners = haylen_trace_corners[link + place];
-            vec3 corner = uintBitsToFloat(haylen_trace_points[corners.x].xyz);
-            vec3 across = uintBitsToFloat(haylen_trace_points[corners.y].xyz) - corner;
-            vec3 along = uintBitsToFloat(haylen_trace_points[corners.z].xyz) - corner;
-            vec3 turned = cross(ray_direction, along);
-            float volume = dot(across, turned);
-            if (volume == 0.0) {
-                continue;
-            }
-
-            vec3 from = (ray_origin - corner) / volume;
-            vec3 side = cross(from, across);
-            HaylenTraceHit met;
-            met.distance = dot(along, side);
-            met.instance = instance;
-            met.triangle = link + place;
-            met.corners = vec2(dot(from, turned), dot(ray_direction, side));
-            bool crosses = met.corners.x >= 0.0 && met.corners.y >= 0.0 && met.corners.x + met.corners.y <= 1.0;
-            if (crosses && met.distance > 0.0 && met.distance < hit.distance && haylen_trace_accept(met, direction)) {
-                hit = met;
-                found = true;
-                if (any_hit) {
-                    return true;
+                vec3 from = (ray_origin - corner) / volume;
+                vec3 side = cross(from, across);
+                HaylenTraceHit met;
+                met.distance = dot(along, side);
+                met.instance = instance;
+                met.triangle = link + place;
+                met.corners = vec2(dot(from, turned), dot(ray_direction, side));
+                bool crosses = met.corners.x >= 0.0 && met.corners.y >= 0.0 && met.corners.x + met.corners.y <= 1.0;
+                if (crosses && met.distance > 0.0 && met.distance < hit.distance && haylen_trace_accept(met, direction)) {
+                    hit = met;
+                    found = true;
+                    if (any_hit) {
+                        return true;
+                    }
                 }
             }
         }
