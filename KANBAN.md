@@ -3774,8 +3774,8 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `ReaderTest`, `ReaderRulesTest`, `WriterTest`, `AnimationPointerTest`, `ModelPreparerTest`, `Model3DTest`, `ModelExport3DTest`, `TextureProgram3DTest`, `SoundGraphTest` e `MixerTest`. Esperado: Todas passam: os arquivos glTF com vídeos, texturas procedurais e sons são lidos, escritos e preparados sem perder nada, e um arquivo quebrado é recusado com a frase que diz o motivo.
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`, suítes `Model3DTest`, `VideoTest`, `MixerTest` e `ReferenceTest`. Esperado: Um script toca e pausa os vídeos e os sons de cada cópia de um modelo, e os tons medidos na mixagem saem com o volume que o filtro e o ganho do arquivo pedem.
 - [ ] **Desktop com GPU de verdade e com som:** `haylen app run samples/tests -- --test MDL-013`, com fones, abra e feche as tampas pelos controles e pause um baú de cada vez. Esperado: A música de cada baú vem do seu lado, abafada com a tampa fechada e clara com ela aberta, sem estalos, e pausar um baú não cala o outro.
-- [ ] **Navegador, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test MDL-011`, pause a televisão, ligue o som dela e gire a manivela do teatro para a frente e para trás. Esperado: A televisão toca sozinha com o brilho certo, e a imagem do teatro segue a manivela nos dois sentidos.
-- [ ] **Navegador, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test MDL-012`, mude o tamanho das imagens pelo controle. Esperado: As placas de mármore, granilite e azulejo aparecem nítidas, com cores iguais nas duas APIs, e ficam mais grossas ou mais finas conforme o tamanho escolhido.
+- [x] **Navegador, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test MDL-011`, pause a televisão, ligue o som dela e gire a manivela do teatro para a frente e para trás. Esperado: A televisão toca sozinha com o brilho certo, e a imagem do teatro segue a manivela nos dois sentidos.
+- [x] **Navegador, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test MDL-012`, mude o tamanho das imagens pelo controle. Esperado: As placas de mármore, granilite e azulejo aparecem nítidas, com cores iguais nas duas APIs, e ficam mais grossas ou mais finas conforme o tamanho escolhido.
 - [ ] **Celular Android ou iPhone:** `haylen app run samples/tests` no aparelho com `--test MDL-013` e depois com `--test MDL-011`. Esperado: O vídeo e a música tocam sem engasgar, e os dois param quando o teste fecha.
 
 #### Attachments
@@ -4974,7 +4974,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] **Mac com Apple silicon e Windows:** `haylen engine test` com `HAYLEN_WARNINGS_AS_ERRORS`, olhando PrefabTest, NodeSerializerTest, Model3DTest, WorldTest e Nodes2DTest. Esperado: Tudo compila e passa. Um prefab grande entra em vários quadros com a raiz desligada até o fim, e um dono que acaba no meio não deixa nó para trás.
 - [ ] **Linux:** `haylen engine fuzz --seconds 60`, com o alvo novo `haylen-prefab-fuzzer`. Esperado: Nenhuma queda nem estouro de memória.
-- [ ] **Projeto de testes, no player headless e no navegador:** Abrir `NOD-001` e `NOD-002` e olhar as capturas. Esperado: O `NOD-001` conta as partes do tanque salvo, e o `NOD-002` mostra o acampamento feito de prefabs dentro de prefabs, inteiro e sem nada cortado.
+- [x] **Projeto de testes, no player headless e no navegador:** Abrir `NOD-001` e `NOD-002` e olhar as capturas. Esperado: O `NOD-001` conta as partes do tanque salvo, e o `NOD-002` mostra o acampamento feito de prefabs dentro de prefabs, inteiro e sem nada cortado.
 - [ ] **Projeto de testes:** Carregar um salvamento cujo prefab perdeu um nó, com e sem `onMissing`. Esperado: Com `onMissing` o salvamento carrega e o app ouve cada mudança perdida. Sem ele, o erro diz qual nó falta.
 
 #### Attachments
@@ -7242,7 +7242,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `RenderPasses3DTest`, `Animator3DTest.WeighsItsLayersWithTheWeightsOfItsScriptNodes` e `Animator3DTest.RefusesScriptNodesAndWeightsItCannotUse`. Programa `haylen-lua-tests`: `PluginAssetsTest.LoadsAndReloadsTheAssetsOfATypeOfAPlugin`, suíte `GltfTest`, `StateGraphTest.RunsTheSourcesOfParametersOfLuaOncePerUpdate`, `Animator3DTest.BlendsLayersByTheWeightsOfScriptNodes` e `Renderer3DTest.DrawsTheShapesOfTheDebugDrawers`. Esperado: Um plugin só em Lua acrescenta assets, passes de desenho, nós de animação e leitores de glTF.
-- [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=G3D-045` e depois com `webGl2`. Mover a linha que separa os lados. Esperado: O efeito do app aparece só de um lado da linha, igual nas duas APIs.
+- [x] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=G3D-045` e depois com `webGl2`. Mover a linha que separa os lados. Esperado: O efeito do app aparece só de um lado da linha, igual nas duas APIs.
 - [ ] **Mac:** A categoria de plugins não tem um teste só para estes pontos em Lua. Conferir o passe com `graphics3d.addPass` num app de rascunho, como mostra `docs/lua-api/graphics3d.md`. Esperado: Só os objetos das camadas escolhidas são desenhados de novo com o material do passe.
 
 #### Attachments
@@ -18215,7 +18215,7 @@ A foto do KB-180 vive só na memória, porque a biblioteca de física confia nos
 - **Type:** epic
 - **Priority:** high
 - **Complexity:** 10
-- **Progress:** Os três modelos de rede estão prontos e lidos contra a `main`, com o código, o teste e o guia de cada um, e os testes dos três plugins passaram num Mac num player sem janela. Também estão na `main` o `haylen app run --with-server`, que sobe o servidor junto com o app num só comando, e o `haylen app new --starter lobby-server`, ainda sem rodada com um servidor de verdade. As páginas `NET-017`, de rollback, e `NET-018`, de predição, estão escritas e lidas em um ramo local: as primeiras imagens mostraram rótulos um sobre o outro e uma idade errada na `NET-018`, já corrigidos, e elas entram com as imagens novas. As partidas entre máquinas ficam no [KB-578](#kb-578).
+- **Progress:** Os três modelos de rede estão na `main`, com o código, o teste e o guia de cada um, e os testes dos três plugins passaram num Mac num player sem janela. Também estão na `main` o `haylen app run --with-server`, que sobe o servidor junto com o app num só comando, e o `haylen app new --starter lobby-server`, ainda sem rodada com um servidor de verdade. O projeto de testes mostra os três com dois jogadores lado a lado, nas páginas `NET-014`, `NET-017`, de rollback, e `NET-018`, de predição, com as imagens conferidas no navegador, as duas últimas em WebGPU e WebGL2. As partidas entre máquinas ficam no [KB-578](#kb-578).
 
 #### Description
 
@@ -18244,7 +18244,7 @@ A camada mede a latência, a perda e o tempo de volta de cada jogador, simula la
 #### Acceptance criteria
 
 - [ ] Os três modelos funcionam em 2D e 3D, em C++ e Lua, com testes de CPU que simulam latência e perda.
-- [ ] Um teste do projeto de testes mostra cada modelo com dois jogadores na mesma máquina.
+- [x] Um teste do projeto de testes mostra cada modelo com dois jogadores na mesma máquina.
 - [ ] A documentação explica quando usar cada modelo, com exemplos completos.
 
 #### Testes pendentes
@@ -22856,7 +22856,7 @@ O WebGPU e o Metal já compilam os pipelines pedidos como assíncronos em segund
 - [ ] **Windows, Direct3D 12 e Vulkan:** `haylen engine test --gpu`, suítes `GpuLifetimeTest` e `GpuPassTest`, com atenção a `GpuLifetimeTest.DrawsWithThePipelinesOfAQueueOnceTheyCompiled`. Esperado: O device compila com o MSVC sem avisos e os pipelines ficam prontos em segundo plano.
 - [ ] **Windows e Linux, OpenGL:** `haylen engine test --gpu --graphics-api openGl`, suítes `ShaderProgramTest` e `GpuLifetimeTest`. Esperado: O driver compila os programas em paralelo quando sabe, e uma falha traz sempre a mesma frase.
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `PipelineCompilesTest` e `NullDeviceTest.AppliesAPipelineOfAQueueOnlyOnceItCompiled`. Esperado: A fila fecha sem esperar compilação que não começou e nenhum desenho usa um pipeline que ainda compila.
-- [ ] **Web, WebGL2:** `haylen app run samples/tests --target web -- --test G3D-004`, com a API gráfica WebGL2. Esperado: A cena de sombras aparece completa e o console do navegador não mostra erro.
+- [x] **Web, WebGL2:** `haylen app run samples/tests --target web -- --test G3D-004`, com a API gráfica WebGL2. Esperado: A cena de sombras aparece completa e o console do navegador não mostra erro.
 
 #### Attachments
 
