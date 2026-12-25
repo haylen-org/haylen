@@ -19,7 +19,9 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/StartHolds.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
@@ -97,6 +99,7 @@ void Editor::hear(const core::EmbeddingClient::Report& report) {
         reportStartFailed(core::Json::parse(report.failure));
         return;
     case core::EmbeddingClient::ReportKind::Stopped:
+        startHeld = false;
         reportStopped();
         return;
     case core::EmbeddingClient::ReportKind::FrameFinished:
@@ -117,12 +120,29 @@ void Editor::hear(const core::EmbeddingClient::Report& report) {
     }
 }
 
+core::Json Editor::describeApp(const core::Engine& engine) {
+    const core::AppConfig& config = engine.getConfig();
+    return {{"name", config.name}, {"identifier", config.identifier}, {"version", config.version}, {"build", config.build}};
+}
+
 void Editor::reportStarted(core::Engine& engine) {
     lastStats = emscripten_get_now();
-    const core::AppConfig& config = engine.getConfig();
-    const core::Json app{{"name", config.name}, {"identifier", config.identifier}, {"version", config.version}, {"build", config.build}};
+    const core::Json app = describeApp(engine);
     haylen_js_started(app.dump().c_str());
+
+    // The engine of an app whose start waits runs frames before the main script does, so the runs hear of the app only once it starts or an error stops its start.
     const core::Json error = engine.getErrorRecord();
+    startHeld = error.is_null() && engine.getStartHolds().isHeld();
+    if (!startHeld) {
+        answerRuns(app, error);
+        return;
+    }
+
+    engine.getEvents().on<core::Engine::AppStarted>([this, app](const auto&, core::EventBus::Event&) { answerRuns(app, nullptr); }, {.priority = core::EventBus::kBeforeApp, .once = true, .owner = lifetime.getLifetime()});
+}
+
+void Editor::answerRuns(const core::Json& app, const core::Json& error) {
+    startHeld = false;
     for (const PendingRequest& pending : std::exchange(pendingRuns, {})) {
         completeRequest(pending.request, true, {{"revision", pending.revision}, {"app", app}, {"error", error}});
     }
@@ -136,8 +156,14 @@ void Editor::reportStartFailed(const core::Json& error) {
     cancelApplies("The app could not start, so nothing took the changes.");
 }
 
-void Editor::reportError(std::string_view report) const {
-    const bool answered = !pendingRuns.empty() && core::Json::parse(report).value("phase", "") == "startup";
+void Editor::reportError(std::string_view report) {
+    const core::Json error = core::Json::parse(report);
+    if (startHeld && !pendingRuns.empty()) {
+        answerRuns(describeApp(*Player::getEngine()), error);
+        return;
+    }
+
+    const bool answered = !pendingRuns.empty() && error.value("phase", "") == "startup";
     if (!answered) {
         Bridge::reportError(report);
     }
@@ -411,7 +437,7 @@ int Editor::runFiles(double request) {
     return Call::answer(lastError, [this, request] {
         requireEditable();
         dropChanges();
-        pendingRuns.push_back({.request = request, .revision = revision});
+        addRun(request);
         Player::restart();
         return 1;
     });
@@ -431,11 +457,18 @@ int Editor::loadZip(double request, const std::uint8_t* bytes, int size) {
         checkBudget(measure(*package));
 
         dropChanges();
-        pendingRuns.push_back({.request = request, .revision = ++revision});
+        ++revision;
+        addRun(request);
         Player::restart(std::move(package));
         return 1;
     });
     // clang-format on
+}
+
+// The app that plays ends before the run starts, so an error of its end is no answer to the run.
+void Editor::addRun(double request) {
+    startHeld = false;
+    pendingRuns.push_back({.request = request, .revision = revision});
 }
 
 int Editor::stopApp() {

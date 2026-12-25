@@ -14,6 +14,7 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace haylen::core {
@@ -36,14 +37,14 @@ class Editor final {
     static void hearReload(const core::Json& report);
     static void hearError(std::string_view report);
 
-    // Hears the reports of the player, which tell the page when an app starts, with the error that stopped its start, or failed to start, and when it stops, pass it frame statistics about once per second and answer the requests of the editor to apply changes once a frame applied them. A start answers the request of the editor that ran the app.
+    // Hears the reports of the player, which tell the page when an app starts, with the error that stopped its start, or failed to start, and when it stops, pass it frame statistics about once per second and answer the requests of the editor to apply changes once a frame applied them. A start answers the request of the editor that ran the app, and one that something holds, such as the download of the content that the app needs, answers it once the main script ran.
     void hear(const core::EmbeddingClient::Report& report);
 
     // Passes the report of every batch of changes that hot reload applied to the page.
     void reportReloaded(const core::Json& report);
 
     // Passes the record of an error that stopped the app to the page. The error of a start that a request of the editor waits for reaches the page in the answer of that request alone.
-    void reportError(std::string_view report) const;
+    void reportError(std::string_view report);
 
     // The last error of a request, as the JSON `{code, message}`, which the page rejects the request with.
     [[nodiscard]] const char* getLastError() const noexcept;
@@ -104,6 +105,11 @@ class Editor final {
 
     void reportStarted(core::Engine& engine);
     void reportStartFailed(const core::Json& error);
+    [[nodiscard]] static core::Json describeApp(const core::Engine& engine);
+
+    // Answers the requests that wait for an app to start with the app and the error that stopped its start, or null.
+    void answerRuns(const core::Json& app, const core::Json& error);
+    void addRun(double request);
 
     // Fail the requests that wait for an app to start, or for a frame to apply their changes, which no app will do any more.
     void cancelRuns(std::string_view reason);
@@ -136,9 +142,13 @@ class Editor final {
     int revision = 0;
     std::vector<PendingRequest> pendingApplies;
     std::vector<PendingRequest> pendingRuns;
+
+    // Whether the app that plays waits for what holds its start, so the requests that ran it wait too.
+    bool startHeld = false;
     std::vector<core::Json> frameReports;
     std::string lastError;
     double lastStats = 0.0;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::platform::web
