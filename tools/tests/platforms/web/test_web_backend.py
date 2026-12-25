@@ -98,12 +98,13 @@ class WebBackendTest:
             assert f'<html lang="{expected}">' in (project / "index.html").read_text(encoding="utf-8")
 
     def test_a_cpp_app_links_a_runtime_of_its_own_against_the_web_sdk(self, fixture: DesktopFixture):
-        product = fixture.resolve(fixture.cpp_app(), "web")
+        app = fixture.cpp_app()
+        product = fixture.resolve(app, "web")
         folders = DesktopFixture.folders(product)
         project = WebBackend(fixture.context).prepare(product, folders).project
         cmake = (project / WebProject.RUNTIME / "CMakeLists.txt").read_text(encoding="utf-8")
         assert f"set(haylen_DIR [[{product.primary.sdk.file('cmake').as_posix()}]])" in cmake
-        assert f"CONTENT [[{folders.package.as_posix()}]])" in cmake
+        assert f"haylen_add_app(haylen CPP SOURCES [[{(app / 'src' / 'App.cpp').as_posix()}]] CONTENT [[{folders.package.as_posix()}]])" in cmake
         assert (project / "app.zip").is_file()
 
     def test_a_debug_site_links_the_runtime_of_the_app_and_records_the_sizes_of_its_downloads(self, fixture: DesktopFixture):
