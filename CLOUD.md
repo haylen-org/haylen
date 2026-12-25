@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | One spot Windows machine of 32 vCPU, by the word of the owner of 2026-12-24, and nothing after it until January | About US$296 with US$36 of tax (Cost Explorer of 2026-12-23) | US$310 | 🟡 |
+| ⚪ | 🔶 AWS EC2 | None, and nothing until January | About US$306 with tax (Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the prepared Windows machine is deallocated | About US$5.80 (the disk and the batch of 529 minutes, estimate) | US$10 | 🟡 |
 | 🟢 | 🏠 Own Machines | The Mac, with the small checks of the streams | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | A Linux machine of 32 vCPU for one night, and the M4 Mac haylen-batch-mac3, at work since 2026-12-23 11:50 with the builds of main and of the branches, the engine and GPU tests, the captures and the shaders of the lines | €97.20 before tax: €26.10 for haylen-mac-1, €47.30 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-24 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-25 05:08, with the end of the Azure batch and the matches between the Linux machine and the M4
+Last updated: 2026-12-25 07:26, with the end of the Windows machine of AWS
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-25 05:08, with the end of the Azure batch and the matches 
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | windows-release-1225 | 🪟 Windows | c6i.8xlarge | Spot | us-east-1f | 2026-12-25 02:23 | 2026-12-25 07:23, by a timer that terminates it, and by its own shutdown | The Release SDK of KB-792 with an app and its verification, the consumers of KB-537, both test programs with the new pin of Varn | US$1.63 | US$10 at most with its disk and tax, estimate |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -51,14 +51,13 @@ Last updated: 2026-12-25 05:08, with the end of the Azure batch and the matches 
 
 | Status | Run | Workflow | Ref | Started by | Started | Runners | Minutes | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 51582902932 | CI by hand | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | Running |
-| 🟢 | 51620409300 | CI on linux | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running, ❌ GCC with four warnings and the port over its time, both handled on main |
-| 🟢 | 51620414373 | CI on web | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running |
-| 🟢 | 51620419802 | Android Devices | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running, ❌ the emulator went away in a lit 3D view |
-| 🟢 | 51652948198 | CI, five jobs | branch `measure-thin-lto` | The coordinator | 2026-12-24 19:28 UTC | GitHub | Not measured | Waiting for a runner, the time of the links of the Linux SDK |
-| 🟢 | 51653568543 | CI on linux | main `12f016eed8` | The coordinator | 2026-12-24 19:32 UTC | GitHub | Not measured | Waiting for a runner |
-| 🟢 | 51653574282 | CI on windows | main `12f016eed8` | The coordinator | 2026-12-24 19:32 UTC | GitHub | Not measured | Waiting for a runner |
-| 🟢 | 51653579340 | Android Devices | main `12f016eed8` | The coordinator | 2026-12-24 19:32 UTC | GitHub | Not measured | Waiting for a runner |
+| 🟢 | 51709971763 | Android Devices | main `26bd3ddfbe` | The coordinator | 2026-12-25 02:31 UTC | GitHub | Not measured | Running, the GPU tests red by a test that is repaired on main |
+| 🟢 | 51736907767 | Android Devices | main `dc3e7734c7` | The coordinator | 2026-12-25 06:07 UTC | GitHub | Not measured | Running |
+| 🟢 | 51737138105 | Android Devices | main `b029d80f08` | The coordinator | 2026-12-25 06:08 UTC | GitHub | Not measured | Waiting for a runner, the proof of the licenses of the Android SDK |
+| 🟢 | 51710965781 | CI | branch `flat-normals` | The coordinator | 2026-12-25 02:39 UTC | GitHub | Not measured | Running |
+| 🟢 | 51731931845 | CI on linux | main `45a8b5a31c` | The coordinator | 2026-12-25 05:27 UTC | GitHub | Not measured | Waiting for a runner |
+| 🟢 | 51731935510 | CI on windows | main `45a8b5a31c` | The coordinator | 2026-12-25 05:27 UTC | GitHub | Not measured | Waiting for a runner |
+| 🟢 | 51742183630 | CI on web | branch `web-gpu-check` | The coordinator | 2026-12-25 06:47 UTC | GitHub | Not measured | Waiting for a runner, the proof of the repairs of KB-801 |
 
 ## 🧹 Open Cleanup Items
 
@@ -72,13 +71,13 @@ Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner s
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | About US$296 with US$36 of tax | Cost Explorer of 2026-12-23 | About US$14 | No batch until January | About US$298 with the disks that stay |
+| 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | About US$306 with tax | Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25 | About US$4 | No batch until January | About US$308 with the disks that stay |
 | 🟡 | 🔷 Azure | US$10 | About US$5.80 (estimate) | The disk and the 529 minutes of the batch of 2026-12-24 at US$0.64 an hour | About US$4.20 | At most 5 hours of the Windows machine | About US$7 with the disk |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟡 | Cache bucket | None set, the owner decides | About US$36 (estimate): US$10 for the 693 GB of today and US$26 for 5.8 million written objects | The size and the count of the bucket on 2026-12-24 at the list prices of Cloudflare R2 | | Runs of CI alone add to it | About US$36, and less in January, since the objects expire after 30 days |
 | 🟡 | 🟣 Scaleway | The runners that the owner approved to the end of January | €97.20 before tax | The consumption of Scaleway of 2026-12-24 | | €5.30 | About €137 with haylen-batch-mac3 to the end of the month |
-| 🟡 | **Total** | US$310 on AWS, with the Mac of Scaleway beside it | About US$296 on AWS and €97.20 on Scaleway | | About US$14 on AWS | | About US$298 on AWS and €137 on Scaleway |
+| 🟡 | **Total** | US$310 on AWS, with the Mac of Scaleway beside it | About US$306 on AWS and €97.20 on Scaleway | | About US$4 on AWS | | About US$308 on AWS and €137 on Scaleway |
 
 ## 🗓️ Planned
 
@@ -110,6 +109,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟠 | 2026-12-25 02:23 | windows-release-1225 | 🔶 AWS EC2 | 🪟 Windows | c6i.8xlarge spot in us-east-1f | 301 min | US$8.75 before tax (estimate) | ✅ the Release SDK with the split library of KB-792 and an app that starts, ✅ both test programs with the new pin of Varn, ✅ the consumers of KB-537 in the modes subdirectory and cpm, ✅ the GPU devices of the sparse textures with Direct3D 12, 🟠 the shaders of the 3D train in DXIL stopped after 25,050 processor seconds without an end | Local cache | ✅ terminated, no instance, volume, address, spot request or security group left, checked on 2026-12-25 07:26 |
 | 🟠 | 2026-12-24 19:41 | haylen-batch-windows | 🔷 Azure | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620 | 529 min | US$5.64 (estimate) | ✅ main under MSVC, 🟠 on Direct3D 12 only the suites without 3D, since its shaders of 3D were not compiled, 🟠 Vulkan whole with 656 passed, 52 skipped and 10 failed, 🟠 OpenGL but for the last tests that the end of the machine cut, ✅ on Direct3D 11 the path tracer, the bakes, the probes, the voxels, the volumes and the clouds after two fixes of their loops, ❌ on Vulkan the sky of a shader and the sky in tiles, ❌ on OpenGL a pass of two views that starts after layer 0, whose fix waits for the next AMD run | Local cache | ✅ deallocated, with no public address and no rule left, checked on 2026-12-25 04:34 |
 | 🟠 | 2026-12-22 | windows-laptop-main | 🏠 Own Machines | 🪟 Windows, 🎮 GPU | The Windows laptop, NVIDIA MX110 | About two days | US$0 | ✅ the GPU tests of 2D of `d2e2a2d52f` on four APIs, ❌ the last build of main stopped at 315 of 1960 without an error, since the processor held about a fifth of its speed | Local cache | not needed |
 | 🟠 | 2026-12-24 12:15 | ci-by-hand-c36 | ⚙️ CI | 🐧 Linux, 🤖 Android | GitHub | Not measured | Public repository | ✅ Clang-Tidy Rules, ✅ glTF Models, ❌ failures of other jobs of the runs 51582897321, 51582909426 and 51582915049, whose causes are fixed on main | Compiler cache of the bucket | not needed |
