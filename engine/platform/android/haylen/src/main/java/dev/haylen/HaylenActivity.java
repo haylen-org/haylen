@@ -143,6 +143,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         // The views over the app share the layout of its surface, above it.
         FrameLayout content = findViewById(contentViewId);
         overlays = new HaylenOverlayLayer(this, content);
+        content.setOnDragListener(new HaylenDroppedFiles(this));
         HaylenNativeViews.attach(this);
         HaylenFrameTransactions.attach(mSurfaceView);
         turnScreen = new HaylenTurnScreen(this, content);

@@ -192,7 +192,7 @@ void Application::prepareWindow(const core::AppConfig& config) {
 void Application::prepareWindow(const core::AppConfig&) {}
 #endif
 
-// The view of the app holds the overlay of the plugins and the elements of screen readers, and above them the launch screen until the splash ends, reads the scrolls of a pointer and, outside tvOS, hands the buttons of controllers to GameController alone. The view controller of SDL answers UIKit with the status bar and the orientations of the app, and the plugins hear the scene connect once the window of the app is in it.
+// The view of the app holds the overlay of the plugins and the elements of screen readers, and above them the launch screen until the splash ends, reads the scrolls of a pointer, takes the files that fall on it and, outside tvOS, hands the buttons of controllers to GameController alone. The view controller of SDL answers UIKit with the status bar and the orientations of the app, and the plugins hear the scene connect once the window of the app is in it.
 void Application::finishLaunching(Runtime& runtime) {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     // A window that SDL opened for a hold of the engine lies in no scene, or in a scene that SDL found and that does not hold the window of the app, such as one of an external display, which it leaves.
@@ -210,6 +210,7 @@ void Application::finishLaunching(Runtime& runtime) {
 #if !TARGET_OS_TV
     HaylenScrollGesture* scrolls = [[HaylenScrollGesture alloc] initWithDelivery:[&runtime](const Event& event) { runtime.post(event); }];
     [content addGestureRecognizer:scrolls];
+    [fileDrop attachToView:content];
     platform::apple::Gamepads::claim(content);
 #endif
     [HaylenSceneDelegate placeWindow:window];

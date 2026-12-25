@@ -112,6 +112,10 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeLink(JNIEnv* env, jc
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLink(haylen::platform::android::Jni::toString(*env, url)); });
 }
 
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenDroppedFiles_nativeDrop(JNIEnv* env, jclass, jobjectArray paths, jfloat x, jfloat y) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Activity::receiveFileDrop(haylen::platform::android::Jni::toStrings(*env, paths), {x, y}); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeTouchpadScroll(JNIEnv*, jclass, jint phase, jfloat x, jfloat y, jfloat deltaX, jfloat deltaY, jlong nanoseconds) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::MouseWheel::receiveTouchpadScroll(phase, x, y, deltaX, deltaY, nanoseconds); });
 }

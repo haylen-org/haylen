@@ -3,7 +3,10 @@
 #include <cstddef>
 #include <utility>
 
+#include "platform/SystemStateService.hpp"
 #include "runtime/NativeWindow.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/android/Runtime.hpp"
 
 namespace haylen::platform::android {
 
@@ -23,6 +26,14 @@ void Activity::setSafeArea(const math::Insets& insets, float statusBar) {
     const std::scoped_lock lock(mutex);
     safeAreaInsets = insets;
     statusBarHeight.store(statusBar, std::memory_order_release);
+}
+
+void Activity::receiveFileDrop(std::vector<std::string> paths, math::Vec2 position) {
+    // clang-format off
+    static_cast<void>(Process::getCurrent().getCapabilities().get<Runtime>().runOnFrameThread([dropped = std::move(paths), position] {
+        Process::getCurrent().getSystemState().reportFileDrop({.paths = dropped, .position = position * NativeWindow::getScale()});
+    }));
+    // clang-format on
 }
 
 math::Insets Activity::toFramebuffer(const math::Insets& value) noexcept {

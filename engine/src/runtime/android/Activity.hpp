@@ -13,6 +13,7 @@
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -66,6 +67,9 @@ class Activity final {
     void setWindowShape(bool free, bool filling) noexcept;
     [[nodiscard]] bool isWindowShapeFree() const noexcept;
     [[nodiscard]] bool isWindowFillingScreen() const noexcept;
+
+    // Hands the app the copies of the files that fell on the window, from the thread that copied them, with the point in pixels of the window.
+    static void receiveFileDrop(std::vector<std::string> paths, math::Vec2 position);
 
     // A TV has no touch screen, so the player drives the app with a remote or a gamepad.
     void setTelevision(bool value) noexcept;

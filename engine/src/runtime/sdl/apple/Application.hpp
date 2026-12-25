@@ -20,6 +20,8 @@
 #endif
 #if TARGET_OS_TV
 #import "runtime/sdl/apple/ControllerInput.hpp"
+#elif !TARGET_OS_OSX
+#import "runtime/apple/HaylenFileDrop.h"
 #endif
 
 @class HaylenSceneDelegate;
@@ -99,6 +101,9 @@ class Application final {
 #endif
 #if TARGET_OS_TV
     ControllerInput controllerInput;
+#elif !TARGET_OS_OSX
+    // Takes the files that fall on the view of the app, whose interaction holds it only weakly.
+    HaylenFileDrop* fileDrop = [HaylenFileDrop new];
 #endif
 };
 

@@ -3,25 +3,20 @@ package dev.haylen;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
-import android.provider.OpenableColumns;
 import android.util.Log;
 import androidx.core.content.IntentCompat;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 
 // The files of the types that the app declares, which another app opens with it as a `content` URI that only the activity that received it may read, and only while it lives. The link activity opens each file at once, and the app copies it on a thread of its own into the folder `opened` of its cache, which the system empties when it needs room, so the engine hands the app a path that it reads whenever it wants.
 final class HaylenOpenedFiles {
     private static final String TAG = "haylen";
     private static final String FILE_EXTRA = "dev.haylen.openedFile";
     private static final String NAME_EXTRA = "dev.haylen.openedName";
-    private static final int BUFFER_BYTES = 64 * 1024;
 
     private HaylenOpenedFiles() {}
 
@@ -48,7 +43,7 @@ final class HaylenOpenedFiles {
             }
 
             intent.putExtra(FILE_EXTRA, file);
-            intent.putExtra(NAME_EXTRA, readName(resolver, uri));
+            intent.putExtra(NAME_EXTRA, HaylenFileCopies.readName(resolver, uri));
         } catch (FileNotFoundException | SecurityException error) {
             Log.e(TAG, "The app could not read the file that opened it: " + error.getMessage());
         }
@@ -68,50 +63,19 @@ final class HaylenOpenedFiles {
             return;
         }
 
-        File folder = new File(new File(context.getCacheDir(), "opened"), Long.toString(System.nanoTime()));
-        File target = new File(folder, name);
-        Thread thread = new Thread(() -> write(file, folder, target), "haylen-opened-file");
+        Thread thread = new Thread(() -> report(context, file, name), "haylen-opened-file");
         thread.start();
     }
 
-    private static void write(ParcelFileDescriptor file, File folder, File target) {
+    private static void report(Context context, ParcelFileDescriptor file, String name) {
+        File target;
         try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(file)) {
-            if (!folder.mkdirs()) {
-                throw new IOException("The folder " + folder + " could not be made.");
-            }
-
-            try (OutputStream output = new FileOutputStream(target)) {
-                byte[] buffer = new byte[BUFFER_BYTES];
-                int read;
-                while ((read = input.read(buffer)) > 0) {
-                    output.write(buffer, 0, read);
-                }
-            }
+            target = HaylenFileCopies.write(context, "opened", name, input);
         } catch (IOException error) {
             Log.e(TAG, "The app could not copy the file that opened it: " + error.getMessage());
             return;
         }
 
         HaylenActivity.reportOpenedFile(Uri.fromFile(target).toString());
-    }
-
-    // The name that the provider gives the file, without the separators of a path, or a name of its own when the provider gives none.
-    private static String readName(ContentResolver resolver, Uri uri) {
-        String name = null;
-        try (Cursor cursor = resolver.query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                name = cursor.getString(0);
-            }
-        }
-
-        if (name == null || name.isEmpty()) {
-            name = uri.getLastPathSegment();
-        }
-
-        if (name == null || name.isEmpty() || name.equals(".") || name.equals("..")) {
-            return "file";
-        }
-
-        return name.replace('/', '_');
     }
 }

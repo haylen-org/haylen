@@ -491,6 +491,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory warnings of UIKit. |
 | `appQuitRequested` | Never from the system, because iOS apps never quit on request: the system ends them in the background. |
 | `fileOpened` | The copies in `Documents/Inbox` of the files of the types of `CFBundleDocumentTypes`, which the scene of the app receives. |
+| `filesDropped` | The files that a person drags from another app and drops on the app, of which the app gets copies in its temporary folder. On an iPad the other app sits beside this one. On an iPhone one finger holds the file while another finger opens this app. A text, a link or a folder that the person drags reaches no app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes` and the universal links, which the scene of the app receives. |
 | `windowResized` | The view of the app, such as a rotation or a new size of an iPad window. |
 | `windowFocusGained`, `windowFocusLost` | The scene becoming and resigning active. |
@@ -549,6 +550,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory warnings of UIKit. |
 | `appQuitRequested` | Never from the system, because visionOS apps never quit on request. |
 | `fileOpened` | The copies in `Documents/Inbox` of the files of the types of `CFBundleDocumentTypes`, which the scene of the app receives. |
+| `filesDropped` | The files that a person drags from the window of another app and drops on the window of the app, of which the app gets copies in its temporary folder. A text, a link or a folder that the person drags reaches no app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes` and the universal links, which the scene of the app receives. |
 | `windowResized` | The window of the app, which the person resizes in the space around them, and the sizes that the app asks for with [`window.setFrame`](../lua-api/window.md#windowsetframex-y-width-height). |
 | `windowFocusGained`, `windowFocusLost` | The scene becoming and resigning active. |
@@ -578,6 +580,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory warnings of UIKit. |
 | `appQuitRequested` | The close button of the window. A Mac Catalyst app draws in one window, so it quits when the window closes, as a Mac app of one window does, while UIKit would keep its process running without a window. Quit and Command+Q end the app without asking it, and the engine then stops the app through its [lifecycle](#start-frames-and-stop). |
 | `fileOpened` | The copies of the files of the types of `CFBundleDocumentTypes`, which the scene of the app receives. |
+| `filesDropped` | The files that a person drags from the Finder or another app and drops on the window of the app, of which the app gets copies in its temporary folder. A text, a link or a folder that the person drags reaches no app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes` and the universal links, which the scene of the app receives. |
 | `windowResized` | The window, resized by the player. |
 | `windowFocusGained`, `windowFocusLost` | The scene becoming and resigning active. |
@@ -606,6 +609,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The trim memory callbacks of the activity, at every level but the one that only says the interface is hidden. The levels at which Android ends processes soon, a running app on a device that is about to end background processes and a cached app that is next to end, arrive as `'critical'`, and the others as `'warning'`. Android 14 and later send only the level of the background. |
 | `appQuitRequested` | Never from the system, because back on the root screen and the recent apps close the activity, which stops the app through the [lifecycle](#start-frames-and-stop) unless a plugin holds the engine. |
 | `fileOpened` | The copies of the files of the MIME types that plugins declare, which `HaylenLinkActivity` makes in the cache of the app. |
+| `filesDropped` | The files that a person drags from another app that shows beside this one, in split screen or in windows, and drops on the app, of which the app gets copies in its cache. The app reads them through the permissions of that one drop, so it declares none. A text that the person drags reaches no app. A TV and a watch show one app at a time, so no file falls there. |
 | `linkOpened` | The links that `HaylenLinkActivity` receives through the intent filters that plugins declare on it, the App Links among them. |
 | `windowResized` | The surface of the activity, such as a rotation, the split screen or a foldable that folds. |
 | `windowFocusGained`, `windowFocusLost` | The window of the activity gaining and losing the focus. |
