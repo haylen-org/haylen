@@ -51,6 +51,7 @@ function LensEffects:enter()
         self.galleries[index] = RenderGallery(self, index)
         pane.sun.color = {r = 1, g = 0.86, b = 0.66, a = 1}
         pane.sun.lensFlare = true
+        pane.sun.lightShafts = true
         self.suns[index] = LowSun(pane.sun, LensEffects.center, m.vec3(-0.3, -0.1, 0.94))
         self:eye(index).antialiasing = 'temporal'
     end
