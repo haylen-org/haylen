@@ -273,7 +273,7 @@ TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfAGridWhoseTurnFailedWithItsFrame)
 TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfAWallWhileItsLevelsPassOverIt) {
     addBox(*world, {8.0F, 4.0F, 4.0F}, {1.4F, 0.0F, 0.0F}, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}), true);
     addBox(*world, {0.1F, 3.9F, 3.9F}, {-2.55F, 0.0F, 0.0F}, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {4.0F, 2.0F, 1.0F, 1.0F}));
-    lighting3d::LightProbeGrid3D grid{.position = {-1.1F, 0.0F, -0.8F}, .size = {4.0F, 4.0F, 4.0F}, .counts = {8, 6, 6}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live, .raysPerProbe = 32};
+    lighting3d::LightProbeGrid3D grid{.position = {-1.1F, 0.0F, -0.8F}, .size = {4.0F, 4.0F, 4.0F}, .counts = {8, 8, 8}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live, .raysPerProbe = 32};
     const LightProbeGridInstance3D held = world->addLightProbeGrid(grid);
     views = {{.world = world, .camera = camera, .target = target}};
     rest();
