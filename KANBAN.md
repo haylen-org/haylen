@@ -8864,7 +8864,7 @@ A revisão final do `README.md`, de `docs` e do `AGENTS.md`, para que uma pessoa
 - **Priority:** low
 - **Complexity:** 3
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** O texto novo está na `main`: um app em Lua e em C++, os plugins e o início rápido passo a passo. Falta seguir o início rápido palavra por palavra numa máquina limpa e pôr as quatro imagens, que saem das capturas finais.
+- **Progress:** O texto novo e as quatro imagens estão na `main`: um jogo 2D, um jogo 3D, uma página do projeto de testes e um app. Falta seguir o início rápido palavra por palavra numa máquina limpa.
 
 #### Description
 
