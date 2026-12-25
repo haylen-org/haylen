@@ -159,7 +159,7 @@ TEST_F(MaterialModels3DTest, DrawsEveryModelThroughAVariantOfTheStandardSurface)
 // The cheap models and the models without lights read the maps of a material on the texture coordinates and normals of a mesh alone, and hair its strands along those coordinates.
 TEST_F(MaterialModels3DTest, NamesWhatAMeshLacksForItsModel) {
     struct Case {
-        std::vector<math::Vec2> uv0;
+        std::vector<math::Vec2> uv0{};
         Options material;
         std::string_view sentence;
     };
