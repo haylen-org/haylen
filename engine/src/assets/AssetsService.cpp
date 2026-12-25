@@ -9,20 +9,20 @@
 #include <vector>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/GroupManifest.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Failure.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::assets {
 
 // An asset leaves its entry with the pointer that holds it, so nothing else takes it out of what it joined.
-AssetsService::AssetsService(Manager& manager, const core::LifetimesService& owners) : assets(manager), lifetimes(owners), entries([](const Held&) {}) {}
+AssetsService::AssetsService(Manager& manager, const core::Owners& value) : assets(manager), owners(value), entries([](const Held&) {}) {}
 
 HaylenHandle AssetsService::load(std::string_view type, std::string_view path, const core::Variant& options, HaylenOwner owner) {
-    const core::Lifetime holder = lifetimes.toLifetime(owner);
+    const core::Lifetime holder = owners.toLifetime(owner);
     const Asked asked = ask(type, path, options);
     std::shared_ptr<void> asset;
     try {
@@ -41,7 +41,7 @@ void AssetsService::preload(std::string_view type, std::string_view path, const 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The function \"Assets.preload\" needs the callback that receives how the load ended.");
     }
 
-    const core::Lifetime holder = lifetimes.toLifetime(owner);
+    const core::Lifetime holder = owners.toLifetime(owner);
     const Asked asked = ask(type, path, options);
     const Load started = start(asked, holder);
     const std::uint64_t id = ++lastLoad;
@@ -54,7 +54,7 @@ void AssetsService::preload(std::string_view type, std::string_view path, const 
 }
 
 HaylenHandle AssetsService::decode(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const core::Variant& options, HaylenOwner owner) {
-    const core::Lifetime holder = lifetimes.toLifetime(owner);
+    const core::Lifetime holder = owners.toLifetime(owner);
     const Asked asked = ask(type, name, options);
     const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
     std::shared_ptr<void> asset;
@@ -148,7 +148,7 @@ void AssetsService::defineGroup(std::string_view group, std::span<const HaylenAs
 void AssetsService::preloadGroup(std::string_view group, HaylenOwner owner, HaylenCallback events) {
     using Kind = AssetsClient::GroupEventKind;
     // clang-format off
-    preloads.begin(events, lifetimes, owner, [&](HaylenHandle pending) {
+    preloads.begin(events, owners, owner, [&](HaylenHandle pending) {
         const auto moved = [this, pending](float share) { preloads.tell(pending, AssetsClient::GroupEvent{.kind = Kind::Progress, .progress = share}); };
         const auto finished = [this, pending](const std::vector<std::string>& failures) {
             std::vector<HaylenString> sentences;

@@ -20,11 +20,8 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Variant.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::assets {
 
@@ -33,7 +30,7 @@ class Manager;
 // The provider of `haylen.assets.Assets`, which loads and holds assets of every type for plugins of any language through the asset manager of an engine, so they share its cache, its delivery of the content and its reloads with the loads of scripts. An asset that a plugin holds leaves once it is released or its owner ends, and every asset leaves with the service.
 class AssetsService final : public AssetsProvider {
   public:
-    AssetsService(Manager& manager, const core::LifetimesService& owners);
+    AssetsService(Manager& manager, const core::Owners& value);
 
     [[nodiscard]] HaylenHandle load(std::string_view type, std::string_view path, const core::Variant& options, HaylenOwner owner) override;
     void preload(std::string_view type, std::string_view path, const core::Variant& options, HaylenOwner owner, HaylenCallback loaded) override;
@@ -83,7 +80,7 @@ class AssetsService final : public AssetsProvider {
     void deliver(std::uint64_t id, const Load& done, const std::shared_ptr<core::ContractCallback>& loaded, const core::Lifetime& owner, const Asked& asked);
 
     Manager& assets;
-    const core::LifetimesService& lifetimes;
+    core::Owners owners;
     core::OwnedEntries<Held> entries;
 
     // The loads in the background that plugins wait for, which keep each load going until it ends.

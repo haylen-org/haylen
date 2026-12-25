@@ -6,15 +6,15 @@
 
 #include "assets/ContractConverter.hpp"
 #include "assets/ContractType.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::assets {
 
-TypesService::TypesService(Manager& manager, const core::LifetimesService& owners) : assets(manager), lifetimes(owners) {}
+TypesService::TypesService(Manager& manager, const core::Owners& value) : assets(manager), owners(value) {}
 
 HaylenHandle TypesService::add(TypeClient type, HaylenOwner owner) {
     return enter(type, owner, false);
@@ -26,7 +26,7 @@ HaylenHandle TypesService::replace(TypeClient type, HaylenOwner owner) {
 }
 
 HaylenHandle TypesService::addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const core::Lifetime lifetime = owners.toLifetime(owner);
     core::Connection added;
     try {
         added = assets.addExtensions(type, readExtensions(extensions), {});
@@ -38,7 +38,7 @@ HaylenHandle TypesService::addExtensions(std::string_view type, std::span<const 
 }
 
 HaylenHandle TypesService::addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const core::Lifetime lifetime = owners.toLifetime(owner);
     const ContractConverter contracted(converter);
     core::Connection added;
     try {
@@ -61,7 +61,7 @@ std::vector<std::string> TypesService::readExtensions(std::span<const HaylenStri
 }
 
 HaylenHandle TypesService::enter(TypeClient type, HaylenOwner owner, bool replacing) {
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const core::Lifetime lifetime = owners.toLifetime(owner);
     core::Connection added;
     std::shared_ptr<core::PluginCalls> calls;
     try {

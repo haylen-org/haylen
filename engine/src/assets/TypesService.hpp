@@ -10,10 +10,7 @@
 #include "haylen/assets/TypeClient.hpp"
 #include "haylen/assets/TypesProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
-
-namespace haylen::core {
-class LifetimesService;
-}
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::assets {
 
@@ -22,7 +19,7 @@ class Manager;
 // The provider of `haylen.assets.Types`, which adds the asset types of plugins to the asset manager of an engine next to the types of the engine, puts them in the place of the types of other plugins and adds extensions and converters to any type. An entry ends once it is removed or its owner ends, and every entry ends with the service.
 class TypesService final : public TypesProvider {
   public:
-    TypesService(Manager& manager, const core::LifetimesService& owners);
+    TypesService(Manager& manager, const core::Owners& value);
 
     HaylenHandle add(TypeClient type, HaylenOwner owner) override;
     HaylenHandle replace(TypeClient type, HaylenOwner owner) override;
@@ -35,7 +32,7 @@ class TypesService final : public TypesProvider {
     [[nodiscard]] HaylenHandle enter(TypeClient type, HaylenOwner owner, bool replacing);
 
     Manager& assets;
-    const core::LifetimesService& lifetimes;
+    core::Owners owners;
     core::PluginEntries entries;
 };
 

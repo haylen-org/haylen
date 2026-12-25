@@ -37,6 +37,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/ProfilerClient.hpp"
 #include "haylen/core/SnapshotStoresClient.hpp"
@@ -188,8 +189,8 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.filesService = std::make_unique<io::FilesService>(current.package);
     current.mountsService = std::make_unique<io::MountsService>(current.package, lifetimes);
     current.fileSystemsService = std::make_unique<io::FileSystemsService>(current.package, lifetimes);
-    current.assetTypesService = std::make_unique<assets::TypesService>(*current.assets, lifetimes);
-    current.assetsService = std::make_unique<assets::AssetsService>(*current.assets, lifetimes);
+    current.assetTypesService = std::make_unique<assets::TypesService>(*current.assets, Owners(current.kernel));
+    current.assetsService = std::make_unique<assets::AssetsService>(*current.assets, Owners(current.kernel));
     current.packSourcesService = std::make_unique<content::PackSourcesService>(*current.content, *current.jobs, lifetimes);
     current.services.set(kService, {nullptr, this});
     current.services.set(PluginsClient::kName, current.pluginsService.getObject());
