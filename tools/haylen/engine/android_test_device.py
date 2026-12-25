@@ -17,7 +17,7 @@ from haylen.toolchains.android_virtual_devices import AndroidVirtualDevices
 
 
 class AndroidTestDevice:
-    """The Android device that the GPU tests run on: the one that `--device` names, the only one connected, or else an emulator of the first virtual device, which it starts without a window and with half the cores of the machine, and shuts down afterwards. With `HAYLEN_TEST_GPU_SOFTWARE=1` that emulator draws through SwiftShader, as a machine without a GPU for it needs. The emulator writes its output into a log of the build folder, and an emulator that ends on its own, before it booted or while the run used it, or that stops answering while the run uses it, leaves the crash dumps it wrote next to that log, which the run names. While the run uses the emulator, every buffer of the log of the device streams into a log of the build folder, so a device that stops answering leaves its last lines there. A run that fails while the emulator answers also keeps the records of the system about apps that stopped responding or crashed, with the stacks of their threads, next to that log, and names both."""
+    """The Android device that the GPU tests run on: the one that `--device` names, the only one connected, or else an emulator of the first virtual device, which it starts without a window and with half the cores of the machine, and shuts down afterwards. With `HAYLEN_TEST_GPU_SOFTWARE=1` that emulator draws through its ANGLE on the Vulkan of SwiftShader, as a machine without a GPU for it needs, since the older OpenGL ES of SwiftShader that the emulator also ships crashes on lit 3D. The emulator writes its output into a log of the build folder, and an emulator that ends on its own, before it booted or while the run used it, or that stops answering while the run uses it, leaves the crash dumps it wrote next to that log, which the run names. While the run uses the emulator, every buffer of the log of the device streams into a log of the build folder, so a device that stops answering leaves its last lines there. A run that fails while the emulator answers also keeps the records of the system about apps that stopped responding or crashed, with the stacks of their threads, next to that log, and names both."""
 
     EMULATOR_PORT = 5554
     BOOT_SECONDS = 300
@@ -89,7 +89,7 @@ class AndroidTestDevice:
         self.serial = f"emulator-{AndroidTestDevice.EMULATOR_PORT}"
         cores = AndroidTestDevice.emulator_cores()
         self.context.terminal.step(f'Starting the emulator of "{self.name}" with {cores} cores without a window')
-        software = ["-gpu", "swiftshader_indirect"] if self.context.environment.get("HAYLEN_TEST_GPU_SOFTWARE") == "1" else []
+        software = ["-gpu", "swangle"] if self.context.environment.get("HAYLEN_TEST_GPU_SOFTWARE") == "1" else []
         options = ["-port", str(AndroidTestDevice.EMULATOR_PORT), "-cores", str(cores), "-no-window", "-no-audio", "-no-boot-anim", "-no-snapshot-save"]
         command = [self.sdk.emulator, "-avd", self.name, *options, *software]
         AndroidTestDevice.LOG.parent.mkdir(parents=True, exist_ok=True)
