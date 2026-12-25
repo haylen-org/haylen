@@ -130,6 +130,7 @@ function(haylen_compile_shader target)
     COMMENT "Compiling the shader \"${name}\""
     VERBATIM
     COMMAND_EXPAND_LISTS
+    DEPENDS_EXPLICIT_ONLY
   )
   if(SHADER_SYMBOL)
     haylen_embed_file(${target} "${output}" ${SHADER_SYMBOL})
