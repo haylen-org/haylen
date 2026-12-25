@@ -16,41 +16,41 @@ from haylen.toolchains.apple_sdk import AppleSdk
 
 
 class AppleDeviceBenchmarks:
-    """Builds a benchmark of an iOS device in Release as the test app of the GPU tests, which Xcode signs for the development team that `HAYLEN_APPLE_TEAM` names, since a device starts no plain executable. The run installs the app and launches it once for each graphics API with devicectl, which hands over the exit status of the benchmark, copies back the rows that the app writes into the caches of its container and uninstalls the app. The app of the Lua benchmark carries its package in its resources, where the app runs the benchmark, so the run names the package by its folder alone."""
+    """Builds a benchmark of an iOS or tvOS device in Release as the test app of the GPU tests, which Xcode signs for the development team that `HAYLEN_APPLE_TEAM` names, since a device starts no plain executable. The run installs the app and launches it once for each graphics API with devicectl, which hands over the exit status of the benchmark, copies back the rows that the app writes into the caches of its container, the one folder that tvOS lets an app write, and uninstalls the app. The app of the Lua benchmark carries its package in its resources, where the app runs the benchmark, so the run names the package by its folder alone."""
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, suite: str, api: str | None, every_api: bool, options: Sequence[str], device: str | None) -> dict[str, object]:
+    def run(self, target: str, suite: str, api: str | None, every_api: bool, options: Sequence[str], device: str | None) -> dict[str, object]:
         if not device:
             raise UnsupportedTargetError(f'Name the device with "--device". {UnsupportedTargetError.DEVICES_HINT}')
-        tree, target, apis = self.build(suite, api, every_api)
+        tree, program, apis = self.build(target, suite, api, every_api)
 
         devices = AppleDevices(self.context)
         self.context.terminal.step(f'Installing the test app with the "{suite}" benchmark on "{device}"')
-        self.context.process.run(["xcrun", "devicectl", "device", "install", "app", "--device", device, AppleDeviceBenchmarks.app(tree, target)])
+        self.context.process.run(["xcrun", "devicectl", "device", "install", "app", "--device", device, AppleDeviceBenchmarks.app(tree, program)])
         try:
             runs = BenchmarkRuns(self.context, suite, f'on "{device}"')
             result = runs.run(apis, tree.folder / "benchmark-results", functools.partial(self.launch, device, tree.folder / "gpu-test-output", suite, options))
         finally:
             devices.uninstall(device, AppleDeviceGpuTests.APP)
-        return {**result, "target": "ios", "device": device}
+        return {**result, "target": target, "device": device}
 
-    def build(self, suite: str, api: str | None, every_api: bool) -> tuple[EngineTree, str, list[str | None]]:
-        """Builds the test app of the benchmark for any iOS device and returns its tree, its target and the graphics APIs it runs on."""
+    def build(self, target: str, suite: str, api: str | None, every_api: bool) -> tuple[EngineTree, str, list[str | None]]:
+        """Builds the test app of the benchmark for any device of the target and returns its tree, its program and the graphics APIs it runs on."""
         if Host.system() != "macos":
-            raise UnsupportedTargetError(f'The benchmarks of "ios" build only on macOS, and this machine runs "{Host.system()}".')
+            raise UnsupportedTargetError(f'The benchmarks of "{target}" build only on macOS, and this machine runs "{Host.system()}".')
         tests = AppleDeviceGpuTests(self.context)
-        tree = EngineTree(self.context, "ios-benchmarks-release")
-        options = AppleSdk.cmake_options(AppleDeviceGpuTests.SLICES["ios"], "arm64")
+        tree = EngineTree(self.context, f"{target}-benchmarks-release")
+        options = AppleSdk.cmake_options(AppleDeviceGpuTests.SLICES[target], "arm64")
         tree.ensure(tree.command(BenchmarkRuns.CONFIGURATION, "-G", "Xcode", *options, f"-DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM={tests.team()}", *EngineTree.ONLY_BENCHMARKS))
-        target = BenchmarkRuns.target(suite)
-        tree.build([target], BenchmarkRuns.CONFIGURATION, "-allowProvisioningUpdates")
-        return tree, target, BenchmarkRuns.graphics_apis(tree, api, every_api)
+        program = BenchmarkRuns.target(suite)
+        tree.build([program], BenchmarkRuns.CONFIGURATION, "-allowProvisioningUpdates")
+        return tree, program, BenchmarkRuns.graphics_apis(tree, api, every_api)
 
     @staticmethod
-    def app(tree: EngineTree, target: str) -> Path:
-        return tree.folder / "bin" / f"{target}.app"
+    def app(tree: EngineTree, program: str) -> Path:
+        return tree.folder / "bin" / f"{program}.app"
 
     def launch(self, device: str, output: Path, suite: str, options: Sequence[str], api: str | None, results: Path) -> int:
         """Launches the app with the arguments of the benchmark, waits for it to quit and copies its rows back, and returns its exit status."""

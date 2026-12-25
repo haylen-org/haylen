@@ -14,24 +14,24 @@ from haylen.engine.device_farm_benchmarks import DeviceFarmBenchmarks
 
 
 class Benchmarks:
-    """Builds a benchmark of the engine in Release and runs it: on this machine by default, the sprite benchmark in a window of the player and the others on the headless platform, or on an Android device or emulator, an iOS simulator, an iOS device or the phones of AWS Device Farm. The benchmarks that draw run on the null device of the headless platform, on the graphics API that `api` names, or once on every API of the build with `every_api`, and every run shows the same report of the rows that the benchmark wrote into its file of results."""
+    """Builds a benchmark of the engine in Release and runs it: on this machine by default, the sprite benchmark in a window of the player and the others on the headless platform, or on an Android device or emulator, an iOS or tvOS simulator, an iOS or tvOS device or the phones of AWS Device Farm. The benchmarks that draw run on the null device of the headless platform, on the graphics API that `api` names, or once on every API of the build with `every_api`, and every run shows the same report of the rows that the benchmark wrote into its file of results."""
 
-    PHONES = ("android", "ios-simulator", "ios")
-    TARGETS = (Host.system(), *PHONES)
+    DEVICES = ("android", "ios-simulator", "ios", "tvos-simulator", "tvos")
+    TARGETS = (Host.system(), *DEVICES)
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
     def run(self, suite: str, api: str | None, every_api: bool, options: Sequence[str], target: str, device: str | None, device_farm: Sequence[str]) -> dict[str, object]:
-        BenchmarkRuns.check(suite, api, every_api, options, target not in Benchmarks.PHONES)
+        BenchmarkRuns.check(suite, api, every_api, options, target not in Benchmarks.DEVICES)
         if device_farm:
             return DeviceFarmBenchmarks(self.context).run(target, suite, api, every_api, options, device_farm)
         if target == "android":
             return AndroidBenchmarks(self.context).run(suite, api, every_api, options, device)
-        if target == "ios-simulator":
-            return AppleSimulatorBenchmarks(self.context).run(suite, api, every_api, options, device)
-        if target == "ios":
-            return AppleDeviceBenchmarks(self.context).run(suite, api, every_api, options, device)
+        if target in ("ios-simulator", "tvos-simulator"):
+            return AppleSimulatorBenchmarks(self.context).run(target, suite, api, every_api, options, device)
+        if target in ("ios", "tvos"):
+            return AppleDeviceBenchmarks(self.context).run(target, suite, api, every_api, options, device)
 
         tree = EngineTree(self.context, EngineTree.host_name(BenchmarkRuns.CONFIGURATION))
         tree.ensure(tree.command(BenchmarkRuns.CONFIGURATION, *EngineTree.host_options()))

@@ -109,7 +109,7 @@ class DeviceFarmBenchmarks:
 
     def prepare_ios(self, suite: str, api: str | None, every_api: bool, options: Sequence[str]) -> tuple[Path, list[str | None], dict[str, Path], tuple[str, str, str, str]]:
         """Builds the test app of the benchmark and the runner of its test for any iOS device and packs both into IPA files."""
-        tree, target, apis = AppleDeviceBenchmarks(self.context).build(suite, api, every_api)
+        tree, program, apis = AppleDeviceBenchmarks(self.context).build("ios", suite, api, every_api)
         folder = DeviceFarmBenchmarks.folder(tree)
         runner = folder / "runner"
         tests = runner / "tests"
@@ -122,7 +122,7 @@ class DeviceFarmBenchmarks:
         AppleUiRunner.generate(self.context, runner, AppleUiRunner.environment(self.context.environment, tests, runner, AppleDeviceGpuTests.APP, ""))
         built = AppleUiRunner.build_for_any_device(self.context, runner, AppleDeviceGpuTests(self.context).team())
         packages = AppleUiRunner.packages(runner)
-        app = AppleUiRunner.package(AppleDeviceBenchmarks.app(tree, target), packages / "app.ipa")
+        app = AppleUiRunner.package(AppleDeviceBenchmarks.app(tree, program), packages / "app.ipa")
         package = AppleUiRunner.package(built, packages / "runner.ipa")
         app_type, package_type, test_type = DeviceFarmUiTests.TYPES["ios"]
         return folder, apis, {app_type: app, package_type: package}, (app_type, package_type, "", test_type)

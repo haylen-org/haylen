@@ -104,17 +104,21 @@ The `physics3d` benchmark steps its pile of 4000 boxes once more in a world with
 
 The allocations of the `render` and `render3d` benchmarks on a real device include what the device and the driver of its API allocate through the allocation functions of C++. The Metal driver of Apple, for example, allocates two small blocks for every command buffer and a few more for every copy into a buffer, which the device of the engine cannot avoid, so a scene that allocates nothing on the null device shows two allocations per frame on Metal while nothing in it changes, and more in the frames that write what changed.
 
-## Phones
+## Phones and the Apple TV
 
-The benchmarks run on phones too, so the numbers of a modest phone show what a frame costs where it matters most. The option `--target` builds the benchmark for the phone in Release, runs it there and shows the same report as on a machine:
+The benchmarks run on phones and on the Apple TV too, so the numbers of a modest device show what a frame costs where it matters most. The option `--target` builds the benchmark for the device in Release, runs it there and shows the same report as on a machine:
 
 ```sh
 haylen engine bench --suite nodes2d --target android --gpu
 haylen engine bench --suite core --target ios-simulator
 haylen engine bench --suite render2d --target ios --device <udid>
+haylen engine bench --suite core --target tvos-simulator
+haylen engine bench --suite render3d --target tvos --graphics-api metal --device <udid>
 ```
 
-On Android, a benchmark that draws runs inside the test app of the GPU tests, whose APK carries the library of the benchmark, since some devices give the Vulkan driver only to apps. The other benchmarks run as programs that adb pushes into a folder of their own on the device, which the run removes afterwards. On the iOS simulator every benchmark is a program that the simulator starts. On an iOS device every benchmark runs inside the test app, which Xcode signs for the team of `HAYLEN_APPLE_TEAM`, and the app of the `lua` suite carries the package of the benchmark in its resources. The test app writes the rows and the exit status of the benchmark into its files, and the run copies them back and uninstalls the app.
+On Android, a benchmark that draws runs inside the test app of the GPU tests, whose APK carries the library of the benchmark, since some devices give the Vulkan driver only to apps. The other benchmarks run as programs that adb pushes into a folder of their own on the device, which the run removes afterwards. On a simulator of iOS or tvOS every benchmark is a program that the simulator starts, which writes its rows into a file of this Mac. On an iOS or tvOS device every benchmark runs inside the test app, which Xcode signs for the team of `HAYLEN_APPLE_TEAM`, and the app of the `lua` suite carries the package of the benchmark in its resources. The test app writes the rows of the benchmark into its files, which on tvOS lie in its caches, the one folder that the system lets an app write. The run copies them back and uninstalls the app. The command `haylen devices` lists the names and identifiers that `--device` takes.
+
+A simulator draws through the GPU of the Mac, so its numbers say nothing about a phone or an Apple TV. It shows that a benchmark runs there.
 
 The phones of AWS Device Farm run the benchmarks without a phone at hand. The option `--device-farm` names them by the names that Device Farm gives them:
 

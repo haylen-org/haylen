@@ -3024,14 +3024,14 @@ endif()
 
 add_subdirectory(lua)
 
-# The benchmarks build on the desktops, on Android and on iOS, whose devices, emulators and simulators `haylen engine bench` runs them on.
-if(HAYLEN_BUILD_BENCHMARKS AND (HAYLEN_DESKTOP OR ANDROID OR (HAYLEN_PLATFORM STREQUAL "ios" AND NOT HAYLEN_CATALYST)))
+# The benchmarks build on the desktops, on Android, on iOS and on tvOS, whose devices, emulators and simulators `haylen engine bench` runs them on.
+if(HAYLEN_BUILD_BENCHMARKS AND (HAYLEN_DESKTOP OR ANDROID OR (HAYLEN_PLATFORM MATCHES "^(ios|tvos)$" AND NOT HAYLEN_CATALYST)))
   set(haylen_benchmarks ON)
 else()
   set(haylen_benchmarks OFF)
 endif()
 
-# The headless runtime plays apps through the player on a device without a screen, whose window draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone and the benchmarks of phones run the engine on it with a real device.
+# The headless runtime plays apps through the player on a device without a screen, whose window draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone and the benchmarks of devices run the engine on it with a real device.
 if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS) OR haylen_benchmarks)
   add_library(haylen-headless-runtime OBJECT
     src/runtime/headless/Device.cpp
@@ -3207,7 +3207,7 @@ if(haylen_benchmarks)
   haylen_join_shaders(haylen-benchmark-shaders haylen-benchmark-rays)
   haylen_enable_warnings(haylen-benchmark-rays)
 
-  # Adds a benchmark from its source, a file of `bench` or the path of one elsewhere, which defines `bench::BenchmarkProgram::run`, with the libraries it links and every optional plugin of the build, with their Lua modules for a benchmark that runs Lua. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. The app of an iOS device carries the folder that PACKAGE names in its resources, as the package of the Lua benchmark, which a program reads from the folder of this machine. Its program, library or app sits in the folder `bin` of the tree.
+  # Adds a benchmark from its source, a file of `bench` or the path of one elsewhere, which defines `bench::BenchmarkProgram::run`, with the libraries it links and every optional plugin of the build, with their Lua modules for a benchmark that runs Lua. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS or tvOS device for every benchmark, since a device starts no plain executable. That app carries the folder that PACKAGE names in its resources, as the package of the Lua benchmark, which a program reads from the folder of this machine. Its program, library or app sits in the folder `bin` of the tree.
   function(haylen_add_benchmark target source)
     cmake_parse_arguments(PARSE_ARGV 2 benchmark "DRAWS" "PACKAGE" "LIBRARIES")
     set(bench_dir "${HAYLEN_ENGINE_DIR}/bench")
@@ -3232,7 +3232,7 @@ if(haylen_benchmarks)
         COMMAND "${CMAKE_STRIP}" --strip-debug "$<TARGET_FILE:${target}>" -o "${CMAKE_BINARY_DIR}/bin/stripped/lib${target}.so"
         VERBATIM
       )
-    elseif(HAYLEN_PLATFORM STREQUAL "ios" AND NOT CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+    elseif(HAYLEN_PLATFORM MATCHES "^(ios|tvos)$" AND NOT CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
       # The app carries the shader packages of 3D of the build, which the benchmarks of 3D play with.
       get_target_property(shaders haylen-engine HAYLEN_SHADER_FILES)
       add_executable(${target}

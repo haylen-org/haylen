@@ -28,7 +28,7 @@ class AppleDeviceGpuTests:
     def team(self) -> str:
         team = self.context.environment.get(AppleDeviceGpuTests.TEAM_VARIABLE)
         if not team:
-            raise MissingToolchainError(f'The GPU tests of Apple devices are signed with a development team. Set "{AppleDeviceGpuTests.TEAM_VARIABLE}" to its identifier.')
+            raise MissingToolchainError(f'The test app of Apple devices is signed with a development team. Set "{AppleDeviceGpuTests.TEAM_VARIABLE}" to its identifier.')
         return team
 
     def configure_command(self, tree: EngineTree, platform: str, configuration: str) -> list[object]:
