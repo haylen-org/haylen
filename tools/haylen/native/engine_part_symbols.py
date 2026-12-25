@@ -41,7 +41,7 @@ class EnginePartSymbols:
         symbols = []
         for line in output.splitlines():
             fields = line.split()
-            if len(fields) < 2 or line.endswith(":") or len(fields[1]) != 1:
+            if len(fields) < 2 or line.endswith(":"):
                 continue
             name = fields[0][1:] if underscored and fields[0].startswith("_") else fields[0]
             symbols.append(EnginePartSymbols.Symbol(name, fields[1]))
