@@ -4714,7 +4714,7 @@ occlusion:add(generator)
 
 ### occlusion:add(voice)
 
-Follows a voice that plays in the plane of a 2D scene. Following a voice twice does nothing. Another voice raises `A 2D sound occlusion follows only a voice that plays in the plane of a 2D scene. Give the voice a "position" without a "z".`.
+Follows a voice that plays in the plane of a 2D scene. Following a voice twice does nothing. Another voice raises `A 2D sound occlusion follows only a voice that plays in the plane of a 2D scene. Place the voice with "x" and "y" instead of a "position".`.
 
 ```lua
 occlusion:add(audio.play(assets.load('sfx/drip.ogg'), {loop = true, x = -200, y = 60}))

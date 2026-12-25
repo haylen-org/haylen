@@ -65,7 +65,7 @@ void SoundOcclusion2D::add(HaylenHandle voice) {
     }
 
     if (!voices->canFollow(voice)) {
-        throw std::invalid_argument("A 2D sound occlusion follows only a voice that plays in the plane of a 2D scene. Give the voice a \"position\" without a \"z\".");
+        throw std::invalid_argument("A 2D sound occlusion follows only a voice that plays in the plane of a 2D scene. Place the voice with \"x\" and \"y\" instead of a \"position\".");
     }
 
     voices->add(voice);
