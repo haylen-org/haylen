@@ -22,6 +22,7 @@
 #include "haylen/ui/PresentationStyle.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/Failure.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordingScreen.hpp"
 
@@ -318,9 +319,9 @@ TEST_F(NavigationTest, RefusesAScreenThatAnotherStackHolds) {
     const auto home = make("home");
     const std::shared_ptr<haylen::ui::NavigationStack> first = getNavigation().createStack(getArea("list"), home);
     const std::shared_ptr<haylen::ui::NavigationStack> second = getNavigation().createStack(getArea("detail"));
-    EXPECT_THROW(second->push(home), std::invalid_argument);
-    EXPECT_THROW(first->push(home), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().createStack({.gui = frame, .node = "sidebar"})), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { second->push(home); }), "The screen already shows in another navigation stack or in a presentation.");
+    EXPECT_EQ(test::Failure::describe([&] { first->push(home); }), "A navigation stack holds each screen once.");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createStack({.gui = frame, .node = "sidebar"})); }), "The GUI of the region has no node with the id \"sidebar\".");
 }
 
 // Each tab keeps its stack with the GUIs of its screens, and selecting the tab that shows goes back to its root.
@@ -752,9 +753,9 @@ TEST_F(NavigationTest, PresentsAlertsWhoseChosenActionIsTheResult) {
     settle();
     EXPECT_EQ(required->getResult(), "update");
 
-    EXPECT_THROW(static_cast<void>(getNavigation().presentAlert({.title = "Empty"})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().presentAlert({.actions = {{.id = "a"}, {.id = "a"}}})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().presentAlert({.actions = {{.id = "a", .role = haylen::ui::Navigation::Alert::Role::Cancel}, {.id = "b", .role = haylen::ui::Navigation::Alert::Role::Cancel}}})), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().presentAlert({.title = "Empty"})); }), "An alert needs at least one action.");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().presentAlert({.actions = {{.id = "a", .text = "A"}, {.id = "a", .text = "A"}}})); }), "The alert uses the action id \"a\" more than once.");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().presentAlert({.actions = {{.id = "a", .text = "A", .role = haylen::ui::Navigation::Alert::Role::Cancel}, {.id = "b", .text = "B", .role = haylen::ui::Navigation::Alert::Role::Cancel}}})); }), "An alert has one cancel action at most.");
 }
 
 // An action sheet points at its control from under it on a wide screen, rises from the bottom of a compact one, and a tap outside it chooses its cancel action.

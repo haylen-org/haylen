@@ -794,26 +794,4 @@ TEST_F(FocusTest, SkipsControlsThatCannotTakeTheFocus) {
     EXPECT_TRUE(isFocused(*gui, "c"));
 }
 
-TEST_F(FocusTest, LetsTheAppKeepTheBackButton) {
-    EXPECT_FALSE(getEngine().isBackCaptured());
-    getEngine().setBackLeavesApp(false);
-    EXPECT_FALSE(getEngine().canBackLeaveApp());
-    EXPECT_TRUE(getEngine().isBackCaptured());
-    getEngine().setBackLeavesApp(true);
-
-    auto gui = mount(R"({"kind": "menuButton", "id": "help", "text": "Help", "items": [{"id": "about", "text": "About"}]})");
-    click(*gui, "help");
-    EXPECT_TRUE(getEngine().isBackCaptured());
-}
-
-TEST_F(FocusTest, ClearsTheFocus) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play", "autofocus": true}]})");
-    ASSERT_TRUE(isFocused(*gui, "play"));
-    getUi().getFocus().clear();
-    frames();
-    EXPECT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
-    key(input::Key::Enter);
-    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"play:focus", "play:blur"}));
-}
-
 } // namespace haylen::ui

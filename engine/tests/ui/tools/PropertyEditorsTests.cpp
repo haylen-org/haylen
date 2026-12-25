@@ -18,6 +18,7 @@
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/PropertyEditors.hpp"
 #include "support/ComponentFixture.hpp"
+#include "support/Failure.hpp"
 #include "ui/components/collections/CellTemplate.hpp"
 
 namespace haylen::ui {
@@ -179,16 +180,16 @@ TEST_F(PropertyEditorsTest, KeepsALookupWholeWhileEditorsComeAndGo) {
 }
 
 TEST_F(PropertyEditorsTest, RefusesEditorsThatTheToolCannotPlace) {
-    EXPECT_THROW(static_cast<void>(getEditors().add({.type = "integer", .property = "volume"}, makeVolume(), {})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getEditors().add({.type = {}, .property = {}}, makeVolume(), {})), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getEditors().add({.type = "integer", .property = "volume"}, makeVolume(), {})); }), "A property editor edits either the values of a type or the values of a property, so give it one of \"type\" and \"property\".");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getEditors().add({.type = {}, .property = {}}, makeVolume(), {})); }), "A property editor edits either the values of a type or the values of a property, so give it one of \"type\" and \"property\".");
 
     PropertyEditors::Editor label = makeVolume();
     label.cell = {{"kind", "label"}, {"bind", {{"text", "label"}}}};
-    EXPECT_THROW(static_cast<void>(getEditors().add({.type = "integer", .property = {}}, std::move(label), {})), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getEditors().add({.type = "integer", .property = {}}, std::move(label), {})); }), "The template of a property editor binds the field \"label\", which belongs to the row of the tool around it.");
 
     PropertyEditors::Editor empty = makeVolume();
     empty.read = {};
-    EXPECT_THROW(static_cast<void>(getEditors().add({.type = "integer", .property = {}}, std::move(empty), {})), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getEditors().add({.type = "integer", .property = {}}, std::move(empty), {})); }), "A property editor needs the template of its cell, \"show\" and \"read\".");
 }
 
 } // namespace haylen::ui

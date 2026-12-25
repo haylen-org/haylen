@@ -264,6 +264,7 @@ TEST_F(TextEditorTest, DrawsALongDocumentWithoutAllocating) {
     run(*gui, "addCaretBelow");
     run(*gui, "goToLine", {{"line", 50000}});
     frames(5);
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "Line 50000")));
     const test::AllocationTracker tracker;
     frames(10);
     EXPECT_EQ(tracker.getTotal(), 0U);
@@ -274,6 +275,12 @@ TEST_F(TextEditorTest, ScrollsOverLinesItShowedWithoutAllocating) {
     auto gui = mountEditor({{"value", makeLines(100000)}});
     frames(2);
     const math::Vec2 center = getBounds(*gui, "editor").getCenter();
+
+    // The wheel moves the lines, so a sweep shows others on its way.
+    const float first = findDrawnText(getUi(), "Line 5").origin.y;
+    wheel(center, -1.0F);
+    frames(30);
+    ASSERT_LT(findDrawnText(getUi(), "Line 5").origin.y, first);
 
     // The first sweep measures the lines, whose heights place the lines of every later one.
     sweep(center);

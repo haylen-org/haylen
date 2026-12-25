@@ -17,6 +17,7 @@
 #include "haylen/ui/Router.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "support/Failure.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordingScreen.hpp"
 
@@ -402,13 +403,13 @@ TEST_F(RouterTest, LeavesLinksToTheRoutersThatStillShow) {
 
 TEST_F(RouterTest, RefusesRoutesThatCannotWork) {
     const std::shared_ptr<haylen::ui::NavigationTabs> tabs = createTabs();
-    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = createRoutes()})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a"}, {.name = "a", .path = "b"}}, .tabs = tabs})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .tab = "lost"}}, .tabs = tabs})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .parent = "b"}, {.name = "b", .path = "b", .parent = "a"}}, .tabs = tabs})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a/{id:color}"}}, .tabs = tabs})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .detail = true, .presentation = haylen::ui::Presentation::Options{}}}, .tabs = tabs})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = {{.name = "artist", .path = "artist/{artist}"}, {.name = "album", .path = "album/{id}", .parent = "artist"}}, .tabs = tabs})), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = createRoutes()})); }), "A router shows its routes in the stacks of \"tabs\" or in one \"stack\".");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a"}, {.name = "a", .path = "b"}}, .tabs = tabs})); }), "The route \"a\" is given more than once.");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .tab = "lost"}}, .tabs = tabs})); }), "The route \"a\" shows in the tab \"lost\", which the router has no tabs with.");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .parent = "b"}, {.name = "b", .path = "b", .parent = "a"}}, .tabs = tabs})); }), "The parents of the route \"a\" lead back to a route they passed.");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a/{id:color}"}}, .tabs = tabs})); }), "The path of the route \"a\" has a parameter of the type \"color\", which is not \"string\", \"integer\", \"number\" or \"boolean\".");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .detail = true, .presentation = haylen::ui::Presentation::Options{}}}, .tabs = tabs})); }), "The route \"a\" shows its screen as a detail or as a presentation, not as both.");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "artist", .path = "artist/{artist}"}, {.name = "album", .path = "album/{id}", .parent = "artist"}}, .tabs = tabs})); }), "The path of the route \"album\" lacks the parameter \"artist\" of its parent \"artist\".");
 }
 
 } // namespace haylen::lua::ui

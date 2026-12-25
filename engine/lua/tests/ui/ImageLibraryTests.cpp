@@ -189,26 +189,17 @@ TEST_F(ImageLibraryTest, RoundsTheCornersOfImages) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
-TEST_F(ImageLibraryTest, TintsTheIconOfAButtonWithItsIconColor) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "help", "text": "Help", "icon": "icons/badge.svg"}]})");
-    ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImage("icons/badge.svg", {24.0F, 24.0F}).isValid(); }));
-    const haylen::math::Color danger = getUi().getTheme().getColor(haylen::ui::Theme::Color::Danger);
-    frames(2);
-    EXPECT_FALSE(drawsColor(danger));
-
-    gui->set("help", {{"iconColor", "danger"}});
-    frames(2);
-    EXPECT_TRUE(drawsColor(danger));
-    EXPECT_THROW(gui->set("help", {{"iconColor", "crimson"}}), std::invalid_argument);
-}
-
-TEST_F(ImageLibraryTest, TintsTheIconOfAButtonLikeItsTextUnlessItsIconColorIsFalse) {
+TEST_F(ImageLibraryTest, TintsTheIconOfAButtonLikeItsTextOrInItsIconColor) {
     getFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.button{id = 'tool', text = 'Tool', icon = 'icons/badge.svg', variant = 'toolbar'}, {placement = 'screen'})");
     const float iconSize = getUi().getTheme().getMetric(haylen::ui::Theme::Metric::IconSize);
     ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImage("icons/badge.svg", {iconSize, iconSize}).isValid(); }));
     frames(2);
     const haylen::graphics::Texture icon = getContext().getImage("icons/badge.svg", {iconSize, iconSize});
     EXPECT_EQ(findTextureColor(icon), getUi().getTheme().getColor(haylen::ui::Theme::Color::Text).toRgba8());
+
+    getFixture().runLua("gui:set('tool', {iconColor = 'danger'})");
+    frames(2);
+    EXPECT_EQ(findTextureColor(icon), getUi().getTheme().getColor(haylen::ui::Theme::Color::Danger).toRgba8());
 
     getFixture().runLua("gui:set('tool', {iconColor = false})");
     frames(2);

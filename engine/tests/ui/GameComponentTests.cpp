@@ -904,9 +904,11 @@ TEST_F(GameComponentTest, SnapsScrolledItemsIntoPlace) {
 }
 
 TEST_F(GameComponentTest, FocusesTheFirstTreeRowWhenTheSelectedOneIsHidden) {
-    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "tree", "id": "files", "selected": "leaf", "items": [{"id": "root", "text": "Root", "children": [{"id": "leaf", "text": "Leaf"}]}]}]})");
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "tree", "id": "files", "selected": "leaf", "items": [{"id": "first", "text": "First"}, {"id": "root", "text": "Root", "children": [{"id": "leaf", "text": "Leaf"}]}]}]})");
     focus(*gui, "files");
     EXPECT_TRUE(isFocused(*gui, "files"));
+    key(input::Key::Enter);
+    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "first"}}));
 }
 
 TEST_F(GameComponentTest, PicksComboItemsWithTheKeyboard) {
@@ -1168,6 +1170,8 @@ TEST_F(GameComponentTest, FitsTheLabelOfATouchButtonInsideItsRing) {
     frames(2);
     const DrawListPlayer::Drawn painted = inspect(getUi());
     const float spacing = getUi().getTheme().getMetric(Theme::Metric::ContentSpacing);
+    ASSERT_EQ(painted.texts.size(), 2U);
+    EXPECT_LT(findDrawnText(getUi(), "Attack").style.size, findDrawnText(getUi(), "Go").style.size);
     for (const DrawListPlayer::DrawnText& text : painted.texts) {
         const std::string_view content = text.content;
         const math::Rect2D button = getBounds(*gui, content == "Go" ? "go" : "attack");
@@ -1339,6 +1343,7 @@ TEST_F(GameComponentTest, KeepsTheLabelsOfSnugSegmentsWhole) {
         frames(2);
 
         const DrawListPlayer::Drawn painted = inspect(getUi());
+        ASSERT_GE(painted.texts.size(), 3U) << width;
         for (const DrawListPlayer::DrawnText& text : painted.texts) {
             EXPECT_EQ(text.content.find("\xE2\x80\xA6"), std::string_view::npos) << width;
         }

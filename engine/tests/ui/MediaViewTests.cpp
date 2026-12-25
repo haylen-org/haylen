@@ -261,6 +261,17 @@ TEST_F(MediaViewTest, KeepsTheTrackOfMediaFromLeftToRight) {
     EXPECT_GT(findLastEvent("seek").value.at("time").get<double>(), 0.9);
 }
 
+TEST_F(MediaViewTest, NamesTheMissingDecoderOfAVideoAndTheMissingBusOfASound) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "videoView", "id": "view", "video": "videos/clip.mp4"}, {"kind": "soundView", "id": "tone", "sound": "audio/half.wav", "bus": "nowhere"}]})");
+    ASSERT_TRUE(getFixture().frameUntil([this] { return wasReported("fail"); }));
+    EXPECT_EQ(findLastEvent("fail").value.at("code"), "unsupported");
+    EXPECT_EQ(findLastEvent("fail").value.at("message"), "This platform has no decoder of video files.");
+
+    gui->set("tone", {{"playing", true}});
+    ASSERT_TRUE(getFixture().frameUntil([this] { return getEngine().getError() != nullptr; }));
+    EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The sound view plays through the audio bus \"nowhere\", which does not exist."), std::string_view::npos);
+}
+
 // The picture of a video fits the view above its bar of controls, a press on the picture plays it, a press on the track moves the playhead, the end of the video pauses the view, and a file that the platform cannot decode shows its reason.
 TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
     useDecoder();

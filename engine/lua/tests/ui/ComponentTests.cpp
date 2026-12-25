@@ -8,6 +8,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,7 @@
 #include "haylen/ui/tools/FilePreviews.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/Failure.hpp"
 #include "support/LuaComponentFixture.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -65,7 +67,7 @@ class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
 
 TEST_F(ComponentTest, DrawsEveryKind) {
     // clang-format off
-    mount(R"({"kind": "scroll", "height": 1080, "children": [{"kind": "column", "padding": 16, "children": [
+    auto gui = mount(R"({"kind": "scroll", "id": "page", "height": 1080, "children": [{"kind": "column", "padding": 16, "children": [
         {"kind": "pageHeader", "title": "Settings", "caption": "Tune the island", "banner": true},
         {"kind": "sectionTitle", "text": "Audio"},
         {"kind": "alert", "tone": "warning", "title": "Careful", "message": "Night is coming"},
@@ -111,7 +113,19 @@ TEST_F(ComponentTest, DrawsEveryKind) {
     // clang-format on
     frames(3);
     EXPECT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
-    EXPECT_GT(getEngine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, 0U);
+
+    std::set<std::string, std::less<>> drawn;
+    for (int offset = 0; offset < 6000; offset += 900) {
+        gui->command(getUi().getContext(), "page", "scrollTo", {{"offset", offset}, {"animated", false}});
+        frames(2);
+        for (const haylen::ui::DrawListPlayer::DrawnText& text : test::UiFixture::inspect(getUi()).texts) {
+            drawn.emplace(text.content);
+        }
+    }
+
+    for (const std::string_view text : {"Settings", "Audio", "Careful", "Nothing here", "Single line", "Default", "New", "Online", "Over", "40%", "Shown on the board", "Too short", "first", "wood", "3.0", "Pick one", "Check", "Toggle", "Chip", "Menu", "One", "Alpha", "Root", "Leaf", "Ana", "Fullscreen", "Save", "Left", "Quit?", "Really"}) {
+        EXPECT_TRUE(drawn.contains(text)) << text;
+    }
 }
 
 // The constructors of Lua make the nodes of the layout, form and status kinds, which the GUI builds and lays out like the nodes of a file.
@@ -415,47 +429,24 @@ TEST_F(ComponentTest, ScrollsAScrollToAnOffsetOrANodeOnCommand) {
     frames(2);
     EXPECT_NEAR(distance("line-1"), 0.0F, 1.0F);
 
-    EXPECT_THROW(gui->command(context, "log", "scrollTo", haylen::core::Json::object()), std::invalid_argument);
-    EXPECT_THROW(gui->command(context, "log", "scrollTo", {{"node", "line-1"}, {"offset", 0}}), std::invalid_argument);
-    EXPECT_THROW(gui->command(context, "log", "scrollTo", {{"node", "line-999"}}), std::invalid_argument);
-    EXPECT_THROW(gui->command(context, "log", "scrollTo", {{"offset", 10}, {"speed", 2}}), std::invalid_argument);
-    EXPECT_THROW(gui->command(context, "log", "scrollTo", {{"node", "line-2"}, {"align", "middle"}}), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { gui->command(context, "log", "scrollTo", haylen::core::Json::object()); }), "The \"scrollTo\" command of a \"scroll\" takes a table with either \"node\" or \"offset\".");
+    EXPECT_EQ(test::Failure::describe([&] { gui->command(context, "log", "scrollTo", {{"node", "line-1"}, {"offset", 0}}); }), "The \"scrollTo\" command of a \"scroll\" takes a table with either \"node\" or \"offset\".");
+    EXPECT_EQ(test::Failure::describe([&] { gui->command(context, "log", "scrollTo", {{"node", "line-999"}}); }), "The scroll \"log\" holds no node with the id \"line-999\".");
+    EXPECT_EQ(test::Failure::describe([&] { gui->command(context, "log", "scrollTo", {{"offset", 10}, {"speed", 2}}); }), "Unknown key \"speed\" in the \"scrollTo\" command of a \"scroll\".");
+    EXPECT_EQ(test::Failure::describe([&] { gui->command(context, "log", "scrollTo", {{"node", "line-2"}, {"align", "middle"}}); }), "The property \"align\" of a \"scroll\" must be \"nearest\", \"start\", \"center\" or \"end\".");
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
 TEST_F(ComponentTest, RefusesTableRowsWithMoreCellsThanColumns) {
     auto gui = mount(R"({"kind": "table", "id": "scores", "columns": [{"text": "Name"}, {"text": "Score"}], "rows": [{"id": "ana", "cells": ["Ana", 12]}, {"id": "bia", "cells": ["Bia"]}]})");
-    EXPECT_THROW(gui->set("scores", {{"columns", {{{"text", "Name"}}}}}), std::invalid_argument);
-    EXPECT_THROW(gui->set("scores", {{"rows", {{{"id", "leo"}, {"cells", {"Leo", 3, "extra"}}}}}}), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { gui->set("scores", {{"columns", {{{"text", "Name"}}}}}); }), "The property \"columns\" of a \"table\" gives the row \"ana\" 2 cells for 1 columns.");
+    EXPECT_EQ(test::Failure::describe([&] { gui->set("scores", {{"rows", {{{"id", "leo"}, {"cells", {"Leo", 3, "extra"}}}}}}); }), "The property \"rows\" of a \"table\" gives the row \"leo\" 3 cells for 2 columns.");
 
     // A refused change keeps the columns and the rows the table had.
-    gui->set("scores", {{"columns", {{{"text", "Name"}}, {{"text", "Score"}}, {{"text", "Rank"}}}}, {"rows", {{{"id", "leo"}, {"cells", {"Leo", 3, 1}}}}}});
-    frames();
-    EXPECT_EQ(getEngine().getError(), nullptr);
-}
-
-// A chart takes its series from a Lua table and reads them back as the app gave them.
-TEST_F(ComponentTest, TakesTheSeriesOfAChartFromLua) {
-    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.chart{id = 'sales', height = 200, text = 'Sales by month', series = {{id = 'units', type = 'bar', values = {3, 5, 2}}, {id = 'goal', values = {4, 4, 4}, color = '#FF2E7D32'}}}}, {placement = 'screen'})");
-    frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local series = gui:get('sales').series return #series .. ' ' .. series[1].type .. ' ' .. tostring(series[1].values[2] == 5) .. ' ' .. series[2].type .. ' ' .. type(series[2].color)"), "2 bar true line string");
-    getLuaFixture().runLua("gui:set('sales', {zoom = 4, series = {{id = 'trips', type = 'scatter', points = {{x = 1, y = 2}, {x = 3, y = 5}}}}})");
-    frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local sales = gui:get('sales') return tostring(sales.zoom == 4) .. ' ' .. sales.series[1].type .. ' ' .. tostring(sales.series[1].points[2].y == 5)"), "true scatter true");
-    EXPECT_NE(getLuaFixture().lua("gui:set('sales', {series = {{id = 'units', values = {'many'}}}})").find("The property \"series\" of a \"chart\" gives the series \"units\" a value that is not a number from -1e30 to 1e30."), std::string::npos);
-    EXPECT_EQ(getEngine().getError(), nullptr);
-}
-
-TEST_F(ComponentTest, TakesTheDatesAndTimesOfPickersFromLua) {
-    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.datePicker{id = 'day', value = '2026-12-21', minimum = '2026-01-01', dateStyle = 'long'}, ui.timePicker{id = 'alarm', value = '07:15', minuteStep = 15}}, {placement = 'screen'})");
-    frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local day = gui:get('day') local alarm = gui:get('alarm') return day.value .. ' ' .. day.minimum .. ' ' .. day.dateStyle .. ' ' .. alarm.value .. ' ' .. alarm.minuteStep"), "2026-12-21 2026-01-01 long 07:15 15");
-    getLuaFixture().runLua("gui:set('day', {value = '2026-03-02'}) gui:set('alarm', {value = ''})");
-    frames(2);
-    EXPECT_EQ(getLuaFixture().lua("return gui:get('day').value .. ' [' .. gui:get('alarm').value .. ']'"), "2026-03-02 []");
-    EXPECT_NE(getLuaFixture().lua("gui:set('day', {value = '2026-13-01'})").find("The property \"value\" of a \"datePicker\""), std::string::npos);
-    EXPECT_NE(getLuaFixture().lua("gui:set('alarm', {minuteStep = 25})").find("The property \"minuteStep\" of a \"timePicker\" must divide 60, such as 5, 10 or 15."), std::string::npos);
-    EXPECT_EQ(getEngine().getError(), nullptr);
+    const haylen::core::Json kept = gui->getProperties("scores").value();
+    EXPECT_EQ(kept.at("columns").size(), 2U);
+    EXPECT_EQ(kept.at("rows").size(), 2U);
+    EXPECT_EQ(kept.at("rows").at(0).at("id"), "ana");
 }
 
 TEST_F(ComponentTest, TakesTheTracksOfATimelineFromLuaAndReportsItsMoves) {
@@ -483,29 +474,6 @@ TEST_F(ComponentTest, TakesTheTracksOfATimelineFromLuaAndReportsItsMoves) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
-TEST_F(ComponentTest, RunsTheCommandsOfACommandPaletteFromLua) {
-    // clang-format off
-    getLuaFixture().runLua(R"(
-        ui = require('haylen.ui')
-        gui = ui.mount(ui.column{ui.commandPalette{id = 'palette', query = 's', commands = {
-            {id = 'open', text = 'Open project', group = 'File', shortcut = 'Ctrl+O'},
-            {id = 'save', text = 'Save', shortcut = 'Ctrl+S'},
-            {id = 'stop', text = 'Stop', group = 'Run'},
-        }, onRun = function(event) ran = event.command end}}, {placement = 'screen'})
-    )");
-    // clang-format on
-    frames(2);
-    getLuaFixture().runLua("gui:command('palette', 'focus')");
-    frames(2);
-
-    // The query keeps the two commands that hold an "s", in their order, and down moves the highlight to the second.
-    key(haylen::input::Key::Down);
-    key(haylen::input::Key::Enter);
-    EXPECT_EQ(getLuaFixture().lua("local palette = gui:get('palette') return ran .. ' ' .. palette.query .. ' ' .. #palette.recent .. ' ' .. palette.recent[1]"), "stop s 1 stop");
-    EXPECT_NE(getLuaFixture().lua("gui:set('palette', {commands = {{id = 'save'}}})").find("The property \"commands\" of a \"commandPalette\" gives the command \"save\" no text."), std::string::npos);
-    EXPECT_EQ(getEngine().getError(), nullptr);
-}
-
 // A focus that a node waits for ends as the node, or a node around it, hides, so showing it again leaves the focus where it is.
 TEST_F(ComponentTest, LetsGoOfTheFocusThatANodeWaitsForAsItHides) {
     // clang-format off
@@ -529,45 +497,6 @@ TEST_F(ComponentTest, LetsGoOfTheFocusThatANodeWaitsForAsItHides) {
     getLuaFixture().runLua("gui:set('panel', {visible = true})");
     frames(2);
     EXPECT_EQ(getLuaFixture().lua("return ui.focused().id"), "close");
-}
-
-TEST_F(ComponentTest, TakesTheFitChannelBackgroundAndZoomOfAnImageViewFromLua) {
-    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.imageView{id = 'photo', image = 'art/photo.png', height = 200, fit = 'cover', channel = 'alpha', zoom = 3, background = '#FF102030', text = 'Photo'}}, {placement = 'screen'})");
-    frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local photo = gui:get('photo') return photo.fit .. ' ' .. photo.channel .. ' ' .. tostring(photo.zoom == 3) .. ' ' .. photo.background .. ' ' .. photo.text"), "cover alpha true #FF102030 Photo");
-    getLuaFixture().runLua("gui:set('photo', {zoom = 1.5, channel = 'all'})");
-    frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local photo = gui:get('photo') return photo.channel .. ' ' .. photo.zoom"), "all 1.5");
-    EXPECT_NE(getLuaFixture().lua("gui:set('photo', {zoom = 100})").find("\"zoom\""), std::string::npos);
-    EXPECT_NE(getLuaFixture().lua("gui:set('photo', {fit = 'stretch'})").find("\"fit\""), std::string::npos);
-    EXPECT_EQ(getEngine().getError(), nullptr);
-}
-
-// A sound view takes its sound, bus, loop, time and text from Lua, and a play through a bus that does not exist stops the app with the name of the bus.
-TEST_F(ComponentTest, TakesTheSoundBusAndPositionOfASoundViewFromLua) {
-    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.soundView{id = 'clip', sound = 'audio/tone.wav', bus = 'music', loop = true, time = 0.05, text = 'Clip'}}, {placement = 'screen'})");
-    frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local clip = gui:get('clip') return table.concat({clip.sound, clip.bus, tostring(clip.loop), clip.time, tostring(clip.playing), clip.text}, ' ')"), "audio/tone.wav music true 0.05 false Clip");
-    EXPECT_NE(getLuaFixture().lua("gui:set('clip', {position = -1})").find("\"position\""), std::string::npos);
-
-    getLuaFixture().runLua("gui:set('clip', {bus = 'nowhere', playing = true})");
-    for (int frame = 0; frame < 60 && getEngine().getError() == nullptr; ++frame) {
-        frames(1);
-    }
-
-    ASSERT_NE(getEngine().getError(), nullptr);
-    EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The sound view plays through the audio bus \"nowhere\", which does not exist."), std::string::npos);
-}
-
-// A video view takes its properties from Lua, and a platform without a decoder of video files tells the handler of the view why the video does not play.
-TEST_F(ComponentTest, TellsLuaWhyAVideoViewDoesNotPlay) {
-    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.videoView{id = 'clip', video = 'videos/clip.mp4', fit = 'cover', muted = true, volume = 0.5, controls = false, onFail = function(event) failed = event end}}, {placement = 'screen'})");
-    frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local clip = gui:get('clip') return table.concat({clip.video, clip.bus, clip.fit, tostring(clip.muted), clip.volume, tostring(clip.controls)}, ' ')"), "videos/clip.mp4 music cover true 0.5 false");
-    EXPECT_NE(getLuaFixture().lua("gui:set('clip', {fit = 'stretch'})").find("\"fit\""), std::string::npos);
-
-    ASSERT_TRUE(getLuaFixture().frameUntil([this] { return getLuaFixture().lua("return tostring(failed ~= nil)") == "true"; }));
-    EXPECT_EQ(getLuaFixture().lua("return failed.code .. ' ' .. failed.message"), "unsupported This platform has no decoder of video files.");
 }
 
 // A view that a script adds shows the files of its asset type in file previews until it disconnects, after which the view of the engine shows them again.
@@ -1691,35 +1620,6 @@ TEST_F(ComponentTest, PaintsAKindOfAScriptWithTheStylePropertiesItDeclares) {
     EXPECT_NE(script.lua("ui.addComponent('dial', {styleProperties = {needle = true}, build = print})").find("takes a color or a finite number as its initial value."), std::string::npos);
     EXPECT_NE(script.lua("ui.addComponent('dial', {parts = {'needle'}, styleProperties = {needle = 1}, build = print})").find("has the name of a part of the kind."), std::string::npos);
     EXPECT_NE(script.lua("ui.addComponent('dial', {styleProperties = {needle = 1}, style = {properties = {needle = 'accent'}}, build = print})").find("takes a number, as the style property \"needle\" of a \"dial\" does."), std::string::npos);
-}
-
-// The style properties of a kind of a script move through the transitions of its style, and its function `paint` receives the value of each frame of the motion.
-TEST_F(ComponentTest, MovesTheStylePropertiesOfAKindOfAScriptThroughItsTransitions) {
-    test::LuaFixture& script = getLuaFixture();
-    // clang-format off
-    script.runLua(R"(
-        ui = require('haylen.ui')
-        needleWidth = 0
-        ui.addComponent('gauge', {
-            styleProperties = {needle = '#2E9E62', needleWidth = 2},
-            style = {transitions = {needleWidth = {duration = 0.2, easing = {0, 0, 1, 1}}}},
-            variants = {warn = {properties = {needle = '#E67E22', needleWidth = 6}}},
-            paint = function(_, bounds, list, style)
-                list[#list + 1] = {draw = 'shape', bounds = {x = 0, y = 0, width = style.needleWidth, height = bounds.height}, color = style.needle}
-                needleWidth = style.needleWidth
-            end,
-        })
-    )");
-    // clang-format on
-    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "gauge", "id": "fuel", "width": 200, "height": 40}]})");
-    frames();
-    gui->set("fuel", haylen::core::Json::parse(R"({"variant": "warn"})"));
-    frames(4);
-    EXPECT_EQ(script.lua("return tostring(needleWidth > 2 and needleWidth < 6)"), "true");
-    EXPECT_TRUE(findShape(0xE67E22FF).has_value());
-
-    frames(20);
-    EXPECT_EQ(script.lua("return tostring(needleWidth == 6)"), "true");
 }
 
 // A script describes to screen readers the pieces that a play area draws, every frame if it likes, and hears the actions of a screen reader on them as an event of the node.

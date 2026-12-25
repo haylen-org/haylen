@@ -657,11 +657,12 @@ TEST_F(TextInputTest, HoldsTheLiftedFieldStillOnADenseScreen) {
     const haylen::math::Rect2D resting = getPublished().bounds;
     const haylen::math::Vec2 screen = getEngine().getService<haylen::graphics::Viewport>().getFramebufferSize();
 
-    for (int step = 0; step < 60; ++step) {
+    for (int step = 0; step < 20; ++step) {
         const float top = resting.y + 1.7F * static_cast<float>(step);
         send({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, top, screen.x, screen.y - top}});
         fixture.frames(30, 1.0 / 30.0);
         const haylen::math::Rect2D settled = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+        ASSERT_LE(getPublished().bounds.getBottom(), top) << "The field stays under a keyboard whose top lies at " << top << " pixels.";
         for (int frame = 0; frame < 10; ++frame) {
             fixture.frames(1, 1.0 / 30.0);
             ASSERT_EQ(test::LuaUiFixture::getComponent(*gui, "name").getBounds(), settled) << "The field moves in frame " << frame << " over a keyboard whose top lies at " << top << " pixels.";

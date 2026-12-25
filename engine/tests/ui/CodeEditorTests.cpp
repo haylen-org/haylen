@@ -22,6 +22,7 @@
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "runtime/headless/TextInput.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/Failure.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -323,13 +324,13 @@ TEST_F(CodeEditorTest, ComparesSideBySide) {
 // The language, the marks, the decorations, the comparison and the folds refuse what they cannot read with a sentence that names the property or the command.
 TEST_F(CodeEditorTest, RefusesWhatItCannotRead) {
     auto gui = mountEditor({});
-    EXPECT_THROW(gui->set("editor", {{"codeLanguage", "cobol"}}), std::invalid_argument);
-    EXPECT_THROW(gui->set("editor", {{"markers", core::Json::array({{{"line", 0}}})}}), std::invalid_argument);
-    EXPECT_THROW(gui->set("editor", {{"markers", core::Json::array({{{"line", 1}, {"kind", "note"}}})}}), std::invalid_argument);
-    EXPECT_THROW(gui->set("editor", {{"decorations", core::Json::array({{{"line", 1}, {"from", 3}}})}}), std::invalid_argument);
-    EXPECT_THROW(run(*gui, "fold", {{"line", 0}}), std::invalid_argument);
-    EXPECT_THROW(gui->set("editor", {{"compare", {{"text", "a"}, {"view", "split"}}}}), std::invalid_argument);
-    EXPECT_THROW(gui->set("editor", {{"compare", {{"view", "inline"}}}}), std::invalid_argument);
+    EXPECT_EQ(test::Failure::describe([&] { gui->set("editor", {{"codeLanguage", "cobol"}}); }), "The property \"codeLanguage\" of a \"codeEditor\" names the built-in rules \"lua\", \"json\" or \"shader\", or is a table of rules.");
+    EXPECT_EQ(test::Failure::describe([&] { gui->set("editor", {{"markers", core::Json::array({{{"line", 0}}})}}); }), "The property \"markers\" of a \"codeEditor\" takes the number of a line from 1 in \"line\" of every mark.");
+    EXPECT_EQ(test::Failure::describe([&] { gui->set("editor", {{"markers", core::Json::array({{{"line", 1}, {"kind", "note"}}})}}); }), "The property \"markers\" of a \"codeEditor\" takes \"breakpoint\", \"bookmark\", \"error\", \"warning\" or \"information\" in \"kind\" of every mark.");
+    EXPECT_EQ(test::Failure::describe([&] { gui->set("editor", {{"decorations", core::Json::array({{{"line", 1}, {"from", 3}}})}}); }), "The property \"decorations\" of a \"codeEditor\" takes both \"from\" and \"to\" of a decoration, with \"to\" from \"from\" on, or neither.");
+    EXPECT_EQ(test::Failure::describe([&] { run(*gui, "fold", {{"line", 0}}); }), "The \"fold\" command of a \"codeEditor\" takes a table with \"line\", the number of a line from 1.");
+    EXPECT_EQ(test::Failure::describe([&] { gui->set("editor", {{"compare", {{"text", "a"}, {"view", "split"}}}}); }), "The property \"compare\" of a \"codeEditor\" must be a table such as {text = 'the text before', view = 'sideBySide'}, with the view \"inline\" or \"sideBySide\", or false.");
+    EXPECT_EQ(test::Failure::describe([&] { gui->set("editor", {{"compare", {{"view", "inline"}}}}); }), "The property \"compare\" of a \"codeEditor\" must be a table such as {text = 'the text before', view = 'sideBySide'}, with the view \"inline\" or \"sideBySide\", or false.");
 }
 
 // A frame that draws the colored lines, the marks, the brackets and the minimap that the frame before drew allocates nothing.

@@ -269,10 +269,18 @@ TEST_F(TextSessionTest, BlinksTheCaretWithoutAllocating) {
     ui.frames(2);
     static_cast<void>(focus(*gui, "name"));
     ui.frames(120);
+    const DrawList& caret = test::UiFixture::getComponent(*gui, "name").getLayer(PaintLayer::Caret);
+    int lit = 0;
 
     const test::AllocationTracker tracker;
-    ui.frames(150);
+    for (int frame = 0; frame < 150; ++frame) {
+        ui.frames(1);
+        lit += caret.getDraws().count<graphics2d::DrawList2D::Shape>() > 0U ? 1 : 0;
+    }
+
     EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_GT(lit, 0);
+    EXPECT_LT(lit, 150);
 }
 
 } // namespace haylen::ui
