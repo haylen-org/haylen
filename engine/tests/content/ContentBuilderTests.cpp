@@ -170,6 +170,23 @@ TEST_F(ContentBuilderTest, BuildsTheShardsOfALargerTargetAgainForASmallerOne) {
     EXPECT_EQ(next.statistics.newChunks, 0U);
 }
 
+// A file of at most a sixteenth of the target that splits into chunks goes whole into the shard that its first chunk starts in, which passes its target for it, so an app that reads the file opens one shard.
+TEST_F(ContentBuilderTest, KeepsASmallFileOfSeveralChunksInOneShard) {
+    constexpr std::size_t kSmallFile = 5 * kMegabyte / 4;
+    constexpr std::uint64_t kTarget = 16 * kSmallFile;
+    // The large file leaves room in the shard for the small one without its end.
+    const Files files{{"content/a.bin", test::TestFiles::randomBytes(kTarget - kSmallFile + kMegabyte / 16, 1)}, {"content/b.bin", test::TestFiles::randomBytes(kSmallFile, 2)}};
+    const ContentBuilder::Result result = build(directory.getPath(), files, nullptr, kTarget);
+
+    const Catalog catalog = Catalog::parse(result.catalog, result.shards.size());
+    const Catalog::File small = test::CatalogFiles::find(catalog, "content/b.bin");
+    ASSERT_GE(small.partCount, 2U);
+    EXPECT_GT(result.shards.front().fileSize, kTarget);
+    for (std::uint64_t part = 0; part < small.partCount; ++part) {
+        EXPECT_EQ(catalog.getChunk(catalog.getPart(small.firstPart + part).chunk).shard, 0U);
+    }
+}
+
 TEST_F(ContentBuilderTest, ClosesShardsNearTheirTarget) {
     // No chunk of these files is larger than the target, so every shard stays within it.
     const std::uint64_t target = 3 * kMegabyte / 2;
