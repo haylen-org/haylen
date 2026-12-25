@@ -6,7 +6,7 @@ inputs:
     description: The name of the artifact, or a pattern of names that a job takes, such as "apple-slice-*".
     required: true
   folder:
-    description: The folder of the SDK that the job hands over, or the files and folders of a program, one on each line.
+    description: The folder of the SDK that the job hands over, or the files and folders of a program, one on each line, where a `*` stands for any part of a name. A line that names nothing fails the job.
     default: ""
   upload:
     description: Whether the job hands over the SDK it built instead of taking SDKs.
@@ -21,7 +21,13 @@ runs:
       shell: bash
       env:
         PATHS: ${{ inputs.folder }}
-      run: printf '%s' "$PATHS" | tar -cf "${{ inputs.name }}.tar" -T -
+      run: |
+        while IFS= read -r pattern; do
+          if [ -n "$pattern" ] && ! compgen -G "$pattern"; then
+            echo "::error::The job hands over \"$pattern\", which it did not build." >&2
+            exit 1
+          fi
+        done <<< "$PATHS" | tar -cf "${{ inputs.name }}.tar" -T -
 
     - name: Hand the SDK to the other jobs
       if: inputs.upload == 'true'

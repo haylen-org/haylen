@@ -1,17 +1,16 @@
 # A link of a large program takes several times the memory of a compile, and the sanitizers, link-time optimization and the full debug information take more again, so Ninja runs the links of the build in a pool of their own whose size the memory of this machine bounds, while the compiles keep every job of the build.
 set(HAYLEN_LINK_JOBS "" CACHE STRING "The links that Ninja runs at once, or empty for as many as the memory of this machine holds for the kind of build.")
 
-# The memory in mebibytes that one link of the largest programs takes in each kind of build: the peak that `docs/tools/build.md` measures with a third more for the compiles that run beside it, rounded up to a whole gibibyte.
+# The memory in mebibytes that one link of the largest programs takes in each kind of build: the peak that `docs/tools/build.md` measures with a third more for the compiles that run beside it, rounded up to a whole gibibyte. A link with AddressSanitizer counts what it takes with the full debug information whatever the tree holds, so a machine of 16 GB, such as a hosted runner, links the two test programs one after the other.
 if(HAYLEN_DEBUG_INFO STREQUAL "FULL" AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
   set(haylen_full_debug_info ON)
 else()
   set(haylen_full_debug_info OFF)
 endif()
-if(HAYLEN_SANITIZERS STREQUAL "ADDRESS" OR HAYLEN_BUILD_FUZZERS)
+if(HAYLEN_SANITIZERS STREQUAL "ADDRESS" OR (HAYLEN_BUILD_FUZZERS AND haylen_full_debug_info))
+  set(haylen_link_memory 9216)
+elseif(HAYLEN_BUILD_FUZZERS)
   set(haylen_link_memory 7168)
-  if(haylen_full_debug_info)
-    set(haylen_link_memory 9216)
-  endif()
 elseif(HAYLEN_SANITIZERS STREQUAL "THREAD")
   set(haylen_link_memory 4096)
 elseif(HAYLEN_LINK_TIME_OPTIMIZATION AND CMAKE_BUILD_TYPE STREQUAL "Release")

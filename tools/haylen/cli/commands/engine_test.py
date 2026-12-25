@@ -7,6 +7,7 @@ from haylen.cli.command_session import CommandSession
 from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
+from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_gpu_tests import AndroidGpuTests
 from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.apple_device_gpu_tests import AppleDeviceGpuTests
@@ -64,12 +65,12 @@ class EngineTestCommand(Command):
         parser.add_argument(
             "--build-only",
             action="store_true",
-            help='Build the GPU tests of an Apple simulator, Mac Catalyst or the web and run none, such as before a Mac that several runs share takes its simulators for the tests, or before several machines run the shards of the web. It takes "--gpu" with "--target" and "--config".',
+            help='Build the engine tests of this machine and run only those that read their build tree, before several machines run the shards of the others, with "--config", "--sanitizer" and "--cmake-target". With "--gpu", "--target" and "--config" build the GPU tests of an Apple simulator, Mac Catalyst or the web and run none, such as before a Mac that several runs share takes its simulators for the tests.',
         )
         parser.add_argument(
             "--run-only",
             action="store_true",
-            help='Run the GPU tests of this machine or of the web that are built already, here or on a machine that handed them over, and build nothing. It takes "--gpu" with "--config" and "--graphics-api", and with "--target web" also "--shard".',
+            help='Run the engine tests of this machine that are built already, here or on a machine that handed them over, and build nothing, with "--config", "--sanitizer" and "--shard". With "--gpu" run the GPU tests of this machine or of the web so, with "--config" and "--graphics-api", and with "--target web" also "--shard".',
         )
         parser.add_argument(
             "--graphics-api",
@@ -118,6 +119,9 @@ class EngineTestCommand(Command):
             raise UnsupportedTargetError(
                 'The option "--shard" splits the engine tests of this machine, or the checks or the GPU tests of the web, so it takes neither the GPU tests of another target, "--port" nor a "--target" other than a desktop or "web".'
             )
+        # The engine tests of this machine build and run apart too, with the options that name their tree.
+        if (arguments.build_only or arguments.run_only) and target == Host.system() and not gpu:
+            return self.run_apart(arguments, context)
         if arguments.build_only:
             others = (
                 arguments.graphics_api
@@ -131,7 +135,7 @@ class EngineTestCommand(Command):
             )
             if (target not in AppleGpuTests.SLICES and target != "web") or not arguments.gpu or others or arguments.shard or arguments.run_only:
                 raise UnsupportedTargetError(
-                    'The option "--build-only" builds the GPU tests of an Apple simulator, Mac Catalyst or the web, so it takes "--gpu" with "--target" and "--config", and no option of the tests that run.'
+                    'The option "--build-only" builds the engine tests of this machine, or with "--gpu", "--target" and "--config" the GPU tests of an Apple simulator, Mac Catalyst or the web, so it takes no option of the tests that run.'
                 )
             tree = WebGpuTests(context).build(arguments.config) if target == "web" else AppleGpuTests(context).build(target, arguments.config)
             context.terminal.success(f"Built the GPU tests of {target}.")
@@ -140,7 +144,7 @@ class EngineTestCommand(Command):
             others = arguments.device or arguments.sanitizer or arguments.port or arguments.gltf or arguments.libraries or arguments.dynamic_runtime or arguments.browser != "chrome"
             if target not in ("web", Host.system()) or not arguments.gpu or others:
                 raise UnsupportedTargetError(
-                    'The option "--run-only" runs the GPU tests of this machine or of the web that are built already, so it takes "--gpu" with "--config" and "--graphics-api", with "--target web" also "--shard", and no other option.'
+                    'The option "--run-only" runs the engine tests of this machine that are built already, or with "--gpu" the GPU tests of this machine or of the web, so with "--gpu" it takes "--config" and "--graphics-api", with "--target web" also "--shard", and no other option.'
                 )
             if target != "web":
                 return DesktopGpuTests(context).run_built(arguments.config, arguments.graphics_api)
@@ -188,6 +192,18 @@ class EngineTestCommand(Command):
         if gpu:
             return DesktopGpuTests(context).run(arguments.config, arguments.sanitizer, arguments.graphics_api)
         return EngineTests(context).run(arguments.config, arguments.sanitizer, arguments.cmake_target or [], arguments.shard)
+
+    @staticmethod
+    def run_apart(arguments: argparse.Namespace, context: ToolingContext) -> Mapping[str, object]:
+        """Builds the engine tests of this machine without running their shards, or runs the ones that are built already."""
+        others = arguments.device or arguments.port or arguments.gltf or arguments.libraries or arguments.dynamic_runtime or arguments.browser != "chrome"
+        if others or (arguments.build_only and (arguments.run_only or arguments.shard)) or (arguments.run_only and arguments.cmake_target):
+            raise UnsupportedTargetError(
+                'The engine tests of this machine take "--build-only" with "--config", "--sanitizer" and "--cmake-target", or "--run-only" with "--config", "--sanitizer" and "--shard", and no other option.'
+            )
+        if arguments.build_only:
+            return EngineTests(context).build(arguments.config, arguments.sanitizer, arguments.cmake_target or [])
+        return EngineTests(context).run_built(arguments.config, arguments.sanitizer, arguments.shard)
 
     @staticmethod
     def run_browser(arguments: argparse.Namespace, session: CommandSession, gpu: bool) -> Mapping[str, object]:

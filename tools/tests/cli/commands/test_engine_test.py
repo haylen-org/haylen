@@ -47,12 +47,16 @@ class EngineTestCommandTest:
         refusals.append((["--port", "--gpu"], 'The option "--port" builds the test port for this machine, so it takes neither "--gpu"'))
         refusals += [(["--gltf", *words], 'The option "--gltf" runs the proof of glTF alone on this machine') for words in (["--gpu"], ["--target", "web"], ["--sanitizer", "address"])]
         refusals += [
-            (["--build-only", *words], 'The option "--build-only" builds the GPU tests of an Apple simulator')
+            (["--build-only", *words], 'The option "--build-only" builds the engine tests of this machine, or with "--gpu"')
             for words in (["--gpu"], ["--target", "catalyst"], ["--gpu", "--target", "catalyst", "--graphics-api", "metal"], ["--gpu", "--target", "web", "--shard", "1/2"])
         ]
         refusals += [
-            (["--run-only", *words], 'The option "--run-only" runs the GPU tests of this machine or of the web')
-            for words in ([], ["--target", "web"], ["--gpu", "--target", "catalyst"], ["--gpu", "--sanitizer", "address"])
+            (["--run-only", *words], 'The option "--run-only" runs the engine tests of this machine that are built already, or with "--gpu"')
+            for words in (["--target", "web"], ["--gpu", "--target", "catalyst"], ["--gpu", "--sanitizer", "address"])
+        ]
+        refusals += [
+            (words, 'The engine tests of this machine take "--build-only" with "--config"')
+            for words in (["--build-only", "--run-only"], ["--build-only", "--shard", "1/2"], ["--run-only", "--cmake-target", "haylen-tests"], ["--run-only", "--port"])
         ]
         for words, reason in refusals:
             with pytest.raises(UnsupportedTargetError, match=reason):
@@ -118,6 +122,27 @@ class EngineTestCommandTest:
         EngineTestCommandTest.run(tmp_path, "--sanitizer", "address", "--shard", "2/4")
         assert called == [("address", [], SuiteShard(2, 4))]
         assert SuiteShard(2, 4).ctest_arguments() == ["--tests-information", "2,,4"]
+
+    def test_the_machines_that_run_the_shards_leave_the_tests_of_the_build_tree_to_the_one_that_built_it(self, tmp_path, monkeypatch):
+        built = []
+        monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path)
+        monkeypatch.setattr(EngineTree, "ensure", lambda self, command, env=None: None)
+        monkeypatch.setattr(EngineTree, "command", lambda self, configuration, *options: ["cmake", *options])
+        monkeypatch.setattr(EngineTree, "build", lambda self, targets, configuration, *arguments: built.append(list(targets)))
+        monkeypatch.setattr(type(BuildTools.CTEST), "require", lambda self: Path(self.name))
+        words = ("--sanitizer", "thread")
+        with pytest.raises(BuildError, match='Build them with "haylen engine test --build-only"'):
+            EngineTestCommandTest.run(tmp_path, *words, "--run-only", "--shard", "1/2")
+
+        programs = tmp_path / EngineTree.host_name("Debug", "thread") / "bin"
+        programs.mkdir(parents=True)
+        for name in EngineTests.TARGETS:
+            (programs / Host.executable(name)).touch()
+        [building] = EngineTestCommandTest.run(tmp_path, *words, "--build-only", "--cmake-target", "haylen-tests").commands
+        [running] = EngineTestCommandTest.run(tmp_path, *words, "--run-only", "--shard", "1/2").commands
+        assert built == [["haylen-tests"]]
+        assert building[-2:] == ["--tests-regex", EngineTests.TREE_TESTS]
+        assert running[-4:] == ["--exclude-regex", EngineTests.TREE_TESTS, "--tests-information", "1,,2"]
 
     def test_the_gpu_tests_of_the_web_build_once_and_run_in_shards(self, tmp_path, monkeypatch):
         called = []

@@ -689,13 +689,14 @@ Several trees, such as the worktrees of one machine, share the objects of a cach
 
 A link of a large program takes several times the memory of a compile, such as `haylen-lua-tests`, which links the engine, the Lua layer and every test. AddressSanitizer, ThreadSanitizer, link-time optimization and the full debug information take more again. So a Ninja build runs its compiles with every job that `--jobs` gives it, and its links in the pool `haylen-link`, which `engine/cmake/haylen-link-jobs.cmake` defines through `JOB_POOLS` and `CMAKE_JOB_POOL_LINK`. The pool holds every link of a program, a shared library or a static library of the engine and its dependencies, the tests, the benchmarks and the tools.
 
-The configure sizes the pool. It divides the memory of the machine, which `cmake_host_system_information` reads, by the memory of one link of the kind of build, and keeps one link at least. The memory of one link is the peak of the largest link of that kind with a third more for the compiles that run beside it, rounded up to a whole gibibyte. The cache variable `HAYLEN_LINK_JOBS` sets the count instead. The Xcode and Visual Studio generators have no pools, so they ignore it.
+The configure sizes the pool. It divides the memory of the machine, which `cmake_host_system_information` reads, by the memory of one link of the kind of build, and keeps one link at least. The memory of one link is the peak of the largest link of that kind with a third more for the compiles that run beside it, rounded up to a whole gibibyte. A link with AddressSanitizer counts the 9 GiB of the full debug information in every tree, so a machine of 16 GB links one test program at a time, since a hosted runner that runs out of memory loses its whole job, which costs more than a slower link. The cache variable `HAYLEN_LINK_JOBS` sets the count instead. The Xcode and Visual Studio generators have no pools, so they ignore it.
 
 A Release link of thin LTO through lld is the exception, on Linux, Android and the web. It takes every processor by itself and leaves the code of the engine in [the cache of thin LTO](#the-cache-of-thin-lto) for the next program, so these links run one after another whatever the memory of the machine.
 
 | Kind of build | Largest link | Peak | Memory of one link |
 | --- | --- | --- | --- |
-| AddressSanitizer and UndefinedBehaviorSanitizer, or the fuzzers, with `HAYLEN_DEBUG_INFO` set to `LINES` | `haylen-lua-tests` | 5.0 GiB | 7 GiB |
+| AddressSanitizer and UndefinedBehaviorSanitizer with `HAYLEN_DEBUG_INFO` set to `LINES` | `haylen-lua-tests` | 5.0 GiB | 9 GiB |
+| The fuzzers with `LINES` | Each smaller than `haylen-lua-tests` | Below 5.0 GiB | 7 GiB |
 | AddressSanitizer and UndefinedBehaviorSanitizer, or the fuzzers, with the full debug information | `haylen-lua-tests` | 6.1 GiB | 9 GiB |
 | ThreadSanitizer | `haylen-lua-tests` | 2.8 GiB | 4 GiB |
 | Release with link-time optimization | `haylen-lua-tests` | 2.0 GiB | 3 GiB |
@@ -704,7 +705,7 @@ A Release link of thin LTO through lld is the exception, on Linux, Android and t
 
 The peaks come from lld 21 with Clang 21, and with GCC 15 for the trees of GCC, on Ubuntu on x86-64, measured as the largest resident memory of each link alone on a machine of 32 processors. A plain Debug link of `haylen-lua-tests` takes under a second with lld and about 15 seconds with GNU ld, and a link with AddressSanitizer about 3 seconds against a minute, while GNU ld takes up to half as much memory again.
 
-A machine of 16 GB, such as a hosted runner of continuous integration, therefore links two programs at a time with AddressSanitizer, one with AddressSanitizer and the full debug information, three with ThreadSanitizer and five in a plain Debug build. The [CI workflow](testing.md#the-compiler-cache) sets `HAYLEN_DEBUG_INFO` to `LINES`, so the objects that its compiler cache moves stay small.
+A machine of 16 GB, such as a hosted runner of continuous integration, therefore links one program at a time with AddressSanitizer, two of the fuzzers with `LINES`, three with ThreadSanitizer and five in a plain Debug build. The [CI workflow](testing.md#the-compiler-cache) sets `HAYLEN_DEBUG_INFO` to `LINES`, so the objects that its compiler cache moves stay small.
 
 ### The cache of thin LTO
 
