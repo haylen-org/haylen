@@ -1,10 +1,10 @@
-// Opens the page of the screens check in a headless browser over its debugging protocol, sets what the browser answers to the Window Management API, presses the key of the app that asks to see every screen and follows the log of the page, then prints what happened as JSON. With "granted" the app must see every screen, with "denied" the request must fail with the code "denied", and with "missing" the browser has no Window Management API and the request must fail with the code "unsupported".
+// Opens the page of the screens check in a headless browser over its debugging protocol, sets what the browser answers to the Window Management API, presses the key of the app that asks to see every screen and follows the log of the page, then prints what happened as JSON. The browser has two screens. With "granted" the app must see both, with "denied" the request must fail with the code "denied", and with "missing" the browser has no Window Management API and the request must fail with the code "unsupported".
 // Run it with Node: `node screens-check.mjs <debugging port> <page address> <granted|denied|missing>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class ScreensCheck {
     static kAnswers = {
-        granted: ["sees every screen", "The screens check sees every screen"],
+        granted: ["sees every screen", "The screens check sees every screen, 2 displays."],
         denied: ["refused", 'The screens check got the code "denied"'],
         missing: ["unsupported", 'The screens check got the code "unsupported"'],
     };

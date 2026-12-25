@@ -42,11 +42,11 @@ class OrientationCheck {
             await OrientationCheck.screenState(session, "hidden in landscape", false);
             let since = session.log.length;
             await session.pressLetter("p");
-            await session.stepOnLine("locked portrait", "locked portrait", { since });
+            await session.waitForLine("locked portrait", { since });
             await OrientationCheck.screenState(session, "shown for the lock", true, "portrait");
             since = session.log.length;
             await session.pressLetter("a");
-            await session.stepOnLine("turns freely", "lets the screen turn", { since });
+            await session.waitForLine("lets the screen turn", { since });
             await OrientationCheck.screenState(session, "hidden for any", false);
         }
 
