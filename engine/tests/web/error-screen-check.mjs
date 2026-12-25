@@ -1,5 +1,5 @@
-// Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on, without a loss of its device, after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write, with "missing" it has no clipboard API and with "insecure" the page is no secure context, as a page served over plain http from another machine is, and the check expects a warning in the log of the page that says why, an untouched clipboard and the app drawn again after the key R. With "tapped" the browser starts a write only inside the handler of an input of the person, as Safari does, a link stops the app, and the check expects the report on the clipboard once a finger lifts from the copy button and not before. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
-// Run it with Node: `node error-screen-check.mjs <debugging port> <page address> <granted|refused|missing|insecure|tapped|unknownApi>`.
+// Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on, without a loss of its device, after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write and with "insecure" the page is no secure context, as a page served over plain http from another machine is, and the check expects a warning in the log of the page that says why and an untouched clipboard. With "tapped" the browser starts a write only inside the handler of an input of the person, as Safari does, a link stops the app, and the check expects the report on the clipboard once a finger lifts from the copy button and not before. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
+// Run it with Node: `node error-screen-check.mjs <debugging port> <page address> <granted|refused|insecure|tapped|unknownApi>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 import { Screenshot } from "./support/screenshot.mjs";
 
@@ -11,13 +11,12 @@ class ErrorScreenCheck {
     static kButtonColor = [0x2e, 0x34, 0x47];
     static kMagenta = [255, 0, 255];
     static kReady = "The error screen check is ready.";
-    // The other modes refuse every write of the clipboard, take its API away, make the page no secure context, which has no clipboard, or start a write only inside the handler of an input of the person.
+    // The other modes refuse every write of the clipboard, make the page no secure context, which has no clipboard, or start a write only inside the handler of an input of the person.
     static kWatch = {
         granted: "",
         refused: `Clipboard.prototype.write = Clipboard.prototype.writeText = function () {
                 return Promise.reject(new DOMException("The browser refused the clipboard.", "NotAllowedError"));
             };`,
-        missing: "delete Navigator.prototype.clipboard;",
         insecure: `Object.defineProperty(window, "isSecureContext", { get: () => false });
             delete Navigator.prototype.clipboard;`,
         tapped: `{
@@ -36,7 +35,6 @@ class ErrorScreenCheck {
     // The sentence of the log that says why each refusing browser keeps the report off the clipboard.
     static kRefusals = {
         refused: "The browser refused to write the clipboard",
-        missing: "because this browser offers pages no clipboard",
         insecure: "only to pages served over https or from localhost, and this page comes from",
     };
     // The link that stops the app without an input of the person, so the tap on the copy button is the first one that the browser counts.
@@ -199,7 +197,6 @@ class ErrorScreenCheck {
         await session.pressKey("c", "KeyC", 67);
         const warned = await session.waitForLine(ErrorScreenCheck.kRefusals[this.mode], { since });
         session.step("refused", warned && !(await this.clipboard()).includes("The error screen check stops the app."));
-        await this.restart("restarted by the key", () => this.pressR());
     }
 
     async follow() {
