@@ -15,7 +15,7 @@
 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | **[KB-793 · O programa de uma superfície 3D simples só carrega o que ela usa](#kb-793)**<br>🟠 high · `task` · 6/10 | **[KB-639 · O recorte por alfa de uma superfície 3D difere da referência numa linha de pixels no Mesa de arm64 e na GPU do Mac pelo emulador](#kb-639)**<br>🟡 medium · `bug` · 4/10 | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 |
 | — | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
 | — | **[KB-796 · Menus, janelas, dicas e mensagens aparecem por cima de uma vista nativa e recebem os seus cliques](#kb-796)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
-| — | **[KB-797 · Filas de testes que rodam sozinhas no Windows, no Linux com Android e no Mac até segunda-feira](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
+| — | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
 | — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
 | — | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
 | — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
@@ -24443,7 +24443,7 @@ A leitura do código mostra que a dica de um controle, a imagem de um item arras
 
 ### KB-797
 
-- **Title:** Filas de testes que rodam sozinhas no Windows, no Linux com Android e no Mac até segunda-feira
+- **Title:** Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita
 - **Status:** doing
 - **Type:** chore
 - **Priority:** high
@@ -24452,16 +24452,16 @@ A leitura do código mostra que a dica de um controle, a imagem de um item arras
 
 #### Description
 
-Pedido do dono: alugar uma máquina Windows e uma Linux até segunda-feira, como já acontece com o Mac, para adiantar os testes que faltam, com os de celular entre eles. Ninguém acompanha as máquinas nesses dias, então o script não pode parar por erro e cada teste guarda o seu log.
+Pedido do dono: os testes que faltam adiantam até segunda-feira sem ninguém acompanhando, com um script que não para por erro e um log para cada teste. O custo de alugar mais máquinas para isso é alto, então elas não ficam ligadas.
 
-O Linux roda também o emulador Android. O Mac roda os simuladores do iPhone, do iPad e do Apple TV.
+O Mac alugado, que já está pago, roda uma fila com o engine, a web e os simuladores do iPhone, do Apple TV e do Vision Pro. A CI gratuita do GitHub roda o Linux, o Windows sem placa de vídeo, a web, os sanitizers, os fuzzers e o emulador Android. O que só uma placa AMD mostra fica para um lote curto e acompanhado.
 
 #### Acceptance criteria
 
-- [ ] Um trabalho que falha, trava ou enche o disco não para a fila, e a fila continua de onde estava quando a máquina reinicia, provado nas três máquinas com trabalhos feitos para isso.
+- [ ] Um trabalho que falha, trava ou enche o disco não para a fila, e a fila continua de onde estava quando a máquina reinicia, provado no Mac com trabalhos feitos para isso.
 - [ ] Cada trabalho guarda o seu log, o resultado, a duração e o nome de cada teste, e um resumo diz o que passou, o que falhou e o que não rodou.
-- [ ] As máquinas alugadas por hora terminam quando a fila acaba ou na segunda-feira às 04:00, com os resultados já copiados, e o `CLOUD.md` registra o custo e a prova do desligamento.
-- [ ] As linhas do quadro que as filas provaram estão marcadas, e cada falha tem a causa num card.
+- [ ] As runs da CI de Linux, Windows, web e Android começam na mesma hora que a fila, e o resultado de cada uma está lido.
+- [ ] As linhas do quadro que a fila e a CI provaram estão marcadas, e cada falha tem a causa num card.
 
 #### Attachments
 
