@@ -4,10 +4,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/input/Triggers.hpp"
 
 namespace haylen::input {
@@ -24,7 +24,7 @@ HaylenHandle TriggersService::add(std::string_view name, input::TriggerClient tr
 
     std::uint64_t id = 0;
     try {
-        id = triggers.add(std::string(name), press, engine->getKernel().getLifetimes().toLifetime(owner));
+        id = triggers.add(std::string(name), press, core::Owners(engine->getKernel()).toLifetime(owner));
     } catch (const std::invalid_argument& exception) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, exception.what());
     }

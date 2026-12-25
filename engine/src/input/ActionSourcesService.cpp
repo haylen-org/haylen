@@ -6,11 +6,11 @@
 #include <utility>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/input/ActionSources.hpp"
 
 namespace haylen::input {
@@ -24,7 +24,7 @@ HaylenHandle ActionSourcesService::add(const input::ActionSourcesClient::Descrip
 
     std::uint64_t id = 0;
     try {
-        id = sources.add(std::string(description.action), std::move(layouts), engine->getKernel().getLifetimes().toLifetime(owner));
+        id = sources.add(std::string(description.action), std::move(layouts), core::Owners(engine->getKernel()).toLifetime(owner));
     } catch (const std::invalid_argument& exception) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, exception.what());
     }

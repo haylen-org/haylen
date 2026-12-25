@@ -4,10 +4,10 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/input/GlyphSets.hpp"
 #include "haylen/input/Input.hpp"
 
@@ -18,7 +18,7 @@ HaylenHandle GlyphSetsService::add(input::GlyphSetClient set, HaylenOwner owner)
     // clang-format off
     core::Connection connection = input.getGlyphSets().add([set](const input::GlyphSets::Request& request) {
         return std::string(set.find({.binding = request.binding, .gamepad = request.gamepad, .labels = request.labels, .gamepadName = request.gamepadName}));
-    }, engine->getKernel().getLifetimes().toLifetime(owner));
+    }, core::Owners(engine->getKernel()).toLifetime(owner));
     // clang-format on
 
     std::erase_if(added, [](const auto& entry) { return !entry.second.isConnected(); });

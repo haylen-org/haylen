@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractEnums.hpp"
@@ -18,6 +17,7 @@
 #include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Playback.hpp"
@@ -32,7 +32,7 @@ void ActionMapsService::start(core::Engine& owner) {
 }
 
 HaylenHandle ActionMapsService::create(HaylenOwner owner, const ActionMapsClient::Devices& options) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     return entries.add(core::ContractError::asInvalidResult([&] { return maps.create(toDevices(options)); }), lifetime);
 }
 
@@ -42,7 +42,7 @@ HaylenHandle ActionMapsService::fromUser(std::uint32_t user, HaylenOwner owner) 
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The user {} was removed or its owner ended.", user));
     }
 
-    return entries.add(found->actions, engine->getKernel().getLifetimes().toLifetime(owner));
+    return entries.add(found->actions, core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 HaylenHandle ActionMapsService::fromInstance(HaylenInstance instance, HaylenOwner owner) {
@@ -50,7 +50,7 @@ HaylenHandle ActionMapsService::fromInstance(HaylenInstance instance, HaylenOwne
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The object is no action map. Pass an object of the registered type \"ActionMap\", such as the one that \"input.newActionMap\" returns.");
     }
 
-    return entries.add(static_cast<ActionMap*>(instance.pointer)->shared_from_this(), engine->getKernel().getLifetimes().toLifetime(owner));
+    return entries.add(static_cast<ActionMap*>(instance.pointer)->shared_from_this(), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 HaylenInstance ActionMapsService::getInstance(HaylenHandle map) {
@@ -248,7 +248,7 @@ void ActionMapsService::listen(HaylenHandle map, ActionEvent event, HaylenCallba
 
     ActionMap& found = require(map);
     const auto kind = core::ContractEnums::convert<ActionEvent>(event, "event of an action map");
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     static_cast<void>(found.on(kind, [held, map](const ActionMap::Edge& edge) {

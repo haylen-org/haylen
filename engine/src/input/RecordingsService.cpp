@@ -5,17 +5,17 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::input {
 
 HaylenHandle RecordingsService::create(HaylenOwner owner, const RecordingsClient::Options& options) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const core::AppConfig& config = engine->getConfig();
     Recording::Header header{.players = options.players, .identifier = config.identifier, .fixedRate = config.fixedRate, .data = std::string(options.data)};
     for (const HaylenString& button : options.buttons) {
@@ -26,7 +26,7 @@ HaylenHandle RecordingsService::create(HaylenOwner owner, const RecordingsClient
 }
 
 HaylenHandle RecordingsService::load(std::span<const std::byte> bytes, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const core::AppConfig& config = engine->getConfig();
     // clang-format off
     auto recording = core::ContractError::asInvalidResult([&] {

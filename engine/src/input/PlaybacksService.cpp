@@ -4,17 +4,17 @@
 #include <optional>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/input/Recording.hpp"
 #include "input/RecordingsService.hpp"
 
 namespace haylen::input {
 
 HaylenHandle PlaybacksService::create(HaylenHandle recording, HaylenOwner owner, const PlaybacksClient::Options& options) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     auto playback = std::make_shared<Playback>(recordings.require(recording));
     move(*playback, options.step);
     return entries.add(std::move(playback), lifetime);

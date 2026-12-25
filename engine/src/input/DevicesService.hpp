@@ -8,15 +8,12 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/input/DeviceClient.hpp"
 #include "haylen/input/DeviceState.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/DevicesProvider.hpp"
 #include "haylen/math/Vec4.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::input {
 class Input;
@@ -30,8 +27,8 @@ class DevicesService final : public input::DevicesProvider {
     explicit DevicesService(input::Input& target) noexcept : input(target) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(const core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     // Brings the devices that came, that left and the values that their plugins wrote into the input, which the input plugin does in the stage `haylen.stage.input`.
@@ -55,7 +52,7 @@ class DevicesService final : public input::DevicesProvider {
     [[nodiscard]] Entry& require(HaylenHandle device);
 
     input::Input& input;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::map<HaylenHandle, Entry> devices;
     std::vector<HaylenHandle> leaving;
     HaylenHandle next = 1;

@@ -4,10 +4,10 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Filters.hpp"
@@ -20,7 +20,7 @@ HaylenHandle FiltersService::add(input::FilterClient filter, HaylenOwner owner) 
     // clang-format off
     core::Connection connection = filters.add([filter, &app](const platform::Event& event) {
         return filter.filter(describe(event, app.getService<graphics::Viewport>()));
-    }, app.getKernel().getLifetimes().toLifetime(owner));
+    }, core::Owners(app.getKernel()).toLifetime(owner));
     // clang-format on
 
     std::erase_if(added, [](const auto& entry) { return !entry.second.isConnected(); });

@@ -7,7 +7,6 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -54,7 +53,7 @@ void DevicesService::update() {
 HaylenHandle DevicesService::add(input::DeviceClient device, const input::DevicesClient::Description& description, HaylenOwner owner) {
     const HaylenHandle id = next;
     input::DeviceState state = describe(id, description);
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const std::size_t count = state.controls.size();
     devices.emplace(id, Entry{.client = device, .owner = lifetime, .arriving = std::move(state)});
     ++next;

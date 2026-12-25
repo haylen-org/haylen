@@ -5,7 +5,6 @@
 #include <stdexcept>
 #include <string>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/input/Controls.hpp"
@@ -24,7 +23,7 @@ HaylenHandle VirtualGamepadsService::add(input::VirtualGamepadClient gamepad, co
         .rumble = [gamepad](float low, float high, float seconds) { gamepad.rumble(low, high, seconds); },
     };
     // clang-format on
-    return gamepads.add(std::move(added), lifetimes->toLifetime(owner));
+    return gamepads.add(std::move(added), owners->toLifetime(owner));
 }
 
 void VirtualGamepadsService::remove(HaylenHandle gamepad) {

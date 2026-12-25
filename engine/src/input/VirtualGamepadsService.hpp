@@ -1,16 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Owners.hpp"
 #include "haylen/input/Gamepads.hpp"
 #include "haylen/input/VirtualGamepadClient.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
 #include "haylen/input/VirtualGamepadsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::input {
 
@@ -20,8 +18,8 @@ class VirtualGamepadsService final : public input::VirtualGamepadsProvider {
     explicit VirtualGamepadsService(input::Gamepads& target) noexcept : gamepads(target) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(const core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(input::VirtualGamepadClient gamepad, const input::VirtualGamepadsClient::Description& description, HaylenOwner owner) override;
@@ -35,7 +33,7 @@ class VirtualGamepadsService final : public input::VirtualGamepadsProvider {
     void requireAdded(HaylenHandle gamepad) const;
 
     input::Gamepads& gamepads;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
 };
 
 } // namespace haylen::input

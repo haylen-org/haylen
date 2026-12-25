@@ -5,7 +5,6 @@
 #include <optional>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -15,6 +14,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -73,8 +73,8 @@ void InputPlugin::define(core::PluginDefinition& definition) {
 // The input follows the input section of `haylen.json` before any other plugin starts. What is held lets go before the app hears that the window lost the focus or that the app left the foreground, so nothing stays pressed while the app is away.
 void InputPlugin::start(core::Engine& owner) {
     engine = &owner;
-    devices.start(owner.getKernel().getLifetimes());
-    virtualGamepads.start(owner.getKernel().getLifetimes());
+    devices.start(core::Owners(owner.getKernel()));
+    virtualGamepads.start(core::Owners(owner.getKernel()));
     filters.start(owner);
     recognizers.start(owner);
     glyphSets.start(owner);

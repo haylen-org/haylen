@@ -8,7 +8,6 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -16,6 +15,7 @@
 #include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/input/Recognizers.hpp"
@@ -44,7 +44,7 @@ HaylenHandle RecognizersService::add(input::RecognizerClient recognizer, std::sp
 
     core::Connection connection;
     try {
-        connection = recognizers.add(std::move(entry), views, engine->getKernel().getLifetimes().toLifetime(owner));
+        connection = recognizers.add(std::move(entry), views, core::Owners(engine->getKernel()).toLifetime(owner));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
@@ -77,7 +77,7 @@ void RecognizersService::listen(HaylenCallback heard, HaylenOwner owner) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of the gestures needs a callback.");
     }
 
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     static_cast<void>(listeners.connect([held](const input::Gesture& gesture) {

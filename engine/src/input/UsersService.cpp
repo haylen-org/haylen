@@ -6,10 +6,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Input.hpp"
 
@@ -17,7 +17,7 @@ namespace haylen::input {
 
 // A pairing that another user holds fails as invalid, with the sentence that names the device and its user.
 std::uint32_t UsersService::add(const input::UsersClient::Pairing& pairing, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     try {
         return actions.getUsers().add(actions.create({}), toPairing(pairing), input, lifetime).id;
     } catch (const std::invalid_argument& error) {
