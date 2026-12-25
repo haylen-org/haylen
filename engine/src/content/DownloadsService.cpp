@@ -11,13 +11,14 @@
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
 
 namespace haylen::content {
 
-void DownloadsService::start(ContentManager& content, const core::LifetimesService& owners) noexcept {
+void DownloadsService::start(ContentManager& content, const core::Owners& value) noexcept {
     manager = &content;
-    lifetimes = &owners;
+    owners = value;
 }
 
 void DownloadsService::stop() {
@@ -58,7 +59,7 @@ void DownloadsService::prefetch(std::span<const HaylenString> paths, HaylenOwner
     std::vector<std::string> wanted;
     std::ranges::transform(paths, std::back_inserter(wanted), [](HaylenString path) { return std::string(core::ContractValues::fromC(path)); });
     // clang-format off
-    callbacks.begin(finished, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(finished, *owners, owner, [&](HaylenHandle pending) {
         const auto done = [this, pending](const core::Result<void, Error>& result) { finish(pending, result); };
         answer([&] { manager->prefetch(wanted, {}, done, alive.getLifetime()); });
     });
@@ -67,7 +68,7 @@ void DownloadsService::prefetch(std::span<const HaylenString> paths, HaylenOwner
 
 void DownloadsService::check(HaylenOwner owner, HaylenCallback checked) {
     // clang-format off
-    callbacks.begin(checked, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(checked, *owners, owner, [&](HaylenHandle pending) {
         const auto done = [this, pending](const core::Result<std::optional<ContentManager::Update>, Error>& found) {
             if (!found.isOk()) {
                 const core::Failure failure = found.getFailure().getFailure();
@@ -85,7 +86,7 @@ void DownloadsService::check(HaylenOwner owner, HaylenCallback checked) {
 
 void DownloadsService::download(HaylenOwner owner, HaylenCallback finished) {
     // clang-format off
-    callbacks.begin(finished, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(finished, *owners, owner, [&](HaylenHandle pending) {
         const auto done = [this, pending](const core::Result<void, Error>& result) { finish(pending, result); };
         answer([&] { manager->download({}, done, alive.getLifetime()); });
     });

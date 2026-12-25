@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -8,11 +9,8 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::content {
 
@@ -21,7 +19,7 @@ class ContentManager;
 // The provider of `haylen.content.Downloads`, through which plugins of every language bring the content of the app and its updates.
 class DownloadsService final : public DownloadsProvider {
   public:
-    void start(ContentManager& content, const core::LifetimesService& owners) noexcept;
+    void start(ContentManager& content, const core::Owners& value) noexcept;
     void stop();
 
     [[nodiscard]] DownloadsClient::State getState() override;
@@ -41,7 +39,7 @@ class DownloadsService final : public DownloadsProvider {
     template <typename Call> static decltype(auto) answer(const Call& call);
 
     ContentManager* manager = nullptr;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PendingCallbacks callbacks;
     core::LifetimeSource alive;
 

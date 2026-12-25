@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "content/UpdateScreen.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/content/DownloadsClient.hpp"
@@ -19,6 +18,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -53,7 +53,7 @@ ContentPlugin::~ContentPlugin() = default;
 void ContentPlugin::start(core::Engine& engine) {
     transport.emplace(TransportClient(transportObject), engine.getJobs());
     engine.getContent().start(*transport);
-    downloads.start(engine.getContent(), engine.getKernel().getLifetimes());
+    downloads.start(engine.getContent(), core::Owners(engine.getKernel()));
     screens.start(engine, core::LifetimesClient(lifetimesObject));
     engine.getAssets().addSource(std::make_shared<AssetSource>(engine.getContent()), getLifetime());
 

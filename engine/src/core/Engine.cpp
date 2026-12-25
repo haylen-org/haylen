@@ -191,7 +191,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.fileSystemsService = std::make_unique<io::FileSystemsService>(current.package, lifetimes);
     current.assetTypesService = std::make_unique<assets::TypesService>(*current.assets, Owners(current.kernel));
     current.assetsService = std::make_unique<assets::AssetsService>(*current.assets, Owners(current.kernel));
-    current.packSourcesService = std::make_unique<content::PackSourcesService>(*current.content, *current.jobs, lifetimes);
+    current.packSourcesService = std::make_unique<content::PackSourcesService>(*current.content, *current.jobs, Owners(current.kernel));
     current.services.set(kService, {nullptr, this});
     current.services.set(PluginsClient::kName, current.pluginsService.getObject());
     current.services.set(AppClient::kName, current.appService->getObject());
