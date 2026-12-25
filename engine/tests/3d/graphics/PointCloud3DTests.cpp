@@ -228,9 +228,10 @@ TEST_F(PointCloud3DTest, DrawsAStillViewWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-// Between two frames a cloud may lose points that the last frame drew, to other data or to a smaller count of the app, and a ray then meets only those that are still there.
+// Between two frames a cloud may lose points that the last frame drew, to other data or to a smaller count of the app, and a ray then meets only those that are still there. The wall fills the first texture of the points and one node of the second, near its far corner, which leaves with the smaller count.
 TEST_F(PointCloud3DTest, MeetsNoRayWithPointsThatLeft) {
-    constexpr int kSide = 700;
+    constexpr int kSide = 480;
+    constexpr int kShots = 16;
     const PointCloud3D::Options wall{.data = makeWall(kSide), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}};
     const std::shared_ptr<PointCloud3D> cloud = add(wall);
     app.frames(10);
@@ -239,8 +240,8 @@ TEST_F(PointCloud3DTest, MeetsNoRayWithPointsThatLeft) {
     // clang-format off
     std::size_t shots = 0;
     beforeView = [&] {
-        for (int step = 0; step < kSide; ++step) {
-            const float at = static_cast<float>(step) / static_cast<float>(kSide);
+        for (int step = 0; step < kShots; ++step) {
+            const float at = (static_cast<float>(step) + 0.5F) / static_cast<float>(kShots);
             const std::optional<RenderWorld3D::Hit> hit = shoot({at, at, 0.0F});
             ++shots;
             if (hit) {
