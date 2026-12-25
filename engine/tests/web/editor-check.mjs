@@ -37,16 +37,17 @@ class EditorCheck {
     // The request "plugins" starts the editor module of the bytes of the inspector kit, which adds an inspector, a property editor, a gizmo, a panel and a command that sends a request of the editor, and the editor lists each one with the id of the plugin and tells every change, while a module that sends the request "dispose" is refused and an item whose editor module is no module refuses the list. An empty list stops the module, and the editor lists nothing of it.
     static kEditorModules = `
         let changes = 0;
-        const listening = editor.extensions.on('changed', () => { changes += 1; });
+        const { extensions } = Module.haylen.editor;
+        const listening = extensions.on('changed', () => { changes += 1; });
         const kinds = ['inspector', 'propertyEditor', 'gizmo', 'panel', 'command'];
         await editor.request('plugins', { plugins: [{ id: 'inspector-kit', editorModule: new TextEncoder().encode(check.inspectorModule), parameters: { title: 'Bake the lights' } }] });
-        const listed = kinds.map((kind) => editor.extensions.list(kind));
+        const listed = kinds.map((kind) => extensions.list(kind));
         const answer = await listed[4][0].run();
         const refused = await editor.request('plugins', { plugins: [{ id: 'inspector-kit', editorModule: 7 }] }).then(() => 'loaded', (error) => error.code);
         await editor.request('plugins', { plugins: [] });
         await new Promise((resolve) => setTimeout(resolve, 0));
         listening.disconnect();
-        const left = kinds.reduce((count, kind) => count + editor.extensions.list(kind).length, 0);
+        const left = kinds.reduce((count, kind) => count + extensions.list(kind).length, 0);
         const owned = listed.every((entries) => entries.length === 1 && entries[0].plugin === 'inspector-kit');
         const described = listed[0][0].type === 'Camera2D' && listed[1][0].property === 'zoom' && listed[3][0].name === 'inspector-kit.palette' && listed[4][0].title === 'Bake the lights';
         return owned && described && answer === 6 && refused === 'invalidRequest' && globalThis.inspectorKitRefusal === 'invalidRequest' && changes === 10 && left === 0 && globalThis.inspectorKitStops === 1 && !Module.haylen.nativePlugins().includes('inspector-kit');
@@ -116,6 +117,8 @@ class EditorCheck {
         this.url = url;
         this.worker = worker;
         this.loaded = null;
+        // Why each step that did not hold failed, which join the log, since the report names only the first failure.
+        this.failures = [];
         session.listen("Page.loadEventFired", () => this.loaded?.());
         // The log of the engine reaches the console as lines that start with their time, and every other error of the page is a failure, such as one of the audio output.
         session.failsOn = (entry) => (entry.type === "error" && !entry.text.startsWith("[") ? "The page logged an error: " + entry.text : null);
@@ -151,6 +154,7 @@ class EditorCheck {
         if (!reached) {
             const thrown = answer.exceptionDetails?.exception?.description;
             const why = answer.timedOut ? `took longer than ${seconds} seconds.` : thrown ? `threw: ${thrown}` : `did not hold: ${JSON.stringify(answer.result?.value ?? null)}`;
+            this.failures.push(`${place} ${why}`);
             this.session.fail(`${place} ${why}`);
         }
 
@@ -292,7 +296,7 @@ class EditorCheck {
         // The errors that the page heard through "onError" join the log, since a runtime in a worker logs to a console of its own.
         if (session.failure) {
             const heard = await session.evaluate('JSON.stringify(typeof EditorCheckPage === "undefined" ? [] : EditorCheckPage.check.errors)');
-            session.log.push("Errors of the page: " + (heard ?? "none"));
+            session.log.push("Errors of the page: " + (heard ?? "none"), ...check.failures);
         }
 
         const report = session.report();
