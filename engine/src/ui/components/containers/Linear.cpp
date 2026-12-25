@@ -418,7 +418,7 @@ void Linear::arrangeLines(LayoutContext& layout, const math::Rect2D& inner) {
     const float spacing = getGap(context);
     for (std::size_t line = 0; line < lineStarts.size(); ++line) {
         const float breadth = lineBreadths[line] + stretch;
-        const math::Rect2D bounds = horizontal ? math::Rect2D{inner.x, std::floor(cursor), inner.width, breadth} : context.mirror({std::floor(cursor), inner.y, breadth, inner.height}, inner);
+        const math::Rect2D bounds = horizontal ? math::Rect2D{inner.x, cursor, inner.width, breadth} : context.mirror({cursor, inner.y, breadth, inner.height}, inner);
         place(layout, bounds, lineStarts[line], getLineEnd(line), spacing);
         cursor += breadth + between;
     }

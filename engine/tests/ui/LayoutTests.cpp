@@ -778,6 +778,16 @@ TEST_F(LayoutTest, ShowsTheWholeValueOfTheControlOfASettingsRow) {
     getUi().setTextScale(1.0F);
 }
 
+// A row that wraps places the children of its line where a row of one line places them, also when neither starts on a whole unit.
+TEST_F(LayoutTest, PlacesTheLineOfAWrappingRowAsARowOfOneLine) {
+    for (const std::string_view wrap : {"false", "true"}) {
+        auto gui = mount(std::format(R"({{"kind": "column", "children": [{{"kind": "row", "id": "row", "wrap": {}, "alignItems": "center", "padding": 10.6, "children": [{{"kind": "spacer", "width": 40, "height": 41}}, {{"kind": "spacer", "id": "low", "width": 40, "height": 20}}]}}]}})", wrap));
+        frames(2);
+        EXPECT_EQ(getBounds(*gui, "low").y - getBounds(*gui, "row").y, 21.0F) << wrap;
+        getUi().unmount(*gui);
+    }
+}
+
 // A number field that would no longer show its number beside the other children of a row that wraps takes a line of its own.
 TEST_F(LayoutTest, WrapsANumberFieldThatItsRowWouldCut) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "row", "id": "row", "width": 1000, "wrap": true, "children": [{"kind": "slider", "id": "track", "grow": 1}, {"kind": "numberField", "id": "number", "grow": 1, "value": 12.5, "decimals": 2}]}]})");
