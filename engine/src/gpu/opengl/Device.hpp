@@ -391,8 +391,6 @@ class Device final : public gpu::Device {
     bool noFloatFiltering = false;
     // Whether samplers filter anisotropically where the context can, which the driver issues turn off for a driver whose anisotropic filtering ignores the slopes of a lookup.
     bool anisotropic = true;
-    // Whether programs read the samples of multisampled images, which the context brings from OpenGL 4.3 and OpenGL ES 3.1 on and the driver issues turn off for a driver that refuses them.
-    bool multisampledTextures = false;
     // Whether a draw that writes no color keeps the depth that its fragment stage writes, which the driver issues turn off for a driver that skips that stage.
     bool colorlessFragmentDepth = true;
     bool depthReadsBesideComparisons = true;

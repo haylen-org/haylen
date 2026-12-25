@@ -169,13 +169,12 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> noAnisotropy = DriverIssues::find(driver, DriverIssues::Issue::NoAnisotropy);
     const std::optional<std::string_view> depthWithStencil = DriverIssues::find(driver, DriverIssues::Issue::MakeFloatDepthWithStencil);
     const std::optional<std::string_view> laterDepthLayers = DriverIssues::find(driver, DriverIssues::Issue::NoDepthLayers);
-    const std::optional<std::string_view> refusedSamples = DriverIssues::find(driver, DriverIssues::Issue::NoMultisampledTextures);
     const std::optional<std::string_view> colorlessDepth = DriverIssues::find(driver, DriverIssues::Issue::NoColorlessFragmentDepth);
     const std::optional<std::string_view> comparedDepths = DriverIssues::find(driver, DriverIssues::Issue::NoDepthReadsBesideComparisons);
     const std::optional<std::string_view> lostReads = DriverIssues::find(driver, DriverIssues::Issue::LosesReadFramebuffer);
     const std::optional<std::string_view> layerInvalidates = DriverIssues::find(driver, DriverIssues::Issue::InvalidatesEveryLayer);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth, comparedDepths, lostReads, layerInvalidates}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, lostReads, layerInvalidates}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -189,7 +188,6 @@ void Device::applyDriverIssues() {
     layersInvalidatedTogether = layerInvalidates.has_value();
     samplesClearedByDrawing = sampleClears.has_value();
     depthLayers = !laterDepthLayers.has_value();
-    multisampledTextures = gl.getFeatures().multisampledTextures && !refusedSamples.has_value();
     colorlessFragmentDepth = !colorlessDepth.has_value();
     depthReadsBesideComparisons = !comparedDepths.has_value();
     state.setReadFramebufferLost(lostReads.has_value());
@@ -226,7 +224,7 @@ void Device::readCapabilities() {
     capabilities.depthLayers = depthLayers;
     capabilities.imageViews = features.textureView;
     capabilities.multiview = features.multiview;
-    capabilities.multisampledTextures = multisampledTextures;
+    capabilities.multisampledTextures = features.multisampledTextures;
     capabilities.colorlessFragmentDepth = colorlessFragmentDepth;
     capabilities.depthReadsBesideComparisons = depthReadsBesideComparisons;
     capabilities.depthRange = features.clipControl ? math::Mat4::DepthRange::ZeroToOne : math::Mat4::DepthRange::NegativeOneToOne;
@@ -274,7 +272,7 @@ void Device::readCapabilities() {
         support.blockCopies = pixel.compressed && support.sample && features.compute;
         support.compareFilter = pixel.depth && support.sample;
         support.sampleCounts = renderable ? getSampleCounts(pixel) : std::uint8_t{0};
-        support.sampledCounts = renderable && !pixel.depth && multisampledTextures ? static_cast<std::uint8_t>(getSampledCounts(pixel) & support.sampleCounts) : std::uint8_t{0};
+        support.sampledCounts = renderable && !pixel.depth && features.multisampledTextures ? static_cast<std::uint8_t>(getSampledCounts(pixel) & support.sampleCounts) : std::uint8_t{0};
     }
 
     // Only OpenGL biases the level of detail in its samplers, and OpenGL ES 3.2 and the extensions of OpenGL ES read border colors, which WebGL2 lacks.

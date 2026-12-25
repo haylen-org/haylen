@@ -1,9 +1,9 @@
 #pragma once
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 
 #include "haylen/gpu/Device.hpp"
@@ -38,8 +38,6 @@ class DriverIssues final {
         MakeFloatDepthWithStencil,
         // A pass draws no depth into a layer after the first of a depth stencil image, since the draws of the driver into such a layer land in another one.
         NoDepthLayers,
-        // Programs read no samples of multisampled images one by one, since the driver refuses the multisampled textures that it names.
-        NoMultisampledTextures,
         // A draw whose pipeline writes no color loses the depth that its fragment stage writes, since the driver skips that stage.
         NoColorlessFragmentDepth,
         // A draw that samples a depth texture through a sampler that does not compare, beside the lookups of a sampler that compares, breaks the comparisons, so 3D views draw without shadows.
@@ -76,7 +74,7 @@ class DriverIssues final {
         std::string_view reason;
     };
 
-    static const std::array<Entry, 18> kEntries;
+    [[nodiscard]] static std::span<const Entry> getEntries() noexcept;
 
     // Mesa numbers its Vulkan drivers with 10 bits for the minor version and 12 bits for the patch, so larger parts saturate there.
     [[nodiscard]] static constexpr std::uint64_t makeMesaVersion(std::uint64_t major, std::uint64_t minor, std::uint64_t patch) noexcept {

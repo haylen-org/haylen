@@ -44,7 +44,6 @@ class DriverIssuesTest : public ::testing::Test {
              .having = {{.api = Api::Vulkan, .renderer = powerVr, .versionNumber = 5776728}},
              .lacking = {{.api = Api::Vulkan, .renderer = powerVr, .versionNumber = 5776729}, {.api = Api::Vulkan, .renderer = "PowerVR D-Series DXT-48-1536", .versionNumber = 1}, {.api = Api::OpenGlEs, .renderer = powerVr, .versionNumber = 5776728}, xclipse}},
             {.name = "NoFloatFiltering", .issue = Issue::NoFloatFiltering, .having = {xclipse}, .lacking = {{.api = Api::OpenGlEs, .renderer = "Adreno (TM) 830"}}},
-            {.name = "NoMultisampledTextures", .issue = Issue::NoMultisampledTextures, .having = {{.api = Api::OpenGlEs, .renderer = translatorOfAngle.renderer}}, .lacking = {{.api = Api::OpenGlEs, .renderer = translator.renderer}, xclipse}},
             {.name = "FlushEachPass", .issue = Issue::FlushEachPass,
              .having = {{.api = Api::OpenGlEs, .renderer = "Mali-G72", .version = "OpenGL ES 3.2 v1.r19p0-01rel0.###other-sha0123456789ABCDEF0###"}},
              .lacking = {{.api = Api::OpenGlEs, .renderer = "Mali-G72", .version = "OpenGL ES 3.2 v1.r38p1-01eac0"}, {.api = Api::Vulkan, .renderer = "Mali-G72", .version = "OpenGL ES 3.2 v1.r19p0"}}},
