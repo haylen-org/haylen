@@ -79,7 +79,7 @@ bool ViewReadiness3D::drawsCamera(const Camera3D& camera) {
 }
 
 // The first light of a view with a shadow, the first fog, decal or probe that it sees, or the last one that leaves, gives its surfaces other programs. The view draws without what comes and keeps the programs of what left until the others are ready.
-std::size_t ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
+void ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     ViewState3D::LightTraits traits;
     for (std::size_t index = 0; index < taken; ++index) {
@@ -106,12 +106,14 @@ std::size_t ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) co
         view.lightTraits = traits;
         view.keptTraits = {};
         view.leavesEffectsOut = false;
-        return taken;
+        return;
     }
 
     view.keptTraits = {.maps = view.lightTraits.maps && !traits.maps, .screen = view.lightTraits.screen && !traits.screen, .effects = view.lightTraits.effects && !traits.effects};
     view.leavesEffectsOut = traits.effects && !view.lightTraits.effects;
-    return view.leavesEffectsOut ? WorldEffects3D::leaveOut(view, taken) : taken;
+    if (view.leavesEffectsOut) {
+        WorldEffects3D::leaveOut(view);
+    }
 }
 
 bool ViewReadiness3D::isReady(const WorldBuffer3D& buffer, std::size_t index, std::uint64_t signature) const {

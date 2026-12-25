@@ -26,26 +26,23 @@ bool WorldEffects3D::fogView(const ViewState3D& view) {
     return view.fog.has_value() || !view.fogVolumes.empty() || ViewFog3D::seesAir(view);
 }
 
-std::size_t WorldEffects3D::leaveOut(ViewState3D& view, std::size_t taken) {
+void WorldEffects3D::leaveOut(ViewState3D& view) {
     view.fog.reset();
     view.seesAir = false;
     view.fogVolumes.clear();
     view.decals.clear();
     view.reflectionProbes.clear();
     view.lightProbeGrids.clear();
-
-    const auto first = view.lightCandidates.begin();
-    const auto last = first + static_cast<std::ptrdiff_t>(taken);
-    const auto kept = std::remove_if(first, last, [&view](const ViewState3D::LightCandidate& light) { return needsProgram(view, light.place); });
-    const auto left = static_cast<std::size_t>(kept - first);
-    view.lightCandidates.erase(kept, last);
-    return left;
 }
 
 // A light without a place shines on every surface, and so does its cookie.
 void WorldEffects3D::gather(ViewState3D& view, std::size_t taken) {
     view.effectReaches.clear();
     view.effectsReachAll = false;
+    if (view.leavesEffectsOut) {
+        return;
+    }
+
     for (const ViewState3D::DecalCandidate& candidate : view.decals) {
         const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[candidate.place].options;
         view.effectReaches.push_back({.center = decal.position, .radius = decal.size.getLength() * 0.5F});

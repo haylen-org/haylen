@@ -21,6 +21,7 @@
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -1074,6 +1075,31 @@ TEST_F(Renderer3DViewsTest, BringsTheFirstFogAndDecalsWithoutLosingASurface) {
     fixture.frames(3);
     EXPECT_FALSE(getRenderer().isCompilingPipelines());
     EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces + 1) << "The fog lays one draw of its own over the background, beside every surface.";
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A sun that lit the world shines on while the programs of its first cookie compile, so the world never goes dark for a picture.
+TEST_F(Renderer3DViewsTest, KeepsALightShiningWhileThePictureItShinesThroughComes) {
+    const math::Vec3 down{0.0F, -1.0F, -1.0F};
+    const LightInstance3D sun = world->addLight({.direction = down});
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    ASSERT_TRUE(showsWorld());
+    ASSERT_EQ(getRenderer().getStats().lights, 1U);
+    const int surfaces = countDraws("haylen-surfaces3d");
+
+    getGpu().holdPipelines(true);
+    world->setLight(sun, {.direction = down, .cookie = fixture.engine().getGraphics().createDynamicTexture(2, 2, math::Color::white())});
+    for (int frame = 0; frame < 6; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(getRenderer().getStats().lights, 1U) << "The sun went out as its first cookie came.";
+        EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces);
+    }
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().lights, 1U);
+    EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

@@ -480,9 +480,9 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
     view.lightCandidates = leader.lightCandidates;
     view.lightsCut = leader.lightsCut;
     view.shadowLights = leader.shadowLights;
-    std::size_t taken = leader.lightCandidates.size() - leader.lightsCut;
+    const std::size_t taken = leader.lightCandidates.size() - leader.lightsCut;
     if (leader.leavesEffectsOut) {
-        taken = WorldEffects3D::leaveOut(view, taken);
+        WorldEffects3D::leaveOut(view);
     }
 
     viewLights.writeLights(view, taken);
@@ -525,7 +525,7 @@ void Renderer3D::State::chooseLights(ViewState3D& view) const {
         view.lightCandidates.push_back({.positional = positional, .strength = strength, .share = share, .place = place});
     }
 
-    std::size_t taken = std::min<std::size_t>(view.lightCandidates.size(), shared.quality.lights.value_or(shared.lightBudget));
+    const std::size_t taken = std::min<std::size_t>(view.lightCandidates.size(), shared.quality.lights.value_or(shared.lightBudget));
     view.lightsCut = view.lightCandidates.size() - taken;
 
     // clang-format off
@@ -543,7 +543,7 @@ void Renderer3D::State::chooseLights(ViewState3D& view) const {
         view.receiverLayers |= layers != AppliedState3D::kEveryLayer ? layers : 0U;
     }
 
-    taken = readiness.holdLights(view, taken);
+    readiness.holdLights(view, taken);
     WorldEffects3D::gather(view, taken);
     viewLights.writeLights(view, taken);
     shadowMaps.planShadows(view, taken);

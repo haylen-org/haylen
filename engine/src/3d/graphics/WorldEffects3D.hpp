@@ -21,10 +21,10 @@ class WorldEffects3D final {
     // Whether the fog, a volume of fog or the air lies in front of the surfaces of the view.
     [[nodiscard]] static bool fogView(const ViewState3D& view);
 
-    // Takes the effects out of a view whose surfaces cannot show them yet, with the lights that shine through them, and returns how many lights it still takes.
-    [[nodiscard]] static std::size_t leaveOut(ViewState3D& view, std::size_t taken);
+    // Takes the effects out of a view whose surfaces cannot show them yet. Its lights stay, since the smaller programs draw a light without its cookie and its profile and leave out an area light by themselves.
+    static void leaveOut(ViewState3D& view);
 
-    // Keeps the spheres that the decals, the probes and the lights of the view reach.
+    // Keeps the spheres that the decals, the probes and the lights of the view reach, and none for a view that leaves the effects out.
     static void gather(ViewState3D& view, std::size_t taken);
 
     // Whether one of those spheres reaches the bounds of an instance.

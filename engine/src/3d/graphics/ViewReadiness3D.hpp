@@ -79,7 +79,7 @@ class ViewReadiness3D final {
 
     // Whether a view on the screen goes on with the programs of the camera before, since those of the new one still compile.
     [[nodiscard]] bool holdsCamera(ViewState3D& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows);
-    [[nodiscard]] std::size_t holdLights(ViewState3D& view, std::size_t taken) const;
+    void holdLights(ViewState3D& view, std::size_t taken) const;
 
     // Whether a preparation of the app readied the programs of a signature for every view on the screen that draws the world of the buffer.
     [[nodiscard]] bool isReady(const WorldBuffer3D& buffer, std::size_t index, std::uint64_t signature) const;
