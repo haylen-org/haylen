@@ -24,6 +24,10 @@ local Streets = haylen.class('Streets')
 -- The seconds in which the picture darkens and clears between two modes.
 Streets.fadeTime = 0.4
 
+-- The meters around the middle of the car and of the mechanic that no crown hides.
+Streets.carRoom = 1.8
+Streets.footRoom = 0.4
+
 -- Takes the moment that the launch arguments name. The option `fresh` starts a new game instead of the saved one.
 function Streets:init(launch, fresh)
     self.launch = launch
@@ -237,7 +241,8 @@ end
 function Streets:lateUpdate(dt)
     if self.mode == 'play' then
         self.city.view:update(dt, self.across)
-        self.city.crowns:update(dt, self.city.view.camera.position, self.city.player.position + m.vec3(0, 1.1, 0))
+        local room = self.city.player.car and Streets.carRoom or Streets.footRoom
+        self.city.crowns:update(dt, self.city.view.camera.position, self.city.player.position + m.vec3(0, 1.1, 0), room)
         self.city:show(dt)
         self:listen(dt)
     else

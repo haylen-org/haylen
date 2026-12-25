@@ -1,4 +1,4 @@
--- The crowns of the trees and the parasols of the beach, which thin out while they stand between the camera and the player, so none of them hides the mechanic or the car.
+-- The crowns of the trees and the parasols of the beach, which thin out while they stand between the camera and the player and leave the picture while the camera is in or right before them, so none of them hides the mechanic or the car.
 local assets = require('haylen.assets')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -13,8 +13,9 @@ Crowns.shapes = {
     parasol = {node = 'Parasol', middle = 2.1, reach = 1.5},
 }
 
--- The share of a crown that stays while it stands in the way, and how fast it thins out and comes back.
+-- The share of a crown that stays while it stands in the way, the meters before a crown from which the camera sees nothing of it, since its dots would cover the whole view, and how fast it thins out and comes back.
 Crowns.least = 0.2
+Crowns.close = 1.5
 Crowns.speed = 9
 
 -- The meters around the player within which a crown can stand in the way, and the seconds between two picks of them.
@@ -62,17 +63,27 @@ function Crowns:restoreAll()
     self.wait = 0
 end
 
--- Thins out the crowns between the eye and the player.
-function Crowns:update(dt, eye, player)
+-- Thins out the crowns between the eye and the player with the room around the player, in meters.
+function Crowns:update(dt, eye, player, room)
     self.wait = self.wait - dt
     if self.wait <= 0 then
         self.wait = Crowns.pick
         self:pickNear(player)
     end
     local sight = m.segment3d(eye, player)
+    local length = eye:distance(player)
+    local ahead = (player - eye) / length
     for crown in pairs(self.near) do
-        local hides = sight:closestPoint(crown.middle):distance(crown.middle) < crown.reach
-        self:show(crown, m.lerp(crown.share, hides and Crowns.least or 1, m.dampFactor(Crowns.speed, dt)))
+        -- What the eye sees of the room widens from the eye to the player, and a crown beyond the player hides nothing of it.
+        local nearest = sight:closestPoint(crown.middle)
+        local along = (crown.middle - eye):dot(ahead)
+        local wide = along < length and room * math.max(along, 0) / length or 0
+        local goal = 1
+        if nearest:distance(crown.middle) < crown.reach + wide then
+            goal = eye:distance(crown.middle) < crown.reach + Crowns.close and 0 or Crowns.least
+        end
+        local share = m.lerp(crown.share, goal, m.dampFactor(Crowns.speed, dt))
+        self:show(crown, goal == 0 and share < 0.01 and 0 or share)
     end
 end
 

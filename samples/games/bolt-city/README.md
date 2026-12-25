@@ -78,7 +78,7 @@ A line at the bottom names what the action button does at that moment. The game 
 | Air | `content/shaders/haze.glsl`, `source/world/sky.lua` | One effect on the whole picture: the haze that thickens far away and in a storm, and three sheets of rain around the eye that end where a wall or the ground stands. The drops close to the eye are particles. |
 | Launcher | `source/systems/launcher.lua` | Rays, a fast body that never tunnels, bursts, broken wood and marks on the walls. |
 | Camera | `source/systems/view.lua` | A follow control on foot, over the shoulder and behind a car, whose arm stops at walls and at the sea. As it moves over the shoulder it turns, so what stood in the middle of the picture stays there, free beside the mechanic. |
-| Trees | `source/world/crowns.lua` | Crowns with the alpha mode `hashed` that thin out while they stand between the camera and the player. |
+| Trees | `source/world/crowns.lua` | Crowns with the alpha mode `hashed` that thin out while they stand between the camera and the player and leave the picture while the camera is in or right before them. |
 | Map | `source/ui/chart.lua` | One picture for the round map and the full one. |
 | Screens | `source/scenes/`, `source/ui/` | One scene owns the city and shows the title, the game and the ending over it. |
 
