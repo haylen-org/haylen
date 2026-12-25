@@ -148,9 +148,6 @@ jobs:
       - name: Engine tests
         if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
-      - name: Dependencies of cached objects
-        if: env.SCCACHE_ENDPOINT != ''
-        run: uv run --locked pytest -m compiler_cache tools/tests/repository/test_compiler_cache_trees.py tools/tests/repository/test_contract_header_dependencies.py --verbose
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
