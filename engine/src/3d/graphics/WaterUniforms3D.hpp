@@ -50,15 +50,20 @@ class WaterUniforms3D final {
     static constexpr std::size_t kRowsPerBox = 3;
     static constexpr double kTurn = 2.0 * std::numbers::pi;
 
-    // The seconds after which the phases of the waves take the time that passed.
+    // The seconds after which the phases of the waves and the place of the ripples and the foam take the time that passed, which hold the pattern that a current carries a whole number of times.
     static constexpr double kWaveSpan = 256.0;
 
     // The ripples and the octaves of the foam of the shader: how fast the phase of each ripple turns along `x` and `z`, and how many cells of noise lie in the size of a ripple.
     static constexpr std::array<math::Vec2, 4> kRipples{{{1.7F, 0.0F}, {0.0F, 2.3F}, {3.1F, 3.1F}, {2.7F, -2.7F}}};
     static constexpr std::array<float, 3> kFoamCells{1.3F, 5.3F, 14.7F};
 
-    // Writes how far the ripples and the noise of the foam lie from those of the zero of the waves.
-    static void writePlace(Material3D& material, const math::DVec3& origin);
+    // How far the phase of each ripple turns and how many cells each octave of the foam drifts along `x` while the ripples run their size, and the share of that drift along `z`.
+    static constexpr std::array<double, 4> kRippleTravels{1.0, -0.8, -1.3, 1.1};
+    static constexpr std::array<double, 3> kFoamTravels{0.65, -1.7, 2.3};
+    static constexpr double kFoamSlant = -0.6;
+
+    // Writes how far the ripples and the noise of the foam lie from those of the zero of the waves, after the seconds of the whole spans that passed.
+    static void writePlace(Material3D& material, double passed, const math::DVec3& origin);
 };
 
 } // namespace haylen::graphics3d

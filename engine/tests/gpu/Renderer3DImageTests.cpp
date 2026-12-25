@@ -8886,6 +8886,28 @@ TEST_P(GpuRenderer3DTest, FoamsTheSharpestCrestsWholeAndTheMildOnesInPatches) {
     EXPECT_LT(foamPixels[1], kSize * kSize * 9 / 10);
 }
 
+// Water whose time stands still shows the same ripples, foam and current while the time of its world goes on, as a game that pauses its water alone shows them, and moves them once its own time goes on.
+TEST_P(GpuRenderer3DTest, MovesTheRipplesTheFoamAndTheCurrentByTheTimeOfTheWater) {
+    graphics3d::Material3D sea = addSea(16, 40.0F);
+    const std::array ripples{0.1F, 0.5F, 4.0F, 2.0F};
+    const std::array foam{1.0F, 1.0F, 1.0F, -0.12F};
+    sea.set("water_surface", ripples);
+    sea.set("water_foam", foam);
+    const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
+    water->setFlow({.velocity = {1.0F, 0.0F}});
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    camera.position = {0.0F, 12.0F, 3.0F};
+    camera.lookAt({});
+
+    world->setTime(10.0);
+    const graphics::Image before = readScene();
+    world->setTime(10.7);
+    expectSameImage(readScene(), before);
+
+    water->setTime(1.7);
+    EXPECT_GT(countChangedPixels(readScene(), before), kSize * kSize / 20);
+}
+
 // The threads of the foam are finer than the pixels of a far view, which then shows their mean, so the same stretch of sea holds as much foam from far as from close up and never loses it as the camera moves away.
 TEST_P(GpuRenderer3DTest, KeepsTheFoamOfTheSeaAsTheCameraMovesAway) {
     constexpr float kFar = 12.0F;

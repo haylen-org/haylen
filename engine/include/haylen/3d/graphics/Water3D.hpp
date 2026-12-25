@@ -78,7 +78,7 @@ class Water3D final : public RenderWorld3D::Part {
         math::GerstnerWaves3D waves{};
         std::optional<math::WaveSpectrum3D> spectrum{};
 
-        // The time of the waves in seconds, such as the time of the water of the physics, or nothing for the time of the world.
+        // The time of the water in seconds, which its waves, its ripples, its foam, its current, its wake and its caustics all follow, such as the time of the water of the physics, or nothing for the time of the world.
         std::optional<double> time{};
 
         // Where the zero of the render world lies in the space of the waves, such as the origin of the tree of its nodes, so the waves stay in place as that origin moves. A world that shifts its origin moves it.
@@ -132,7 +132,7 @@ class Water3D final : public RenderWorld3D::Part {
     // Sets the sea of a wind with its long and its short waves, or takes it away with nothing, which leaves water without waves.
     void setSpectrum(std::optional<math::WaveSpectrum3D> value);
 
-    // Sets the time of the waves, or lets it follow the time of the world with nothing. Throws `std::invalid_argument` for a time that is not finite.
+    // Sets the time of the water, or lets it follow the time of the world with nothing. Throws `std::invalid_argument` for a time that is not finite.
     void setTime(std::optional<double> value);
 
     // Throws `std::invalid_argument` for an origin that is not finite.

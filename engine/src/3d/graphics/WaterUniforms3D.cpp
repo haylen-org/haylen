@@ -18,7 +18,7 @@ namespace haylen::graphics3d {
 
 void WaterUniforms3D::checkShader(const Material3D& material) {
     const graphics::Shader& shader = material.getOptions().shader;
-    const std::array<std::string_view, 15> names{"water_waves", "water_count", "water_pushers", "water_surface", "water_ripples", "water_cells", "water_exclusions", "water_detail", "water_cascades", "water_layers", "water_wake", "water_flow", "water_flow_place", "water_reflection", "water_mirrors"};
+    const std::array<std::string_view, 16> names{"water_waves", "water_count", "water_pushers", "water_surface", "water_time", "water_ripples", "water_cells", "water_exclusions", "water_detail", "water_cascades", "water_layers", "water_wake", "water_flow", "water_flow_place", "water_reflection", "water_mirrors"};
     if (!shader.isValid() || std::ranges::any_of(names, [&shader](std::string_view name) { return shader.findUniform(name) == nullptr; })) {
         throw std::invalid_argument("The water of a world needs a material with the water surface shader of \"graphics3d.surfaceShader\", such as the one that \"graphics3d.newMaterial\" makes with the preset \"water\".");
     }
@@ -82,25 +82,27 @@ void WaterUniforms3D::writeWaves(Material3D& material, const math::GerstnerWaves
 
     material.set("water_count", std::array{count, static_cast<float>(time - passed), static_cast<float>(previous - passed), 0.0F});
     material.set("water_waves", rows);
-    writePlace(material, origin);
+    material.set("water_time", std::array{static_cast<float>(time - passed), 0.0F, 0.0F, 0.0F});
+    writePlace(material, passed, origin);
 }
 
 // The phases of the ripples repeat with every turn, and the noise takes the whole cells apart from the rest, whose sum would lose the place inside a cell far from the zero.
-void WaterUniforms3D::writePlace(Material3D& material, const math::DVec3& origin) {
+void WaterUniforms3D::writePlace(Material3D& material, double passed, const math::DVec3& origin) {
     std::array<float, 4> surface{};
     read(material, "water_surface", surface);
     const auto size = static_cast<double>(std::max(surface[2], 1e-3F));
     const double across = origin.x / size;
     const double along = origin.z / size;
+    const double travel = passed * static_cast<double>(surface[3]) / size;
     std::array<float, kRipples.size()> ripples{};
     for (std::size_t index = 0; index < kRipples.size(); ++index) {
-        ripples[index] = static_cast<float>(std::fmod(across * static_cast<double>(kRipples[index].x) + along * static_cast<double>(kRipples[index].y), kTurn));
+        ripples[index] = static_cast<float>(std::fmod(across * static_cast<double>(kRipples[index].x) + along * static_cast<double>(kRipples[index].y) + travel * kRippleTravels[index], kTurn));
     }
 
     std::array<float, kFoamCells.size() * 4> cells{};
     for (std::size_t index = 0; index < kFoamCells.size(); ++index) {
-        const double cellAcross = across * static_cast<double>(kFoamCells[index]);
-        const double cellAlong = along * static_cast<double>(kFoamCells[index]);
+        const double cellAcross = across * static_cast<double>(kFoamCells[index]) + travel * kFoamTravels[index];
+        const double cellAlong = along * static_cast<double>(kFoamCells[index]) + travel * kFoamTravels[index] * kFoamSlant;
         cells[index * 4] = static_cast<float>(std::floor(cellAcross));
         cells[index * 4 + 1] = static_cast<float>(std::floor(cellAlong));
         cells[index * 4 + 2] = static_cast<float>(cellAcross - std::floor(cellAcross));

@@ -102,8 +102,8 @@ struct DrawItem3D {
     // The place among the caps of the view of the one that a draw of a cap belongs to.
     std::uint32_t cap = 0;
 
-    // The uniforms of the time of the world in the view block and the draw block, which a surface shader or a raw shader reads only when its hooks move with the time.
-    static constexpr std::array<std::string_view, 3> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time"};
+    // The uniforms of the time of the world in the view block and the draw block, which a surface shader or a raw shader reads only when its hooks move with the time, and the one of the time that `Water3D` gives the ripples and the foam of its water.
+    static constexpr std::array<std::string_view, 4> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time", "water_time"};
 
     [[nodiscard]] static DrawItem3D::Queue getQueue(const Material3D& material) noexcept;
     [[nodiscard]] static DrawItem3D::Queue getDrawQueue(const Material3D& material) noexcept;

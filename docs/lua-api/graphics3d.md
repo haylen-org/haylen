@@ -5601,7 +5601,7 @@ The water of a render world, which [`world:addWater`](#worldaddwateroptions) add
 | `material` | [`Material3D`](#material3d) | required | The material of the water surface shader that it moves. It only reads. |
 | `waves` | list or [`GerstnerWaves3D`](math.md#gerstnerwaves3d) | none | Up to 16 waves, or the long waves of the `spectrum`. Writing takes the `spectrum` away. |
 | `spectrum` | table, [`WaveSpectrum3D`](math.md#wavespectrum3d) or `nil` | `nil` | The sea of a wind, or the options of `m.waveSpectrum3d`. Writing `nil` leaves water without waves. |
-| `time` | number or `nil` | `nil` | The time of the waves in seconds, such as the `time` of the water of the physics, or `nil` for the time of the world. |
+| `time` | number or `nil` | `nil` | The time of the water in seconds, which its waves, ripples, foam, current, wake and caustics all follow, such as the `time` of the water of the physics, or `nil` for the time of the world. |
 | `origin` | `DVec3` | `(0, 0, 0)` | Where the zero of the render world lies in the space of the waves, whose `x` and `z` count. It moves by itself with the origin of the tree of the world. The waves of a field of [`haylen.physics3d`](physics3d.md#forcefield3d) start at the middle of its box, so water that shows them takes the negative of the `position` of the field. |
 | `pushers` | list | `{}` | What pushes the water, up to 8 tables `{center, radius, depth}` as listed below. |
 | `exclusions` | list of [`Obb3D`](math.md#obb3d) | `{}` | Up to 8 boxes where the water never shows, such as those of `field:exclusionBoxes()`. |

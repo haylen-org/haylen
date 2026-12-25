@@ -43,7 +43,7 @@ void haylen_vertex(inout HaylenVertex v) {
 
 @block surface_fragment
 @include_block water3d_maps
-// The look of the water: its color in linear light with its alpha, the color of its foam with the sharpness of the crests where the foam starts, which reaches the mean steepness of the waves where all their crests meet, its roughness, the strength of the ripples, their size in meters and their speed in meters per second, and the light that passes through it: its share, its thickness in meters, over which the water comes to its own color from the shore on, and the distance in meters at which it keeps the share of its color. Then the boxes where the water never shows, such as the dry hold of a boat, which `Water3D` writes: their count, and three rows for each box that take a point of the world into the box, which spans -1 to 1 on each axis. Then what `Water3D` writes of the ripples and the foam of a world whose origin moved, and the current that carries them: its velocity along `x` and `z`, 1 while the water flows and 1 while a map adds the velocity of each place, with the scale and the offset that turn a place of the world into the coordinates of the map.
+// The look of the water: its color in linear light with its alpha, the color of its foam with the sharpness of the crests where the foam starts, which reaches the mean steepness of the waves where all their crests meet, its roughness, the strength of the ripples, their size in meters and their speed in meters per second, and the light that passes through it: its share, its thickness in meters, over which the water comes to its own color from the shore on, and the distance in meters at which it keeps the share of its color. Then the boxes where the water never shows, such as the dry hold of a boat, which `Water3D` writes: their count, and three rows for each box that take a point of the world into the box, which spans -1 to 1 on each axis. Then what `Water3D` writes of the time of the water, the seconds since the last whole span that passed, and how far the ripples and the foam came in the spans before and lie from the zero of the waves where the origin of the world moved, and the current that carries them: its velocity along `x` and `z`, 1 while the water flows and 1 while a map adds the velocity of each place, with the scale and the offset that turn a place of the world into the coordinates of the map.
 layout(binding=6) uniform water3d_material {
     vec4 water_color;
     vec4 water_foam;
@@ -51,6 +51,7 @@ layout(binding=6) uniform water3d_material {
     vec4 water_transmission;
     vec4 water_exclusion_count;
     vec4 water_exclusions[24];
+    vec4 water_time;
     vec4 water_ripples;
     vec4 water_cells[3];
     vec4 water_flow;
@@ -164,7 +165,7 @@ void water3d_from_below(HaylenFragment f, float foam, inout HaylenSurface s) {
 }
 #endif
 
-// The seconds after which the pattern that the current carries starts over.
+// The seconds after which the pattern that the current carries starts over, a whole number of times in a span of `Water3D`.
 const float kWaterFlowPeriod = 2.0;
 
 // A value of 0 to 1 that hashes a cell of the plane, the same on every graphics API.
@@ -327,7 +328,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     // A current carries the ripples and the foam along. A pattern that ran on would stretch without end where the current changes from place to place, so two copies of it run for a while and start over, each while the other one shows.
     float ripples = 1.0 / max(water_surface.z, 1e-3);
     vec2 point = rest * ripples;
-    float travel = f.time * water_surface.w * ripples;
+    float travel = water_time.x * water_surface.w * ripples;
 
     // The foam covers only the crests whose sharpness passes where the foam starts, so a swell whose crests stay under that sharpness never foams, and the foam of a crest grows dense well past it.
     float crest = 1.3 * (1.0 - exp(-max(f.custom0.x + waves.z - water_foam.w, 0.0) / 0.22));
@@ -336,8 +337,8 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     if (water_flow.z > 0.0) {
         vec2 carried = water3d_carried(rest);
         mat2 bent = mat2(water3d_carried(rest + pixel[0]) - carried, water3d_carried(rest + pixel[1]) - carried);
-        float first = fract(f.time / kWaterFlowPeriod);
-        float second = fract(f.time / kWaterFlowPeriod + 0.5);
+        float first = fract(water_time.x / kWaterFlowPeriod);
+        float second = fract(water_time.x / kWaterFlowPeriod + 0.5);
         vec4 one = water3d_pattern(point - carried * (first - 0.5), pixel * ripples - bent * (first - 0.5), travel, coverage);
         vec4 other = water3d_pattern(point - carried * (second - 0.5), pixel * ripples - bent * (second - 0.5), travel, coverage);
         pattern = mix(one, other, abs(2.0 * first - 1.0));

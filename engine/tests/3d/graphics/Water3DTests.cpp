@@ -165,6 +165,23 @@ TEST_F(Water3DTest, StaysInPlaceAsTheOriginMoves) {
     EXPECT_NEAR(place - std::floor(place), distant - std::floor(distant), 1e-3);
 }
 
+// The ripples and the foam of the water run on its own time, whatever the time of its world, and come as far after days as a clock without rounding says.
+TEST_F(Water3DTest, MovesItsRipplesAndItsFoamByItsOwnTimeAfterDays) {
+    static constexpr double kTime = 3.0 * 86400.0 + 100.25;
+    static constexpr double kRun = kTime * static_cast<double>(0.3F) / 0.5;
+    Material3D material = makeMaterial("water");
+    material.set("water_surface", std::array{0.05F, 0.2F, 0.5F, 0.3F});
+    world.setTime(7.0);
+    static_cast<void>(add({.material = material, .time = kTime}));
+
+    const float travel = material.get("water_time")[0] * 0.3F / 0.5F;
+    EXPECT_NEAR(std::cos(travel + material.get("water_ripples")[0]), std::cos(kRun), 1e-3);
+
+    const std::vector<float> cells = material.get("water_cells");
+    const float place = -travel * 1.7F + cells[6];
+    EXPECT_NEAR(static_cast<double>(place) + static_cast<double>(cells[4]), -kRun * 1.7, 1e-3);
+}
+
 // The pushers reach the water by their place on its plane, and the ones that a shorter list leaves out stop pushing.
 TEST_F(Water3DTest, TakesThePushersOfTheLastList) {
     const Material3D material = makeMaterial("water");
