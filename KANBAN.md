@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (7 tasks) | DOING (19 tasks) | BLOCKED (8 tasks) | REVIEW (1 task) | TESTING (89 tasks) | DONE (638 tasks, 30 days) |
+| TODO (7 tasks) | DOING (20 tasks) | BLOCKED (8 tasks) | REVIEW (1 task) | TESTING (89 tasks) | DONE (638 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
@@ -16,14 +16,14 @@
 | — | **[KB-796 · Menus, janelas, dicas e mensagens aparecem por cima de uma vista nativa e recebem os seus cliques](#kb-796)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
 | — | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
 | — | **[KB-798 · A física e os efeitos de 2D têm o que os de 3D têm](#kb-798)**<br>🟠 high · `feature` · 7/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
-| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
-| — | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
-| — | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟡 medium · `task` · 5/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
-| — | **[KB-799 · Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto](#kb-799)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
-| — | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
-| — | — | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
+| — | **[KB-801 · As nuvens de splats, os arames e os testes de GPU funcionam no navegador](#kb-801)**<br>🟠 high · `bug` · 6/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
+| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
+| — | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
+| — | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟡 medium · `task` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
+| — | **[KB-799 · Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto](#kb-799)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
+| — | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
 | — | — | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 |
 | — | — | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 |
 | — | — | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 |
@@ -24483,6 +24483,7 @@ O Mac alugado, que já está pago, roda uma fila com o engine, a web e os simula
 - **Priority:** high
 - **Complexity:** 7
 - **Parent:** [KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)
+- **Progress:** Os sete recursos estão na `main` com C++, Lua, contrato, guias e um teste cada: os eventos de contato que continua e de corpo que dorme e acorda, as juntas que desligam e ligam, as regiões fora de um campo de força, o som abafado, a curva de largura e os tempos das cores do rastro, o `fadeSpeed` do animador e o personagem que é um corpo rígido. A página PHY-069 mostra quatro deles. Faltam a página do personagem rígido, o `fadeSpeed` e o rastro nas páginas que já existem, as suítes nas máquinas e o número de referência da física 2D no Linux, no Windows e no Metal.
 
 #### Description
 
@@ -24505,6 +24506,8 @@ O 3D ganhou recursos que o 2D ainda não tem, e quem faz um jogo 2D espera as me
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`, as suítes de física, partículas e animação de 2D dos dois programas. Esperado: Passam, com um teste para cada recurso novo.
+- [ ] **Linux, Windows e M4:** `haylen-tests` com `PhysicsDeterminism2DTest.*`. Esperado: Todos chegam ao mesmo número da cena fixa, `0x7060B85394B53292`.
+- [ ] **Mac, imagens da página nova:** Fotografar a `PHY-069` ao abrir, com a corda solta, com as caixas em repouso e com a parede entre a caixa de som e quem ouve. Esperado: Cada sala mostra a sua ideia sem o código, e nada fica sob o cabeçalho nem sob o cartão.
 
 #### Attachments
 
@@ -24550,7 +24553,7 @@ O arquivo solto segue o caminho que a engine já tem para os arquivos que abrem 
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
-- **Progress:** Na `main`: a confirmação do endereço no servidor WebTransport sob ataque e o lampião da `G3D-070`, que é o farol refletido nas ondas. Escritos e lidos em branches: o tempo da água, a borda de uma área que rola quando cai entre duas linhas, 89 testes no programa do núcleo e o teste dos arquivos pequenos num só pacote. As cenas de referência esperam as suas imagens. Faltam a permissão do Apple TV e os outros testes que não usam Lua.
+- **Progress:** Na `main`: a confirmação do endereço no servidor WebTransport sob ataque, o lampião da `G3D-070`, que é o farol refletido nas ondas, e a permissão do número do ícone no Apple TV, no repositório dos plugins. Escritos e lidos em branches: o tempo da água, a borda de uma área que rola quando cai entre duas linhas, 89 testes no programa do núcleo e o teste dos arquivos pequenos num só pacote. As cenas de referência esperam as suas imagens. Faltam os outros testes que não usam Lua.
 
 #### Description
 
@@ -24573,6 +24576,44 @@ As revisões de dezembro deixaram acertos pequenos em notas, cada um com o lugar
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`, com as suítes que os itens tocam. Esperado: Passam.
+- [ ] **Simulador do Apple TV:** O exemplo de `local-notifications` do repositório dos plugins, com um `badge` para dali a alguns segundos. Esperado: O sistema pede a permissão do número, e o ícone do app o mostra.
+
+#### Attachments
+
+- None
+
+### KB-801
+
+- **Title:** As nuvens de splats, os arames e os testes de GPU funcionam no navegador
+- **Status:** doing
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)
+- **Progress:** Os consertos estão escritos e lidos em dois branches, com um teste novo para os índices e outro para a câmera. Uma rodada da web no CI e uma no Metal com o cache vazio provam os dois antes de entrarem na `main`.
+
+#### Description
+
+Os testes de GPU da web no CI mostram dois defeitos da engine, um defeito mais antigo de uma view que muda de câmera e alguns testes que esperam de um jeito que uma página não permite.
+
+- O limite de splats de uma nuvem passa de 32 bits numa página e vira zero, então nenhuma nuvem desenha no navegador.
+- O WebGL2 recusa a cópia de um buffer de índices para um buffer de outro tipo, então a vista de arame e as leituras de uma malha ficam sem os triângulos.
+- Uma view escolhe o traçado de caminhos pela câmera nova enquanto ainda desenha pela anterior, e as superfícies somem até o programa compilar.
+- A espera das leituras de textura nos testes não devolve a vez à página, e a leitura nunca termina.
+- Um teste que desiste com a GPU por software ainda ocupada faz os seguintes esperarem por um dispositivo.
+
+#### Acceptance criteria
+
+- [ ] Uma nuvem de splats desenha no WebGL2 e no WebGPU, e o limite que o erro conta é o do dispositivo.
+- [ ] A vista de arame mostra os triângulos no WebGL2, no OpenGL e no OpenGL ES.
+- [ ] A imagem de uma view fica na tela enquanto a sua câmera começa ou deixa de traçar caminhos.
+- [ ] Todo teste de GPU da web que o CI ainda mostra vermelho tem a sua causa escrita num card.
+
+#### Testes pendentes
+
+- [ ] **CI, web:** Os testes de GPU da web com os consertos juntos. Esperado: As suítes de splats, de leitura de texturas e de buffers passam no WebGPU e no WebGL2.
+- [ ] **M4, Metal, com o cache de pipelines vazio:** `GpuPathTracer3DTest.*`, `Renderer3DTest.*` e `Renderer3DViewsTest.*`. Esperado: Passam, e o teste novo da câmera fica vermelho sem o conserto.
+- [ ] **Web, WebGPU:** `ChangesTheLevelOfATerrainWithoutShowingIt`. Esperado: No máximo 40 pixels mudam, onde o CI conta 1490, ou o card diz a causa.
 
 #### Attachments
 
@@ -24602,7 +24643,7 @@ As revisões de dezembro deixaram acertos pequenos em notas, cada um com o lugar
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-801. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-802. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
