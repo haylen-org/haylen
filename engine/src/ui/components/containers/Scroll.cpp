@@ -226,7 +226,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         context.pushClip(box);
         context.getAccessibility().clipChildren(context, -translation);
         const double rest = scroller.getMaximum() - shownOffset;
-        const bool faded = ScrollFade::begin(context, box, isHorizontal(), mirrored ? rest : shownOffset, mirrored ? shownOffset : rest);
+        const bool faded = ScrollFade::begin(context, getFadedArea(context, *child, box, translation), isHorizontal(), mirrored ? rest : shownOffset, mirrored ? shownOffset : rest);
         const bool stretched = ScrollStretch::begin(context, scroller, box, isHorizontal(), mirrored);
         context.pushTranslation(translation);
         child->draw(context);
@@ -297,6 +297,19 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         barLook = look;
         invalidateHighlight();
     }
+}
+
+// The items of the child are the rows of the area, where the scroll moves them in this frame.
+math::Rect2D Scroll::getFadedArea(Context& context, const Component& child, const math::Rect2D& box, math::Vec2 translation) const {
+    ScrollFade::Rows rows(box, isHorizontal());
+    const math::Vec2 moved = box.getMin() - contentBox.getMin() + translation;
+    for (const auto& item : child.getChildren()) {
+        if (item->getCommon().visible) {
+            rows.add(item->getLayoutBounds().translated(moved));
+        }
+    }
+
+    return rows.getFadedArea(context);
 }
 
 void Scroll::paint(PaintContext&, Painter& painter) {

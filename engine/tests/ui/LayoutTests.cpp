@@ -268,6 +268,30 @@ TEST_F(LayoutTest, FadesTheEdgesOfAScrollWhereTheContentContinues) {
     EXPECT_EQ(fade->edges.bottom, 0.0F);
 }
 
+// An edge that falls in the gap between two rows has nothing on it to fade, so the fade ends with the row before the gap and the person still sees that the content continues. The fade comes back to the edge as the next row comes in.
+TEST_F(LayoutTest, FadesTheLastRowOfAScrollWhoseEdgeFallsBetweenTwoRows) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "area", "height": 230, "children": [{"kind": "column", "gap": 20, "children": [
+        {"kind": "spacer", "height": 100}, {"kind": "spacer", "height": 100}, {"kind": "spacer", "height": 100}, {"kind": "spacer", "height": 100}, {"kind": "spacer", "height": 100}
+    ]}]}]})");
+    // clang-format on
+    frames(2);
+    const math::Rect2D area = getBounds(*gui, "area");
+    const Backend::Fade* fade = findFade({area.x, area.y, area.width, 220.0F});
+    ASSERT_NE(fade, nullptr);
+    EXPECT_EQ(fade->edges.bottom, 1.0F);
+
+    gui->command(getUi().getContext(), "area", "scrollTo", core::Json{{"offset", 25}, {"animated", false}});
+    frames(2);
+    EXPECT_NE(findFade({area.x, area.y, area.width, 225.0F}), nullptr);
+
+    gui->command(getUi().getContext(), "area", "scrollTo", core::Json{{"offset", 110}, {"animated", false}});
+    frames(2);
+    fade = findFade({area.x, area.y + 10.0F, area.width, 220.0F});
+    ASSERT_NE(fade, nullptr);
+    EXPECT_EQ(fade->edges.top, 1.0F);
+}
+
 // A scroll fades nothing at an edge where its content rests, and pushes no fade at all while its content fits inside it, so a list that the player has not moved shows nothing at its start and a list that fits costs nothing.
 TEST_F(LayoutTest, DrawsNoFadeWhereTheContentRestsOrFits) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "long", "height": 300, "children": [{"kind": "column", "children": [{"kind": "spacer", "height": 900}]}]}]})");
