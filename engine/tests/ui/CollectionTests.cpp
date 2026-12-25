@@ -578,7 +578,7 @@ TEST_F(CollectionTest, PinsTheCurrentSectionHeader) {
         items[index].type = "header";
     }
 
-    show(list, items);
+    const std::shared_ptr<CountingSource> source = show(list, items);
     const math::Rect2D area = list.getBounds();
     const double section = 40.0 + 19.0 * 60.0;
 
@@ -599,6 +599,15 @@ TEST_F(CollectionTest, PinsTheCurrentSectionHeader) {
         list.scrollTo(110, {.align = Collection::ScrollAlign::Start, .offset = 0.0F, .animated = false});
         frames(10);
     }
+
+    // A row that moves inside the section slides, while the header stays at the start of the view.
+    list.setScrollOffset(section + 300.0);
+    frames(10);
+    const float row = getItemBounds(list, 27).y;
+    source->move(27, 28);
+    frames(1);
+    EXPECT_NEAR(getItemBounds(list, 28).y, row, 30.0F);
+    EXPECT_FLOAT_EQ(getItemBounds(list, 20).y, area.y);
 }
 
 // The rows end at the lower edge of a header without a surface, also while the next header pushes it out, and pass under a header on a panel, and a press on either header reaches no row.

@@ -1009,9 +1009,13 @@ void Collection::animate(const Context& context) {
     const bool still = !animateChanges || context.getConditions().has(StyleKey::Condition::ReducedMotion);
     const float decay = still ? 0.0F : std::exp(-kSlideSpeed * delta);
     const double far = getMainLength() * 2.0;
+    const std::optional<std::size_t> sticky = findSticky();
     for (const std::shared_ptr<CollectionCell>& cell : cells) {
         if (cell->origin) {
-            const math::Vec2 offset = *cell->origin - getItemRect(cell->index).getMin();
+            // The current sticky item draws at the start of the view and not at its place in the content, so a change of the items moves it only when that place moves.
+            const math::Rect2D place = getItemRect(cell->index);
+            const math::Rect2D shown = cell->index == sticky ? placeSticky(cell->index).value_or(place) : place;
+            const math::Vec2 offset = *cell->origin - shown.getMin();
             cell->slide = std::fabs(offset.x) < far && std::fabs(offset.y) < far ? offset : math::Vec2{};
             cell->origin.reset();
         } else {
