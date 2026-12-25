@@ -30,6 +30,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/MemoryReader.hpp"
@@ -60,8 +61,8 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
 }
 
 void AudioPlugin::start(core::Engine& engine) {
-    mixerService->start(engine.getKernel().getLifetimes(), engine.getService<Audio>());
-    decodersService->start(engine.getKernel().getLifetimes());
+    mixerService->start(core::Owners(engine.getKernel()), engine.getService<Audio>());
+    decodersService->start(core::Owners(engine.getKernel()));
     core::TypeRegistry& types = engine.getTypes();
     types.add<Mixer::AudioInterrupted>();
     types.add<Mixer::AudioResumed>();
@@ -69,7 +70,7 @@ void AudioPlugin::start(core::Engine& engine) {
     types.add<Mixer::AudioUnlocked>();
     types.add<Mixer::AudioBuffering>();
     EffectFactory::addTypes(types);
-    effectsService->start(types, engine.getKernel().getLifetimes());
+    effectsService->start(types, core::Owners(engine.getKernel()));
     types.add<SoundData>();
     soundsService->start(types);
 
@@ -107,7 +108,7 @@ void AudioPlugin::start(core::Engine& engine) {
     // clang-format on
 
     // The audio session of the system holds no request until a voice plays, and the output opens once the system took it.
-    sessionService->start(engine, engine.getKernel().getLifetimes(), engine.getService<Audio>(), platform::AudioSessionClient(systemSessionObject));
+    sessionService->start(engine, core::Owners(engine.getKernel()), engine.getService<Audio>(), platform::AudioSessionClient(systemSessionObject));
 
     // The audio output of a runtime or a plugin plays the mix in place of the device of the system.
     Mixer::Setup appSetup = setup;

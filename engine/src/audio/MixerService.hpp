@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -21,13 +22,13 @@
 #include "haylen/audio/TapClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/AudioStream.hpp"
 
 namespace haylen::core {
 class Engine;
-class LifetimesService;
 } // namespace haylen::core
 
 namespace haylen::audio {
@@ -38,8 +39,8 @@ class SoundData;
 class MixerService final : public MixerProvider {
   public:
     // Takes the owners of the kernel, which turn the owners of the spatializers into their lifetimes, and the audio that the app chose, whose mixer it plays through, once the engine starts the plugin.
-    void start(core::LifetimesService& owners, Audio& chosen) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value, Audio& chosen) noexcept {
+        owners = value;
         audio = &chosen;
     }
 
@@ -188,7 +189,7 @@ class MixerService final : public MixerProvider {
     void pump(const PumpedStream& pumped);
 
     Audio* audio = nullptr;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::map<std::pair<const void*, void*>, std::weak_ptr<const SoundData>> sounds;
     std::map<std::pair<const void*, void*>, std::weak_ptr<ContractEffect>> pluginEffects;
     std::vector<Mixer::BusStats> busStats;

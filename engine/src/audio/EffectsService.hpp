@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -14,9 +15,9 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::core {
-class LifetimesService;
 class TypeRegistry;
 } // namespace haylen::core
 
@@ -26,7 +27,7 @@ namespace haylen::audio {
 class EffectsService final : public EffectsProvider {
   public:
     // Takes the registry, which holds the class of every effect, and the owners of the kernel, once the engine starts the plugin.
-    void start(const core::TypeRegistry& registry, core::LifetimesService& owners) noexcept;
+    void start(const core::TypeRegistry& registry, const core::Owners& value) noexcept;
 
     // Lets every handle go once the plugin stops.
     void stop();
@@ -59,7 +60,7 @@ class EffectsService final : public EffectsProvider {
     [[nodiscard]] Analyzer& getAnalyzer(HaylenHandle effect) const;
 
     const core::TypeRegistry* types = nullptr;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::OwnedEntries<std::shared_ptr<Effect>> effects{[](const std::shared_ptr<Effect>&) {}};
 };
 

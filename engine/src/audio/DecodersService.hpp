@@ -1,16 +1,15 @@
 #pragma once
 
+#include <optional>
+
 #include "core/PluginEntries.hpp"
 #include "haylen/audio/DecoderClient.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/DecodersProvider.hpp"
 #include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Owners.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::audio {
 
@@ -20,8 +19,8 @@ class DecodersService final : public DecodersProvider {
     explicit DecodersService(Decoders& value) noexcept : decoders(value) {}
 
     // Takes the owners of the kernel, which turn the owners of the decoders into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     // Removes the decoders that plugins added once the plugin stops.
@@ -33,7 +32,7 @@ class DecodersService final : public DecodersProvider {
 
   private:
     Decoders& decoders;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PluginEntries entries;
 };
 

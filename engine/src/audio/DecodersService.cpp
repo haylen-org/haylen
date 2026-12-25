@@ -7,7 +7,6 @@
 
 #include "audio/ContractDecoder.hpp"
 #include "audio/LentSoundStream.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "io/ContractPackageReader.hpp"
 
@@ -15,11 +14,11 @@ namespace haylen::audio {
 
 void DecodersService::stop() noexcept {
     entries.clear();
-    lifetimes = nullptr;
+    owners.reset();
 }
 
 HaylenHandle DecodersService::add(DecoderClient decoder, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
 
     std::shared_ptr<const ContractDecoder> contracted;
     try {

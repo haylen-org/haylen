@@ -18,7 +18,6 @@
 #include "audio/LentEffect.hpp"
 #include "audio/LentSound.hpp"
 #include "audio/LentTap.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/EffectObject.hpp"
 #include "haylen/audio/HrtfSet.hpp"
@@ -307,7 +306,7 @@ Mixer::BusId MixerService::requireBus(HaylenHandle bus) const {
 
 HaylenHandle MixerService::addBus(const MixerClient::BusOptions& options, HaylenOwner owner) {
     const Mixer::BusId parent = requireBus(options.parent);
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     return MixerValues::fromBus(refuseInvalid([&] { return getMixer().addBus(std::string(options.name), parent, lifetime); }));
 }
 
@@ -477,7 +476,7 @@ HaylenHandle MixerService::getVoiceBus(HaylenHandle voice) noexcept {
 // The zone leaves with its owner, and a zone that the caller removes first takes the action of its owner with it.
 HaylenHandle MixerService::addZone(const MixerClient::Zone& zone, HaylenOwner owner) {
     const Mixer::Zone converted = MixerValues::toZone(zone);
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const Mixer::ZoneId id = refuseInvalid([&] { return getMixer().addZone(converted); });
     if (owner == 0) {
         return id;
@@ -526,7 +525,7 @@ void MixerService::removeZone(HaylenHandle zone) {
 
 // The built-in spatializer places the voices again once the owner of the spatializer of a plugin ends, unless another spatializer took its place before.
 void MixerService::setSpatializer(SpatializerClient spatializer, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     spatializerOwner.disconnect();
     std::shared_ptr<Spatializer> placed = std::make_shared<ContractSpatializer>(spatializer);
     getMixer().setSpatializer(placed);

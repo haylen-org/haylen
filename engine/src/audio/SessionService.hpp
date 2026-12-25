@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "haylen/audio/Audio.hpp"
@@ -10,11 +11,11 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/AudioSessionClient.hpp"
 
 namespace haylen::core {
 class Engine;
-class LifetimesService;
 } // namespace haylen::core
 
 namespace haylen::audio {
@@ -23,7 +24,7 @@ namespace haylen::audio {
 class SessionService final : public SessionProvider {
   public:
     // Takes the request of the app, applies the session that holds no request before the output opens, and registers the event that it publishes.
-    void start(core::Engine& engine, core::LifetimesService& owners, Audio& chosen, platform::AudioSessionClient value);
+    void start(core::Engine& engine, const core::Owners& kernelOwners, Audio& chosen, platform::AudioSessionClient value);
 
     // Ends the requests of other owners, which the end of the engine ends with them.
     void stop() noexcept;
@@ -51,7 +52,7 @@ class SessionService final : public SessionProvider {
     void apply();
     void publish();
 
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     Audio* audio = nullptr;
     MixerClient mixer;
     platform::AudioSessionClient system;

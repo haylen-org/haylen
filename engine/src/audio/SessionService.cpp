@@ -7,19 +7,19 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypesClient.hpp"
 
 namespace haylen::audio {
 
-void SessionService::start(core::Engine& engine, core::LifetimesService& owners, Audio& chosen, platform::AudioSessionClient value) {
-    lifetimes = &owners;
+void SessionService::start(core::Engine& engine, const core::Owners& kernelOwners, Audio& chosen, platform::AudioSessionClient value) {
+    owners = kernelOwners;
     audio = &chosen;
     system = value;
     appRequest = engine.getConfig().audioSession;
@@ -58,7 +58,7 @@ HaylenHandle SessionService::addRequest(const SessionClient::Request& request, H
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const HaylenHandle handle = next++;
     Entry& entry = entries.emplace_back(Entry{.handle = handle, .request = request, .owner = {}});
     if (owner != 0) {

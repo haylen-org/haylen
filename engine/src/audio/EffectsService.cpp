@@ -7,10 +7,10 @@
 
 #include "audio/LentEffect.hpp"
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -34,9 +34,9 @@ void EffectsService::Values::read(const char* name, Distortion::Shape& value) co
     reader.readInto(name, value);
 }
 
-void EffectsService::start(const core::TypeRegistry& registry, core::LifetimesService& owners) noexcept {
+void EffectsService::start(const core::TypeRegistry& registry, const core::Owners& value) noexcept {
     types = &registry;
-    lifetimes = &owners;
+    owners = value;
 }
 
 void EffectsService::stop() {
@@ -44,7 +44,7 @@ void EffectsService::stop() {
 }
 
 HaylenHandle EffectsService::create(HaylenOwner owner, const EffectsClient::Options& options) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const core::Json given = options.values.isNil() ? core::Json::object() : core::VariantJson::toJson(options.values);
     // clang-format off
     std::shared_ptr<Effect> effect = core::ContractError::asInvalidResult([&] {
@@ -56,7 +56,7 @@ HaylenHandle EffectsService::create(HaylenOwner owner, const EffectsClient::Opti
 }
 
 HaylenHandle EffectsService::fromObject(EffectClient effect, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     std::shared_ptr<Effect> found = LentEffect::find(effect);
     if (found == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The audio effect comes from a plugin, which alone knows its options. Hand over an effect of the engine.");
