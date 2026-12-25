@@ -9207,7 +9207,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** low
 - **Complexity:** 5
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** Em trabalho por todas as linhas, cada uma com as suas pastas. As páginas de referência, os guias, os READMEs e os comentários do projeto de testes, dos samples e das suas ferramentas estão lidos até o fim ao lado do código, assim como todos os arquivos de gráficos, luz, glTF e XR do 3D. Os exemplos da documentação rodaram todos: os de 3D estão corrigidos, e nos outros falta ler 242 paradas. As listas de testes que só repetem o código ou passam com o defeito estão resolvidas nas ferramentas, em todo o 3D, na camada Lua, no conteúdo com os shaders e na primeira parte da GUI. Faltam as listas da segunda parte da GUI, da web, dos plugins e do renderizador, e rodar numa máquina os testes que mudaram. A leitura corrige defeitos na `main`: um tema com um valor fora do limite diz o arquivo e a chave, um texto com estilos não copia o seu rótulo em cada quadro com um leitor de tela, os saves de uma versão mais nova do app ficam intactos numa versão mais velha, uma nuvem de pontos grande funciona numa compilação de depuração do Windows, e a página da web pausa e devolve o som numa ligação.
+- **Progress:** Em trabalho por todas as linhas, cada uma com as suas pastas. As páginas de referência, os guias, os READMEs e os comentários do projeto de testes, dos samples e das suas ferramentas estão lidos até o fim ao lado do código, assim como todos os arquivos de gráficos, luz, glTF e XR do 3D. Os exemplos da documentação rodaram todos, e cada parada está lida ao lado da sua página: os exemplos errados estão corrigidos, e nenhuma parada mostrou defeito da engine. As listas de testes que só repetem o código ou passam com o defeito estão resolvidas nas ferramentas, em todo o 3D, na camada Lua, no conteúdo com os shaders e na primeira parte da GUI. Faltam as listas da segunda parte da GUI, da web, dos plugins e do renderizador, e rodar numa máquina os testes que mudaram. A leitura corrige defeitos na `main`: um tema com um valor fora do limite diz o arquivo e a chave, um texto com estilos não copia o seu rótulo em cada quadro com um leitor de tela, os saves de uma versão mais nova do app ficam intactos numa versão mais velha, uma nuvem de pontos grande funciona numa compilação de depuração do Windows, e a página da web pausa e devolve o som numa ligação.
 
 #### Description
 
@@ -24621,7 +24621,7 @@ O `haylen sdk build` de Windows em Release para no erro LNK1248, porque `haylen-
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Em trabalho numa branch. A contagem está feita: das 3.034 linhas do menor programa com luz, 1.868 são de névoa, luzes de área, decalques, sondas, cookies e perfis IES, que uma superfície com um sol só nunca roda.
+- **Progress:** Escrito e lido em uma branch: uma superfície que nenhum efeito do mundo alcança desenha por um programa com 1.048 linhas no lugar de 3.033, e uma luz nunca se apaga enquanto o programa maior compila. O corte das superfícies transmissivas e da luz somada tira um terço do aumento de variantes. Falta medir o tempo de compilação e o tamanho do pacote, e comparar as imagens de referência em todas as APIs.
 
 #### Description
 
