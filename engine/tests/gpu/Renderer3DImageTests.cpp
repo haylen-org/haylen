@@ -3507,13 +3507,13 @@ TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
         options.intensity = type == Type::Directional ? math::Math::kPi : 32.0F * math::Math::kPi;
         const graphics3d::LightInstance3D light = world->addLight(options);
         const graphics::Image plain = readScene();
-        std::map<Filter, int> softened;
+        std::map<ShadowFilter, int> softened;
         for (const ShadowFilter filter : {ShadowFilter::Pcf, ShadowFilter::Pcss, ShadowFilter::Vsm, ShadowFilter::Evsm}) {
             options.castsShadows = true;
             options.shadowFilter = filter;
             world->setLight(light, options);
             const graphics::Image image = readScene();
-            const std::string_view name = core::EnumNames<Filter>::name(filter);
+            const std::string_view name = core::EnumNames<ShadowFilter>::name(filter);
             EXPECT_LT(readAt(image, under), 0.02F) << name << " with a light of type " << static_cast<int>(type);
             EXPECT_NEAR(readAt(image, beside), readAt(plain, beside), kLightTolerance) << name << " with a light of type " << static_cast<int>(type);
             softened[filter] = countPenumbra(image, plain);
@@ -3582,7 +3582,7 @@ TEST_P(GpuRenderer3DTest, MatchesTheReferenceImageOfEachShadowFilter) {
     for (const ShadowFilter filter : {ShadowFilter::Pcf, ShadowFilter::Pcss, ShadowFilter::Vsm, ShadowFilter::Evsm}) {
         const graphics3d::LightInstance3D sun = world->addLight({.intensity = 2.0F, .direction = math::Vec3{0.5F, -1.0F, -0.3F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowFilter = filter, .sourceAngle = 0.08F});
         const graphics3d::LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 20.0F * math::Math::kPi, .position = {-1.0F, 4.0F, 1.0F}, .direction = math::Vec3{0.25F, -1.0F, -0.25F}.getNormalized(), .range = 20.0F, .outerConeAngle = 1.0F, .castsShadows = true, .shadowFilter = filter, .sourceRadius = 0.3F});
-        test::ImageComparison::expectReference(readScene(), std::format("3d/shadows-{}", core::EnumNames<Filter>::name(filter)), kFilterTolerance);
+        test::ImageComparison::expectReference(readScene(), std::format("3d/shadows-{}", core::EnumNames<ShadowFilter>::name(filter)), kFilterTolerance);
         world->removeLight(sun);
         world->removeLight(lamp);
     }
