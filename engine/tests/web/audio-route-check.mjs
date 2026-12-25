@@ -18,6 +18,14 @@ class AudioRouteCheck {
         check();
     })`;
 
+    // Whether every audio context of the page runs with no change on its way within ten seconds.
+    static kPlays = `new Promise((resolve) => {
+        const end = performance.now() + 10000;
+        const plays = () => [...Module.haylenPage.audio.contexts.values()].every((shared) => shared.change === null && shared.context.state === "running");
+        const check = () => (plays() || performance.now() > end ? resolve(plays()) : setTimeout(check, 50));
+        check();
+    })`;
+
     // The audio session of the page, as Safari offers it, whose interruptions the driver starts and ends or a context that plays again ends, since the browser of the check has none.
     static kSession = `{
         class AudioSessionOfTheCheck extends EventTarget {
@@ -117,8 +125,18 @@ class AudioRouteCheck {
             }
         }
 
+        // The sound of the app plays again before the browser takes it once more, so only the key of the person asks for it, and the key comes once the app heard the interruption.
+        if (!session.step("plays again after the interruption", await session.evaluate(AudioRouteCheck.kPlays, { awaitPromise: true, seconds: 10 }))) {
+            return;
+        }
+
+        let since = session.log.length;
         await session.evaluate('navigator.audioSession.become("interrupted")');
-        const since = session.log.length;
+        if (!(await session.stepOnLine("hears another interruption", "The audio route check heard an interruption.", { since }))) {
+            return;
+        }
+
+        since = session.log.length;
         await session.pressLetter("q");
         await session.stepOnLine("ends an interruption that the browser never ends at a key", "The audio route check heard the end of the interruption.", { since });
     }
