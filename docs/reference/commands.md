@@ -834,7 +834,7 @@ Builds a benchmark in Release and runs it, on this machine by default. The [benc
 Each run prints the rows of the benchmark with their percentiles, and the command ends with the result of every graphics API, where an API whose device cannot start there shows a hollow dot.
 
 ```text
-Results of the "render" benchmark on this machine  3
+Results of the "render2d" benchmark on this machine  3
   Graphics API  Result
   metal         ✓ Ran
   vulkan        ○ Cannot start here

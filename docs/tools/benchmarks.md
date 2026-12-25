@@ -14,7 +14,7 @@ haylen engine bench --suite render2d --gpu
 haylen engine bench --suite particles2d --gpu
 ```
 
-The benchmarks that draw are `render`, `render3d`, `ui`, `particles`, `nodes`, `animation`, `physics` and `sprites`. The others measure the CPU alone, so they take neither option.
+The benchmarks that draw are `render2d`, `render3d`, `ui`, `particles2d`, `nodes2d`, `animation2d`, `physics2d` and `sprites2d`. The others measure the CPU alone, so they take neither option.
 
 The `render3d` benchmark draws with the shader packages of 3D that the build keeps in `share/haylen/shaders` next to its folder `bin`, as the players of an SDK do, and stops with a sentence that says so when they are missing. A row whose frames stopped with an error of the app prints that it failed instead of its numbers, so no row times frames that draw nothing.
 
@@ -24,7 +24,7 @@ A headless benchmark that names an API makes the device of that API without a wi
 
 So the GPU does the real work of every frame, and the device waits for it as it does in a window, through its fixed number of frames in flight. A device that cannot start on the machine, such as Vulkan without a driver, prints the reason, and `--gpu` goes on with the next API. A device that the GPU loses while the benchmark measures, such as in a reset of the GPU, stops the benchmark with the reason and the exit status 4, since the frames after it measure nothing. The offscreen context of OpenGL asks to be lost when the GPU resets, as the contexts of apps do, so a reset ends that way instead of in a wait for a frame that the GPU never finishes.
 
-The benchmark `sprites` is an app that opens a window of the player instead. The option `--graphics-api` reaches the player, which tries that API first and the others of the platform after it, so the first line of the output names the API that the window took.
+The benchmark `sprites2d` is an app that opens a window of the player instead. The option `--graphics-api` reaches the player, which tries that API first and the others of the platform after it, so the first line of the output names the API that the window took.
 
 ## What the numbers mean
 
@@ -32,7 +32,7 @@ The first line of a headless benchmark names the graphics API and the GPU it dra
 
 | Column | Meaning |
 | --- | --- |
-| `Average ms` | The average time of one run of the row, such as one frame, one step of a world or one pass over a file. In the `particles`, `nodes`, `animation` and `physics` benchmarks it is the part of the frame that the row measures, such as building the instances of the emitters, and in the `render`, `render3d` and `ui` benchmarks the whole frame. |
+| `Average ms` | The average time of one run of the row, such as one frame, one step of a world or one pass over a file. In the `particles2d`, `nodes2d`, `animation2d` and `physics2d` benchmarks it is the part of the frame that the row measures, such as building the instances of the emitters, and in the `render2d`, `render3d` and `ui` benchmarks the whole frame. |
 | `P50 ms` | The median: half of the runs took this time or less. |
 | `P95 ms` | The time that 95 runs in 100 stayed within, which shows the slow runs that a game feels as a hitch. |
 | `P99 ms` | The time that 99 runs in 100 stayed within, which shows the rare spikes, such as a collection of the garbage of Lua. |
@@ -44,9 +44,9 @@ The columns that follow depend on the benchmark:
 | --- | --- |
 | `Frame ms` | In the rows that draw whole frames, the average CPU time of a whole frame, from its start to the return of the submission. On a real device it includes the time the frame thread waits for the GPU when the GPU falls behind. So a frame bound by the GPU shows the time of the GPU here too. |
 | `GPU ms` | The average time the GPU took for a frame, from the timestamps of the API, where the device measures it. A dash means the null device or an API that cannot measure it. The value of each frame arrives a frame or two late, so short measurements read a little of the frames before them. |
-| `GPU P50 ms`, `GPU P95 ms`, `GPU P99 ms` | In the `render` and `render3d` benchmarks, the median of the times the GPU took and the times that 95 and 99 frames in 100 stayed within, so a frame that the GPU draws much slower than the others shows. A dash means what it means for `GPU ms`. |
-| `Draws`, `Instances`, `Upload KB` | In the `render` and `render3d` benchmarks, the draw calls, the instances and the uploaded kilobytes of the last frame, of every renderer of the frame. |
-| `Allocs`, `Alloc KB` | In the `render` and `render3d` benchmarks, the allocations of the frame thread and their kilobytes, on average per frame. |
+| `GPU P50 ms`, `GPU P95 ms`, `GPU P99 ms` | In the `render2d` and `render3d` benchmarks, the median of the times the GPU took and the times that 95 and 99 frames in 100 stayed within, so a frame that the GPU draws much slower than the others shows. A dash means what it means for `GPU ms`. |
+| `Draws`, `Instances`, `Upload KB` | In the `render2d` and `render3d` benchmarks, the draw calls, the instances and the uploaded kilobytes of the last frame, of every renderer of the frame. |
+| `Allocs`, `Alloc KB` | In the `render2d` and `render3d` benchmarks, the allocations of the frame thread and their kilobytes, on average per frame. |
 
 A benchmark written in Lua, such as the `lua` suite, prints through the same table with the module `benchmark`, which its program adds to the Lua of its package. The function `benchmark.titles(subject, columns)` starts a table with the titles of the columns that its rows add, and `benchmark.row(name, milliseconds, values)` adds the row of a list of the milliseconds of each run, with one value for each of those columns:
 
@@ -71,8 +71,8 @@ The benchmarks of 3D are suites of their own, named after the subject with `3d` 
 | `physics3d` | Piles of up to 10 thousand boxes, a chain, 100 ragdolls, 100 cars, queries, senses, events and the hand-over of bodies to meshes from Lua. |
 | `navigation3d` | The bake of a navigation mesh and of a volume for flying agents, their paths, and the steps of a crowd of 2000 agents. |
 | `particles3d` | One emitter of about 50 thousand particles on one thread and on the job system, its sorted batch, 500 small emitters, and a liquid by each method and two cloths on the job system. |
-| `models` | The steps of reading a large glTF file, its load as an asset, cold, warm and in the background, and the mesh tools. |
-| `terrain` | The chunks, brushes, queries and scattering of a large terrain. |
+| `models3d` | The steps of reading a large glTF file, its load as an asset, cold, warm and in the background, and the mesh tools. |
+| `terrain3d` | The chunks, brushes, queries and scattering of a large terrain. |
 
 The calls of Lua that move many 3D objects at once have rows in two suites: the nodes in `lua`, and the bodies of physics in `physics3d`.
 
@@ -102,7 +102,7 @@ The `render3d` benchmark also measures a bin of 4000 toys of three meshes, each 
 
 The `physics3d` benchmark steps its pile of 4000 boxes once more in a world with room for 65536 contacts, as a bin of thousands of toys asks for, whose step memory follows those limits. It also hands 4000 3D bodies over to the mesh instances of a render world from Lua, as a frame of a game does, through a list of `world:newBodyList` and a list of `view:newInstanceList` that the engine reads in place, once while the bodies rest and once while they move, and times only the hand-over. On an x64 machine of the cloud the hand-over takes about 0.1 milliseconds at rest, where the render world places again only the instances whose floats changed, and about 0.2 milliseconds while every body moves, since no Lua runs for each body.
 
-The allocations of the `render` and `render3d` benchmarks on a real device include what the device and the driver of its API allocate through the allocation functions of C++. The Metal driver of Apple, for example, allocates two small blocks for every command buffer and a few more for every copy into a buffer, which the device of the engine cannot avoid, so a scene that allocates nothing on the null device shows two allocations per frame on Metal while nothing in it changes, and more in the frames that write what changed.
+The allocations of the `render2d` and `render3d` benchmarks on a real device include what the device and the driver of its API allocate through the allocation functions of C++. The Metal driver of Apple, for example, allocates two small blocks for every command buffer and a few more for every copy into a buffer, which the device of the engine cannot avoid, so a scene that allocates nothing on the null device shows two allocations per frame on Metal while nothing in it changes, and more in the frames that write what changed.
 
 ## Phones and the Apple TV
 
@@ -157,7 +157,7 @@ haylen engine bench --suite render2d --gpu
 
 The first line of each table names the GPU, which matters on a laptop with two GPUs. Direct3D and Vulkan take the most powerful GPU, while OpenGL on Windows draws on the GPU that the driver gives the process, often the integrated one. So the tables of two APIs can come from two GPUs of one machine.
 
-Numbers compare well only on one machine at a time, in the Release build that `engine bench` makes, with the machine idle and plugged in. Compare `Frame ms`, or `Average ms` in the benchmarks `render`, `render3d` and `ui`, whose rows are whole frames, to see what each API costs the frame thread, and `GPU ms` to see what it costs the GPU. A frame whose `Frame ms` stays well above its `GPU ms` is bound by the CPU, and one whose `Frame ms` follows its `GPU ms` is bound by the GPU.
+Numbers compare well only on one machine at a time, in the Release build that `engine bench` makes, with the machine idle and plugged in. Compare `Frame ms`, or `Average ms` in the benchmarks `render2d`, `render3d` and `ui`, whose rows are whole frames, to see what each API costs the frame thread, and `GPU ms` to see what it costs the GPU. A frame whose `Frame ms` stays well above its `GPU ms` is bound by the CPU, and one whose `Frame ms` follows its `GPU ms` is bound by the GPU.
 
 ## The file of the results
 
