@@ -173,7 +173,7 @@ double CloudLayers3D::getAway(const Layer& layer, double rise) noexcept {
 void CloudLayers3D::bind(gpu::Device::Bindings& bindings, const AirTables3D::Sky& sky) const {
     const gpu::Device::Sampler linear = device.getSampler({.filter = graphics::Texture::Filter::Linear});
     bindings.textures[kTextures] = tile.get();
-    bindings.samplers[kTextures] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .mipmaps = true, .anisotropy = 8});
+    bindings.samplers[kTextures] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .mipmaps = true, .anisotropy = std::min(8, device.getGpu().getCapabilities().maxAnisotropy)});
     bindings.textures[kTextures + 1] = sky.through;
     bindings.samplers[kTextures + 1] = linear;
     bindings.textures[kTextures + 2] = sky.scattered;
