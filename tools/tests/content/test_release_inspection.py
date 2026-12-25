@@ -65,6 +65,17 @@ class ReleaseInspectionTest:
         assert 'The release holds the index of a development package, "app/haylen-package-index.json".' in problems
         assert 'The release holds the symbols "garden.pdb", which stay with the developer.' in problems
 
+    def test_a_license_of_the_package_ships_as_a_notice_alone(self, tmp_path):
+        inspection = ReleaseInspectionTest.inspection(tmp_path)
+        text = b"the license of a font that the engine embeds too"
+        (tmp_path / "app" / "content" / "font-license.txt").write_bytes(text)
+        manifest = ReleaseInspectionTest.entry("app/app.hmanifest", b"manifest")
+
+        assert inspection.problems([manifest, ReleaseInspectionTest.entry("licenses/haylen/font.txt", text)], "app") == []
+        assert inspection.problems([manifest, ReleaseInspectionTest.entry("fonts/font.txt", text)], "app") == [
+            'The release holds "fonts/font.txt", which is the file "content/font-license.txt" of the package as it is.'
+        ]
+
     def test_keys_in_any_form_and_a_missing_release_fail(self, tmp_path):
         inspection = ReleaseInspectionTest.inspection(tmp_path)
         key = ReleaseInspectionTest.KEY

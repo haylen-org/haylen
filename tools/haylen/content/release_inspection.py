@@ -7,10 +7,11 @@ from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
 from haylen.model.verification_check import VerificationCheck
 from haylen.resolution.language_runtimes import LanguageRuntimes
+from haylen.resolution.product_licenses import ProductLicenses
 
 
 class ReleaseInspection:
-    """Examines a built release product for what a release never ships: Lua text, the sources of the language runtimes of its plugins, in the product or in its protected release, the index of a development package, a file of the package as it is, files in its release folder besides the manifests and the shards, symbol files and a key of the app in any form, and a missing protected release. A backend adds its checks to the report of the product. The splash logo is the one file of the package that platforms show on their own, so it may ship as it is."""
+    """Examines a built release product for what a release never ships: Lua text, the sources of the language runtimes of its plugins, in the product or in its protected release, the index of a development package, a file of the package as it is, files in its release folder besides the manifests and the shards, symbol files and a key of the app in any form, and a missing protected release. A backend adds its checks to the report of the product. The splash logo, which platforms show on their own, may ship as it is, and so may a license that the package holds too, since the notices of the product are plain text."""
 
     NAME = "release"
     SOURCE = "content"
@@ -64,7 +65,8 @@ class ReleaseInspection:
                 continue
             data = entry.read()
             match = package.get((entry.size, hashlib.sha256(data).hexdigest()))
-            if match:
+            notice = ProductLicenses.FOLDER in entry.path.split("/")[:-1]
+            if match and not notice:
                 problems.append(f'The release holds "{entry.path}", which is the file "{match}" of the package as it is.')
             for owner, secret in self.secrets.items():
                 if any(form in data for form in ReleaseInspection.forms(secret)):
