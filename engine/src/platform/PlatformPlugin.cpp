@@ -1,9 +1,9 @@
 #include "haylen/platform/PlatformPlugin.hpp"
+#include "haylen/core/Owners.hpp"
 
 #include <algorithm>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
@@ -42,8 +42,8 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
 void PlatformPlugin::start(core::Engine& engine) {
     bridgeRelay.attach(engine.getPlatform());
     accessibilityRelay.attach(engine.getAccessibility());
-    bridgeService->start(engine.getPlatform(), engine.getScreens(), engine.getKernel().getLifetimes());
-    windowRequests->start(engine.getWindow(), engine.getKernel().getLifetimes());
+    bridgeService->start(engine.getPlatform(), engine.getScreens(), core::Owners(engine.getKernel()));
+    windowRequests->start(engine.getWindow(), core::Owners(engine.getKernel()));
     appOutputs->start(engine, graphics::RenderTargetsClient(renderTargetsObject));
 
     const storage::SettingsSectionsClient sections(sectionsObject);

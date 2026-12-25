@@ -11,7 +11,6 @@
 #include <system_error>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -20,6 +19,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/io/Package.hpp"
@@ -56,7 +56,7 @@ HaylenHandle EmbeddedAppsService::open(const EmbeddedAppsClient::Options& option
 
     const auto app = std::make_shared<App>();
     app->listener = core::ContractCallback(listener);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
 
     EmbeddedRuntime::Options settings = readOptions(options);
     settings.package = openPackage(options, std::move(given));

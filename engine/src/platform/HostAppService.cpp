@@ -3,10 +3,10 @@
 #include <format>
 #include <string>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
 #include "platform/ContractJson.hpp"
 
@@ -14,8 +14,8 @@ namespace haylen::platform {
 
 HostAppService::HostAppService(EmbeddedHostPlugin& owner) : host(owner), listeners([](const std::shared_ptr<Listener>& listener) { listener->connection.disconnect(); }) {}
 
-void HostAppService::start(core::LifetimesService& owners) noexcept {
-    lifetimes = &owners;
+void HostAppService::start(const core::Owners& value) noexcept {
+    owners = value;
 }
 
 void HostAppService::stop() {
@@ -29,7 +29,7 @@ void HostAppService::send(std::string_view name, std::string_view data) {
 HaylenHandle HostAppService::listen(HaylenCallback listener, HaylenOwner owner) {
     const auto entry = std::make_shared<Listener>();
     entry->callback = core::ContractCallback(listener);
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
 
     // clang-format off
     entry->connection = host.messageReceived.connect([heard = std::weak_ptr<Listener>(entry)](std::string_view name, const core::Json& data) {

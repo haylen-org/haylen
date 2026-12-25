@@ -1,17 +1,15 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/HostAppProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::platform {
 
@@ -22,7 +20,7 @@ class HostAppService final : public HostAppProvider {
   public:
     explicit HostAppService(EmbeddedHostPlugin& owner);
 
-    void start(core::LifetimesService& owners) noexcept;
+    void start(const core::Owners& value) noexcept;
     void stop();
 
     void send(std::string_view name, std::string_view data) override;
@@ -36,7 +34,7 @@ class HostAppService final : public HostAppProvider {
     };
 
     EmbeddedHostPlugin& host;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::OwnedEntries<std::shared_ptr<Listener>> listeners;
 };
 

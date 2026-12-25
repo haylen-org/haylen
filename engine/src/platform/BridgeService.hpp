@@ -13,12 +13,9 @@
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/BridgeProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::platform {
 
@@ -29,7 +26,7 @@ class BridgeService final : public BridgeProvider {
   public:
     BridgeService();
 
-    void start(Bridge& channel, Screens& pluginScreens, core::LifetimesService& owners);
+    void start(Bridge& channel, Screens& pluginScreens, const core::Owners& value);
     void stop() noexcept;
 
     [[nodiscard]] HaylenHandle call(const BridgeClient::Call& call, HaylenCallback answer) override;
@@ -62,11 +59,11 @@ class BridgeService final : public BridgeProvider {
     template <typename Start> [[nodiscard]] HaylenHandle begin(bool screen, HaylenCallback answer, HaylenOwner owner, const Start& start);
     void settle(HaylenHandle handle, const Bridge::Result& result);
     void giveUp(const Pending& pending);
-    [[nodiscard]] core::LifetimesService& requireOwners() const;
+    [[nodiscard]] const core::Owners& requireOwners() const;
 
     Bridge* bridge = nullptr;
     Screens* screens = nullptr;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::OwnedEntries<std::shared_ptr<Pending>> calls;
     core::OwnedEntries<std::shared_ptr<Listener>> listeners;
     core::LifetimeSource alive;

@@ -1,14 +1,12 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/WindowRequestsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-} // namespace haylen::core
 
 namespace haylen::platform {
 
@@ -17,7 +15,7 @@ class Window;
 // The provider of `haylen.platform.WindowRequests`, which the platform plugin owns: it adds each request of a plugin of any language to the requests of the window of the app, ends it with its owner or its removal, and ends every request that lasts when the app stops, since the window outlives the app.
 class WindowRequestsService final : public WindowRequestsProvider {
   public:
-    void start(Window& target, core::LifetimesService& owners) noexcept;
+    void start(Window& target, const core::Owners& value) noexcept;
     void stop() noexcept;
 
     HaylenHandle addFullscreen(const WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) override;
@@ -50,7 +48,7 @@ class WindowRequestsService final : public WindowRequestsProvider {
     void end(HaylenHandle handle) noexcept;
 
     Window* window = nullptr;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::vector<Entry> entries;
     HaylenHandle next = 1;
 };

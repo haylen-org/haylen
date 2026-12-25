@@ -6,12 +6,12 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Player.hpp"
 
@@ -77,7 +77,7 @@ void EmbeddingService::listen(HaylenCallback listener, const core::EmbeddingClie
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of the reports of the player needs a callback.");
     }
 
-    const core::Lifetime owner = Player::getKernel().getLifetimes().toLifetime(options.owner);
+    const core::Lifetime owner = core::Owners(Player::getKernel()).toLifetime(options.owner);
     listeners.push_back({.callback = std::make_shared<core::HeldCallback>(owner, std::move(callback)), .owner = owner});
 }
 

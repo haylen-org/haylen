@@ -6,11 +6,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/platform/Outputs.hpp"
@@ -28,7 +28,7 @@ void AppOutputsService::stop() noexcept {
 }
 
 std::uint32_t AppOutputsService::open(std::string_view display, const OutputsClient::Options& options, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     Outputs& outputs = engine->getOutputs();
     std::shared_ptr<Output> output;
     try {

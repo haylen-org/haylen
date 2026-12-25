@@ -1,4 +1,5 @@
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
+#include "haylen/core/Owners.hpp"
 
 #include <string>
 #include <utility>
@@ -27,7 +28,7 @@ void EmbeddedHostPlugin::define(core::PluginDefinition& definition) {
 }
 
 void EmbeddedHostPlugin::start(core::Engine& engine) {
-    app->start(engine.getKernel().getLifetimes());
+    app->start(core::Owners(engine.getKernel()));
 }
 
 // Messages that the app around it sent after the app stopped reach no app.

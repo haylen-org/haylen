@@ -6,9 +6,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 #include "platform/ContractAnswers.hpp"
@@ -17,9 +17,9 @@
 
 namespace haylen::platform {
 
-void WindowRequestsService::start(Window& target, core::LifetimesService& owners) noexcept {
+void WindowRequestsService::start(Window& target, const core::Owners& value) noexcept {
     window = &target;
-    lifetimes = &owners;
+    owners = value;
 }
 
 void WindowRequestsService::stop() noexcept {
@@ -120,7 +120,7 @@ Window& WindowRequestsService::requireWindow() const {
 
 // The lifetimes refuse an owner that ended before the window hears the request, so such a request changes nothing.
 HaylenHandle WindowRequestsService::open(HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const HaylenHandle handle = next++;
     entries.push_back({.handle = handle, .request = {}, .owner = lifetime.onEnd([this, handle] { end(handle); })});
     return handle;

@@ -5,11 +5,11 @@
 #include <utility>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/Screens.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/ContractJson.hpp"
@@ -18,10 +18,10 @@ namespace haylen::platform {
 
 BridgeService::BridgeService() : calls([this](const std::shared_ptr<Pending>& pending) { giveUp(*pending); }), listeners([](const std::shared_ptr<Listener>& listener) { listener->connection.disconnect(); }) {}
 
-void BridgeService::start(Bridge& channel, Screens& pluginScreens, core::LifetimesService& owners) {
+void BridgeService::start(Bridge& channel, Screens& pluginScreens, const core::Owners& value) {
     bridge = &channel;
     screens = &pluginScreens;
-    lifetimes = &owners;
+    owners = value;
 }
 
 void BridgeService::stop() noexcept {
@@ -30,7 +30,7 @@ void BridgeService::stop() noexcept {
     alive.end();
     bridge = nullptr;
     screens = nullptr;
-    lifetimes = nullptr;
+    owners.reset();
 }
 
 HaylenHandle BridgeService::call(const BridgeClient::Call& call, HaylenCallback answer) {
@@ -166,12 +166,12 @@ void BridgeService::giveUp(const Pending& pending) {
     static_cast<void>(bridge->cancel(pending.number));
 }
 
-core::LifetimesService& BridgeService::requireOwners() const {
-    if (lifetimes == nullptr) {
+const core::Owners& BridgeService::requireOwners() const {
+    if (!owners) {
         throw core::ContractError(HAYLEN_RESULT_STALE, "The app stopped, so no plugin of it answers calls anymore.");
     }
 
-    return *lifetimes;
+    return *owners;
 }
 
 } // namespace haylen::platform
