@@ -263,7 +263,7 @@ class ShaderPackage final {
         std::uint32_t librarySize = 0;
     };
 
-    // The decoded bytes of a source: its code and the Metal library that follows it, empty for a source without one, which live as long as `chunk`, the decoded chunk that holds them.
+    // The decoded bytes of a source: its code and the library that follows it, the Metal library of Metal code or the bytecode of HLSL, empty for a source without one, which live as long as `chunk`, the decoded chunk that holds them.
     struct SourceBytes {
         std::shared_ptr<const std::vector<std::byte>> chunk;
         std::span<const std::byte> code;

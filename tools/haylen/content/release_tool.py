@@ -18,6 +18,7 @@ from haylen.model.app_manifest import AppManifest
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.resolution.language_runtimes import LanguageRuntimes
+from haylen.shaders.hlsl_bytecode import HlslBytecode
 
 
 class ReleaseTool:
@@ -83,7 +84,7 @@ class ReleaseTool:
         folder = ReleaseTool.folder(app, name)
         staging = root / f"{name}.new"
         Folders.remove(staging)
-        package = source.package.stage(root / f"{name}.package")
+        package = self.stage(source, name)
 
         command: list[object] = ["build", package, "--keys", keys, "--profile", profile, "--build", app.build, "--output", staging, "--cache", root.parent / "content-cache"]
         earlier = previous.resolve() if previous is not None else self.last_of_these_keys(app, name, signer)
@@ -117,6 +118,13 @@ class ReleaseTool:
         self.tool.run(stage)
         self.warn_store_size(shipped, content)
         return ProtectedRelease(profile, folder, shipped, ReleaseTool.pack_folders(packs))
+
+    def stage(self, source: ReleasePackage, name: str) -> Path:
+        """Brings the copy of a package that its release is built from up to date, by the name of the release, with the bytecode of its HLSL for Windows."""
+        package = source.package.stage(ReleaseTool.root(source.app) / f"{name}.package")
+        if source.package.platform == HlslBytecode.SYSTEM:
+            HlslBytecode(self.context).add(source.app, package)
+        return package
 
     @staticmethod
     def pack_folders(packs: Path) -> MappingProxyType[str, Path]:
@@ -182,7 +190,7 @@ class ReleaseTool:
         app = source.app
         PackageAssets(self.context, self.tool, self.model_tool).update(source.package)
         root = ReleaseTool.root(app)
-        package = source.package.stage(root / f"{profile}.package")
+        package = self.stage(source, profile)
         key_folder = self.key_folder(app)
         keys = key_folder.ensure(self.tool)
         release = self.last_of_these_keys(app, profile, key_folder.signer())

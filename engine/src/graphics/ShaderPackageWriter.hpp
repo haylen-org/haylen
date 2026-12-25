@@ -25,7 +25,7 @@ class ShaderPackageWriter final {
     // The chunks of a target compress with its dictionary while its sources hold at least this many times the bytes of the dictionary, since the dictionaries of the engine pay for their own bytes from four to seven times.
     static constexpr std::size_t kDictionaryShare = 10;
 
-    // The code of a source, with the Metal library that follows it in its chunk.
+    // The code of a source, with the library that follows it in its chunk, the Metal library of Metal code or the bytecode of HLSL.
     struct Source {
         std::uint8_t target = 0;
         std::vector<std::byte> code{};

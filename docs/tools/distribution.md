@@ -833,7 +833,7 @@ The guide [installers in CI](ci-installers.md) gives the whole workflow of every
 
 The Release configuration builds what an app ships:
 
-- The package, only as the protected release that the content tool of the desktop SDK builds into `build/apps/<app>-<hash>/release/<profile>/`, as the [content guide](../content/content.md) describes. The Lua modules become bytecode.
+- The package, only as the protected release that the content tool of the desktop SDK builds into `build/apps/<app>-<hash>/release/<profile>/`, as the [content guide](../content/content.md) describes. The Lua modules become bytecode, and the shaders of a Windows app carry [the bytecode of Direct3D 11](../graphics/direct3d.md#bytecode-that-ships-with-an-app) once `haylen.json` lists the features of 3D that the app draws with.
 - A binary that compiles in the bootstrap of the app, `HaylenBootstrap.cpp`. The content tool writes it from the key folder of the app, and it seals the content keys, so no key sits in a file of the app.
 
 A release follows the last release of its profile in the build folder, so a build after a small change writes only the shards of what changed. It follows that release only when the same identifier and signing key made it, which the tooling records next to the release, so a release left by an earlier identifier of the app or by keys made again starts afresh with a note. The option `--previous-release` of `app prepare`, `app build`, `app run` and `app package` makes the release of the build follow the one in another folder instead, such as the release that shipped last, which continuous integration keeps, and `content build --previous-release` builds such a release without the app. The Debug configuration ships the package as it is, for development.

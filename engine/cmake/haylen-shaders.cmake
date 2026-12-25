@@ -77,7 +77,13 @@ if(haylen_metal_languages AND HAYLEN_COMPILE_METAL_LIBRARIES)
   endif()
 endif()
 
-# Compiles a source of the Haylen shader language into a shader package with every variant that the source declares and the code of the shader languages that the build draws with, with the Metal libraries of an Apple build. With `SYMBOL` the package is embedded in the target as the static method `SYMBOL` of `haylen::core::EmbeddedFiles`, and without it the package is a file of `DIRECTORY`, or of `HAYLEN_SHADERS_DIR` without one, named after the source or after `FILE`. The property `HAYLEN_SHADER_PACKAGES` of the target lists the embedded packages, which `haylen_join_shaders` builds, and `HAYLEN_SHADER_FILES` the files, which `haylen_join_shader_files` builds. `DEPENDS` names the files of other folders that the source includes, and `WITHOUT` the features whose variants the package leaves out. The shader tool of a port with a device of its own writes the code of that device into the package through the compiler. The command line of the compiler never grows with the variants, which the source declares.
+# The packages that the engine embeds in an optimized Windows build made on Windows carry the bytecode of their HLSL, which the shader compiler makes with the compiler of Direct3D of the system, so Direct3D 11 compiles none of them when an app starts. The packages of 3D stay without it, since a release of an app gives it to the variants that the app keeps.
+set(HAYLEN_SHADER_HLSL_BYTECODE OFF)
+if(WIN32 AND CMAKE_HOST_WIN32 AND "hlsl5" IN_LIST haylen_package_languages)
+  set(HAYLEN_SHADER_HLSL_BYTECODE ON)
+endif()
+
+# Compiles a source of the Haylen shader language into a shader package with every variant that the source declares and the code of the shader languages that the build draws with, with the Metal libraries of an Apple build and, in the packages that the engine embeds, the bytecode of the HLSL of an optimized Windows build. With `SYMBOL` the package is embedded in the target as the static method `SYMBOL` of `haylen::core::EmbeddedFiles`, and without it the package is a file of `DIRECTORY`, or of `HAYLEN_SHADERS_DIR` without one, named after the source or after `FILE`. The property `HAYLEN_SHADER_PACKAGES` of the target lists the embedded packages, which `haylen_join_shaders` builds, and `HAYLEN_SHADER_FILES` the files, which `haylen_join_shader_files` builds. `DEPENDS` names the files of other folders that the source includes, and `WITHOUT` the features whose variants the package leaves out. The shader tool of a port with a device of its own writes the code of that device into the package through the compiler. The command line of the compiler never grows with the variants, which the source declares.
 function(haylen_compile_shader target)
   cmake_parse_arguments(PARSE_ARGV 1 SHADER "" "SOURCE;SYMBOL;FILE;DIRECTORY" "DEPENDS;WITHOUT")
   get_filename_component(name "${SHADER_SOURCE}" NAME_WE)
@@ -97,6 +103,14 @@ function(haylen_compile_shader target)
     if(HAYLEN_SHADER_STAGES_SIZE)
       list(APPEND arguments --cache-size "${HAYLEN_SHADER_STAGES_SIZE}")
     endif()
+  endif()
+
+  # The step of the bytecode reads the compiled package from a file of its own, so a step that fails leaves no package behind that a later build takes for a finished one.
+  set(compiled "${output}")
+  set(bytecode "")
+  if(HAYLEN_SHADER_HLSL_BYTECODE AND SHADER_SYMBOL AND target STREQUAL "haylen-engine")
+    set(compiled "$<IF:$<CONFIG:Debug>,${output},${output}.compiled>")
+    set(bytecode "$<$<NOT:$<CONFIG:Debug>>:${HAYLEN_SHADERC};${output}.compiled;--output;${output};--hlsl-bytecode;${arguments}>")
   endif()
   foreach(language IN LISTS haylen_package_languages)
     list(APPEND arguments --target "${language}")
@@ -125,7 +139,8 @@ function(haylen_compile_shader target)
   endif()
   add_custom_command(
     OUTPUT "${output}"
-    COMMAND "${HAYLEN_SHADERC}" "${SHADER_SOURCE}" --output "${output}" --include "${HAYLEN_SHADER_LIBRARY_DIR}" ${arguments} "${source_map}"
+    COMMAND "${HAYLEN_SHADERC}" "${SHADER_SOURCE}" --output "${compiled}" --include "${HAYLEN_SHADER_LIBRARY_DIR}" ${arguments} "${source_map}"
+    COMMAND "${bytecode}"
     DEPENDS "${SHADER_SOURCE}" "${HAYLEN_SHADERC}" ${library} ${SHADER_DEPENDS}
     COMMENT "Compiling the shader \"${name}\""
     VERBATIM
