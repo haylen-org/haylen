@@ -17135,7 +17135,7 @@ Faz parte do [KB-365](#kb-365). Um jogo costuma entregar plugins diferentes por 
 - **Complexity:** 6
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-376](#kb-376), [KB-528](#kb-528), [KB-529](#kb-529), [KB-530](#kb-530), [KB-532](#kb-532), [KB-534](#kb-534), [KB-535](#kb-535), [KB-536](#kb-536), [KB-538](#kb-538), [KB-539](#kb-539), [KB-540](#kb-540)
-- **Progress:** Na `main`, cada motor tem o seu próprio objeto de cada plugin, liberado no fim, e um app embutido só alcança os serviços que são dele. Um motor de física ou de navegação de um plugin, em 2D e em 3D, diz o que oferece, e o que ele não tem responde com um erro claro. As ferramentas com que a engine escreve os seus serviços são cabeçalhos públicos nas duas dimensões, com um guia e um exemplo, e uma regra confere isso na física e na navegação. A prova contra o SDK instalado passou no macOS, no Linux e no Windows: a física 2D e a navegação 2D compilam só com os cabeçalhos do SDK, rodam no servidor sem janela, e uma biblioteca compilada com outras opções carrega nele. Faltam os dois modos em que o projeto de fora compila a engine junto, em andamento no Linux e no Windows, e a matriz completa do CI.
+- **Progress:** Na `main`, cada motor tem o seu próprio objeto de cada plugin, liberado no fim, e um app embutido só alcança os serviços que são dele. Um motor de física ou de navegação de um plugin, em 2D e em 3D, diz o que oferece, e o que ele não tem responde com um erro claro. As ferramentas com que a engine escreve os seus serviços são cabeçalhos públicos nas duas dimensões, com um guia e um exemplo, e uma regra confere isso na física e na navegação. A prova contra o SDK instalado passou no macOS, no Linux e no Windows: a física 2D e a navegação 2D compilam só com os cabeçalhos do SDK, rodam no servidor sem janela, e uma biblioteca compilada com outras opções carrega nele. Faltam os dois modos em que o projeto de fora compila a engine junto, em andamento no Linux e no Windows, e a matriz completa do CI. Um app de um projeto CMake de fora escolhe os plugins opcionais que liga e recebe as suas listas e os seus shaders, provado no Linux e no Windows nos três modos de uso.
 
 #### Description
 
@@ -19474,15 +19474,15 @@ O AGENTS.md diz que a geometria de uma dimensão em `haylen::math` leva a dimens
 
 #### Acceptance criteria
 
-- [ ] Todo tipo de geometria de uma dimensão em `haylen::math` e seu nome em Lua leva a dimensão, e nenhum tipo sem a dimensão sobra no repositório.
-- [ ] O teste do repositório falha num tipo de geometria de `haylen::math` sem a dimensão.
-- [ ] Engine, testes, amostras e docs atualizados, com o gate completo verde.
+- [x] Todo tipo de geometria de uma dimensão em `haylen::math` e seu nome em Lua leva a dimensão, e nenhum tipo sem a dimensão sobra no repositório.
+- [x] O teste do repositório falha num tipo de geometria de `haylen::math` sem a dimensão.
+- [x] Engine, testes, amostras e docs atualizados, com o gate completo verde.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, que compila os programas `haylen-tests` e `haylen-lua-tests` inteiros. Esperado: Tudo compila com os nomes novos, como `Sphere3D`, `Box3D` e `m.sphere3d`, e os testes passam.
-- [ ] **Qualquer desktop:** `haylen engine consumers`. Esperado: Um projeto de fora compila contra a engine com os nomes novos.
-- [ ] **Qualquer desktop:** Projeto de testes no player headless, como `docs/tools/testing.md` mostra, com todos os testes. Esperado: Nenhuma amostra do projeto de testes usa um nome que não existe.
+- [x] **Qualquer desktop:** `haylen engine test`, que compila os programas `haylen-tests` e `haylen-lua-tests` inteiros. Esperado: Tudo compila com os nomes novos, como `Sphere3D`, `Box3D` e `m.sphere3d`, e os testes passam.
+- [x] **Qualquer desktop:** `haylen engine consumers`. Esperado: Um projeto de fora compila contra a engine com os nomes novos.
+- [x] **Qualquer desktop:** Projeto de testes no player headless, como `docs/tools/testing.md` mostra, com todos os testes. Esperado: Nenhuma amostra do projeto de testes usa um nome que não existe.
 
 #### Attachments
 
