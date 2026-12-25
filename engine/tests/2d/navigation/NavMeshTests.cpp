@@ -571,6 +571,12 @@ TEST_F(NavMesh2DTest, RefusesTrianglesWhoseNeighborsOrAreasBreakTheirTile) {
     EXPECT_THROW(static_cast<void>(NavMesh2D::decode(test::NavMeshBackends2D::getDelaunay(), hole, "room.navmesh2d")), content::Error);
 }
 
+// Corners moved across the sides around them turn a triangle of the tile over, so the mesh covers ground twice and a path meets walls on both sides that leave no room between them.
+TEST_F(NavMesh2DTest, RefusesATriangleThatIsTurnedOver) {
+    const std::vector<std::uint8_t> moved{0x00, 0x3A, 0x01, 0x4D, 0x7D, 0x30, 0x3B, 0x3B, 0x4D, 0x01, 0x5D, 0xFB, 0xFB, 0xFF, 0xFB, 0xFB, 0x7D, 0xFB, 0xFB, 0xFB, 0xFB, 0xFB, 0xFB, 0xFB, 0xFB, 0xFB, 0x7D};
+    EXPECT_THROW(static_cast<void>(NavMesh2D::decode(test::NavMeshBackends2D::getDelaunay(), test::DamagedNavMeshes2D::damage(moved), "room.navmesh2d")), content::Error);
+}
+
 TEST_F(NavMesh2DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {
     math::Random random(5);
     for (int input = 0; input < 400; ++input) {

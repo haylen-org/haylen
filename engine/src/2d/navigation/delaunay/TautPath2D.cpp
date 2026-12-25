@@ -322,6 +322,11 @@ std::optional<TautPath2D::Turn> TautPath2D::findTurn(const NavGraph2D& graph, co
         }
 
         for (const math::Vec2 end : {barrier.side.start, barrier.side.end}) {
+            // Walls on both sides of a gap narrower than the agent each push the path onto the other one, so a corner that the path turns around already never comes in again.
+            if (std::ranges::any_of(turns, [end](const Turn& turn) { return turn.corner == end; })) {
+                continue;
+            }
+
             const float along = math::Vec2::dot(end - leg.start, leg.direction);
             const float offset = math::Vec2::cross(leg.direction, end - leg.start);
             if (along <= NavGraph2D::kEdgeTolerance || along >= length - NavGraph2D::kEdgeTolerance || std::fabs(offset) >= radius * 2.0F) {
@@ -358,7 +363,7 @@ void TautPath2D::widen(const NavGraph2D& graph, const NavQueryFilter2D& filter, 
         return;
     }
 
-    // A corner that comes back after the path let go of it stays, so each corner comes in at most twice and the turns settle.
+    // A corner comes in only while the path does not turn around it yet, and one that comes back after the path let go of it stays, so each corner comes in at most twice and the turns settle.
     released.clear();
     std::size_t index = 0;
     while (index <= turns.size()) {

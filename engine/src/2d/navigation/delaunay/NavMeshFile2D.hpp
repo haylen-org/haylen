@@ -67,6 +67,9 @@ class NavMeshFile2D final {
     [[nodiscard]] static NavTile2D::Mesh readMesh(core::ByteReader& reader, std::size_t areaCount, math::Vec2 min, math::Vec2 max);
     [[nodiscard]] static NavTile2D::Triangle readTriangle(core::ByteReader& reader, std::size_t areaCount, std::size_t vertexCount, std::size_t triangleCount, std::size_t index);
 
+    // Tells whether the corners of a triangle run the way of every triangle, counterclockwise in a y-up frame, up to the rounding of a sliver.
+    [[nodiscard]] static bool runsCounterclockwise(const NavTile2D::Mesh& mesh, const NavTile2D::Triangle& triangle) noexcept;
+
     // Tells whether every neighbor of every triangle shares its side, from its other end, and names the triangle back across it.
     [[nodiscard]] static bool areNeighborsShared(const std::vector<NavTile2D::Triangle>& triangles) noexcept;
     [[nodiscard]] static bool isInsideTile(math::Vec2 point, math::Vec2 min, math::Vec2 max) noexcept;

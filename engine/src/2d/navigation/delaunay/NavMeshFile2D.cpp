@@ -254,6 +254,22 @@ NavTile2D::Triangle NavMeshFile2D::readTriangle(core::ByteReader& reader, std::s
     return triangle;
 }
 
+// The triangulation runs in doubles, so a sliver may turn over by as much as its corners moved as they became floats, and every other triangle keeps its way around.
+bool NavMeshFile2D::runsCounterclockwise(const NavTile2D::Mesh& mesh, const NavTile2D::Triangle& triangle) noexcept {
+    const math::Vec2 a = mesh.vertices[triangle.vertices[0]];
+    const math::Vec2 b = mesh.vertices[triangle.vertices[1]];
+    const math::Vec2 c = mesh.vertices[triangle.vertices[2]];
+    const double firstX = static_cast<double>(b.x) - a.x;
+    const double firstY = static_cast<double>(b.y) - a.y;
+    const double secondX = static_cast<double>(c.x) - a.x;
+    const double secondY = static_cast<double>(c.y) - a.y;
+
+    const double largest = std::max({std::fabs(a.x), std::fabs(a.y), std::fabs(b.x), std::fabs(b.y), std::fabs(c.x), std::fabs(c.y)});
+    const double moved = largest * std::numeric_limits<float>::epsilon();
+    const double rounding = moved * (std::fabs(firstX) + std::fabs(firstY) + std::fabs(secondX) + std::fabs(secondY) + moved * 2.0);
+    return firstX * secondY - firstY * secondX >= -rounding;
+}
+
 bool NavMeshFile2D::areNeighborsShared(const std::vector<NavTile2D::Triangle>& triangles) noexcept {
     for (std::size_t index = 0; index < triangles.size(); ++index) {
         const NavTile2D::Triangle& triangle = triangles[index];
@@ -293,7 +309,7 @@ NavTile2D::Mesh NavMeshFile2D::readMesh(core::ByteReader& reader, std::size_t ar
         mesh.vertices.push_back(value);
     }
 
-    // Every corner and neighbor of a triangle is checked before the mesh takes it, so its queries never read past the tile.
+    // Every corner and neighbor of a triangle is checked before the mesh takes it, so its queries never read past the tile, and a triangle that is turned over would lie on the wrong side of its walls.
     const std::size_t triangleCount = readCount(reader, 25);
     if (triangleCount > NavTile2D::kMaxTriangles) {
         refuse();
@@ -302,6 +318,9 @@ NavTile2D::Mesh NavMeshFile2D::readMesh(core::ByteReader& reader, std::size_t ar
     mesh.triangles.reserve(triangleCount);
     for (std::size_t index = 0; index < triangleCount; ++index) {
         mesh.triangles.push_back(readTriangle(reader, areaCount, vertexCount, triangleCount, index));
+        if (!runsCounterclockwise(mesh, mesh.triangles.back())) {
+            refuse();
+        }
     }
     if (!areNeighborsShared(mesh.triangles)) {
         refuse();
