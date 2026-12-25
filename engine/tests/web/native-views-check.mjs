@@ -163,6 +163,9 @@ class NativeViewsCheck {
             return;
         }
 
+        // A wheel scrolls what lies under the pointer, which a person moves there first.
+        await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: after.x, y: after.y, button: "none" });
+        await DevtoolsSession.pause(NativeViewsCheck.kPollMilliseconds);
         await session.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: after.x, y: after.y, deltaX: 0, deltaY: 120 });
         if (!session.step("the view follows its node through a scroll", (await this.settledPlaces(placed)) !== null)) {
             return;
