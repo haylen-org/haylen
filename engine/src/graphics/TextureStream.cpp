@@ -30,6 +30,9 @@ TextureStream::TextureStream(KtxLevels source, const gpu::Device::Capabilities& 
     }
 
     std::ranges::reverse(starts);
+    if (device.sparseImages && levels.getFormat()) {
+        rows = gpu::ImageInfo::getEncoded(*levels.getFormat()) == gpu::ImageInfo::getEncoded(smallLevels.getFormat()) && levels.openRows();
+    }
 }
 
 TextureImage TextureStream::decode(std::span<const std::uint8_t> encoded) const {

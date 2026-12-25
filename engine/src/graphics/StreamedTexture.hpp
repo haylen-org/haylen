@@ -15,6 +15,7 @@
 
 namespace haylen::graphics {
 
+class SparseTexture;
 class TextureResource;
 
 // A texture that streams its mip levels. Its image holds only the levels that are loaded, so a change of them makes a new image, which takes the place of the old one between frames under the same handle of the texture, while the old one goes to the graveyard.
@@ -28,6 +29,20 @@ class StreamedTexture final : public StreamedResource {
     // Ends the streaming of a texture whose image another one replaces, and gives a texture that takes the image of another one what the other streams.
     static void end(TextureResource& target) noexcept;
     static void move(TextureResource& from, const std::shared_ptr<TextureResource>& to) noexcept;
+
+    // The tiles of the sparse image that stands beside the levels, or null for a texture that has none.
+    void setSparse(std::shared_ptr<SparseTexture> value) noexcept {
+        sparse = std::move(value);
+    }
+    [[nodiscard]] const std::shared_ptr<SparseTexture>& getSparse() const noexcept {
+        return sparse;
+    }
+    [[nodiscard]] const std::shared_ptr<const TextureStream>& getStream() const noexcept {
+        return stream;
+    }
+
+    // Counts tiles that arrived as a change of the pixels of the texture.
+    void noteTiles() noexcept;
 
     [[nodiscard]] Kind getKind() const noexcept override {
         return Kind::Texture;
@@ -84,6 +99,7 @@ class StreamedTexture final : public StreamedResource {
 
     std::weak_ptr<TextureResource> texture;
     std::shared_ptr<const TextureStream> stream;
+    std::shared_ptr<SparseTexture> sparse;
 };
 
 } // namespace haylen::graphics

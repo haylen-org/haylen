@@ -59,6 +59,17 @@ class TextureStream final {
     }
     [[nodiscard]] TextureImage decode(std::span<const std::uint8_t> encoded) const;
 
+    // Whether the levels are in the format that the GPU takes and hand out rows of blocks alone, which only a stream for a device with sparse images looks for, and those rows, read and decoded as `read` and `decode` do.
+    [[nodiscard]] bool hasRows() const noexcept {
+        return rows;
+    }
+    [[nodiscard]] std::vector<std::uint8_t> readRows(int level, int first, int count) const {
+        return levels.readRows(level, first, count);
+    }
+    [[nodiscard]] std::vector<std::byte> decodeRows(int level, int first, int count, std::span<const std::uint8_t> stored) const {
+        return levels.decodeRows(level, first, count, stored);
+    }
+
     [[nodiscard]] bool isWaiting(std::uint64_t offset) const noexcept {
         return levels.isWaiting(offset);
     }
@@ -71,6 +82,7 @@ class TextureStream final {
     std::string file;
     TextureImage::Sampling sampling;
     TextureImage smallLevels;
+    bool rows = false;
     std::vector<StreamedResource::Start> starts;
 };
 

@@ -21,6 +21,7 @@
 #include "graphics/DeviceState.hpp"
 #include "graphics/RenderTargetResource.hpp"
 #include "graphics/ShaderResource.hpp"
+#include "graphics/SparseTexture.hpp"
 #include "graphics/StreamedTexture.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameThread.hpp"
@@ -218,6 +219,7 @@ Device::~Device() {
     state->whites = {};
     state->retained.clear();
     state->streams.clear();
+    state->sparse.release(*state->gpu, state->streaming);
     state->textureReads.clear();
     state->compressor.clear();
     state->compiling.clear();
@@ -265,6 +267,7 @@ std::vector<std::exception_ptr> Device::releaseObjects(gpu::Device& standIn) {
     state->textureReads.failAll(std::string(kLostRead), failures);
     state->readbacks.failAll(std::string(kLostRead), failures);
     state->streams.clear();
+    state->sparse.release(*state->gpu, state->streaming);
     state->retained.clear();
     state->nativeScopeOpen = false;
     failures.add(state->preparations.drain());
@@ -575,7 +578,12 @@ Texture Device::makeTexture(const TextureImage& image, Texture::Options options)
         options.colorSpace = options.colorSpace.value_or(image.getColorSpace());
         Texture texture = createTexture(TextureData{.type = image.getType(), .width = image.getWidth(), .height = image.getHeight(), .layers = image.getLayers(), .depth = image.getDepth(), .format = image.getFormat(), .levels = levels}, options);
         if (image.getStream() != nullptr) {
-            state->streaming.add(StreamedTexture::begin(texture.getResource(), image.getStream()));
+            const std::shared_ptr<StreamedTexture> streamed = StreamedTexture::begin(texture.getResource(), image.getStream());
+            streamed->setSparse(SparseTexture::make(*state->gpu, image.getStream()));
+            state->streaming.add(streamed);
+            if (streamed->getSparse()) {
+                state->sparse.add(streamed);
+            }
         }
 
         return texture;
@@ -1608,11 +1616,12 @@ void Device::checkUpdate(const Texture& texture, int layer, Region region) {
 
 // Every texture uploads the regions that changed since the last upload, from the last pixels it received.
 std::size_t Device::gatherUploads(std::vector<gpu::Device::ImageWrite>& writes) {
-    return state->uploads.gather(writes);
+    return state->sparse.gather(*state->gpu, writes) + state->uploads.gather(writes);
 }
 
 // The frames of streams convert once the uploads were written, since a device writes the images of a frame before its first pass.
 void Device::finishUploads() {
+    state->sparse.finish();
     state->uploads.finish(*state->gpu);
     state->streams.convert(*this);
 }
@@ -1638,6 +1647,16 @@ void Device::requestLevels(const Texture& texture, float pixels) noexcept {
         while (!stored) {
             stored = asked.compare_exchange_weak(largest, pixels, std::memory_order_relaxed) || largest >= pixels;
         }
+    }
+}
+
+void Device::requestTiles(const Texture& texture, const math::Rect2D& region, float pixels) noexcept {
+    const StreamedTexture* streamed = texture.isValid() ? texture.getResource()->streamed.get() : nullptr;
+    SparseTexture* sparse = streamed != nullptr ? streamed->getSparse().get() : nullptr;
+    if (sparse != nullptr && sparse->isUsable()) {
+        sparse->getTiles().ask(region, pixels);
+    } else {
+        requestLevels(texture, pixels);
     }
 }
 
@@ -1668,7 +1687,7 @@ void Device::releasePages(std::size_t bytes) noexcept {
 }
 
 bool Device::isStreaming() const noexcept {
-    return state->streaming.isBusy();
+    return state->streaming.isBusy() || state->sparse.isBusy();
 }
 
 bool Device::isRestoringLevels() const noexcept {
@@ -1677,11 +1696,15 @@ bool Device::isRestoringLevels() const noexcept {
 
 void Device::streamLevels(bool drew) {
     state->streaming.update(*this, drew);
+    state->sparse.update(*state->gpu, state->graveyard, state->streaming, drew);
 }
 
 void Device::releaseLevels(bool every) {
     checkThread();
     state->streaming.release(*this, every);
+    if (every || !state->sparse.isDrawn()) {
+        state->sparse.release(*state->gpu, state->streaming);
+    }
 }
 
 void Device::retain(const Texture& texture) {

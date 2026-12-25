@@ -17,6 +17,7 @@
 #include "graphics/Readbacks.hpp"
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/SamplerCache.hpp"
+#include "graphics/SparseTextures.hpp"
 #include "graphics/StreamFrames.hpp"
 #include "graphics/Streaming.hpp"
 #include "graphics/TextureCompressor.hpp"
@@ -42,9 +43,9 @@ struct BufferResource;
 struct RenderTargetResource;
 struct ShaderResource;
 
-// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the levels of streamed ones, the conversions of the frames of streams, the reads with the textures they draw first, the images that start at zero, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
+// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the levels of streamed ones with the tiles of those that are sparse, the conversions of the frames of streams, the reads with the textures they draw first, the images that start at zero, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
-    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& workers) : jobs(workers), gpu(std::move(device)), preparations(workers, core::JobSystem::Pool::Task), pipelineCompiles(workers, core::JobSystem::Pool::Task), pipelineWrites(workers, core::JobSystem::Pool::Io), samplers(*gpu), objects(workers), streaming(workers) {}
+    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& workers) : jobs(workers), gpu(std::move(device)), preparations(workers, core::JobSystem::Pool::Task), pipelineCompiles(workers, core::JobSystem::Pool::Task), pipelineWrites(workers, core::JobSystem::Pool::Io), samplers(*gpu), objects(workers), streaming(workers), sparse(workers) {}
 
     core::JobSystem& jobs;
     std::unique_ptr<gpu::Device> gpu;
@@ -99,6 +100,7 @@ struct DeviceState {
     TextureUploads uploads;
     StreamFrames streams;
     Streaming streaming;
+    SparseTextures sparse;
     Readbacks readbacks;
     TextureReads textureReads;
     TextureCompressor compressor;

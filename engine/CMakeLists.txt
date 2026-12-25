@@ -698,6 +698,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ShaderPipeline.cpp
   src/graphics/ShaderResource.cpp
   src/graphics/ShaderValues.cpp
+  src/graphics/SparseTexture.cpp
+  src/graphics/SparseTextures.cpp
   src/graphics/StreamFrames.cpp
   src/graphics/StreamedTexture.cpp
   src/graphics/Streaming.cpp

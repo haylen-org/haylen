@@ -28,6 +28,7 @@
 #include "haylen/graphics/TextureCompression.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/UnsupportedError.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -185,6 +186,9 @@ class Device final {
     // Asks for the levels of a streamed texture that a draw of the frame samples, by how many pixels of the screen the whole width of the texture covers, coordinates from 0 to 1, so a texture that repeats counts one repeat. The largest answer of a frame counts, and a texture that no draw asks for keeps its levels until others need their memory. `retain` asks for every level, and a texture that does not stream takes nothing. Several threads may ask at once.
     void requestLevels(const Texture& texture, float pixels = kEveryLevel) noexcept;
 
+    // Asks for the parts of the levels of a streamed texture that a surface of the frame samples, by the rectangle of its texture coordinates, which repeats past 0 and 1, besides the pixels of `requestLevels`. On a GPU with `gpu::Device::Capabilities::sparseImages`, a texture of 64 tiles of 64 KB or more loads only the tiles of those parts into the image of `TextureResource::getTiles`, which the draw then samples within the table beside it, and every other texture takes the call as `requestLevels`. Several threads may ask at once.
+    void requestTiles(const Texture& texture, const math::Rect2D& region, float pixels) noexcept;
+
     // Loads the larger levels of a resource, such as a mesh of a model with its levels of detail, as its draws ask for them, within the budget that it shares with the streamed textures, until the resource answers that nothing holds it. The resource shows its smallest start.
     void addStreamedResource(std::shared_ptr<StreamedResource> resource);
 
@@ -256,7 +260,7 @@ class Device final {
     // The bytes of the pixels of a region of the first mip level of the texture, whose rows follow each other without a gap.
     [[nodiscard]] static std::size_t getRegionBytes(const Texture& texture, Region region) noexcept;
 
-    // Adds the regions of the dynamic textures that changed since the last upload to the writes of the frame and returns how many bytes they take. The frame composer calls it once per frame, before the passes, and hands the GPU device every write of the frame in one call, since the device takes the images of a frame at once. The pixels of the writes stay until `finishUploads`.
+    // Adds the regions of the dynamic textures that changed since the last upload and the tiles that arrived, which take their memory first, to the writes of the frame and returns how many bytes they take. The frame composer calls it once per frame, before the passes, and hands the GPU device every write of the frame in one call, since the device takes the images of a frame at once. The pixels of the writes stay until `finishUploads`.
     std::size_t gatherUploads(std::vector<gpu::Device::ImageWrite>& writes);
 
     // Generates the mip levels of the textures whose GPU makes them and converts the new frames of streams, once the GPU device took the writes of the frame.

@@ -42,6 +42,12 @@ void StreamedTexture::move(TextureResource& from, const std::shared_ptr<TextureR
     }
 }
 
+void StreamedTexture::noteTiles() noexcept {
+    if (const std::shared_ptr<TextureResource> shown = texture.lock()) {
+        ++shown->revision;
+    }
+}
+
 std::optional<std::size_t> StreamedTexture::takeRequest(std::size_t wanted) noexcept {
     const float pixels = texture.lock()->askedPixels.exchange(0.0F, std::memory_order_relaxed);
     return pixels > 0.0F ? std::optional(findWanted(pixels, wanted)) : std::nullopt;

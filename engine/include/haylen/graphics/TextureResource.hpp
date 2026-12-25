@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -107,6 +108,19 @@ class TextureResource final {
     [[nodiscard]] int getLoadedLevel() const noexcept {
         return loadedLevel;
     }
+
+    // The sparse image of a texture whose draws ask with `Device::requestTiles`, whose tiles hold pixels only where the table names them. The table splits the texture into rows of cells, 8 in a word from its lowest bits on, and each cell of 4 bits names the finest mip level that a lookup inside it may read, with every smaller one. A lookup finds its cell with the fraction of its texture coordinates times the cells that the texture covers, which end inside the last column and row.
+    struct Tiles {
+        gpu::Device::Image image{};
+        std::span<const std::uint32_t> table;
+        int columns = 0;
+        int rows = 0;
+        float width = 0.0F;
+        float height = 0.0F;
+    };
+
+    // The sparse image once its small levels are there, or nothing, which leaves the draws with `getImage`. It holds for the frame.
+    [[nodiscard]] std::optional<Tiles> getTiles() const noexcept;
 
     // The first mip level of the texture that a view shows, and 0 for a texture that is no view.
     [[nodiscard]] int getBaseMipLevel() const noexcept {
