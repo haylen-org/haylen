@@ -17150,7 +17150,7 @@ Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine
 
 #### Testes pendentes
 
-- [ ] **macOS, Linux e Windows com MSVC:** `haylen sdk build --target player --config Release` e depois `haylen engine consumers --mode package`. Esperado: O projeto de fora compila a física 2D e a navegação 2D só com os headers do SDK instalado, e o programa `haylen-consumer-server` roda sem janela, usa os dois plugins e termina com sucesso.
+- [x] **macOS, Linux e Windows com MSVC:** `haylen sdk build --target player --config Release` e depois `haylen engine consumers --mode package`. Esperado: O projeto de fora compila a física 2D e a navegação 2D só com os headers do SDK instalado, e o programa `haylen-consumer-server` roda sem janela, usa os dois plugins e termina com sucesso.
 - [x] **Qualquer desktop:** `haylen engine test`: `NavMesh2DTest.*`, `Crowd2DTest.*`, `Navigation2DTest.*`, `Backends2DTest.*`. Esperado: Tudo passa. Os arquivos de malha gravados antes continuam a abrir, com os mesmos bytes.
 - [x] **Qualquer desktop:** `haylen engine test`: `PhysicsServices2DTest.*`, `BackendRegistry2DTest.*`, `World2DTest.*`, `PluginCallsTest.*`. Esperado: Tudo passa. Um backend que um plugin soma sai com o dono dele ou quando o plugin o remove, e nenhum passo o chama depois.
 - [ ] **macOS ou Linux, com AddressSanitizer:** `haylen engine test --sanitizer address`, olhando `Backends2DTest` e `PhysicsServices2DTest`. Esperado: Nenhum acesso a um objeto de um plugin que já saiu.
@@ -24318,7 +24318,7 @@ O `haylen sdk build` de Windows em Release para no erro LNK1248, porque `haylen-
 
 #### Testes pendentes
 
-- [ ] **Windows com MSVC:** `haylen sdk build --target windows --config Release` e depois `haylen app build` de um app novo na mesma configuração. Esperado: Os dois terminam sem erro, e a verificação do app passa.
+- [x] **Windows com MSVC:** `haylen sdk build --target windows --config Release` e depois `haylen app build` de um app novo na mesma configuração. Esperado: Os dois terminam sem erro, e a verificação do app passa.
 - [ ] **Windows com área de trabalho:** `haylen app run` de um app em Release ligado contra o SDK instalado. Esperado: A janela abre e o app desenha.
 - [ ] **CI, job `Windows SDK` de um run no `main`:** Ler o último passo do job, que conta as compilações que vieram do cache, e o espaço em disco do runner. Esperado: O SDK monta em Release dentro do tempo do job, e numa segunda rodada quase todas as compilações vêm do cache.
 
