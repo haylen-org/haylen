@@ -5,11 +5,11 @@
 #include <type_traits>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/SinkList.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Ray2D.hpp"
@@ -19,7 +19,7 @@ namespace haylen::spatial2d {
 // The indexes whose owners ended leave with every new one, so the handles never pile up.
 HaylenHandle Indexes2DService::create(HaylenOwner owner, const Indexes2DClient::Options& options) {
     std::erase_if(indexes, [](const auto& entry) { return entry.second->owner.isEnded(); });
-    auto made = std::make_shared<Index>(Index{.structure = make(options), .owner = engine->getKernel().getLifetimes().toLifetime(owner)});
+    auto made = std::make_shared<Index>(Index{.structure = make(options), .owner = core::Owners(engine->getKernel()).toLifetime(owner)});
     const HaylenHandle handle = next++;
     indexes.emplace(handle, std::move(made));
     return handle;
