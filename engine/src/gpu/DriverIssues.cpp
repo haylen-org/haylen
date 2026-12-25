@@ -6,7 +6,7 @@
 
 namespace haylen::gpu {
 
-const std::array<DriverIssues::Entry, 18> DriverIssues::kEntries{{
+const std::array<DriverIssues::Entry, 19> DriverIssues::kEntries{{
     {
         .api = Api::Vulkan,
         .issue = Issue::AvoidApi,
@@ -54,6 +54,13 @@ const std::array<DriverIssues::Entry, 18> DriverIssues::kEntries{{
         .renderer = "Radeon",
         .version = "Core Profile Context",
         .reason = "The OpenGL driver of AMD hangs the GPU in the first frames that draw with new programs while its compiler threads still work on shaders it compiled before, so a GPU reset loses the context, which the drivers 25.10 on Linux and 25.1.1 on Windows of the AMD Radeon PRO V620 showed in every run with an empty shader cache, while the same frames finish with the compiling on the thread that asks for it.",
+    },
+    {
+        .api = Api::OpenGl,
+        .issue = Issue::LosesFirstViewOfLaterLayers,
+        .renderer = "Radeon",
+        .version = "Core Profile Context",
+        .reason = "The OpenGL driver of AMD draws nothing for the first view of a pass of two views that starts after the first layer of an array, while it clears both layers and draws the second view, which the driver of the AMD Radeon PRO V620 on Windows showed in every run, while the passes that start at the first layer keep both views, so such a pass draws into an array view that starts at its layer.",
     },
     {
         .api = Api::OpenGlEs,

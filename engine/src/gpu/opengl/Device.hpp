@@ -185,7 +185,7 @@ class Device final : public gpu::Device {
         BufferRules::Description description{};
     };
 
-    // An array view of the faces of a cube or a cube array that a pass of several views draws into from a face of a mip level, since a framebuffer attaches the views of an array texture alone.
+    // An array view of the faces of a cube or a cube array that a pass of several views draws into from a face of a mip level, since a framebuffer attaches the views of an array texture alone, or of the later layers of an array on a driver that loses the first view there.
     struct LayeredView {
         int mipLevel = 0;
         int layer = 0;
@@ -411,6 +411,8 @@ class Device final : public gpu::Device {
     bool laterLayersByDrawing = false;
     // Whether a pass clears a layer of an array, a cube array or a volume whose contents it does not need and keeps one that it would discard, which the driver issues ask of a driver whose invalidates lose every layer of the mip level.
     bool layersInvalidatedTogether = false;
+    // Whether a pass of several views attaches the later layers of an array through a view that starts at its layer, which the driver issues ask of a driver that loses the first view there.
+    bool firstViewsLost = false;
     // Whether a pass clears its multisampled attachments by drawing, which the driver issues ask of a driver whose clears reach only one sample.
     bool samplesClearedByDrawing = false;
     // The clear by drawing, which the device makes only for a driver whose issues ask for it.

@@ -174,8 +174,9 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> comparedDepths = DriverIssues::find(driver, DriverIssues::Issue::NoDepthReadsBesideComparisons);
     const std::optional<std::string_view> lostReads = DriverIssues::find(driver, DriverIssues::Issue::LosesReadFramebuffer);
     const std::optional<std::string_view> layerInvalidates = DriverIssues::find(driver, DriverIssues::Issue::InvalidatesEveryLayer);
+    const std::optional<std::string_view> lostFirstViews = DriverIssues::find(driver, DriverIssues::Issue::LosesFirstViewOfLaterLayers);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth, comparedDepths, lostReads, layerInvalidates}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth, comparedDepths, lostReads, layerInvalidates, lostFirstViews}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -187,6 +188,7 @@ void Device::applyDriverIssues() {
     floatDepthWithStencil = depthWithStencil.has_value();
     laterLayersByDrawing = layerClears.has_value();
     layersInvalidatedTogether = layerInvalidates.has_value();
+    firstViewsLost = lostFirstViews.has_value();
     samplesClearedByDrawing = sampleClears.has_value();
     depthLayers = !laterDepthLayers.has_value();
     multisampledTextures = gl.getFeatures().multisampledTextures && !refusedSamples.has_value();
@@ -1462,14 +1464,16 @@ void Device::generateMipmaps(Image image) {
     gl.generateMipmap(record.target);
 }
 
-// The views of a pass draw into the layers of an array texture, and into the faces of a cube or a cube array through an array view of them.
+// The views of a pass draw into the layers of an array texture, and into the faces of a cube or a cube array through an array view of them, as into the later layers of an array on a driver that loses the first view there.
 FramebufferCache::Attachment Device::toAttachment(Image image, int mipLevel, int layer, int views) {
     ImageRecord& record = images.get(image.id);
-    if (views != 1 && record.target != Gl::kTexture2dArray) {
-        return {.image = image.id, .name = getLayeredView(record, mipLevel, layer), .target = Gl::kTexture2dArray, .mipLevel = 0, .layer = 0, .views = views};
+    const int firstLayer = layer + record.layer;
+    const bool throughView = record.target != Gl::kTexture2dArray || (firstViewsLost && firstLayer != 0);
+    if (views != 1 && throughView) {
+        return {.image = image.id, .name = getLayeredView(record, mipLevel, firstLayer), .target = Gl::kTexture2dArray, .mipLevel = 0, .layer = 0, .views = views};
     }
 
-    return {.image = image.id, .name = record.name, .target = record.target, .mipLevel = mipLevel, .layer = layer + record.layer, .views = views};
+    return {.image = image.id, .name = record.name, .target = record.target, .mipLevel = mipLevel, .layer = firstLayer, .views = views};
 }
 
 Gl::Uint Device::getLayeredView(ImageRecord& record, int mipLevel, int layer) {
