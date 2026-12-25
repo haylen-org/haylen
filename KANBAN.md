@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (8 tasks) | DOING (19 tasks) | BLOCKED (9 tasks) | REVIEW (1 task) | TESTING (80 tasks) | DONE (652 tasks, 30 days) |
+| TODO (8 tasks) | DOING (19 tasks) | BLOCKED (9 tasks) | REVIEW (1 task) | TESTING (80 tasks) | DONE (638 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
@@ -641,20 +641,6 @@
 | — | — | — | — | — | **[KB-009 · Revisar de novo, item por item, a camada de plataforma em SDL3, a RHI, os dispositivos de GPU e os testes em…](#kb-009)**<br>🟠 high · `task` · 3/10 |
 | — | — | — | — | — | **[KB-008 · Enviar só a região alterada de uma textura dinâmica](#kb-008)**<br>🟠 high · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-007 · Rodar os recursos de janela, texto e plataforma do Windows e do Linux numa máquina real, alugada na AWS ou na…](#kb-007)**<br>🟠 high · `feature` · 3/10 |
-| — | — | — | — | — | **[KB-303 · Login simulado pelo httpbin no app de fotos, no lugar do plugin sign-in do Tiny Island](#kb-303)**<br>🟠 high · `refactor` · 3/10 |
-| — | — | — | — | — | **[KB-272 · Os builds da CI falham com qualquer aviso nos alvos da engine, para que as correções de avisos tenham um…](#kb-272)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-044 · Estado térmico e de desempenho do sistema em platform::System e haylen.system…](#kb-044)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-034 · Matemática em lote e SIMD](#kb-034)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-028 · Nada silenciado](#kb-028)**<br>🟠 high · `refactor` · 5/10 |
-| — | — | — | — | — | **[KB-026 · No Apple TV, o analógico de um gamepad não sobe nos menus (só o direcional sobe)](#kb-026)**<br>🟠 high · `bug` · 3/10 |
-| — | — | — | — | — | **[KB-025 · O mouse às vezes para por alguns segundos e a janela deixa de receber eventos enquanto um jogo roda: achar a…](#kb-025)**<br>🟠 high · `bug` · 5/10 |
-| — | — | — | — | — | **[KB-024 · Tirar os ganchos de teste da API pública do DebugPlugin](#kb-024)**<br>🟠 high · `refactor` · 5/10 |
-| — | — | — | — | — | **[KB-023 · Os testes instrumentados das bibliotecas Android rodam pelo haylen test --target android no emulador e num…](#kb-023)**<br>🟠 high · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-019 · Teste de regressão do cartão de destaque do music-streaming numa janela de iPad mini em retrato, conferindo…](#kb-019)**<br>🟠 high · `test` · 3/10 |
-| — | — | — | — | — | **[KB-017 · Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock](#kb-017)**<br>🟠 high · `test` · 5/10 |
-| — | — | — | — | — | **[KB-016 · O check da web confere o carregamento](#kb-016)**<br>🟠 high · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-015 · Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…](#kb-015)**<br>🟠 high · `test` · 3/10 |
-| — | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-758 · Os testes de GPU compilam com o shader do brilho dos efeitos de pós declarado](#kb-758)**<br>🔴 critical · `bug` · 1/10 |
 
 <!-- KANBAN:BOARD:END -->
@@ -963,95 +949,6 @@ Decisão do dono: testes de UI do macOS e do Mac Catalyst por XCUITest num runne
 
 - None
 
-### KB-014
-
-- **Title:** Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple
-- **Status:** done
-- **Type:** feature
-- **Priority:** high
-- **Complexity:** 3
-- **Finished:** 2026-11-24
-- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
-
-#### Description
-
-Os testes de entrada de texto do Android (`TextInputTests.kt`) conferem no emulador que cada tecla do teclado digita uma vez e Delete apaga, que o teclado fica ao tocar o campo de novo e volta depois do Back e do Home, e que o texto e o teclado ficam quando o aparelho gira: o executor dos testes de UI do Android gira o emulador pelo console quando o teste pede, pelo acelerômetro, que é como o Android gira um app de paisagem.
-
-#### Acceptance criteria
-
-- [x] Os quatro testes passam no emulador headless Pixel_10a (commits `f713dee80` e `611cf76a5`).
-
-#### Attachments
-
-- [Testes](docs/tools/testing.md)
-
-### KB-015
-
-- **Title:** Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…
-- **Status:** done
-- **Type:** test
-- **Priority:** high
-- **Complexity:** 3
-- **Finished:** 2026-11-24
-- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
-
-#### Description
-
-Os testes de UI do PLG-023 leem as data views pelo app: a parte nativa (Swift ou Kotlin) preenche 30 quadros em views de 230400 bytes que a textura envia no lugar, e soma a view de 4096 bytes do app, que o Lua lê de volta da mesma memória.
-
-#### Acceptance criteria
-
-- [x] `DataViewTests.swift` e `DataViewTests.kt` passaram no simulador do iPhone 17e, no do Apple TV 4K e no emulador Android (commit `1cc0250ec`).
-
-#### Attachments
-
-- [Testes](docs/tools/testing.md)
-- [Projeto de testes](samples/tests/README.md)
-
-### KB-016
-
-- **Title:** O check da web confere o carregamento
-- **Status:** done
-- **Type:** feature
-- **Priority:** high
-- **Complexity:** 5
-- **Finished:** 2026-11-24
-- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
-
-#### Description
-
-A página web carrega na ordem certa e o check da web confere: a porcentagem só cresce e chega a 100% quando o splash termina, o logo aparece desde a primeira pintura e chega antes do `haylen.wasm` e do pacote, e uma página sem `#splash-logo` mostra a barra e nenhuma imagem. O `WebStartReport` guarda essas conferências, que o check de início de todo app e o nono check da web, "loading", usam.
-
-#### Acceptance criteria
-
-- [x] `WebStartReportTest` com relatórios fora de ordem, e `haylen test --target web --shard 9/9` passou no Chrome headless em WebGPU (commit `36015b870`).
-
-#### Attachments
-
-- [Testes](docs/tools/testing.md)
-
-### KB-017
-
-- **Title:** Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock
-- **Status:** done
-- **Type:** test
-- **Priority:** high
-- **Complexity:** 5
-- **Finished:** 2026-11-24
-- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
-
-#### Description
-
-Os plugins vindos de repositório git têm testes com repositórios git locais de verdade: `plugin add --reference` fixa o commit e os builds o mantêm enquanto o ramo anda, `plugin update` move o pin, um build Release recusa um plugin sem pin, um pin de outra ref não fixa nada, um `path` que sai do checkout é recusado e `plugin list` diz de onde vem cada plugin. A mensagem do `--path` que escapa diz `The option "--path" names …`.
-
-#### Acceptance criteria
-
-- [x] `PluginRepositoriesTest` em `tools/tests/plugins/test_plugin_repositories.py`, 10 testes (commit `6263160c3`).
-
-#### Attachments
-
-- [Testes](docs/tools/testing.md)
-
 ### KB-018
 
 - **Title:** Medir as texturas de hoje nos aparelhos modestos, como a base de comparação do item de KTX2 e Basis Universal…
@@ -1080,28 +977,6 @@ Decisão do dono: a medição roda em celulares modestos alugados no AWS Device 
 #### Attachments
 
 - None
-
-### KB-019
-
-- **Title:** Teste de regressão do cartão de destaque do music-streaming numa janela de iPad mini em retrato, conferindo…
-- **Status:** done
-- **Type:** test
-- **Priority:** high
-- **Complexity:** 3
-- **Finished:** 2026-11-24
-- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
-
-#### Description
-
-O cartão de destaque do app de música mantém os textos e a ilustração separados num iPad mini em retrato: a descrição, que quebra na coluna de texto, tem ao menos 280 unidades, e a linha da ilustração fica entre o botão de tocar e a prateleira seguinte.
-
-#### Acceptance criteria
-
-- [x] `FeaturedCardTests.swift` passou no simulador do iPad mini (A17 Pro) em retrato, com a captura conferida (commit `ea3447d28`).
-
-#### Attachments
-
-- [README do app de música](samples/apps/music-streaming/README.md)
 
 ### KB-020
 
@@ -1197,103 +1072,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - None
 
-### KB-023
-
-- **Title:** Os testes instrumentados das bibliotecas Android rodam pelo haylen test --target android no emulador e num…
-- **Status:** done
-- **Type:** feature
-- **Priority:** high
-- **Complexity:** 5
-- **Progress:** O passo `Tests of the Android libraries` do job `Android GPU tests` passou na execução completa da CI 45507380483.
-- **Finished:** 2026-11-24
-- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
-
-#### Description
-
-Etapa: Testes.
-
-Os testes instrumentados das bibliotecas Android (`engine/platform/android/haylen/src/androidTest`, como `HaylenAccessibilityTreeTest`) rodam pelo `haylen test --target android` no emulador e num passo do job `android-gpu` da CI. Existe: `haylen test --libraries --target android` (`AndroidLibraryTests`) compila o player para o ABI do aparelho numa árvore própria e roda pelo Gradle as tarefas `:haylen:testDebugUnitTest`, com os testes de `src/test` no Java desta máquina, como o `HaylenTouchpadSwipeTest`, e `:haylen:connectedDebugAndroidTest` só no aparelho de `--device` ou num emulador que ele abre, e o job `android-gpu` roda esse passo depois dos testes de GPU. Falta: a primeira rodada no emulador e na CI.
-
-A complexidade é uma estimativa provisória pelo tamanho do item.
-
-#### Acceptance criteria
-
-- [x] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Attachments
-
-- None
-
-### KB-024
-
-- **Title:** Tirar os ganchos de teste da API pública do DebugPlugin
-- **Status:** done
-- **Type:** refactor
-- **Priority:** high
-- **Complexity:** 5
-- **Finished:** 2026-11-24
-- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
-
-#### Description
-
-A API pública do `DebugPlugin` não tem ganchos de teste. O inspetor atualiza pelo relógio da engine (`engine.getClock().getUnscaledDelta()`), cada janela de depuração entra na árvore de acessibilidade como um diálogo com o seu título e a linha de estado do inspetor entra como texto, e o `UiPlugin` publica a árvore no `endFrame`, depois que todo plugin desenhou a sua UI.
-
-#### Acceptance criteria
-
-- [x] O `setInspectorClock` e o `getInspectorLine` não existem no repositório (commit `bd59c26d0`).
-- [x] O `InspectorWindowTest.TellsWhatAnEditChangedOrWhyItFailed` lê a linha pela árvore de acessibilidade, e o `DrawsTheSameRowsWithoutAllocating` avança o relógio pela fixture.
-- [x] Os dois programas de teste, a conferência de formato e o pytest passam sem aviso.
-
-#### Attachments
-
-- [Referência de `haylen.debug`](docs/lua-api/debug.md)
-
-### KB-025
-
-- **Title:** O mouse às vezes para por alguns segundos e a janela deixa de receber eventos enquanto um jogo roda: achar a…
-- **Status:** done
-- **Type:** bug
-- **Priority:** high
-- **Complexity:** 5
-- **Finished:** 2026-11-24
-- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
-
-#### Description
-
-O mouse não para por erro da engine: uma janela só recebe o movimento do mouse enquanto o cursor está sobre ela ou com um botão pressionado, em todo sistema, e o paddle parava quando o cursor saía da janela. A fila de eventos e a thread do quadro nunca param por segundos, e os quadros longos com a máquina carregada vêm do sistema tirando a CPU da thread do quadro, como as medições do cartão mostram.
-
-#### Acceptance criteria
-
-- [x] `MouseMotionTest` manda movimento a 1 kHz pela fila do SDL por 4 s e exige o movimento em todo quadro, nenhum evento perdido, que cada quadro tome todo movimento que já estava na fila quando começou e que um fluxo contínuo nunca prenda um quadro além da espera limitada do teste, sem medir o tempo que o sistema dá às threads (commits `6b7a63687` e `401669418`).
-
-#### Attachments
-
-- [Entrada](docs/input/input.md)
-
-### KB-026
-
-- **Title:** No Apple TV, o analógico de um gamepad não sobe nos menus (só o direcional sobe)
-- **Status:** done
-- **Type:** bug
-- **Priority:** high
-- **Complexity:** 3
-- **Finished:** 2026-11-24
-- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
-
-#### Description
-
-O analógico de um gamepad move o foco da UI nas quatro direções, também inclinado para cima com um pouco de lado, com o limiar e a repetição do direcional: o foco anda pelo eixo mais inclinado. No simulador do iOS, um `GCVirtualController` prova o caminho dos controles da Apple, o mesmo do tvOS, que não tem controle virtual.
-
-#### Acceptance criteria
-
-- [x] `FocusTest.MovesInEveryDirectionWithTheStick` e `RepeatsWithTheStickAsWithTheDirectionalPad` (commit `2d9d321f3`).
-- [x] O teste INP-015 e `StickFocusTests` passam no simulador do iOS com o controle virtual (commit `611cf76a5`).
-
-#### Attachments
-
-- [UI](docs/ui/ui.md)
-- [Testes](docs/tools/testing.md)
-
 ### KB-027
 
 - **Title:** Vários gamepads ao mesmo tempo sem perder nada em toda plataforma
@@ -1322,28 +1100,6 @@ Decisão do dono: opção A: dois `GCVirtualController` no simulador do iOS mant
 #### Attachments
 
 - None
-
-### KB-028
-
-- **Title:** Nada silenciado
-- **Status:** done
-- **Type:** refactor
-- **Priority:** high
-- **Complexity:** 5
-- **Finished:** 2026-11-24
-- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
-
-#### Description
-
-Nada fica silenciado no código da engine: as flags que escondiam campos sem inicializar saíram com a engine corrigida, e os avisos do código das dependências são ignorados só onde aparecem, o falso positivo do GCC no `lstrlib.c` do Lua no link com LTO e o C4702 do MSVC nas funções do Clipper2, como o `AGENTS.md` e `docs/tools/build.md` dizem. O código Metal gerado pelo compilador de shaders sem `#pragma` é o cartão do repositório irmão.
-
-#### Acceptance criteria
-
-- [x] A execução completa `45469392035` passou no Windows com o Clipper2 coberto só nas funções dele e no Linux com LTO.
-
-#### Attachments
-
-- [Build](docs/tools/build.md)
 
 ### KB-029
 
@@ -1523,32 +1279,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Attachments
 
 - None
-
-### KB-034
-
-- **Title:** Matemática em lote e SIMD
-- **Status:** done
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 5
-- **Finished:** 2026-11-24
-- **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-
-#### Description
-
-Matemática em lote sem chamada por item, para quem transforma ou testa muitos objetos de uma vez. O `math::MatrixBatch` multiplica um pai por cada matriz de um array (`multiply`), multiplica pares (`multiplyPairs`) e aplica uma matriz a pontos (`transformPoints`), e o `Frustum::cull(boxes, visible, tolerance)` escreve os índices das caixas visíveis. Os laços rodam em lanes de 4 floats com SSE2, Neon ou o SIMD do WebAssembly, com um caminho escalar de referência que os testes comparam. Em Lua: `m.matrixBatch` e `frustum:cull(boxes)`. Medido com `haylen engine bench --suite algorithms` num Mac Apple silicon com 100 mil itens: pai vezes cada matriz de 0,42 ms para 0,22 ms e culling de caixas de 1,14 ms para 0,55 ms. Aplicar uma matriz a pontos fica igual, porque o laço é limitado pela memória. A montagem dos dados de instância do renderizador em lote é o cartão KB-292.
-
-#### Acceptance criteria
-
-- [x] `BatchMathTest` confere o caminho SIMD e o escalar contra `Mat4` e `Frustum::classify`, e os testes Lua de `MatrixLuaTests` e `Geometry3DLuaTests` cobrem a API Lua (commit `981f7881c`).
-- [x] Os caminhos SSE2, Neon de armv7 e WebAssembly compilam sem aviso, e o SDK web compila com `-msimd128`.
-- [x] O caso do benchmark de algoritmos mede os dois caminhos.
-
-#### Attachments
-
-- [Referência de `haylen.math`](docs/lua-api/math.md)
-- [Matemática](docs/core/math.md)
-- [Build](docs/tools/build.md)
 
 ### KB-036
 
@@ -1790,31 +1520,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Attachments
 
 - None
-
-### KB-044
-
-- **Title:** Estado térmico e de desempenho do sistema em platform::System e haylen.system…
-- **Status:** done
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 5
-- **Finished:** 2026-11-24
-- **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-
-#### Description
-
-O estado térmico do aparelho chega ao app: `platform::ThermalState` (`unknown`, `nominal`, `fair`, `serious`, `critical`) em `System::getThermalState`, o evento `thermalStateChanged` com `{state}` no vocabulário do ciclo de vida e `system.thermalState()` em Lua. A Apple lê o `NSProcessInfo.thermalState` e a sua notificação, o Android lê o `PowerManager` a partir da API 29, e o Windows, o Linux e a web respondem `unknown`, com o motivo na documentação.
-
-#### Acceptance criteria
-
-- [x] `SystemTest.PublishesEveryChangeOfTheThermalStateOnce`, `AndroidThermalStatusTest` e `SystemLuaTest` passam, e o PLT-004 do projeto de testes mostra o estado (commit `f2ae693f2`).
-- [x] O SDK web e o SDK Android de arm64-v8a compilam. Windows e Linux são provados pela próxima execução completa da CI.
-
-#### Attachments
-
-- [Ciclo de vida](docs/core/lifecycle.md)
-- [Referência de `haylen.system`](docs/lua-api/system.md)
-- [Eventos](docs/lua-api/events.md)
 
 ### KB-045
 
@@ -8752,29 +8457,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - None
 
-### KB-272
-
-- **Title:** Os builds da CI falham com qualquer aviso nos alvos da engine, para que as correções de avisos tenham um…
-- **Status:** done
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 5
-- **Finished:** 2026-11-24
-- **Parent:** [KB-270 · Engine isolada do sistema e C++ separado da camada Lua](#kb-270)
-
-#### Description
-
-Todo build da CI trata aviso como erro nos alvos da engine, pela opção `HAYLEN_WARNINGS_AS_ERRORS`, e nenhum alvo de dependência imprime aviso. Os avisos de todas as plataformas estão corrigidos na causa.
-
-#### Acceptance criteria
-
-- [x] A execução completa `45469392035` compilou todos os jobs, Windows com MSVC, Linux x86_64 com GCC e Clang, macOS, as fatias Apple, Android e web, sem nenhum aviso.
-
-#### Attachments
-
-- [Build](docs/tools/build.md)
-- [Testes](docs/tools/testing.md)
-
 ### KB-273
 
 - **Title:** Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e…
@@ -9495,31 +9177,6 @@ O CMake 4.2 da imagem Ubuntu da CI escreve `cmake_test_discovery_<hash>.json` em
 
 - [ ] Uma build do Linux com o CMake da imagem da CI não deixa nenhum arquivo novo em `engine/tests/`.
 - [ ] A descoberta dos testes continua achando todos os testes dos dois programas.
-
-#### Attachments
-
-- None
-
-### KB-303
-
-- **Title:** Login simulado pelo httpbin no app de fotos, no lugar do plugin sign-in do Tiny Island
-- **Status:** done
-- **Type:** refactor
-- **Priority:** high
-- **Complexity:** 3
-- **Finished:** 2026-11-24
-- **Progress:** O plugin saiu do Tiny Island, com o botão, os textos e o som que só ele usava (`cfe65f7b4`), e o `AGENTS.md` diz que as dependências do repositório são só as da engine e dos testes e que os plugins locais dos samples usam só as APIs de cada plataforma. O app de fotos entra pelo perfil numa folha com e-mail e senha que manda JSON para o httpbin, com os erros de senha, status, rede e tempo esgotado e o botão de sair (`90bca3563`), provado no player sem cabeça com e sem rede. No Chromium sem janela, em tamanho de celular e de tela larga, a folha aparece certa em cada estado, com o botão mantendo a largura enquanto entra (`48ef48b6e`), e as chamadas ao httpbin passam da página com a resposta de origem cruzada.
-
-#### Description
-
-Este repositório guarda só a engine. Plugins ficam nos repositórios deles, e aqui ficam apenas os plugins de teste do projeto de testes, que provam o próprio sistema de plugins. O Tiny Island carrega o plugin local `sign-in`, que entra com uma conta por uma biblioteca de identidade de terceiros no Android e pelo script desse serviço na web. O plugin sai do sample inteiro, com o botão de entrar da tela de configurações, os textos dele e tudo o que o cita. O login que o dono pediu é só uma simulação num app: o sample `photo-social` ganha uma tela de entrar, com e-mail e senha, que manda as credenciais em JSON para `https://httpbin.org/post` pela API HTTP da engine, mostra a conta que voltou e mostra os erros de rede, de tempo esgotado e de status, como o `401` de `https://httpbin.org/status/401`. O `AGENTS.md` passa a dizer que um sample não carrega plugins, exceto os plugins de teste do projeto de testes.
-
-#### Acceptance criteria
-
-- [x] O Tiny Island não tem a pasta `plugins/` nem a seção `plugins` no `haylen.json`, e nada do repositório cita o plugin `sign-in` do sample.
-- [x] O `AGENTS.md` e a documentação dizem que só o projeto de testes carrega plugins, que são os de teste do sistema de plugins.
-- [x] O app de fotos entra e sai da conta pelo httpbin em todas as plataformas, a web inclusive, e mostra cada erro com uma frase clara.
-- [x] O Tiny Island continua rodando no player sem cabeça e passa nos testes do repositório.
 
 #### Attachments
 
@@ -11763,7 +11420,7 @@ Achados cobertos: o lado 2D de D-008, D-009, D-010, D-011, D-012, D-013 e D-014,
 - **Complexity:** 8
 - **Dependencies:** [KB-366](#kb-366), que move os arquivos da camada Lua e troca o `Type<T>::name` por `kName`; [KB-355](#kb-355) e [KB-356](#kb-356); o stream do iOS ([KB-341](#kb-341), [KB-349](#kb-349)).
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
-- **Progress:** As regras, as mensagens, os erros das bindings pelo guarda e o `haylen engine tidy` com o seu job no CI estão no `main`. O clang-tidy não acha nada nos 2.330 fontes que um Mac compila nem nos do Linux, que o CI leu inteiros. O GCC achou quatro avisos, corrigidos na `main`, e a próxima corrida dele no CI confere. Falta compilar os arquivos de Windows e Android.
+- **Progress:** As regras, as mensagens, os erros das bindings pelo guarda e o `haylen engine tidy` com o seu job no CI estão na `main`. O clang-tidy leu os fontes do Mac e do Linux inteiros, e o último achado está corrigido. Os quatro avisos do GCC e os oito do MSVC, todos dos testes, estão corrigidos, e um teste do repositório agora falha também num flag de compilador que cala um aviso. Faltam uma rodada verde do GCC, do clang-tidy, dos testes de Windows, do SDK do Android e do Mac na `main` de hoje.
 
 #### Description
 
@@ -11786,11 +11443,11 @@ Achados cobertos: P5, P11 e P12 (regras), A-022, a parte do `.clang-tidy` de T-0
 #### Acceptance criteria
 
 - [ ] Nenhum aviso da engine é calado, em nenhuma linguagem, e os builds passam com os avisos como erros em toda plataforma.
-- [ ] Toda mensagem da engine e do tooling é uma frase completa, sem nomes internos, em todo canal.
+- [x] Toda mensagem da engine e do tooling é uma frase completa, sem nomes internos, em todo canal.
 - [ ] O clang-tidy passa sem aviso no código da engine e da camada Lua.
-- [ ] O código antigo saiu: os atributos e casts que calam avisos, as anotações do Java, os `luaL_error` com frases e o `.clang-tidy` morto.
-- [ ] Os docs e o `AGENTS.md` descrevem o estado novo, no presente.
-- [ ] Um teste do repositório falha numa marca que cala um aviso fora da tabela e numa mensagem fora do padrão, e o job do clang-tidy falha num nome fora das regras.
+- [x] O código antigo saiu: os atributos e casts que calam avisos, as anotações do Java, os `luaL_error` com frases e o `.clang-tidy` morto.
+- [x] Os docs e o `AGENTS.md` descrevem o estado novo, no presente.
+- [x] Um teste do repositório falha numa marca que cala um aviso fora da tabela e numa mensagem fora do padrão, e o job do clang-tidy falha num nome fora das regras.
 
 #### Testes pendentes
 
@@ -24928,7 +24585,7 @@ Faz parte do [KB-365](#kb-365). O serviço de embutir (`embedding.json`) descrev
 
 #### Acceptance criteria
 
-- [ ] O port de teste toca o seu app pelo serviço de embutir, num teste.
+- [x] O port de teste toca o seu app pelo serviço de embutir, num teste.
 - [ ] Um port de outra versão para na configuração com as duas versões na frase.
 - [ ] O port externo compila, verifica e roda o seu app.
 - [ ] O código antigo saiu: `port::Contract::kVersion` e `HAYLEN_PORT_CONTRACT_VERSION`.
@@ -25410,6 +25067,349 @@ Motivo da retirada: o dono decidiu que nenhum Mac é alugado na AWS, e o Mac M4 
 - [x] A cota de um host de Mac está aprovada na AWS.
 - [ ] O roteiro do dia está pronto antes do aluguel: a lista do lote, os pacotes e os scripts de montagem, execução, coleta e liberação.
 - [ ] O dia roda o lote inteiro e libera o host ao fim das 24 horas, com o custo anotado.
+
+#### Attachments
+
+- None
+
+### KB-014
+
+- **Title:** Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple
+- **Status:** done
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 3
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
+
+#### Description
+
+Os testes de entrada de texto do Android (`TextInputTests.kt`) conferem no emulador que cada tecla do teclado digita uma vez e Delete apaga, que o teclado fica ao tocar o campo de novo e volta depois do Back e do Home, e que o texto e o teclado ficam quando o aparelho gira: o executor dos testes de UI do Android gira o emulador pelo console quando o teste pede, pelo acelerômetro, que é como o Android gira um app de paisagem.
+
+#### Acceptance criteria
+
+- [x] Os quatro testes passam no emulador headless Pixel_10a (commits `f713dee80` e `611cf76a5`).
+
+#### Attachments
+
+- [Testes](docs/tools/testing.md)
+
+### KB-015
+
+- **Title:** Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…
+- **Status:** done
+- **Type:** test
+- **Priority:** high
+- **Complexity:** 3
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
+
+#### Description
+
+Os testes de UI do PLG-023 leem as data views pelo app: a parte nativa (Swift ou Kotlin) preenche 30 quadros em views de 230400 bytes que a textura envia no lugar, e soma a view de 4096 bytes do app, que o Lua lê de volta da mesma memória.
+
+#### Acceptance criteria
+
+- [x] `DataViewTests.swift` e `DataViewTests.kt` passaram no simulador do iPhone 17e, no do Apple TV 4K e no emulador Android (commit `1cc0250ec`).
+
+#### Attachments
+
+- [Testes](docs/tools/testing.md)
+- [Projeto de testes](samples/tests/README.md)
+
+### KB-016
+
+- **Title:** O check da web confere o carregamento
+- **Status:** done
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
+
+#### Description
+
+A página web carrega na ordem certa e o check da web confere: a porcentagem só cresce e chega a 100% quando o splash termina, o logo aparece desde a primeira pintura e chega antes do `haylen.wasm` e do pacote, e uma página sem `#splash-logo` mostra a barra e nenhuma imagem. O `WebStartReport` guarda essas conferências, que o check de início de todo app e o nono check da web, "loading", usam.
+
+#### Acceptance criteria
+
+- [x] `WebStartReportTest` com relatórios fora de ordem, e `haylen test --target web --shard 9/9` passou no Chrome headless em WebGPU (commit `36015b870`).
+
+#### Attachments
+
+- [Testes](docs/tools/testing.md)
+
+### KB-017
+
+- **Title:** Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock
+- **Status:** done
+- **Type:** test
+- **Priority:** high
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
+
+#### Description
+
+Os plugins vindos de repositório git têm testes com repositórios git locais de verdade: `plugin add --reference` fixa o commit e os builds o mantêm enquanto o ramo anda, `plugin update` move o pin, um build Release recusa um plugin sem pin, um pin de outra ref não fixa nada, um `path` que sai do checkout é recusado e `plugin list` diz de onde vem cada plugin. A mensagem do `--path` que escapa diz `The option "--path" names …`.
+
+#### Acceptance criteria
+
+- [x] `PluginRepositoriesTest` em `tools/tests/plugins/test_plugin_repositories.py`, 10 testes (commit `6263160c3`).
+
+#### Attachments
+
+- [Testes](docs/tools/testing.md)
+
+### KB-019
+
+- **Title:** Teste de regressão do cartão de destaque do music-streaming numa janela de iPad mini em retrato, conferindo…
+- **Status:** done
+- **Type:** test
+- **Priority:** high
+- **Complexity:** 3
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
+
+#### Description
+
+O cartão de destaque do app de música mantém os textos e a ilustração separados num iPad mini em retrato: a descrição, que quebra na coluna de texto, tem ao menos 280 unidades, e a linha da ilustração fica entre o botão de tocar e a prateleira seguinte.
+
+#### Acceptance criteria
+
+- [x] `FeaturedCardTests.swift` passou no simulador do iPad mini (A17 Pro) em retrato, com a captura conferida (commit `ea3447d28`).
+
+#### Attachments
+
+- [README do app de música](samples/apps/music-streaming/README.md)
+
+### KB-023
+
+- **Title:** Os testes instrumentados das bibliotecas Android rodam pelo haylen test --target android no emulador e num…
+- **Status:** done
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Progress:** O passo `Tests of the Android libraries` do job `Android GPU tests` passou na execução completa da CI 45507380483.
+- **Finished:** 2026-11-24
+- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
+
+#### Description
+
+Etapa: Testes.
+
+Os testes instrumentados das bibliotecas Android (`engine/platform/android/haylen/src/androidTest`, como `HaylenAccessibilityTreeTest`) rodam pelo `haylen test --target android` no emulador e num passo do job `android-gpu` da CI. Existe: `haylen test --libraries --target android` (`AndroidLibraryTests`) compila o player para o ABI do aparelho numa árvore própria e roda pelo Gradle as tarefas `:haylen:testDebugUnitTest`, com os testes de `src/test` no Java desta máquina, como o `HaylenTouchpadSwipeTest`, e `:haylen:connectedDebugAndroidTest` só no aparelho de `--device` ou num emulador que ele abre, e o job `android-gpu` roda esse passo depois dos testes de GPU. Falta: a primeira rodada no emulador e na CI.
+
+A complexidade é uma estimativa provisória pelo tamanho do item.
+
+#### Acceptance criteria
+
+- [x] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Attachments
+
+- None
+
+### KB-024
+
+- **Title:** Tirar os ganchos de teste da API pública do DebugPlugin
+- **Status:** done
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
+
+#### Description
+
+A API pública do `DebugPlugin` não tem ganchos de teste. O inspetor atualiza pelo relógio da engine (`engine.getClock().getUnscaledDelta()`), cada janela de depuração entra na árvore de acessibilidade como um diálogo com o seu título e a linha de estado do inspetor entra como texto, e o `UiPlugin` publica a árvore no `endFrame`, depois que todo plugin desenhou a sua UI.
+
+#### Acceptance criteria
+
+- [x] O `setInspectorClock` e o `getInspectorLine` não existem no repositório (commit `bd59c26d0`).
+- [x] O `InspectorWindowTest.TellsWhatAnEditChangedOrWhyItFailed` lê a linha pela árvore de acessibilidade, e o `DrawsTheSameRowsWithoutAllocating` avança o relógio pela fixture.
+- [x] Os dois programas de teste, a conferência de formato e o pytest passam sem aviso.
+
+#### Attachments
+
+- [Referência de `haylen.debug`](docs/lua-api/debug.md)
+
+### KB-025
+
+- **Title:** O mouse às vezes para por alguns segundos e a janela deixa de receber eventos enquanto um jogo roda: achar a…
+- **Status:** done
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
+
+#### Description
+
+O mouse não para por erro da engine: uma janela só recebe o movimento do mouse enquanto o cursor está sobre ela ou com um botão pressionado, em todo sistema, e o paddle parava quando o cursor saía da janela. A fila de eventos e a thread do quadro nunca param por segundos, e os quadros longos com a máquina carregada vêm do sistema tirando a CPU da thread do quadro, como as medições do cartão mostram.
+
+#### Acceptance criteria
+
+- [x] `MouseMotionTest` manda movimento a 1 kHz pela fila do SDL por 4 s e exige o movimento em todo quadro, nenhum evento perdido, que cada quadro tome todo movimento que já estava na fila quando começou e que um fluxo contínuo nunca prenda um quadro além da espera limitada do teste, sem medir o tempo que o sistema dá às threads (commits `6b7a63687` e `401669418`).
+
+#### Attachments
+
+- [Entrada](docs/input/input.md)
+
+### KB-026
+
+- **Title:** No Apple TV, o analógico de um gamepad não sobe nos menus (só o direcional sobe)
+- **Status:** done
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
+
+#### Description
+
+O analógico de um gamepad move o foco da UI nas quatro direções, também inclinado para cima com um pouco de lado, com o limiar e a repetição do direcional: o foco anda pelo eixo mais inclinado. No simulador do iOS, um `GCVirtualController` prova o caminho dos controles da Apple, o mesmo do tvOS, que não tem controle virtual.
+
+#### Acceptance criteria
+
+- [x] `FocusTest.MovesInEveryDirectionWithTheStick` e `RepeatsWithTheStickAsWithTheDirectionalPad` (commit `2d9d321f3`).
+- [x] O teste INP-015 e `StickFocusTests` passam no simulador do iOS com o controle virtual (commit `611cf76a5`).
+
+#### Attachments
+
+- [UI](docs/ui/ui.md)
+- [Testes](docs/tools/testing.md)
+
+### KB-028
+
+- **Title:** Nada silenciado
+- **Status:** done
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
+
+#### Description
+
+Nada fica silenciado no código da engine: as flags que escondiam campos sem inicializar saíram com a engine corrigida, e os avisos do código das dependências são ignorados só onde aparecem, o falso positivo do GCC no `lstrlib.c` do Lua no link com LTO e o C4702 do MSVC nas funções do Clipper2, como o `AGENTS.md` e `docs/tools/build.md` dizem. O código Metal gerado pelo compilador de shaders sem `#pragma` é o cartão do repositório irmão.
+
+#### Acceptance criteria
+
+- [x] A execução completa `45469392035` passou no Windows com o Clipper2 coberto só nas funções dele e no Linux com LTO.
+
+#### Attachments
+
+- [Build](docs/tools/build.md)
+
+### KB-034
+
+- **Title:** Matemática em lote e SIMD
+- **Status:** done
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+
+#### Description
+
+Matemática em lote sem chamada por item, para quem transforma ou testa muitos objetos de uma vez. O `math::MatrixBatch` multiplica um pai por cada matriz de um array (`multiply`), multiplica pares (`multiplyPairs`) e aplica uma matriz a pontos (`transformPoints`), e o `Frustum::cull(boxes, visible, tolerance)` escreve os índices das caixas visíveis. Os laços rodam em lanes de 4 floats com SSE2, Neon ou o SIMD do WebAssembly, com um caminho escalar de referência que os testes comparam. Em Lua: `m.matrixBatch` e `frustum:cull(boxes)`. Medido com `haylen engine bench --suite algorithms` num Mac Apple silicon com 100 mil itens: pai vezes cada matriz de 0,42 ms para 0,22 ms e culling de caixas de 1,14 ms para 0,55 ms. Aplicar uma matriz a pontos fica igual, porque o laço é limitado pela memória. A montagem dos dados de instância do renderizador em lote é o cartão KB-292.
+
+#### Acceptance criteria
+
+- [x] `BatchMathTest` confere o caminho SIMD e o escalar contra `Mat4` e `Frustum::classify`, e os testes Lua de `MatrixLuaTests` e `Geometry3DLuaTests` cobrem a API Lua (commit `981f7881c`).
+- [x] Os caminhos SSE2, Neon de armv7 e WebAssembly compilam sem aviso, e o SDK web compila com `-msimd128`.
+- [x] O caso do benchmark de algoritmos mede os dois caminhos.
+
+#### Attachments
+
+- [Referência de `haylen.math`](docs/lua-api/math.md)
+- [Matemática](docs/core/math.md)
+- [Build](docs/tools/build.md)
+
+### KB-044
+
+- **Title:** Estado térmico e de desempenho do sistema em platform::System e haylen.system…
+- **Status:** done
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+
+#### Description
+
+O estado térmico do aparelho chega ao app: `platform::ThermalState` (`unknown`, `nominal`, `fair`, `serious`, `critical`) em `System::getThermalState`, o evento `thermalStateChanged` com `{state}` no vocabulário do ciclo de vida e `system.thermalState()` em Lua. A Apple lê o `NSProcessInfo.thermalState` e a sua notificação, o Android lê o `PowerManager` a partir da API 29, e o Windows, o Linux e a web respondem `unknown`, com o motivo na documentação.
+
+#### Acceptance criteria
+
+- [x] `SystemTest.PublishesEveryChangeOfTheThermalStateOnce`, `AndroidThermalStatusTest` e `SystemLuaTest` passam, e o PLT-004 do projeto de testes mostra o estado (commit `f2ae693f2`).
+- [x] O SDK web e o SDK Android de arm64-v8a compilam. Windows e Linux são provados pela próxima execução completa da CI.
+
+#### Attachments
+
+- [Ciclo de vida](docs/core/lifecycle.md)
+- [Referência de `haylen.system`](docs/lua-api/system.md)
+- [Eventos](docs/lua-api/events.md)
+
+### KB-272
+
+- **Title:** Os builds da CI falham com qualquer aviso nos alvos da engine, para que as correções de avisos tenham um…
+- **Status:** done
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Parent:** [KB-270 · Engine isolada do sistema e C++ separado da camada Lua](#kb-270)
+
+#### Description
+
+Todo build da CI trata aviso como erro nos alvos da engine, pela opção `HAYLEN_WARNINGS_AS_ERRORS`, e nenhum alvo de dependência imprime aviso. Os avisos de todas as plataformas estão corrigidos na causa.
+
+#### Acceptance criteria
+
+- [x] A execução completa `45469392035` compilou todos os jobs, Windows com MSVC, Linux x86_64 com GCC e Clang, macOS, as fatias Apple, Android e web, sem nenhum aviso.
+
+#### Attachments
+
+- [Build](docs/tools/build.md)
+- [Testes](docs/tools/testing.md)
+
+### KB-303
+
+- **Title:** Login simulado pelo httpbin no app de fotos, no lugar do plugin sign-in do Tiny Island
+- **Status:** done
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 3
+- **Archived:** 2026-12-25
+- **Finished:** 2026-11-24
+- **Progress:** O plugin saiu do Tiny Island, com o botão, os textos e o som que só ele usava (`cfe65f7b4`), e o `AGENTS.md` diz que as dependências do repositório são só as da engine e dos testes e que os plugins locais dos samples usam só as APIs de cada plataforma. O app de fotos entra pelo perfil numa folha com e-mail e senha que manda JSON para o httpbin, com os erros de senha, status, rede e tempo esgotado e o botão de sair (`90bca3563`), provado no player sem cabeça com e sem rede. No Chromium sem janela, em tamanho de celular e de tela larga, a folha aparece certa em cada estado, com o botão mantendo a largura enquanto entra (`48ef48b6e`), e as chamadas ao httpbin passam da página com a resposta de origem cruzada.
+
+#### Description
+
+Este repositório guarda só a engine. Plugins ficam nos repositórios deles, e aqui ficam apenas os plugins de teste do projeto de testes, que provam o próprio sistema de plugins. O Tiny Island carrega o plugin local `sign-in`, que entra com uma conta por uma biblioteca de identidade de terceiros no Android e pelo script desse serviço na web. O plugin sai do sample inteiro, com o botão de entrar da tela de configurações, os textos dele e tudo o que o cita. O login que o dono pediu é só uma simulação num app: o sample `photo-social` ganha uma tela de entrar, com e-mail e senha, que manda as credenciais em JSON para `https://httpbin.org/post` pela API HTTP da engine, mostra a conta que voltou e mostra os erros de rede, de tempo esgotado e de status, como o `401` de `https://httpbin.org/status/401`. O `AGENTS.md` passa a dizer que um sample não carrega plugins, exceto os plugins de teste do projeto de testes.
+
+#### Acceptance criteria
+
+- [x] O Tiny Island não tem a pasta `plugins/` nem a seção `plugins` no `haylen.json`, e nada do repositório cita o plugin `sign-in` do sample.
+- [x] O `AGENTS.md` e a documentação dizem que só o projeto de testes carrega plugins, que são os de teste do sistema de plugins.
+- [x] O app de fotos entra e sai da conta pelo httpbin em todas as plataformas, a web inclusive, e mostra cada erro com uma frase clara.
+- [x] O Tiny Island continua rodando no player sem cabeça e passa nos testes do repositório.
 
 #### Attachments
 
