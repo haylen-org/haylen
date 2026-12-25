@@ -13,7 +13,7 @@ from testport.linked_parts import LinkedParts
 
 @dataclass(frozen=True)
 class PortAppProject:
-    """The CMake project of a Lua app of the test port: it finds the SDK of the engine port of the platform, builds the executable with `haylen_add_app`, which calls the app function of the port, and compiles in the parts of the plugins with the list of the native libraries that the app links, which names the symbols of each part under the id of its plugin, and the list of the engine parts that the app links, which is empty, since the port reads no engine part. The folder `licenses` holds the notices of what the app ships. The executable takes the name of the setting `executable` of the section `test-port`, or the last word of the identifier of the app."""
+    """The CMake project of a Lua app of the test port: it finds the SDK of the engine port of the platform, builds the executable with `haylen_add_app`, which calls the app function of the port, and compiles in the parts of the plugins with the list of the native libraries that the app links, which names the symbols of each part under the id of its plugin, and the list of the plugins that the app links, which holds the optional built-in plugins that it keeps and no engine part, since the port reads none. The folder `licenses` holds the notices of what the app ships. The executable takes the name of the setting `executable` of the section `test-port`, or the last word of the identifier of the app."""
 
     SECTION = "test-port"
     PARTS = "parts"
@@ -47,7 +47,7 @@ class PortAppProject:
         linked = {part.owner: part.symbols for part in parts.parts}
         tree.write_bytes(LinkedLibraryList.FILE, LinkedLibraryList.source(linked).encode())
         sources.append(LinkedLibraryList.FILE)
-        tree.write_bytes(EnginePartList.FILE, EnginePartList.source(()).encode())
+        tree.write_bytes(EnginePartList.FILE, EnginePartList.source((), self.product.primary.built_in_plugins, self.product.app).encode())
         sources.append(EnginePartList.FILE)
         for relative, notice in ProductLicenses.files(self.product).items():
             tree.write_bytes(relative, notice)
