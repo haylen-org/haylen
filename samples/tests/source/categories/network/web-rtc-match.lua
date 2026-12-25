@@ -37,7 +37,7 @@ function WebRtcMatch:run()
     local started = datetime.now():millis()
     first.session:connect(second.id)
     local joined = self:playUntil(first, second, function() return first.joined and second.joined end)
-    self:check('joined', 'The players find each other', joined, joined and string.format('Connected in %d ms.', datetime.now():millis() - started) or self.failure or 'The players did not connect in time.')
+    self:check('joined', 'The players find each other', joined, joined and string.format('Connected in %d ms.', datetime.now():millis() - started) or self.failure or WebRtcMatch.lateText())
     if not joined then
         return
     end
@@ -49,6 +49,14 @@ function WebRtcMatch:run()
     first.peer:close()
     local left = self:playUntil(second, nil, function() return not second.joined end)
     self:check('left', 'A player leaves', left, left and 'The other player heard it leave.' or 'The other player heard nothing.')
+end
+
+-- A browser gives its local addresses only as names of the local network, which some networks do not resolve, so the page says where to look.
+function WebRtcMatch.lateText()
+    if haylen.platform ~= 'web' then
+        return 'The players did not connect in time.'
+    end
+    return 'The players did not connect in time. The browser hides the local addresses of this device behind names, and this network may not resolve them.'
 end
 
 function WebRtcMatch.newPlayer(id)
