@@ -1,4 +1,4 @@
-// Opens the page of the wake lock check in a headless browser over its debugging protocol and follows the wake lock of the page through its steps, then prints what happened as JSON. With "granted" the browser grants the lock, and the check expects the lock while the app keeps the screen on, its release when the page hides, a new lock when the page shows again and its release when the app lets the screen sleep. With "refused" the browser refuses every request and with "missing" it has no Screen Wake Lock API, and the check expects a warning in the log of the page while the app runs on.
+// Opens the page of the wake lock check in a headless browser over its debugging protocol and follows the wake lock of the page through its steps, then prints what happened as JSON. With "granted" the browser grants the lock, and the check expects the lock while the app keeps the screen on, a new lock when the page shows again after the browser released the first one as it hid and its release when the app lets the screen sleep. With "refused" the browser refuses every request and with "missing" it has no Screen Wake Lock API, and the check expects a warning in the log of the page while the app runs on.
 // Run it with Node: `node wake-lock-check.mjs <debugging port> <page address> <granted|refused|missing>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
@@ -24,7 +24,7 @@ class WakeLockCheck {
         let since = session.log.length;
         const other = await session.send("Target.createTarget", { url: "about:blank" }, null);
         await session.send("Target.activateTarget", { targetId: other.targetId }, null);
-        await session.stepOnLine("released when hidden", "The wake lock check saw the lock released.", { since });
+        await session.waitForLine("The wake lock check saw the lock released.", { since });
         since = session.log.length;
         await session.send("Target.activateTarget", { targetId: session.pageTarget }, null);
         await session.send("Page.bringToFront");

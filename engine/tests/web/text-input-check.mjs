@@ -1,6 +1,7 @@
-// Opens the page of the text input check in a headless browser over its debugging protocol, taps or clicks each field of the sheet of the app with a press and a release that arrive at once and types right after, then prints what happened as JSON. The app takes landscape and focuses its first field on its own as its sheet opens. A phone held in portrait shows the turn screen, under which no text field of the page takes the focus, and once it turns, the field that the app focused waits for a tap before its text field takes the focus, also a field that the app focuses right after the person tapped a button, so no keyboard of a phone opens for a field that the person did not tap, while a desktop window gives that text field the focus at once. Each field must take the keys typed after its press, also the second text field while the first one edits through the same text field of the page and the secret field while the second one edits, and the text field of the page that edits it must hold its text and select it, which the style of the page that takes the gestures of the browser away leaves to fields. The text area, whose paragraph is taller than its rows, must start editing at a tap or a click and keep editing and taking the keys after a finger drags it or the wheel turns over it, which scrolls its paragraph. The page address may name the Worker mode with `hosting=worker`. With "touch" the browser emulates a phone with a touch screen, and with "mouse" a desktop window whose mouse rests on the surface of the sheet before each click.
+// Opens the page of the text input check in a headless browser over its debugging protocol, taps or clicks each field of the sheet of the app with a press and a release that arrive at once and types right after, then prints what happened as JSON. The app takes landscape and focuses its first field on its own as its sheet opens. A phone held in portrait shows the turn screen, under which no text field of the page takes the focus, and once it turns, the field that the app focused waits for a tap before its text field takes the focus, also a field that the app focuses right after the person tapped a button, so no keyboard of a phone opens for a field that the person did not tap, while a desktop window gives that text field the focus at once. Each field must take the keys typed after its press, also the second text field while the first one edits through the same text field of the page and the secret field while the second one edits, and the text field of the page that edits it must hold its text and select it, which the style of the page that takes the gestures of the browser away leaves to fields. The text area, whose paragraph is taller than its rows, must start editing at a tap or a click, scroll its paragraph under a finger that drags it or the wheel that turns over it, which two screenshots tell, and keep editing and taking the keys after it. The page address may name the Worker mode with `hosting=worker`. With "touch" the browser emulates a phone with a touch screen, and with "mouse" a desktop window whose mouse rests on the surface of the sheet before each click.
 // Run it with Node: `node text-input-check.mjs <debugging port> <page address> <touch|mouse>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
+import { Screenshot } from "./support/screenshot.mjs";
 
 class TextInputCheck {
     // The places of the fields in the page, from the fields that the engine lists to the text fields of the page side.
@@ -14,6 +15,10 @@ class TextInputCheck {
 
     // The moves of a finger that drags the text area.
     static kDragSteps = 12;
+    // The share of the pixels of the text area that a scroll of its paragraph changes at least, more than the caret, which blinks between two screenshots, covers.
+    static kScrolledShare = 0.03;
+    // How far two pixels differ at least when one shows a letter and the other the field behind it.
+    static kLetterContrast = 60;
 
     constructor(session, touch) {
         this.session = session;
@@ -108,6 +113,26 @@ class TextInputCheck {
         await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
 
+    // The pixels of the inside of the text area, whose place is in points of the page while the screenshot has the pixels of the screen.
+    async read(area) {
+        const density = await this.session.evaluate("devicePixelRatio");
+        const pixel = await Screenshot.capture(this.session);
+        const pixels = [];
+        for (let y = Math.ceil(area.top * density); y < area.bottom * density; y += 1) {
+            for (let x = Math.ceil((2 * area.x - area.right) * density); x < area.right * density; x += 1) {
+                pixels.push(pixel(x, y));
+            }
+        }
+
+        return pixels;
+    }
+
+    // Whether the text of the area moved between two readings of its pixels.
+    static hasScrolled(before, after) {
+        const changed = before.filter((pixel, index) => pixel.some((value, channel) => Math.abs(value - after[index][channel]) >= TextInputCheck.kLetterContrast));
+        return before.length > 0 && changed.length >= before.length * TextInputCheck.kScrolledShare;
+    }
+
     async typeInto(name, field, rest, text, held) {
         const since = this.session.log.length;
         await this.press(field, rest);
@@ -163,8 +188,10 @@ class TextInputCheck {
                 const started = /The text area starts with (\d+) characters/.exec(session.log.join("\n"));
                 const length = started === null ? 0 : Number(started[1]);
                 await check.typeInto("the text area took a tap and the keys", area, rest, "sal", `The text area holds ${length + 3} characters.`);
+                const before = await check.read(area);
                 await check.scroll(area);
                 await DevtoolsSession.pause(500);
+                session.step("the text area scrolled", TextInputCheck.hasScrolled(before, await check.read(area)));
                 await check.focusState("the text area keeps editing after it scrolled", true, false);
                 const since = session.log.length;
                 await check.type("mar");
