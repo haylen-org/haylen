@@ -47,5 +47,6 @@ return {
         {code = 'PHY-067', dimension = '2d', title = 'Locks and air', description = 'Motion locks that hold a lift, a sledge and a turnstile on their lines, a thin sensor gate that counts shots too fast to stop in it, and a wind field with lift.', module = 'locks-and-air'},
         {code = 'PHY-068', dimension = '2d', title = 'Contact rules', description = 'A ramp of ice and a brick wall where crates grip the ice and ghosts stop at the wall, next to the same scene whose contact rules let the ghosts through the wall and make the crates slide.', module = 'contact-rules'},
         {code = 'PHY-069', dimension = '2d', title = 'Four rooms', description = 'A trapdoor whose rope lets go and holds again, crates whose lamps light while they rest, a shelter that the wind never enters and a wall that muffles the music behind it.', module = 'rooms'},
+        {code = 'PHY-070', dimension = '2d', title = 'Two characters', description = 'The same course for a kinematic character and a rigid one, with crates to push, a lift, slopes, a low passage to crouch through and a heavy ball that throws only the rigid one aside.', module = 'two-characters'},
     },
 }
