@@ -38,9 +38,9 @@ class PluginSetTest : public ::testing::Test {
     }
 
     // Expects the check of the set for a scope to fail with a problem whose sentence holds every text that the test names.
-    static void expectProblem(const PluginSet& set, PluginDefinition::Scope scope, PluginSet::Error::Problem problem, const std::vector<std::string_view>& texts) {
+    static void expectProblem(const PluginSet& refused, PluginDefinition::Scope scope, PluginSet::Error::Problem problem, const std::vector<std::string_view>& texts) {
         try {
-            set.check(scope);
+            refused.check(scope);
             FAIL() << "The set passed its check.";
         } catch (const PluginSet::Error& error) {
             EXPECT_EQ(error.getProblem(), problem) << error.what();
@@ -238,51 +238,51 @@ TEST_F(PluginSetTest, RefusesASetWhosePluginsDoNotFitTogether) {
     constexpr PluginDefinition::Scope kProcess = PluginDefinition::Scope::Process;
     // clang-format off
     const std::vector<Refused> cases{
-        {"a choice of a plugin that is not there", [](PluginSet& set) {
-            set.add(makePlugin("test.maps", {"test.Maps"}));
-            set.choose("test.Maps", "test.missing");
+        {"a choice of a plugin that is not there", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.maps", {"test.Maps"}));
+            plugins.choose("test.Maps", "test.missing");
         }, kEngine, Problem::Choice, {"\"test.missing\"", "\"test.Maps\""}},
-        {"a choice of a plugin without the service", [](PluginSet& set) {
-            set.add(makePlugin("test.maps", {"test.Maps"}));
-            set.add(makePlugin("test.audio", {"test.Audio"}));
-            set.choose("test.Maps", "test.audio");
+        {"a choice of a plugin without the service", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.maps", {"test.Maps"}));
+            plugins.add(makePlugin("test.audio", {"test.Audio"}));
+            plugins.choose("test.Maps", "test.audio");
         }, kEngine, Problem::Choice, {"\"test.audio\"", "\"test.Maps\""}},
-        {"a requirement that no plugin provides", [](PluginSet& set) {
-            set.add(makePlugin("test.player", {}, {"test.Music"}));
+        {"a requirement that no plugin provides", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.player", {}, {"test.Music"}));
         }, kEngine, Problem::Missing, {"\"test.player\"", "\"test.Music\""}},
-        {"a requirement that a removed plugin provided", [](PluginSet& set) {
-            set.add(makePlugin("test.music", {"test.Music"}));
-            set.add(makePlugin("test.player", {}, {"test.Music"}));
-            set.remove("test.music");
+        {"a requirement that a removed plugin provided", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.music", {"test.Music"}));
+            plugins.add(makePlugin("test.player", {}, {"test.Music"}));
+            plugins.remove("test.music");
         }, kEngine, Problem::Missing, {"\"test.player\"", "\"test.Music\"", "removes \"test.music\""}},
-        {"plugins that require one another", [](PluginSet& set) {
-            set.add(makePlugin("test.first", {"test.First"}, {"test.Second"}));
-            set.add(makePlugin("test.second", {"test.Second"}, {"test.First"}));
+        {"plugins that require one another", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.first", {"test.First"}, {"test.Second"}));
+            plugins.add(makePlugin("test.second", {"test.Second"}, {"test.First"}));
         }, kEngine, Problem::Cycle, {"\"test.first\" and \"test.second\""}},
-        {"a plugin of the process in the set of an engine", [](PluginSet& set) {
-            set.add(makePlugin("test.store", {}, {}, kProcess));
+        {"a plugin of the process in the set of an engine", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.store", {}, {}, kProcess));
         }, kEngine, Problem::Scope, {"\"test.store\"", "belongs to the process"}},
-        {"a plugin of an engine in the set of the process", [](PluginSet& set) {
-            set.add(makePlugin("test.ui"));
+        {"a plugin of an engine in the set of the process", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.ui"));
         }, kProcess, Problem::Scope, {"\"test.ui\"", "starts with each engine"}},
-        {"a plugin of the process that requires the service of a plugin of an engine", [](PluginSet& set) {
-            set.add(makePlugin("test.store", {}, {"test.Ui"}, kProcess));
-            set.add(makePlugin("test.ui", {"test.Ui"}));
+        {"a plugin of the process that requires the service of a plugin of an engine", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.store", {}, {"test.Ui"}, kProcess));
+            plugins.add(makePlugin("test.ui", {"test.Ui"}));
         }, kProcess, Problem::EngineService, {"\"test.store\"", "\"test.ui\"", "\"test.Ui\""}},
-        {"a plugin of the process that requires a service of each engine", [](PluginSet& set) {
-            set.add(makePlugin("test.store", {}, {"haylen.core.Types"}, kProcess));
+        {"a plugin of the process that requires a service of each engine", [](PluginSet& plugins) {
+            plugins.add(makePlugin("test.store", {}, {"haylen.core.Types"}, kProcess));
         }, kProcess, Problem::EngineService, {"\"test.store\"", "\"haylen.core.Types\"", "each engine provides"}},
-        {"a plugin of the process that wraps a service of each engine", [](PluginSet& set) {
-            set.add(makeWrapper("haylen.core.StageHooks", kProcess));
+        {"a plugin of the process that wraps a service of each engine", [](PluginSet& plugins) {
+            plugins.add(makeWrapper("haylen.core.StageHooks", kProcess));
         }, kProcess, Problem::EngineService, {"\"test.wrapper\"", "\"haylen.core.StageHooks\"", "each engine provides"}},
-        {"a wrapper of a service that no plugin provides", [](PluginSet& set) {
-            set.add(makeWrapper("test.Maps", kEngine));
+        {"a wrapper of a service that no plugin provides", [](PluginSet& plugins) {
+            plugins.add(makeWrapper("test.Maps", kEngine));
         }, kEngine, Problem::Missing, {"\"test.wrapper\"", "\"test.Maps\""}},
-        {"a hook of a stage that does not exist", [](PluginSet& set) {
-            set.add(makeHooked(false));
+        {"a hook of a stage that does not exist", [](PluginSet& plugins) {
+            plugins.add(makeHooked(false));
         }, kEngine, Problem::Stage, {"\"test.hooked\"", "\"haylen.stage.paint\""}},
-        {"a hook of a launch phase in a plugin of an engine", [](PluginSet& set) {
-            set.add(makeHooked(true));
+        {"a hook of a launch phase in a plugin of an engine", [](PluginSet& plugins) {
+            plugins.add(makeHooked(true));
         }, kEngine, Problem::Stage, {"\"test.hooked\"", "only plugins of the process"}},
     };
     // clang-format on
