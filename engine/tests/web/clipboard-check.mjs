@@ -7,17 +7,18 @@ class ClipboardCheck {
     static kCanvas = "(() => { const box = Module.canvas.getBoundingClientRect(); return { left: box.left, top: box.top, width: box.width, height: box.height }; })()";
     // The line of the app that tells where the middle of the button lies, as shares of the width and the height of the canvas.
     static kPlace = /The button "copy" lies at ([0-9.]+) and ([0-9.]+) of the canvas\./;
-    // The browser starts a write of the clipboard only inside the handler of an input of the person, as Safari does, which is stricter than the active input that Chromium and Firefox ask for.
+    // The browser starts a write of the clipboard only inside the handler of an input of the person, as Safari does, which is stricter than the active input that Chromium and Firefox ask for. A message of the worker is an event of the browser too, so only an event of the interface, such as a pointer or a key, counts as an input.
     static kWatch = `{
             window.clipboardRefused = false;
+            const isInput = () => window.event instanceof UIEvent && window.event.isTrusted;
             const refuse = () => Promise.reject(new DOMException("The browser wants to be inside the handler of an input of the person.", "NotAllowedError"));
             const write = Clipboard.prototype.write;
             const writeText = Clipboard.prototype.writeText;
             Clipboard.prototype.write = function (items) {
-                return window.event?.isTrusted && !window.clipboardRefused ? write.call(this, items) : refuse();
+                return isInput() && !window.clipboardRefused ? write.call(this, items) : refuse();
             };
             Clipboard.prototype.writeText = function (text) {
-                return window.event?.isTrusted ? writeText.call(this, text) : refuse();
+                return isInput() ? writeText.call(this, text) : refuse();
             };
         }`;
     // How long the browser takes at most to report a promise that nothing heard.
