@@ -158,13 +158,13 @@ class Backend final {
     }
 
     // The pointer of the UI in the current frame, which the components read their presses, drags and releases from.
+    [[nodiscard]] const PointerFrame& getPointer() const noexcept {
+        return pointer;
+    }
+
     // Takes how close two presses follow each other to count as one series, which the frames from the next one on read.
     void setPressSeries(const input::PressSeries& value) noexcept {
         pointer.setPressSeries(value);
-    }
-
-    [[nodiscard]] const PointerFrame& getPointer() const noexcept {
-        return pointer;
     }
 
     // Whether the pointer stands inside an area in UI units and inside the clip of the paint at this point, which hides what a scroll area scrolled out of sight.
