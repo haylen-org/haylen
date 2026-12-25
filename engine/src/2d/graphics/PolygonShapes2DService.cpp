@@ -8,11 +8,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::graphics2d {
 
@@ -65,7 +65,7 @@ const PolygonShapes2DService::Entry& PolygonShapes2DService::find(HaylenHandle s
 HaylenHandle PolygonShapes2DService::keep(HaylenOwner owner, std::shared_ptr<PolygonShape2D> shape) {
     std::erase_if(shapes, [](const auto& entry) { return entry.second.owner.isEnded(); });
     const HaylenHandle handle = next++;
-    shapes.emplace(handle, Entry{.shape = std::move(shape), .owner = engine->getKernel().getLifetimes().toLifetime(owner)});
+    shapes.emplace(handle, Entry{.shape = std::move(shape), .owner = core::Owners(engine->getKernel()).toLifetime(owner)});
     return handle;
 }
 

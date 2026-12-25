@@ -2,13 +2,13 @@
 
 #include <span>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "graphics/RenderTargetsService.hpp"
 #include "graphics/TexturesService.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -28,7 +28,7 @@ void ReadbacksService::stop() {
 
 void ReadbacksService::readTexture(HaylenHandle texture, const ReadbacksClient::Layer& layer, HaylenOwner owner, HaylenCallback read) {
     // clang-format off
-    reads.begin(read, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    reads.begin(read, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         core::PendingCallbacks::require(read, "Readbacks.readTexture");
         const Texture& source = textures->get(texture);
         const Device::TextureLayer place{.mipLevel = DeviceCalls::toInt(layer.mipLevel), .layer = DeviceCalls::toInt(layer.layer)};
@@ -45,7 +45,7 @@ void ReadbacksService::readTexture(HaylenHandle texture, const ReadbacksClient::
 
 void ReadbacksService::readTarget(HaylenHandle target, ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read) {
     // clang-format off
-    reads.begin(read, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    reads.begin(read, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         core::PendingCallbacks::require(read, "Readbacks.readTarget");
         const RenderTarget& source = targets->get(target);
         const auto wanted = core::ContractEnums::convert<ReadbacksClient::Values>(values, "kind of values");

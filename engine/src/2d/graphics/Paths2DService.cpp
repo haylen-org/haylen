@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "2d/graphics/PolygonShapes2DService.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -16,6 +15,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -30,7 +30,7 @@ const std::shared_ptr<Path2D>& Paths2DService::getPath(HaylenHandle path) const 
 }
 
 HaylenHandle Paths2DService::create(HaylenOwner owner, const Paths2DClient::Commands& options) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     draft(options);
     return paths.add(std::make_shared<Path2D>(drafted), lifetime);
 }

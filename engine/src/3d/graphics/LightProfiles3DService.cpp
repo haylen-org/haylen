@@ -4,11 +4,11 @@
 #include <span>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::graphics3d {
@@ -55,7 +55,7 @@ void LightProfiles3DService::release(HaylenHandle profile) {
 }
 
 HaylenHandle LightProfiles3DService::add(const LightProfile3D& profile, HaylenOwner owner) {
-    return profiles.add(std::make_shared<LightProfile3D>(profile), engine->getKernel().getLifetimes().toLifetime(owner));
+    return profiles.add(std::make_shared<LightProfile3D>(profile), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 } // namespace haylen::graphics3d

@@ -6,19 +6,19 @@
 #include <utility>
 
 #include "3d/graphics/ContractShader3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::graphics3d {
 
 // The renderer runs the effect while the entry lasts, and the end of the owner of the entry takes it out of the renderer.
 HaylenHandle PostEffects3DService::add(std::string_view name, const PostEffects3DClient::Options& options, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     try {
         auto material = std::make_shared<PostMaterial3D>(engine->getGraphics(), toOptions(name, options));
         core::Connection connection = renderer.addPostEffect(std::string(name), material);

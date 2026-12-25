@@ -12,7 +12,6 @@
 
 #include "2d/graphics/Materials2DService.hpp"
 #include "animation/ContractStateGraphs.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/2d/animation/SpriteAtlases2DClient.hpp"
@@ -28,6 +27,7 @@
 #include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 
@@ -269,7 +269,7 @@ void AnimatedBatches2DService::listen(HaylenHandle batch, HaylenCallback heard, 
     }
 
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
 
     // clang-format off

@@ -5,16 +5,16 @@
 #include <string>
 
 #include "3d/graphics/ContractShader3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::graphics3d {
 
 HaylenHandle ToneMappings3DService::add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     try {
         core::Connection connection = renderer.addToneMapping(std::string(name), ContractShader3D::parse(shader, name));
         return toneMappings.add(std::move(connection), lifetime);

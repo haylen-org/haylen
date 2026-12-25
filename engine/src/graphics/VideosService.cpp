@@ -5,12 +5,12 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
@@ -37,7 +37,7 @@ void VideosService::stop() {
 HaylenHandle VideosService::open(std::string_view path, const VideosClient::Options& options, HaylenCallback listener, HaylenOwner owner) {
     const auto entry = std::make_shared<Entry>();
     entry->listener = core::ContractCallback(listener);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const Video::Options settings = readOptions(options);
     // clang-format off
     entry->video = DeviceCalls::run([&] { return plugin->create(*engine, path, settings); });

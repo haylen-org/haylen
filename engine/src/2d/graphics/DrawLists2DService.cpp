@@ -10,7 +10,6 @@
 #include "2d/graphics/Paths2DService.hpp"
 #include "2d/graphics/PolygonShapes2DService.hpp"
 #include "2d/graphics/StrokeBuilder2D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/graphics/Material2D.hpp"
 #include "haylen/2d/graphics/Mesh2D.hpp"
 #include "haylen/2d/graphics/Stroke2D.hpp"
@@ -19,6 +18,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
@@ -54,7 +54,7 @@ const DrawList2D& DrawLists2DService::getClosed(HaylenHandle list) {
 // The lists whose owners ended leave with every new one, so the handles never pile up.
 HaylenHandle DrawLists2DService::create(HaylenOwner owner, const DrawLists2DClient::Options& options) {
     std::erase_if(lists, [](const auto& entry) { return entry.second->owner.isEnded(); });
-    auto made = std::make_unique<List>(List{.owner = engine->getKernel().getLifetimes().toLifetime(owner)});
+    auto made = std::make_unique<List>(List{.owner = core::Owners(engine->getKernel()).toLifetime(owner)});
     made->draws.reserve(options.capacity);
     const HaylenHandle handle = next++;
     lists.emplace(handle, std::move(made));

@@ -10,7 +10,6 @@
 #include <varn/dataview/DataView.h>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "gpu/PlatformFrames.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -19,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
@@ -53,7 +53,7 @@ const Texture& TexturesService::get(HaylenHandle texture) const {
 }
 
 HaylenHandle TexturesService::add(const Texture& texture, HaylenOwner owner) {
-    return textures.add(std::make_shared<Texture>(texture), engine->getKernel().getLifetimes().toLifetime(owner));
+    return textures.add(std::make_shared<Texture>(texture), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 Texture::Options TexturesService::toOptions(const TexturesClient::Settings& settings) {
@@ -155,11 +155,11 @@ Texture TexturesService::make(const TexturesClient::Options& options) const {
 }
 
 void TexturesService::decode(varn_dataview* encoded, const TexturesClient::DecodeOptions& options, HaylenOwner owner, HaylenCallback decoded) {
-    const core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
+    const core::Owners owners(engine->getKernel());
     // clang-format off
-    decodes.begin(decoded, lifetimes, owner, [&](HaylenHandle waiting) {
+    decodes.begin(decoded, owners, owner, [&](HaylenHandle waiting) {
         core::PendingCallbacks::require(decoded, "Textures.decode");
-        beginDecode(waiting, encoded, options, lifetimes.toLifetime(owner));
+        beginDecode(waiting, encoded, options, owners.toLifetime(owner));
     });
     // clang-format on
 }

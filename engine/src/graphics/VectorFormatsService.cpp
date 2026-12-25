@@ -4,7 +4,6 @@
 #include <memory>
 #include <stdexcept>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "graphics/ContractVectorFormat.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/VectorFormats.hpp"
@@ -12,7 +11,7 @@
 namespace haylen::graphics {
 
 HaylenHandle VectorFormatsService::add(VectorFormatClient format, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     try {
         const auto contracted = std::make_shared<const ContractVectorFormat>(format);
         return entries.add(formats.add(contracted, lifetime), contracted->getCalls(), lifetime);

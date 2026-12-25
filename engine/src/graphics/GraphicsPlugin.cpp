@@ -16,6 +16,7 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/ColorLut.hpp"
@@ -57,8 +58,8 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
 void GraphicsPlugin::start(core::Engine& engine) {
     assets::Manager& assets = engine.getAssets();
     Device& device = engine.getGraphics();
-    imageDecodersService.start(engine.getKernel().getLifetimes());
-    vectorFormatsService.start(engine.getKernel().getLifetimes());
+    imageDecodersService.start(core::Owners(engine.getKernel()));
+    vectorFormatsService.start(core::Owners(engine.getKernel()));
     deviceService.start(device, engine.getFrameComposer(), getLifetime());
     nativeInterop.start(device);
     frameSources.start(core::LifetimesClient(lifetimesObject), engine.getFrameComposer());

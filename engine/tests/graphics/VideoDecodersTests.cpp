@@ -15,6 +15,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/graphics/VideoDecoderClient.hpp"
 #include "haylen/graphics/VideoDecodersClient.hpp"
 #include "haylen/io/MemoryReader.hpp"
@@ -144,7 +145,7 @@ TEST_F(VideoDecodersTest, RefusesADecoderWithoutExtensionsAndAStaleRemoval) {
 TEST_F(VideoDecodersTest, ReleasesTheFileThatNoDecoderOpens) {
     test::EngineFixture fixture;
     VideoDecodersService service;
-    service.start(fixture.engine().getKernel().getLifetimes(), {});
+    service.start(core::Owners(fixture.engine().getKernel()), {});
     EXPECT_EQ(resultOf([&] { static_cast<void>(service.getClient().open(lendFile("ftyp frames"), "videos/intro.mp4")); }), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_TRUE(file.expired());
 

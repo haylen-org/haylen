@@ -4,19 +4,19 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Maps2DClient.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::graphics2d {
 
 // The object of an instance lives only as long as its handle, so the drawing shares the map from here on.
 HaylenHandle TileMaps2DService::create(HaylenOwner owner, const TileMaps2DClient::Options& options) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const HaylenInstance instance = engine->getClient<tiled::Maps2DClient>().getInstance(options.map);
     std::shared_ptr<const tiled::Map2D> map = static_cast<const tiled::Map2D*>(instance.pointer)->shared_from_this();
     return drawings.add(std::make_shared<TileMapRenderer2D>(std::move(map)), lifetime);

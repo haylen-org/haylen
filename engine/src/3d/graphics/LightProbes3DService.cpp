@@ -5,7 +5,6 @@
 #include <span>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
@@ -13,6 +12,7 @@
 #include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -78,7 +78,7 @@ void LightProbes3DService::release(HaylenHandle light) {
 }
 
 HaylenHandle LightProbes3DService::add(const LightProbes3D& light, HaylenOwner owner) {
-    return probes.add(std::make_shared<LightProbes3D>(light), engine->getKernel().getLifetimes().toLifetime(owner));
+    return probes.add(std::make_shared<LightProbes3D>(light), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 const std::shared_ptr<LightProbes3D>& LightProbes3DService::find(HaylenHandle light) const {

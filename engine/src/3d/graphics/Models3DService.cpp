@@ -19,7 +19,6 @@
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/Meshes3DService.hpp"
 #include "3d/graphics/RestingModel3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/gltf/Gltf3DPlugin.hpp"
 #include "haylen/3d/gltf/GltfExtensions3D.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"
@@ -32,6 +31,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -88,15 +88,15 @@ HaylenHandle Models3DService::create(HaylenOwner owner, const Models3DClient::Op
         return Model3D::fromParts(options.name.empty() ? "model" : std::string(options.name), std::move(parts));
     });
     // clang-format on
-    return add(model, engine->getKernel().getLifetimes().toLifetime(owner));
+    return add(model, core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 void Models3DService::decode(varn_dataview* encoded, const Models3DClient::DecodeOptions& options, HaylenOwner owner, HaylenCallback decoded) {
-    const core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
+    const core::Owners owners(engine->getKernel());
     // clang-format off
-    decodes.begin(decoded, lifetimes, owner, [&](HaylenHandle waiting) {
+    decodes.begin(decoded, owners, owner, [&](HaylenHandle waiting) {
         core::PendingCallbacks::require(decoded, "Models3D.decode");
-        beginDecode(waiting, encoded, options, lifetimes.toLifetime(owner));
+        beginDecode(waiting, encoded, options, owners.toLifetime(owner));
     });
     // clang-format on
 }
@@ -225,7 +225,7 @@ HaylenHandle Models3DService::fromInstance(HaylenInstance instance, HaylenOwner 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The object is no model of 3D. Hand over an object of the registered type \"Model3D\".");
     }
 
-    return add(*static_cast<const Model3D*>(instance.pointer), engine->getKernel().getLifetimes().toLifetime(owner));
+    return add(*static_cast<const Model3D*>(instance.pointer), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 void Models3DService::release(HaylenHandle model) {

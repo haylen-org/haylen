@@ -1,4 +1,5 @@
 #include "haylen/graphics/VideoPlugin.hpp"
+#include "haylen/core/Owners.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -40,7 +41,7 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
 }
 
 void VideoPlugin::start(core::Engine& engine) {
-    decoders->start(engine.getKernel().getLifetimes(), platform::SystemVideoDecodersClient(systemDecodersObject));
+    decoders->start(core::Owners(engine.getKernel()), platform::SystemVideoDecodersClient(systemDecodersObject));
     service->start(engine, *this);
 
     // clang-format off

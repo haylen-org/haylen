@@ -1,11 +1,13 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "core/PluginEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/OwnedList.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/PluginCalls.hpp"
 #include "haylen/graphics/VideoDecoderClient.hpp"
 #include "haylen/graphics/VideoDecodersProvider.hpp"
@@ -13,17 +15,13 @@
 #include "haylen/platform/SystemVideoDecodersClient.hpp"
 #include "haylen/platform/VideoReaderClient.hpp"
 
-namespace haylen::core {
-class LifetimesService;
-}
-
 namespace haylen::graphics {
 
 // The provider of `haylen.graphics.VideoDecoders`, which opens each video file through the decoder of a plugin that recognizes its first bytes, the decoder added last first, and every other file through the decoders of the platform. The decoders are added and removed on the frame thread, while files open on the workers of the I/O pool.
 class VideoDecodersService final : public VideoDecodersProvider {
   public:
     // Takes the owners of the kernel, which turn the owners of the decoders into their lifetimes, and the decoders of the platform, which are absent on a platform without them, once the engine starts the video plugin.
-    void start(core::LifetimesService& owners, platform::SystemVideoDecodersClient platformDecoders) noexcept;
+    void start(const core::Owners& value, platform::SystemVideoDecodersClient platformDecoders) noexcept;
 
     // Removes the decoders that plugins added once the plugin stops, while the decoders of the platform stay for the files that still open.
     void stop() noexcept;
@@ -46,7 +44,7 @@ class VideoDecodersService final : public VideoDecodersProvider {
     static void checkExtensions(VideoDecoderClient decoder);
     static void collect(void* user, const void* item);
 
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     platform::SystemVideoDecodersClient system;
     core::OwnedList<const Added> decoders;
     core::PluginEntries entries;

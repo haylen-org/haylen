@@ -6,11 +6,11 @@
 #include <utility>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/Shader.hpp"
 
@@ -21,7 +21,7 @@ Material2D Materials2DService::get(HaylenHandle material) const {
 }
 
 HaylenHandle Materials2DService::create(HaylenOwner owner, const Materials2DClient::Options& options) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto* bytes = reinterpret_cast<const std::uint8_t*>(options.shader.data());
     try {
         return materials.add(Material2D(graphics::Shader::parse(std::vector<std::uint8_t>(bytes, bytes + options.shader.size()), "material of a plugin")), lifetime);

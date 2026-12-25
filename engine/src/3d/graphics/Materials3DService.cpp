@@ -9,12 +9,12 @@
 #include <vector>
 
 #include "3d/graphics/ContractShader3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
@@ -32,7 +32,7 @@ const Material3D& Materials3DService::get(HaylenHandle material) const {
 }
 
 HaylenHandle Materials3DService::add(const Material3D& material, HaylenOwner owner) {
-    return materials.add(std::make_shared<Material3D>(material), engine->getKernel().getLifetimes().toLifetime(owner));
+    return materials.add(std::make_shared<Material3D>(material), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClient::Options& options) {

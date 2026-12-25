@@ -6,16 +6,16 @@
 #include <utility>
 
 #include "3d/graphics/ContractViewEffect3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::graphics3d {
 
 HaylenHandle ViewEffects3DService::add(std::string_view name, ViewEffect3DClient effect, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     auto added = std::make_shared<ContractViewEffect3D>(effect);
     try {
         core::Connection connection = renderer.addEffect(std::string(name), added, lifetime);

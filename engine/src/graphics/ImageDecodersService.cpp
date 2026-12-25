@@ -8,7 +8,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "graphics/ContractImageDecoder.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "varn/dataview/DataView.h"
@@ -17,11 +16,11 @@ namespace haylen::graphics {
 
 void ImageDecodersService::stop() noexcept {
     entries.clear();
-    lifetimes = nullptr;
+    owners.reset();
 }
 
 HaylenHandle ImageDecodersService::add(ImageDecoderClient decoder, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
 
     std::shared_ptr<const ContractImageDecoder> contracted;
     try {

@@ -4,25 +4,25 @@
 #include <string>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::graphics {
 
-void VideoDecodersService::start(core::LifetimesService& owners, platform::SystemVideoDecodersClient platformDecoders) noexcept {
-    lifetimes = &owners;
+void VideoDecodersService::start(const core::Owners& value, platform::SystemVideoDecodersClient platformDecoders) noexcept {
+    owners = value;
     system = platformDecoders;
 }
 
 void VideoDecodersService::stop() noexcept {
     entries.clear();
-    lifetimes = nullptr;
+    owners.reset();
 }
 
 HaylenHandle VideoDecodersService::add(VideoDecoderClient decoder, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     checkExtensions(decoder);
 
     const auto added = std::make_shared<const Added>(Added{.client = decoder, .calls = std::make_shared<core::PluginCalls>("The video decoder of a plugin")});

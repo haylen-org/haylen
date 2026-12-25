@@ -4,12 +4,12 @@
 #include <format>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "graphics/TexturesService.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -41,7 +41,7 @@ const RenderTarget& RenderTargetsService::get(HaylenHandle target) const {
 }
 
 HaylenHandle RenderTargetsService::add(const RenderTarget& target, HaylenOwner owner) {
-    return targets.add(std::make_shared<RenderTarget>(target), engine->getKernel().getLifetimes().toLifetime(owner));
+    return targets.add(std::make_shared<RenderTarget>(target), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 HaylenHandle RenderTargetsService::create(HaylenOwner owner, const RenderTargetsClient::Options& options) {

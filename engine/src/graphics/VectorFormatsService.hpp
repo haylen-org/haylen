@@ -1,13 +1,12 @@
 #pragma once
 
+#include <optional>
+
 #include "core/PluginEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Owners.hpp"
 #include "haylen/graphics/VectorFormatClient.hpp"
 #include "haylen/graphics/VectorFormatsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::graphics {
 
@@ -19,8 +18,8 @@ class VectorFormatsService final : public VectorFormatsProvider {
     explicit VectorFormatsService(VectorFormats& value) noexcept : formats(value) {}
 
     // Takes the owners of the kernel, which turn the owners of the formats into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(VectorFormatClient format, HaylenOwner owner) override;
@@ -28,7 +27,7 @@ class VectorFormatsService final : public VectorFormatsProvider {
 
   private:
     VectorFormats& formats;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PluginEntries entries;
 };
 

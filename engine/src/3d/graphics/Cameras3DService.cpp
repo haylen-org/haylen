@@ -7,13 +7,13 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
@@ -35,7 +35,7 @@ Camera3D& Cameras3DService::get(HaylenHandle camera) const {
 }
 
 HaylenHandle Cameras3DService::add(const Camera3D& camera, HaylenOwner owner) {
-    return cameras.add(std::make_shared<Camera3D>(camera), engine->getKernel().getLifetimes().toLifetime(owner));
+    return cameras.add(std::make_shared<Camera3D>(camera), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 Cameras3DClient::Options Cameras3DService::getDefaults() {

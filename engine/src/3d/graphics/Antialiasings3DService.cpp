@@ -7,16 +7,16 @@
 #include <utility>
 
 #include "3d/graphics/ContractAntialiasing3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::graphics3d {
 
 HaylenHandle Antialiasings3DService::add(std::string_view name, Antialiasing3DClient method, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     auto added = std::make_shared<ContractAntialiasing3D>(method);
     try {
         core::Connection connection = renderer.addAntialiasing(std::string(name), added, lifetime);

@@ -12,7 +12,6 @@
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/Models3DService.hpp"
 #include "3d/graphics/RestingModel3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
@@ -26,6 +25,7 @@
 #include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
@@ -71,7 +71,7 @@ HaylenHandle RenderWorlds3DService::create(HaylenOwner owner, const RenderWorlds
     // clang-format off
     core::ContractError::asInvalidResult([&] { made->setOrigin(options.origin); });
     // clang-format on
-    return worlds.add({.kept = made, .world = made}, engine->getKernel().getLifetimes().toLifetime(owner));
+    return worlds.add({.kept = made, .world = made}, core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 HaylenHandle RenderWorlds3DService::getOfTree(std::uint64_t tree, HaylenOwner owner) {
@@ -84,7 +84,7 @@ HaylenHandle RenderWorlds3DService::getOfTree(std::uint64_t tree, HaylenOwner ow
         }
     });
     // clang-format on
-    return worlds.add({.kept = {}, .world = found}, engine->getKernel().getLifetimes().toLifetime(owner));
+    return worlds.add({.kept = {}, .world = found}, core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 RenderWorlds3DClient::Options RenderWorlds3DService::getDefaults() noexcept {
@@ -215,7 +215,7 @@ void RenderWorlds3DService::leaveHold(const PlacedHold& placed) {
 
 HaylenHandle RenderWorlds3DService::addMesh(HaylenHandle world, HaylenHandle mesh, const math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) {
     const std::shared_ptr<RenderWorld3D> shown = get(world);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     RenderWorld3D::InstanceOptions made = readOptions(options);
     made.mesh = meshes.get(mesh);
     made.transform = transform;
@@ -228,7 +228,7 @@ HaylenHandle RenderWorlds3DService::addMesh(HaylenHandle world, HaylenHandle mes
 HaylenHandle RenderWorlds3DService::addModel(HaylenHandle world, HaylenHandle model, const math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) {
     const std::shared_ptr<RenderWorld3D> shown = get(world);
     const Model3D& source = models.get(model);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     RenderWorld3D::InstanceOptions made = readOptions(options);
     made.transform = transform;
     Placed placed{.world = shown, .scale = RenderWorld3D::measureScale(transform), .model = true};
@@ -631,7 +631,7 @@ lighting3d::Light3D RenderWorlds3DService::readLight(const RenderWorlds3DClient:
 
 HaylenHandle RenderWorlds3DService::addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) {
     const std::shared_ptr<RenderWorld3D> lit = get(world);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     // clang-format off
     const LightInstance3D added = core::ContractError::asInvalidResult([&] { return lit->addLight(readLight(light)); });
     // clang-format on
@@ -656,7 +656,7 @@ void RenderWorlds3DService::removeLight(HaylenHandle light) {
 
 HaylenHandle RenderWorlds3DService::holdLoading(HaylenHandle world, HaylenOwner owner) {
     const std::shared_ptr<RenderWorld3D> held = get(world);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto part = std::make_shared<LoadingHold3D>();
     held->addPart(part);
     return holds.add({.world = held, .part = part}, lifetime);
@@ -691,7 +691,7 @@ HaylenHandle RenderWorlds3DService::fromInstance(HaylenInstance instance, Haylen
     }
 
     const std::shared_ptr<RenderWorld3D> world = static_cast<RenderWorld3D*>(instance.pointer)->shared_from_this();
-    return worlds.add({.kept = world, .world = world}, engine->getKernel().getLifetimes().toLifetime(owner));
+    return worlds.add({.kept = world, .world = world}, core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 void RenderWorlds3DService::release(HaylenHandle world) {

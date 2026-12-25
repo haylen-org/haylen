@@ -13,13 +13,13 @@
 #include <utility>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
@@ -47,7 +47,7 @@ Mesh3D& Meshes3DService::change(HaylenHandle mesh) const {
 }
 
 HaylenHandle Meshes3DService::add(const Mesh3D& mesh, HaylenOwner owner) {
-    return meshes.add(std::make_shared<Mesh3D>(mesh), engine->getKernel().getLifetimes().toLifetime(owner));
+    return meshes.add(std::make_shared<Mesh3D>(mesh), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 HaylenHandle Meshes3DService::create(HaylenOwner owner, const Meshes3DClient::Options& options) {
@@ -260,7 +260,7 @@ void Meshes3DService::release(HaylenHandle mesh) {
 
 void Meshes3DService::merge(std::span<const HaylenGraphics3DMeshes3DMergePart> parts, const Meshes3DClient::MergeOptions& options, HaylenOwner owner, HaylenCallback merged) {
     // clang-format off
-    merges.begin(merged, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    merges.begin(merged, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         core::PendingCallbacks::require(merged, "Meshes3D.merge");
         beginMerge(waiting, parts, options, owner);
     });
@@ -288,7 +288,7 @@ void Meshes3DService::beginMerge(HaylenHandle waiting, std::span<const HaylenGra
         if (!alive.isEnded()) {
             finish(waiting, owner, result);
         }
-    }, {.owner = engine->getKernel().getLifetimes().toLifetime(owner)}));
+    }, {.owner = core::Owners(engine->getKernel()).toLifetime(owner)}));
     // clang-format on
 }
 
