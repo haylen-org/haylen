@@ -24,9 +24,9 @@ LiveLight.door = {length = 1.5, thickness = 0.11, closed = 0.9, open = -0.62, se
 -- The lamp: the radius of its bulb, its light in candela, its color and the part of the first room that it hangs in.
 LiveLight.lamp = {radius = 0.11, intensity = 16, color = {r = 1, g = 0.92, b = 0.78, a = 1}, room = m.box3d({-2.6, 0.5, -1.4}, {-0.6, 2.3, 1.4})}
 
--- Each room has a grid of its own, which ends just before the wall between them and fades within it, so the light of one room never lies on the other side.
-LiveLight.middles = {-1.435, 1.435}
-LiveLight.grid = {size = m.vec3(2.73, 2.2, 3.6), counts = {4, 4, 5}, blendDistance = 0.12, normalBias = 0.3, probesPerFrame = 8, bounces = 4, updateInterval = 0.5}
+-- Each room has a grid of its own, whose box ends 3 centimeters before the walls, the floor and the ceiling, so they take most of its light, and which fades within the wall between the rooms, so the light of one room never lies on the other side. The probes capture from nearer than those 3 centimeters.
+LiveLight.middles = {-1.53, 1.53}
+LiveLight.grid = {size = m.vec3(2.88, 2.54, 3.94), counts = {4, 4, 5}, blendDistance = 0.15, normalBias = 0.3, nearPlane = 0.02, probesPerFrame = 8, bounces = 4, updateInterval = 0.5}
 
 -- What lights the right view, and the volume of voxels, whose voxels are smaller than the walls and the door are thick, so no light leaks through them, in meters.
 LiveLight.sources = {{id = 'probes', text = 'Grids of probes'}, {id = 'voxels', text = 'Voxels'}}
@@ -36,10 +36,10 @@ LiveLight.volume = {voxelSize = 0.1, distance = 12}
 LiveLight.patience = 20
 
 LiveLight.code = [[
-for _, x in ipairs{-1.435, 1.435} do  -- One grid for each room.
+for _, x in ipairs{-1.53, 1.53} do  -- One grid for each room.
     world:addLightProbeGrid({
-        position = m.vec3(x, 1.3, 0), size = m.vec3(2.73, 2.2, 3.6), counts = {4, 4, 5},
-        update = 'live', hysteresis = 0.90, blendDistance = 0.12,
+        position = m.vec3(x, 1.3, 0), size = m.vec3(2.88, 2.54, 3.94), counts = {4, 4, 5},
+        update = 'live', hysteresis = 0.90, blendDistance = 0.15,
     })
 end]]
 
