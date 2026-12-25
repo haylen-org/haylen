@@ -620,7 +620,7 @@ class StatsWindowTest : public ::testing::Test {
     }
 };
 
-// The overlay lists the scenes, the log, the objects and the events with their listeners once their sections open.
+// The overlay lists the scenes, the lines of the log with their time and level, the objects and the events with their listeners once their sections open.
 TEST_F(StatsWindowTest, DrawsEverySectionOfTheOverlay) {
     std::vector<std::string> entries;
     test::LuaFixture fixture;
@@ -646,7 +646,7 @@ TEST_F(StatsWindowTest, DrawsEverySectionOfTheOverlay) {
 
     const haylen::ui::Component* lines = gui->find("log");
     ASSERT_NE(lines, nullptr);
-    EXPECT_EQ(std::ranges::count_if(lines->getChildren(), [](const std::unique_ptr<haylen::ui::Component>& line) { return line->getProperties().value("text", std::string()) == "A line of the overlay log."; }), 3);
+    EXPECT_EQ(std::ranges::count_if(lines->getChildren(), [](const std::unique_ptr<haylen::ui::Component>& line) { return line->getProperties().value("text", std::string()).ends_with("] A line of the overlay log."); }), 3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
 }
