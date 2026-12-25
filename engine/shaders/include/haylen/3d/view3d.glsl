@@ -1,6 +1,6 @@
 // The functions that the programs of the effects of 3D views read the G-buffer of a view with. A program takes the numbers of `ViewEffect3D::Reconstruction` in a uniform block of its own as four rows in their order, the size, the projection, the offsets and the depth, and passes them on, and every pixel it names is a point of the framebuffer, as `gl_FragCoord` gives it.
 @block haylen_view3d
-// Folds a normal of length 1 onto an octahedron and that onto a square from 0 to 1, which the image of normals of the G-buffer keeps in its red and green channels.
+// Folds a normal of length 1 onto an octahedron and that onto a square in 254 steps of a byte around 127, which the image of normals of the G-buffer keeps in its red and green channels. A normal along an axis of the world lies on a whole step, so rounding never tilts it.
 vec2 haylen_fold_normal(vec3 n) {
     vec3 a = n / (abs(n.x) + abs(n.y) + abs(n.z));
     vec2 folded = a.xy;
@@ -8,12 +8,12 @@ vec2 haylen_fold_normal(vec3 n) {
         vec2 side = vec2(a.x >= 0.0 ? 1.0 : -1.0, a.y >= 0.0 ? 1.0 : -1.0);
         folded = (1.0 - abs(a.yx)) * side;
     }
-    return folded * 0.5 + 0.5;
+    return (folded * 127.0 + 127.0) / 255.0;
 }
 
 // Unfolds a normal of the world from the red and green channels of the image of normals.
 vec3 haylen_unfold_normal(vec2 folded) {
-    vec2 e = folded * 2.0 - 1.0;
+    vec2 e = (folded * 255.0 - 127.0) / 127.0;
     vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
     float t = max(-n.z, 0.0);
     n.x += n.x >= 0.0 ? -t : t;

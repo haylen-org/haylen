@@ -623,7 +623,7 @@ The file `haylen/3d/view3d.glsl` holds what the programs of the [effects of 3D v
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
-| `haylen_fold_normal(vec3 n)` | `vec2` | A normal of length 1 folded onto an octahedron and that onto a square from 0 to 1, as the image of normals of the G-buffer keeps it in its red and green channels. |
+| `haylen_fold_normal(vec3 n)` | `vec2` | A normal of length 1 folded onto an octahedron and that onto a square, as the image of normals of the G-buffer keeps it in its red and green channels: each side takes 254 steps of a byte around 127, so a normal along an axis of the world stays exact. |
 | `haylen_unfold_normal(vec2 folded)` | `vec3` | The normal of the world that the red and green channels of the image of normals hold. |
 | `haylen_view_distance(float depth, vec4 size, vec4 offsets, vec4 numbers)` | `float` | The distance along the camera of the point whose depth the depth image holds, in meters in front of the camera, through the projection of the view or through its logarithmic depth. |
 | `haylen_log_depth(float distance, vec4 numbers)` | `float` | The depth that logarithmic depth writes for a distance in meters along the camera, from 0 at the near plane to 1 at the far plane, reversed where the third number is 1, with the numbers of the depth row: 1 over the near distance, 1 over the base 2 logarithm of the far distance over the near one, 1 for reversed depth and 1 over the far distance. Reversed depth takes the logarithm of the far distance over the distance, so far depths lie close to 0, where floats step finely. |
