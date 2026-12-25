@@ -61,6 +61,12 @@ vec4 haylen_previous_place(vec4 world) {
     vec4 clip = haylen_previous_view_projection * world;
     return vec4(clip.xy, dot(haylen_previous_depth_row, world), clip.w);
 }
+
+// The same for a point that stands at another place of the world now, from its clip position now and what changed since then, which is 0 for a point and a view that stay, while a GPU that rounds two products apart would leave the point their last bits of motion.
+vec4 haylen_previous_place(vec4 world, vec4 now, vec4 clip_now) {
+    vec4 change = haylen_previous_view_projection * (world - now) + (haylen_previous_view_projection - haylen_view_projection) * now;
+    return vec4(clip_now.xy + change.xy, dot(haylen_previous_depth_row, world), clip_now.w + change.w);
+}
 @end
 
 @block haylen_instance3d
@@ -427,6 +433,14 @@ layout(binding=14) uniform texture2DArray haylen_view_depth;
 layout(binding=14) uniform texture2D haylen_view_depth;
 #define haylen_view_depth_texel(depth_sampler, pixel) texelFetch(sampler2D(haylen_view_depth, depth_sampler), pixel, 0).r
 #endif
+#endif
+
+#if defined(HAYLEN_MOTION) && defined(HAYLEN_GBUFFER)
+// How far a point moved on the image since the frame before, in shares of the image, from its clip positions now and then. It takes the differences first, which are 0 for a point that stays, while a GPU that rounds two quotients apart would leave the point their last bits of motion.
+vec2 haylen_image_motion(vec4 now, vec4 before) {
+    vec2 moved = (now.xy - before.xy) * before.w - before.xy * (now.w - before.w);
+    return moved / (now.w * before.w) * vec2(0.5, -0.5);
+}
 #endif
 
 // 1 over the distance along the camera of a depth of the depth image of the view, through its logarithm for a view of logarithmic depth and otherwise through the four numbers of the draw block, `(z * depth + w) / (x * depth + y)`, so the far plane of a projection without one gives 0, where nothing lies.

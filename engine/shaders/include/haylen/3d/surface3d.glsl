@@ -275,7 +275,7 @@ void main() {
     haylen_vertex(before);
     vec4 previous_world = vec4(before.world_position, 1.0);
     haylen_current_clip = gl_Position;
-    haylen_previous_clip = haylen_previous_place(previous_world);
+    haylen_previous_clip = haylen_previous_place(previous_world, world, haylen_current_clip);
 #ifdef HAYLEN_FRAGMENT_DEPTH
     haylen_previous_way = haylen_previous_place(vec4(-haylen_toward_camera(v.world_position), 0.0));
 #endif
@@ -918,8 +918,7 @@ void main() {
     // A point that the hook moved along the ray moved with the mesh, and stays in its pixel at another distance from the camera.
     before += haylen_previous_way * haylen_draw_past(s.position, haylen_world_place.w);
 #endif
-    vec2 moved = (haylen_current_clip.xy / haylen_current_clip.w - before.xy / before.w) * vec2(0.5, -0.5);
-    haylen_frag_motion = vec4(moved * haylen_motion_pixels.xy, before.z, 1.0);
+    haylen_frag_motion = vec4(haylen_image_motion(haylen_current_clip, before) * haylen_motion_pixels.xy, before.z, 1.0);
 #endif
 #elif defined(HAYLEN_REVEAL)
     // The revealage multiplies what it holds by 1 minus the alpha of the surface, which is 1 at every point that the alpha of an opaque, a masked or a hashed surface leaves.

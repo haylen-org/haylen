@@ -86,7 +86,7 @@ vec4 haylen_raw_clip(vec3 world_position, vec3 previous_world_position) {
 #ifdef HAYLEN_MOTION
     vec4 previous_world = vec4(previous_world_position, 1.0);
     haylen_raw_current_clip = haylen_view_projection * world;
-    haylen_raw_previous_clip = haylen_previous_place(previous_world);
+    haylen_raw_previous_clip = haylen_previous_place(previous_world, world, haylen_raw_current_clip);
 #ifdef HAYLEN_FRAGMENT_DEPTH
     haylen_raw_current_clip.z = dot(haylen_view_depth_row, world);
     haylen_raw_previous_way = haylen_previous_place(vec4(-haylen_toward_camera(world_position), 0.0));
@@ -237,8 +237,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 #ifdef HAYLEN_FRAGMENT_DEPTH
     before += haylen_raw_previous_way * haylen_raw_past;
 #endif
-    vec2 moved = (haylen_raw_current_clip.xy / haylen_raw_current_clip.w - before.xy / before.w) * vec2(0.5, -0.5);
-    haylen_frag_motion = vec4(moved * haylen_raw_motion_pixels.xy, before.z, 1.0);
+    haylen_frag_motion = vec4(haylen_image_motion(haylen_raw_current_clip, before) * haylen_raw_motion_pixels.xy, before.z, 1.0);
 #endif
 #elif defined(HAYLEN_REVEAL)
     haylen_frag_color = vec4(alpha);
