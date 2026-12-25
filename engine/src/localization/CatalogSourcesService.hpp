@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -10,13 +11,10 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/localization/CatalogSourceClient.hpp"
 #include "haylen/localization/CatalogSourcesProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::localization {
 
@@ -26,8 +24,8 @@ class CatalogSourcesService final : public CatalogSourcesProvider {
     explicit CatalogSourcesService(Catalog& texts) noexcept : catalog(texts) {}
 
     // Takes the owners of the kernel and what asks for the frame that shows changed texts, once the engine starts the plugin.
-    void start(core::LifetimesService& owners, std::function<void()> onChange) {
-        lifetimes = &owners;
+    void start(const core::Owners& value, std::function<void()> onChange) {
+        owners = value;
         changed = std::move(onChange);
     }
 
@@ -56,7 +54,7 @@ class CatalogSourcesService final : public CatalogSourcesProvider {
     [[nodiscard]] static std::string describe(std::string_view tag, std::string_view name);
 
     Catalog& catalog;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::function<void()> changed;
     std::map<HaylenHandle, Entry> added;
 

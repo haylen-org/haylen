@@ -1,4 +1,5 @@
 #include "haylen/localization/LocalizationPlugin.hpp"
+#include "haylen/core/Owners.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -59,8 +60,8 @@ void LocalizationPlugin::start(core::Engine& engine) {
     owner = &engine;
     languageChangedType = CatalogsClient::LanguageChanged::addType(core::TypesClient(typesObject));
     addCatalogType(engine);
-    sources->start(engine.getKernel().getLifetimes(), [&engine] { engine.requestRedraw(); });
-    pluralRules->start(engine.getKernel().getLifetimes());
+    sources->start(core::Owners(engine.getKernel()), [&engine] { engine.requestRedraw(); });
+    pluralRules->start(core::Owners(engine.getKernel()));
     engine.getEvents().on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { loadNewFiles(changed.paths); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
     addConfiguredLanguages();
     loadArrivedLanguages();

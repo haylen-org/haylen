@@ -4,7 +4,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/localization/Catalog.hpp"
 
@@ -14,7 +13,7 @@ HaylenHandle PluralRulesService::add(std::string_view language, PluralRuleClient
     Catalog::PluralRule rules{.select = [rule](double count) { return rule.select(count); }, .selectOrdinal = [rule](double count) { return rule.selectOrdinal(count); }};
     core::Connection connection;
     try {
-        connection = catalog.addPluralRule(language, std::move(rules), lifetimes->toLifetime(owner));
+        connection = catalog.addPluralRule(language, std::move(rules), owners->toLifetime(owner));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
