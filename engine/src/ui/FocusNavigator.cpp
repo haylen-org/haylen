@@ -1,6 +1,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <limits>
 #include <span>
@@ -29,6 +30,7 @@ bool FocusNavigator::wrapsAlong(FocusWrap wrap, FocusDirection direction) noexce
 void FocusNavigator::update(const NavigationInput& navigation, const KeyState& keys, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer) {
     lastInput = lastDevice;
     pointerAvailable = hasPointerDevice;
+    pointerDown = pointer.isAnyDown();
     pendingDirection.reset();
     pendingPaging.reset();
     pendingStep.reset();
@@ -430,6 +432,7 @@ bool FocusNavigator::focusFirstSince(std::size_t first) {
 
 void FocusNavigator::endDraw() {
     const TargetId active = items.getActive();
+    const TargetId lost = hasLostView() ? focusId : 0;
     std::swap(drawn, building);
     levels.clear();
     notices.clear();
@@ -471,6 +474,12 @@ void FocusNavigator::endDraw() {
     unpark();
     enterSought();
 
+    // A control that its area showed stays in view once the area gets smaller, such as when a bar comes, while one that the player scrolled away stays there.
+    if (lost != 0 && lost == focusId) {
+        revealNext = lost;
+    }
+
+    revealedLast = reveal;
     const Target* focused = find(drawn, focusId);
     const Node* node = focused != nullptr ? &drawn.nodes[focused->node] : nullptr;
     const TargetId owner = node != nullptr ? node->id : 0;
@@ -952,6 +961,39 @@ bool FocusNavigator::isForward(FocusDirection direction) noexcept {
 
 float FocusNavigator::getLength(const ScrollArea& area) noexcept {
     return area.horizontal ? area.view.width : area.view.height;
+}
+
+bool FocusNavigator::isInView(const Target& target, const ScrollArea& area) noexcept {
+    const float position = area.horizontal ? target.bounds.x - area.view.x : target.bounds.y - area.view.y;
+    const float length = area.horizontal ? target.bounds.width : target.bounds.height;
+    return std::fabs(Scroller::getNearestShift(position, length, getLength(area))) <= kSettleDistance;
+}
+
+// An area whose content fit in the last frame was no area then, so its target only had to show. Nothing comes back while the pointer holds the screen or the content still moves, which leaves the scroll to the player.
+bool FocusNavigator::hasLostView() const noexcept {
+    const Target* now = find(building, focusId);
+    const Target* before = find(drawn, focusId);
+    if (pointerDown || now == nullptr || before == nullptr || now->play) {
+        return false;
+    }
+
+    const auto index = static_cast<std::size_t>(now - building.targets.data());
+    // clang-format off
+    return std::ranges::any_of(building.areas, [this, now, before, index](const Area& area) {
+        if (!area.holds(index) || !area.place.resting || isInView(*now, area.place)) {
+            return false;
+        }
+
+        const bool revealed = revealedLast == focusId;
+        const auto last = std::ranges::find_if(drawn.areas, [&area](const Area& entry) { return entry.place.id == area.place.id; });
+        if (last == drawn.areas.end()) {
+            return revealed || before->shown;
+        }
+
+        const bool resized = last->place.view.getSize() != area.place.view.getSize();
+        return resized && (revealed || isInView(*before, last->place));
+    });
+    // clang-format on
 }
 
 float FocusNavigator::getGap(const math::Rect2D& bounds, const ScrollArea& area, FocusDirection direction) noexcept {

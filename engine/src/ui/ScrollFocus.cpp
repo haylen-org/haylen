@@ -45,6 +45,7 @@ void ScrollFocus::add(Context& context, const Scroller& scroller, const Area& ar
         .before = static_cast<float>(area.mirrored ? rest : destination),
         .after = static_cast<float>(area.mirrored ? destination : rest),
         .moving = static_cast<float>(area.mirrored ? -moving : moving),
+        .resting = scroller.isResting(),
     });
 }
 

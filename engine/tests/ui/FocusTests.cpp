@@ -518,6 +518,46 @@ TEST_F(FocusTest, ScrollsTheFocusedControlIntoView) {
     EXPECT_LE(focused.getBottom(), list.getBottom() + 0.5F);
 }
 
+// A bar that comes takes its room from the areas above it, which keep the focused control in view, while one that the player scrolled away stays away.
+TEST_F(FocusTest, KeepsTheFocusedControlInViewWhenItsAreaGetsSmaller) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "height": 500, "gap": 0, "align": "start", "children": [
+        {"kind": "scroll", "id": "page", "grow": 1, "height": 0, "children": [{"kind": "column", "gap": 0, "children": [
+            {"kind": "spacer", "height": 350},
+            {"kind": "button", "id": "name", "text": "Name", "height": 60},
+            {"kind": "spacer", "height": 500}
+        ]}]},
+        {"kind": "spacer", "id": "bar", "height": 250, "visible": false}
+    ]})");
+    // clang-format on
+    gui->command(getUi().getContext(), "name", "focus", core::Json::object());
+    frames(2);
+
+    // clang-format off
+    const auto isInPage = [this, &gui] {
+        const math::Rect2D page = getBounds(*gui, "page");
+        const math::Rect2D name = getBounds(*gui, "name");
+        return name.y >= page.y - 0.5F && name.getBottom() <= page.getBottom() + 0.5F;
+    };
+    // clang-format on
+    ASSERT_TRUE(isInPage());
+
+    gui->set("bar", {{"visible", true}});
+    frames(4);
+    ASSERT_NEAR(getBounds(*gui, "page").height, 250.0F, 0.5F);
+    EXPECT_TRUE(isInPage());
+
+    gui->set("bar", {{"visible", false}});
+    frames(4);
+    wheel(getBounds(*gui, "page").getCenter(), -100.0F);
+    frames(120);
+    ASSERT_FALSE(isInPage());
+    gui->set("bar", {{"visible", true}});
+    frames(4);
+    EXPECT_FALSE(isInPage());
+    EXPECT_TRUE(isFocused(*gui, "name"));
+}
+
 // A page of text has no control to move to, so the area takes the focus itself, the directions read it by half of its height, and past its ends they move on.
 TEST_F(FocusTest, ReadsAnAreaWithoutControlsWithTheDirections) {
     // clang-format off
