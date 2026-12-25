@@ -43,7 +43,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_link_options(-fuse-ld=lld)
 endif()
 
-# A Release build compiles the engine and its dependencies to the intermediate code of the compiler, so the link of each program optimizes the engine, its dependencies and the program as one and drops what the program never reaches. The prebuilt SDK keeps that code, so an app that links it is optimized the same way. The tools of Apple build an xcframework only from machine code, and the intermediate code of MSVC makes the one library of the SDK larger than the 4 GB that a library of Windows holds, so those compile without it, while a C++ app that compiles the engine with MSVC keeps it. On Linux, lld reads the intermediate code of Clang, which Clang archives with its own `llvm-ar`, and not the one of GCC, so a Linux build with GCC, which checks the warnings of GCC, compiles to machine code. The probe of `check_ipo_supported` links with the default linker of the compiler and not with lld, so it does not decide for Linux.
+# A Release build compiles the engine and its dependencies to the intermediate code of the compiler, so the link of each program optimizes the engine, its dependencies and the program as one and drops what the program never reaches. The prebuilt SDK keeps that code, so an app that links it is optimized the same way. The tools of Apple build an xcframework only from machine code, so its slices compile without it, and so does every build of MSVC, whose intermediate code makes a library of the engine larger than the 4 GB that a library of Windows holds. On Linux, lld reads the intermediate code of Clang, which Clang archives with its own `llvm-ar`, and not the one of GCC, so a Linux build with GCC, which checks the warnings of GCC, compiles to machine code. The probe of `check_ipo_supported` links with the default linker of the compiler and not with lld, so it does not decide for Linux.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     if(NOT CMAKE_C_COMPILER_AR OR NOT CMAKE_CXX_COMPILER_AR OR NOT CMAKE_CXX_COMPILER_RANLIB)
@@ -57,7 +57,7 @@ else()
   include(CheckIPOSupported)
   check_ipo_supported(RESULT HAYLEN_LINK_TIME_OPTIMIZATION LANGUAGES C CXX)
 endif()
-if(HAYLEN_BUILD_FRAMEWORK OR (MSVC AND HAYLEN_BUILD_SDK))
+if(HAYLEN_BUILD_FRAMEWORK OR MSVC)
   set(HAYLEN_LINK_TIME_OPTIMIZATION OFF)
 endif()
 if(HAYLEN_LINK_TIME_OPTIMIZATION)

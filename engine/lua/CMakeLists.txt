@@ -370,6 +370,13 @@ set(HAYLEN_LUA_SOURCES
   src/xr/XrBinding.cpp
 )
 
+# The bindings of 2D and of 3D are libraries of their own, as 2D and 3D are in the engine.
+set(HAYLEN_LUA_2D_SOURCES ${HAYLEN_LUA_SOURCES})
+list(FILTER HAYLEN_LUA_2D_SOURCES INCLUDE REGEX "^src/2d/")
+set(HAYLEN_LUA_3D_SOURCES ${HAYLEN_LUA_SOURCES})
+list(FILTER HAYLEN_LUA_3D_SOURCES INCLUDE REGEX "^src/3d/")
+list(FILTER HAYLEN_LUA_SOURCES EXCLUDE REGEX "^src/(2d|3d)/")
+
 add_library(haylen-lua STATIC ${HAYLEN_LUA_SOURCES})
 add_library(haylen::lua ALIAS haylen-lua)
 target_include_directories(haylen-lua
@@ -377,12 +384,22 @@ target_include_directories(haylen-lua
   PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src"
 )
 target_link_libraries(haylen-lua PUBLIC haylen-engine varn-core PRIVATE haylen-fast-float)
-haylen_enable_warnings(haylen-lua)
-if(MSVC)
-  # Every function that a binding hands to Lua is a template instance of its own, and MSVC puts each one in a section, so the sources of the bindings with many functions pass the 65279 sections of its plain object format.
-  target_compile_options(haylen-lua PRIVATE /bigobj)
-endif()
-haylen_enable_coverage(haylen-lua)
+foreach(part IN ITEMS 2d 3d)
+  string(TOUPPER "${part}" sources)
+  add_library(haylen-lua-${part} STATIC ${HAYLEN_LUA_${sources}_SOURCES})
+  target_include_directories(haylen-lua-${part} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+  target_link_libraries(haylen-lua-${part} PUBLIC haylen-lua PRIVATE haylen-fast-float)
+  target_link_libraries(haylen-lua PUBLIC haylen-lua-${part})
+endforeach()
+foreach(library IN ITEMS haylen-lua haylen-lua-2d haylen-lua-3d)
+  haylen_enable_warnings(${library})
+  haylen_enable_coverage(${library})
+  if(MSVC)
+    # Every function that a binding hands to Lua is a template instance of its own, and MSVC puts each one in a section, so the sources of the bindings with many functions pass the 65279 sections of its plain object format.
+    target_compile_options(${library} PRIVATE /bigobj)
+  endif()
+  haylen_check_library_size(${library})
+endforeach()
 
 # The Lua modules of the optional built-in plugins join the Lua layer while the build holds their plugins, whose libraries the Lua layer links.
 haylen_add_plugin_module(haylen.physics2d PLUGIN haylen.physics2d CLASS haylen::lua::modules::Physics2DModule HEADER haylen/lua/modules/Physics2DModule.hpp SOURCES

@@ -63,9 +63,9 @@ class EngineSdkTree:
         """The libraries that an SDK installed into a folder holds by their names, with their files relative to the SDK folder `root`: the static libraries of the engine, the runtime and the Lua layer, the object of the Lua player and, with `desktop`, the static libraries of the dedicated server and of the GoogleTest of the test kit that the desktops build, as the toolchain of the slice names their files."""
         folder = EngineSdkTree.package_folder(installed).parent.parent
         names = {
-            SdkSlice.ENGINE: ("libhaylen.a", "haylen.lib"),
+            SdkSlice.ENGINE: ("libhaylen.a", "haylen/haylen-engine.lib"),
             SdkSlice.RUNTIME: ("libhaylen-runtime.a", "haylen-runtime.lib"),
-            SdkSlice.LUA: ("libhaylen-lua.a", "haylen-lua.lib"),
+            SdkSlice.LUA: ("libhaylen-lua.a", "haylen/haylen-lua.lib"),
             SdkSlice.PLAYER: ("haylen-player.o", "haylen-player.obj"),
         }
         if desktop:
@@ -77,4 +77,6 @@ class EngineSdkTree:
             if not found:
                 raise BuildError(f'The SDK installed into `{Repository.shown(installed)}` holds no library "{name}", so its install did not finish. Build the SDK again.')
             libraries[name] = found[0].relative_to(root).as_posix()
-        return libraries
+        # Windows keeps the rest of the engine, of the Lua layer and of their dependencies in libraries of their own, since one library holds at most 4 GB.
+        rest = sorted(file for file in (folder / "haylen").glob("*.lib") if file.relative_to(root).as_posix() not in libraries.values())
+        return libraries | {file.stem: file.relative_to(root).as_posix() for file in rest}

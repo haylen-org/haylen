@@ -73,6 +73,7 @@ include(haylen-platform)
 include(haylen-gpu)
 include(haylen-release)
 include(haylen-warnings)
+include(haylen-library-size)
 include(haylen-link-jobs)
 include(haylen-coverage)
 include(haylen-shaders)
@@ -1577,6 +1578,15 @@ endif()
 configure_file("${CMAKE_CURRENT_LIST_DIR}/src/port/Contract.cpp.in" "${CMAKE_CURRENT_BINARY_DIR}/generated/src/port/Contract.cpp" @ONLY)
 list(APPEND HAYLEN_ENGINE_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/generated/src/port/Contract.cpp")
 
+# The interface with its debug windows, 2D and 3D are libraries of their own beside the core, since a library of Windows holds at most 4 GB, which the core with the debug information of a Release build and those three would pass together.
+set(HAYLEN_ENGINE_UI_SOURCES ${HAYLEN_ENGINE_SOURCES})
+list(FILTER HAYLEN_ENGINE_UI_SOURCES INCLUDE REGEX "^src/(ui|debug)/")
+set(HAYLEN_ENGINE_2D_SOURCES ${HAYLEN_ENGINE_SOURCES})
+list(FILTER HAYLEN_ENGINE_2D_SOURCES INCLUDE REGEX "^src/2d/")
+set(HAYLEN_ENGINE_3D_SOURCES ${HAYLEN_ENGINE_SOURCES})
+list(FILTER HAYLEN_ENGINE_3D_SOURCES INCLUDE REGEX "^src/3d/")
+list(FILTER HAYLEN_ENGINE_SOURCES EXCLUDE REGEX "^src/(ui|debug|2d|3d)/")
+
 add_library(haylen-engine STATIC ${HAYLEN_ENGINE_SOURCES})
 add_library(haylen::engine ALIAS haylen-engine)
 
@@ -1632,6 +1642,20 @@ target_link_libraries(haylen-test INTERFACE haylen::engine)
 if(APPLE)
   target_link_libraries(haylen-engine PRIVATE "-framework Foundation")
 endif()
+
+# The parts of the engine compile with what the core compiles with, and whatever links the core links them too, so `haylen::engine` is the whole engine.
+get_target_property(engine_links haylen-engine LINK_LIBRARIES)
+foreach(part IN ITEMS ui 2d 3d)
+  string(TOUPPER "${part}" sources)
+  add_library(haylen-engine-${part} STATIC ${HAYLEN_ENGINE_${sources}_SOURCES})
+  target_include_directories(haylen-engine-${part} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+  target_link_libraries(haylen-engine-${part} PUBLIC haylen-engine PRIVATE ${engine_links})
+  target_link_libraries(haylen-engine PUBLIC haylen-engine-${part})
+  haylen_enable_warnings(haylen-engine-${part})
+  haylen_enable_coverage(haylen-engine-${part})
+  haylen_check_library_size(haylen-engine-${part})
+endforeach()
+haylen_check_library_size(haylen-engine)
 
 # The optional built-in plugins, which follow the libraries of their own of `haylen-plugins.cmake`, each after the plugins it builds on.
 haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEADER haylen/2d/physics/Physics2DPlugin.hpp SOURCES
@@ -2716,14 +2740,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_options(haylen-engine INTERFACE -fuse-ld=lld)
 endif()
 
-# MSVC links the intermediate code of a Release build only when the link asks for it, so every program that links the engine asks, whatever its own configuration, which a Debug app that links the prebuilt SDK has.
-if(HAYLEN_LINK_TIME_OPTIMIZATION AND CMAKE_BUILD_TYPE STREQUAL "Release")
-  if(MSVC)
-    target_link_options(haylen-engine INTERFACE /LTCG /INCREMENTAL:NO)
-  elseif(ANDROID AND ANDROID_PLATFORM_LEVEL LESS 29)
-    # Android before API 29 keeps thread-local variables in emulated storage, which the compile uses, so the code that the link generates from the intermediate code uses it too.
-    target_link_options(haylen-engine INTERFACE "LINKER:-plugin-opt=-emulated-tls")
-  endif()
+# Android before API 29 keeps thread-local variables in emulated storage, which the compile uses, so the code that the link generates from the intermediate code of a Release build uses it too.
+if(HAYLEN_LINK_TIME_OPTIMIZATION AND CMAKE_BUILD_TYPE STREQUAL "Release" AND ANDROID AND ANDROID_PLATFORM_LEVEL LESS 29)
+  target_link_options(haylen-engine INTERFACE "LINKER:-plugin-opt=-emulated-tls")
 endif()
 
 # The writing side of the content format, which builds, seals and signs releases on the machines that make them with the modules that a module compiler of the scripts compiles: the content tool, the tests and the benchmarks link it, while apps link only the reading side of the engine, so it builds only for them.
