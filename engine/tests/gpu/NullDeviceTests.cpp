@@ -1264,6 +1264,9 @@ TEST_F(NullDeviceTest, GivesASparseImageTheTilesOfItsPoolThatABatchBinds) {
     const Device::Image last = device.makeImage(desc);
     device.destroy(pool);
     EXPECT_EQ(bind({.image = last}), std::nullopt);
+    const Device::Image view = device.makeView({.image = last, .baseMipLevel = 2, .mipLevels = 9});
+    device.destroy(last);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeView({.image = view})); }), Rule::MissingObject) << "The views go with the image.";
 }
 
 // Every kind of image but a sparse one refuses a pool, and a sparse one is flat, of a format that takes tiles, and has a pool, on a device that has sparse images at all.

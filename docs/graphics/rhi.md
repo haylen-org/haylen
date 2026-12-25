@@ -535,7 +535,7 @@ device.writeImages({&write, 1});
 - `bindTiles` takes a batch of tiles that take memory or give it back with `bound = false`, in the order of the list. It comes before the `writeImages` and the first pass of the frame. The frames before it read the tiles that they were recorded with, so nothing waits for the GPU.
 - A tile that takes memory holds no pixels until `writeImages` brings them. A write takes whole tiles, up to the edge of the level, and a level of the tail whole, in any format of the image, the compressed ones too.
 - What a draw reads from a tile without memory differs between the graphics APIs, so a renderer keeps its lookups from such tiles.
-- A sparse image is flat, has one sample and no views, and names the pool that its tiles come from.
+- A sparse image is flat, has one sample and names the pool that its tiles come from. A view that starts at the first mip level whose tiles all hold memory lets any program sample the image.
 - A pool holds until its last image is destroyed, even once the pool itself is.
 
 | Device | Sparse images |

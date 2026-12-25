@@ -399,10 +399,10 @@ void NullDevice::destroy(Image image) noexcept {
 
     if (removed->tiles) {
         removed->pool->bound -= removed->tiles->getBoundCount();
-        return;
+    } else {
+        spare += getImageBytes(desc);
     }
 
-    spare += getImageBytes(desc);
     for (const std::uint64_t view : removed->views) {
         images.remove(view).reset();
     }

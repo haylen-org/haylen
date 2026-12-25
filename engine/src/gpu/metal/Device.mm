@@ -1976,10 +1976,10 @@ void Device::destroy(Image image) noexcept {
 
     if (entry->tiles) {
         native->retireImage(*entry);
-        return;
+    } else {
+        native->retired.retire(entry->texture, native->frameNumber);
     }
 
-    native->retired.retire(entry->texture, native->frameNumber);
     if (entry->levels != nil) {
         native->retired.retire(entry->levels, native->frameNumber);
     }

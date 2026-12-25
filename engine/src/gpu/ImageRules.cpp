@@ -109,7 +109,7 @@ ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& fram
 }
 
 ImageRules::Description ImageRules::checkView(const Description& image, const Device::ViewDesc& desc, const Device::Capabilities& capabilities) {
-    if (!capabilities.imageViews || image.isView() || image.kind == Device::ImageKind::ShadingRate || image.kind == Device::ImageKind::Sparse || image.sampleCount != 1 || image.transient || image.external || image.frame) {
+    if (!capabilities.imageViews || image.isView() || image.kind == Device::ImageKind::ShadingRate || image.sampleCount != 1 || image.transient || image.external || image.frame) {
         throw ContractError(ContractError::Rule::View);
     }
 
