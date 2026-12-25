@@ -27,6 +27,7 @@ Gestures.counted = {tap = {'tap', 'taps'}, doubleTap = {'double tap', 'double ta
 local kSettings = {
     {key = 'longPressDuration', label = 'Long press seconds', min = 0.2, max = 1.5, step = 0.05},
     {key = 'doubleTapInterval', label = 'Double tap seconds', min = 0.15, max = 0.8, step = 0.05},
+    {key = 'doubleClickInterval', label = 'Double click seconds, 0 for the system', min = 0, max = 0.9, step = 0.05},
     {key = 'swipeMinDistance', label = 'Shortest swipe', min = 30, max = 300, step = 10, decimals = 0},
     {key = 'tapMaxMovement', label = 'Farthest a tap moves', min = 8, max = 80, step = 2, decimals = 0},
 }
