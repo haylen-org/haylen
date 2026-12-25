@@ -5,7 +5,6 @@
 #include <type_traits>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/procedural/BuildingMesher3D.hpp"
 #include "haylen/3d/procedural/CityLayout3D.hpp"
 #include "haylen/3d/procedural/LSystem3D.hpp"
@@ -16,6 +15,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Random.hpp"
@@ -38,7 +38,7 @@ template <typename Work, typename Answer> void Generators3DService::run(HaylenHa
         if (!living.isEnded()) {
             answer(waiting, result);
         }
-    }, {.owner = engine->getKernel().getLifetimes().toLifetime(owner)}));
+    }, {.owner = core::Owners(engine->getKernel()).toLifetime(owner)}));
     // clang-format on
 }
 
@@ -52,7 +52,7 @@ template <typename Prepare> void Generators3DService::build(HaylenCallback built
 
         callbacks.answer(waiting, Generators3DClient::Built{.outcome = Generators3DClient::Outcome::Completed, .geometry = result.getValue().view()});
     };
-    callbacks.begin(built, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    callbacks.begin(built, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [work = prepare()] { return GeneratorAnswers3D::Mesh(work()); }, answer);
     });
     // clang-format on
@@ -68,7 +68,7 @@ template <typename Prepare> void Generators3DService::grow(HaylenCallback grown,
 
         callbacks.answer(waiting, Generators3DClient::Grown{.outcome = Generators3DClient::Outcome::Completed, .tree = result.getValue().view()});
     };
-    callbacks.begin(grown, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    callbacks.begin(grown, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [work = prepare()] { return GeneratorAnswers3D::Wood(work()); }, answer);
     });
     // clang-format on
@@ -85,7 +85,7 @@ void Generators3DService::erode(const Generators3DClient::Heights& ground, const
         const Worn& worn = result.getValue();
         callbacks.answer(waiting, Generators3DClient::Eroded{.outcome = Generators3DClient::Outcome::Completed, .heights = worn.heights, .worn = worn.marks.worn, .settled = worn.marks.settled});
     };
-    callbacks.begin(eroded, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    callbacks.begin(eroded, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [input = GeneratorInputs3D::toGround(ground), wear = GeneratorInputs3D::toErosion(options)]() mutable {
             Erosion3D::Marks marks = Erosion3D::erode(input.heights, input.grid, wear);
             return Worn{.heights = std::move(input.heights), .marks = std::move(marks)};
@@ -96,7 +96,7 @@ void Generators3DService::erode(const Generators3DClient::Heights& ground, const
 
 void Generators3DService::collapseTiles(const Generators3DClient::TileRules& rules, const Generators3DClient::CollapseOptions& options, HaylenOwner owner, HaylenCallback collapsed) {
     // clang-format off
-    callbacks.begin(collapsed, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    callbacks.begin(collapsed, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [set = GeneratorInputs3D::toRules(rules), box = GeneratorInputs3D::toOptions(options), seed = options.seed] {
             math::Random random(seed);
             return WaveFunctionCollapse3D::generate(set.build(), box, random);
@@ -140,7 +140,7 @@ void Generators3DService::fillBlocks(const Generators3DClient::Heights& ground, 
 
         callbacks.answer(waiting, Generators3DClient::Filled{.outcome = Generators3DClient::Outcome::Completed, .blocks = {.width = width, .height = height, .depth = depth, .blocks = result.getValue()}});
     };
-    callbacks.begin(filled, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    callbacks.begin(filled, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         GeneratorInputs3D::Ground input = GeneratorInputs3D::toGround(ground);
         GeneratorInputs3D::BlockBox box = GeneratorInputs3D::toBox(options, input);
         run(waiting, owner, [input = std::move(input), box = std::move(box)] { return fill(input, box); }, answer);
@@ -166,7 +166,7 @@ void Generators3DService::planCity(const Generators3DClient::CityOptions& option
 
         callbacks.answer(waiting, result.getValue().view());
     };
-    callbacks.begin(planned, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    callbacks.begin(planned, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [city = MeshInputs3D::toCity(options)] {
             const CityLayout3D layout = city.plan();
             return GeneratorAnswers3D::City(layout, city.ground ? GeneratorAnswers3D::Mesh(layout.buildGround(*city.ground)) : GeneratorAnswers3D::Mesh());
@@ -223,7 +223,7 @@ void Generators3DService::editField(const Generators3DClient::Field& field, std:
 
         callbacks.answer(waiting, result.getValue().view());
     };
-    callbacks.begin(edited, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+    callbacks.begin(edited, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [input = MeshInputs3D::toField(field), changes = MeshInputs3D::toEdits(edits)] { return edit(input, changes); }, answer);
     });
     // clang-format on
