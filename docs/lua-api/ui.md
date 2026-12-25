@@ -2248,7 +2248,7 @@ A change of an editor writes the new value into `values` and reports `edit`, onc
 | --- | --- | --- | --- |
 | `properties` | list of properties | empty | The properties that the rows show, in their order, at most 1000. |
 | `values` | table | empty | The value of each property by its name, which must fit its type. A property without a value shows its editor empty. The person changes it through the editors. |
-| `labelWidth` | number from 0 to 10000 | `160` | The width of the labels of the rows, in design units. |
+| `labelWidth` | number from 0 to 10000 | `160` | The width of the labels of the rows, in design units, which grows with the text scale while the editors keep half of the inspector. |
 
 A property is a table with a `name` unique in the inspector, which does not start with `#`, a `type`, an optional `label` text, which is the name without it, an optional `group` text, an optional `hint` text, which the label of the row shows as its tooltip, `readOnly`, `true` for a value that its editor shows and the person cannot change, an optional range of `min` and `max` with an optional `step`, an optional `unit` string and, for a property of the type `choice`, its `choices`, a list of strings.
 

@@ -95,6 +95,15 @@ TEST_F(InspectorTest, ShowsTheRowsOfGroupsAndProperties) {
     EXPECT_EQ(getNames({"How fast the boat sails."}).size(), 1U);
 }
 
+// The column of the labels grows with the text, so a larger text cuts no label that the usual size shows whole.
+TEST_F(InspectorTest, GrowsTheLabelsOfTheRowsWithTheText) {
+    auto gui = mountInspector(R"({"kind": "inspector", "id": "inspector", "width": 900, "height": 700, "properties": [{"name": "title", "type": "string"}], "values": {"title": "Boat"}})");
+    const float usual = findDrawnText(getUi(), "Boat").origin.x;
+    getUi().setTextScale(2.0F);
+    frames(4);
+    EXPECT_GT(findDrawnText(getUi(), "Boat").origin.x, usual + 100.0F);
+}
+
 // A group whose properties do not follow each other shows its title above each part of it.
 TEST_F(InspectorTest, ShowsAGroupThatComesBackFurtherDown) {
     auto gui = mountInspector(R"({"kind": "inspector", "id": "inspector", "height": 700, "properties": [{"name": "a", "type": "number", "group": "One"}, {"name": "b", "type": "number", "group": "Two"}, {"name": "c", "type": "number", "group": "One"}]})");

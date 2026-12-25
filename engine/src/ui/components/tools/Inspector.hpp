@@ -127,6 +127,9 @@ class Inspector final : public Collection {
     core::Json values = core::Json::object();
     float labelWidth = 160.0F;
 
+    // The width of the labels as the rows show them, which grows with the text.
+    float labelColumn = 160.0F;
+
     const PropertyEditors* editors = nullptr;
     std::uint64_t editorRevision = 0;
     bool typesStale = true;

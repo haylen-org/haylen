@@ -256,6 +256,7 @@ void Inspector::completeProperties(const PropertyReader& reader) {
     }
 
     if (reader.has("labelWidth")) {
+        labelColumn = labelWidth;
         typesStale = true;
     }
 
@@ -307,14 +308,14 @@ void Inspector::followEditors() {
     }
 }
 
-// Every row holds its label in a column as wide as `labelWidth`, whose tooltip is the hint of the property, then its editor, which the row turns off for a read-only property, and then its unit.
+// Every row holds its label in a column as wide as `labelWidth`, or wider in larger text, whose tooltip is the hint of the property, then its editor, which the row turns off for a read-only property, and then its unit.
 void Inspector::refreshTypes() {
     core::Json rowTypes = core::Json::object();
     rowTypes[std::string(kGroupType)] = {{"template", {{"kind", "sectionTitle"}, {"bind", {{"text", "label"}}}}}, {"interactive", false}};
 
     // clang-format off
     editors->forEach([&](std::string_view cellType, const core::Json& cell) {
-        const core::Json label{{"kind", "label"}, {"width", labelWidth}, {"wrap", false}, {"bind", {{"text", "label"}, {"tooltip", "hint"}}}};
+        const core::Json label{{"kind", "label"}, {"width", labelColumn}, {"wrap", false}, {"bind", {{"text", "label"}, {"tooltip", "hint"}}}};
         const core::Json editor{{"kind", "row"}, {"gap", 0}, {"grow", 1}, {"bind", {{"enabled", "editable"}}}, {"children", core::Json::array({cell})}};
         const core::Json unit{{"kind", "label"}, {"wrap", false}, {"bind", {{"text", "unit"}, {"visible", "hasUnit"}}}};
         const core::Json row{{"kind", "row"}, {"style", {{"padding", {"space.small", "space.medium"}}}}, {"children", {label, editor, unit}}};
@@ -384,8 +385,16 @@ std::string_view Inspector::getCellLabel(Context& context, std::string_view item
     return property != nullptr ? context.getText(property->label) : std::string_view();
 }
 
+// The labels grow with the text scale as long as the editors keep half the width, as the labels of a timeline do, and the rows take the new width in the next frame.
 void Inspector::render(Context& context, const math::Rect2D& bounds) {
     now = context.getTime();
+    const float grown = std::min(labelWidth * context.getWidthGrowth(), bounds.width * 0.5F);
+    const float column = std::max(labelWidth, grown);
+    if (column != labelColumn) {
+        labelColumn = column;
+        typesStale = true;
+    }
+
     Collection::render(context, bounds);
     applyChanges();
 
@@ -393,7 +402,7 @@ void Inspector::render(Context& context, const math::Rect2D& bounds) {
         context.emit(*this, Edited{.property = std::move(event.property), .action = std::move(event.action), .canUndo = history.canUndo(), .canRedo = history.canRedo()});
     }
 
-    if (rowsStale) {
+    if (rowsStale || typesStale) {
         context.requestFrame();
     }
 }
